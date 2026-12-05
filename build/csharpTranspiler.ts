@@ -1,26 +1,22 @@
+// ==== Imports, Constants & Post-Print Pipeline ====
 import Transpiler from "ast-transpiler";
 import { basename, join, resolve } from 'path'
 import { createFolderRecursively, replaceInFile, overwriteFile, checkCreateFolder } from './fsLocal.js'
 import { setupCsharpPrinter } from './csharp-worker.js'
-import { CORE_LIST_ARGS } from './csharp-local-types.js'
-import { VENUE_LIST_ARGS } from './csharp-local-types.js'
-import { MARKET_ROW_BOOL_KEYS, CSHARP_COLLECTION_RETURN_METHODS, CSHARP_WS_ROW_BUILDER_RETURNS } from './csharp-local-types.js'
-// the positional core-argument type tables live in the classifier module so the pooled workers' parameter-type hook (build/csharp-local-types.js) reads the same proof
-import { CORE_NUMERIC_ARGS, CORE_STRING_ARGS } from './csharp-local-types.js'
-import { csharpTupleReturns } from './csharp-local-types.js'
-import { isTsIndexSource, readTsIndexSource } from './csharp-local-types.js'
-import { PARAMETERS_ARG_TYPED_METHODS, PARSE_CURRENCY_IDICT_PARAMS, PARSE_MARKET_IDICT_PARAMS, SIGNATURE_ARG_TYPES } from './csharp-local-types.js'
+import {
+    CORE_LIST_ARGS, VENUE_LIST_ARGS, MARKET_ROW_BOOL_KEYS, CSHARP_COLLECTION_RETURN_METHODS, CSHARP_WS_ROW_BUILDER_RETURNS,
+    CORE_NUMERIC_ARGS, CORE_STRING_ARGS, csharpTupleReturns, isTsIndexSource, readTsIndexSource,
+    PARAMETERS_ARG_TYPED_METHODS, PARSE_CURRENCY_IDICT_PARAMS, PARSE_MARKET_IDICT_PARAMS, SIGNATURE_ARG_TYPES,
+} from './csharp-local-types.js';
 import { writeOverloadStrippedFile, removeOverloadStrippedFile, restoreParamsBagInitializers } from './stripOverloads.js'
 import { platform } from 'process'
 import os from 'os'
 import fs from 'fs'
 import log from 'ololog'
 import ansi from 'ansicolor'
-import {Transpiler as OldTranspiler } from "./transpile.js";
 import errorHierarchy from '../js/src/base/errorHierarchy.js'
 import Piscina from 'piscina';
-import { isMainEntry } from "./transpile.js";
-import { filterDirtyExchangeFiles, skipUpToDateStage, testStageInputs } from "./transpile.js";
+import { Transpiler as OldTranspiler, isMainEntry, filterDirtyExchangeFiles, skipUpToDateStage, testStageInputs } from "./transpile.js";
 import { unCamelCase } from "../js/src/base/functions.js";
 ansi.nice
 let exchanges = JSON.parse (fs.readFileSync("./exchanges.json", "utf8"));
@@ -32,15 +28,14 @@ const predictionWsIds: string[] = exchanges.predictionWs || []
 const metaUrl = import.meta.url
 let __dirname = new URL('.', metaUrl).pathname;
 let shouldTranspileTests = true
-// Keywords after which a `((string)…)` cast wrap is still an expression position. A plain identifier directly before the `(` makes it a call's argument list instead (`Remove((stri...
 const CALL_PRECEDING_KEYWORDS = new Set ([
     'return', 'throw', 'new', 'case', 'else', 'in', 'is', 'as', 'await', 'yield', 'when', 'do', 'if', 'while', 'switch', 'using', 'typeof', 'default', 'checked', 'unchecked', 'ref', 'out', 'params',
     'stackalloc', 'and', 'or', 'not', 'this', 'base', 'null', 'true', 'false', 'void', 'var', 'delegate', 'lock', 'fixed', 'unsafe', 'goto',
 ]);
-function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? h145C02WrapLongLines (h144C06RestoreMultilineReturns (h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (content, path), path), path), path), path))) : content); }
-// on windows the URL pathname keeps a leading '/' before the drive letter
+const POST_TUPLE_CS_PASSES: Array<(content: string, path: string) => string> = [ csharpTupleReturns, retypeStructBaseFiles, h141C05AfterTuple, h142C03AfterTuple, h142C04AfterTuple, h142C05AfterTuple, (c) => h144C06RestoreMultilineReturns (c), (c) => h145C02WrapLongLines (c) ];
+function applyPostTuplePasses (content: string, path: string): string { return POST_TUPLE_CS_PASSES.reduce ((acc, pass) => pass (acc, path), content); }
+function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? applyPostTuplePasses (content, path) : content); }
 if (platform === 'win32') { if (__dirname[0] === '/') { __dirname = __dirname.substring(1) } }
-// the index where the bracket group opened at `from` closes, walking by `step` (-1 walks back from a closer); characters in `quotes` start a literal skipped up to its matching quo...
 function csharpMatchingClose (text: string, from: number, opens = '(', closes = ')', quotes = '', step = 1): number {
     let depth = 0;
     let quote = '';
@@ -51,7 +46,6 @@ function csharpMatchingClose (text: string, from: number, opens = '(', closes = 
         } else if (quotes.includes (ch)) {
             quote = ch;
         } else if ((quotes === '"') && (step > 0) && (ch === '/') && (text[i + 1] === '/')) {
-            // the former matchingParen walker (every '"'-quoted caller): a `//` comment runs to the end of the line
             while ((i < text.length) && (text[i] !== '\n')) { i++; }
         } else if (opens.includes (ch)) { depth++; } else if (closes.includes (ch)) { depth--; if (depth === 0) { return i; } }
     }
@@ -73,36 +67,23 @@ function csharpArgumentCount (args: string): number {
     }
     return count
 }
-// native getArrayLength / inOp / getValue on a receiver the EMITTED signature and declarations type (a type produced after printing): the member the helper's own runtime branch pe...
-// declared C# types whose `Count` counts the elements getArrayLength's IList / ICollection branches count (the helper answers 0 for null, which `x?.Count ?? 0` reproduces)
 const CSHARP_DECLARED_COUNT_TYPES = [ 'List<', 'IList<', 'IReadOnlyList<', 'Collection<', 'Dictionary<', 'IDictionary<',
     'ConcurrentDictionary<', 'IReadOnlyDictionary<', 'SortedDictionary<', 'SortedList<', 'HashSet<',
     'ConcurrentQueue<',
-    // ws caches and book sides (cs/ccxt/ws): SlimConcurrentList<object>, the helper's IList<object> branch
     'ccxt.pro.ArrayCache', 'ccxt.pro.IOrderBookSide', 'ccxt.pro.IAsks', 'ccxt.pro.IBids' ];
-// declared C# types whose `Length` is getArrayLength's own byte[] / string branch
 const CSHARP_DECLARED_LENGTH_TYPES = [ 'byte[]', 'string', 'string?' ];
-// declared C# dictionary types whose `ContainsKey` is InOp's IDictionary<string, object> branch
 const CSHARP_DECLARED_DICT_TYPES = [ 'Dictionary<', 'IDictionary<', 'ConcurrentDictionary<', 'IReadOnlyDictionary<', 'SortedDictionary<', 'SortedList<' ];
-// space-normalized dictionary types whose indexer hands back an `object`: the box GetValue's dictionary branch returns, and the only value the `: null` branch can join
 const CSHARP_DECLARED_OBJECT_DICT_TYPES = [ 'Dictionary<string,object>', 'IDictionary<string,object>', 'ConcurrentDictionary<string,object>', 'IReadOnlyDictionary<string,object>', 'SortedDictionary<string,object>', 'IDictionary<string,List<object>>' ];
-// declared C# list types whose `Contains` is InOp's IList<object> branch (a List<string> / List<Int64> receiver casts the key in the helper, so it keeps the helper)
 const CSHARP_DECLARED_LIST_TYPES = [ 'List<object>', 'IList<object>' ];
-// a method signature line inside a class body: indented, a member name, an argument list; the return type accepts a trailing `?` (`bool?` / `double?`), or the region boundary drif...
 const CSHARP_HELPER_SIGNATURE_RE = /^[ ]{4,}(?:(?:public|private|protected|internal)[ ]+)?(?:static[ ]+|async[ ]+|virtual[ ]+|override[ ]+|sealed[ ]+|new[ ]+|partial[ ]+|extern[ ]+|unsafe[ ]+)*(?:[A-Za-z_][\w<>,.\[\]?]*(?:[ ][A-Za-z_][\w<>,.\[\]?]*)*)[ ]+([A-Za-z_]\w*)(?:<T>)?[ ]*\(/;
-// a declaration of one variable: `Type name = value;` / `Type name;` (`Int64? x` included)
 const CSHARP_HELPER_DECL_RE = /^[ ]*([A-Za-z_][\w<>,.\[\]?]*(?:[ ][A-Za-z_][\w<>,.\[\]?]*)*)[ ]+([A-Za-z_]\w*)[ ]*(=[ ]*([^;]*))?;[ ]*$/;
-// the same declaration with a collection/object initializer that spans lines (`= new X () {`)
 const CSHARP_HELPER_NEW_DECL_RE = /^[ ]*([A-Za-z_][\w<>,.\[\]]*(?:[ ][A-Za-z_][\w<>,.\[\]]*)*)[ ]+([A-Za-z_]\w*)[ ]*=[ ]*new\b[^;]*\{[ ]*$/;
 const CSHARP_HELPER_TYPE_RE = /^[A-Za-z_][\w.]*(?:[ ]*<[^<>=;(){}]*>)?(?:[ ]*\[\])?[?]?$/;
-// nested generics a declaration may name: markets_by_id and typed dict lists
 const CSHARP_HELPER_NESTED_TYPE_RE = /^(?:IDictionary<string,[ ]?List<object>>|List<Dictionary<string,[ ]?object>>)$/;
-// statement keywords a declaration-shaped line may start with
 const CSHARP_HELPER_KEYWORDS = [ 'return', 'throw', 'if', 'else', 'while', 'for', 'foreach', 'using',
     'lock', 'yield', 'case', 'switch', 'do', 'try', 'catch', 'break', 'continue', 'goto', 'new',
     'fixed', 'checked', 'unchecked', 'await', 'base', 'this', 'var' ];
 const CSHARP_HELPER_KEYWORDS_SET = new Set (CSHARP_HELPER_KEYWORDS);
-// string / char literal bodies and line comments blanked out, offsets and quotes preserved
 function csharpHelperMaskLine (line: string): string {
     if (line.indexOf ('"') === -1 && line.indexOf ("'") === -1 && line.indexOf ('//') === -1) { return line; }
     const len = line.length;
@@ -129,7 +110,6 @@ function csharpHelperMaskLine (line: string): string {
     if (chunkStart < len) out += line.slice (chunkStart);
     return out;
 }
-// the parameter types a signature line (and its continuation lines) declares
 function csharpHelperSignatureParams (masked: string[], start: number): { [name: string]: string } {
     let depth = 0;
     let text = '';
@@ -164,19 +144,16 @@ function csharpHelperSignatureParams (masked: string[], start: number): { [name:
     }
     return params;
 }
-// the method-signature lines of a masked file (each method's region runs to the next one)
 function csharpMethodSignatures (masked: string[]): number[] {
     const signatures = [];
     for (let i = 0; i < masked.length; i++) { const l = masked[i]; if (l.startsWith ('    ') && l.indexOf ('(') !== -1 && !l.trimEnd ().endsWith (';') && CSHARP_HELPER_SIGNATURE_RE.test (l)) { signatures.push (i); } }
     return signatures;
 }
-// every declaration line in [start, end)
 function csharpRegionDeclarations (masked: string[], start: number, end: number) {
     const declarations = [];
     for (let i = start; i < end; i++) { const d = csharpHelperDeclarationOfLine (masked[i]); if (d !== undefined) declarations.push ({ line: i, name: d.name, type: d.type, value: d.value }); }
     return declarations;
 }
-// a method region plus its `for (int|Int64 x = ...)` counters and the names any other syntax binds
 function csharpCounterRegion (masked: string[], start: number, end: number) {
     const region = { start, end, params: csharpHelperSignatureParams (masked, start), declarations: csharpRegionDeclarations (masked, start, end), lines: masked, bound: new Set<string> (), forInt: new Set<string> (), forInt64: new Set<string> () };
     for (let i = start + 1; i < end; i++) {
@@ -194,16 +171,7 @@ function csharpCounterRegion (masked: string[], start: number, end: number) {
     }
     return region;
 }
-// one region per method of a masked file (start = signature line, end = next signature), with params and declarations, plus `for` counters and bound names when `counters`
 type CsharpRegion = { start: number, end: number, params: { [name: string]: string }, declarations: { line: number, name: string, type: string, value: string }[], lines: string[], [field: string]: any };
-function csharpRegions (masked: string[], counters = false): CsharpRegion[] {
-    const signatures = csharpMethodSignatures (masked);
-    return signatures.map ((start, n) => {
-        const end = (n + 1 < signatures.length) ? signatures[n + 1] : masked.length;
-        return counters ? csharpCounterRegion (masked, start, end) : { start, end, params: csharpHelperSignatureParams (masked, start), declarations: csharpRegionDeclarations (masked, start, end), lines: masked };
-    });
-}
-// 1-entry incremental cache across consecutive csharpLinePass calls on the same C# file
 let csharpLinePassCache: { content: string, lines: string[], masked: string[], signatures: number[], basic: CsharpRegion[] | undefined, counter: CsharpRegion[] | undefined } | undefined;
 function csharpGetPassCache (content: string, counters: boolean) {
     let state = csharpLinePassCache;
@@ -228,7 +196,6 @@ function csharpGetPassCache (content: string, counters: boolean) {
     }
     return state;
 }
-// the per-line pass driver: per method region (with `for` counters and bound names when `counters`), `rewrite` answers each body line's replacement or undefined
 function csharpLinePass (content: string, counters: boolean, rewrite: (region: any, original: string, masked: string, line: number) => string | undefined): string {
     const state = csharpGetPassCache (content, counters);
     const { lines, masked } = state;
@@ -260,7 +227,6 @@ function csharpLinePass (content: string, counters: boolean, rewrite: (region: a
     }
     return out;
 }
-// the declaration a line carries, or undefined: `Type name = value;` / `Type name;` / `Type name = new ...() {` (the initializer continues on the next lines)
 function csharpHelperDeclarationOfLine (line: string): { type: string, name: string, value: string } | undefined {
     const trimmed = line.trim ();
     const tlen = trimmed.length;
@@ -287,9 +253,7 @@ function csharpHelperDeclarationOfLine (line: string): { type: string, name: str
     if (CSHARP_HELPER_KEYWORDS_SET.has (type.split (' ')[0]) || !CSHARP_HELPER_TYPE_RE.test (type)) { return undefined; }
     return { type, name: opened[2], value: 'new' };
 }
-// hand-written ws cache fields declared `IDictionary<string, object>` (cs/ccxt/base/Exchange.Options.cs); (orderbooks reads go through getOrderBook); a field may still be null, so...
 const CSHARP_WS_CACHE_DICT_FIELDS = [ 'balance', 'tickers', 'fundingRates', 'bidsasks', 'trades', 'ohlcvs' ];
-// inOp-only receivers: further hand-written base dictionaries (Exchange.Options.cs, ws/Exchange.WsBridge.cs) and the ws client's maps (ws/Client.cs); InOp's IDictionary branches a...
 const CSHARP_INOP_DICT_FIELDS: { [name: string]: string } = {
     'orderbooks': 'IDictionary<string, object>', 'markets_by_id': 'IDictionary<string, List<object>>', 'timeframes': 'Dictionary<string, object>', 'has': 'Dictionary<string, object>',
     'options': 'ConcurrentDictionary<string, object>', 'clients': 'ConcurrentDictionary<string, WebSocketClient>', 'markets': 'IDictionary<string, object>', 'currencies_by_id': 'IDictionary<string, object>',
@@ -297,7 +261,6 @@ const CSHARP_INOP_DICT_FIELDS: { [name: string]: string } = {
 }
 const CSHARP_WS_CLIENT_MAP_RE = /^([A-Za-z_]\w*)\.(subscriptions|futures)$/
 const CSHARP_WS_CLIENT_MAPS: { [name: string]: string } = { 'subscriptions': 'IDictionary<string, object>', 'futures': 'IDictionary<string, Future>' }
-// `client.subscriptions|futures` where `client` is a `WebSocketClient` parameter or a local bound once by `var client = this.client(...)` (never null) and never rebound in the method
 function csharpInOpReceiverType (region: CsharpRegion, name: string, line: number): { type: string, kind: string, value: string } | undefined {
     if (name.startsWith ('this.')) { const type = CSHARP_INOP_DICT_FIELDS[name.slice (5)]; return (type === undefined) ? undefined : { type, kind: 'field', value: '' }; }
     const member = CSHARP_WS_CLIENT_MAP_RE.exec (name);
@@ -310,7 +273,6 @@ function csharpInOpReceiverType (region: CsharpRegion, name: string, line: numbe
     if (local || !((isParam && writes.length === 0) || (!isParam && writes.length === 1 && bound.length === 1 && region.lines.findIndex ((l, k) => (k > region.start) && bound.includes (l)) < line))) { return undefined; }
     return { type: CSHARP_WS_CLIENT_MAPS[member[2]], kind: 'field', value: '' };
 }
-// the C# type the emitted text declares for `name` at `line`: a local declared before the read, else a parameter of the enclosing signature
 function csharpHelperReceiverType (region: CsharpRegion, name: string, line: number, params: { [name: string]: string }): { type: string, kind: string, value: string } | undefined {
     if (name.startsWith ('this.')) { return CSHARP_WS_CACHE_DICT_FIELDS.includes (name.slice (5)) ? { type: 'IDictionary<string, object>', kind: 'field', value: '' } : undefined; }
     const all = region.declarations.filter ((d) => d.name === name);
@@ -327,18 +289,15 @@ function csharpHelperReceiverType (region: CsharpRegion, name: string, line: num
     if (params[name] !== undefined) { return { type: params[name], kind: 'param', value: '' }; }
     return undefined;
 }
-// inOp operands only: the one declaration of `name` whose block is still open at `line`, for a method that rebinds the name with other types in sibling blocks (nested rebinding is...
 function csharpInOpScopedLocal (region: CsharpRegion, name: string, line: number): { type: string, kind: string, value: string, nonNull: boolean } | undefined {
     if (!/^[A-Za-z_]\w*$/.test (name) || (region.params[name] !== undefined)) { return undefined; }
     const open = region.declarations.filter ((d) => (d.name === name) && (d.line < line)).filter ((d) => { let depth = 0; for (let k = d.line + 1; k < line; k++) { for (const ch of region.lines[k]) { if (ch === '{') depth++; if ((ch === '}') && (--depth < 0)) return false; } } return true; });
     return (open.length === 1) ? { type: open[0].type, kind: 'local', value: open[0].value, nonNull: false } : undefined;
 }
-// whether the value a local holds at `line` can be null: only a freshly constructed initializer that nothing has reassigned is provably non-null
 function csharpHelperLocalIsNonNull (region: CsharpRegion, name: string, line: number, value: string): boolean {
     if (!/^new\b/.test (value)) { return false; }
     return !region.lines.some ((maskedLine, i) => (i > region.start) && (i < line) && new RegExp ('^[ ]*' + name + '[ ]*=[^=]').test (maskedLine));
 }
-// each helper call `re` matches on the masked line: `visit (start, end, argument)`, or for `pair` calls of exactly two arguments `visit (start, end, leftMask, rightMask, rightText...
 function csharpHelperCalls (original: string, masked: string, re: RegExp, pair: boolean, visit: (start: number, end: number, name: string, keyMask: string, keyText: string, leftText: string) => void) {
     let match;
     while ((match = re.exec (masked)) !== null) {
@@ -351,11 +310,9 @@ function csharpHelperCalls (original: string, masked: string, re: RegExp, pair: 
         visit (match.index, close + 1, masked.substring (open + 1, comma).trim (), masked.substring (comma + 1, close).trim (), original.substring (comma + 1, close).trim (), original.substring (open + 1, comma).trim ());
     }
 }
-// rewrite every proven helper call on one line; offsets are taken from the mask, the emitted text from the original line
 function csharpHelperRewriteLine (original: string, masked: string, takeType, takeKeyType, takeIndexType, takeNullableKeyType = (k) => false, takeInOpType = (n) => undefined, objectNull = false, takeObjectKey = (k) => false, keyName = () => undefined): string | undefined {
     const edits = [];
     csharpHelperCalls (original, masked, /getArrayLength[ ]*\(/g, false, (start, end, name) => {
-        // the `IList<object> cache` property of a ws order book (cs/ccxt/ws/OrderBook.cs)
         if (CSHARP_ORDERBOOK_CACHE_RE.test (name)) { edits.push ({ start, end, text: `(${name}?.Count ?? 0)` }); return; }
         if (!/^[A-Za-z_]\w*$/.test (name)) return;
         const receiver = takeType (name);
@@ -373,7 +330,6 @@ function csharpHelperRewriteLine (original: string, masked: string, takeType, ta
         if (!isDict && !isList) return;
         const nullableKey = takeNullableKeyType (keyMask, true);
         if (!nullableKey && !takeKeyType (keyMask, true)) {
-            // an `object` key: InOp's IDictionary<string, object> branch answers false for a non-string key; other dictionaries cast the key and throw
             if (!takeObjectKey (keyMask)) return;
             const nonNullReceiver = (receiver.kind === 'local' && receiver.nonNull) || (receiver.kind === 'param' && receiver.paramsBag);
             const receiverTest = nonNullReceiver ? '' : `${name} != null && `;
@@ -391,16 +347,13 @@ function csharpHelperRewriteLine (original: string, masked: string, takeType, ta
         if (!/^(?:this\.)?[A-Za-z_]\w*$/.test (name)) return;
         const receiver = takeType (name);
         if (receiver === undefined) return;
-        // the helper's IList<object> branch: an index at or past Count reads null, a negative one throws in both forms; only an `int` local or a non-negative int literal is a C# index
         if (CSHARP_DECLARED_LIST_TYPES.includes (receiver.type) || (receiver.type === 'IReadOnlyList<object>') || (receiver.type === 'List<Dictionary<string, object>>') || (receiver.type === 'List<string>') || (receiver.type === 'IList<Int64>') || (receiver.type === 'List<Int64>')) {
             if (!(/^\d{1,9}$/.test (keyMask) || takeIndexType (keyMask))) return;
             const fallback = ((receiver.type === 'IList<Int64>') || (receiver.type === 'List<Int64>')) ? '(Int64?)null' : 'null';
             edits.push ({ start, end, text: `(${name} != null && ${keyText} < ${name}.Count ? ${name}[${keyText}] : ${fallback})` });
             return;
         }
-        // the helper's dictionary branch hands back the boxed value; a value-typed dictionary (int/Int64/double) cannot join the `: null` branch, so only object-valued dictionaries
         if (!CSHARP_DECLARED_OBJECT_DICT_TYPES.includes (receiver.type.replace (/\s+/g, ''))) return;
-        // a `string?` key: the helper's null-key test is kept, so a null key reads null
         const nullableValueKey = takeNullableKeyType (keyMask);
         if (!nullableValueKey && !takeKeyType (keyMask)) return;
         const valueNullTest = nullableValueKey ? `${name} != null && ${keyText} != null` : `${name} != null`;
@@ -412,7 +365,6 @@ function csharpHelperRewriteLine (original: string, masked: string, takeType, ta
     for (const edit of edits.sort ((a, b) => b.start - a.start)) { out = out.substring (0, edit.start) + edit.text + out.substring (edit.end); }
     return out;
 }
-// declared C# kinds an operator rule may read: the value the emitted declaration holds
 const CSHARP_OPERATOR_STRING_TYPES = [ 'string', 'string?' ];
 const CSHARP_OPERATOR_NULLABLE_TYPES = [ 'string', 'string?', 'Int64?', 'long?', 'int?', 'double?', 'bool?' ];
 const NATIVE_MARKET_KEY_READ_RE = /^\((?:([A-Za-z_]\w*) != null && )?([A-Za-z_]\w*)\.ContainsKey\("(\w+)"\) \? \2\["\3"\] : null\)$/;
@@ -423,19 +375,15 @@ const CSHARP_OPERATOR_NUMERIC_TYPES = [ 'int', 'Int64', 'long', 'double' ];
 const CSHARP_OPERATOR_NULLABLE_INTEGER_TYPES = [ 'Int64?', 'long?', 'int?' ];
 const CSHARP_OPERATOR_NULLABLE_NUMERIC_TYPES = [ 'Int64?', 'long?', 'int?', 'double?' ];
 const CSHARP_OPERATOR_TOKENS = { isGreaterThan: '>', isGreaterThanOrEqual: '>=', isLessThan: '<', isLessThanOrEqual: '<=' };
-// hand-written base members an operator rule may read by name: `Int64? precisionMode` (Exchange.Options.cs) and the `public static int` counting-mode constants (Exchange.Number.cs)
 const CSHARP_OPERATOR_FIELD_TYPES: { [name: string]: string } = { 'this.precisionMode': 'Int64?', 'DECIMAL_PLACES': 'int', 'SIGNIFICANT_DIGITS': 'int', 'TICK_SIZE': 'int', };
-// the kind of one printed operand: a string / numeric literal, null, or a name the emitted text declares (its declared type); undefined for every other expression
 function csharpOperatorOperand (maskedArg: string, originalArg: string, takeType) {
     if (/^"[ ]*"$/.test (maskedArg) && /^"(?:[^"\\]|\\.)*"$/.test (originalArg)) { return { kind: 'string-literal' }; }
     if (maskedArg === 'null') { return { kind: 'null' }; }
     if ((maskedArg === 'true') || (maskedArg === 'false')) { return { kind: 'bool-literal' }; }
     if (/^-?\d{1,15}$/.test (maskedArg)) { return { kind: 'integer-literal' }; }
     if (/^-?\d+\.\d+$/.test (maskedArg)) { return { kind: 'double-literal' }; }
-    // `client.url` on a name declared `WebSocketClient`: the field is a plain `string`
     const clientUrl = /^([A-Za-z_]\w*)\.url$/.exec (maskedArg);
     if (clientUrl !== null) { const owner = takeType (clientUrl[1]); return ((owner !== undefined) && (owner.type === 'WebSocketClient')) ? { kind: 'name', type: 'string' } : undefined; }
-    // a whole base `this.safeString(..)` / `this.safeInteger(..)` call: the accessor returns string? / Int64?
     const safeCall = /^this\.(safeString2?|safeInteger2?)\(/.exec (maskedArg);
     if ((safeCall !== null) && (csharpHelperCallEnd (maskedArg, safeCall[0].length - 1) === maskedArg.length - 1)) { return { kind: 'name', type: safeCall[1].startsWith ('safeString') ? 'string?' : 'Int64?' }; }
     const field = CSHARP_OPERATOR_FIELD_TYPES[maskedArg];
@@ -444,22 +392,16 @@ function csharpOperatorOperand (maskedArg: string, originalArg: string, takeType
     const receiver = takeType (maskedArg);
     return (receiver === undefined) ? undefined : { kind: 'name', type: receiver.type };
 }
-// `isEqual(a, b)` -> `(a == b)` and `isGreaterThan(a, b)` & co -> the operator, when the emitted declarations make the C# operator compute the helper's answer for every value the ...
 function csharpNativeOperatorText (helper: string, left, right, leftText: string, rightText: string, objectNull: boolean): string | undefined {
     const isName = (o, types) => (o.kind === 'name') && types.includes (o.type);
     if (helper === 'isEqual') {
-        // string ordinal equality, null on either side answering like isEqual's null branch
         const stringPair = (isName (left, CSHARP_OPERATOR_STRING_TYPES) && ((right.kind === 'string-literal') || isName (right, CSHARP_OPERATOR_STRING_TYPES)))
             || (isName (right, CSHARP_OPERATOR_STRING_TYPES) && (left.kind === 'string-literal'));
-        // an `object` name is null only for the null box, which is isEqual's both-null branch
         const nullableName = (o) => isName (o, CSHARP_OPERATOR_NULLABLE_TYPES) || (objectNull && isName (o, [ 'object' ]));
         const nullTest = (nullableName (left) && (right.kind === 'null')) || (nullableName (right) && (left.kind === 'null'));
-        // bool equality: a null `bool?` differs from both literals, like isEqual's null branch
         const boolPair = (isName (left, CSHARP_OPERATOR_BOOL_TYPES) && (right.kind === 'bool-literal')) || (isName (right, CSHARP_OPERATOR_BOOL_TYPES) && (left.kind === 'bool-literal'));
-        // integers compare through Convert.ToInt64 in isEqual: the same value comparison (a nullable integer: null equals only null in both, the lifted `==`)
         const integer = (o) => isName (o, CSHARP_OPERATOR_INTEGER_TYPES) || isName (o, CSHARP_OPERATOR_NULLABLE_INTEGER_TYPES) || (o.kind === 'integer-literal');
         const integerPair = integer (left) && integer (right) && ((left.kind === 'name') || (right.kind === 'name'));
-        // two WebSocketClient names: the class has no `==` overload, so the operator is reference identity
         const clientPair = isName (left, [ 'WebSocketClient' ]) && isName (right, [ 'WebSocketClient' ]);
         if (stringPair || nullTest || boolPair || integerPair || clientPair) { return `(${leftText} == ${rightText})`; }
         return objectNull ? csharpStringConstantPattern (left, right, leftText, rightText) : undefined;
@@ -471,7 +413,6 @@ function csharpNativeOperatorText (helper: string, left, right, leftText: string
     if ((left.kind !== 'name') && (right.kind !== 'name')) { return undefined; }
     const integral = (o) => isName (o, CSHARP_OPERATOR_INTEGER_TYPES) || (o.kind === 'integer-literal');
     if (integral (left) && integral (right)) { return `(${leftText} ${token} ${rightText})`; }
-    // `>` / `>=`: the helper answers false for a null left (isEqual(null, x) is false too) and for a NaN operand, as the lifted / IEEE operator does; `<` / `<=` answer true there, so ...
     if ((token === '>') || (token === '>=')) {
         const leftOk = plain (left) || isName (left, CSHARP_OPERATOR_NULLABLE_NUMERIC_TYPES);
         const bothNames = (left.kind === 'name') && (right.kind === 'name');
@@ -483,7 +424,6 @@ function csharpNativeOperatorText (helper: string, left, right, leftText: string
     }
     return undefined;
 }
-// `var x = V[N];` / `var x = ((IList<object>) V)[N];` with `V` declared `IList<object>`: the one binding of `x` in the method, so its static type is `object` (the list's element t...
 function csharpVarObjectElementLocal (region: CsharpRegion, name: string, line: number): { type: string, kind: string, value: string } | undefined {
     if (!/^[A-Za-z_]\w*$/.test (name) || (region.params[name] !== undefined) || region.declarations.some ((d) => d.name === name)) { return undefined; }
     const element = new RegExp ('^[ ]*var[ ]+' + name + '[ ]*=[ ]*(?:([A-Za-z_]\\w*)|\\(\\(IList<object>\\)[ ]*([A-Za-z_]\\w*)\\))\\[\\d+\\];[ ]*$');
@@ -500,7 +440,6 @@ function csharpVarObjectElementLocal (region: CsharpRegion, name: string, line: 
     if (!found.cast && ((list === undefined) || (list.type !== 'IList<object>')) && !csharpVarListOfObjectCall (region, found.list, found.line)) { return undefined; }
     return { type: 'object', kind: 'local', value: '' };
 }
-// `var V = [await ]this.m(...);` where the file declares `m` only as returning `List<object>`
 function csharpVarListOfObjectCall (region: CsharpRegion, name: string, line: number): boolean {
     const call = new RegExp ('^[ ]*var[ ]+' + name + '[ ]*=[ ]*(?:await[ ]+)?this\\.([A-Za-z_]\\w*)\\(');
     const m = region.lines.slice (region.start + 1, line).map ((l) => call.exec (l)).find ((x) => x !== null);
@@ -511,10 +450,8 @@ function csharpVarListOfObjectCall (region: CsharpRegion, name: string, line: nu
     const returns = region.lines.map ((l) => signature.exec (l)).filter ((s) => s !== null).map ((s) => s[1]);
     return (returns.length > 0) && returns.every ((t) => (t === 'Task<List<object>>') || (t === 'List<object>'));
 }
-// `isEqual(x, "lit")` on an object/string name is true only for a string box equal to the literal (null and other boxes answer false), which is the constant pattern `x is "lit"`; ...
 function csharpStringConstantPattern (left, right, leftText: string, rightText: string): string | undefined {
     const pair = (name, nameText: string, literal, literalText: string) => {
-        // a bool literal: isEqual is true only for the same bool box (isNumber(bool) is false)
         if ((name.kind === 'name') && (name.type === 'object') && (literal.kind === 'bool-literal')) return `(${nameText} is ${literalText})`;
         if ((name.kind !== 'name') || ![ 'object', 'string', 'string?' ].includes (name.type) || (literal.kind !== 'string-literal')) return undefined;
         const body = literalText.slice (1, -1);
@@ -523,9 +460,7 @@ function csharpStringConstantPattern (left, right, leftText: string, rightText: 
     };
     return pair (left, leftText, right, rightText) ?? pair (right, rightText, left, leftText);
 }
-// `(book as ccxt.pro.OrderBook).cache`: the book's `IList<object> cache` property
 const CSHARP_ORDERBOOK_CACHE_RE = /^\([A-Za-z_]\w* as ccxt\.pro\.OrderBook\)\.cache$/;
-// `object x = (book as ccxt.pro.OrderBook).cache;` never reassigned in its method holds the property's `IList<object>`: declare it so, so its length / element reads print natively
 export function retypeOrderBookCacheLocals (content: string): string {
     const decl = /^([ ]*)object ([A-Za-z_]\w*) = (\([A-Za-z_]\w* as ccxt\.pro\.OrderBook\)\.cache);[ ]*$/;
     if (!content.includes (' as ccxt.pro.OrderBook).cache;')) { return content; }
@@ -535,7 +470,6 @@ export function retypeOrderBookCacheLocals (content: string): string {
     for (let i = 0; i < lines.length; i++) {
         const m = decl.exec (lines[i]);
         if (m === null) continue;
-        // the enclosing member: class members sit at 4 spaces with an access modifier
         const member = /^[ ]{4}(?:public|private|protected|internal)\b/;
         let start = i;
         while ((start > 0) && !member.test (masked[start])) start--;
@@ -549,9 +483,7 @@ export function retypeOrderBookCacheLocals (content: string): string {
     }
     return changed ? lines.join ('\n') : content;
 }
-// a line that may carry a call one of the rewrites above takes
 const CSHARP_HELPER_LINE_RE = /getArrayLength|inOp|getValue|isEqual|isGreaterThan|isLessThan|isTrue/;
-// the operator helper calls of one line whose operands the emitted declarations prove
 function csharpHelperOperatorEdits (original: string, masked: string, takeType, edits, objectNull: boolean) {
     csharpHelperCalls (original, masked, /(?<![A-Za-z0-9_.])(isEqual|isGreaterThan|isGreaterThanOrEqual|isLessThan|isLessThanOrEqual)\(/g, true, (start, end, leftMask, rightMask, rightText, leftText) => {
         if (edits.some ((e) => (e.start < end) && (start < e.end))) return;
@@ -563,9 +495,7 @@ function csharpHelperOperatorEdits (original: string, masked: string, takeType, 
         if (text !== undefined) { edits.push ({ start, end, text }); }
     });
 }
-// the index of the `)` closing the call whose `(` sits at `open`
 function csharpHelperCallEnd (line: string, open: number): number | undefined { const close = csharpMatchingClose (line, open); return (close === -1) ? undefined : close; }
-// the index of the first comma at the argument level between `open` and `close`
 function csharpHelperTopLevelComma (line: string, open: number, close: number): number | undefined {
     let depth = 0;
     for (let i = open + 1; i < close; i++) {
@@ -576,7 +506,6 @@ function csharpHelperTopLevelComma (line: string, open: number, close: number): 
     }
     return undefined;
 }
-// `getArrayLength(x)` -> `(x?.Count ?? 0)` / `(x?.Length ?? 0)`, `inOp(x, k)` -> `x.ContainsKey(k)` / `x.Contains(k)` (with a null test where the emitted declaration allows a null...
 function nativeDeclaredHelperCallsBase (content: string, objectNull: boolean): string {
     if (!CSHARP_HELPER_LINE_RE.test (content)) { return csharpNativeArithmetic (csharpDeclaredReceiverHelperCalls (content)); }
     const state = csharpGetPassCache (content, false);
@@ -586,7 +515,6 @@ function nativeDeclaredHelperCallsBase (content: string, objectNull: boolean): s
     if (regions.length === 0) { return content; }
     let regIdx = 0;
     let changed = false;
-    // pattern variables for `object` keys: unique per file, since `else if` nests them in one scope
     let stringKeys = Math.max (-1, ...Array.from (content.matchAll (/\binOpKey(\d+)\b/g), (m) => Number (m[1]))) + 1;
     const out = lines.map ((line, i) => {
         while (regIdx + 1 < regions.length && regions[regIdx + 1].start <= i) regIdx++;
@@ -605,24 +533,19 @@ function nativeDeclaredHelperCallsBase (content: string, objectNull: boolean): s
             }
             return receiver;
         };
-        // an `int` index: every binding of the name in the method is an `int` local or `for (int name = ...)` header, so the read compiles as a List indexer argument
         const takeIndexType = (keyMask) => {
             if (!/^[A-Za-z_]\w*$/.test (keyMask) || (region.params[keyMask] !== undefined)) return false;
             const bound = region.declarations.filter ((d) => d.name === keyMask);
             if (bound.some ((d) => d.type !== 'int')) return false;
-            // any other typed binding (foreach / lambda / catch / out variable) keeps the helper
             const typed = new RegExp ('([A-Za-z_][\\w<>?\\[\\]]*)[ ]+' + keyMask + '\\b(?=[ ]*(?:=[^=]|;|\\)|,|in\\b))', 'g');
             for (let k = region.start + 1; k < region.end; k++) { for (const m of masked[k].matchAll (typed)) { if (![ 'int', 'return', 'throw', 'else', 'case', 'await', 'new', 'in' ].includes (m[1])) return false; } }
             const header = new RegExp ('\\bfor[ ]*\\([ ]*int[ ]+' + keyMask + '[ ]*=');
             const loops = masked.some ((maskedLine, k) => (k > region.start) && (k <= i) && header.test (maskedLine));
             return loops || bound.some ((d) => d.line < i);
         };
-        // the declared type of a key name (`scoped`: or of its one declaration still open at the read)
         const keyType = (keyMask: string, scoped: boolean) => /^[A-Za-z_]\w*$/.test (keyMask)
             ? (csharpHelperReceiverType (region, keyMask, i, region.params) ?? (scoped ? csharpInOpScopedLocal (region, keyMask, i) : undefined))?.type : undefined;
-        // a string literal is never null
         const takeKeyType = (keyMask, scoped = false) => keyMask.startsWith ('"') || (keyType (keyMask, scoped) === 'string');
-        // a `string?` local/param key: a ws cache field read tests it for null first, as the helper does
         const takeNullableKeyType = (keyMask, scoped = false) => keyType (keyMask, scoped) === 'string?';
         const takeObjectKey = (keyMask) => keyType (keyMask, true) === 'object';
         const rewritten = csharpConstantEqualities (csharpHelperRewriteLine (line, masked[i], takeType, takeKeyType, takeIndexType, takeNullableKeyType, (name) => csharpInOpReceiverType (region, name, i) ?? csharpInOpScopedLocal (region, name, i), objectNull, takeObjectKey, () => `inOpKey${stringKeys++}`), line, (name) => takeType (name) ?? (takeIndexType (name) ? { type: 'int', kind: 'local', value: '' } : undefined), objectNull, content);
@@ -632,11 +555,9 @@ function nativeDeclaredHelperCallsBase (content: string, objectNull: boolean): s
     });
     return csharpNativeArithmetic (csharpDeclaredReceiverHelperCalls (changed ? out.join ('\n') : content));
 }
-// `callDynamically(x, "append"|"getLimit", ...)` on a receiver whose C# declaration (the last one in the same member) or base field names a ws cache class binds the method that cl...
 const WS_CACHE_CLASSES = /^(?:ccxt\.pro\.)?ArrayCache(?:ByTimestamp|BySymbolById|BySymbolBySide|ByOutcomeById)?\??$/
 const WS_CACHE_FIELDS = [ 'this.orders', 'this.myTrades', 'this.liquidations' ]
 const WS_CACHE_METHOD_ARITY: { [method: string]: number } = { 'append': 1, 'getLimit': 2 }
-// any other receiver goes through the static BaseCache twin (same NRE for null/non-cache)
 const WS_CACHE_STATIC_TWIN: { [method: string]: string } = { 'append': 'appendTo', 'getLimit': 'getLimitOf' }
 const CSHARP_MEMBER_START_RE = /^    (?:public|private|protected|internal)\b/
 function csharpWsCacheReceiverDeclared (lines: string[], lineIndex: number, receiver: string): boolean {
@@ -682,9 +603,7 @@ export function nativeWsCacheCalls (content: string): string {
     }
     return changed ? lines.join ('\n') : content
 }
-// watchOHLCVForSymbols' nested `{ symbol: { timeframe: OHLCV[] } }` map, built directly by typed createOHLCVObject.
 const OHLCV_DICT_TYPE = 'Dictionary<string, Dictionary<string, List<OHLCV>>>';
-// core methods whose `Task<object>` return is rewritten to a typed `Task<T>` / `Task<List<T>>` (the `new T(item)` conversion moves from the PascalCase wrapper onto the core return...
 const TYPED_CORES: Record<string, string> = {
     'cancelAllContractOrders': 'List<Order>',
     'cancelAllOrders': 'List<Order>',
@@ -696,7 +615,6 @@ const TYPED_CORES: Record<string, string> = {
     'cancelOrder': 'Order',
     'cancelOrderWithClientOrderId': 'Order',
     'cancelOrderWs': 'Order',
-    // okx#cancelOrders omits request-only keys (clientOrderId[], trigger, …) before parseOrders
     'cancelOrders': 'List<Order>',
     'cancelOrdersForSymbols': 'List<Order>',
     'cancelOrdersWithClientOrderIds': 'List<Order>',
@@ -779,19 +697,16 @@ const TYPED_CORES: Record<string, string> = {
     'editSpotOrder': 'Order',
     'fetchADLRank': 'ADL',
     'fetchAccount': 'Account',
-    // htx: every path is safeString(...) — the params override is stringified in TS too
     'fetchAccountIdByType': 'string',
     'fetchAccountPositions': 'List<Position>',
     'fetchAccounts': 'List<Account>',
     'fetchAccountSettings': 'Dictionary<string, object>',
     'fetchAccountsV2': 'List<Account>',
     'fetchAccountsV3': 'List<Account>',
-    // parseAllGreeks() ends in filterByArray(results, 'symbol', symbols), whose `indexed` parameter defaults to TRUE, so the runtime value is a symbol-keyed dict, not the Greeks[] the...
     'fetchAllGreeks': 'AllGreeks',
     'fetchAmmOrders': 'List<PredictionOrder>',
     'fetchApiKey': 'Dictionary<string, object>',
     'fetchApiKeys': 'Dictionary<string, object>',
-    // container families (Balances, Tickers, ...): consuming sites go through the reverse From* helper (typeCores); setLeverage stays untyped (typing it would drop venue keys from the...
     'fetchBalance': 'Balances',
     'fetchBalanceWs': 'Balances',
     'fetchBidsAsks': 'Tickers',
@@ -803,7 +718,6 @@ const TYPED_CORES: Record<string, string> = {
     'fetchContractTickers': 'Tickers',
     'fetchCrossBorrowRates': 'CrossBorrowRates',
     'fetchCurrenciesFromCache': 'Dictionary<string, object>',
-    // gemini: parseCurrencies dict, or `{}` when the web scrape is empty. Currencies is reversible and Currency already has the extra bag, so the struct is lossless.
     'fetchCurrenciesFromWeb': 'Currencies',
     'fetchCurrency': 'Dictionary<string, object>',
     'fetchCurrencyById': 'Dictionary<string, object>',
@@ -822,11 +736,8 @@ const TYPED_CORES: Record<string, string> = {
     'fetchMarketsByTypeAndSubType': 'List<MarketInterface>',
     'fetchMarketsFromAPI': 'List<MarketInterface>',
     'fetchMarketsFromWeb': 'List<MarketInterface>',
-    // bitstamp: publicGetMarkets returns a list of market dicts (cached). The previous Dictionary wrapper was a runtime InvalidCastException.
     'fetchMarketsFromCache': 'List<Dictionary<string, object>>',
-    // kraken: privatePostDepositMethods['result'] is a list of method dicts.
     'fetchDepositMethods': 'List<Dictionary<string, object>>',
-    // mexc: both spot and (after wrapping the swap asset list) swap return an account dict with a `balances` array.
     'fetchAccountHelper': 'Dictionary<string, object>',
     'fetchMarketsV1': 'List<MarketInterface>',
     'fetchMyDustTrades': 'List<Trade>',
@@ -872,12 +783,10 @@ const TYPED_CORES: Record<string, string> = {
     'fetchDefaultMarkets': 'List<MarketInterface>',
     'fetchDeposit': 'Transaction',
     'fetchDepositAddress': 'DepositAddress',
-    // parseDepositAddresses(indexed=true) returns a network-keyed dict on every venue; the old List<DepositAddress> wrapper was a shape lie that threw at runtime
     'fetchDepositAddressesByNetwork': 'DepositAddresses',
     'fetchDepositAddressDefault': 'DepositAddress',
     'fetchDepositAddressSupplement': 'DepositAddress',
     'fetchDepositAddresses': 'List<DepositAddress>',
-    // fetchDepositAddressesByNetwork stays untyped: indexed parseDepositAddresses() returns a dict
     'fetchDepositWithdrawFee': 'DepositWithdrawFee',
     'fetchDeposits': 'List<Transaction>',
     'fetchDepositsOrWithdrawalsHelper': 'List<Transaction>',
@@ -903,7 +812,6 @@ const TYPED_CORES: Record<string, string> = {
     'fetchLedgerEntriesByIds': 'List<LedgerEntry>',
     'fetchLedgerEntry': 'LedgerEntry',
     'fetchLeverage': 'Leverage',
-    // parseLeverageTiers returns a symbol-keyed dict with NO top-level `info`; the struct ctor splats it (Helper.GetInfo yields null), so FromLeverageTiers inverts it exactly — the co...
     'fetchLeverageTiers': 'LeverageTiers',
     'fetchLiquidations': 'List<Liquidation>',
     'fetchLongShortRatio': 'LongShortRatio',
@@ -1009,7 +917,6 @@ const TYPED_CORES: Record<string, string> = {
     'fetchTrades': 'List<Trade>',
     'fetchTradesWs': 'List<Trade>',
     'fetchTradingFee': 'TradingFeeInterface',
-    // TradingFeeInterface.tiers (ts/src/base/types.ts) carries the cryptomus/onetrading volume-tier schedule, so the TradingFees struct is now lossless for every venue.
     'fetchTradingFees': 'TradingFees',
     'fetchPrivateTradingFees': 'TradingFees',
     'fetchPublicTradingFees': 'TradingFees',
@@ -1026,7 +933,6 @@ const TYPED_CORES: Record<string, string> = {
     'fetchTransactionFees': 'Dictionary<string, object>',
     'fetchTransactions': 'List<Transaction>',
     'fetchTransactionsByType': 'List<Transaction>',
-    // fetchTransactionsHelper stays untyped: dydx runs filterBy() over its result (VENUE_TYPED_CORES)
     'fetchTransactionsWithMethod': 'List<Transaction>',
     'fetchTransfer': 'TransferEntry',
     'fetchTransfers': 'List<TransferEntry>',
@@ -1059,7 +965,6 @@ const TYPED_CORES: Record<string, string> = {
     'transferIn': 'TransferEntry',
     'transferOut': 'TransferEntry',
     'transferUta': 'TransferEntry',
-    // watch* cores: To* materialises the snapshot the wrapper produced; names with consuming call sites (watchTickers, watchOHLCVForSymbols, watchMarkPrices, watchFundingRates) or a c...
     'watchBalance': 'Balances',
     'watchBidsAsks': 'Tickers',
     'watchFundingRate': 'FundingRate',
@@ -1084,24 +989,20 @@ const TYPED_CORES: Record<string, string> = {
     'watchUtaTickers': 'Tickers',
     'withdraw': 'Transaction',
     'withdrawWs': 'Transaction',
-    // the ws container families below snapshot the live cache exactly as the wrapper's `new Tickers(res)` / `new FundingRates(res)` did: the ctor re-materialises every row into a fres...
     'watchTickers': 'Tickers',
     'watchMarkPrices': 'Tickers',
     'watchFundingRates': 'FundingRates',
 };
-// watch* cores whose public shape is a SNAPSHOT of a live ws structure rather than a re-materialised unified struct. `.Copy()` is load-bearing: without it the caller holds the liv...
 const SNAPSHOT_CORES: Record<string, { type: string; helper: string; predictionType?: string; predictionHelper?: string }> = {
     'watchOrderBook': { 'type': 'ccxt.pro.IOrderBook', 'helper': 'ccxt.BaseExchange.ToOrderBookSnapshot', 'predictionType': 'ccxt.PredictionOrderBook', 'predictionHelper': 'ccxt.BaseExchange.ToPredictionOrderBookSnapshot', },
     'watchOrderBookForSymbols': { 'type': 'ccxt.pro.IOrderBook', 'helper': 'ccxt.BaseExchange.ToOrderBookSnapshot', },
 };
-// struct families with a reverse `FromX` / `FromXList` helper (cs/ccxt/base/Exchange.TypedCores.cs, `python3 build/generateTypedCoreHelpers.py --capabilities`).
 const REVERSIBLE_FAMILIES: string[] = [
     'Account', 'Balances', 'Currencies', 'DepositAddresses', 'FundingRateHistory', 'FundingRates',
     'LeverageTiers', 'MarginModes', 'MarginModification', 'MarketInterface', 'OpenInterests',
     'Order', 'OrderBook', 'Position', 'PredictionEvent', 'PredictionOrder', 'PredictionPosition',
     'Ticker', 'Tickers', 'Trade', 'TradingFees', 'Transaction',
 ];
-// the prediction tier (PredictionExchange : BaseExchange) is a sibling hierarchy with its own structures, so the same method name is typed differently there — no invariance conflict
 const PREDICTION_TYPED_CORES: Record<string, string> = {
     'cancelAllOrders': 'List<PredictionOrder>',
     'cancelOrder': 'PredictionOrder',
@@ -1115,11 +1016,9 @@ const PREDICTION_TYPED_CORES: Record<string, string> = {
     'fetchAccounts': 'List<Account>',
     'fetchCanceledOrders': 'List<PredictionOrder>',
     'fetchClosedOrders': 'List<PredictionOrder>',
-    // fetchEvent/fetchEvents/fetchEventsByQuery: the nested PredictionMarket carries the unified market-interface keys (base/quote/precision/limits/...) in its `extra` bag, which From...
     'fetchEvent': 'PredictionEvent',
     'fetchEvents': 'List<PredictionEvent>',
     'fetchEventsByQuery': 'List<Dictionary<string, object>>',
-    // venue-internal raw-page helpers: each returns one locally-built list of API rows and every consumer reads it through getArrayLength/getValue/safeList/promiseAll
     'fetchRawActiveMarkets': 'List<Dictionary<string, object>>',
     'fetchRawEventsBySearch': 'List<Dictionary<string, object>>',
     'fetchRawEventsList': 'List<Dictionary<string, object>>',
@@ -1130,7 +1029,6 @@ const PREDICTION_TYPED_CORES: Record<string, string> = {
     'fetchRawQuestionsList': 'List<Dictionary<string, object>>',
     'fetchRawTopics': 'List<Dictionary<string, object>>',
     'fetchSeriesEvents': 'List<Dictionary<string, object>>',
-    // the fetchMarkets family is deliberately absent so it falls through to TYPED_CORES 'List<MarketInterface>': FetchMarkets is declared on BaseExchange and C# overrides are invarian...
     'fetchMyTrades': 'List<PredictionTrade>',
     'fetchOpenInterest': 'PredictionOpenInterest',
     'fetchOpenOrders': 'List<PredictionOrder>',
@@ -1143,35 +1041,28 @@ const PREDICTION_TYPED_CORES: Record<string, string> = {
     'fetchPositions': 'List<PredictionPosition>',
     'fetchTicker': 'PredictionTicker',
     'fetchTickers': 'PredictionTickers',
-    // the prediction tier caches PredictionTicker rows, so its watchTickers snapshot is a PredictionTickers — it is a sibling hierarchy declaration, no invariance conflict
     'watchTickers': 'PredictionTickers',
     'fetchTrades': 'List<PredictionTrade>',
     'fetchTradingFee': 'PredictionTradingFee',
 };
-// per-venue typed cores (keyed by ts/src file id, derived venues resolve through their parent), consulted before the name-keyed tables; an empty string opts a venue out
 const VENUE_TYPED_CORES: Record<string, Record<string, string>> = {
     'alpaca': { 'fetchTransactionsHelper': 'List<Transaction>' },
     'hitbtc': { 'fetchTransactionsHelper': 'List<Transaction>' },
     'dydx': { 'fetchTransactionsHelper': 'List<Dictionary<string, object>>' },
     'poloniex': { 'fetchTransactionsHelper': 'Dictionary<string, object>' },
-    // sync homonyms: hashkey/kucoin/mexc/weex declare a SYNC createSpotOrderRequest and 29 venues a sync createOrderRequest — only these async declarations are typed
     'htx': { 'createSpotOrderRequest': 'Dictionary<string, object>' },
     'nado': { 'cancelAllOrdersRequest': 'Dictionary<string, object>', 'cancelOrdersRequest': 'Dictionary<string, object>', 'createOrderRequest': 'Dictionary<string, object>', 'editOrderRequest': 'Dictionary<string, object>', },
 };
-// ===== h29-C03 venue rows: options-cache readers return the cached safeDict row itself
+// ==== venue rows: options-cache readers return the cached safeDict row itself ====
 VENUE_TYPED_CORES['extended'] = { 'fetchExtendedAccount': 'IDictionary<string, object>' };
 VENUE_TYPED_CORES['dydx']['fetchDydxAccount'] = 'IDictionary<string, object>';
 VENUE_TYPED_CORES['coinbase'] = { 'fetchCurrenciesFromCache': 'IDictionary<string, object>' };
 VENUE_TYPED_CORES['binance'] = { 'fetchWallet': 'IDictionary<string, object>' };
 PREDICTION_TYPED_CORES['fetchOutcome'] = 'IDictionary<string, object>';
-// myriad's sole fetchRawQuestionById hands back the awaited response row or a safeDict row of the keyword search: both are named by the interface
 VENUE_TYPED_CORES['myriad'] = { 'fetchRawQuestionById': 'IDictionary<string, object>' };
-// setLeverage / setMarginMode hand back the raw venue response: most overrides return a Dictionary local, apex a safeDict row, so the interface names every override
 TYPED_CORES['setLeverage'] = 'IDictionary<string, object>';
 TYPED_CORES['setMarginMode'] = 'IDictionary<string, object>';
-// prediction binance completeRawTopics builds and returns a List<Dictionary<string, object>>
 PREDICTION_TYPED_CORES['completeRawTopics'] = 'List<Dictionary<string, object>>';
-// sync cores whose runtime value already is the named type (market / currency rows and their builders): every declaration is retyped and each return funnelled through ToDict (`as`...
 const SYNC_TYPED_CORES: Record<string, string> = {
     'safeMarketStructure': 'Dictionary<string, object>',
     'safeCurrencyStructure': 'Dictionary<string, object>',
@@ -1182,31 +1073,25 @@ const SYNC_TYPED_CORES: Record<string, string> = {
     'parseMarket': 'Dictionary<string, object>',
     'parseCurrency': 'Dictionary<string, object>',
     'createExpiredOptionMarket': 'Dictionary<string, object>',
-    // every declaration (base, bybit, xt) returns its own fresh symbol-keyed Dictionary local
     'parseLeverageTiers': 'Dictionary<string, object>',
 };
-// Core parameters that name a DICTIONARY ROW (`parse*(object row, …)`, `object currency`), keyed by position, with NO call-site wrap: every caller in cs/** already passes a Dictio...
 const CORE_DICT_ARGS: Record<string, number[]> = {
     'assignDefaultDepositWithdrawFees': [ 1 ], 'convertDerivativesId': [ 0 ], 'createTransferSettlementData': [ 1 ], 'createWithdrawalSettlementData': [ 2 ], 'getDedicatedNetworkId': [ 0 ],
     'getSupportedMapping': [ 1 ], 'parseAccountPosition': [ 0 ], 'parseAccountPositions': [ 0 ], 'parseBorrowRate': [ 1 ], 'parseCustomBalance': [ 0 ], 'parseDepositAddress': [ 1 ],
     'parseDepositAddressSpecial': [ 0 ], 'parseDepositWithdrawFee': [ 1 ], 'parseMarginLoan': [ 1 ], 'parseOption': [ 1 ], 'parsePortfolioDetails': [ 0 ], 'parseTradeQuote': [ 0 ],
     'parseTradingViewOHLCV': [ 0 ], 'parseTransactionFee': [ 1 ], 'parseWeiOrderBook': [ 0 ], 'safeCurrencyStructure': [ 0 ], 'parseLongShortRatio': [ 0 ],
 };
-// as CORE_DICT_ARGS, but a caller holds the row in an `IDictionary<string, object>` local, so the parameter is named by the interface
 const CORE_IDICT_ARGS: Record<string, number[]> = {
     'getOrderAmount': [ 0 ], 'internalFetchTransfers': [ 1 ], 'mergeBalanceAccount': [ 0 ], 'parseCancelOrders': [ 0 ], 'parseFundingRateWs': [ 0 ], 'parseLedgerEntry': [ 0 ], 'parseOutcomeMarket': [ 0 ],
     'parsePosition': [ 0 ], 'parsePredictionOpenInterest': [ 0 ], 'parseTransaction': [ 0 ], 'parseTransfer': [ 1 ], 'parseTransfers': [ 1 ], 'parseWsFundingRate': [ 0 ], 'parseWsUtaOrder': [ 0 ],
     'parseWsUtaPosition': [ 0 ], 'parseWsUtaTicker': [ 0 ], 'parseWsUtaTrade': [ 0 ], 'removeKeysFromDict': [ 0 ], 'invertFlatStringDictionary': [ 0 ], 'addKeyInArrayItems': [ 0 ],
 };
-// collection helpers whose every return site yields a list or null (a return-site census); the declaration is retyped and typeCollectionReturns() normalizes `return <own param>;` ...
 const COLLECTION_RETURN_METHODS: string[] = [
     'filterByKey', 'filterBySymbol', 'filterByLimit', 'filterBySinceLimit', 'filterByValueSinceLimit', 'filterBySymbolSinceLimit', 'filterByCurrencySinceLimit', 'filterBySymbolsSinceLimit',
     'filterByOutcomeSinceLimit', 'parseTrades', 'parseTradesHelper', 'parseOrders', 'parseOHLCV', 'parseOHLCVs', 'parseTransactions', 'parseLedger', 'parseLiquidations', 'marketIds', 'currencyIds',
     'marketCodes', 'marketSymbols', 'marketsForSymbols', 'parseMarkets', 'sortCursorPaginatedResult',
 ];
-// parseCurrencies returns its keyed `Dictionary<string, object> result` local: only the declaration changes
 const COLLECTION_RETURN_DICT_METHODS: string[] = [ 'parseCurrencies', ];
-// Venue-helper `object` parameters narrowed to `string?`, keyed by venue then method -> positions (one helper name can be a different method per venue class). Admitted only when e...
 const VENUE_STRING_ARGS: Record<string, Record<string, number[]>> = {
     'BaseExchange': { 'CancelAllContractOrders': [ 0 ], 'CancelAllSpotOrders': [ 0 ], 'FetchFundingHistory': [ 0 ], 'FetchMyLiquidations': [ 0 ], 'borrowIsolatedMargin': [ 0 ], 'calculateFee': [ 0, 1, 2 ], 'calculateRateLimiterCost': [ 2 ], 'createOHLCVObject': [ 0 ], 'repayIsolatedMargin': [ 0 ], 'repayMargin': [ 2 ], 'unWatchFundingRate': [ 0 ], 'unWatchMarkPrice': [ 0 ], 'unWatchMyTrades': [ 0 ], 'unWatchOrders': [ 0 ], 'unWatchTrades': [ 0 ] },
     'alpaca': { 'FetchTransactionsHelper': [ 0, 1 ], 'parseOrderStatus': [ 0 ], 'parseTimeInForce': [ 0 ], 'parseTransactionStatus': [ 0 ], 'parseTransactionType': [ 0 ] },
@@ -1349,15 +1234,10 @@ const VENUE_STRING_ARGS: Record<string, Record<string, number[]>> = {
     'woofipro': { 'FetchFundingHistory': [ 0 ], 'createOrderRequest': [ 0, 1, 2 ], 'modifyMarginHelper': [ 0, 2 ], 'parseLedgerEntryType': [ 0 ], 'parseOrderType': [ 0 ], 'parseTimeInForce': [ 0 ], 'parseTransactionStatus': [ 0 ] },
     'xt': { 'CreateContractOrder': [ 1, 2 ], 'CreateSpotOrder': [ 1, 2 ], 'FetchFundingHistory': [ 0 ], 'FetchOrdersByStatus': [ 0, 1 ], 'modifyMarginHelper': [ 0, 2 ], 'parseLedgerEntryType': [ 0 ], 'parseOrderStatus': [ 0 ], 'parseTransactionStatus': [ 0 ] },
 };
-// parseLeverageTiers marketIdKey: declared Str; every caller passes a string literal or omits it
 VENUE_STRING_ARGS['BaseExchange']['parseLeverageTiers'] = [ 2 ];
-// Non-core helper `object since/limit/until/amount/price` parameters narrowed to the box every caller passes (exact Int64?/double?/null, no conversion), keyed by method -> positio...
 const VENUE_NUMERIC_ARG_NAMES = [ 'since', 'limit', 'until', 'amount', 'price', 'status', 'outcomeSide', 'marketCount', 'id', 'marketId', 'scale' ];
-// intToRlpHex (value: Int): every caller passes a safeInteger / Int64? local
 VENUE_NUMERIC_ARG_NAMES.push ('value');
-// buildOutcomeSymbol (side: number): the body compares it with integer literals; no caller
 VENUE_NUMERIC_ARG_NAMES.push ('side');
-// Venue-helper `object` parameters typed `IList<object>`: the ts annotation is an array, the venue class declares the method once and no file calls it by that venue's binding.
 const VENUE_NUMERIC_ARGS: Record<string, Record<number, string>> = {
     'amountToPredictionPrecision': { 1: 'double?' },
     'borrowMargin': { 1: 'double?' },
@@ -1392,26 +1272,19 @@ const VENUE_NUMERIC_ARGS: Record<string, Record<number, string>> = {
     'seedOrderBook': { 2: 'Int64?' },
     'signAndCreateOrder': { 5: 'double?' },
     'titleForMarketSymbol': { 2: 'Int64?' },
-    // phemex: every caller passes a safeInteger / Int64? valueScale
     'toEn': { 1: 'Int64?' },
     'tokenizedConvertHistory': { 0: 'Int64?', 1: 'Int64?' },
-    // hitbtc / dydx / poloniex: since, limit are declared Int and every caller passes its own Int64? since / limit
     'FetchTransactionsHelper': { 1: 'Int64?', 2: 'Int64?', 3: 'Int64?' },
     'intToRlpHex': { 0: 'Int64?' },
     'buildOutcomeSymbol': { 1: 'Int64?' },
 };
-// Shadow-local uses that stay identities when the shadow takes the parameter's own type (same box, same overload); int literals for `Int64?` and `add (...)` keep `object`. Body te...
 const stripCsStringLiterals = (body: string): string => body.replace (/"(?:[^"\\\n]|\\.)*"/g, '""');
 const CORE_ARG_SHADOW_TYPES = [ 'string', 'Int64?', 'double?', 'bool?' ];
-// The `limit` core-arg shadow also admits `limitVar = callDynamically (…, "getLimit", …)` (ArrayCache declares `Int64? getLimit`, so the unbox names the existing box) and integer-...
 const CORE_ARG_SHADOW_LIMIT_SOURCE = 'limit';
-// `since` copies take the same literal-default write (`sinceVar ??= 0;`)
 const CORE_ARG_SHADOW_LITERAL_SOURCES = [ CORE_ARG_SHADOW_LIMIT_SOURCE, 'since' ];
 const CORE_ARG_SHADOW_LIMIT_GETLIMIT_RE = /^callDynamically\s*\(\s*[A-Za-z_]\w*\s*,\s*"getLimit"\s*,/;
 const CORE_ARG_SHADOW_LIMIT_LITERAL_RE = /^-?\d+$/;
-// identifiers the enclosing declaration already types `string`, whose `castCoreArgCallSites` wrap is a no-op (sibling families keep their casts)
 const CORE_ARG_CALL_SITE_TYPED_IDENTIFIERS = [ 'path', 'symbol' ];
-// Callees whose every definition in cs/** declares `object` at the argument's position, so an `object` and a string/nullable-numeric argument select the same overload and box. `Ge...
 const CORE_ARG_SHADOW_CALLEES = [
     'parseTimeframe', 'safeString', 'safeString2', 'safeStringN', 'safeBool', 'safeInteger', 'safeNumber', 'safeDict', 'safeValue', 'safeList', 'safeTicker', 'safeOrder', 'safeTrade', 'safeSymbol', 'getValue',
     'GetValue', 'isEqual', 'isTrue', 'isGreaterThan', 'isLessThan', 'isGreaterThanOrEqual', 'isLessThanOrEqual', 'mathMin', 'mathMax', 'subtract', 'multiply', 'divide', 'sum', 'filterBySymbolSinceLimit',
@@ -1420,30 +1293,21 @@ const CORE_ARG_SHADOW_CALLEES = [
     'ToOpenInterestList', 'ToTransferEntryList', 'FromOpenInterests', 'symbol', 'market', 'marketId', 'parseToInt', 'parseOHLCVs', 'parseOrders', 'parseTrades',
     'parseTransactions', 'findNearestCeiling',
 ];
-// Extension of the allowlist above: every definition of these names in cs/** types every position `object`, so a narrowed argument keeps the same overload and box.
 const CORE_ARG_SHADOW_NEW_CALLEES = [
     'subscribe', 'subscribePublic', 'subscribePublicUta', 'watchPublic', 'watchMultipleSubscription',
     'loadOutcome', 'iso8601', 'yyyymmdd', 'capitalize', 'numberToString', 'getMessageHash',
     'getUrlByMarketType', 'marketOrNull', 'safeCurrency', 'filterBy', 'inOp', 'inArray',
     'parseTransfers', 'parseOpenInterestsHistory', 'filterByOutcomeSinceLimit',
-    // `amountToPrecision` and `insertMissingCandles` type every position `object`; the three others carry one `string` position an `object` argument cannot reach today (no implicit ob...
     'amountToPrecision', 'currencyToPrecision', 'insertMissingCandles', 'parseBorrowRateHistory',
     'withdrawRequest',
 ];
-// Declared types `retypeIdentifierCopies` may name for a plain identifier copy (`object x = <typed param or local>;`). Every entry is a type the emitted tree already carries on a ...
 const IDENTIFIER_COPY_TYPES = [ 'string', 'string?', 'Int64?', 'double?', 'bool?', 'IList<object>', 'List<object>', 'Dictionary<string, object>', 'IDictionary<string, object>' ];
-// Sources (parameter names) whose copies are handled by the core-arg shadow passes, so `retypeIdentifierCopies` never retypes them.
 const IDENTIFIER_COPY_SKIPPED_SOURCES = [ 'limit', 'symbol', 'timeframe', 'since', 'currency', 'tag' ];
 const IDENTIFIER_COPY_SKIPPED_ALIASES = [ 'limitVar', 'symbolVar', 'timeframeVar', 'sinceVar', 'currencyVar', 'tagVar', 'startTime', 'tag' ];
-// Callees every definition of which declares `object` in the position an argument lands in (`currency`, `networkIdToCode`, `safeCurrencyCode`, `safeOutcome`, `safeOutcomeSymbol`, ...
 const IDENTIFIER_COPY_IDENTITY_CALLEES = [ 'currency', 'networkIdToCode', 'safeCurrencyCode', 'safeOutcome', 'safeOutcomeSymbol', 'filterByValueSinceLimit', 'getArrayLength', 'resolve' ];
-// `resolve`: ws/Client.cs `resolve(object content, object messageHash2)` and ws/Future.cs `resolve(object data)` ws/Exchange.WsBridge.cs `watch` / `watch<T>`: every position `obje...
 const IDENTIFIER_COPY_OBJECT_CALLEES = [ 'watch' ];
-// Box-identical widening edges a write may cross: `List<object>` implements `IList<object>`, and `string?` is the same C# type as `string` (a CS86xx warning is all the annotation ...
 const IDENTIFIER_COPY_WIDENING: Record<string, boolean> = { 'List<object>->IList<object>': true, 'Dictionary<string, object>->IDictionary<string, object>': true, 'string?->string': true, };
-// Identifiers whose call-site wrap is skipped when their nearest in-scope declaration is exactly the narrowed type (`string code`, `string tag`/`tagVar`): the cast would be an ide...
 const CORE_ARG_CAST_EXEMPT_NAMES = [ 'code', 'codeVar', 'tag', 'tagVar' ];
-// Hand-written / base-emitted producers whose declared return type is `string`/`string?`: a `((string)this.<name>(...))` wrap is an identity conversion, so the cast can go. A name...
 const STRING_PRODUCER_HELPERS: Record<string, string> = {
     safeString: 'cs/ccxt/base/Exchange.SafeMethods.cs:129 string?', safeString2: 'cs/ccxt/base/Exchange.SafeMethods.cs:131 string?', safeStringUpper: 'cs/ccxt/base/Exchange.SafeMethods.cs:139 string?',
     safeStringLower: 'cs/ccxt/base/Exchange.SafeMethods.cs:157 string?', safeStringLower2: 'cs/ccxt/base/Exchange.SafeMethods.cs:163 string?',
@@ -1451,9 +1315,7 @@ const STRING_PRODUCER_HELPERS: Record<string, string> = {
     findTimeframe: 'cs/ccxt/base/Exchange.BaseMethods.cs:630 string?', json: 'cs/ccxt/base/Exchange.Functions.cs:325 string', ethGetAddressFromPrivateKey: 'cs/ccxt/base/Exchange.ETH.cs:322 string',
     numberToString: 'cs/ccxt/base/Exchange.Number.cs:427 string', intToBase16: 'cs/ccxt/base/Exchange.Encode.cs:265 string', urlencode: 'cs/ccxt/base/Exchange.Encode.cs:364 string',
 };
-// the `public string <name> { get; set; }` block of cs/ccxt/base/Exchange.Options.cs (partial class BaseExchange, lines 89-96) -- every tier inherits them, no venue declares a twi...
 const STRING_PRODUCER_FIELDS = [ 'secret', 'apiKey', 'password', 'uid', 'accountId', 'login', 'privateKey', 'walletAddress', 'twofa', ];
-// parse* cores whose `market` parameter is only ever a market row: every call site passes null, a Dictionary<string, object> / IDictionary<string, object> value, or an admitted na...
 const PARSE_MARKET_PARAM_DICTS: string[] = [
     'parseADLRank', 'parseAccountPosition', 'parseBorrowInterest', 'parseBorrowInterests',
     'parseEmulatedLeverageTiers', 'parseFeeTiers', 'parseFundingFeeToPrecision',
@@ -1472,7 +1334,6 @@ const PARSE_MARKET_PARAM_DICTS: string[] = [
     'parseWsOrderTrade', 'parseWsOrderUpdate', 'parseWsPosition', 'parseWsTrades',
     'parseWsUpdatedTicker', 'parseWsUtaOrder', 'parseWsUtaPosition', 'parseWsUtaTicker',
     'parseWsUtaTrade',
-    // Further `object market` parameters admitted by the same rule (call sites pass null / a Dictionary / IDictionary / an admitted name's own `market`, fixed point over both lists; b...
     'CreateSpotOrder', 'CreateSwapOrder', 'checkContractMarket', 'createOrderRequest',
     'createPublicRequest', 'createSpotOrderRequest', 'customHandleDelta', 'customHandleDeltas',
     'customParseBidAsk', 'customParseOrderBook', 'editOrderRequest', 'fetchMyTradesFromTransactions', 'findOutcomeInMarket',
@@ -1487,14 +1348,11 @@ const PARSE_MARKET_PARAM_DICTS: string[] = [
     'spotOrderPrepareRequest',
     'subscribe', 'toEp', 'toEv', 'toSandboxMarketId', 'unSubscribe', 'unWatch', 'unWatchPublic',
     'unsubscribePublic', 'watchPublic', 'wathPublic',
-    // row builders whose every caller passes null, a dictionary or an admitted name's own `market`
     'fromEr', 'parseContractTrade', 'parseSpotOrUtaTrade',
 ];
-// the emitted declaration line the pass rewrites, and the `market` parameter inside it (with and without the null default -- some venues declare the parameter required)
 const PARSE_MARKET_SIG_RE = /^(\s*)public (async )?(virtual|override) ([\w<>., ?]+) (\w+)(?:<T>)?\((.*)\)\s*$/;
 const PARSE_MARKET_PARAM_RE = /([(,]\s*)object(\s+market\s*=\s*null)(?=[,)])/g;
 const PARSE_MARKET_PARAM_REQUIRED_RE = /([(,]\s*)object(\s+market)(?=[,)])/g;
-// ws handler `object message` -> `Dictionary<string, object>` where every reference passes a dict: a dispatch-table entry selected by a key read off the message, or a direct call ...
 const WS_HANDLER_DICT_MESSAGE: Record<string, string[]> = {
     alpaca: [ 'handleMyTrade', 'handleOrder', 'handleTradeUpdate' ],
     apex: [ 'handleAccount', 'handleAuthenticate', 'handleOHLCV', 'handleOrderBook', 'handlePong', 'handleSubscriptionStatus', 'handleTicker', 'handleTrades' ],
@@ -1547,7 +1405,6 @@ const WS_HANDLER_DICT_MESSAGE: Record<string, string[]> = {
     woofipro: [ 'handleAuth', 'handleBalance', 'handleBidAsk', 'handleOHLCV', 'handleOrderBook', 'handleOrderUpdate', 'handlePing', 'handlePong', 'handlePositions', 'handleSubscribe', 'handleTicker', 'handleTickers', 'handleTrade' ],
     xt: [ 'handleBalance', 'handleErrorMessage', 'handleFundingRate', 'handleMyTrades', 'handleOHLCV', 'handleOrder', 'handleOrderBook', 'handlePosition', 'handleTicker', 'handleTickers', 'handleTrade' ],
 };
-// ws handlers whose dispatcher hands an `IDictionary<string, object>`: retyped to the interface, the box the argument already has, so no call site changes. Admitted only when ever...
 const WS_HANDLER_IDICT_MESSAGE: Record<string, string[]> = {
     aster: [ 'handleBalanceAndPosition', 'handleBidAsk', 'handleOHLCV', 'handleOrder', 'handleOrderBook', 'handlePositions', 'handleTicker', 'handleTrade' ],
     bingx: [ 'handleUnSubscription' ],
@@ -1571,27 +1428,19 @@ const WS_HANDLER_IDICT_MESSAGE: Record<string, string[]> = {
     kucoin: [ 'handleOrderBookSubscription' ],
     woo: [ 'handleOrderBookSubscription' ],
 };
-// handleOrder: every caller passes a dict-typed local (binance messageValue / normalizedOrder, modetrade order / dataDict)
 WS_HANDLER_IDICT_MESSAGE.binance.push ('handleOrder');
 WS_HANDLER_IDICT_MESSAGE.modetrade.push ('handleOrder');
-// handleBalanceWs: only reached through the subscription's `method` slot, which handleMessage invokes with its dict-typed messageValue
 WS_HANDLER_IDICT_MESSAGE.binance.push ('handleBalanceWs');
-// `sign()` / `handleErrors()` parameter types keyed by POSITION (overrides rename parameters; types are invariant), matching the hand-written base Exchange.cs. No `Var` shadow: ev...
-// Methods whose trailing `parameters` is typed `Dictionary<string, object> parameters = null`. C# overrides are invariant on parameter types, so a name is listed only when every d...
 const GLOBAL_WRAPPER_FILE = './cs/ccxt/base/Exchange.Wrappers.cs';
-// the fine-split moves the 62 symbol-based trading methods onto the concrete `Exchange` tier (not BaseExchange), so the sibling PredictionExchange tier does not inherit them
 const GLOBAL_TRADING_WRAPPER_FILE = './cs/ccxt/base/Exchange.TradingWrappers.cs';
 const BASE_TRADING_METHODS_FILE = './cs/ccxt/base/Exchange.TradingMethods.cs';
 const EXCHANGE_WRAPPER_FOLDER = './cs/ccxt/wrappers/'
-// ws + prediction class aliases are consolidated into one file each, mirroring the REST Exchange.Wrappers.cs, so no per-exchange wrapper directory survives
 const WS_CLASS_ALIAS_FILE = './cs/ccxt/ws/Exchange.WsAliases.cs'
 const PREDICTION_CLASS_ALIAS_FILE = './cs/ccxt/base/Exchange.PredictionAliases.cs'
 const PREDICTION_WS_CLASS_ALIAS_FILE = './cs/ccxt/base/Exchange.PredictionWsAliases.cs'
 const ERRORS_FILE = './cs/ccxt/base/Exchange.Errors.cs';
 const BASE_METHODS_FILE = './cs/ccxt/base/Exchange.BaseMethods.cs';
-// safeDict/safeList family: the printer emits `object` returns, the bodies return the real type, so signature and returns are retyped (found value cast, default handed back with `...
 const SAFE_COLLECTION_HELPER_TYPES: Record<string, string> = { 'safeDict': 'IDictionary<string, object>', 'safeDict2': 'IDictionary<string, object>', 'safeDictN': 'IDictionary<string, object>', 'safeList': 'List<object>', 'safeList2': 'List<object>', 'safeListN': 'List<object>', };
-// Native C# members for the list wrappers the printer emits (`getArrayLength(x)`, `((IList<object>)x) .ToArray()/.First()/.Last()`). The receiver counts only when its own declarat...
 const CSHARP_MEMBER_SIGNATURE = /^\s*(?:public|private|protected|internal)\b/;
 const CSHARP_TYPE_TOKEN = '[A-Za-z_][\\w.]*(?:<[^<>]*(?:<[^<>]*>)?[^<>]*>)?(?:\\?)?(?:\\[\\])?';
 const CSHARP_TYPED_BINDING = new RegExp ('^\\s*(' + CSHARP_TYPE_TOKEN + ')\\s+([A-Za-z_]\\w*)\\s*(?:=\\s*(.*))?$');
@@ -1602,11 +1451,8 @@ const CSHARP_NON_TYPES = new Set ([ 'return', 'if', 'else', 'for', 'foreach', 'w
     'namespace', 'delegate', 'event', 'params', 'checked', 'unchecked', 'from', 'where', 'select' ]);
 const CSHARP_LIST_TYPE_RECEIVER = /^(?:IList|IReadOnlyList|List)</;
 const CSHARP_LIST_RECEIVER_CALL = /getArrayLength\(([A-Za-z_]\w*)\)|\(\(IList<object>\)([A-Za-z_]\w*)\)\.(ToArray|First|Last)\(\)/g;
-// `((IList<object>)x)` is an identity conversion when x's emitted type already is List/IList<object>; dropped only before accesses that resolve identically (indexer, Add, ToArray,...
 const CSHARP_IDENTITY_LIST_CAST = /\(\(IList<object>\)\s*([A-Za-z_]\w*)\s*\)(\.Add\(|\[|\.ToArray\(\)|\.First\(\)|\.Last\(\))/g;
-// the same identity around the hand-written ws cache: `ccxt.pro.OrderBook.cache` is declared `IList<object>` (cs/ccxt/ws/OrderBook.cs:22/:33), so the cast is a no-op on that membe...
 const CSHARP_ORDERBOOK_CACHE_CAST = /\(\(IList<object>\)(?:\(IList<object>\))?\(+([A-Za-z_]\w*) as ccxt\.pro\.OrderBook\)\.cache\)+\.Add\(/g;
-// locate a whole transpiled C# method by name — the span stripCSharpMethod() cuts out, kept addressable so a rewritten method can be spliced back at its original position
 function findCSharpMethodSpan (body: string, name: string): { start: number, end: number, method: string } | undefined {
     const sigRe = new RegExp ('\\n([ \\t]*)public [^\\n]*\\b' + name + '\\s*\\(');
     const m = sigRe.exec (body);
@@ -1626,9 +1472,7 @@ const BASE_TESTS_FOLDER = './cs/tests/Generated/Base';
 const BASE_TESTS_FILE =  './cs/tests/Generated/TestMethods.cs';
 const EXCHANGE_BASE_FOLDER = './cs/tests/Generated/Exchange/Base/';
 const EXCHANGE_GENERATED_FOLDER = './cs/tests/Generated/Exchange/';
-// default min(2, AP): 2w + shared-Program chunks is within ~10–15% of 4w and uses fewer cores. Override with CCXT_TRANSPILE_PROCESSES.
 function csharpWorkerThreads () { const requested = Number (process.env.CCXT_TRANSPILE_PROCESSES); if (requested > 0) { return Math.min (requested, 3); } return Math.max (1, Math.min (2, os.availableParallelism ())); }
-// Typed-core return conversions the operand's declared type makes unnecessary, proven from the runtime's declarations: `From<T>(v)` is the identity, `To<R>(x)` on an `R` operand i...
 interface CsharpRuntimeDecl { ret: string, params: { type: string, name: string }[], body: string }
 const CSHARP_RUNTIME_BASE_DIR = resolve (__dirname, '..', 'cs', 'ccxt', 'base')
 const CSHARP_RUNTIME_BOOK_FILE = resolve (__dirname, '..', 'cs', 'ccxt', 'ws', 'OrderBook.cs')
@@ -1636,9 +1480,7 @@ const CSHARP_RUNTIME_DECL_RE = /^\s*public\s+(?:(?:static|async|virtual|override
 let csharpRuntimeBaseDecls: Map<string, CsharpRuntimeDecl[]> | undefined
 let csharpRuntimeBookDecls: Map<string, CsharpRuntimeDecl[]> | undefined
 let csharpOwnDeclsCache: { content: string, decls: Map<string, CsharpRuntimeDecl[]> } | undefined
-// `long` and `Int64` are one C# type
 function csharpNormalizeDeclaredType (type: string): string { return type.replace (/\blong\b/g, 'Int64').replace (/\s+/g, ' ').trim () }
-// The C# type each BaseExchange member declares in cs/ccxt/base/Exchange.Options.cs; the printer uses it to emit native dictionary reads for `this.<member>[key]` / `key in this.<m...
 let csharpDeclaredBaseFieldTypesCache: { [name: string]: string } | undefined
 let csharpDeclaredUniqueMethodsCache: string[] | undefined
 const CSHARP_BASE_FIELD_DECLARATION = /^\s*public\s+(?!static\b|virtual\b|override\b|async\b|class\b)([A-Za-z_][\w<>,. ?]*?)\s+([A-Za-z_]\w*)\s*(?:\{|=|;)/
@@ -1665,7 +1507,6 @@ function csharpDeclaredBaseFieldTypes (): { [name: string]: string } {
     csharpDeclaredBaseFieldTypesCache = table
     return { ...table }
 }
-// method names declared once in ts/src (outside base/, test/) with a non-Promise return annotation: the candidates of the printer's inferred collection return (config.csharp.uniqu...
 function csharpDeclaredUniqueMethods (): string[] {
     if (csharpDeclaredUniqueMethodsCache !== undefined) { return csharpDeclaredUniqueMethodsCache.slice () }
     const counts = new Map<string, number> ()
@@ -1681,7 +1522,6 @@ function csharpDeclaredUniqueMethods (): string[] {
             const text = isTsIndexSource (entry.name) ? readTsIndexSource (full) : undefined
             for (const m of text !== undefined ? text.matchAll (declaration) : []) {
                 counts.set (m[2], (counts.get (m[2]) ?? 0) + 1)
-                // an async method counts with its Promise<T> annotation; the printer reads T
                 const asyncOk = /\basync\b/.test (m[1]) === /^Promise\b/.test (m[3] ?? '')
                 if (m[3] && asyncOk && !/\boverride\b/.test (m[1]) && !/[\\/](base|test)[\\/]/.test (full)) annotated.add (m[2])
             }
@@ -1720,7 +1560,6 @@ function csharpScanDeclarations (lines: string[]): Map<string, CsharpRuntimeDecl
             const tokens = part.split ('=')[0].trim ().split (/\s+/)
             if (tokens.length >= 2) { params.push ({ type: csharpNormalizeDeclaredType (tokens.slice (0, -1).join (' ')), name: tokens[tokens.length - 1] }) }
         }
-        // a brace-scoped body on the following lines (one-statement helpers, `limit()`)
         const body: string[] = []
         if (/\{\s*$/.test (lines[i]) || ((i + 1 < lines.length) && (lines[i + 1].trim () === '{'))) {
             let depth = 0
@@ -1739,7 +1578,6 @@ function csharpScanDeclarations (lines: string[]): Map<string, CsharpRuntimeDecl
 }
 function csharpRuntimeDeclarations (): Map<string, CsharpRuntimeDecl[]> {
     if (csharpRuntimeBaseDecls === undefined) {
-        // Exchange.BaseMethods.cs is regenerated by the same run: a type read from it would depend on stage order
         const lines: string[] = []
         for (const name of fs.readdirSync (CSHARP_RUNTIME_BASE_DIR).filter ((n) => n.endsWith ('.cs') && n !== 'Exchange.BaseMethods.cs').sort ()) {
             lines.push (...fs.readFileSync (join (CSHARP_RUNTIME_BASE_DIR, name), 'utf8').split ('\n'))
@@ -1748,7 +1586,6 @@ function csharpRuntimeDeclarations (): Map<string, CsharpRuntimeDecl[]> {
     }
     return csharpRuntimeBaseDecls
 }
-// `IOrderBook limit();` on the ws interface and every implementation returning `this`: the live, non-null book, so `.Copy()` is the snapshot helper's own arm
 function csharpBookLimitReturnsSelf (): boolean {
     if (csharpRuntimeBookDecls === undefined) {
         const lines = fs.readFileSync (CSHARP_RUNTIME_BOOK_FILE, 'utf8').split ('\n')
@@ -1759,13 +1596,11 @@ function csharpBookLimitReturnsSelf (): boolean {
     }
     return csharpRuntimeBookDecls.has ('limit')
 }
-// the From* helpers whose reverse conversion is the identity for their typed core's own type: the consumer keeps the bare value, so no call is printed and no runtime definition is...
 const CSHARP_IDENTITY_FROM_HELPERS: Record<string, string> = { 'FromDict': 'Dictionary<string, object>', 'FromInt64': 'Int64', 'FromStringValue': 'string', 'FromStringList': 'List<string>', }
 function csharpHelperIsIdentity (helper: string, type: string): boolean {
     const name = helper.replace (/^ccxt\.BaseExchange\./, '')
     return Object.prototype.hasOwnProperty.call (CSHARP_IDENTITY_FROM_HELPERS, name) && (CSHARP_IDENTITY_FROM_HELPERS[name] === type)
 }
-// the declared C# type of a return operand: a local / parameter bound exactly once in the method (a foreach variable counts as a second binding), or a `this.<name>(...)` call whos...
 function csharpDeclaredOperandType (value: string, content: string, methodLines: string[]): string {
     const lines = methodLines.filter ((line) => line !== null)
     if (/^[A-Za-z_]\w*$/.test (value)) {
@@ -1827,7 +1662,6 @@ function csharpDeclaredOperandType (value: string, content: string, methodLines:
     for (const d of (csharpRuntimeDeclarations ().get (call[1]) ?? []).concat (csharpOwnDeclsCache.decls.get (call[1]) ?? [])) { types.add (d.ret) }
     return (types.size === 1) ? Array.from (types)[0] : ''
 }
-// the native expression a `To<R>(object)` wrapper collapses to, or '' when the helper stays
 function csharpNativeCoreConversion (helper: string, value: string, content: string, methodLines: string[]): string {
     const name = helper.replace (/^ccxt\.BaseExchange\./, '')
     const operand = csharpDeclaredOperandType (value, content, methodLines)
@@ -1877,7 +1711,6 @@ function csharpNativeCoreConversion (helper: string, value: string, content: str
     }
     return ''
 }
-// single-struct To* helpers whose concrete dictionary operand can construct the struct directly
 const CSHARP_NATIVE_STRUCT_TO: Record<string, string> = {
     'ToCrossBorrowRate': 'CrossBorrowRate',
     'ToCrossBorrowRates': 'CrossBorrowRates',
@@ -1903,12 +1736,10 @@ const CSHARP_NATIVE_STRUCT_TO: Record<string, string> = {
     'ToPredictionTradingFee': 'PredictionTradingFee',
     'ToPredictionTicker': 'PredictionTicker',
 }
-// A typed-core `return` whose operand already has the dictionary type the To* funnel materialises prints bare. Proofs come from emitted declaration text only (this file, cs/ccxt/b...
 const CSHARP_RET_TARGETS = [ 'Dictionary<string, object>', 'List<Dictionary<string, object>>' ]
 const CSHARP_RET_ROOT = resolve (__dirname, '..', 'cs', 'ccxt')
 const CSHARP_RET_API_METHOD = /^\s*public async Task<(.+)> (\w+) \(object parameters = null\)/
 const CSHARP_RET_SIGNATURE = /^\s*(?:public|private|protected|internal)\s+(?:static\s+|async\s+|virtual\s+|override\s+|new\s+|sealed\s+)*([\w<>,.?\[\]\s]+?)\s+([A-Za-z_]\w*)(?:<T>)?\s*\(/
-// one local declaration; `var` counts as an occurrence but can never prove a type
 const CSHARP_RET_DECLARATION = /^\s*(var|object|string\??|bool\??|double\??|Int64\??|int\??|I?List<[\w<>,.? ]*>|I?Dictionary<[\w<>,.? ]*>|ccxt\.[\w.<>?]+)\s+([A-Za-z_]\w*)\s*(?:=[^=]|;)/
 const CSHARP_RET_FOREACH = /^\s*foreach\s*\(\s*([\w<>,.?\s]+?)\s+([A-Za-z_]\w*)\s+in\b/
 const CSHARP_RET_IDENTIFIER = /^[A-Za-z_]\w*$/
@@ -1917,12 +1748,10 @@ const CSHARP_RET_BARE_CALL = /^(await\s+)?([A-Za-z_]\w*)\s*\(/
 const csharpRetApiTables = new Map<string, Map<string, string> | undefined> ()
 const csharpRetSameFileSignatures = new Map<string, Map<string, Set<string>>> ()
 let csharpRetBaseSignatures: Map<string, Set<string>> | undefined
-// the venue id the content is emitted into: the generated class carries it
 function csharpRetVenue (content: string): string {
     const match = /^\s*public (?:partial )?class (\w+)/m.exec (content)
     return (match === null) ? '' : match[1]
 }
-// implicit-API endpoints: the generated wrapper's own `Task<T>` is what the compiler sees
 function csharpRetApiTable (venue: string, prediction: boolean): Map<string, string> | undefined {
     if (venue === '') { return undefined }
     const key = (prediction ? 'prediction:' : 'root:') + venue
@@ -1948,7 +1777,6 @@ function csharpRetApiTable (venue: string, prediction: boolean): Map<string, str
     csharpRetApiTables.set (key, table)
     return table
 }
-// add each signature's declared return type in `text` to `index` (by method name)
 function csharpRetIndexSignatures (index: Map<string, Set<string>>, text: string): Map<string, Set<string>> {
     for (const line of text.split ('\n')) {
         const match = CSHARP_RET_SIGNATURE.exec (line)
@@ -1964,7 +1792,6 @@ function csharpRetBaseIndex (): Map<string, Set<string>> {
     for (const file of files) {
         let text
         try { text = fs.readFileSync (join (CSHARP_RET_ROOT, 'base', file), 'utf8') } catch (e) { continue }
-        // a generated base file is rewritten during this same build: reading it here would make the proof depend on the pass order, so only the hand-written files are evidence
         if (text.indexOf ('IT IS GENERATED AND WILL BE OVERWRITTEN') !== -1) { continue }
         csharpRetIndexSignatures (index, text)
     }
@@ -1979,9 +1806,7 @@ function csharpRetSameFileIndex (content: string): Map<string, Set<string>> {
     csharpRetSameFileSignatures.set (content, index)
     return index
 }
-// every declared C# return type of `name` the emitted text proves; >1 distinct spelling is unproven
 function csharpRetDeclaredReturnTypes (content: string, name: string): string[] {
-    // a pascalized call site reads the camelCase declaration (typeCores runs before the rename)
     const sameFile = csharpRetSameFileIndex (content)
     const found = sameFile.get (name) ?? sameFile.get (name.charAt (0).toLowerCase () + name.slice (1)) ?? csharpRetBaseIndex ().get (name)
     return [ ...(found ?? []) ]
@@ -2006,7 +1831,6 @@ function csharpRetSplitParams (plist: string): string[] {
     out.push (current)
     return out.filter ((p) => p.trim () !== '')
 }
-// name -> every binding the method text declares (one binding per name per method in C#, except sibling blocks, whose duplicate makes the name unprovable)
 function csharpRetMethodBindings (methodLines: string[]): Map<string, string[]> {
     const bindings = new Map<string, string[]> ()
     const add = (name: string, type: string) => bindings.set (name, (bindings.get (name) ?? []).concat (type))
@@ -2022,7 +1846,6 @@ function csharpRetMethodBindings (methodLines: string[]): Map<string, string[]> 
         const loop = CSHARP_RET_FOREACH.exec (line)
         if (loop !== null) { add (loop[2], loop[1].trim ()) }
     }
-    // parameters of the enclosing signature line
     const signature = (methodLines.length > 0) ? methodLines[0] : ''
     const open = signature.indexOf ('(')
     const close = signature.lastIndexOf (')')
@@ -2034,7 +1857,6 @@ function csharpRetMethodBindings (methodLines: string[]): Map<string, string[]> 
     }
     return bindings
 }
-// whether wrapping `expr` in the helper materialising `targetType` only renames its type
 function csharpReturnIsAlreadyTyped (expr: string, targetType: string, content: string, methodLines: string[], prediction = false): boolean {
     const h140c03 = h140C03ReturnIsTyped (expr, targetType, methodLines); if (h140c03 !== undefined) return h140c03
     const h30c03 = h30C03OutcomeReturnIsTyped (expr, targetType); if (h30c03 !== undefined) return h30c03
@@ -2042,17 +1864,13 @@ function csharpReturnIsAlreadyTyped (expr: string, targetType: string, content: 
     if (CSHARP_RET_TARGETS.indexOf (targetType) === -1) { return false }
     const value = expr.trim ()
     if (value === '') { return false }
-    // `null` fits every reference-typed return: the helper hands it back unchanged
     if (value === 'null' || value.startsWith ('new ' + targetType)) return true;
-    // a hand-written base field declared with the target type (the field table below)
     if (/^this\.[A-Za-z_]\w*$/.test (value) && (CSHARP_INOP_DICT_FIELDS[value.slice (5)] === targetType) && (targetType === 'Dictionary<string, object>')) { return true }
-    // generic `List<T> sortBy<T>(IList<T> ...)` (Exchange.Generic.cs) binds over the object overload
     const sorted = /^(?:this|base)\.sortBy\(([A-Za-z_]\w*), [^()]*\)$/.exec (value)
     if ((sorted !== null) && (targetType === 'List<Dictionary<string, object>>')) {
         const types = csharpRetMethodBindings (methodLines).get (sorted[1])
         return (types !== undefined) && (types.length === 1) && (types[0] === targetType)
     }
-    // generic `List<T> filterBy*SinceLimit<T>(IList<T> ...)` over a local bound once as the target list
     const filtered = /^this\.(?:filterBySinceLimit|filterBySymbolSinceLimit|filterByCurrencySinceLimit)\(([A-Za-z_]\w*), [^()]*(?:\([^()]*\)[^()]*)*\)$/.exec (value)
     if ((filtered !== null) && (targetType === 'List<Dictionary<string, object>>')) {
         const types = csharpRetMethodBindings (methodLines).get (filtered[1])
@@ -2078,7 +1896,6 @@ function csharpReturnIsAlreadyTyped (expr: string, targetType: string, content: 
     }
     return false
 }
-// --self-test: each return/argument identity accepts only its own declared shape
 function csharpReturnIdentitySelfTest (): string[] {
     const pad = '    '
     const wrap = (lines: string[]) => [ 'public class Test {', pad + 'public virtual Dictionary<string, object> helper(object value = null)', pad + '{', pad + pad + 'return null;', pad + '}', pad + 'public async override Task<Dictionary<string, object>> f(object parameters = null)', pad + '{' ].concat (lines, [ pad + '}', '}' ]).join ('\n')
@@ -2126,7 +1943,6 @@ function csharpReturnIdentitySelfTest (): string[] {
     }
     return problems
 }
-// --self-test: each rule accepts only its own declared shape
 function csharpTypedCoreConversionSelfTest (): string[] {
     const problems: string[] = []
     const expect = (name: string, got: string | boolean, expected: string | boolean) => { if (got !== expected) { problems.push ('[RF-cs-2-d] ' + name + ' expected `' + expected + '` got `' + got + '`') } }
@@ -2223,27 +2039,77 @@ function csharpTypedCoreConversionSelfTest (): string[] {
     expect ('ohlcv-direct-no-to', directOut.includes ('ToOHLCVList'), false);
     return problems
 }
+// ==== C# Transpiler Driver ====
+const WS_SKIP_HANDLERS = new Set ([ 'handleMessage', 'handleTextMessage', 'handleListMessage', 'handleBinaryMessage', 'handleErrorMessage' ]);
+const CS_VALUE_NULLABLE_TYPES = new Set<string> ([ 'Int64?', 'int?', 'Int32?', 'long?', 'double?', 'bool?', 'float?', 'decimal?', 'byte?', 'sbyte?', 'short?', 'ushort?', 'uint?', 'UInt32?', 'UInt64?', 'char?' ]);
+const CS_SCALAR_TYPES = new Set<string> ([ 'var', 'string', 'string?', 'object', 'bool', 'bool?', 'double', 'double?', 'int', 'int?', 'long', 'long?', 'decimal', 'float', 'Int64', 'Int64?', 'char', 'byte', 'byte[]', 'uint', 'Int32', 'Int32?' ]);
+const CS_KEYWORDS = new Set<string> ([ 'return', 'throw', 'await', 'new', 'else', 'if', 'while', 'switch', 'case', 'using', 'yield', 'is', 'as', 'out', 'ref', 'not', 'in', 'do', 'try', 'catch', 'for', 'foreach', 'lock', 'get', 'set', 'typeof', 'default', 'var' ]);
+const CS_DECL_SKIP_KEYWORDS = new Set<string> ([ 'return', 'else', 'new', 'throw', 'await', 'case', 'in', 'is', 'as' ]);
+const EXCHANGE_DICT_FIELDS = new Set<string> ([ 'has', 'balance', 'tickers', 'fundingRates', 'bidsasks', 'trades', 'ohlcvs', 'orderbooks', 'markets', 'markets_by_id', 'currencies_by_id', 'options' ]);
+const ARRAY_CACHE_FIELDS = new Set<string> ([ 'this.orders', 'this.myTrades', 'this.liquidations' ]);
+const EXCHANGE_STRING_FIELDS = new Set<string> ([ 'this.id', 'this.hostname', 'this.last_http_response', 'this.wsProxy', 'this.ws_proxy', 'this.wssProxy', 'this.wss_proxy' ]);
+const CS_NON_NULL_NUMERIC = new Set<string> ([ 'double', 'Int64', 'int', 'long' ]);
+const CS_NULLABLE_NUMERIC = new Set<string> ([ 'double?', 'Int64?', 'long?' ]);
+const EMPTY_STR_MAP = new Map<string, string> ();
+const ARITH_CAST_RE = /^\((double\??|Int64\??|int\??)\)(.+)$/;
+const ARITH_INT_RE = /^-?\d{1,9}$/;
+const ARITH_INT64_RE = /^\d{1,15}L$/;
+const ARITH_DOUBLE_RE = /^\d+\.\d+$/;
+const ARITH_TIME_RE = /^this\.(milliseconds|seconds)\(\)$/;
+const ARITH_PARSE_INT_RE = /^this\.parseToInt\(/;
+const ARITH_LEN_OR_TF_RE = /^(?:getArrayLength|this\.parseTimeframe)\([A-Za-z_]\w*\)$/;
 class NewTranspiler {
-    transpiler!: Transpiler;
-    pythonStandardLibraries;
+    // ==== Fields, Constructor & Config ====
     piscina: Piscina | undefined;
     oldTranspiler = new OldTranspiler();
-    // true while transpiling the prediction-market exchanges (ts/src/prediction/), which live in the ccxt.prediction / ccxt.prediction.pro namespaces
     isPrediction = false;
-    // the ts/src id of the class currently being emitted ('' for the base tiers and the tests), so VENUE_TYPED_CORES can type one method name per class
     currentVenue = '';
-    // derived venue -> parent venue (bequant -> hitbtc), read off the `class X : Y` line
     venueParents: Record<string, string> = {};
-    // set once PredictionExchange.cs has been emitted in this process. A full run reaches transpilePredictionBaseMethods twice (recursive prediction pass, then the main pass) with ide...
     private _predictionBaseWritten = false;
-    async destroy () { if (this.piscina) { await this.piscina.destroy (); this.piscina = undefined; } }
     constructor() {
         this.setupTranspiler()
-        // this.transpiler.csharpTranspiler.VAR_TOKEN = 'var'; // tmp fix
         this.pythonStandardLibraries = { 'hashlib': 'hashlib', 'math': 'math', 'json.loads': 'json', 'json.dumps': 'json', 'sys': 'sys', }
     }
+    async destroy () { if (this.piscina) { await this.piscina.destroy (); this.piscina = undefined; } }
+    getTranspilerConfig() {
+        return {
+            "verbose": false,
+            "csharp": {
+                "declaredBaseFieldTypes": csharpDeclaredBaseFieldTypes (),
+                "uniqueMethodNames": csharpDeclaredUniqueMethods (),
+                "numericArgTypes": CORE_NUMERIC_ARGS,
+                "coreArgShadowCallees": CORE_ARG_SHADOW_CALLEES,
+                "dictParamsMethods": PARAMETERS_ARG_TYPED_METHODS,
+                "coreArgTypes": this.coreArgTypeTable (),
+                "signatureArgTypes": SIGNATURE_ARG_TYPES,
+                "callSiteArgTypes": this.callSiteArgTypeTable (),
+                "callSiteTypedIdentifiers": CORE_ARG_CALL_SITE_TYPED_IDENTIFIERS,
+                "typedCores": { "base": TYPED_CORES, "prediction": PREDICTION_TYPED_CORES, "snapshot": SNAPSHOT_CORES, "venue": VENUE_TYPED_CORES },
+                "parser": {
+                    "ELEMENT_ACCESS_WRAPPER_OPEN": "getValue(",
+                    "ELEMENT_ACCESS_WRAPPER_CLOSE": ")",
+                }
+            },
+        }
+    }
+    setupTranspiler() {
+        this.transpiler = new Transpiler (this.getTranspilerConfig())
+        setupCsharpPrinter (this.transpiler);
+        this.patchCsharpPropertyTypes ();
+    }
+    patchCsharpPropertyTypes () {
+        const csharpTranspiler = (this.transpiler as any)?.csharpTranspiler;
+        if (!csharpTranspiler || typeof csharpTranspiler.getType !== 'function' || csharpTranspiler._propertyTypesPatched) { return; }
+        const originalGetType = csharpTranspiler.getType.bind (csharpTranspiler);
+        csharpTranspiler.getType = (node: any) => {
+            const type = originalGetType (node);
+            const replacements = csharpTranspiler.VariableTypeReplacements ?? {};
+            if ((typeof type === 'string') && Object.prototype.hasOwnProperty.call (replacements, type)) { return replacements[type]; }
+            return type;
+        };
+        csharpTranspiler._propertyTypesPatched = true;
+    }
     getWsRegexes() {
-        // hoplefully we won't need this in the future by having everything typed properly in the typescript side
         return [
             [/new (\w+)Rest\(\)/, 'new ccxt.$1()'],
             [/return await (\w+);/gm, 'return await ($1 as Exchange.Future);'],
@@ -2251,13 +2117,11 @@ class NewTranspiler {
             [/client\.subscriptions/gm, '((WebSocketClient)client).subscriptions'],
             [/Dictionary<string,object>\)client.futures/gm, 'Dictionary<string, ccxt.Exchange.Future>)client.futures'],
             [/this\.safeValue\(client\.futures,/gm, 'this.safeValue((client as WebSocketClient).futures,'],
-            // reads of the cached orderbook map go through the typed helpers added next to safeValue in cs/ccxt/ws/Exchange.WsBridge.cs (both return ccxt.pro.IOrderBook; the map only ever hol...
             [/this\.safeValue\((this\.orderbooks),/gm, 'this.safeOrderBook($1,'],
             [/getValue\((this\.orderbooks),/gm, 'this.getOrderBook($1,'],
             [/Dictionary<string,object>\)this\.clients/gm, 'Dictionary<string, ccxt.Exchange.WebSocketClient>)this.clients'],
             [/(orderbook)(\.reset.+)/gm, '($1 as IOrderBook)$2'],
             [/(\w+)(\.cache)/gm, '($1 as ccxt.pro.OrderBook)$2'],
-            // [/(\w+)(\.reset)/gm, '($1 as ccxt.OrderBook)$2'], every cache variable's hashmap read goes through ArrayCache
             [/((?:this\.)?\w+)(\.hashmap)/gm, '($1 as ArrayCache)$2'],
             [/(\w+)\.store\(((.+),(.+))\)/gm, '($1 as IOrderBookSide).store($2)'],
             [/(\w+)(\.storeArray\(.+\))/gm, '($1 as IOrderBookSide)$2'],
@@ -2273,7 +2137,6 @@ class NewTranspiler {
             [/object future =/gm, 'var future ='],
         ]
     }
-    // a helper to apply an array of regexes and substitutions to text accepts an array like [ [ regex, substitution ], ... ]
     regexAll (text: string, array: any[]) {
         for (const i in array) {
             let regex = array[i][0]
@@ -2284,64 +2147,520 @@ class NewTranspiler {
         return text
     }
     iden(level = 1) { return '    '.repeat(level) }
-    getTranspilerConfig() {
-        return {
-            "verbose": false,
-            "csharp": {
-                // RFM-C2-B: hand-written base member -> declared C# type (the printer's csharpDeclaredBaseFieldType)
-                "declaredBaseFieldTypes": csharpDeclaredBaseFieldTypes (),
-                "uniqueMethodNames": csharpDeclaredUniqueMethods (),
-                "numericArgTypes": CORE_NUMERIC_ARGS,
-                "coreArgShadowCallees": CORE_ARG_SHADOW_CALLEES,
-                "dictParamsMethods": PARAMETERS_ARG_TYPED_METHODS,
-                "coreArgTypes": this.coreArgTypeTable (),
-                "signatureArgTypes": SIGNATURE_ARG_TYPES,
-                "callSiteArgTypes": this.callSiteArgTypeTable (),
-                "callSiteTypedIdentifiers": CORE_ARG_CALL_SITE_TYPED_IDENTIFIERS,
-                "typedCores": { "base": TYPED_CORES, "prediction": PREDICTION_TYPED_CORES, "snapshot": SNAPSHOT_CORES, "venue": VENUE_TYPED_CORES },
-                "parser": {
-                    "ELEMENT_ACCESS_WRAPPER_OPEN": "getValue(",
-                    "ELEMENT_ACCESS_WRAPPER_CLOSE": ")",
-                    // "VAR_TOKEN": "var",
-                }
-            },
-        }
-    }
-    setupTranspiler() {
-        this.transpiler = new Transpiler (this.getTranspilerConfig())
-        setupCsharpPrinter (this.transpiler);
-        this.patchCsharpPropertyTypes ();
-    }
-    // Same ast-transpiler field-type hole as Java: getType() returns raw TS aliases (Dict/Str/Num/...) for class fields without VariableTypeReplacements. Without this, `skippedMethods...
-    patchCsharpPropertyTypes () {
-        const csharpTranspiler = (this.transpiler as any)?.csharpTranspiler;
-        if (!csharpTranspiler || typeof csharpTranspiler.getType !== 'function' || csharpTranspiler._propertyTypesPatched) { return; }
-        const originalGetType = csharpTranspiler.getType.bind (csharpTranspiler);
-        csharpTranspiler.getType = (node: any) => {
-            const type = originalGetType (node);
-            const replacements = csharpTranspiler.VariableTypeReplacements ?? {};
-            if ((typeof type === 'string') && Object.prototype.hasOwnProperty.call (replacements, type)) { return replacements[type]; }
-            return type;
-        };
-        csharpTranspiler._propertyTypesPatched = true;
-    }
+    // ==== Generated Header & Imports ====
     createGeneratedHeader() { return [ "// PLEASE DO NOT EDIT THIS FILE, IT IS GENERATED AND WILL BE OVERWRITTEN:", "// https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code", "" ] }
     getNamespace(ws = false) { if (this.isPrediction) { return ws ? 'namespace ccxt.prediction.pro;' : 'namespace ccxt.prediction;'; } return ws ? 'namespace ccxt.pro;' : 'namespace ccxt;'; }
     getCsharpImports(file: any, ws = false) {
         const namespace = this.getNamespace (ws);
         const values = [
-            // "using ccxt;",
             namespace,
         ]
         if (this.isPrediction) {
-            // prediction exchanges merge REST + WS in one class and need the ws infrastructure types (IOrderBook, ArrayCache, ...) from ccxt.pro
             values.push ("using ccxt.pro;");
         }
         return values;
     }
-    // the typed C# return of a core method, or '' when the method keeps `Task<object>`
+    // ==== Base, WS & Exchange Transpilation ====
+    transpileBaseMethods(baseExchangeFile: string, force = true) {
+        if (skipUpToDateStage ('csharp', 'base methods', force, [ baseExchangeFile, './ts/src/base/types.ts', './exchanges.json', ], [ BASE_METHODS_FILE, BASE_TRADING_METHODS_FILE, GLOBAL_WRAPPER_FILE, GLOBAL_TRADING_WRAPPER_FILE, ])) return;
+        const csharpExchangeBase = BASE_METHODS_FILE;
+        const delimiter = 'METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT'
+        const strippedBaseFile = writeOverloadStrippedFile (baseExchangeFile);
+        const baseFile: any = this.transpiler.transpileCSharpByPath(strippedBaseFile);
+        removeOverloadStrippedFile (strippedBaseFile, baseExchangeFile);
+        let baseClass = baseFile.content as any;
+        const exchangeTierNames = this.getExchangeTierMethodNames (baseExchangeFile);
+        const droppedOnBase = [ 'loadOrderBook' ];
+        const isExchangeTier = (methodName: string) => exchangeTierNames.has (methodName) && !droppedOnBase.includes (methodName);
+        const allWrapperTypes = baseFile.methodsTypes || [];
+        const baseTierWrapperTypes = allWrapperTypes.filter ((w: any) => !isExchangeTier (w.name));
+        const exchangeTierWrapperTypes = allWrapperTypes.filter ((w: any) => isExchangeTier (w.name));
+        this.createCSharpWrappers('BaseExchange', GLOBAL_WRAPPER_FILE, baseTierWrapperTypes)
+        this.createCSharpWrappers('Exchange', GLOBAL_TRADING_WRAPPER_FILE, exchangeTierWrapperTypes)
+        baseClass = baseClass.replace("((object)this).number = String;", "this.number = typeof(String);"); // tmp fix for c#
+        baseClass = baseClass.replaceAll("((object)this).number = float;", "this.number = typeof(float);"); // tmp fix for c#
+        baseClass = baseClass.replaceAll(/(\w+)(\.storeArray\(.+\))/gm, '($1 as ccxt.pro.IOrderBookSide)$2'); // tmp fix for c#
+        baseClass = baseClass.replaceAll(/public virtual object setMarketsFromExchange\(object sourceExchange\)/g, 'public virtual BaseExchange setMarketsFromExchange(BaseExchange sourceExchange)');
+        baseClass = baseClass.replaceAll(/public virtual object implodeHostname\(object url\)/g, 'public virtual string implodeHostname(object url)');
+        baseClass = baseClass.replace(/\(object client,/gm, '(WebSocketClient client,');
+        baseClass = baseClass.replace(/(object \w+) = client\.futures/gm, '$1 = (client as WebSocketClient).futures');
+        baseClass = baseClass.replace(/inOp\(client\.futures, ("[^"\\]*")\)/gm, '((WebSocketClient)client).futures.ContainsKey($1)');
+        baseClass = baseClass.replace(/\(\(IDictionary<string,object>\)client\.futures\)\.Remove\(/gm, '((WebSocketClient)client).futures.Remove(');
+        baseClass = baseClass.replace(/Dictionary<string,object>\)client\.futures/gm, 'Dictionary<string, ccxt.Exchange.Future>)client.futures');
+        baseClass = baseClass.replaceAll (/(\b\w*)RestInstance.describe/g, "(\(Exchange\)$1RestInstance).describe");
+        const jsDelimiter = '// ' + delimiter
+        const parts = baseClass.split (jsDelimiter)
+        if (parts.length > 1) {
+            const rest = parts[1];
+            const exchangeClassMatch = /class Exchange\s*:\s*BaseExchange\s*\{/.exec (rest);
+            let baseMethods = rest;
+            let exchangeBody = '';
+            if (exchangeClassMatch) {
+                baseMethods = rest.substring (0, exchangeClassMatch.index); // BaseExchange methods + its closing }
+                exchangeBody = rest.substring (exchangeClassMatch.index + exchangeClassMatch[0].length).replace (/\}\s*$/, ''); // Exchange class body
+                for (const name of droppedOnBase) { exchangeBody = this.stripCSharpMethod (exchangeBody, name).body; }
+            }
+            baseMethods = this.stripCSharpMethod (baseMethods, 'checkRequiredCredentials').body;
+            baseMethods = this.stripCSharpMethod (baseMethods, 'throwExactlyMatchedException').body;
+            baseMethods = this.stripCSharpMethod (baseMethods, 'throwBroadlyMatchedException').body;
+            const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class BaseExchange\n{\n\n" ]).join("\n");
+            const file = fileHeader + h141C04TypedCorePass (rewriteCSharpDynamicEndpoints (this.genericFilterFamily (this.baseTierPasses (this.retypeSafeCollectionHelpers (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), false)))))))), 'BaseExchange')), true)) + "\n";
+            fs.writeFileSync (csharpExchangeBase, applyPostTuplePasses (file, csharpExchangeBase));
+            log.green ('Transpiled base methods to', (csharpExchangeBase as any).yellow)
+            if (exchangeClassMatch) {
+                const tradingHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class Exchange\n{\n\n" ]).join("\n");
+                const tradingFile = tradingHeader + h141C04TypedCorePass (this.baseTierPasses (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (exchangeBody), false))))))), 'Exchange')) + "\n}\n";
+                fs.writeFileSync (BASE_TRADING_METHODS_FILE, applyPostTuplePasses (tradingFile, BASE_TRADING_METHODS_FILE));
+                log.green ('Transpiled trading methods to', (BASE_TRADING_METHODS_FILE as any).yellow)
+            }
+        }
+    }
+    baseTierPasses (content: string, venue: string): string {
+        return nativeDeclaredHelperCalls (this.dropIdentityStringCasts (this.retypeIdentifierCopies (this.stripRedundantStringCasts (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.retypeParseMarketParams ((this.typeVenueNumericArgs (this.typeVenueStringArgs (content, venue)))))))))));
+    }
+    transpilePredictionBaseMethods (predictionBaseFile = './ts/src/base/PredictionExchange.ts', force = true) {
+        const predictionBase = './cs/ccxt/base/PredictionExchange.cs';
+        if (skipUpToDateStage ('csharp', 'prediction base methods', force, [ predictionBaseFile, './ts/src/base/Exchange.ts', './ts/src/base/types.ts', ], [ predictionBase ])) { return; }
+        const delimiter = 'METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT'
+        const baseFile: any = this.transpiler.transpileCSharpByPath(predictionBaseFile);
+        let baseClass = baseFile.content as any;
+        baseClass = baseClass.replaceAll(/(\w+)(\.storeArray\(.+\))/gm, '($1 as ccxt.pro.IOrderBookSide)$2');
+        const jsDelimiter = '// ' + delimiter
+        const parts = baseClass.split (jsDelimiter)
+        if (parts.length > 1) {
+            const baseMethods = parts[1];
+            const fields = [
+                '    public PredictionExchange(object args = null) : base(args) {}', '', '    public Dictionary<string, object> outcomes { get; set; } = null;',
+                '    public IDictionary<string, object> outcomes_by_id { get; set; } = null;', '    public IDictionary<string, object> events { get; set; } = null;',
+                '    public IDictionary<string, object> events_by_slug { get; set; } = null;', '    public bool reloadingEvents { get; set; } = false;',
+                '    public Task<object> eventsLoading { get; set; } = null;', '',
+            ].join('\n')
+            const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class PredictionExchange : BaseExchange\n{\n\n" ]).join("\n");
+            const file = fileHeader + fields + h141C04TypedCorePass (nativeDeclaredHelperCalls (this.dropIdentityStringCasts (this.retypeIdentifierCopies (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.retypeParseMarketParams (this.typeVenueNumericArgs (this.typeVenueStringArgs (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), true))))))), 'PredictionExchange')))))))))) + "\n";
+            fs.writeFileSync (predictionBase, applyPostTuplePasses (file, predictionBase));
+            this._predictionBaseWritten = true;
+            log.green ('Transpiled prediction base methods to', (predictionBase as any).yellow)
+        }
+    }
+    async transpileWS(force = false, prediction = false) {
+        if (prediction && !fs.existsSync ('./ts/src/prediction/pro')) { return; }
+        const tsFolder = prediction ? './ts/src/prediction/pro/' : './ts/src/pro/';
+        let inputExchanges =  process.argv.slice (2).filter (x => !x.startsWith ('--'));
+        const scopedRun = inputExchanges.length > 0;
+        if (prediction && (!inputExchanges || !inputExchanges.length)) { inputExchanges = predictionWsIds; }
+        const csharpFolder = prediction ? EXCHANGES_PREDICTION_WS_FOLDER : EXCHANGES_WS_FOLDER;
+        const options = { csharpFolder, exchanges:inputExchanges }
+        if (scopedRun) {
+            force = true; // a scoped run (CI `transpileCsSingle -- --ws <exchange>`) always writes, same as the REST path
+        }
+        this.isPrediction = prediction
+        await this.transpileDerivedExchangeFiles (tsFolder, options, '.ts', force, true )
+        this.isPrediction = false
+    }
+    async transpileEverything (force = false, baseOnly = false, examplesOnly = false, prediction = false) {
+        let exchanges = process.argv.slice (2).filter (x => !x.startsWith ('--'))
+        const csharpFolder = prediction ? EXCHANGES_PREDICTION_FOLDER : EXCHANGES_FOLDER , tsFolder = prediction ? './ts/src/prediction/' : './ts/src/' , exchangeBase = './ts/src/base/Exchange.ts'
+        createFolderRecursively (csharpFolder)
+        const transpilingSingleExchange = (exchanges.length === 1); // when transpiling single exchange, we can skip some steps because this is only used for testing/debugging
+        if (transpilingSingleExchange) {
+            force = true; // when transpiling single exchange, we always force
+        }
+        if (prediction) {
+            const predictionOnly = exchanges.filter ((x: string) => predictionIds.includes (x))
+            if (exchanges.length && !predictionOnly.length) { return; }
+            exchanges = predictionOnly.length ? predictionOnly : predictionIds;
+        }
+        const options = { csharpFolder, exchanges }
+        if (!baseOnly && !examplesOnly) {
+            this.isPrediction = prediction
+            await this.transpileDerivedExchangeFiles (tsFolder, options, '.ts', force)
+            this.isPrediction = false
+        }
+        if (prediction) {
+            this.transpilePredictionBaseMethods (undefined, force)
+            log.bright.green ('Transpiled prediction exchanges successfully.')
+            return;
+        }
+        if (examplesOnly || transpilingSingleExchange) return;
+        await this.transpileEverything (force, false, false, true)
+        this.transpileBaseMethods (exchangeBase, force)
+        if (!this._predictionBaseWritten) { this.transpilePredictionBaseMethods (undefined, force) }
+        if (baseOnly) { return; }
+        await this.transpileTests(force)
+        this.transpileErrorHierarchy (force)
+        log.bright.green ('Transpiled successfully.')
+    }
+    async webworkerTranspile (allFiles: any[], parserConfig: any) {
+        const maxThreads = csharpWorkerThreads ();
+        if (!this.piscina) { this.piscina = new Piscina({ filename: resolve(__dirname, 'csharp-worker.ts'), maxThreads, }); }
+        const piscina = this.piscina;
+        const configKey = JSON.stringify (parserConfig);
+        const promises: any = [];
+        const now = Date.now();
+        for (const file of allFiles) { promises.push(piscina.run({transpilerConfig:parserConfig, configKey, roots: allFiles, files: [file]})); }
+        const workerResult = await Promise.all(promises);
+        const elapsed = Date.now() - now;
+        log.green ('[ast-transpiler] Transpiled', allFiles.length, 'files in', elapsed, 'ms');
+        const flatResult: any[] = [];
+        for (const chunk of workerResult) { flatResult.push (...chunk.result); }
+        return flatResult;
+    }
+    async transpileDerivedExchangeFiles (jsFolder: string, options: any, pattern = '.ts', force = false, ws = false, prediction = false) {
+        let ids: string[] = []
+        try { ids = (exchanges as any).ids } catch (e) { }
+        const regex = new RegExp (pattern.replace (/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        let exchangeFiles: string[]
+        if (options.exchanges && options.exchanges.length) {
+            exchangeFiles = options.exchanges.map ((x: string) => x + pattern)
+        } else {
+            exchangeFiles = fs.readdirSync (jsFolder).filter (file => file.match (regex) && (!ids || ids.includes (basename (file, '.ts'))))
+        }
+        const wrapperFolder = ws ? undefined : (this.isPrediction ? EXCHANGE_PREDICTION_WRAPPER_FOLDER : EXCHANGE_WRAPPER_FOLDER);
+        exchangeFiles = filterDirtyExchangeFiles ('csharp', exchangeFiles, force, (file: string) => {
+            const csName = file.replace ('.ts', '.cs');
+            const outputs: string[] = [];
+            if (options.csharpFolder) { outputs.push (options.csharpFolder + csName); }
+            if (wrapperFolder) { outputs.push (wrapperFolder + csName); }
+            return { 'tsPath': jsFolder + file, 'outputs': outputs };
+        })
+        if (!exchangeFiles.length) { return {} }
+        const allFilesPath = exchangeFiles.map ((file: string) => jsFolder + file );
+        log.blue('[csharp] Transpiling [', exchangeFiles.join(', '), ']');
+        const transpiledFiles = (allFilesPath.length > 1) ? await this.webworkerTranspile (allFilesPath, this.getTranspilerConfig()) : allFilesPath.map((file: string) => this.transpiler.transpileCSharpByPath(file));
+        if (!ws) {
+            for (let i = 0; i < transpiledFiles.length; i++) {
+                const transpiled = transpiledFiles[i];
+                const exchangeName = exchangeFiles[i].replace('.ts','');
+                const path = wrapperFolder + exchangeName + '.cs';
+                this.createCSharpWrappers(exchangeName, path, transpiled.methodsTypes)
+            }
+        }
+        if (ws) {
+            if (this.isPrediction) {
+                this.createClassAliasFile (predictionWsIds, PREDICTION_WS_CLASS_ALIAS_FILE, this.getNamespace (true));
+            } else {
+                this.createClassAliasFile (wsIds, WS_CLASS_ALIAS_FILE, this.getNamespace (true));
+            }
+        } else if (this.isPrediction) { this.createClassAliasFile (predictionIds, PREDICTION_CLASS_ALIAS_FILE, this.getNamespace (false)); }
+        exchangeFiles.map ((file: string, idx: number) => this.transpileDerivedExchangeFile (jsFolder, file, options, transpiledFiles[idx], force, ws, prediction))
+        const classes = {}
+        return classes
+    }
+    createCSharpClass(csharpVersion: any, ws = false, prediction = false) {
+        const csharpImports = this.getCsharpImports(csharpVersion, ws, prediction).join("\n") + "\n\n";
+        let content = csharpVersion.content;
+        const baseWsClassRegex = /class\s(\w+)\s+:\s(\w+)/;
+        const baseWsClassExec = baseWsClassRegex.exec(content);
+        const baseWsClass = baseWsClassExec ? baseWsClassExec[2] : '';
+        const restNamespacePrefix = this.isPrediction ? 'ccxt.prediction.' : 'ccxt.';
+        if (!ws) {
+            content = content.replace(/class\s(\w+)\s:\s(\w+)/gm, (m, p1, p2) => `public partial class ${p1} : ${(this.isPrediction && p2 === 'Exchange') ? 'PredictionExchange' : p2}`);
+        } else {
+            const wsParent =  baseWsClass.endsWith('Rest') ? restNamespacePrefix + baseWsClass.replace('Rest', '') : baseWsClass;
+            content = content.replace(/class\s(\w+)\s:\s(\w+)/gm, `public partial class $1 : ${wsParent}`);
+        }
+        if (ws) {
+            const wsRegexes = this.getWsRegexes();
+            content = this.regexAll (content, wsRegexes);
+            content = this.removeRedundantClientCasts (content);
+            const classNameRegex = /public\spartial\sclass\s(\w+)\s:\s(\w+)/gm;
+            const classNameExec = classNameRegex.exec(content);
+            const className = classNameExec ? classNameExec[1] : '';
+            const constructorLine = `\npublic partial class ${className} { public ${className}(object args = null) : base(args) { } }\n`
+            content = constructorLine  + content;
+        } else if (this.isPrediction) {
+            content = this.regexAll (content, this.getWsRegexes());
+            content = this.removeRedundantClientCasts (content);
+        }
+        const classDecl = /public partial class (\w+) : ([\w.]+)/.exec (content);
+        if (classDecl) {
+            this.currentVenue = classDecl[1];
+            const parent = classDecl[2].split ('.').pop () as string;
+            if (parent !== 'Exchange' && parent !== 'PredictionExchange' && parent !== this.currentVenue) { this.venueParents[this.currentVenue] = parent; }
+        }
+        const venueKey = (this.isPrediction ? 'prediction:' : ws ? 'pro:' : '') + this.currentVenue;
+        content = h131C01RewriteSafeDeterministicCallOverride (content);
+        content = nativeDeclaredHelperCalls (this.typeVenueNumericArgs (this.typeVenueStringArgs (this.stripRedundantStringCasts (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.typeVenueListArgs (this.retypeParseMarketParams (this.retypeWsHandlerSelfReturns (this.retypeWsHandlerMessages (this.retypeDeclaredWsHandlerMessages (this.retypeWsHandlerMessages (this.retypeWsHandlerMessages ((this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (content)))))))))), true)), ws), true)), venueKey))))), venueKey)), false);
+        content = this.dropRedundantObjectBoxCasts (content);
+        content = this.retypeIdentifierCopies (content);
+        content = this.dropIdentityStringCasts (content);
+        content = rewriteCSharpDynamicEndpoints (csharpLiteralApiDispatch (nativeDeclaredHelperCalls (retypeOrderBookCacheLocals (content)), csharpRetApiTable (this.currentVenue, this.isPrediction)), false);
+        if (ws || this.isPrediction) { content = nativeWsCacheCalls (content); }
+        content = h141C04TypedCorePass (content);
+        this.currentVenue = '';
+        content = this.createGeneratedHeader().join('\n') + '\n' + content;
+        return csharpImports + content;
+    }
+    transpileDerivedExchangeFile (tsFolder: string, filename: string, options: any, csharpResult: any, force = false, ws = false, prediction = false) {
+        const { csharpFolder } = options
+        const csharpFilename = filename.replace ('.ts', '.cs')
+        const csharp  = this.createCSharpClass (csharpResult, ws, prediction)
+        if (csharpFolder) { overwriteFileAndFolder (csharpFolder + csharpFilename, csharp) }
+    }
+    createExchangesWrappers(): string[] {
+        const res: string[] = ['// class wrappers'];
+        exchangeIds.forEach(exchange => {
+            const capitalizedExchange = exchange.charAt(0).toUpperCase() + exchange.slice(1);
+            const capitalName = capitalizedExchange.replace('.ts','');
+            const constructor = `public ${capitalName}(object args = null) : base(args) { }`
+            res.push(`public class  ${capitalName}: ${exchange.replace('.ts','')} { ${constructor} }`)
+        });
+        return res;
+    }
+    createClassAliasFile (ids: string[], path: string, namespace: string) {
+        if (!ids.length) { if (fs.existsSync (path)) { fs.unlinkSync (path); log.magenta ('×', (path as any).yellow) } return; }
+        const header = this.createGeneratedHeader().join('\n');
+        const classes = [ '// class wrappers' ];
+        ids.forEach ((exchange: string) => {
+            const capitalized = exchange.charAt(0).toUpperCase() + exchange.slice(1);
+            const constructor = `public ${capitalized}(object args = null) : base(args) { }`;
+            classes.push (`public class  ${capitalized}: ${exchange} { ${constructor} }`);
+        });
+        const file = [ namespace, '', header, classes.join('\n') ].join('\n') + '\n';
+        log.magenta ('→', (path as any).yellow)
+        overwriteFileAndFolder (path, file);
+    }
+    createCSharpWrappers(exchange:string, path: string, wrappers: any[], ws = false, prediction = false) {
+        const namespace = this.getNamespace (ws);
+        const header = this.createGeneratedHeader().join('\n');
+        if (exchange === 'BaseExchange') {
+            const classes = this.createExchangesWrappers().filter(e => !!e).join('\n');
+            const file = [ namespace, '', header, classes ].join('\n') + '\n';
+            log.magenta ('→', (path as any).yellow)
+            overwriteFileAndFolder (path, file);
+            return;
+        }
+        if (fs.existsSync (path)) { fs.unlinkSync (path); log.magenta ('×', (path as any).yellow) }
+    }
+    transpileErrorHierarchy (force = true) {
+        const errorHierarchyFilename = './js/src/base/errorHierarchy.js'
+        if (skipUpToDateStage ('csharp', 'error hierarchy', force, [ errorHierarchyFilename ], [ ERRORS_FILE ])) { return; }
+        const message = 'Transpiling error hierachy →'
+        const root = errorHierarchy['BaseError']
+        function intellisense (map: any, parent: any, generate: any, classes: any) {
+            function* generator(map: any, parent: any, generate: any, classes: any): any {
+                for (const key in map) {
+                    yield generate (key, parent, classes)
+                    yield* generator (map[key], key, generate, classes)
+                }
+            }
+            return Array.from (generator (map, parent, generate, classes))
+        }
+        function csharpMakeErrorClassFile (name: string, parent: string) {
+            const exception =
+`   public class ${name} : ${parent}
+    {
+        public ${name}() : base() { }
+        public ${name}(string message) : base(message) { }
+        public ${name}(string message, ${parent} inner) : base(message, inner) { }
+    }`;
+            return exception
+        }
+            const csharpBaseError =
+`   public class BaseError : Exception
+    {
+        public BaseError() : base() { }
+        public BaseError(string message) : base(message) { }
+        public BaseError(string message, Exception inner) : base(message, inner) { }
+    }`;
+        const csharpErrors = intellisense (root as any, 'BaseError', csharpMakeErrorClassFile, undefined)
+        const csharpBodyIntellisense = '\nnamespace ccxt;\n' + this.createGeneratedHeader().join('\n') + '\n' + csharpBaseError + '\n' + csharpErrors.join ('\n') + '\n'
+        if (fs.existsSync (ERRORS_FILE)) {
+            log.bright.cyan (message, (ERRORS_FILE as any).yellow)
+            overwriteFileAndFolder (ERRORS_FILE, csharpBodyIntellisense)
+        }
+        log.bright.cyan (message, (ERRORS_FILE as any).yellow)
+    }
+    getExchangeTierMethodNames (baseExchangeFile: string): Set<string> {
+        const src = fs.readFileSync (baseExchangeFile, 'utf8');
+        const markerIdx = src.indexOf ('export default class Exchange extends BaseExchange');
+        const names = new Set<string> ();
+        if (markerIdx === -1) { return names; }
+        const body = src.substring (markerIdx);
+        const re = /^ {4}(?:async\s+)?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/gm;
+        let m;
+        while ((m = re.exec (body)) !== null) { names.add (m[1]); }
+        return names;
+    }
+    stripCSharpMethod (body: string, name: string): { body: string, method: string } {
+        const found = findCSharpMethodSpan (body, name);
+        if (!found) { return { 'body': body, 'method': '' }; }
+        return { 'body': body.substring (0, found.start) + body.substring (found.end), 'method': found.method };
+    }
+    retypeSafeCollectionHelpers (baseMethods: string): string {
+        for (const [ name, csharpType ] of Object.entries (SAFE_COLLECTION_HELPER_TYPES)) {
+            const found = findCSharpMethodSpan (baseMethods, name);
+            if (!found) { throw new Error (`[csharp] retypeSafeCollectionHelpers: ${name} not found in the generated base methods`); }
+            const signature = 'public virtual object ' + name + '(';
+            if (!found.method.includes (signature)) { throw new Error (`[csharp] retypeSafeCollectionHelpers: ${name} does not carry the expected \`${signature}\` signature`); }
+            let rewritten = found.method.replace (signature, 'public virtual ' + csharpType + ' ' + name + '(');
+            for (const returned of [ 'value', 'value2' ]) { rewritten = rewritten.replaceAll ('return ' + returned + ';', 'return (' + csharpType + ')' + returned + ';'); }
+            rewritten = rewritten.replaceAll ('return defaultValue;', 'return defaultValue as ' + csharpType + ';');
+            const returns = (found.method.match (/return\s/g) ?? []).length;
+            const typedReturns = (rewritten.match (/return\s(?:\(|defaultValue as )/g) ?? []).length;
+            const bareReturns = (rewritten.match (/return\s(?!(?:\(|defaultValue as ))/g) ?? []).length;
+            if (returns === 0 || typedReturns !== returns || bareReturns !== 0) throw new Error (`[csharp] retypeSafeCollectionHelpers: ${name} lost return statements in the rewrite (${returns} -> ${typedReturns} typed, ${bareReturns} bare)`);
+            baseMethods = baseMethods.substring (0, found.start) + rewritten + baseMethods.substring (found.end);
+        }
+        return baseMethods;
+    }
+    // ==== Test Transpilation ====
+    async transpileTests(force = true){
+        if (!shouldTranspileTests) { log.bright.yellow ('Skipping tests transpilation'); return; }
+        const baseTestsOnly = process.argv.includes ('--baseTests')
+        if (baseTestsOnly) { await this.transpileBaseTestsToCSharp(force); return; }
+        await Promise.all ([ this.transpileBaseTestsToCSharp(force), this.transpileExchangeTests(force), this.transpileWsExchangeTests(force), ]);
+    }
+    transpileBaseTestFileToCSharp (jsFile: string, csharpFile: string, stage: string, using: string, splitter: string | undefined, regexes: any[], force: boolean) {
+        if (skipUpToDateStage ('csharp', stage, force, testStageInputs (), [ csharpFile ])) { return; }
+        log.magenta ((using === 'using ccxt;' ? '[csharp] ' : '') + 'Transpiling from', (jsFile as any).yellow)
+        let content = this.transpiler.transpileCSharpByPath(jsFile).content;
+        if (splitter !== undefined) { const splitParts = content.split(splitter); splitParts.shift(); content = splitParts.join('\n' + splitter + '\n'); }
+        content = this.regexAll (content, regexes.concat ([
+            [ /\s*public\sobject\sequals(([^}]|\n)+)+}/gm, '' ], // remove equals
+            [/assert/g, 'Assert'],
+        ])).trim ()
+        const contentIdented = content.split ('\n').map (line => '        ' + line).join ('\n');
+        const file = [ using, 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), 'public partial class BaseTest', '{', contentIdented, '}', ].join('\n')
+        log.magenta ('→', (csharpFile as any).yellow)
+        overwriteFileAndFolder (csharpFile, file);
+    }
+    async transpileBaseTestsToCSharp (force = true) {
+        const outDir = BASE_TESTS_FOLDER;
+        await this.transpileBaseTests(outDir, force);
+        const dashes = '// ' + '-'.repeat (76);
+        this.transpileBaseTestFileToCSharp ('./ts/src/test/base/test.cryptography.ts', `${outDir}/test.cryptography.cs`, 'crypto test', 'using ccxt;', undefined, [], force);
+        this.transpileBaseTestFileToCSharp ('./ts/src/pro/test/base/test.cache.ts', `${outDir}/Ws/test.cache.cs`, 'ws cache test', 'using ccxt.pro;', dashes, [], force);
+        this.transpileBaseTestFileToCSharp ('./ts/src/pro/test/base/test.orderBook.ts', `${outDir}/Ws/test.orderBook.cs`, 'ws orderbook test', 'using ccxt.pro;', dashes + '-'.repeat (40), [
+            [/object\s*(\w+)\s=\sgetValue\((\w+),\s*"(bids|asks)".+/g,'var $1 = $2.$3;'], // tmp fix
+        ], force);
+    }
+    async transpileBaseTests (outDir: string, force = true) {
+        const baseFolders = { ts: './ts/src/test/base/', };
+        let baseFunctionTests = fs.readdirSync (baseFolders.ts).filter(filename => filename.endsWith('.ts')).map(filename => filename.replace('.ts', ''));
+        const eligible = baseFunctionTests.filter ((testName) => { const tsContent = fs.readFileSync (baseFolders.ts + testName + '.ts').toString (); return !tsContent.includes ('// NO_AUTO_TRANSPILE'); });
+        if (skipUpToDateStage ('csharp', 'base tests', force, testStageInputs (), eligible.map ((testName) => `${outDir}/${testName}.cs`))) { return; }
+        const paths = eligible.map ((testName) => baseFolders.ts + testName + '.ts');
+        const transpiled = await this.webworkerTranspile (paths, this.getTranspilerConfig ());
+        for (let i = 0; i < eligible.length; i++) {
+            const testName = eligible[i];
+            const tsFile = baseFolders.ts + testName + '.ts';
+            const csharpFile = `${outDir}/${testName}.cs`;
+            log.magenta ('Transpiling from', (tsFile as any).yellow)
+            const csharp = transpiled[i];
+            let content = csharp.content;
+            content = this.regexAll (content, [
+                [/assert/g, 'Assert'],
+                [ /object exchange(?=[,)])/g, 'Exchange exchange' ],
+                [ /\s*public\sobject\sequals(([^}]|\n)+)+}/gm, '' ], // remove equals
+                [ /testSharedMethods\./gm, '' ], // deepEqual added
+                [/(\w*ArrayCacheBySymbolBySide\w*)\.hashmap/g, '(($1 as ArrayCacheBySymbolBySide).hashmap)'],
+                [/(\w*ArrayCacheByTimestamp\w*)\.hashmap/g, '(($1 as ArrayCacheByTimestamp).hashmap)'],
+                [/(\w*ArrayCacheBySymbolById\w*)\.hashmap/g, '(($1 as ArrayCacheBySymbolById).hashmap)'],
+                [/\bstored\.hashmap/g, '((stored as ArrayCache).hashmap)'],
+            ]).trim ()
+            const contentLines = content.split ('\n');
+            const contentIdented = contentLines.map ((line: string) => '        ' + line).join ('\n');
+            const file = [ 'using ccxt;', 'using ccxt.pro;', 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), 'public partial class BaseTest', '{', contentIdented, '}', ].join('\n')
+            log.magenta ('→', (csharpFile as any).yellow)
+            overwriteFileAndFolder (csharpFile, file);
+        } 
+    }
+    transpileMainTest(files: any) {
+        log.magenta ('[csharp] Transpiling from', files.tsFile.yellow)
+        const printer = this.transpiler.csharpTranspiler as any;
+        printer.csharpTypedCoreInMemoryReceiver = 'exchange';
+        let csharp;
+        try { csharp = this.transpiler.transpileCSharp(fs.readFileSync (files.tsFile).toString ()); } finally { printer.csharpTypedCoreInMemoryReceiver = undefined; }
+        let contentIndentend = csharp.content;
+        contentIndentend = this.regexAll (contentIndentend, [
+            [ /object mockedExchange =/g, 'var mockedExchange =' ],
+            [ /public virtual object initOfflineExchange/g, 'public virtual BaseExchange initOfflineExchange' ],
+            [ /object exchange(?=[,)])/g, 'BaseExchange exchange' ],
+            [ /object exchange =/g, 'BaseExchange exchange =' ],
+            [ /BaseExchange exchange = (initExchange\("Exchange"[^;]*\))/g, 'Exchange exchange = ((Exchange)$1)' ],
+            [ /BaseExchange exchange = this\.initOfflineExchange\(("[a-z0-9]+")\)/g, 'Exchange exchange = ((Exchange)this.initOfflineExchange($1))' ],
+            [ /testReturnResponseHeaders\(BaseExchange exchange\)/g, 'testReturnResponseHeaders(Exchange exchange)' ],
+            [/class testMainClass/g, 'public partial class testMainClass'],
+            [ /public (?:Dict|Dictionary<string, object>) skippedMethods\b/g, 'public IDictionary<string, object> skippedMethods' ],
+            [ /public object proxyTestFileName\b/g, 'public string proxyTestFileName' ],
+        ])
+        const file = [ 'using ccxt;', 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), contentIndentend, ].join('\n')
+        overwriteFileAndFolder (files.csharpFile, file);
+    }
+    exchangeTestEntries (tsDir: string, csharpDir: string, base?: boolean): any[] {
+        return fs.readdirSync (tsDir).filter (filename => filename.endsWith ('.ts')).map (filename => filename.replace ('.ts', ''))
+            .map ((name) => ({ base, name, tsFile: tsDir + name + '.ts', csharpFile: csharpDir + name + '.cs' }));
+    }
+    transpileExchangeTests(force = true){
+        const baseFolders = { ts: './ts/src/test/Exchange/', tsBase: './ts/src/test/Exchange/base/', csharpBase: EXCHANGE_BASE_FOLDER, csharp: EXCHANGE_GENERATED_FOLDER, };
+        const tests = this.exchangeTestEntries (baseFolders.tsBase, baseFolders.csharpBase, true).filter ((t: any) => t.name !== 'test.throttle')
+            .concat (this.exchangeTestEntries (baseFolders.ts, baseFolders.csharp, false));
+        if (skipUpToDateStage ('csharp', 'exchange tests', force, testStageInputs (), [ BASE_TESTS_FILE ].concat (tests.map ((t: any) => t.csharpFile)))) { return; }
+        this.transpileMainTest({ 'tsFile': './ts/src/test/tests.ts', 'csharpFile': BASE_TESTS_FILE, });
+        return this.transpileAndSaveCsharpExchangeTests (tests);
+    }
+    transpileWsExchangeTests(force = true){
+        const baseFolders = { ts: './ts/src/pro/test/Exchange/', csharp: EXCHANGE_GENERATED_FOLDER + 'Ws/', };
+        const tests = this.exchangeTestEntries (baseFolders.ts, baseFolders.csharp);
+        if (skipUpToDateStage ('csharp', 'ws exchange tests', force, testStageInputs (), tests.map ((t: any) => t.csharpFile))) { return; }
+        return this.transpileAndSaveCsharpExchangeTests (tests, true);
+    }
+    async transpileAndSaveCsharpExchangeTests(tests: any[], isWs = false) {
+        const paths = tests.map(test => test.tsFile);
+        const flatResult = await this.webworkerTranspile (paths, this.getTranspilerConfig());
+        flatResult.forEach((file, idx) => {
+            let contentIndentend = file.content.split('\n').map((line: string) => line ? '    ' + line : line).join('\n');
+            let regexes = [
+                [ /object exchange(?=[,)])/g, isWs ? 'Exchange exchange' : 'BaseExchange exchange' ],
+                [/testSharedMethods\.assertTimestampAndDatetime\(exchange, skippedProperties, method, orderbook\)/, '// testSharedMethods.assertTimestampAndDatetime (exchange, skippedProperties, method, orderbook)'], // tmp disabling timestamp check on the orderbook
+                [/(\w+)\.spawn\(([^,]+),(.+)\)/gm, '$1.spawn($2, new object[] {$3})'],
+            ];
+            if (!isWs) {
+                regexes = regexes.concat([
+                    [ /await exchange\.(fetchAccounts|fetchBorrowInterest|fetchTransactions|fetchDeposits|fetchLedger|fetchTransfers|fetchWithdrawals)\(\s*\)/g, 'await invokeExchangeDynamicallyDictList(exchange, "$1")' ],
+                    [ /await exchange\.(fetchAccounts|fetchBorrowInterest|fetchTransactions|fetchDeposits|fetchLedger|fetchTransfers|fetchWithdrawals)\(/g, 'await invokeExchangeDynamicallyDictList(exchange, "$1", ' ],
+                    [ /await exchange\.(fetchClosedOrders|fetchFundingRateHistory|fetchLiquidations|fetchMarketLeverageTiers|fetchMyLiquidations|fetchMyTrades|fetchOHLCV|fetchOpenInterestHistory|fetchOpenOrders|fetchOrders|fetchPositions|fetchTrades)\(\s*\)/g, 'await invokeExchangeDynamicallyList(exchange, "$1")' ],
+                    [ /await exchange\.(fetchClosedOrders|fetchFundingRateHistory|fetchLiquidations|fetchMarketLeverageTiers|fetchMyLiquidations|fetchMyTrades|fetchOHLCV|fetchOpenInterestHistory|fetchOpenOrders|fetchOrders|fetchPositions|fetchTrades)\(/g, 'await invokeExchangeDynamicallyList(exchange, "$1", ' ],
+                    [ /await exchange\.(createOrder|cancelOrder|cancelAllOrders|fetchBalance|fetchTicker|fetchLedgerEntry|fetchMarkets)\(\s*\)/g, 'await invokeExchangeDynamicallyDict(exchange, "$1")' ],
+                    [ /await exchange\.(createOrder|cancelOrder|cancelAllOrders|fetchBalance|fetchTicker|fetchLedgerEntry|fetchMarkets)\(/g, 'await invokeExchangeDynamicallyDict(exchange, "$1", ' ],
+                    [ /await exchange\.(\w+)\(\s*\)/g, 'await invokeExchangeDynamically(exchange, "$1")' ],
+                    [ /await exchange\.(\w+)\(/g, 'await invokeExchangeDynamically(exchange, "$1", ' ],
+                ]);
+            }
+            if (isWs) {
+                regexes = regexes.concat([
+                    [/await exchange.WatchOrderBook\((\(\(string\)symbol\))\)/g, '((IOrderBook)(await exchange.WatchOrderBook($1))).Copy()'],
+                    [/await exchange.WatchOrderBookForSymbols\((.*?)\)/g, '((IOrderBook)(await exchange.WatchOrderBookForSymbols($1))).Copy()'],
+                ]);
+            }
+            contentIndentend = this.regexAll (contentIndentend, regexes)
+            contentIndentend = h140C01RewriteTestCallDynamically (contentIndentend);
+            if (isWs) {
+                contentIndentend = this.detypeWsTypedCoreCalls (contentIndentend);
+            }
+            const namespace = isWs ? 'using ccxt;\nusing ccxt.pro;' : 'using ccxt;';
+            const fileHeaders = [ namespace, 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), '', 'public partial class testMainClass : BaseTest', '{', ]
+            let csharp: string;
+            const filename = tests[idx].name;
+            if (filename === 'test.sharedMethods') {
+                const doubleIndented = contentIndentend.split('\n').map((line: string) => line ? '    ' + line : line).join('\n');
+                csharp = [ ...fileHeaders, `${this.iden(1)}public partial class SharedMethods`, `${this.iden(1)}{`, doubleIndented, `${this.iden(1)}}`, '}', ].join('\n');
+            } else {
+                contentIndentend = this.regexAll (contentIndentend, [
+                    [ /public void/g, 'public static void' ], // make tests static
+                    [ /async public Task/g, 'async static public Task' ], // make tests static
+                    [ /public (object|double\?) /g, 'public static $1 ' ],
+                ])
+                csharp = [ ...fileHeaders, contentIndentend, '}', ].join('\n');
+            }
+            overwriteFileAndFolder (tests[idx].csharpFile, nativeDeclaredHelperCalls (csharp));
+        });
+    }
+    // ==== Typed Cores, Parameter & Cast Lowering Passes ====
+    transpiler!: Transpiler;
+    pythonStandardLibraries;
     typedCoreType (methodName: string, isPredictionTier = false, venue: string = this.currentVenue): string {
-        // the per-venue axis wins: walk the venue and its parents (bequant -> hitbtc)
         let v: string | undefined = venue;
         while (v !== undefined && v !== '') { const perVenue = VENUE_TYPED_CORES[v]; if (perVenue !== undefined && (methodName in perVenue)) { return perVenue[methodName]; } v = this.venueParents[v]; }
         const snapshot = SNAPSHOT_CORES[methodName];
@@ -2349,7 +2668,6 @@ class NewTranspiler {
         if (isPredictionTier && (methodName in PREDICTION_TYPED_CORES)) { return PREDICTION_TYPED_CORES[methodName]; }
         return TYPED_CORES[methodName] ?? '';
     }
-    // the To* helper that materialises a typed core's return, or the snapshot helper for the live ws structures whose public shape is a `.Copy()` rather than a `new T(...)`
     typedCoreToHelper (methodName: string, isPredictionTier: boolean, csharpType: string): string {
         if (csharpType === 'IDictionary<string, object>') throw new Error (`typeCores: ${methodName} returns a value not proven IDictionary<string, object>`);
         const snapshot = SNAPSHOT_CORES[methodName];
@@ -2362,22 +2680,17 @@ class NewTranspiler {
         if (csharpType === 'List<string>') { return 'ccxt.BaseExchange.ToStringList'; }
         return 'ccxt.BaseExchange.To' + this.typedCoreHelperSuffix (csharpType);
     }
-    // the prediction tier is detected from the emitted content, not from `this.isPrediction`: the recursive prediction pass and the main pass both reach these files, and only the text...
-    // `List<OrderBook>` -> `List<ccxt.OrderBook>`. Required because ccxt.pro declares its own OrderBook / Trade classes, which would otherwise win name resolution inside pro files
     qualifyTypedCoreType (csharpType: string): string {
         if (csharpType === 'IDictionary<string, object>') return csharpType;
         if (csharpType.startsWith ('ccxt.')) {
             return csharpType; // SNAPSHOT_CORES already spell the fully qualified name
         }
-        // raw / primitive core types are not ccxt. structs
         if (csharpType === 'Int64' || csharpType === 'string' || csharpType === 'List<string>' || csharpType === 'Dictionary<string, object>' || csharpType === 'Dictionary<string, IList<object>>' || csharpType === 'List<Dictionary<string, object>>') { return csharpType; }
         if (csharpType === OHLCV_DICT_TYPE) { return 'Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>'; }
         if (csharpType.startsWith ('List<') && csharpType.endsWith ('>')) { return 'List<ccxt.' + csharpType.substring (5, csharpType.length - 1) + '>'; }
         return 'ccxt.' + csharpType;
     }
-    // helper suffix used by ToXxx: `List<Order>` -> `OrderList`, `Ticker` -> `Ticker`
     typedCoreHelperSuffix (csharpType: string): string { if (csharpType.startsWith ('List<') && csharpType.endsWith ('>')) { return csharpType.substring (5, csharpType.length - 1) + 'List'; } return csharpType; }
-    // [line, column, expression] of the terminating `;` of a `return <expr>;` statement starting at line `start`, tolerating multi-line expressions by only stopping on a `;` outside b...
     collectReturnStatement (lines: string[], start: number): [ number, number, string ] {
         let depth = 0;
         let inString = false;
@@ -2399,7 +2712,6 @@ class NewTranspiler {
         const expr = (lastLine === start) ? head.substring (0, semi - at) : [ head ].concat (lines.slice (start + 1, lastLine), [ lines[lastLine].substring (0, semi) ]).join (' ');
         return [ lastLine, semi, expr.trim () ];
     }
-    // the reverse helper for a typed core's shape: `List<Order>` -> `FromOrderList`, or '' when the family is not invertible. Reflective pagination and any `object x = await this.fetc...
     typedCoreFromHelper (csharpType: string): string {
         if (csharpType === 'Dictionary<string, object>') { return 'ccxt.BaseExchange.FromDict'; }
         if (csharpType === 'Int64') { return 'ccxt.BaseExchange.FromInt64'; }
@@ -2409,7 +2721,6 @@ class NewTranspiler {
         if (!REVERSIBLE_FAMILIES.includes (family)) { return ''; }
         return 'ccxt.BaseExchange.From' + this.typedCoreHelperSuffix (csharpType);
     }
-    // wraps every `await this.<typedCore>(...)` on one line in its From* helper, so a typed struct never lands in an `object` local. Occurrences already funnelled through a To*/From* ...
     wrapTypedCoreConsumers (line: string, names: string[], predictionTier: boolean, skipReturn: boolean, concreteLocalTypes?: Map<string, string>): string {
         let out = line;
         for (const name of names) {
@@ -2422,10 +2733,7 @@ class NewTranspiler {
                 if (at === -1) { break; }
                 const before = out.substring (0, at);
                 const close = csharpMatchingClose (out, at + needle.length - 1, '(', ')', '"');
-                if (close === -1) {
-                    // a call spanning several lines is left alone rather than mangled; the runtime FromTyped dispatcher still de-types it if it is awaited reflectively
-                    break;
-                }
+                if (close === -1) { break; }
                 if (/ccxt\.BaseExchange\.(To|From)\w+\($/.test (before) || (skipReturn && /^\s*return $/.test (before)) || (/^\s*$/.test (before) && out.substring (close + 1).trimStart ().startsWith (';'))) { from = close; continue; }
                 const qualType = this.qualifyTypedCoreType (typedType);
                 const after = out.substring (close + 1).trim ();
@@ -2437,12 +2745,10 @@ class NewTranspiler {
                 }
                 const helper = this.typedCoreFromHelper (typedType);
                 if (csharpHelperIsIdentity (helper, typedType)) {
-                    // the reverse conversion is the identity for this family (the From helper hands its own declared type back), so the consumer keeps the bare await expression
                     from = close;
                     continue;
                 }
                 if (helper === '') {
-                    // a non-invertible family (Tickers / Balances / OrderBook): leave the call exactly as it was before this pass. Those names are typed only where the wrapper conversion was the sole...
                     from = close;
                     continue;
                 }
@@ -2452,13 +2758,11 @@ class NewTranspiler {
         }
         return out;
     }
-    // rewrites every typed core so the generated core returns its typed shape: - the signature `Task<object> fetchOrder(` becomes `Task<Order>` - every return site inside it is funnel...
     typedCoreNames (): string[] {
         const names = Object.keys (TYPED_CORES) .concat (Object.keys (PREDICTION_TYPED_CORES).filter ((n) => !(n in TYPED_CORES))) .concat (Object.keys (SNAPSHOT_CORES).filter ((n) => !(n in TYPED_CORES)));
         for (const venue of Object.keys (VENUE_TYPED_CORES)) { for (const name of Object.keys (VENUE_TYPED_CORES[venue])) { if (!names.includes (name)) { names.push (name); } } }
         return names;
     }
-    // `object/Dictionary<string, object> x = await this.core(...)` -> the core's own typed OHLCV dictionary when every read of x is a null check, ContainsKey or an indexer read.
     declareOHLCVDictLocals (lines: string[], bodyStart: number, bodyEnd: number, predictionTier: boolean): void {
         const declRe = /^(\s*)(?:object|Dictionary<string, object>) (\w+) = (await this\.(\w+)\(.*\));$/;
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
@@ -2480,7 +2784,6 @@ class NewTranspiler {
         const names = (this as any)._typedCorePascalNames ??= this.typedCoreNames ().map ((name) => this.pascalName (name));
         if (!names.some ((name: string) => content.includes (' ' + name + '('))) { return content; }
         const lines = content.split ('\n');
-        // void `Task` and concrete `Task<...>` bodies are visited too: they can consume typed cores into `object` locals and need the From* funnel like anyone else
         const sigRe = /^(\s*)public async (virtual|override) Task(?:<[\w.<>, ?]+>)? (\w+)\(/;
         const typedCallRe = (this as any)._typedCoreCallRe ??= new RegExp ('^await this\\.(' + names.join ('|') + ')\\(');
         for (let i = 0; i < lines.length; i++) {
@@ -2492,7 +2795,6 @@ class NewTranspiler {
             const isObjectTask = lines[i].indexOf (' Task<object> ') !== -1;
             const typedType = isObjectTask ? this.typedCoreType (methodName, predictionTier) : '';
             const isTyped = typedType !== '';
-            // the method body ends at its closing brace, which is the first line indented exactly like the signature — brace counting is unusable here because generated bodies carry `{`/`}` i...
             const bounds = this.methodBodyBounds (lines, i, indent);
             if (bounds === undefined) { continue; }
             const [ bodyStart, bodyEnd ] = bounds;
@@ -2504,7 +2806,6 @@ class NewTranspiler {
                 const [ lastLine, semi, expr ] = this.collectReturnStatement (lines, j);
                 const calledCore = typedCallRe.exec (expr);
                 const calledType = calledCore ? this.typedCoreType (this.pascalName (calledCore[1], true), predictionTier) : '';
-                // the return already carries the core's own dictionary type
                 if (isTyped) { methodSlice ??= lines.slice (i, bodyEnd + 1); }
                 if (isTyped && (csharpReturnIsAlreadyTyped (expr, typedType, content, methodSlice!, predictionTier) || this.callReturnsDeclaredType (expr, typedType, predictionTier) || this.dictionaryReturnFitsInterface (expr, typedType, content, methodSlice!, predictionTier))) {
                     tailOk[j] = true;
@@ -2515,12 +2816,10 @@ class NewTranspiler {
                 if (isTyped && calledType !== typedType) {
                     wrapper = this.typedCoreToHelper (methodName, predictionTier, typedType);
                 } else if (!isTyped && calledType !== '') {
-                    // an untyped core forwarding a typed one has to hand back the untyped shape
                     wrapper = this.typedCoreFromHelper (calledType);
                     if (wrapper === '') { throw new Error (`typeCores: untyped ${methodName} returns typed core ${calledCore[1]} (${calledType}) — drop it from TYPED_CORES or add a From helper`); }
                 }
                 if (wrapper === '') { tailOk[j] = true; j = lastLine; continue; }
-                // the wrapper is unnecessary where the return operand's declared type is already the helper's own (see csharpNativeCoreConversion)
                 const nativeConversion = isTyped ? csharpNativeCoreConversion (wrapper, expr, content, methodSlice!) : (csharpHelperIsIdentity (wrapper, calledType) ? expr.trim () : '');
                 const pad = lines[j].substring (0, lines[j].length - lines[j].trimStart ().length);
                 const trailing = lines[lastLine].substring (semi + 1);
@@ -2535,10 +2834,8 @@ class NewTranspiler {
                 const cm = /^\s*((?:List<ccxt\.[A-Za-z0-9_]+>|ccxt\.[A-Za-z0-9_]+)\??)\s+([A-Za-z_]\w*)\s*=/.exec (lines[j]);
                 if (cm !== null) { concreteLocalTypes.set (cm[2], cm[1].replace (/\?$/, '')); }
             }
-            // every remaining `await this.<typedCore>(...)` in the body is a consuming site — its result lands in an `object` local or a bigger expression, where a boxed struct would read as ...
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 if (lines[j] === null || lines[j].indexOf ('await this.') === -1) { continue; }
-                // a consuming call whose argument list spans several lines has to be joined first, or the paren walker gives up and the boxed struct escapes untouched (binance watchTicker -> `obj...
                 let end = j;
                 if (csharpMatchingClose (lines[j], lines[j].indexOf ('await this.'), '(', ')', '"') === -1) { const [ last ] = this.collectReturnStatement (lines, j); if (last > j && last < bodyEnd) { end = last; } }
                 if (end > j) {
@@ -2554,7 +2851,6 @@ class NewTranspiler {
         }
         return lines.filter (line => line !== null).join ('\n');
     }
-    // rewrites every sync core declared in SYNC_TYPED_CORES — the BaseExchange original and every venue override — from `object` to its concrete type, and funnels each return expressi...
     typeSyncCores (content: string): string {
         const names = Object.keys (SYNC_TYPED_CORES);
         if (!names.some (name => content.includes ('object ' + name + '('))) { return content; }
@@ -2565,7 +2861,6 @@ class NewTranspiler {
             if (!sig) { continue; }
             const [ full, indent, modifier, methodName ] = sig;
             lines[i] = indent + 'public ' + modifier + ' ' + SYNC_TYPED_CORES[methodName] + ' ' + methodName + '(' + lines[i].substring (full.length);
-            // the body ends at its closing brace: the first line indented exactly like the signature (brace counting is unusable — generated bodies carry braces inside string literals)
             const bounds = this.methodBodyBounds (lines, i, indent);
             if (bounds === undefined) { continue; }
             const [ bodyStart, bodyEnd ] = bounds;
@@ -2578,7 +2873,6 @@ class NewTranspiler {
                     j = lastLine;
                     continue;
                 }
-                // close the helper before the `;` first, then open it after `return ` (one line or many)
                 const retAt = lines[j].indexOf ('return ') + 7;
                 lines[lastLine] = lines[lastLine].substring (0, semi) + ')' + lines[lastLine].substring (semi);
                 lines[j] = lines[j].substring (0, retAt) + 'ccxt.BaseExchange.ToDict(' + lines[j].substring (retAt);
@@ -2588,7 +2882,6 @@ class NewTranspiler {
         }
         return lines.join ('\n');
     }
-    // a `this.`/`base.` call whose callee is declared with the target type in the closed tables (typed cores, collection returns): every override prints it, so ToDict is identity
     callReturnsDeclaredType (expr: string, targetType: string, predictionTier: boolean): boolean {
         const call = /^(await\s+)?(this|base)\.(\w+)\(/.exec (expr);
         if (call === null || (targetType !== 'Dictionary<string, object>' && targetType !== 'Dictionary<string, IList<object>>' && targetType !== 'List<Dictionary<string, object>>' && targetType !== OHLCV_DICT_TYPE)) { return false; }
@@ -2596,33 +2889,27 @@ class NewTranspiler {
         const declared = (call[1] !== undefined) ? this.typedCoreType (this.pascalName (call[3], true), predictionTier, venue) : (CSHARP_COLLECTION_RETURN_METHODS as Record<string, string>)[call[3]];
         return declared === targetType || (targetType === OHLCV_DICT_TYPE && declared === this.qualifyTypedCoreType (OHLCV_DICT_TYPE));
     }
-    // an interface-typed core accepts a return already proven `Dictionary<string, object>`: the class converts implicitly to its own interface
     dictionaryReturnFitsInterface (expr: string, targetType: string, content: string, methodLines: string[], predictionTier: boolean): boolean {
         if (targetType !== 'IDictionary<string, object>') { return false; }
         const dictionary = 'Dictionary<string, object>';
         return csharpReturnIsAlreadyTyped (expr, dictionary, content, methodLines, predictionTier) || this.callReturnsDeclaredType (expr, dictionary, predictionTier);
     }
-    // the returns of a SYNC_TYPED_CORES method that already hand the dictionary back, so a ToDict funnel would only add noise
     syncCoreReturnIsAlreadyTyped (expr: string): boolean {
         const unchanged = [ 'ccxt.BaseExchange.ToDict(', 'this.extend(', 'base.extend(', 'this.deepExtend(', 'base.deepExtend(' ];
         for (const name of Object.keys (SYNC_TYPED_CORES)) { unchanged.push ('this.' + name + '(', 'base.' + name + '('); }
         return unchanged.some ((prefix) => expr.startsWith (prefix));
     }
-    // the printed (PascalCase) name, or with `camel` the TS (table) name of a printed method name
     pascalName (name: string, camel = false): string { return (camel ? name.charAt (0).toLowerCase () : name.charAt (0).toUpperCase ()) + name.slice (1); }
-    // A typed core needs no PascalCase forwarding wrapper: the core itself carries the public name. The key set matches typedCoreType(), which falls back to TYPED_CORES on the predict...
     pascalTypedCoreNames (predictionTier: boolean): Record<string, string> {
         const names = this.typedCoreNames ();
         const map: Record<string, string> = {};
         for (const name of names) { if (this.typedCoreType (name, predictionTier) !== '') { map[name] = name.charAt (0).toUpperCase () + name.slice (1); } }
         return map;
     }
-    // WS tests bind the unified methods STATICALLY, so unlike the REST tests they never pass through invokeExchangeDynamically -> detypeForComparison and receive the raw struct. `asse...
     detypeWsTypedCoreCalls (content: string): string {
         const map = this.pascalTypedCoreNames (false);
         const pascals = new Set<string> ();
         for (const name of Object.keys (map)) {
-            // the snapshot cores hand back the live ws structure on purpose; the ws tests already `.Copy()` them and assert on the book's own accessors
             if (!(name in SNAPSHOT_CORES)) { pascals.add (map[name]); }
         }
         const callRe = /await exchange\.(\w+)\(/g;
@@ -2639,7 +2926,6 @@ class NewTranspiler {
         }
         return out + content.slice (last);
     }
-    // right hand side whose C# static type is exactly the shadow's type
     coreArgShadowRhsIsTyped (rhs: string, targetType: string): boolean {
         if (targetType === 'string') { if (/^"(?:[^"\\]|\\.)*"$/.test (rhs) || /^this\.(?:safeString|symbol)\s*\(/.test (rhs)) return true; }
         const cast = /^\(\(([^()]*)\)/.exec (rhs) || /^\(([\w<>, ?\[\].]+)\)/.exec (rhs);
@@ -2647,14 +2933,12 @@ class NewTranspiler {
         if (targetType !== 'string') { if (/^(?:this|ccxt\.BaseExchange)\.(?:safeInteger|safeFloat|safeNumber|parseToInt)\s*\(/.test (rhs)) { return true; } }
         return false;
     }
-    // `((T)x)` / `(T)x` immediately wrapping the occurrence at `at`, or null
     coreArgShadowCastBefore (line: string, at: number): string | null {
         let m = /\(\(([^()]*)\)$/.exec (line.slice (0, at));
         if (m !== null) { return m[1].trim (); }
         m = /(?:^|[^\w(])\(([\w<>, ?\[\].]+)\)$/.exec (line.slice (0, at));
         return m === null ? null : m[1].trim ();
     }
-    // innermost call whose argument list holds `at`; returns [ name, openParen ]. The scan stops at a `;` or at a `{` that does not open a `new List/object[]/Dictionary` initializer, ...
     coreArgShadowCallee (line: string, at: number): [ string, number ] | null {
         let depth = 0;
         let i = at - 1;
@@ -2672,7 +2956,6 @@ class NewTranspiler {
         }
         return null;
     }
-    // classification of one occurrence: 'write', 'read', or '' when not provable
     coreArgShadowUseKind (line: string, at: number, alias: string, targetType: string, methodReturnType: string, inDictInit: boolean): string {
         const pre = line.slice (0, at);
         const post = line.slice (at + alias.length);
@@ -2683,28 +2966,17 @@ class NewTranspiler {
             if (m !== null) { const op = m[1]; const rhs = m[2].trim (); if ((op === '??=' || op === '=') && this.coreArgShadowRhsIsTyped (rhs, targetType)) { return 'write'; } return ''; }
         }
         const cast = this.coreArgShadowCastBefore (line, at);
-        if (cast !== null) {
-            // an identity cast, or a cast to object (boxes the same value / null)
-            return (cast === targetType || cast === 'object') ? 'read' : '';
-        }
-        // `alias.Value`: the printer's own unboxing of a null-proven nullable-numeric shadow, which only compiles once the declaration names the nullable type
+        if (cast !== null) { return (cast === targetType || cast === 'object') ? 'read' : ''; }
         if (targetType === 'Int64?' && /^\.Value\b/.test (post)) { return 'read'; }
-        // `alias.GetValueOrDefault()`: the printer's read of a shadow it proved never null (literal default)
         if (targetType === 'Int64?' && /^\.GetValueOrDefault\(\)/.test (post)) { return 'read'; }
-        // `(alias == null)` / `(alias != null)`: the native spelling of the isEqual(alias, null) guard this classifier already accepts at an argument position. The null test reads the box...
         if (/^[!=]=\s*null\s*\)/.test (postl)) { return 'read'; }
-        // the initializer of a new `object` local boxes the same value (Nullable<T> boxes as T)
         if (postl.trim () === ';' && /^\s*object\s+[A-Za-z_]\w*\s*=\s*$/.test (pre)) { return 'read'; }
-        // the same object-slot write with the cast already dropped, which the [AST] dict-write rule does for a `request` receiver: the cast named the slot, so its absence proves the decla...
         if (postl.trim () === ';' && /request\s*\[[^\]]*\]\s*=\s*$/.test (pre)) { return 'read'; }
         if (/[{,]\s*$/.test (pre) && /(?:new List<object>|new object\[\]|new Dictionary<string, object>)\s*\(?\s*\)?\s*\{[^{}]*$/.test (pre)) { return 'read'; }
         if (inDictInit && /^\s*\{\s*"(?:[^"\\]|\\.)*"\s*,\s*$/.test (pre)) { return 'read'; }
-        // A native `(a + b)` operand reads the alias exactly as a helper argument did, and the concat exists only where the printer proved the operands strings.
         if (/\+\s*$/.test (pre) || /^\s*\+/.test (postl)) { return 'read'; }
-        // The same native `+` concat with the printer's parenthesised operand, `... + (alias)` / `(alias) + ...`.
         if (/\+\s*\(\s*$/.test (pre) && /^\)/.test (postl) || /\($/.test (pre) && /^\)\s*\+/.test (postl)) { return 'read'; }
         if (postl.charAt (0) === ',' || postl.charAt (0) === ')') {
-            // a callee outside the table keeps its argument untyped (a narrowed parameter's call-site cast was already answered above)
             const callee = this.coreArgShadowCallee (line, at);
             const name = callee === null ? '' : callee[0].split ('.').pop () as string;
             if (callee !== null && (CORE_ARG_SHADOW_CALLEES.indexOf (name) !== -1 || CORE_ARG_SHADOW_NEW_CALLEES.indexOf (name) !== -1)) { return 'read'; }
@@ -2712,9 +2984,7 @@ class NewTranspiler {
         }
         return '';
     }
-    // The `limit` shadow's two admitted write forms (getLimit / integer literal), or null otherwise. `coreArgShadowLimitCastWrite` reproduces the raw line byte-for-byte with the cast,...
     coreArgShadowLimitWriteRhs (rhs: string): string | null { if (CORE_ARG_SHADOW_LIMIT_GETLIMIT_RE.test (rhs) || CORE_ARG_SHADOW_LIMIT_LITERAL_RE.test (rhs)) { return rhs; } return null; }
-    // `object x = ((alias != null)) ? alias : <int literal>;` read as `? (object)alias :`: the conditional stays `object`, so both arms keep their exact boxes (Int64 / null, Int32 lit...
     coreArgShadowLimitArmWrite (line: string, alias: string): string | null {
         const m = new RegExp ('^(\\s*object \\w+ = \\(\\(' + alias + ' != null\\)\\) \\? )' + alias + '( : -?\\d+;\\s*)$').exec (line);
         return (m === null) ? null : m[1] + '(object)' + alias + m[2];
@@ -2727,10 +2997,8 @@ class NewTranspiler {
         const rhs = this.coreArgShadowLimitWriteRhs (m[3]);
         return rhs === null ? null : m[1] + alias + ' ' + m[2] + ' ((' + targetType + ')' + rhs + ');' + m[4];
     }
-    // True when the shadow `alias` is used only in the proven ways above and read at least once (a write-only local is CS0219). `limitCasts` collects the writes needing a `((T)…)` cas...
     coreArgShadowIsProvable (bodyLines: string[], alias: string, targetType: string, methodReturnType: string, skipLine = -1, limitCasts?: number[]): boolean {
         if (CORE_ARG_SHADOW_TYPES.indexOf (targetType) === -1) { return false; }
-        // strip `//` and block comments, then track the brace depth so a `{ "key", x }` entry is only accepted inside a `Dictionary<string, object>` initializer
         const lines: string[] = [];
         const dictInits: boolean[] = [];
         const frames: number[][] = [];
@@ -2753,7 +3021,6 @@ class NewTranspiler {
             lines.push (line);
         }
         let reads = 0;
-        // Only the `limit` copy offers its write forms; they are re-checked on the RAW line by coreArgShadowLimitCastWrite, so a line the rewrite cannot reproduce keeps the site `object`.
         const limitWrites = limitCasts !== undefined;
         for (let k = 0; k < lines.length; k++) {
             if (k === skipLine) { continue; }
@@ -2766,31 +3033,26 @@ class NewTranspiler {
                         if (post !== null && this.coreArgShadowLimitWriteRhs (post[1]) !== null) { limitCasts.push (k); continue; }
                     }
                     if (limitWrites && this.coreArgShadowLimitArmWrite (bodyLines[k], alias) !== null) { limitCasts.push (k); continue; }
-                    // csharpTypedSubtractMultiply negates a guarded identity copy of an Int64? parameter natively
                     if (limitWrites && targetType === 'Int64?' && /prefixUnaryNeg\(ref $/.test (line.slice (0, at)) && /^\s*return\b/.test (line)) { reads += 1; continue; }
                     return false;
                 }
                 if (kind === 'read') { reads += 1; }
-                // `alias ??= <typed>` also reads the slot, so a default-only copy is not write-only
                 if (kind === 'write' && /^\s*\?\?=/.test (line.slice (at + alias.length))) { reads += 1; }
             }
         }
         return reads > 0;
     }
-    // index of the `//` comment start outside `quotes` (string/char) literals, or -1
     coreArgShadowCommentAt (line: string, quotes = '"\''): number {
         let i = 0;
         while (i < line.length) { const ch = line[i]; if (quotes.includes (ch)) { i = this.coreArgShadowSkipLiteral (line, i); continue; } if (ch === '/' && line[i + 1] === '/') { return i; } i += 1; }
         return -1;
     }
-    // first index past the string/char literal that starts at `start`
     coreArgShadowSkipLiteral (line: string, start: number): number {
         const quote = line[start];
         let i = start + 1;
         while (i < line.length) { if (line[i] === '\\') { i += 2; continue; } if (line[i] === quote) { return i + 1; } i += 1; }
         return i;
     }
-    // net `{` minus `}` outside string/char literals
     coreArgShadowBraceDelta (line: string): number {
         let delta = 0;
         let i = 0;
@@ -2802,7 +3064,6 @@ class NewTranspiler {
         }
         return delta;
     }
-    // positions of `alias` outside string/char literals and `//` comments
     coreArgShadowOccurrences (line: string, alias: string): number[] {
         const out: number[] = [];
         let i = 0;
@@ -2819,7 +3080,6 @@ class NewTranspiler {
         }
         return out;
     }
-    // narrows the `object` parameters listed in CORE_STRING_ARGS to `string` on every generated declaration. Positional, because the prediction tier renames the first parameter (`symb...
     coreArgTypes (methodName: string): Record<number, string> | undefined {
         const strings = CORE_STRING_ARGS[methodName];
         const numerics = CORE_NUMERIC_ARGS[methodName];
@@ -2831,7 +3091,6 @@ class NewTranspiler {
         for (const pos of Object.keys (lists || {})) { merged[Number (pos)] = (lists as any)[pos]; }
         return merged;
     }
-    // Declaration rewrite view: the string/numeric positions plus the dictionary-row positions (Dictionary where every caller passes a Dictionary, its interface where one caller holds...
     coreArgTypesAll (methodName: string): Record<number, string> | undefined {
         const base = this.coreArgTypes (methodName);
         const dicts = CORE_DICT_ARGS[methodName];
@@ -2842,7 +3101,6 @@ class NewTranspiler {
         for (const pos of idicts || []) { merged[pos] = 'IDictionary<string, object>'; }
         return merged;
     }
-    // the positions a `this.`/`base.`/`exchange.` call converts its argument at (the printer's csharpCallSiteArgs)
     callSiteArgTypeTable (): Record<string, Record<number, string>> {
         const names = Object.keys (CORE_STRING_ARGS).concat (Object.keys (CORE_NUMERIC_ARGS)).concat (Object.keys (CORE_LIST_ARGS)).concat (Object.keys (SIGNATURE_ARG_TYPES));
         const table: Record<string, Record<number, string>> = {};
@@ -2856,14 +3114,12 @@ class NewTranspiler {
         }
         return table;
     }
-    // every CORE_*_ARGS position -> narrowed C# type, the table the printer prints signatures from
     coreArgTypeTable (): Record<string, Record<number, string>> {
         const names = new Set (Object.keys (CORE_STRING_ARGS).concat (Object.keys (CORE_NUMERIC_ARGS)).concat (Object.keys (CORE_DICT_ARGS)).concat (Object.keys (CORE_IDICT_ARGS)).concat (Object.keys (CORE_LIST_ARGS)));
         const table: Record<string, Record<number, string>> = {};
         for (const name of names) { table[name] = this.coreArgTypesAll (name) as Record<number, string>; }
         return table;
     }
-    // renames every free occurrence of `name` to `alias` inside a generated method body, skipping string literals and member access (`.name`) so dictionary keys such as "timeframe" an...
     renameLocalInBody (body: string, name: string, alias: string): string {
         let out = '';
         let i = 0;
@@ -2891,7 +3147,6 @@ class NewTranspiler {
         }
         return out;
     }
-    // `object market = null` -> `IDictionary<string, object> market = null` on the parse* names in PARSE_MARKET_PARAM_DICTS. Name-keyed and applied to every declaration of the name (C...
     retypeParseMarketParams (content: string): string {
         const typed = Object.keys (PARSE_MARKET_IDICT_PARAMS);
         const typedCurrency = Object.keys (PARSE_CURRENCY_IDICT_PARAMS);
@@ -2900,7 +3155,6 @@ class NewTranspiler {
         for (let i = 0; i < lines.length; i++) {
             const sig = PARSE_MARKET_SIG_RE.exec (lines[i]);
             if (sig !== null && typedCurrency.indexOf (sig[5]) !== -1) {
-                // ral-90c1: `object currency` (parseConversion: fromCurrency / toCurrency) -> IDictionary, same shadow rule; lines are not advanced, so a name in both tables is retyped by both
                 const params = this.splitCsharpParams (sig[6]);
                 for (const at of ([] as number[]).concat (PARSE_CURRENCY_IDICT_PARAMS[sig[5]])) {
                     const slot = (params[at] ?? '').trim ().split ('=')[0].trim ().split (/\s+/).pop ();
@@ -2913,7 +3167,6 @@ class NewTranspiler {
         }
         return lines.join ('\n');
     }
-    // PARSE_MARKET_IDICT_PARAMS: retype `object market`; a body writing anything but null or a market-row core keeps the object slot as `object marketVar = market;` (the printer's rea...
     retypeParseMarketParamShadowed (lines: string[], i: number, indent: string, slot = 'market'): number {
         const [ bodyStart, bodyEnd ] = this.methodBodyBounds (lines, i, indent) ?? [ lines.length, lines.length - 1 ];
         const paramRe = (slot === 'market') ? PARSE_MARKET_PARAM_RE : new RegExp ('([(,]\\s*)object(\\s+' + slot + '\\s*=\\s*null)(?=[,)])', 'g');
@@ -2926,10 +3179,8 @@ class NewTranspiler {
         lines[bodyStart] = lines[bodyStart] + '\n' + indent + '    object ' + slot + 'Var = ' + slot + ';';
         return bodyEnd;
     }
-    // Narrows the `object` parameters in VENUE_NUMERIC_ARGS (name + position, every declaration, since overrides are invariant) to Int64?/double?, only for names in VENUE_NUMERIC_ARG_...
     typeVenueArgs (content: string, table: Record<string, any>, rows: (positions: any) => [ number, string ][], numeric: boolean): string {
         const names = Object.keys (table);
-        // a generic watch wrapper prints `name<T>(`
         if (!names.some (name => content.includes (' ' + name + '(') || content.includes (' ' + name + '<T>('))) { return content; }
         const sigRe = /^(\s*)public (async )?(virtual|override) (Task<\([\w<>., ?]+\)>|[\w<>., ?]+) (\w+)(<T>)?\((.*)\)\s*$/;
         const lines = content.split ('\n');
@@ -2981,14 +3232,11 @@ class NewTranspiler {
         }
         return Object.keys (merged).length ? merged : undefined;
     }
-    // Narrows VENUE_STRING_ARGS[venueKey] parameters to `string?`: every call site passes a string, every override declaration is still `object`, and every body use is an identity und...
     typeVenueStringArgs (content: string, venueKey: string): string {
-        // C# overrides are invariant on parameter types: a row on the generated base class (BaseExchange / Exchange / PredictionExchange) retypes the virtual, so every venue override of t...
         const table = this.venueStringArgsWithBaseRows (venueKey);
         if (table === undefined) { return content; }
         return this.typeVenueArgs (content, table, (positions: number[]) => positions.map ((pos) => [ pos, 'string?' ]), false);
     }
-    // Copies of a `typeCoreArgs`-narrowed parameter may name its type (same box). Runs after typeCoreArgs; coreArgShadowIsProvable checks every other use keeps overload, box and contr...
     retypeCoreArgCopies (content: string): string {
         if (!/^\s*object \w+ = \w+;/m.test (content)) { return content; }
         return this.csharpPublicMethodBodies (content, (bodyLines, returnType, types) => {
@@ -2999,7 +3247,6 @@ class NewTranspiler {
                 const [ , dindent, alias, source ] = decl;
                 const type = types[source];
                 if (type === undefined || type === 'object' || CORE_ARG_SHADOW_TYPES.indexOf (type) === -1) { continue; }
-                // Every source gets the extended (callee / RHS) rules; `limitCasts` (getLimit + integer literal, `((Int64?)...)`) only for `limit`. All-or-nothing per source: an unreproducible wr...
                 const limitOwned = CORE_ARG_SHADOW_LITERAL_SOURCES.indexOf (source) !== -1;
                 const limitCasts: number[] = [];
                 if (this.coreArgShadowIsProvable (bodyLines, alias, type, returnType, k, limitOwned ? limitCasts : undefined)) {
@@ -3016,14 +3263,11 @@ class NewTranspiler {
             return changed;
         });
     }
-    // Order matters: retypeCoreArgCopies gives a narrowed parameter's copy the parameter's type, and only then can dropRedundantCoreArgCasts prove a `((string)code)` / `((string)codeV...
     finalizeCoreArgTypes (content: string): string { return this.dropRedundantCoreArgCasts (this.retypeCoreArgCopies (content)); }
-    // The source type is read off the EMITTED text (the printer answers `object` for every parameter), and the copy is typed only when every other use is an identity by `coreArgShadow...
     retypeIdentifierCopies (content: string): string {
         if (!/^\s*object \w+ = \w+;\s*$/m.test (content)) { return content; }
         const lines = content.split ('\n');
         const sigRe = /^(\s*)(?:public|private|protected|internal)\s+(?:static\s+)?(?:async\s+)?(?:virtual\s+|override\s+|sealed\s+|new\s+)*([\w<>., ?\[\]]+)\s+(\w+)\s*\((.*)\)\s*$/;
-        // a generic method (`subscribe<T>(..)`, the ws subscribe helpers) has the same body shape
         const genericSigRe = /^(\s*)(?:public|private|protected|internal)\s+(?:static\s+)?(?:async\s+)?(?:virtual\s+|override\s+|sealed\s+|new\s+)*([\w<>., ?\[\]]+)\s+(\w+)<T>\s*\((.*)\)\s*$/;
         for (let i = 0; i < lines.length; i++) {
             const sig = sigRe.exec (lines[i]) ?? genericSigRe.exec (lines[i]);
@@ -3036,14 +3280,12 @@ class NewTranspiler {
             if (bounds === undefined) { continue; }
             const bodyEnd = bounds[1];
             const bodyLines = lines.slice (i + 2, bodyEnd);
-            // local declarations of the body: a type the printer or a retype pass already emitted. A name declared twice (two sibling blocks) proves nothing.
             const locals: Record<string, string> = {};
             const localCounts: Record<string, number> = {};
             for (const line of bodyLines) {
                 const decl = /^\s*([A-Za-z_][\w<>, ?\[\]]*?)\s+(\w+)\s*=/.exec (line);
                 if (decl !== null) { locals[decl[2]] = decl[1].trim (); localCounts[decl[2]] = (localCounts[decl[2]] ?? 0) + 1; }
             }
-            // declared types visible to the proof: the method's parameters and its own single local declarations. A name bound by both (a local shadowing a parameter) is dropped.
             const declared: Record<string, string> = {};
             for (const name of Object.keys (params)) { if ((localCounts[name] ?? 0) === 0) { declared[name] = params[name]; } }
             for (const name of Object.keys (locals)) { if ((localCounts[name] ?? 0) === 1 && params[name] === undefined) { declared[name] = locals[name]; } }
@@ -3057,7 +3299,6 @@ class NewTranspiler {
                 if (type === undefined || IDENTIFIER_COPY_TYPES.indexOf (type) === -1) { continue; }
                 if (this.identifierCopyIsProvable (bodyLines, alias, type, returnType, k, declared)) {
                     bodyLines[k] = dindent + type + ' ' + alias + ' = ' + source + ';';
-                    // the boxed null-guarded concat write is a `string` once the copy is typed
                     const boxed = new RegExp ('^(\\s*)' + alias + ' = \\(\\(object\\)\\((' + alias + ' == null \\? null : ' + alias + ' \\+ .*)\\)\\);(\\s*//.*)?$');
                     for (let w = 0; w < bodyLines.length; w++) { bodyLines[w] = bodyLines[w].replace (boxed, (_m, wi, e, c) => wi + alias + ' = (' + e + ');' + (c ?? '')); }
                     changed = true;
@@ -3068,7 +3309,6 @@ class NewTranspiler {
         }
         return lines.join ('\n');
     }
-    // True when `alias` (declared `targetType` by retypeIdentifierCopies) is used only in the proven shapes of `coreArgShadowIsProvable` plus the extensions here, and read at least on...
     identifierCopyIsProvable (bodyLines: string[], alias: string, targetType: string, methodReturnType: string, skipLine: number, declared: Record<string, string>): boolean {
         const lines: string[] = [];
         const dictInits: boolean[] = [];
@@ -3103,7 +3343,6 @@ class NewTranspiler {
         }
         return reads > 0;
     }
-    // One occurrence of an identifier copy: `coreArgShadowUseKind`'s rules (`string?` is the same C# type as `string`), then the extra write / read / callee shapes.
     identifierCopyUseKind (line: string, at: number, alias: string, targetType: string, methodReturnType: string, inDictInit: boolean, declared: Record<string, string>): string {
         const bare = (targetType === 'string?') ? 'string' : targetType;
         const known = this.coreArgShadowUseKind (line, at, alias, bare, methodReturnType, inDictInit);
@@ -3111,21 +3350,17 @@ class NewTranspiler {
         const pre = line.slice (0, at);
         const post = line.slice (at + alias.length);
         if (/(?:ref|out)\s+$/.test (pre)) { return ''; }
-        // every occurrence on `alias = ((object)(alias == null ? null : alias + x));`: the write and its guarded reads
         const lead = /^\s*(\w+)/.exec (line);
         if (bare === 'string' && lead !== null && lead[1] === alias && this.identifierCopyBoxedConcatWrite (line.slice (lead[0].length), alias)) { return (pre.trim () === '') ? 'write' : 'read'; }
-        // `return ((string?)((object)(alias)));` in a `string?` method: the boxed return names the same string or null
         if (bare === 'string' && methodReturnType === 'string?' && /^\s*return \(\(string\?\)\(\(object\)\($/.test (pre) && /^\)\)\);\s*$/.test (post)) { return 'read'; }
         if (pre.trim () === '') { const m = /^\s*(?:\?\?=|=)\s*(.*?);?\s*$/.exec (post); if (m !== null && this.identifierCopyRhsIsTyped (m[1].trim (), targetType, declared)) { return 'write'; } return ''; }
         const postl = post.replace (/^\s+/, '');
         if (postl.charAt (0) === ',' || postl.charAt (0) === ')') {
             const callee = this.coreArgShadowCallee (line, at);
             if (callee !== null && IDENTIFIER_COPY_IDENTITY_CALLEES.indexOf (callee[0].split ('.').pop () as string) !== -1) { return 'read'; }
-            // `this.watch<T>(...)`: blank the type argument in place so the callee walk keeps its offsets
             const generic = this.coreArgShadowCallee (line.replace (/<T>\(/g, '   ('), at);
             if (generic !== null && generic[0].startsWith ('this.') && IDENTIFIER_COPY_OBJECT_CALLEES.indexOf (generic[0].slice (5)) !== -1) { return 'read'; }
         }
-        // `<other> = alias;` where `other` is a local the body declares with a type the copy's own type converts to implicitly: the assignment stores the same reference / box the `object`...
         const assign = /^(\w+)\s*=\s*$/.exec (pre.trim ());
         if (assign !== null && postl.trim () === ';') {
             const target = declared[assign[1]];
@@ -3133,7 +3368,6 @@ class NewTranspiler {
         }
         return '';
     }
-    // A native `+` chain with a string-literal operand at its top level (or in a parenthesised operand that is itself such a chain): C# types the whole chain `string`. Any other top-l...
     identifierCopyStringConcatIsTyped (rhs: string): boolean {
         let text = rhs.trim ();
         while (text.startsWith ('(') && this.identifierCopyGroupEnd (text, 0) === text.length - 1) { text = text.slice (1, -1).trim (); }
@@ -3161,7 +3395,6 @@ class NewTranspiler {
         if (operands.length < 2 || operands.some ((operand) => operand === '')) { return false; }
         return operands.some ((operand) => /^"(?:[^"\\]|\\.)*"$/.test (operand) || (operand.startsWith ('(') && this.identifierCopyStringConcatIsTyped (operand)));
     }
-    // `= ((object)(alias == null ? null : alias + <operand>));`: the printer's null-guarded concat, boxed only because the copy was `object`; `<operand>` is one balanced group, a lite...
     identifierCopyBoxedConcatWrite (post: string, alias: string): boolean {
         const m = /^\s*=\s*\(\(object\)\((\w+) == null \? null : (\w+) \+ (.*)\)\);(?:\s*\/\/.*)?\s*$/.exec (post);
         if (m === null || m[1] !== alias || m[2] !== alias) { return false; }
@@ -3171,7 +3404,6 @@ class NewTranspiler {
         const group = cast === null ? operand : cast[1];
         return group.startsWith ('(') && this.identifierCopyGroupEnd (group, 0) === group.length - 1;
     }
-    // index of the `)` closing the `(` at `open` (string literals skipped), or -1
     identifierCopyGroupEnd (text: string, open: number): number {
         let depth = 0;
         let i = open;
@@ -3183,33 +3415,26 @@ class NewTranspiler {
         }
         return -1;
     }
-    // One arm of a conditional write: a string literal, or a local the method declares with the string box (`string` / `string?`).
     identifierCopyStringArmIsTyped (arm: string, declared: Record<string, string>): boolean {
         if (/^"(?:[^"\\]|\\.)*"$/.test (arm)) { return true; }
         if (/^\w+$/.test (arm)) { const type = declared[arm]; return type === 'string' || type === 'string?'; }
         return false;
     }
-    // Right hand side whose C# static type is exactly `targetType` (or, for a `string?` target, any nullable string producer): the write stores the same box either way.
     identifierCopyRhsIsTyped (rhs: string, targetType: string, declared: Record<string, string>): boolean {
         if (targetType === 'string' || targetType === 'string?') {
-            // `this.safeOutcomeSymbol (...)` => string? (Exchange.PredictionAliases.cs / prediction tier), `x.ToString ()` => string for any non-null x, and the `(x as String).PadLeft (...)`:...
             if (/^this\.safeOutcomeSymbol\s*\(/.test (rhs) || /^\w+\.ToString\s*\(\s*\)$/.test (rhs) || /^\(\w+ as String\)\.PadLeft\s*\(/.test (rhs)) { return true; }
-            // a literal-led native concat is `string`; `flag ? "a" : "b"` as the conditional below
             if (this.identifierCopyStringConcatIsTyped (rhs)) { return true; }
             const flagArms = /^\w+\s*\?\s*(\S+)\s*:\s*(\S+)$/.exec (rhs);
             if (flagArms !== null && this.identifierCopyStringArmIsTyped (flagArms[1], declared) && this.identifierCopyStringArmIsTyped (flagArms[2], declared)) { return true; }
-            // `(cond) ? "a" : "b"` / `(cond) ? strLocal : strLocal2`: the conditional's value is the selected string (or null), so the declaration stores the same reference. Both arms must be...
             const arms = /^.*?\)\s*\?\s*(.*?)\s*:\s*(.*?)\s*$/.exec (rhs);
             if (arms !== null && arms[0].indexOf ('?') !== -1 && this.identifierCopyStringArmIsTyped (arms[1], declared) && this.identifierCopyStringArmIsTyped (arms[2], declared)) { return true; }
         }
-        // a read of a local the method declares with the same box (`List<object>` into an `IList<object>` copy, `string?` into a `string?` copy): the compiler already proves every write t...
         if (/^\w+$/.test (rhs)) {
             const source = declared[rhs];
             if (source !== undefined && source !== 'object' && source !== 'var') { if (source === targetType || IDENTIFIER_COPY_WIDENING[source + '->' + targetType] === true) return true; }
         }
         return false;
     }
-    // `((string)timeframe)` / `((string)timeframeVar)` is the identity once the binding is typed `string` (narrowed parameter, string local or retyped shadow), so the cast is dropped....
     dropStringTimeframeCasts (content: string): string {
         content = this.h28C05OHLCVDictContent (content);
         content = this.h140C05TypedCoreConsumers (content);
@@ -3227,7 +3452,6 @@ class NewTranspiler {
                 for (let k = 0; k < bodyLines.length; k++) {
                     let line = bodyLines[k];
                     for (;;) {
-                        // a removal can expose another cast on the same binding (`[(string)((string)t)]` leaves the indexer-key wrapper sitting directly on it), so settle the line
                         const rewritten = this.dropStringCastToken (line, name);
                         if (rewritten === line) { break; }
                         line = rewritten;
@@ -3239,7 +3463,6 @@ class NewTranspiler {
             return changed;
         });
     }
-    // `visit` each `public virtual|override` method body (its lines, return type, parameter name -> type); a visit answering true had rewritten `bodyLines`, which are written back the...
     methodBodyBounds (lines: string[], i: number, indent: string): [ number, number ] | undefined {
         let bodyStart = i + 1;
         while (bodyStart < lines.length && lines[bodyStart].trim () !== '{') { bodyStart++; }
@@ -3248,7 +3471,6 @@ class NewTranspiler {
         for (let j = bodyStart + 1; j < lines.length; j++) { if (lines[j] === indent + '}') { bodyEnd = j; break; } }
         return [ bodyStart, bodyEnd ];
     }
-    // parameter name -> declared type of a printed parameter list (defaults dropped)
     csharpParamTypes (plist: string): Record<string, string> {
         const types: Record<string, string> = {};
         for (const param of this.splitCsharpParams (plist)) { const parts = param.split ('=')[0].trim ().split (/\s+/); if (parts.length >= 2) { types[parts[parts.length - 1]] = parts.slice (0, -1).join (' '); } }
@@ -3272,7 +3494,6 @@ class NewTranspiler {
         }
         return lines.join ('\n');
     }
-    // Removes the `(string)name` cast token (and, when the enclosing `(` is the cast's own grouping paren, that pair) from one line. `f((string)x)` keeps the call paren (`f(x)`), `,((...
     dropStringCastToken (line: string, name: string): string {
         const token = '(string)' + name;
         let out = line;
@@ -3284,7 +3505,6 @@ class NewTranspiler {
             if (after !== undefined && /[\w.]/.test (after)) { from = at + token.length; continue; }
             const before = at > 0 ? out[at - 1] : undefined;
             const beforeBefore = at > 1 ? out[at - 2] : undefined;
-            // a `(` preceded by a word character or `)` is a call's paren, not the cast's grouping paren; with any other predecessor it groups the cast and the pair is redundant
             const outerCast = before === '(' && beforeBefore === ')' && out.slice (0, at - 1).endsWith ('(string)');
             const groups = outerCast || (before === '(' && beforeBefore !== undefined && !/[\w)]/.test (beforeBefore));
             if (groups && after === ')') { out = out.slice (0, at - 1) + name + out.slice (at + token.length + 1); from = at - 1 + name.length; continue; }
@@ -3292,7 +3512,6 @@ class NewTranspiler {
             from = at + name.length;
         }
     }
-    // `client` is WebSocketClient by declaration in the ws tree (handler param, or `client()` result), so the ws regexes' ((WebSocketClient)client) / (client as WebSocketClient) wrapp...
     removeRedundantClientCasts (content: string): string {
         if (!/\(\(WebSocketClient\)client\)|\(client as WebSocketClient[,)]/.test (content)) { return content; }
         const lines = content.split ('\n');
@@ -3325,7 +3544,6 @@ class NewTranspiler {
         }
         return lines.join ('\n');
     }
-    // Retypes the helpers in COLLECTION_RETURN_METHODS from `object` to `IList<object>` (same runtime box, now nameable) and normalizes the return sites that would stop compiling; see...
     typeCollectionReturns (content: string): string {
         if (!COLLECTION_RETURN_METHODS.concat (COLLECTION_RETURN_DICT_METHODS).some ((name) => content.includes (' object ' + name + '('))) { return content; }
         const targets = new Map<string, string> ();
@@ -3338,7 +3556,6 @@ class NewTranspiler {
             if (!sig || !targets.has (sig[4])) { continue; }
             const [ , indent, , , methodName, plist ] = sig;
             const target = targets.get (methodName) as string;
-            // body span: opening brace on its own line, closing brace at the signature indent
             const bounds = this.methodBodyBounds (lines, i, indent);
             if (bounds === undefined) { continue; }
             const [ bodyStart, bodyEnd ] = bounds;
@@ -3352,23 +3569,19 @@ class NewTranspiler {
                 const trimmed = line.trim ();
                 if (!trimmed.startsWith ('return ')) { continue; }
                 const pad = line.substring (0, line.length - line.trimStart ().length);
-                // arraySlice keeps its object signature (byte[] callers get byte[] / List<byte> back); toArray is an identity on the list inputs these helpers receive
                 const slice = /^return this\.arraySlice\((.*)\);\s*$/.exec (trimmed);
                 if (slice) { lines[j] = `${pad}return this.toArray(this.arraySlice(${slice[1]}));`; continue; }
-                // `return ((object)this.<another listed name>(...));` — the (object) cast was a no-op while both sides were `object`; drop it so the typed return compiles
                 if (trimmed.startsWith ('return ((object)this.')) {
                     const inner = trimmed.substring ('return ((object)this.'.length);
                     const called = /^(\w+)\(/.exec (inner);
                     if (called && targets.has (called[1])) { lines[j] = pad + 'return this.' + inner.replace (/\)\);\s*$/, ');'); continue; }
                 }
-                // `return <own object param>;` — the null/empty guards hand the input straight back; toArray keeps null null and an IList<object>/List<object> identical
                 const ident = /^return (\w+);\s*$/.exec (trimmed);
                 if (ident && paramNames.includes (ident[1])) { lines[j] = `${pad}return this.toArray(${ident[1]});`; continue; }
             }
         }
         return lines.join ('\n');
     }
-    // The filterBy*SinceLimit / filterByLimit family is emitted generic over the element type, as the hand-written sortBy<T> is, so a typed row list keeps its type; IList<object> call...
     genericFilterFamily (content: string): string {
         const names = [ 'filterByLimit', 'filterBySinceLimit', 'filterByValueSinceLimit', 'filterBySymbolSinceLimit', 'filterByCurrencySinceLimit' ];
         const lines = content.split ('\n');
@@ -3382,7 +3595,6 @@ class NewTranspiler {
             for (let j = bounds[0] + 1; j < bounds[1]; j++) {
                 lines[j] = lines[j]
                     .replace (/^(\s*)IList<object> (parsedArray|result) = /, '$1IList<T> $2 = ')
-                    // a ws cache is read through its published snapshot, as toArray and arraySlice<T> do
                     .replace (/^(\s*)IList<T> parsedArray = array;$/, '$1IList<T> parsedArray = (array is ccxt.pro.SlimConcurrentList<T> live) ? live.ToArray() : array;')
                     .replace (/^(\s*)(return |result = )new List<object>\(\) \{\};$/, '$1$2new List<T>() {};')
                     .replace (/^(\s*)object entry = parsedArray\[i\];$/, '$1T entry = parsedArray[i];')
@@ -3404,7 +3616,6 @@ class NewTranspiler {
             }
             break;
         }
-        // ---- H143-C04: snapshot live ws caches passed to filterByArray(IList<object>, ...) ----
         const filterByArrayRe = /^(\s*)public virtual object filterByArray\(IList<object> objects, (.*)\)\s*$/;
         for (let i = 0; i < lines.length; i++) {
             const sig = filterByArrayRe.exec (lines[i]);
@@ -3421,7 +3632,6 @@ class NewTranspiler {
         }
         return lines.join ('\n');
     }
-    // The C# type the nearest in-scope declaration of `name` at or before `at` gives it, or '' when no declaration is in scope. Walks back line by line to the enclosing public method ...
     coreArgCastDeclaredType (content: string, at: number, name: string): string {
         const declRe = new RegExp ('(?<![\\w.])(string\\?|string|object|Int64\\?|Int64|double\\?|double|bool\\?|bool)\\s+' + name + '\\b(?!\\s*\\()', 'g');
         const sigRe = /^(\s*)public (async )?(virtual|override) ([\w<>., ?]+) (\w+)(?:<T>)?\((.*)\)\s*$/;
@@ -3442,7 +3652,6 @@ class NewTranspiler {
             offset = lineStart - 1;
         }
     }
-    // Drops the `((string)name)` wrap castCoreArgCallSites left on a `code`/`codeVar` argument already typed `string` (same nearest-declaration proof): static type, overload and box a...
     dropRedundantCoreArgCasts (content: string): string {
         for (const name of CORE_ARG_CAST_EXEMPT_NAMES) {
             const needle = '((string)' + name + ')';
@@ -3459,7 +3668,6 @@ class NewTranspiler {
         }
         return content;
     }
-    // Drop a receiver cast proven by the EMITTED declaration text, after the printer and retypeCoreArgCopies: `((string)x).Split/.ToUpper/...` where `x` is declared `string`/`string?`...
     retypePrintedReceiverCasts (content: string): string {
         const dictType = /^I?Dictionary<string, ?object>\??$/;
         content = this.retypeReceiverCasts (content, content.includes ('((IDictionary<string,object>)') || content.includes ('((IDictionary<string, object>)'), {
@@ -3481,7 +3689,6 @@ class NewTranspiler {
             replacement: (name: string) => name + '.$1',
         });
     }
-    // one row of retypePrintedReceiverCasts: per public method, names declared with `row.type` (params whose type fails it are blocked only when `row.paramRe` captures any type) lose ...
     retypeReceiverCasts (content: string, present: boolean, row: any): string {
         if (!present) { return content; }
         const sigRe = /^(\s*)public\s+(?:async\s+|virtual\s+|override\s+)+[\w<>., ?]+\s+\w+\s*\((.*)\)\s*$/;
@@ -3519,13 +3726,11 @@ class NewTranspiler {
         }
         return lines.join ('\n');
     }
-    // drop `((string)x)` when the enclosing method declares `x` as `string`/`string?`: the printer wraps every string receiver, and string -> string is an identity reference conversio...
     stripRedundantStringCasts (content: string): string {
         const targets = [ 'type', 'side', 'status', 'id', 'marketId' ];
         const declRe = new RegExp ('(?:^|[\\s(,])(string\\?|string|object|var|bool\\?|bool|Int64\\?|Int64|double\\?|double|int\\?|int|Dictionary<string, object>|List<object>|IList<object>|IDictionary<string, object>)\\s+(' + targets.join ('|') + ')(?![\\w])\\s*(?==|,|\\))', 'g');
         return this.stringCastPass (content, declRe, (allowed, blocked) => { const names = [ ...allowed ].filter ((n) => !blocked.has (n)); return (names.length === 0) ? undefined : (line) => this.dropStringCastsOnLine (line, names); });
     }
-    // per method region (signature line to the next signature line: braces inside comments would drift a brace count), `declRe` over the code (signature plus non-comment body lines; a...
     stringCastPass (content: string, declRe: RegExp, rewriter: (allowed: Set<string>, blocked: Set<string>) => ((line: string) => string) | undefined): string {
         const lines = content.split ('\n');
         const sigLines = lines.flatMap ((line, i) => this.isCsharpMethodSignature (line) ? [ i ] : []);
@@ -3541,7 +3746,6 @@ class NewTranspiler {
         return lines.join ('\n');
     }
     isCsharpCommentLine (line: string): boolean { const trimmed = line.trim (); return trimmed.startsWith ('*') || trimmed.startsWith ('//') || trimmed.startsWith ('/*') || trimmed.endsWith ('*/'); }
-    // `((string)name)` → `name`, repeatedly (a nested `((string)((string)x))` needs two rounds), only in the code part of the line: double-quoted literals and `//` comments are copied...
     dropStringCastsOnLine (line: string, names: string[]): string {
         const commentAt = this.coreArgShadowCommentAt (line, '"');
         const code = (commentAt === -1) ? line : line.substring (0, commentAt);
@@ -3569,7 +3773,6 @@ class NewTranspiler {
                     const input = rest[rest.length - 1] as string;
                     const before = (offset > 0) ? input[offset - 1] : '';
                     const after = input[offset + match.length] || '';
-                    // `((string)NAME)` is textually the same string in two shapes: the cast wrapper the printer emits (`x as string`, `x.toUpperCase()` receivers) and a CALL's paren followed by the p...
                     if (/[A-Za-z0-9_]/.test (before)) { return match; }
                     changed = true;
                     return name;
@@ -3579,11 +3782,9 @@ class NewTranspiler {
         }
         return out;
     }
-    // drop `((string)X)` when X is already `string`: a string literal, a nested string cast, a `this.<m>(...)` declared string-returning, or a name the method declares `string`/`strin...
     dropIdentityStringCasts (content: string): string {
         if (!content.includes ('((string)')) { return content; }
         const fields = new Set<string> (STRING_PRODUCER_FIELDS);
-        // every `public ... <name>(` in the content: the emitted declaration decides the type of a `this.<name>(...)` call; two declarations that disagree answer `*`, which vetoes the name
         const declared = new Map<string, string> ();
         for (const m of content.matchAll (/^\s*public\s+(?:static\s+|virtual\s+|override\s+|async\s+|new\s+)*([A-Za-z_][\w<>.,?\[\]]*)\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(/gm)) {
             const previous = declared.get (m[2]);
@@ -3591,7 +3792,6 @@ class NewTranspiler {
         }
         const stringProducer = (name: string): boolean => { if (declared.has (name)) { const ret = declared.get (name); return (ret === 'string') || (ret === 'string?'); } return STRING_PRODUCER_HELPERS[name] !== undefined; };
         const declRe = new RegExp ('(?:^|[\\s(,])(string\\?|string|object|var|bool\\?|bool|Int64\\?|Int64|double\\?|double|int\\?|int|Dictionary<string, object>|IDictionary<string, object>|List<object>|IList<object>|ccxt\\.[\\w.<>?]+|[A-Z][\\w.]*)\\s+([A-Za-z_][A-Za-z0-9_]*)(?![\\w])\\s*(?==|,|\\))', 'g');
-        // the veto: another binding of the name, or a lambda / loop / catch parameter of that name anywhere in the method body would shadow it (stringCastPass asks once per region, in order)
         const lines = content.split ('\n');
         const sigLines = lines.flatMap ((line, i) => this.isCsharpMethodSignature (line) ? [ i ] : []);
         let region = 0;
@@ -3605,7 +3805,6 @@ class NewTranspiler {
             return (line) => this.dropIdentityStringCastsOnLine (line, allowed, veto, stringProducer, fields);
         });
     }
-    // one line of the pass above: scan the code part (a `//` comment and the inside of string literals are never touched -- maskCsharpLiterals blanks the literals, so a `((string)` an...
     dropIdentityStringCastsOnLine (line: string, allowed: Set<string>, veto: (name: string) => boolean,
                                   stringProducer: (name: string) => boolean, fields: Set<string>): string {
         let out = line;
@@ -3630,12 +3829,10 @@ class NewTranspiler {
         }
         return out;
     }
-    // the [from, to) range(s) to delete for the cast at `at` (index of the `((string)` in the masked line), or null when the operand's static type is not provably `string`. The first ...
     identityStringCastRemoval (line: string, masked: string, at: number, allowed: Set<string>,
                                veto: (name: string) => boolean, stringProducer: (name: string) => boolean,
                                fields: Set<string>): number[][] | null {
         const open = at + 9;
-        // the operand ends at the first `,` `)` `;` `}` `]` at paren depth 0 -- for the wrapper that `)` is the cast's own, for `f((string)X, y)` the argument's separator
         let depth = 0;
         let term = -1;
         for (let i = open; i < masked.length; i++) {
@@ -3647,7 +3844,6 @@ class NewTranspiler {
         if (term === -1) { return null; }
         const operand = line.substring (open, term).trim ();
         if (!this.identityStringOperand (operand, allowed, veto, stringProducer, fields)) { return null; }
-        // Is the `(` at `at` the cast's own paren (the wrapper `((string)X)`, delete the pair) or a CALL's paren followed by the printer's single cast (`f((string)X)`, delete only the cas...
         const before = (at > 0) ? masked[at - 1] : '';
         const prevWord = /([A-Za-z_][A-Za-z0-9_]*)\s*$/.exec (masked.substring (0, at));
         let callParen = /[A-Za-z0-9_\]]/.test (before);
@@ -3658,7 +3854,6 @@ class NewTranspiler {
         }
         if (!callParen && (prevWord !== null) && !CALL_PRECEDING_KEYWORDS.has (prevWord[1])) { callParen = true; }
         if (callParen) { return [ [ at + 1, at + 9 ] ]; }
-        // the wrapper `((string)X)`: the `(` at `at` must close exactly at `term`, which is the invariant that makes the removal a balanced-pair delete
         if ((masked[term] !== ')') || (csharpMatchingClose (masked, at, '(', ')', '"') !== term)) { return null; }
         return [ [ at, at + 9 ], [ term, term + 1 ] ];
     }
@@ -3679,7 +3874,6 @@ class NewTranspiler {
         return false;
     }
     isCsharpMethodSignature (line: string): boolean { return line.startsWith ('    ') && line.indexOf (')') !== -1 && /^    (?:public|private|protected|internal)\b.*\)\s*$/.test (line); }
-    // drop `((string)X)` when X is provably the non-nullable `string` the cast targets: a string literal, this.numberToString/json/intToBase16/urlencode or a Precise.string* static (a...
     foldIdentityStringCasts (content: string): string {
         const CALLEES = [ 'this.numberToString(', 'this.json(', 'this.intToBase16(', 'this.urlencode(' ];
         let out = '';
@@ -3688,7 +3882,6 @@ class NewTranspiler {
         for (;;) {
             const at = content.indexOf ('((string)', i);
             if (at === -1) { out += content.substring (i); break; }
-            // A call's argument list also starts with `((string)` when its first argument is a `(string)` cast — only an expression-position `((string)` is a cast wrap.
             let p = at - 1;
             while (p >= 0) { const cc = content.charCodeAt (p); if (cc === 32 || cc === 9 || cc === 10 || cc === 13 || cc === 12 || cc === 11) { p--; continue; } break; }
             let prevWordName: string | null = null;
@@ -3722,14 +3915,12 @@ class NewTranspiler {
                 if (open !== -1) { const close = csharpMatchingClose (content, open, '(', ')', '"'); if (close !== -1 && content.charCodeAt (close + 1) === 41) { end = close + 2; } }
             }
             if (end === -1) { out += content.substring (i, at + 9); i = at + 9; continue; }
-            // the outer `(` at `at` must close exactly at the cast's own `)` — the invariant that makes the removal a balanced-pair delete (`((string)X)` -> `X`)
             if (csharpMatchingClose (content, at, '(', ')', '"') !== end - 1) { out += content.substring (i, at + 9); i = at + 9; continue; }
             out += content.substring (i, at) + content.substring (at + 9, end - 1);
             i = end;
         }
         return out;
     }
-    // `getArrayLength(x)` and `((IList<object>)x).ToArray()/.First()/.Last()` on a receiver the method declares List<>/IList<> become `x.Count` / the cast-less Linq call; a nullable r...
     nativeListHelperCalls (content: string): string {
         content = this.csharpOrderbookCacheCasts (content);
         content = this.csharpListResultToArray (content);
@@ -3767,7 +3958,6 @@ class NewTranspiler {
         pieces.push (content.substring (cursor));
         return pieces.join ('');
     }
-    // same-length copy of `content` with string/char literals and comments blanked out (a brace or a `getArrayLength(` inside a literal must not move any structural scan)
     maskCsharpLiterals (content: string): string {
         const len = content.length;
         let out = '';
@@ -3809,7 +3999,6 @@ class NewTranspiler {
         return out;
     }
     csharpBraceDelta (maskedLine: string): number { return (maskedLine.match (/\{/g) ?? []).length - (maskedLine.match (/\}/g) ?? []).length; }
-    // `[start, end]` line range of the method body whose signature line is `start` (the signature may wrap, so the body opens at the first line carrying `{`)
     csharpMethodBodySpan (maskedLines: string[], start: number): [ number, number ] | undefined {
         let open = start;
         while ((open < maskedLines.length) && (open - start < 40) && (maskedLines[open].indexOf ('{') < 0)) { open++; }
@@ -3818,7 +4007,6 @@ class NewTranspiler {
         for (let k = open; k < maskedLines.length; k++) { braces += this.csharpBraceDelta (maskedLines[k]); if (braces <= 0) { return [ start, k ]; } }
         return undefined;
     }
-    // receivers of this method body: `lists` holds the names whose only C# declaration here is a list type, `nonNull` the subset whose every write is a non-null producer. Parameters, ...
     csharpTypedListReceivers (maskedLines: string[]) {
         const declTypes = new Map<string, Set<string>>();
         const writes = new Map<string, string[]> ();
@@ -3839,7 +4027,6 @@ class NewTranspiler {
         }
         for (let k = signatureEnd + 1; k < maskedLines.length; k++) {
             const line = maskedLines[k];
-            // a `ref`/`out` sink or a compound assignment can rewrite any name at any statement
             const sink = /^\s*([A-Za-z_]\w*)\s*(?:\+=|-=|\*=|\/=|\?\?=|&=|\|=|\^=|<<=|>>=)/.exec (line);
             if (sink) { unsafe.add (sink[1]); }
             if (/\b(?:ref|out)\s+[A-Za-z_]\w*/.test (line)) { for (const m of line.matchAll (/\b(?:ref|out)\s+([A-Za-z_]\w*)/g)) { unsafe.add (m[1]); } }
@@ -3869,12 +4056,10 @@ class NewTranspiler {
             }
             if (!changed) { break; }
         }
-        // ws caches (ccxt.pro.ArrayCache*, all List<object> through BaseCache) declared once
         const caches = new Set<string> ();
         for (const [ name, types ] of declTypes) { if ((types.size === 1) && /^ccxt\.pro\.ArrayCache\w*$/.test (types.values ().next ().value as string)) { caches.add (name); } }
         return { lists, nonNull, caches };
     }
-    // non-null producers for a list receiver: `new …`, a Linq `.ToList()`, and the safe* helpers — which return `defaultValue` whenever the key misses, so a non-null *list* default pr...
     csharpListWriteIsNonNull (rhs: string, nonNull: Set<string>, depth = 0): boolean {
         if (depth > 4) { return false; }
         const text = rhs.replace (/;\s*$/, '').trim ();
@@ -3915,11 +4100,8 @@ class NewTranspiler {
             if (!lists.has (name)) { continue; }
             out += region.substring (cursor, at);
             const replacement = (match[1] !== undefined) ? (nonNull.has (name) ? name + '.Count' : name + '?.Count ?? 0') : name + '.' + match[3] + '()';
-            // `??` binds looser than every binary operator, so an operand position needs the grouping: `((getArrayLength (symbols) == 1))` -> `((symbols?.Count ?? 0) == 1)` (unparenthesised i...
             const following = region.substring (at + match[0].length).replace (/^\s+/, '').charAt (0);
-            // the same grouping when the operator PRECEDES the call: `i < symbols?.Count ?? 0` parses as `(i < symbols?.Count) ?? 0` (CS0019 bool ?? int) once the comparison itself prints nat...
             const before = region.substring (0, at).replace (/\s+$/, '');
-            // a plain assignment `x = getArrayLength (y);` is not an operand position
             const preceding = /(?:^|[^=<>!])=$/.test (before) ? '' : before.slice (-1);
             const operand = (following !== '' && '=<>!&|+-*/%^?:'.indexOf (following) !== -1) || (preceding !== '' && '=<>!&|+-*/%^?:'.indexOf (preceding) !== -1);
             out += (operand && replacement.includes ('??')) ? '(' + replacement + ')' : replacement;
@@ -3929,25 +4111,20 @@ class NewTranspiler {
         out += region.substring (cursor);
         return out;
     }
-    // drop the identity `((IList<object>)x)` cast for a receiver the enclosing method declares List<object>/IList<object> (csharpTypedListReceivers) or a destructuring holder whose `v...
     csharpIdentityListCasts (region: string, lists: Map<string, string>, temps: Map<string, string>, caches: Set<string> = new Set ()): string {
         const names = new Map<string, string> (temps);
         for (const [ name, type ] of lists) { if (!names.has (name)) { names.set (name, type); } }
         if ((names.size === 0) && (caches.size === 0)) { return region; }
-        // a match that is the tail of a longer name stays; IReadOnlyList / List<Dictionary> do not satisfy IList<object>
         region = this.csharpReplaceUnmasked (region, CSHARP_IDENTITY_LIST_CAST, (match, at) => (((at > 0) && /[\w.]/.test (region[at - 1])) || !names.has (match[1]) || (names.get (match[1]) === 'IReadOnlyList<object>') || (names.get (match[1]) === 'List<Dictionary<string, object>>')) ? undefined : match[1] + match[2]);
-        // toArray returns every IList<object> (ws caches are List<object>) as the same reference and null as null: on a name this method declares only IList<object> the call is an identit...
         const widensReturn = /^\s*(?:public|protected|private|internal)\b[^(]*?\b(?:object|IList<object>|Task<object>|Task<IList<object>>)\s+[A-Za-z_]\w*\s*\(/.test (region);
         const masked = this.maskCsharpLiterals (region);
         region = this.csharpReplaceUnmasked (region, /\bthis\.toArray\(([A-Za-z_]\w*)\)/g, (match, at) => {
-            // a nullable-annotated `IList<object>?` parameter is the same runtime type
             const type = (lists.get (match[1]) ?? this.csharpScopedListDeclType (masked, at, match[1]))?.replace (/^IList<object>\?$/, 'IList<object>');
             const before = region.substring (Math.max (0, at - 120), at);
             const assigned = /(?:^|[;{}]\s*|\n\s*)([A-Za-z_]\w*)\s*=\s*$/.exec (before);
             const listDeclMatch = (type === 'List<object>') && !caches.has (match[1]) && (/\bList<object>\s+\w+\s*=\s*$/.test (before) || ((assigned !== null) && (lists.get (assigned[1]) === 'List<object>')));
             return (((at > 0) && /[\w.]/.test (region[at - 1])) || !((type === 'IList<object>') || listDeclMatch || (((type === 'List<object>') || (type === 'IReadOnlyList<object>') || caches.has (match[1])) && (this.csharpListWideningSlot (before, lists) || (widensReturn && /\breturn\s+$/.test (region.substring (Math.max (0, at - 20), at))))))) ? undefined : match[1];
         });
-        // base arraySlice(object, …) is declared IList<object> (its byte[] twin needs a byte[] argument, which a List<object>/IList<object> local is not), so toArray hands its result back...
         const sliceMasked = this.maskCsharpLiterals (region);
         let out = '';
         let cursor = 0;
@@ -3963,7 +4140,6 @@ class NewTranspiler {
         }
         return (cursor === 0) ? region : out + region.substring (cursor);
     }
-    // the C# type of the nearest declaration `<T> name =` before `at` whose block is still open at `at`; lets a name declared in two sibling blocks (one List<object>, one Dictionary) ...
     csharpScopedListDeclType (masked: string, at: number, name: string): string | undefined {
         const re = new RegExp ('(?<![\\w.])((?:I?List|IReadOnlyList|Dictionary|IDictionary)<[^\\n=;()]*?>|object|var)\\s+' + name + '\\s*=(?!=)', 'g');
         let found: string | undefined = undefined;
@@ -3976,18 +4152,14 @@ class NewTranspiler {
         }
         return found;
     }
-    // a slot that takes List<object> exactly as it takes IList<object>: an IList<object> declaration or assignment to such a local, or the first argument of a single-signature base me...
     csharpListWideningSlot (before: string, lists: Map<string, string>): boolean {
         if (/\b(?:IList|IReadOnlyList)<object>\s+\w+\s*=\s*$/.test (before)) { return true; }
         const assigned = /(?:^|[;{}]\s*|\n\s*)([A-Za-z_]\w*)\s*=\s*$/.exec (before);
         if (assigned) { return lists.get (assigned[1]) === 'IList<object>' || lists.get (assigned[1]) === 'IReadOnlyList<object>'; }
         return /(?:\bthis\.(?:parseOHLCVs|parseLeverages|parseLiquidations|parseMarginModes|parseMarginModifications|parseOptionChain|parsePredictionOrders|arrayConcat|filterBySinceLimit|filterBySymbolSinceLimit|filterBySymbolsSinceLimit|filterByCurrencySinceLimit|filterByOutcomeSinceLimit)|\bccxt\.BaseExchange\.(?:ToTransactionList|ToDepositAddressList))\($/.test (before) || /\bthis\.arrayConcat\((?:this\.toArray\()?[A-Za-z_]\w*\)?,\s*$/.test (before)
-            // single-signature base slots: filterByValueSinceLimit<T>(IList<T>) infers T = object, parseOpenInterests(IList<object>)
             || /\bthis\.(?:filterByValueSinceLimit|parseOpenInterests)\($/.test (before);
     }
-    // `((IList<object>)(x as ccxt.pro.OrderBook).cache).Add(v)` — `cache` is declared `IList<object>` on the hand-written ws cache (cs/ccxt/ws/OrderBook.cs), so the cast (and the prin...
     csharpOrderbookCacheCasts (content: string): string { return this.csharpReplaceUnmasked (content, CSHARP_ORDERBOOK_CACHE_CAST, (match) => '(' + match[1] + ' as ccxt.pro.OrderBook).cache.Add('); }
-    // `this.toArray(p)` where p is a call declared to return List<object>/IList<object> (base methods below, or toArray itself): toArray hands any IList<object> back as the same refer...
     csharpListResultToArray (content: string): string {
         const masked = this.maskCsharpLiterals (content);
         const re = /\bthis\.toArray\(this\.(toArray|sortBy|sortBy2|safeList|getListFromObjectValues|getListFromArrayIndex|parseOrderBookBidAsk|arrayConcat|sortCursorPaginatedResult)\(/g;
@@ -4006,7 +4178,6 @@ class NewTranspiler {
         }
         return (cursor === 0) ? content : out + content.substring (cursor);
     }
-    // replace each match of the global `re` outside literals and comments by `replace` (undefined keeps it); `text` itself when nothing was replaced
     csharpReplaceUnmasked (text: string, re: RegExp, replace: (match: RegExpExecArray, at: number) => string | undefined): string {
         const masked = this.maskCsharpLiterals (text);
         let out = '';
@@ -4020,7 +4191,6 @@ class NewTranspiler {
         }
         return (cursor === 0) ? text : out + text.substring (cursor);
     }
-    // the static C# type of a destructuring holder (`var <name> = <initializer>`) — the return type the same file declares for `this.<method>` (the awaited `Task<T>` result under `awa...
     csharpTempHolderListType (initializer: string, returns: Map<string, string>): string | undefined {
         let text = initializer.trim ().replace (/;\s*$/, '').trim ();
         const awaited = text.startsWith ('await ');
@@ -4037,7 +4207,6 @@ class NewTranspiler {
         if (/^new List<object>\s*[({]/.test (text) || /\.ToList<object>\(\)$/.test (text)) { return 'List<object>'; }
         return undefined;
     }
-    // the destructuring holders of one method region whose static type is a list. A name the region declares with two different producers answers nothing — exactly one proof is required.
     csharpTempHolderListTypes (maskedLines: string[], returns: Map<string, string>): Map<string, string> {
         const types = new Map<string, Set<string>> ();
         for (const line of maskedLines) {
@@ -4052,7 +4221,6 @@ class NewTranspiler {
         for (const [ name, seen ] of types) { if (seen.size === 1) { const type = seen.values ().next ().value as string; if ((type === 'List<object>') || (type === 'IList<object>')) { out.set (name, type); } } }
         return out;
     }
-    // method name -> declared return type, from the emitted signatures of ONE file
     csharpFileReturnTypes (maskedLines: string[]): Map<string, string> {
         const found = new Map<string, string> ();
         for (const line of maskedLines) {
@@ -4063,7 +4231,6 @@ class NewTranspiler {
         }
         return found;
     }
-    // top-level comma split of an emitted argument list, with each argument kept as its own trimmed text so a call site can be rewritten argument-by-argument (unlike splitCsharpParams...
     wsArgSpans (content: string, from: number, to: number): { start: number, text: string }[] {
         const out: { start: number, text: string }[] = [];
         let depth = 0;
@@ -4082,7 +4249,6 @@ class NewTranspiler {
         push (to);
         return out;
     }
-    // see WS_HANDLER_DICT_MESSAGE / WS_HANDLER_IDICT_MESSAGE. Retypes this venue's admitted ws handler parameters. The concrete spelling wraps the arguments the retype leaves statical...
     retypeWsHandlerMessages (content: string, iface = false): string {
         const venueMatch = /public partial class (\w+)\s*:/.exec (content);
         if (venueMatch === null) { return content; }
@@ -4090,13 +4256,11 @@ class NewTranspiler {
         if (names === undefined) { return content; }
         const membership = new Set (names);
         const sigs = [ ...content.matchAll (/^ {4}(?:public|protected|private|internal)[^\n]*?\b(\w+)\s*\(([^()]*)\)\s*$/gm) ];
-        // the signature of the method enclosing `at`, and where the next one starts
         const enclosing = (at: number) => {
             const next = sigs.findIndex ((sig) => sig.index >= at);
             const sig = sigs[((next === -1) ? sigs.length : next) - 1];
             return { name: (sig === undefined) ? '' : sig[1], start: (sig === undefined) ? 0 : sig.index, end: (next === -1) ? content.length : sigs[next].index };
         };
-        // does the method enclosing `at` declare `name` with a dict type? (a local, a parameter, or a value an earlier pass already asserted to the concrete spelling)
         const dictTypedInMethod = (at: number, name: string) => {
             const { start, end } = enclosing (at);
             for (const line of content.substring (start, end).split ('\n')) {
@@ -4145,14 +4309,11 @@ class NewTranspiler {
         for (const edit of edits) { content = content.substring (0, edit.start) + edit.text + content.substring (edit.end); }
         return content;
     }
-    // ws handlers TypeScript declares `(client: Client, message: Dict)` print `IDictionary<string, object> message` when every direct call passes a dict-typed name and every non-call ...
     retypeDeclaredWsHandlerMessages (content: string, wsTier: boolean): string {
         const venue = this.currentVenue;
-        // the ws flag is not set on every driver path; the pro constructor line marks a pro file
         const ws = wsTier || /^public partial class (\w+) \{ public \1\(object args = null\) : base\(args\) \{ \} \}$/m.test (content);
         const tsFile = this.isPrediction ? './ts/src/prediction/' + venue + '.ts' : (ws ? './ts/src/pro/' + venue + '.ts' : '');
         if (venue === '' || tsFile === '' || !fs.existsSync (tsFile)) { return content; }
-        const skip = new Set ([ 'handleMessage', 'handleTextMessage', 'handleListMessage', 'handleBinaryMessage', 'handleErrorMessage' ]);
         const declared = new Set<string> ();
         for (const m of fs.readFileSync (tsFile, 'utf8').matchAll (/^ {4}(?:async\s+)?(handle\w+)\s*\(\s*client\s*:\s*Client\s*,\s*message\s*:\s*Dict\s*\)/gm)) { declared.add (m[1]); }
         for (const name of WS_HANDLER_DICT_MESSAGE[venue] ?? []) { declared.delete (name); }
@@ -4171,7 +4332,6 @@ class NewTranspiler {
                 const invokes = [ ...text.matchAll (/DynamicInvoker\.InvokeMethod\(\w+, new object\[\] \{ ([^}]*)\}\)/g) ];
                 return invokes.length > 0 && !/this\.spawn\(|return methods\b/.test (text) && invokes.every ((inv) => { const a = inv[1].split (',').map ((x) => x.trim ()); return a.length === 2 && a[0] === 'client' && /^[A-Za-z_]\w*$/.test (a[1]) && dictTyped (text, a[1]); });
             };
-            // a method group stored in a subscription is inert when every delegate invoke of the file passes a dict
             const invokes = [ ...content.matchAll (/DynamicInvoker\.InvokeMethod\(/g) ];
             const inertStore = (at: number) => !/DynamicInvoker\.InvokeMethod\(|this\.spawn\(|return methods\b/.test (body (at)) && invokes.every ((inv) => dispatchOk (body (inv.index)))
                 && [ ...content.matchAll (/this\.spawn\(([^,()]*)/g) ].every ((sp) => /^this\.\w+$/.test (sp[1].trim ()));
@@ -4179,7 +4339,7 @@ class NewTranspiler {
             const edits: { start: number, end: number }[] = [];
             for (const decl of content.matchAll (declRe)) {
                 const name = decl[1];
-                if (skip.has (name) || !declared.has (name) || /(?<![\w.])message\s*=[^=>]/.test (body (decl.index + 1))) { continue; }
+                if (WS_SKIP_HANDLERS.has (name) || !declared.has (name) || /(?<![\w.])message\s*=[^=>]/.test (body (decl.index + 1))) { continue; }
                 let ok = true;
                 for (const ref of content.matchAll (new RegExp ('(?<![\\w.])(?:this\\.|base\\.)?' + name + '\\b(?!\\()', 'g'))) {
                     const lineStart = content.lastIndexOf ('\n', ref.index) + 1;
@@ -4195,7 +4355,6 @@ class NewTranspiler {
                     const close = csharpMatchingClose (content, open, '(', ')', '"');
                     const spans = (close === -1) ? [] : this.wsArgSpans (content, open + 1, close);
                     const arg = (spans.length === 2) ? spans[1].text.trim () : '';
-                    // base safeDict is declared IDictionary<string, object>: a whole-argument call is dict-typed
                     const safeDictArg = arg.startsWith ('this.safeDict(') && (csharpMatchingClose (arg, 'this.safeDict'.length, '(', ')', '"') === arg.length - 1);
                     if (spans.length !== 2 || spans[0].text.trim () !== 'client' || (!safeDictArg && (!/^[A-Za-z_]\w*$/.test (arg) || !dictTyped (body (call.index), arg)))) { ok = false; break; }
                 }
@@ -4206,7 +4365,6 @@ class NewTranspiler {
         }
         return content;
     }
-    // a ws handler that only ever returns its own dict-typed message (never written, no lambda in the body) returns that message's type instead of `object`; dispatch through DynamicIn...
     retypeWsHandlerSelfReturns (content: string): string {
         const declRe = /^ {4}public virtual object (handle\w+)\(WebSocketClient client, ((?:I?Dictionary)<string, object>) (\w+)(?:, [^()]*)?\)\n {4}\{\n/gm;
         return content.replace (declRe, (head, name, type, param, at) => {
@@ -4218,7 +4376,6 @@ class NewTranspiler {
             return head.replace ('public virtual object ', 'public virtual ' + type + ' ');
         });
     }
-    // top-level comma split of a C# parameter/argument list
     splitCsharpParams (plist: string): string[] {
         const out: string[] = [];
         let depth = 0;
@@ -4239,14 +4396,7 @@ class NewTranspiler {
         if (cur !== '') { out.push (cur); }
         return out;
     }
-    // drop redundant `((object)…)` boxes: `((object)X).ToString()` -> `X.ToString()` and `object N = ((object)X);` -> `object N = X;`. The box only matters for a nullable value type (...
     dropRedundantObjectBoxCasts (content: string): string {
-        const valueNullable = new Set<string> ([ 'Int64?', 'int?', 'Int32?', 'long?', 'double?', 'bool?', 'float?', 'decimal?', 'byte?', 'sbyte?', 'short?', 'ushort?', 'uint?', 'UInt32?', 'UInt64?', 'char?' ]);
-        const scalars = new Set<string> ([ 'var', 'string', 'string?', 'object', 'bool', 'bool?', 'double', 'double?', 'int', 'int?', 'long', 'long?', 'decimal', 'float', 'Int64', 'Int64?', 'char', 'byte', 'byte[]', 'uint', 'Int32', 'Int32?' ]);
-        const keywords = new Set<string> ([ 'return', 'throw', 'await', 'new', 'else', 'if', 'while', 'switch',
-            'case', 'using', 'yield', 'is', 'as', 'out', 'ref', 'not', 'in', 'do', 'try', 'catch', 'for',
-            'foreach', 'lock', 'get', 'set', 'typeof', 'default', 'var' ]);
-        // venue files derive from Exchange : BaseExchange, so these inherited signatures decide the receiver type where the venue does not declare the name itself
         const baseReturnTypes: { [name: string]: string } = {
             'nonce': 'Int64',           // cs/ccxt/base/Exchange.BaseMethods.cs:4203 public virtual Int64 nonce ()
             'milliseconds': 'Int64',    // cs/ccxt/base/Exchange.Time.cs:6 public Int64 milliseconds ()
@@ -4265,13 +4415,12 @@ class NewTranspiler {
         const unparsedNames = new Set<string> ();
         const addType = (map: Map<string, Set<string>>, name: string, type: string) => { const set = map.get (name) ?? new Set<string> (); set.add (type); map.set (name, set); };
         const safeType = (types: Set<string> | undefined): string | undefined => {
-            if (types === undefined || Array.from (types).some ((type) => type === 'var' || valueNullable.has (type))) { return undefined; }
+            if (types === undefined || Array.from (types).some ((type) => type === 'var' || CS_VALUE_NULLABLE_TYPES.has (type))) { return undefined; }
             return Array.from (types)[0];
         };
         const paramTypes = (plist: string): string[][] => this.splitCsharpParams (plist)
             .map ((param: string) => param.split ('=')[0].trim ().split (spaceSplit).filter ((p: string) => p !== ''))
             .filter ((parts: string[]) => parts.length >= 2);
-        // ---- type knowledge: one pass over the file, no cross-file inference
         const lines = content.split ('\n');
         interface BoxScope { params: Map<string, Set<string>>, locals: Map<string, Set<string>> }
         const scopes: (BoxScope | undefined)[] = new Array (lines.length).fill (undefined);
@@ -4299,17 +4448,15 @@ class NewTranspiler {
                 scopes[i] = scope;
                 for (const decl of [ localDecl, varDecl, forDecl ]) { const match = decl.exec (line); if (match !== null) { addType (scope.locals, match[2], match[1]); } }
             }
-            // comment text ("* @param {string} tag ... payment id") is not code: it must neither declare a type for the audit nor poison a name
             const codeOnly = line.trimStart ();
             const skipLine = codeOnly.startsWith ('*') || codeOnly.startsWith ('//') || codeOnly.startsWith ('/*');
             if (skipLine) { continue; }
             for (const [ , kind, name ] of line.matchAll (/(?:^|\s)(\([^()]*\)|[A-Za-z_][\w<>?\[\].]*)\s+(\w+)\s*(?:=|;|\)|,)/g)) {
-                if (!keywords.has (name) && !keywords.has (kind)) {
-                    if (!scalars.has (kind) && !/^[A-Z][\w<>,?\[\]]*$/.test (kind)) { unparsedNames.add (name); } else if (scope !== undefined && method === null) { addType (scope.locals, name, kind); }
+                if (!CS_KEYWORDS.has (name) && !CS_KEYWORDS.has (kind)) {
+                    if (!CS_SCALAR_TYPES.has (kind) && !/^[A-Z][\w<>,?\[\]]*$/.test (kind)) { unparsedNames.add (name); } else if (scope !== undefined && method === null) { addType (scope.locals, name, kind); }
                 }
             }
         }
-        // lambda parameters shadow any same-named local: their type is not proven
         const lambdaNames = new Set<string> ();
         for (const line of lines) {
             const codeOnly = line.trimStart ();
@@ -4317,7 +4464,6 @@ class NewTranspiler {
             for (const lambda of line.matchAll (/\(([^()]*)\)\s*=>/g)) { for (const parts of paramTypes (lambda[1])) { lambdaNames.add (parts[parts.length - 1]); } }
             for (const lambda of line.matchAll (/(?:^|[^\w>.,])(\w+)\s*=>/g)) { lambdaNames.add (lambda[1]); }
         }
-        // ---- receiver -> static type, or undefined when the file cannot prove it
         const receiverType = (operand: string, lineScope: BoxScope | undefined): string | undefined => {
             const scopeHas = (name: string): Set<string> | undefined => {
                 if (lineScope === undefined) { return undefined; }
@@ -4334,7 +4480,6 @@ class NewTranspiler {
             if (identifier !== null) { const name = identifier[1].split ('.').pop () as string; return (lambdaNames.has (name) || unparsedNames.has (name)) ? undefined : safeType (scopeHas (name)); }
             return undefined;
         };
-        // ---- rewrite
         const output = lines.map ((line: string, index: number) => {
             const declaration = /^(\s*object\s+[A-Za-z_]\w*\s*=\s*)\(\(object\)/.exec (line);
             if (declaration !== null) {
@@ -4358,7 +4503,6 @@ class NewTranspiler {
         });
         return output.join ('\n');
     }
-    // positions of `((object)` in one line, skipping string/char literals and line comments
     objectBoxSites (line: string): number[] {
         const sites: number[] = [];
         for (let i = 0; i < line.length; i++) {
@@ -4369,568 +4513,6 @@ class NewTranspiler {
         }
         return sites;
     }
-    createExchangesWrappers(): string[] {
-        // in csharp classes should be Capitalized, so I'm creating a wrapper class for each exchange
-        const res: string[] = ['// class wrappers'];
-        exchangeIds.forEach(exchange => {
-            const capitalizedExchange = exchange.charAt(0).toUpperCase() + exchange.slice(1);
-            const capitalName = capitalizedExchange.replace('.ts','');
-            const constructor = `public ${capitalName}(object args = null) : base(args) { }`
-            res.push(`public class  ${capitalName}: ${exchange.replace('.ts','')} { ${constructor} }`)
-        });
-        return res;
-    }
-    createClassAliasFile (ids: string[], path: string, namespace: string) {
-        // one file per tier holding every `class Binance : binance` alias, so the generator never recreates a per-exchange wrapper directory
-        if (!ids.length) { if (fs.existsSync (path)) { fs.unlinkSync (path); log.magenta ('×', (path as any).yellow) } return; }
-        const header = this.createGeneratedHeader().join('\n');
-        const classes = [ '// class wrappers' ];
-        ids.forEach ((exchange: string) => {
-            const capitalized = exchange.charAt(0).toUpperCase() + exchange.slice(1);
-            const constructor = `public ${capitalized}(object args = null) : base(args) { }`;
-            classes.push (`public class  ${capitalized}: ${exchange} { ${constructor} }`);
-        });
-        const file = [ namespace, '', header, classes.join('\n') ].join('\n') + '\n';
-        log.magenta ('→', (path as any).yellow)
-        overwriteFileAndFolder (path, file);
-    }
-    createCSharpWrappers(exchange:string, path: string, wrappers: any[], ws = false, prediction = false) {
-        // Method wrappers have been retired: the PascalCase core is the public C# API. This emitter now only writes the documented `class Binance : binance` aliases, consolidated into one...
-        const namespace = this.getNamespace (ws);
-        const header = this.createGeneratedHeader().join('\n');
-        if (exchange === 'BaseExchange') {
-            const classes = this.createExchangesWrappers().filter(e => !!e).join('\n');
-            const file = [ namespace, '', header, classes ].join('\n') + '\n';
-            log.magenta ('→', (path as any).yellow)
-            overwriteFileAndFolder (path, file);
-            return;
-        }
-        if (fs.existsSync (path)) { fs.unlinkSync (path); log.magenta ('×', (path as any).yellow) }
-    }
-    transpileErrorHierarchy (force = true) {
-        const errorHierarchyFilename = './js/src/base/errorHierarchy.js'
-        if (skipUpToDateStage ('csharp', 'error hierarchy', force, [ errorHierarchyFilename ], [ ERRORS_FILE ])) { return; }
-        const message = 'Transpiling error hierachy →'
-        const root = errorHierarchy['BaseError']
-        // a helper to generate a list of exception class declarations properly derived from corresponding parent classes according to the error hierarchy
-        function intellisense (map: any, parent: any, generate: any, classes: any) {
-            function* generator(map: any, parent: any, generate: any, classes: any): any {
-                for (const key in map) {
-                    yield generate (key, parent, classes)
-                    yield* generator (map[key], key, generate, classes)
-                }
-            }
-            return Array.from (generator (map, parent, generate, classes))
-        }
-        function csharpMakeErrorClassFile (name: string, parent: string) {
-            const exception =
-`   public class ${name} : ${parent}
-    {
-        public ${name}() : base() { }
-        public ${name}(string message) : base(message) { }
-        public ${name}(string message, ${parent} inner) : base(message, inner) { }
-    }`;
-            return exception
-        }
-            const csharpBaseError =
-`   public class BaseError : Exception
-    {
-        public BaseError() : base() { }
-        public BaseError(string message) : base(message) { }
-        public BaseError(string message, Exception inner) : base(message, inner) { }
-    }`;
-        const csharpErrors = intellisense (root as any, 'BaseError', csharpMakeErrorClassFile, undefined)
-        const csharpBodyIntellisense = '\nnamespace ccxt;\n' + this.createGeneratedHeader().join('\n') + '\n' + csharpBaseError + '\n' + csharpErrors.join ('\n') + '\n'
-        if (fs.existsSync (ERRORS_FILE)) {
-            log.bright.cyan (message, (ERRORS_FILE as any).yellow)
-            overwriteFileAndFolder (ERRORS_FILE, csharpBodyIntellisense)
-        }
-        log.bright.cyan (message, (ERRORS_FILE as any).yellow)
-    }
-    // the method names declared directly in the second (`export default class Exchange extends BaseExchange`) class of ts/src/base/Exchange.ts — the 62 symbol-based trading methods th...
-    getExchangeTierMethodNames (baseExchangeFile: string): Set<string> {
-        const src = fs.readFileSync (baseExchangeFile, 'utf8');
-        const markerIdx = src.indexOf ('export default class Exchange extends BaseExchange');
-        const names = new Set<string> ();
-        if (markerIdx === -1) { return names; }
-        const body = src.substring (markerIdx);
-        // top-level (4-space indented) method declarations only; deeper indentation = method bodies
-        const re = /^ {4}(?:async\s+)?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/gm;
-        let m;
-        while ((m = re.exec (body)) !== null) { names.add (m[1]); }
-        return names;
-    }
-    // cut a whole transpiled C# method (plus a preceding /** */ doc-comment block, if any) out of `body`, returning the remaining body and the removed method text (for relocation)
-    stripCSharpMethod (body: string, name: string): { body: string, method: string } {
-        const found = findCSharpMethodSpan (body, name);
-        if (!found) { return { 'body': body, 'method': '' }; }
-        return { 'body': body.substring (0, found.start) + body.substring (found.end), 'method': found.method };
-    }
-    // retype the generated safeDict/safeList family in Exchange.BaseMethods.cs (see SAFE_COLLECTION_HELPER_TYPES for why the printer cannot do it from the TS annotations). The found v...
-    retypeSafeCollectionHelpers (baseMethods: string): string {
-        for (const [ name, csharpType ] of Object.entries (SAFE_COLLECTION_HELPER_TYPES)) {
-            const found = findCSharpMethodSpan (baseMethods, name);
-            if (!found) { throw new Error (`[csharp] retypeSafeCollectionHelpers: ${name} not found in the generated base methods`); }
-            const signature = 'public virtual object ' + name + '(';
-            if (!found.method.includes (signature)) { throw new Error (`[csharp] retypeSafeCollectionHelpers: ${name} does not carry the expected \`${signature}\` signature`); }
-            let rewritten = found.method.replace (signature, 'public virtual ' + csharpType + ' ' + name + '(');
-            for (const returned of [ 'value', 'value2' ]) { rewritten = rewritten.replaceAll ('return ' + returned + ';', 'return (' + csharpType + ')' + returned + ';'); }
-            rewritten = rewritten.replaceAll ('return defaultValue;', 'return defaultValue as ' + csharpType + ';');
-            const returns = (found.method.match (/return\s/g) ?? []).length;
-            const typedReturns = (rewritten.match (/return\s(?:\(|defaultValue as )/g) ?? []).length;
-            const bareReturns = (rewritten.match (/return\s(?!(?:\(|defaultValue as ))/g) ?? []).length;
-            if (returns === 0 || typedReturns !== returns || bareReturns !== 0) throw new Error (`[csharp] retypeSafeCollectionHelpers: ${name} lost return statements in the rewrite (${returns} -> ${typedReturns} typed, ${bareReturns} bare)`);
-            baseMethods = baseMethods.substring (0, found.start) + rewritten + baseMethods.substring (found.end);
-        }
-        return baseMethods;
-    }
-    transpileBaseMethods(baseExchangeFile: string, force = true) {
-        // the four generated base files all come out of this one pass; `exchanges.json` is a real input too — createExchangesWrappers() emits one `public class <Id>` per listed exchange i...
-        if (skipUpToDateStage ('csharp', 'base methods', force, [ baseExchangeFile, './ts/src/base/types.ts', './exchanges.json', ], [ BASE_METHODS_FILE, BASE_TRADING_METHODS_FILE, GLOBAL_WRAPPER_FILE, GLOBAL_TRADING_WRAPPER_FILE, ])) return;
-        const csharpExchangeBase = BASE_METHODS_FILE;
-        const delimiter = 'METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT'
-        const strippedBaseFile = writeOverloadStrippedFile (baseExchangeFile);
-        const baseFile: any = this.transpiler.transpileCSharpByPath(strippedBaseFile);
-        removeOverloadStrippedFile (strippedBaseFile, baseExchangeFile);
-        let baseClass = baseFile.content as any;
-        // the 62 symbol-based trading methods declared in TS `class Exchange extends BaseExchange`
-        const exchangeTierNames = this.getExchangeTierMethodNames (baseExchangeFile);
-        // loadOrderBook is hand-written on partial class Exchange (WsBridge.cs); drop the transpiled copy. fetchOrderBook / fetchRestOrderBookSafe stay on the Exchange tier so the predict...
-        const droppedOnBase = [ 'loadOrderBook' ];
-        const isExchangeTier = (methodName: string) => exchangeTierNames.has (methodName) && !droppedOnBase.includes (methodName);
-        // create wrappers with specific types — base-tier wrappers stay on BaseExchange (inherited by both Exchange and the sibling PredictionExchange); the trading-tier wrappers land on ...
-        const allWrapperTypes = baseFile.methodsTypes || [];
-        const baseTierWrapperTypes = allWrapperTypes.filter ((w: any) => !isExchangeTier (w.name));
-        const exchangeTierWrapperTypes = allWrapperTypes.filter ((w: any) => isExchangeTier (w.name));
-        this.createCSharpWrappers('BaseExchange', GLOBAL_WRAPPER_FILE, baseTierWrapperTypes)
-        this.createCSharpWrappers('Exchange', GLOBAL_TRADING_WRAPPER_FILE, exchangeTierWrapperTypes)
-        // custom transformations needed for c#
-        baseClass = baseClass.replace("((object)this).number = String;", "this.number = typeof(String);"); // tmp fix for c#
-        baseClass = baseClass.replaceAll("((object)this).number = float;", "this.number = typeof(float);"); // tmp fix for c#
-        baseClass = baseClass.replaceAll(/(\w+)(\.storeArray\(.+\))/gm, '($1 as ccxt.pro.IOrderBookSide)$2'); // tmp fix for c#
-        // Fix setMarketsFromExchange parameter type — typed as BaseExchange so it lives on the base tier (returning `this`) and accepts both Exchange and PredictionExchange source instances
-        baseClass = baseClass.replaceAll(/public virtual object setMarketsFromExchange\(object sourceExchange\)/g, 'public virtual BaseExchange setMarketsFromExchange(BaseExchange sourceExchange)');
-        // implodeHostname forwards implodeParams (object -> string in Exchange.Misc.cs), so its generated `object` signature only erased the string it already returns; the local-typing cl...
-        baseClass = baseClass.replaceAll(/public virtual object implodeHostname\(object url\)/g, 'public virtual string implodeHostname(object url)');
-
-        // WS fixes
-        baseClass = baseClass.replace(/\(object client,/gm, '(WebSocketClient client,');
-        baseClass = baseClass.replace(/(object \w+) = client\.futures/gm, '$1 = (client as WebSocketClient).futures');
-        baseClass = baseClass.replace(/inOp\(client\.futures, ("[^"\\]*")\)/gm, '((WebSocketClient)client).futures.ContainsKey($1)');
-        baseClass = baseClass.replace(/\(\(IDictionary<string,object>\)client\.futures\)\.Remove\(/gm, '((WebSocketClient)client).futures.Remove(');
-        baseClass = baseClass.replace(/Dictionary<string,object>\)client\.futures/gm, 'Dictionary<string, ccxt.Exchange.Future>)client.futures');
-        baseClass = baseClass.replaceAll (/(\b\w*)RestInstance.describe/g, "(\(Exchange\)$1RestInstance).describe");
-        const jsDelimiter = '// ' + delimiter
-        const parts = baseClass.split (jsDelimiter)
-        if (parts.length > 1) {
-            const rest = parts[1];
-            // parts[1] holds the BaseExchange methods below the delimiter, its closing brace, then the whole transpiled `class Exchange : BaseExchange { ...62 trading methods... }`. Split the...
-            const exchangeClassMatch = /class Exchange\s*:\s*BaseExchange\s*\{/.exec (rest);
-            let baseMethods = rest;
-            let exchangeBody = '';
-            if (exchangeClassMatch) {
-                baseMethods = rest.substring (0, exchangeClassMatch.index); // BaseExchange methods + its closing }
-                exchangeBody = rest.substring (exchangeClassMatch.index + exchangeClassMatch[0].length).replace (/\}\s*$/, ''); // Exchange class body
-                // drop the hand-written-elsewhere method(s)
-                for (const name of droppedOnBase) { exchangeBody = this.stripCSharpMethod (exchangeBody, name).body; }
-            }
-            // hand-written in Exchange.Options.cs: each credential is read from its own declared member
-            baseMethods = this.stripCSharpMethod (baseMethods, 'checkRequiredCredentials').body;
-            // hand-written in Exchange.cs: instantiate the matched exception Type directly via Activator.CreateInstance
-            baseMethods = this.stripCSharpMethod (baseMethods, 'throwExactlyMatchedException').body;
-            baseMethods = this.stripCSharpMethod (baseMethods, 'throwBroadlyMatchedException').body;
-            const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class BaseExchange\n{\n\n" ]).join("\n");
-            const file = fileHeader + h141C04TypedCorePass (rewriteCSharpDynamicEndpoints (this.genericFilterFamily (this.baseTierPasses (this.retypeSafeCollectionHelpers (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), false)))))))), 'BaseExchange')), true)) + "\n";
-            fs.writeFileSync (csharpExchangeBase, h145C02WrapLongLines (h144C06RestoreMultilineReturns (h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (file, csharpExchangeBase), csharpExchangeBase), csharpExchangeBase), csharpExchangeBase), csharpExchangeBase))));
-            log.green ('Transpiled base methods to', (csharpExchangeBase as any).yellow)
-            if (exchangeClassMatch) {
-                const tradingHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class Exchange\n{\n\n" ]).join("\n");
-                const tradingFile = tradingHeader + h141C04TypedCorePass (this.baseTierPasses (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (exchangeBody), false))))))), 'Exchange')) + "\n}\n";
-                fs.writeFileSync (BASE_TRADING_METHODS_FILE, h145C02WrapLongLines (h144C06RestoreMultilineReturns (h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (tradingFile, BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE), BASE_TRADING_METHODS_FILE))));
-                log.green ('Transpiled trading methods to', (BASE_TRADING_METHODS_FILE as any).yellow)
-            }
-        }
-    }
-    // the shared tail of the BaseExchange / Exchange tier passes
-    baseTierPasses (content: string, venue: string): string {
-        return nativeDeclaredHelperCalls (this.dropIdentityStringCasts (this.retypeIdentifierCopies (this.stripRedundantStringCasts (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.retypeParseMarketParams ((this.typeVenueNumericArgs (this.typeVenueStringArgs (content, venue)))))))))));
-    }
-    transpilePredictionBaseMethods (predictionBaseFile = './ts/src/base/PredictionExchange.ts', force = true) {
-        // PredictionExchange is the base class for prediction-market exchanges; it lives in the ccxt namespace (like Exchange) and is transpiled the same way as the base
-        const predictionBase = './cs/ccxt/base/PredictionExchange.cs';
-        // PredictionExchange extends BaseExchange and returns prediction-typed wrappers, so Exchange.ts and types.ts are inputs as well. Note a full run reaches this twice (once from the ...
-        if (skipUpToDateStage ('csharp', 'prediction base methods', force, [ predictionBaseFile, './ts/src/base/Exchange.ts', './ts/src/base/types.ts', ], [ predictionBase ])) { return; }
-        const delimiter = 'METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT'
-        const baseFile: any = this.transpiler.transpileCSharpByPath(predictionBaseFile);
-        let baseClass = baseFile.content as any;
-        baseClass = baseClass.replaceAll(/(\w+)(\.storeArray\(.+\))/gm, '($1 as ccxt.pro.IOrderBookSide)$2');
-        const jsDelimiter = '// ' + delimiter
-        const parts = baseClass.split (jsDelimiter)
-        if (parts.length > 1) {
-            // fetchOrderBook lives on the Exchange / PredictionExchange siblings, not on BaseExchange, so the prediction declaration is virtual (not override).
-            const baseMethods = parts[1];
-            const fields = [
-                '    public PredictionExchange(object args = null) : base(args) {}', '', '    public Dictionary<string, object> outcomes { get; set; } = null;',
-                '    public IDictionary<string, object> outcomes_by_id { get; set; } = null;', '    public IDictionary<string, object> events { get; set; } = null;',
-                '    public IDictionary<string, object> events_by_slug { get; set; } = null;', '    public bool reloadingEvents { get; set; } = false;',
-                '    public Task<object> eventsLoading { get; set; } = null;', '',
-            ].join('\n')
-            const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class PredictionExchange : BaseExchange\n{\n\n" ]).join("\n");
-            // method wrappers retired: PascalCase cores on PredictionExchange are the public API
-            const file = fileHeader + fields + h141C04TypedCorePass (nativeDeclaredHelperCalls (this.dropIdentityStringCasts (this.retypeIdentifierCopies (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.retypeParseMarketParams (this.typeVenueNumericArgs (this.typeVenueStringArgs (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), true))))))), 'PredictionExchange')))))))))) + "\n";
-            fs.writeFileSync (predictionBase, h145C02WrapLongLines (h144C06RestoreMultilineReturns (h142C05AfterTuple (h142C04AfterTuple (h142C03AfterTuple (h141C05AfterTuple (csharpTupleReturns (file, predictionBase), predictionBase), predictionBase), predictionBase), predictionBase))));
-            this._predictionBaseWritten = true;
-            log.green ('Transpiled prediction base methods to', (predictionBase as any).yellow)
-        }
-    }
-    async transpileWS(force = false, prediction = false) {
-        // prediction WS methods now live in the REST prediction classes (no ts/src/prediction/pro)
-        if (prediction && !fs.existsSync ('./ts/src/prediction/pro')) { return; }
-        const tsFolder = prediction ? './ts/src/prediction/pro/' : './ts/src/pro/';
-        let inputExchanges =  process.argv.slice (2).filter (x => !x.startsWith ('--'));
-        const scopedRun = inputExchanges.length > 0;
-        if (prediction && (!inputExchanges || !inputExchanges.length)) { inputExchanges = predictionWsIds; }
-        const csharpFolder = prediction ? EXCHANGES_PREDICTION_WS_FOLDER : EXCHANGES_WS_FOLDER;
-        const options = { csharpFolder, exchanges:inputExchanges }
-        if (scopedRun) {
-            force = true; // a scoped run (CI `transpileCsSingle -- --ws <exchange>`) always writes, same as the REST path
-        }
-        this.isPrediction = prediction
-        await this.transpileDerivedExchangeFiles (tsFolder, options, '.ts', force, true )
-        this.isPrediction = false
-    }
-    async transpileEverything (force = false, baseOnly = false, examplesOnly = false, prediction = false) {
-        let exchanges = process.argv.slice (2).filter (x => !x.startsWith ('--'))
-        const csharpFolder = prediction ? EXCHANGES_PREDICTION_FOLDER : EXCHANGES_FOLDER , tsFolder = prediction ? './ts/src/prediction/' : './ts/src/' , exchangeBase = './ts/src/base/Exchange.ts'
-        createFolderRecursively (csharpFolder)
-        const transpilingSingleExchange = (exchanges.length === 1); // when transpiling single exchange, we can skip some steps because this is only used for testing/debugging
-        if (transpilingSingleExchange) {
-            force = true; // when transpiling single exchange, we always force
-        }
-        if (prediction) {
-            // a scoped run (e.g. `csharpTranspiler.ts binance`) carries regular ids in argv — the prediction pass must not try to transpile those from ts/src/prediction/ (the files don't exis...
-            const predictionOnly = exchanges.filter ((x: string) => predictionIds.includes (x))
-            if (exchanges.length && !predictionOnly.length) { return; }
-            exchanges = predictionOnly.length ? predictionOnly : predictionIds;
-        }
-        const options = { csharpFolder, exchanges }
-        if (!baseOnly && !examplesOnly) {
-            this.isPrediction = prediction
-            await this.transpileDerivedExchangeFiles (tsFolder, options, '.ts', force)
-            this.isPrediction = false
-        }
-        if (prediction) {
-            // the venues override methods declared in the prediction base — regenerate it in the same pass so a scoped prediction run can't leave the base stale
-            this.transpilePredictionBaseMethods (undefined, force)
-            log.bright.green ('Transpiled prediction exchanges successfully.')
-            return;
-        }
-        if (examplesOnly || transpilingSingleExchange) return;
-        // full builds also transpile the prediction-market exchanges (ts/src/prediction/)
-        await this.transpileEverything (force, false, false, true)
-        this.transpileBaseMethods (exchangeBase, force)
-        // the recursive prediction pass above already regenerated PredictionExchange.cs from the same inputs, so this second call would re-transpile and rewrite identical bytes
-        if (!this._predictionBaseWritten) { this.transpilePredictionBaseMethods (undefined, force) }
-        if (baseOnly) { return; }
-        await this.transpileTests(force)
-        this.transpileErrorHierarchy (force)
-        log.bright.green ('Transpiled successfully.')
-    }
-    async webworkerTranspile (allFiles: any[], parserConfig: any) {
-        // one shared pool — concurrent callers (base/exchange/ws tests) queue into the same threads instead of each spawning their own full-size pool
-        const maxThreads = csharpWorkerThreads ();
-        if (!this.piscina) { this.piscina = new Piscina({ filename: resolve(__dirname, 'csharp-worker.ts'), maxThreads, }); }
-        const piscina = this.piscina;
-        const configKey = JSON.stringify (parserConfig);
-        // One file per task. `roots` is the FULL stage list on every task so each worker builds ONE sticky ts.Program (build/worker-program-batch.ts) and prints off it.
-        const promises: any = [];
-        const now = Date.now();
-        for (const file of allFiles) { promises.push(piscina.run({transpilerConfig:parserConfig, configKey, roots: allFiles, files: [file]})); }
-        const workerResult = await Promise.all(promises);
-        const elapsed = Date.now() - now;
-        log.green ('[ast-transpiler] Transpiled', allFiles.length, 'files in', elapsed, 'ms');
-        const flatResult: any[] = [];
-        for (const chunk of workerResult) { flatResult.push (...chunk.result); }
-        return flatResult;
-    }
-    async transpileDerivedExchangeFiles (jsFolder: string, options: any, pattern = '.ts', force = false, ws = false, prediction = false) {
-        // todo normalize jsFolder and other arguments
-        // exchanges.json accounts for ids included in exchanges.cfg
-        let ids: string[] = []
-        try { ids = (exchanges as any).ids } catch (e) { }
-        const regex = new RegExp (pattern.replace (/[.*+?^${}()|[\]\\]/g, '\\$&'))
-        // local file list — must NOT clobber the module-level `exchanges` (the parsed exchanges.json), which this function reads `.ids` off of on the next call. Assigning to it worked onl...
-        let exchangeFiles: string[]
-        if (options.exchanges && options.exchanges.length) {
-            exchangeFiles = options.exchanges.map ((x: string) => x + pattern)
-        } else {
-            exchangeFiles = fs.readdirSync (jsFolder).filter (file => file.match (regex) && (!ids || ids.includes (basename (file, '.ts'))))
-        }
-        // the wrapper folder is needed up front: a skipped exchange must have BOTH its transpiled class and its wrapper already up to date. ws/prediction-ws aliases live in one consolidat...
-        const wrapperFolder = ws ? undefined : (this.isPrediction ? EXCHANGE_PREDICTION_WRAPPER_FOLDER : EXCHANGE_WRAPPER_FOLDER);
-        // incremental gate (same rule as the Python/PHP pass in build/transpile.ts): drop the exchanges whose output is newer than their ts source. This has to happen BEFORE the pool is f...
-        exchangeFiles = filterDirtyExchangeFiles ('csharp', exchangeFiles, force, (file: string) => {
-            const csName = file.replace ('.ts', '.cs');
-            const outputs: string[] = [];
-            if (options.csharpFolder) { outputs.push (options.csharpFolder + csName); }
-            if (wrapperFolder) { outputs.push (wrapperFolder + csName); }
-            return { 'tsPath': jsFolder + file, 'outputs': outputs };
-        })
-        if (!exchangeFiles.length) { return {} }
-        // transpile using webworker
-        const allFilesPath = exchangeFiles.map ((file: string) => jsFolder + file );
-        log.blue('[csharp] Transpiling [', exchangeFiles.join(', '), ']');
-        // a single exchange (scoped/debug run) is not worth a cold pool
-        const transpiledFiles = (allFilesPath.length > 1) ? await this.webworkerTranspile (allFilesPath, this.getTranspilerConfig()) : allFilesPath.map((file: string) => this.transpiler.transpileCSharpByPath(file));
-        if (!ws) {
-            for (let i = 0; i < transpiledFiles.length; i++) {
-                const transpiled = transpiledFiles[i];
-                const exchangeName = exchangeFiles[i].replace('.ts','');
-                const path = wrapperFolder + exchangeName + '.cs';
-                this.createCSharpWrappers(exchangeName, path, transpiled.methodsTypes)
-            }
-        }
-        // ws / prediction-ws class aliases are written once, from the full id list, so a scoped run cannot truncate the file to just the exchanges it transpiled
-        if (ws) {
-            if (this.isPrediction) {
-                this.createClassAliasFile (predictionWsIds, PREDICTION_WS_CLASS_ALIAS_FILE, this.getNamespace (true));
-            } else {
-                this.createClassAliasFile (wsIds, WS_CLASS_ALIAS_FILE, this.getNamespace (true));
-            }
-        } else if (this.isPrediction) { this.createClassAliasFile (predictionIds, PREDICTION_CLASS_ALIAS_FILE, this.getNamespace (false)); }
-        exchangeFiles.map ((file: string, idx: number) => this.transpileDerivedExchangeFile (jsFolder, file, options, transpiledFiles[idx], force, ws, prediction))
-        const classes = {}
-        return classes
-    }
-    createCSharpClass(csharpVersion: any, ws = false, prediction = false) {
-        const csharpImports = this.getCsharpImports(csharpVersion, ws, prediction).join("\n") + "\n\n";
-        let content = csharpVersion.content;
-        const baseWsClassRegex = /class\s(\w+)\s+:\s(\w+)/;
-        const baseWsClassExec = baseWsClassRegex.exec(content);
-        const baseWsClass = baseWsClassExec ? baseWsClassExec[2] : '';
-        const restNamespacePrefix = this.isPrediction ? 'ccxt.prediction.' : 'ccxt.';
-        if (!ws) {
-            // prediction exchanges extend PredictionExchange; both partial declarations (api/ abstract and exchanges/ file) must agree on the base class
-            content = content.replace(/class\s(\w+)\s:\s(\w+)/gm, (m, p1, p2) => `public partial class ${p1} : ${(this.isPrediction && p2 === 'Exchange') ? 'PredictionExchange' : p2}`);
-        } else {
-            const wsParent =  baseWsClass.endsWith('Rest') ? restNamespacePrefix + baseWsClass.replace('Rest', '') : baseWsClass;
-            content = content.replace(/class\s(\w+)\s:\s(\w+)/gm, `public partial class $1 : ${wsParent}`);
-        }
-        // WS fixes
-        if (ws) {
-            const wsRegexes = this.getWsRegexes();
-            content = this.regexAll (content, wsRegexes);
-            content = this.removeRedundantClientCasts (content);
-            const classNameRegex = /public\spartial\sclass\s(\w+)\s:\s(\w+)/gm;
-            const classNameExec = classNameRegex.exec(content);
-            const className = classNameExec ? classNameExec[1] : '';
-            const constructorLine = `\npublic partial class ${className} { public ${className}(object args = null) : base(args) { } }\n`
-            content = constructorLine  + content;
-        } else if (this.isPrediction) {
-            // prediction exchanges merge REST + WS in one class, so the WS transforms (client → WebSocketClient, orderbook casts, append/resolve, ...) apply here too
-            content = this.regexAll (content, this.getWsRegexes());
-            content = this.removeRedundantClientCasts (content);
-        }
-        const classDecl = /public partial class (\w+) : ([\w.]+)/.exec (content);
-        if (classDecl) {
-            this.currentVenue = classDecl[1];
-            const parent = classDecl[2].split ('.').pop () as string;
-            if (parent !== 'Exchange' && parent !== 'PredictionExchange' && parent !== this.currentVenue) { this.venueParents[this.currentVenue] = parent; }
-        }
-        // the prediction REST driver calls createCSharpClass with `prediction` unset, so the tier flag has to come from `this.isPrediction` (set by every prediction pass) -- otherwise a p...
-        const venueKey = (this.isPrediction ? 'prediction:' : ws ? 'pro:' : '') + this.currentVenue;
-        content = h131C01RewriteSafeDeterministicCallOverride (content);
-        content = nativeDeclaredHelperCalls (this.typeVenueNumericArgs (this.typeVenueStringArgs (this.stripRedundantStringCasts (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.typeVenueListArgs (this.retypeParseMarketParams (this.retypeWsHandlerSelfReturns (this.retypeWsHandlerMessages (this.retypeDeclaredWsHandlerMessages (this.retypeWsHandlerMessages (this.retypeWsHandlerMessages ((this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (content)))))))))), true)), ws), true)), venueKey))))), venueKey)), false);
-        // the copy retypes below read `isEqual(x, null)` on `object` names; the final pass rewrites them
-        content = this.dropRedundantObjectBoxCasts (content);
-        content = this.retypeIdentifierCopies (content);
-        content = this.dropIdentityStringCasts (content);
-        // the copies retyped above are declarations the native helper pass could not see yet
-        content = rewriteCSharpDynamicEndpoints (csharpLiteralApiDispatch (nativeDeclaredHelperCalls (retypeOrderBookCacheLocals (content)), csharpRetApiTable (this.currentVenue, this.isPrediction)), false);
-        if (ws || this.isPrediction) { content = nativeWsCacheCalls (content); }
-        content = h141C04TypedCorePass (content);
-        this.currentVenue = '';
-        content = this.createGeneratedHeader().join('\n') + '\n' + content;
-        return csharpImports + content;
-    }
-    transpileDerivedExchangeFile (tsFolder: string, filename: string, options: any, csharpResult: any, force = false, ws = false, prediction = false) {
-        const { csharpFolder } = options
-        const csharpFilename = filename.replace ('.ts', '.cs')
-        const csharp  = this.createCSharpClass (csharpResult, ws, prediction)
-        if (csharpFolder) { overwriteFileAndFolder (csharpFolder + csharpFilename, csharp) }
-    }
-    // one base test file (orderbook / cache / cryptography): drop the TS preamble above `splitter`, the `equals` helper and rename `assert`, then wrap it in `BaseTest`
-    transpileBaseTestFileToCSharp (jsFile: string, csharpFile: string, stage: string, using: string, splitter: string | undefined, regexes: any[], force: boolean) {
-        if (skipUpToDateStage ('csharp', stage, force, testStageInputs (), [ csharpFile ])) { return; }
-        log.magenta ((using === 'using ccxt;' ? '[csharp] ' : '') + 'Transpiling from', (jsFile as any).yellow)
-        let content = this.transpiler.transpileCSharpByPath(jsFile).content;
-        if (splitter !== undefined) { const splitParts = content.split(splitter); splitParts.shift(); content = splitParts.join('\n' + splitter + '\n'); }
-        content = this.regexAll (content, regexes.concat ([
-            [ /\s*public\sobject\sequals(([^}]|\n)+)+}/gm, '' ], // remove equals
-            [/assert/g, 'Assert'],
-        ])).trim ()
-        const contentIdented = content.split ('\n').map (line => '        ' + line).join ('\n');
-        const file = [ using, 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), 'public partial class BaseTest', '{', contentIdented, '}', ].join('\n')
-        log.magenta ('→', (csharpFile as any).yellow)
-        overwriteFileAndFolder (csharpFile, file);
-    }
-    async transpileBaseTestsToCSharp (force = true) {
-        const outDir = BASE_TESTS_FOLDER;
-        await this.transpileBaseTests(outDir, force);
-        const dashes = '// ' + '-'.repeat (76);
-        this.transpileBaseTestFileToCSharp ('./ts/src/test/base/test.cryptography.ts', `${outDir}/test.cryptography.cs`, 'crypto test', 'using ccxt;', undefined, [], force);
-        this.transpileBaseTestFileToCSharp ('./ts/src/pro/test/base/test.cache.ts', `${outDir}/Ws/test.cache.cs`, 'ws cache test', 'using ccxt.pro;', dashes, [], force);
-        this.transpileBaseTestFileToCSharp ('./ts/src/pro/test/base/test.orderBook.ts', `${outDir}/Ws/test.orderBook.cs`, 'ws orderbook test', 'using ccxt.pro;', dashes + '-'.repeat (40), [
-            [/object\s*(\w+)\s=\sgetValue\((\w+),\s*"(bids|asks)".+/g,'var $1 = $2.$3;'], // tmp fix
-        ], force);
-    }
-    async transpileBaseTests (outDir: string, force = true) {
-        const baseFolders = { ts: './ts/src/test/base/', };
-        let baseFunctionTests = fs.readdirSync (baseFolders.ts).filter(filename => filename.endsWith('.ts')).map(filename => filename.replace('.ts', ''));
-        // filter out NO_AUTO_TRANSPILE files first, then transpile the rest through the worker pool — the previous serial loop was ~1s per file and dominated the build
-        const eligible = baseFunctionTests.filter ((testName) => { const tsContent = fs.readFileSync (baseFolders.ts + testName + '.ts').toString (); return !tsContent.includes ('// NO_AUTO_TRANSPILE'); });
-        // whole-stage gate: `paths` below doubles as the sticky ts.Program root list, so this stage is skipped all-or-nothing rather than per file
-        if (skipUpToDateStage ('csharp', 'base tests', force, testStageInputs (), eligible.map ((testName) => `${outDir}/${testName}.cs`))) { return; }
-        const paths = eligible.map ((testName) => baseFolders.ts + testName + '.ts');
-        const transpiled = await this.webworkerTranspile (paths, this.getTranspilerConfig ());
-        for (let i = 0; i < eligible.length; i++) {
-            const testName = eligible[i];
-            const tsFile = baseFolders.ts + testName + '.ts';
-            const csharpFile = `${outDir}/${testName}.cs`;
-            log.magenta ('Transpiling from', (tsFile as any).yellow)
-            const csharp = transpiled[i];
-            let content = csharp.content;
-            content = this.regexAll (content, [
-                [/assert/g, 'Assert'],
-                [ /object exchange(?=[,)])/g, 'Exchange exchange' ],
-                [ /\s*public\sobject\sequals(([^}]|\n)+)+}/gm, '' ], // remove equals
-                [ /testSharedMethods\./gm, '' ], // deepEqual added
-                // Match ArrayCache variables and cast to appropriate type based on variable name Order matters: check most specific types first
-                [/(\w*ArrayCacheBySymbolBySide\w*)\.hashmap/g, '(($1 as ArrayCacheBySymbolBySide).hashmap)'],
-                [/(\w*ArrayCacheByTimestamp\w*)\.hashmap/g, '(($1 as ArrayCacheByTimestamp).hashmap)'],
-                [/(\w*ArrayCacheBySymbolById\w*)\.hashmap/g, '(($1 as ArrayCacheBySymbolById).hashmap)'],
-                // Match stored variables
-                [/\bstored\.hashmap/g, '((stored as ArrayCache).hashmap)'],
-            ]).trim ()
-            const contentLines = content.split ('\n');
-            const contentIdented = contentLines.map ((line: string) => '        ' + line).join ('\n');
-            const file = [ 'using ccxt;', 'using ccxt.pro;', 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), 'public partial class BaseTest', '{', contentIdented, '}', ].join('\n')
-            log.magenta ('→', (csharpFile as any).yellow)
-            overwriteFileAndFolder (csharpFile, file);
-        } 
-    }
-    transpileMainTest(files: any) {
-        log.magenta ('[csharp] Transpiling from', files.tsFile.yellow)
-        // the legacy request-builders bind Exchange statically, so their typed-core calls print PascalCase
-        const printer = this.transpiler.csharpTranspiler as any;
-        printer.csharpTypedCoreInMemoryReceiver = 'exchange';
-        let csharp;
-        try { csharp = this.transpiler.transpileCSharp(fs.readFileSync (files.tsFile).toString ()); } finally { printer.csharpTypedCoreInMemoryReceiver = undefined; }
-        let contentIndentend = csharp.content;
-        // ad-hoc fixes
-        contentIndentend = this.regexAll (contentIndentend, [
-            [ /object mockedExchange =/g, 'var mockedExchange =' ],
-            // The shared static-test harness holds either a regular Exchange or a prediction PredictionExchange (both extend BaseExchange, as siblings), so type the shared `exchange` variable...
-            [ /public virtual object initOfflineExchange/g, 'public virtual BaseExchange initOfflineExchange' ],
-            [ /object exchange(?=[,)])/g, 'BaseExchange exchange' ],
-            [ /object exchange =/g, 'BaseExchange exchange =' ],
-            // the main live runner (initExchange (exchangeId, ...)) also serves prediction venues, so it must STAY BaseExchange-typed — only the base-tests literal init is a real Exchange
-            [ /BaseExchange exchange = (initExchange\("Exchange"[^;]*\))/g, 'Exchange exchange = ((Exchange)$1)' ],
-            [ /BaseExchange exchange = this\.initOfflineExchange\(("[a-z0-9]+")\)/g, 'Exchange exchange = ((Exchange)this.initOfflineExchange($1))' ],
-            [ /testReturnResponseHeaders\(BaseExchange exchange\)/g, 'testReturnResponseHeaders(Exchange exchange)' ],
-            [/class testMainClass/g, 'public partial class testMainClass'],
-            // skippedMethods accepts safeDict's IDictionary<string, object> return; checkedPublicTests stays Dictionary<string, object>
-            [ /public (?:Dict|Dictionary<string, object>) skippedMethods\b/g, 'public IDictionary<string, object> skippedMethods' ],
-            [ /public object proxyTestFileName\b/g, 'public string proxyTestFileName' ],
-        ])
-        const file = [ 'using ccxt;', 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), contentIndentend, ].join('\n')
-        overwriteFileAndFolder (files.csharpFile, file);
-    }
-    // one `{ base, name, tsFile, csharpFile }` entry per `.ts` test in `tsDir`
-    exchangeTestEntries (tsDir: string, csharpDir: string, base?: boolean): any[] {
-        return fs.readdirSync (tsDir).filter (filename => filename.endsWith ('.ts')).map (filename => filename.replace ('.ts', ''))
-            .map ((name) => ({ base, name, tsFile: tsDir + name + '.ts', csharpFile: csharpDir + name + '.cs' }));
-    }
-    transpileExchangeTests(force = true){
-        const baseFolders = { ts: './ts/src/test/Exchange/', tsBase: './ts/src/test/Exchange/base/', csharpBase: EXCHANGE_BASE_FOLDER, csharp: EXCHANGE_GENERATED_FOLDER, };
-        // ignore throttle test for now
-        const tests = this.exchangeTestEntries (baseFolders.tsBase, baseFolders.csharpBase, true).filter ((t: any) => t.name !== 'test.throttle')
-            .concat (this.exchangeTestEntries (baseFolders.ts, baseFolders.csharp, false));
-        // whole-stage gate — TestMethods.cs is included because transpileMainTest below writes it from ./ts/src/test/tests.ts, which is part of testStageInputs()
-        if (skipUpToDateStage ('csharp', 'exchange tests', force, testStageInputs (), [ BASE_TESTS_FILE ].concat (tests.map ((t: any) => t.csharpFile)))) { return; }
-        this.transpileMainTest({ 'tsFile': './ts/src/test/tests.ts', 'csharpFile': BASE_TESTS_FILE, });
-        return this.transpileAndSaveCsharpExchangeTests (tests);
-    }
-    transpileWsExchangeTests(force = true){
-        const baseFolders = { ts: './ts/src/pro/test/Exchange/', csharp: EXCHANGE_GENERATED_FOLDER + 'Ws/', };
-        const tests = this.exchangeTestEntries (baseFolders.ts, baseFolders.csharp);
-        if (skipUpToDateStage ('csharp', 'ws exchange tests', force, testStageInputs (), tests.map ((t: any) => t.csharpFile))) { return; }
-        return this.transpileAndSaveCsharpExchangeTests (tests, true);
-    }
-    async transpileAndSaveCsharpExchangeTests(tests: any[], isWs = false) {
-        const paths = tests.map(test => test.tsFile);
-        const flatResult = await this.webworkerTranspile (paths, this.getTranspilerConfig());
-        flatResult.forEach((file, idx) => {
-            let contentIndentend = file.content.split('\n').map((line: string) => line ? '    ' + line : line).join('\n');
-            let regexes = [
-                // REST test functions serve BOTH tiers (regular Exchange and prediction PredictionExchange are siblings under BaseExchange), so type the exchange param as the common base and late...
-                [ /object exchange(?=[,)])/g, isWs ? 'Exchange exchange' : 'BaseExchange exchange' ],
-                [/testSharedMethods\.assertTimestampAndDatetime\(exchange, skippedProperties, method, orderbook\)/, '// testSharedMethods.assertTimestampAndDatetime (exchange, skippedProperties, method, orderbook)'], // tmp disabling timestamp check on the orderbook
-                [/(\w+)\.spawn\(([^,]+),(.+)\)/gm, '$1.spawn($2, new object[] {$3})'],
-            ];
-            if (!isWs) {
-                // REST tests hold the exchange as `BaseExchange`, so a unified call can bind neither statically (prediction is a sibling tier) nor through `dynamic`: the DLR picks the overload from the arguments' STATIC type. Typed list/dict cores route through the concrete return-typed wrappers.
-                regexes = regexes.concat([
-                    [ /await exchange\.(fetchAccounts|fetchBorrowInterest|fetchTransactions|fetchDeposits|fetchLedger|fetchTransfers|fetchWithdrawals)\(\s*\)/g, 'await invokeExchangeDynamicallyDictList(exchange, "$1")' ],
-                    [ /await exchange\.(fetchAccounts|fetchBorrowInterest|fetchTransactions|fetchDeposits|fetchLedger|fetchTransfers|fetchWithdrawals)\(/g, 'await invokeExchangeDynamicallyDictList(exchange, "$1", ' ],
-                    [ /await exchange\.(fetchClosedOrders|fetchFundingRateHistory|fetchLiquidations|fetchMarketLeverageTiers|fetchMyLiquidations|fetchMyTrades|fetchOHLCV|fetchOpenInterestHistory|fetchOpenOrders|fetchOrders|fetchPositions|fetchTrades)\(\s*\)/g, 'await invokeExchangeDynamicallyList(exchange, "$1")' ],
-                    [ /await exchange\.(fetchClosedOrders|fetchFundingRateHistory|fetchLiquidations|fetchMarketLeverageTiers|fetchMyLiquidations|fetchMyTrades|fetchOHLCV|fetchOpenInterestHistory|fetchOpenOrders|fetchOrders|fetchPositions|fetchTrades)\(/g, 'await invokeExchangeDynamicallyList(exchange, "$1", ' ],
-                    [ /await exchange\.(createOrder|cancelOrder|cancelAllOrders|fetchBalance|fetchTicker|fetchLedgerEntry|fetchMarkets)\(\s*\)/g, 'await invokeExchangeDynamicallyDict(exchange, "$1")' ],
-                    [ /await exchange\.(createOrder|cancelOrder|cancelAllOrders|fetchBalance|fetchTicker|fetchLedgerEntry|fetchMarkets)\(/g, 'await invokeExchangeDynamicallyDict(exchange, "$1", ' ],
-                    [ /await exchange\.(\w+)\(\s*\)/g, 'await invokeExchangeDynamically(exchange, "$1")' ],
-                    [ /await exchange\.(\w+)\(/g, 'await invokeExchangeDynamically(exchange, "$1", ' ],
-                ]);
-            }
-            if (isWs) {
-                // add ws-tests specific regexes
-                regexes = regexes.concat([
-                    [/await exchange.WatchOrderBook\((\(\(string\)symbol\))\)/g, '((IOrderBook)(await exchange.WatchOrderBook($1))).Copy()'],
-                    [/await exchange.WatchOrderBookForSymbols\((.*?)\)/g, '((IOrderBook)(await exchange.WatchOrderBookForSymbols($1))).Copy()'],
-                ]);
-            }
-            contentIndentend = this.regexAll (contentIndentend, regexes)
-            contentIndentend = h140C01RewriteTestCallDynamically (contentIndentend);
-            // narrowed core parameters (`string code`, `string timeframe`) also need an explicit cast in tests: REST tests route only the awaited `await exchange.X(` calls through invokeExcha...
-            if (isWs) {
-                // must run last: it matches the PascalCase names the printer produced
-                contentIndentend = this.detypeWsTypedCoreCalls (contentIndentend);
-            }
-            const namespace = isWs ? 'using ccxt;\nusing ccxt.pro;' : 'using ccxt;';
-            const fileHeaders = [ namespace, 'namespace Tests;', '', this.createGeneratedHeader().join('\n'), '', 'public partial class testMainClass : BaseTest', '{', ]
-            let csharp: string;
-            const filename = tests[idx].name;
-            if (filename === 'test.sharedMethods') {
-                const doubleIndented = contentIndentend.split('\n').map((line: string) => line ? '    ' + line : line).join('\n');
-                csharp = [ ...fileHeaders, `${this.iden(1)}public partial class SharedMethods`, `${this.iden(1)}{`, doubleIndented, `${this.iden(1)}}`, '}', ].join('\n');
-            } else {
-                contentIndentend = this.regexAll (contentIndentend, [
-                    [ /public void/g, 'public static void' ], // make tests static
-                    [ /async public Task/g, 'async static public Task' ], // make tests static
-                    [ /public (object|double\?) /g, 'public static $1 ' ],
-                ])
-                csharp = [ ...fileHeaders, contentIndentend, '}', ].join('\n');
-            }
-            overwriteFileAndFolder (tests[idx].csharpFile, nativeDeclaredHelperCalls (csharp));
-        });
-    }
-    async transpileTests(force = true){
-        if (!shouldTranspileTests) { log.bright.yellow ('Skipping tests transpilation'); return; }
-        const baseTestsOnly = process.argv.includes ('--baseTests')
-        if (baseTestsOnly) { await this.transpileBaseTestsToCSharp(force); return; }
-        // the three groups are independent — run them concurrently
-        await Promise.all ([ this.transpileBaseTestsToCSharp(force), this.transpileExchangeTests(force), this.transpileWsExchangeTests(force), ]);
-    }
-    // `getValue(<symbol entry of an OHLCV-dict local>, tf)` with string keys: the typed nested dictionary is read natively, each level null- and key-tested (getValue's null answers). ...
     h28C05OHLCVDictContent (content: string): string {
         if (!content.includes ('OHLCV>>>') && !content.includes ('WatchOHLCVForSymbols(')) { return content; }
         const lines = content.split ('\n');
@@ -4945,7 +4527,6 @@ class NewTranspiler {
     h28C05OHLCVDictReads (lines: string[], bodyStart: number, bodyEnd: number, predictionTier: boolean): void {
         const typed = this.qualifyTypedCoreType (OHLCV_DICT_TYPE);
         const declRe = /^(\s*)(object|Dictionary<string, object>|Dictionary<string, Dictionary<string, List<ccxt\.OHLCV>>>) (\w+) = (await this\.(\w+)\(.*\));$/;
-        // a key is admitted only when the body declares it `string` (local or parameter)
         const body = lines.slice (Math.max (0, bodyStart - 2), bodyEnd).filter ((l) => l !== null);
         const keyOf = (name: string): string | undefined => (body.some ((l) => new RegExp ('\\bstring\\?? ' + name + '\\b').test (l)) ? name : undefined);
         const unwrapReturn = (line: string, expr: string): string => line.replace ('return ccxt.BaseExchange.ToOHLCVList(' + expr + ');', 'return ' + expr + ';');
@@ -4973,7 +4554,6 @@ class NewTranspiler {
                     lastExpr = `(${r} != null && ${key} != null && ${r}.ContainsKey(${k1}) && ${r}[${k1}] != null && ${tf} != null && ${r}[${k1}].ContainsKey(${k2}) ? ${r}[${k1}][${k2}] : null)`;
                     return lastExpr;
                 });
-                // a boxed local is retyped only when every mention is the converted read
                 const rest = out.split (`(${r} != null && `).join ('').replace (new RegExp ('\\b' + r + '(\\.ContainsKey\\(|\\[)', 'g'), '');
                 if (!ok || (boxed && (out === text || nameRe.test (rest)))) { sound = false; continue; }
                 edits.push ([ k, lastExpr ? unwrapReturn (out, lastExpr) : out ]);
@@ -4983,7 +4563,6 @@ class NewTranspiler {
                 for (const [ k, out ] of edits) { lines[k] = out; }
                 continue;
             }
-            // two-step `safeDict(r, sym, {})` -> `ToOHLCVList(safeList(sub, tf, []))` over a single-use OHLCV-dict local
             const mentions = (id: string, from: number): number[] => {
                 const re = new RegExp ('\\b' + id + '\\b');
                 const hits: number[] = [];
@@ -5008,8 +4587,6 @@ class NewTranspiler {
             lines[subHits[0]] = `${retM[1]}return (${sub} != null && ${k2} != null && ${sub}.ContainsKey(${k2}) && ${sub}[${k2}] != null ? ${sub}[${k2}] : new List<ccxt.OHLCV>());`;
         }
     }
-    // ===== end h28-C05
-    // ---- H140-C05: native typed-core consumer lowering ----
     h140C05TypedCoreConsumers (content: string): string {
         if (!/ccxt\.BaseExchange\.From(?:LeverageTiers|OpenInterests|TradingFees|MarginModes|PredictionOrder|PredictionPositionList)\(/.test (content)) { return content; }
         const lines = content.split ('\n');
@@ -5171,7 +4748,6 @@ class NewTranspiler {
         return lines.join ('\n');
     }
 }
-// ral-84c3 snippet checks: a row element local is typed only when a literal-key write makes a use native
 function rowWriteElementSnippetChecks84c3 (): string[] {
     const problems: string[] = [];
     const config: any = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
@@ -5227,58 +4803,6 @@ function rowWriteElementSnippetChecks84c3 (): string[] {
         [ 'Int64? r = ((e - 7) - 60000);' ], [ 'object r = ', 'subtract(' ]);
     return problems;
 }
-async function runMain () {
-    if (process.argv.includes ('--self-test')) {
-        const problems = [ ...csharpNativeEmissionSelfTest (), ...counterAndGuardedMathSelfTest (), ...pureKeyInOpSelfTest (), ...digitLiteralEqualitySelfTest (), ...nonNullIntCompareSelfTest (), ...stringBoxConcatSelfTest (), ...csharpReturnIdentitySelfTest (), ...csharpTypedCoreConversionSelfTest (), ...tupleSlotReadSnippetChecks (), ...nullSeedParamsSlotChecks (), ...copyLocalSnippetChecks77c5 (), ...helperReturnLocalsSnippetChecks (), ...rowWriteElementSnippetChecks84c3 (), ...copyLocalSnippetChecks84c5 (), ...nonNullStringCallSnippetChecks84c7 (), ...nullSeedNativeStringChecks87c4 (), ...nullSeedChecks90c4 (), ...nullSeedChecks92c4 (), ...nullSeedChecks93c4 (), ...copyLocalSnippetChecks87c5 (), ...readerSeedElementWriteChecks (), ...tupleSlotDictLetChecks () ];
-        if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
-        console.log ('SELF-TEST PASSED');
-        return;
-    }
-    const ws = process.argv.includes ('--ws')
-    // bare prediction-only ids (e.g. `csharpTranspiler.ts kalshi`) auto-route to the prediction namespace so scoped CI steps don't need to know it
-    const cliExchanges = process.argv.slice (2).filter (x => !x.startsWith ('--'))
-    const allArePredictionOnly = cliExchanges.length > 0 && cliExchanges.every (x => predictionIds.includes (x) && !exchangeIds.includes (x))
-    const prediction = process.argv.includes ('--prediction') || allArePredictionOnly
-    const baseTestsOnly = process.argv.includes ('--baseTests')
-    const test = process.argv.includes ('--test') || process.argv.includes ('--tests')
-    const examples = process.argv.includes ('--examples');
-    const force = process.argv.includes ('--force')
-    const baseClassOnly = process.argv.includes ('--baseClass')
-    // single-process REST+WS (default via npm run transpileCS / CI): keeps the one piscina pool (and its warm per-thread Transpilers) alive across both stages instead of paying a seco...
-    const restAndWs = process.argv.includes ('--rest-and-ws')
-    shouldTranspileTests = process.argv.includes ('--noTests') ? false : true
-    log.bright.green ({ force })
-    const transpiler = new NewTranspiler ();
-    const inputExchanges = process.argv.slice (2).filter (x => !x.startsWith ('--'))
-    try {
-        if (baseClassOnly) {
-            transpiler.transpileBaseMethods ('./ts/src/base/Exchange.ts')
-            transpiler.transpilePredictionBaseMethods ()
-        } else if (restAndWs) {
-            // same work as `transpileCS --force` followed by `transpileCSWs --force`, but on one transpiler instance, so the single piscina pool (and its warm per-thread Transpilers) survives...
-            await transpiler.transpileEverything (force, false, examples, prediction)
-            await transpiler.transpileWS (force)
-            if (!inputExchanges.length) {
-                // full ws builds also transpile the prediction ws exchanges
-                await transpiler.transpileWS (force, true)
-            }
-        } else if (ws) {
-            if (prediction) {
-                await transpiler.transpileWS (force, true)
-            } else {
-                await transpiler.transpileWS (force)
-                if (!inputExchanges.length) {
-                    // full ws builds also transpile the prediction ws exchanges
-                    await transpiler.transpileWS (force, true)
-                }
-            }
-        } else if (test || baseTestsOnly) { await transpiler.transpileTests () } else { await transpiler.transpileEverything (force, false, examples, prediction) }
-    } finally {
-        await transpiler.destroy ();
-    }
-}
-if (isMainEntry(metaUrl)) { await runMain(); }
-// `isEqual(E, const)` -> `==` / a constant pattern when the emitted text proves E's C# type: object reads compare null/bool/non-numeric literals as `E == null` / `E is true` / `E ...
 function csharpConstantEqualities (rewritten: string | undefined, line: string, takeType, objectNull: boolean, content: string): string | undefined {
     const original = rewritten ?? line;
     if (!objectNull || !/(?<![A-Za-z0-9_.])isEqual\(/.test (original)) { return rewritten; }
@@ -5308,7 +4832,6 @@ function csharpConstantEqualities (rewritten: string | undefined, line: string, 
     }
     return (edits.length === 0) ? rewritten : applyRegionEdits (original, edits);
 }
-// a declared name against an integer literal: a string never equals a number box (isEqual's string cast of the literal throws, answering false), and a `double(?)` equals 0 by value
 function csharpNameIntegerLiteralEquality (sides, takeType): string | undefined {
     for (const [ e, c ] of [ [ 0, 1 ], [ 1, 0 ] ]) {
         if (!/^[A-Za-z_]\w*$/.test (sides[e].maskedText) || !/^-?\d{1,9}$/.test (sides[c].maskedText)) continue;
@@ -5318,12 +4841,10 @@ function csharpNameIntegerLiteralEquality (sides, takeType): string | undefined 
     }
     return undefined;
 }
-// two typed operands of one kind: string vs string (ordinal `==`, null equal only to null as in isEqual), integer vs integer (isEqual compares Convert.ToInt64; the lifted `==` for...
 function csharpTypedPairEquality (sides, takeType, content: string): string | undefined {
     const kind = (side) => {
         const integerOffset = /^\(([A-Za-z_]\w*) [-+] \d{1,9}L?\)$|^\(\(([A-Za-z_]\w*) [-+] \d{1,9}L?\)\)$/.exec (side.maskedText);
         const offsetType = (integerOffset === null) ? undefined : takeType (integerOffset[1] ?? integerOffset[2])?.type;
-        // `<BaseExchange name>.id`: the hand-written `public string id` (Exchange.Options.cs)
         const exchangeId = /^([A-Za-z_]\w*)\.id$/.exec (side.maskedText);
         const type = csharpOperatorOperand (side.maskedText, side.text, takeType)?.type
             ?? (CSHARP_OPERATOR_NULLABLE_INTEGER_TYPES.includes (offsetType) || CSHARP_OPERATOR_INTEGER_TYPES.includes (offsetType) ? 'Int64?' : undefined)
@@ -5335,7 +4856,6 @@ function csharpTypedPairEquality (sides, takeType, content: string): string | un
     const left = kind (sides[0]);
     return ((left !== undefined) && (left === kind (sides[1]))) ? `(${sides[0].text} == ${sides[1].text})` : undefined;
 }
-// `object f = (c as WebSocketClient).futures;` names the field's declared interface (ws/Client.cs `OwnedTable<Future> futures` implements IDictionary<string, Future>) when every o...
 function csharpWsClientFuturesLocal (content: string): string {
     const decl = /^([ ]*)object (\w+) = \((\w+) as WebSocketClient\)\.futures;$/m.exec (content);
     if ((decl === null) || /^namespace Tests;/m.test (content)) return content;
@@ -5345,17 +4865,14 @@ function csharpWsClientFuturesLocal (content: string): string {
     if ((uses.length !== allowed.length + 1) || (allowed.length === 0)) return content;
     return content.replace (decl[0], decl[1] + 'IDictionary<string, Future> ' + name + ' = (' + decl[3] + ' as WebSocketClient).futures;');
 }
-// apply non-overlapping `{ start, end, text }` edits to `original`, last first
 function applyRegionEdits (original: string, edits: { start: number, end: number, text: string }[]): string {
     let out = original;
     for (const edit of edits.sort ((a, b) => b.start - a.start)) { out = out.substring (0, edit.start) + edit.text + out.substring (edit.end); }
     return out;
 }
-// the native text for `isEqual(E, constant)`, or undefined when E's type does not prove it
 function csharpConstantEqualityEmission (type: string, kind: string, eText: string, cText: string): string | undefined {
     const eq = () => `(${eText} == ${cText})`;
     const body = (kind === 'string-literal') ? cText.slice (1, -1) : '';
-    // Double.TryParse could read the literal: isEqual's numeric branch would convert a number box
     const numericLooking = /[0-9\\]/.test (body) || /nan|inf|\u221e/i.test (body);
     if (kind === 'null') { return ((type === 'bool') || (type === 'double')) ? undefined : eq (); }
     if (type === 'object') { if (kind === 'bool-literal') return `(${eText} is ${cText})`; if ((kind === 'string-literal') && !numericLooking) return `(${eText} is ${cText})`; return undefined; }
@@ -5363,7 +4880,6 @@ function csharpConstantEqualityEmission (type: string, kind: string, eText: stri
     if ((type === 'string?') || (type === 'string')) return (kind === 'string-literal') ? eq () : undefined;
     return undefined;
 }
-// the C# type the emitted text gives an isEqual operand: 'object', a scalar spelling, 'ref' (a reference only null-tested), or undefined
 function csharpIsEqualOperandType (m: string, takeType, content: string): string | undefined {
     const whole = (prefixLength: number) => (m.endsWith (')') && (csharpHelperCallEnd (m, prefixLength - 1) === m.length - 1));
     const call = /^(getValue|GetValue|this\.([A-Za-z_]\w*))\(/.exec (m);
@@ -5372,9 +4888,7 @@ function csharpIsEqualOperandType (m: string, takeType, content: string): string
         if (/^namespace Tests;/m.test (content)) return undefined; // `this` is the test harness there
         return csharpEqualityMethodType (call[2], content);
     }
-    // the guarded dictionary / list reads the getValue pass emits: a ternary of an object element and null (an identifier key also gets its own `k != null &&` test)
     const dict = /^\((?:(this\.\w+|\w+) != null && )?(?:(\w+) != null && )?(this\.\w+|\w+)\.ContainsKey\(("[ ]*"|\w+|\(string\)\w+)\) \? (this\.\w+|\w+)\[("[ ]*"|\w+|\(string\)\w+)\] : null\)$/.exec (m);
-    // an `object` key reaches the indexer as the helper's own `(string)k` view of the tested identifier
     const bare = (key: string | undefined) => key?.replace (/^\(string\)/, '');
     if ((dict !== null) && ((dict[1] === undefined) || (dict[1] === dict[3])) && ((dict[2] === undefined) || (dict[2] === bare (dict[4]))) && (dict[3] === dict[5]) && (dict[4] === dict[6])) {
         return csharpEqualityObjectDict (dict[3], takeType) ? 'object' : undefined;
@@ -5391,20 +4905,17 @@ function csharpIsEqualOperandType (m: string, takeType, content: string): string
         const fields = { apiKey: 'string', secret: 'string', password: 'string', uid: 'string', accountId: 'string',
             login: 'string', privateKey: 'string', walletAddress: 'string', twofa: 'string', id: 'string',
             rateLimiterAlgorithm: 'string', token: 'object', last_http_response: 'object', myLiquidations: 'object' };
-        // cs/ccxt/base/Exchange.Options.cs; `double` fields stay: IsInteger rounds through decimal
         return Object.prototype.hasOwnProperty.call (fields, field[1]) ? fields[field[1]] : undefined;
     }
     return undefined;
 }
-// a receiver whose indexer yields `object`: a declared object-valued dictionary local/param or base field
 function csharpEqualityObjectDict (name: string, takeType): boolean {
     if (name.startsWith ('this.')) {
-        return [ 'has', 'balance', 'tickers', 'fundingRates', 'bidsasks', 'trades', 'ohlcvs', 'orderbooks', 'markets', 'markets_by_id', 'currencies_by_id', 'options' ].includes (name.slice (5)); // Exchange.Options.cs
+        return EXCHANGE_DICT_FIELDS.has (name.slice (5)); // Exchange.Options.cs
     }
     const receiver = takeType (name);
     return (receiver !== undefined) && CSHARP_DECLARED_OBJECT_DICT_TYPES.includes (receiver.type.replace (/\s+/g, ''));
 }
-// the return type of `this.name(...)`: every signature of `name` in this file agrees, else the hand-written base accessor (no venue redeclares these: C# overrides keep the base re...
 function csharpEqualityMethodType (name: string, content: string): string | undefined {
     const signature = new RegExp ('^[ ]{4}(?:(?:public|private|protected|internal|virtual|override|static|async|new)[ ]+)+([\\w<>,.?\\[\\] ]+?)[ ]+' + name + '\\(', 'gm');
     const returns = Array.from (content.matchAll (signature), (s) => s[1].trim ());
@@ -5417,7 +4928,6 @@ function csharpEqualityMethodType (name: string, content: string): string | unde
     }; // 'ref': only `== null` is emitted
     return Object.prototype.hasOwnProperty.call (base, name) ? base[name] : undefined;
 }
-// helper calls whose receiver the emitted text declares, which the pass above leaves: inOp on the ws client maps / `this.clients` with an `object` key, inOp on an ArrayCache local...
 export function csharpDeclaredReceiverHelperCalls (content: string): string {
     if (!/\b(inOp|getArrayLength|getIndexOf)\(/.test (content)) { return content; }
     return csharpLinePass (content, false, (region, line, masked, i) => {
@@ -5426,9 +4936,7 @@ export function csharpDeclaredReceiverHelperCalls (content: string): string {
         return declaredReceiverRewriteLine (line, masked, typeOf, (name) => csharpInOpReceiverType (region, name, i));
     });
 }
-// hand-written `public ccxt.pro.ArrayCache <name>;` fields (cs/ccxt/base/Exchange.Options.cs)
-function isArrayCacheField (name: string): boolean { return [ 'this.orders', 'this.myTrades', 'this.liquidations' ].includes (name); }
-// a needle printed as a `+` chain of identifiers/literals with a string literal in it: C# concatenation with a string operand is a non-null `string`, so the helper's `(string)` ca...
+function isArrayCacheField (name: string): boolean { return ARRAY_CACHE_FIELDS.has (name); }
 function isStringConcatNeedle (mask: string): boolean { return mask.includes ('"') && /^[\s()+"\w]+$/.test (mask) && !/[A-Za-z_]\w*\s*\(/.test (mask) && /^[\s(]*("|\w)/.test (mask) && !/\+\s*[+)]|\(\s*\+/.test (mask); }
 function declaredReceiverRewriteLine (original: string, masked: string, typeOf, wsMapOf): string | undefined {
     const edits = [];
@@ -5442,7 +4950,6 @@ function declaredReceiverRewriteLine (original: string, masked: string, typeOf, 
         if (edits.some ((e) => (match.index < e.end) && (close >= e.start))) continue;
         if (helper === 'getArrayLength') {
             const name = masked.substring (open + 1, close).trim ();
-            // getArrayLength's IList<object> branch is the cache's Count; a null field reads 0
             if (isArrayCacheField (name)) { edits.push ({ start: match.index, end: close + 1, text: `(${name}?.Count ?? 0)` }); }
             continue;
         }
@@ -5454,31 +4961,25 @@ function declaredReceiverRewriteLine (original: string, masked: string, typeOf, 
         const literal = keyMask.startsWith ('"') && keyMask.endsWith ('"') && (keyMask.indexOf ('"', 1) === keyMask.length - 1);
         const key = /^[A-Za-z_]\w*$/.test (keyMask) ? typeOf (keyMask) : undefined;
         if (helper === 'getIndexOf') {
-            const stringField = [ 'this.id', 'this.hostname', 'this.last_http_response', 'this.wsProxy', 'this.ws_proxy', 'this.wssProxy', 'this.wss_proxy' ].includes (name);
+            const stringField = EXCHANGE_STRING_FIELDS.has (name);
             const receiver = stringField ? { type: 'string?' } : typeOf (name);
             if ((receiver === undefined) || ((receiver.type !== 'string') && (receiver.type !== 'string?'))) continue;
-            // the needle is never evaluated twice and is already a C# string (a null one throws in both forms)
             if (!literal && !((key !== undefined) && ((key.type === 'string') || (key.type === 'string?'))) && !isStringConcatNeedle (keyMask)) continue;
             const scan = `IndexOf(${keyText}, StringComparison.Ordinal)`;
-            // a `string?` receiver answers the helper's -1 for null through `?.`
             edits.push ({ start: match.index, end: close + 1, text: (receiver.type === 'string') ? `${name}.${scan}` : `(${name}?.${scan} ?? -1)` });
             continue;
         }
-        // inOp: the key is read once; a literal or an identifier only
         if (!literal && (key === undefined)) continue;
         if ((key === undefined) || (key.type !== 'object')) continue; // string keys: the pass above
         if (name === 'this.clients') {
-            // ConcurrentDictionary<string, WebSocketClient>: InOp's generic-dictionary branch casts the key
             edits.push ({ start: match.index, end: close + 1, text: `(${name} != null && ${keyText} != null && ${name}.ContainsKey((string)${keyText}))` });
             continue;
         }
         if (!/^[A-Za-z_]\w*\.futures$/.test (name) || (wsMapOf (name) === undefined)) continue;
-        // IDictionary<string, Future> is not IDictionary<string, object>: the helper casts the key
         edits.push ({ start: match.index, end: close + 1, text: `(${name} != null && ${keyText} != null && ${name}.ContainsKey((string)${keyText}))` });
     }
     return (edits.length === 0) ? undefined : applyRegionEdits (original, edits);
 }
-// subtract/multiply/divide calls whose operands the emitted text declares numeric. The call binds a typed twin (Exchange.TranspileHelpers.cs) whose body is the operator on the con...
 function csharpClosingParen (text: string, open: number): number | undefined {
     let depth = 0;
     for (let i = open; i < text.length; i++) {
@@ -5488,7 +4989,6 @@ function csharpClosingParen (text: string, open: number): number | undefined {
     return undefined;
 }
 function csharpStripParens (text: string): string { let t = text.trim (); while (t.startsWith ('(') && (csharpClosingParen (t, 0) === t.length - 1)) { t = t.slice (1, -1).trim (); } return t; }
-// the bound twin: [result type, the operand type C# promotes the native operator to] or undefined (object overload)
 function arithmeticTwinType (name: string, left: string, right: string): string | undefined {
     const nullable = left.endsWith ('?') || right.endsWith ('?');
     const anyDouble = left.startsWith ('double') || right.startsWith ('double');
@@ -5522,7 +5022,6 @@ function arithmeticTwinRewrite (text: string, typeOfName: (name: string) => stri
         const twin = (typed[0] && typed[1]) ? arithmeticTwinType (call.name, typed[0].type, typed[1].type) : undefined;
         let native: string | undefined;
         if (twin !== undefined) {
-            // an operand that is itself an unparenthesised operator expression is wrapped
             const atom = (t: string) => (topLevelBinaryOperands (t) === undefined) ? t : '(' + t + ')';
             const L = atom (typed[0].text);
             let R = atom (typed[1].text);
@@ -5530,7 +5029,6 @@ function arithmeticTwinRewrite (text: string, typeOfName: (name: string) => stri
                 const cast = (typed[0].type === twin) ? '' : '(' + twin + ')';
                 native = '(' + cast + L + ' / ' + R + ')';
             } else {
-                // int x int promotes to int where the Int64 twin multiplies Int64: widen an int literal only
                 if ((twin === 'Int64') && (typed[0].type === 'int') && (typed[1].type === 'int')) { R = typed[1].literal ? R + 'L' : undefined; }
                 const op = (call.name === 'add') ? ' + ' : ((call.name === 'subtract') ? ' - ' : ' * ');
                 native = (R === undefined) ? undefined : '(' + L + op + R + ')';
@@ -5542,7 +5040,6 @@ function arithmeticTwinRewrite (text: string, typeOfName: (name: string) => stri
     }
     return out + text.slice (last);
 }
-// `A op B` with exactly one top-level `+`/`-`/`*` (binary, not a sign), else undefined
 function topLevelBinaryOperands (text: string): { left: string, right: string } | undefined {
     let depth = 0;
     let found: number | undefined;
@@ -5559,7 +5056,6 @@ function arithmeticOperandType (arg: string, typeOfName: (name: string) => strin
     const text = arg.trim ();
     if (results.has (text)) { return { type: results.get (text), text, literal: false }; }
     const bare = csharpStripParens (text);
-    // an already-native `(A op B)`: the C# result type of the operator on the two typed operands
     const binary = topLevelBinaryOperands (bare);
     if (binary !== undefined) {
         const l = arithmeticOperandType (binary.left, typeOfName, results);
@@ -5569,17 +5065,17 @@ function arithmeticOperandType (arg: string, typeOfName: (name: string) => strin
         const base = (l.type.startsWith ('double') || r.type.startsWith ('double')) ? 'double' : ((l.type.startsWith ('Int64') || r.type.startsWith ('Int64')) ? 'Int64' : 'int');
         return { type: base + (nullable ? '?' : ''), text, literal: false };
     }
-    const cast = /^\((double\??|Int64\??|int\??)\)(.+)$/.exec (bare);
+    const cast = ARITH_CAST_RE.exec (bare);
     if (cast !== null) {
         const inner = arithmeticOperandType (cast[2], typeOfName, results);
         if (inner !== undefined) return { type: cast[1], text: bare, literal: false };
     }
-    if (/^-?\d{1,9}$/.test (bare)) { return { type: 'int', text: bare.startsWith ('-') ? '(' + bare + ')' : bare, literal: true }; }
-    if (/^\d{1,15}L$/.test (bare)) { return { type: 'Int64', text: bare, literal: true }; }
-    if (/^\d+\.\d+$/.test (bare)) { return { type: 'double', text: bare, literal: true }; }
-    if (/^this\.(milliseconds|seconds)\(\)$/.test (bare)) { return { type: 'Int64', text: bare, literal: false }; }
-    if (/^this\.parseToInt\(/.test (bare) && (csharpClosingParen (bare, 15) === bare.length - 1)) { return { type: 'Int64?', text: bare, literal: false }; }
-    if (/^getArrayLength\([A-Za-z_]\w*\)$/.test (bare) || /^this\.parseTimeframe\([A-Za-z_]\w*\)$/.test (bare)) { return { type: 'int', text: bare, literal: false }; }
+    if (ARITH_INT_RE.test (bare)) { return { type: 'int', text: bare.startsWith ('-') ? '(' + bare + ')' : bare, literal: true }; }
+    if (ARITH_INT64_RE.test (bare)) { return { type: 'Int64', text: bare, literal: true }; }
+    if (ARITH_DOUBLE_RE.test (bare)) { return { type: 'double', text: bare, literal: true }; }
+    if (ARITH_TIME_RE.test (bare)) { return { type: 'Int64', text: bare, literal: false }; }
+    if (ARITH_PARSE_INT_RE.test (bare) && (csharpClosingParen (bare, 15) === bare.length - 1)) { return { type: 'Int64?', text: bare, literal: false }; }
+    if (ARITH_LEN_OR_TF_RE.test (bare)) { return { type: 'int', text: bare, literal: false }; }
     const member = /^([A-Za-z_]\w*)\.(Length|Count)$/.exec (bare);
     if (member !== null) {
         const owner = typeOfName (member[1]);
@@ -5597,11 +5093,9 @@ function arithmeticOperandType (arg: string, typeOfName: (name: string) => strin
 export function csharpNativeArithmetic (content: string): string {
     if (!/(?<![A-Za-z0-9_.])(add|subtract|multiply|divide)\(/.test (content) || /^namespace Tests\b/m.test (content)) { return content; }
     return csharpLinePass (content, false, (region, line, masked, i) => {
-        // bound on the region's first line, before any line of it is rewritten
         region.bound = region.bound ?? arithmeticBoundNames (region.lines, region.start, region.end);
         if (!/(?<![A-Za-z0-9_.])(add|subtract|multiply|divide)\(/.test (masked) || line.includes ('\u0001') || /['@$]/.test (line)) { return undefined; }
         const typeOfName = (name: string) => region.bound.has (name) ? undefined : csharpHelperReceiverType (region, name, i, region.params)?.type;
-        // string literals become opaque placeholders, a trailing line comment is kept aside
         const comment = masked.indexOf ('//');
         const code = (comment < 0) ? line : line.slice (0, comment);
         const strings = [];
@@ -5610,7 +5104,6 @@ export function csharpNativeArithmetic (content: string): string {
         return (rewritten === line) ? undefined : rewritten;
     });
 }
-// names bound by any other syntax (for/foreach/out/lambda/pattern/tuple) in [start, end): they keep the helper
 function arithmeticBoundNames (masked: string[], start: number, end: number): Set<string> {
     const bound = new Set<string> ();
     for (let i = start + 1; i < end; i++) {
@@ -5625,12 +5118,9 @@ function arithmeticBoundNames (masked: string[], start: number, end: number): Se
     }
     return bound;
 }
-// `isGreaterThan(a, b)` & co with an `Int64?` / `long?` name: the helper answers true for (value, null), false for (null, value) under `>`; `<` is !GT && !EQ, the OrEqual twins ad...
 function csharpNullableIntegerComparisonText (helper: string, left, right, leftText: string, rightText: string): string | undefined {
     const token = { isGreaterThan: '>', isGreaterThanOrEqual: '>=', isLessThan: '<', isLessThanOrEqual: '<=' }[helper];
-    // `double(?) < N`: the helper is !GT && !EQ (true for null and NaN); `!(x >= N)` is the same answer for every box, where a plain `<` is false for both
     if ((token === '<') && (left.kind === 'name') && [ 'double', 'double?' ].includes (left.type) && (right.kind === 'integer-literal')) { return `(!(${leftText} >= ${rightText}))`; }
-    // `double(?) <= N`: the helper is isLessThan || isEqual, true for null and NaN like `!(x > N)`
     if ((token === '<=') && (left.kind === 'name') && [ 'double', 'double?' ].includes (left.type) && (right.kind === 'integer-literal')) { return `(!(${leftText} > ${rightText}))`; }
     const nullable = (o) => (o.kind === 'name') && [ 'Int64?', 'long?' ].includes (o.type);
     const integer = (o) => nullable (o) || (o.kind === 'integer-literal') || ((o.kind === 'name') && [ 'int', 'Int64', 'long' ].includes (o.type));
@@ -5643,7 +5133,6 @@ function csharpNullableIntegerComparisonText (helper: string, left, right, leftT
     if (token === '>=') { return nullable (right) ? `(${R} == null || ${core})` : `(${core})`; }
     return nullable (left) ? `(${L} == null || ${core})` : `(${core})`;
 }
-// final pass after the declared-helper rewrites: mathMin/mathMax on two declared integers of one kind -> Math.Min/Max, a guarded `Int64?` request value -> `.Value`, `isTrue((x))` ...
 export function nativeDeclaredHelperCalls (content: string, objectNull = true): string {
     const baseOut = csharpParamsBagGetValue (csharpArithmeticNullableCompare (csharpNonNullDivModNegate (csharpDigitLiteralEquality (csharpObjectNumericLocalRetype (csharpDeclaredGetValue (csharpStringAddEqualityTruth (csharpPureKeyInOp (csharpCounterAndGuardedMath (csharpDeclaredIntMinMaxTruth (csharpNonNullIntCompare (csharpWsAndIndexGetValue (nativeDeclaredHelperCallsBase (csharpWsClientFuturesLocal (content), objectNull)))))))))))));
     const inlineHelperSwitchOut = csharpInlineHelperSwitch (objectNull, baseOut);
@@ -5651,7 +5140,6 @@ export function nativeDeclaredHelperCalls (content: string, objectNull = true): 
     const typedSubMulAgainOut = csharpNativeArithmetic (csharpTypedSubtractMultiply (objectNull, typedSubMulOut));
     return h141C03TypedCoreLowering (csharpTypedStringSlice (csharpStringEncodeIdentity (csharpTypedRowCaches (csharpTupleSlotRead (objectNull, typedSubMulAgainOut)))));
 }
-// `this.encode(x)` is `(string)x` (Exchange.Encode.cs): on an operand declared `string`/`string?` (every declaration of the name in the member, or a string credential field) it is...
 function csharpStringEncodeIdentity (content: string): string {
     const stringFields = [ 'this.secret', 'this.password', 'this.privateKey', 'this.apiKey', 'this.uid', 'this.walletAddress' ];
     if (!content.includes ('encode(')) { return content; }
@@ -5672,7 +5160,7 @@ function csharpStringEncodeIdentity (content: string): string {
                 const text = lines[k].replace (/"(?:[^"\\]|\\.)*"/g, '""');
                 for (const m of text.matchAll (decl)) {
                     const type = m[1].trim ().split (/[\s(,]+/).pop ();
-                    if ([ 'return', 'else', 'new', 'throw', 'await', 'case', 'in', 'is', 'as' ].includes (type)) { continue; }
+                    if (CS_DECL_SKIP_KEYWORDS.has (type)) { continue; }
                     if ((type !== 'string') && (type !== 'string?')) { return false; }
                     seen++;
                 }
@@ -5685,7 +5173,6 @@ function csharpStringEncodeIdentity (content: string): string {
     }
     return changed ? lines.join ('\n') : content;
 }
-// `this.encode(e)` on an expression whose static type is `string` (a literal, a `string`-returning call, `.ToUpper()` of a proven string, a `+` concat of proven strings) is `e` it...
 function csharpStringEncodeCallArgs (line: string, lines: string[], provenName: (n: string) => boolean, stringFields: string[]): string {
     const stringCalls = [ 'numberToString', 'stringToBase64' ];
     const ownString = (name: string) => {
@@ -5721,7 +5208,6 @@ function csharpStringEncodeCallArgs (line: string, lines: string[], provenName: 
         }
         return false;
     };
-    // `this.hash(.., "hex")` is a hex string on every path, and the first parameter of `this.hmac` is declared `object`: the string cast between them is an identity
     const hexDigestIntoHmac = (before: string, text: string): boolean => {
         if (!before.endsWith ('this.hmac(') || !text.startsWith ('this.hash(') || !text.endsWith (', "hex")')) return false;
         const m = csharpHelperMaskLine (text);
@@ -5738,7 +5224,6 @@ function csharpStringEncodeCallArgs (line: string, lines: string[], provenName: 
     }
     return line;
 }
-// `slice(s, a, b)` (Exchange.TranspileHelpers.cs Slice) on a string declared `string`/`string?` (every declaration in the member, or a string credential field) with int/Int64 loca...
 function csharpTypedStringSlice (content: string): string {
     if (!content.includes ('slice(')) { return content; }
     const lines = content.split ('\n');
@@ -5759,7 +5244,7 @@ function csharpTypedStringSlice (content: string): string {
                 const text = lines[k].replace (/"(?:[^"\\]|\\.)*"/g, '""');
                 for (const m of text.matchAll (decl)) {
                     const type = m[1].trim ().split (/[\s(,]+/).pop ();
-                    if ((type === '') || [ 'return', 'else', 'new', 'throw', 'await', 'case', 'in', 'is', 'as' ].includes (type)) { continue; }
+                    if ((type === '') || CS_DECL_SKIP_KEYWORDS.has (type)) { continue; }
                     if (!types.includes (type)) { return false; }
                     seen++;
                 }
@@ -5791,7 +5276,6 @@ function csharpTypedStringSlice (content: string): string {
     }
     return changed ? lines.join ('\n') : content;
 }
-// `callDynamically(this, v, new object[] { arg })` where `string v` is written once, from a literal naming a generated implicit-API endpoint (api/<venue>.cs, one declaration, not ...
 function csharpLiteralApiDispatch (content: string, api: Map<string, string> | undefined): string {
     if ((api === undefined) || !content.includes ('callDynamically(this, ')) { return content; }
     const re = /\(\(Task<object>\)callDynamically\(this, ([A-Za-z_]\w*), new object\[\] \{ ([^{}\n]*) \}\)\)/g;
@@ -5805,10 +5289,8 @@ function csharpLiteralApiDispatch (content: string, api: Map<string, string> | u
         dropped.push (decls[0][0]);
         return '(this.' + name + '(' + args + '))';
     });
-    // the name local is dead once the call is direct (CS0219 under TreatWarningsAsErrors)
     return dropped.reduce ((text, decl) => text.replace (new RegExp ('\\n[ \\t]*' + decl.replace (/[?.]/g, '\\$&')), ''), out);
 }
-// Replace reflective callDynamically in fetchWebEndpoint / fetchPaginatedCall* / safeDeterministicCall with typed method-group delegates.
 function rewriteCSharpDynamicEndpoints (content: string, isBase: boolean): string {
     if (isBase) {
         content = content
@@ -5879,7 +5361,6 @@ function rewriteCSharpDynamicEndpoints (content: string, isBase: boolean): strin
     content = content.replace (/this\.fetchPaginatedCallCursor\("(\w+)",/g, (_, m) => (m === 'fetchPositionsHistory' ? 'this.fetchPaginatedCallCursorSymbols("fetchPositionsHistory", this.FetchPositionsHistory,' : 'this.fetchPaginatedCallCursor("' + m + '", this.' + (m === 'getLeverageTiersPaginated' ? m : m[0].toUpperCase () + m.slice (1)) + ','));
     return content;
 }
-// ws caches Exchange.Options.cs declares with a typed row (`IDictionary<string, IDictionary<string, object>>`): the guarded row read already is that row type, so its `(IDictionary...
 var csharpTypedRowFieldNames: string[] | undefined;
 function csharpTypedRowCaches (content: string): string {
     if (csharpTypedRowFieldNames === undefined) {
@@ -5896,7 +5377,6 @@ function csharpTypedRowCaches (content: string): string {
     }
     return content;
 }
-// getValue/inOp(<guarded row read>, k) on a typed-row cache with a literal or declared string/string? key: one TryGetValue chain (GetValue/InOp's dictionary branch: a null row or ...
 function csharpTypedRowNestedReads (content: string, name: string): string {
     const f = 'this\\.' + name;
     const call = new RegExp ('(?<![\\w.])(getValue|inOp)\\(\\(' + f + ' != null && ([A-Za-z_]\\w*) != null && ' + f + '\\.ContainsKey\\(\\2\\) \\? ' + f + '\\[(?:\\(string\\))?\\2\\] : null\\), ("[^"\\\\]*"|[A-Za-z_]\\w*)\\)', 'g');
@@ -5918,7 +5398,6 @@ function csharpTypedRowNestedReads (content: string, name: string): string {
     });
 }
 function csharpDeclaredIntMinMaxTruth (content: string): string { if (!/(?<![\w.])(?:mathMin|mathMax|isTrue)\(/.test (content)) { return content; } return csharpLinePass (content, false, declaredIntMinMaxTruthLine); }
-// one name of the method: its single declared C# type at `line`, written nowhere else by ref/out
 function methodNameType (region: CsharpRegion, name: string, line: number): string | undefined {
     if (!/^[A-Za-z_]\w*$/.test (name)) return undefined;
     const t = csharpHelperReceiverType (region, name, line, region.params);
@@ -5927,7 +5406,6 @@ function methodNameType (region: CsharpRegion, name: string, line: number): stri
     for (let k = region.start + 1; k < region.end; k++) { if (sink.test (region.lines[k])) return undefined; }
     return t.type.replace (/^long(\??)$/, 'Int64$1');
 }
-// `isTrue((m.ContainsKey("spot") ? m["spot"] : null))` on a market row local: the key holds a bool or nothing on every row writer (MARKET_ROW_BOOL_KEYS), so `(x as bool?) == true`...
 function marketBoolRead (region: CsharpRegion, arg: string, line: number): string | undefined {
     const m = NATIVE_MARKET_KEY_READ_RE.exec (arg);
     if ((m === null) || ((m[1] !== undefined) && (m[1] !== m[2])) || !MARKET_ROW_BOOL_KEYS.includes (m[3])) return undefined;
@@ -5935,7 +5413,6 @@ function marketBoolRead (region: CsharpRegion, arg: string, line: number): strin
     if (region.params[name] !== undefined) return undefined;
     const all = region.declarations.filter ((d) => d.name === name);
     if ((all.length !== 1) || (all[0].line >= line) || !/^I?Dictionary<string, object>\??$/.test (all[0].type) || !NATIVE_MARKET_ROW_CALL_RE.test (all[0].value)) return undefined;
-    // the row is bound once and no key of it is written in the method
     const write = new RegExp ('(?:\\b' + name + '[ ]*=[^=>]|\\b' + name + '\\[[^\\]]*\\][ ]*=[^=]|\\b(?:ref|out)[ ]+' + name + '\\b)');
     for (let k = region.start + 1; k < region.end; k++) { if ((k !== all[0].line) && write.test (region.lines[k])) return undefined; }
     return `((${arg} as bool?) == true)`;
@@ -5959,7 +5436,6 @@ function declaredIntMinMaxTruthLine (region: CsharpRegion, original: string, mas
         }
         const comma = csharpHelperTopLevelComma (masked, open, close);
         if ((comma === undefined) || (csharpHelperTopLevelComma (masked, comma, close) !== undefined)) continue;
-        // the result is a value, never a receiver
         if (/^[ ]*[.\[]/.test (masked.substring (close + 1))) continue;
         const a = masked.substring (open + 1, comma).trim ();
         const b = masked.substring (comma + 1, close).trim ();
@@ -5968,7 +5444,6 @@ function declaredIntMinMaxTruthLine (region: CsharpRegion, original: string, mas
     }
     return (edits.length === 0) ? undefined : applyRegionEdits (original, edits);
 }
-// both names `int` or both `Int64`: Math.Min/Max returns the same value in the same box as the helper's original operand. A dominated-non-null `Int64?` meets an `int` name/literal...
 function declaredIntMinMax (region: CsharpRegion, original: string, masked: string, line: number, name: string, a: string, b: string): string | undefined {
     const literal = (x) => /^[0-9]{1,9}$/.test (x);
     const ta = literal (a) ? 'int' : methodNameType (region, a, line);
@@ -5980,7 +5455,6 @@ function declaredIntMinMax (region: CsharpRegion, original: string, masked: stri
         return (prev === `if ((${x} != null))`) || (prev === `if (${x} != null)`)
             || (prev.startsWith ('if (') && !prev.includes ('||') && (prev.includes (`(${x} != null)`) || prev.includes (`!(${x} == null)`)));
     };
-    // two Int64/guarded Int64? names (each boxes as Int64): one Int64 box either way
     const wide = (t, x) => (t === 'Int64') || ((t === 'Int64?') && guarded (x));
     if (wide (ta, a) && wide (tb, b)) { return `Math.${name}(${(ta === 'Int64?') ? a + '.Value' : a}, ${(tb === 'Int64?') ? b + '.Value' : b})`; }
     const field = /^[ ]*(?:[A-Za-z_]\w*\["[^"]*"\][ ]*=[ ]*(?:mathMin|mathMax)\([^;]*\);|\{[ ]*"[^"]*",[ ]*(?:mathMin|mathMax)\([^;]*\)[ ]*\},?)[ ]*$/.test (masked);
@@ -5988,30 +5462,25 @@ function declaredIntMinMax (region: CsharpRegion, original: string, masked: stri
     if ((ta === 'Int64?') && (tb === 'int') && guarded (a)) return `Math.${name}(${a}.Value, ${b})`;
     return undefined;
 }
-// a `check (name, body, expected, forbidden?)` closure: `run (body)` must contain `expected`, not `forbidden`, and be a fixed point of `again` when given; a failure reports `label...
 function snippetChecker (problems: string[], label: string, run: (body: string) => string, again?: (out: string) => string, tail?: number) {
     return (name: string, body: string, expected: string, forbidden?: string) => {
         const out = run (body);
         if (!out.includes (expected) || ((forbidden !== undefined) && out.includes (forbidden)) || ((again !== undefined) && (again (out) !== out))) problems.push (`${label}: ${name}\n${(tail === undefined) ? out : out.slice (-tail)}`);
     };
 }
-// `assert.ok` / `console.log ('FAIL …')` stand-ins that push `label: …` problems
 function selfTestSink (problems: string[], label: string) {
     return {
         assert: { ok: (cond: any, msg?: string) => { if (!cond) { problems.push (`${label}: ${String (msg).slice (0, 300)}`); } } },
         console: { log: (...a: any[]) => { const s = a.join (' '); if (s.startsWith ('FAIL')) { problems.push (`${label}: ${s.slice (0, 300)}`); } } },
     };
 }
-// a fresh printer for one self-test block (the module tail is not initialised yet when runMain starts)
 function selfTestTranspiler (): any {
     const transpiler = new Transpiler ({ verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } } as any);
     setupCsharpPrinter (transpiler);
     return transpiler;
 }
-// snippet checks for the C# native-emission passes (`csharpTranspiler.ts --self-test`)
 export function csharpNativeEmissionSelfTest (): string[] {
     const problems: string[] = [];
-    // `FAIL <name>` per failed row plus a failure count
     const counted = (label: string, run: (body: string) => string, rows: string[][]) => {
         const failed = rows.filter (([ name, body, expected, forbidden ]) => { const out = run (body); return !out.includes (expected) || ((forbidden !== undefined) && out.includes (forbidden)); });
         problems.push (...failed.map (([ name ]) => `${label}: ${('FAIL ' + name).slice (0, 300)}`));
@@ -6031,7 +5500,6 @@ export function csharpNativeEmissionSelfTest (): string[] {
             'f (o) { const a = this.safeInteger (o, "a", 5); let b = this.safeInteger (o, "b"); if (b !== undefined) { b = this.safeInteger (o, "c"); return a + b; } return 0; }', 'add(a, b)' ],
         [ 'int + guarded Int64? right', 'f (o, xs) { const b = this.safeInteger (o, "b"); if (b === undefined) { return 0; } return xs.length + b; }', '(getArrayLength(xs) + b)', 'add(' ],
         [ 'int + int local keeps helper', 'f (xs) { for (let i = 0; i < xs.length; i++) { const j = xs.length; xs.push (i + j); } }', 'add(i, j)' ],
-        // integer-literal counters print Int64, so the compare/equality/add passes fire
         [ 'counter += 1 with compare + equality',
             'f (o) { let retry = 0; const m = this.safeInteger (o, "m", 10); while (retry < m) { retry += 1; if (retry === m) { return 1; } } return 0; }', 'Int64 retry = 0;', 'object retry' ],
         [ 'counter n = n + 1 read by numberToString',
@@ -6041,21 +5509,18 @@ export function csharpNativeEmissionSelfTest (): string[] {
         [ 'counter -= keeps object', 'f (o) { let n = 0; n += 1; n -= 1; return n > 0; }', 'object n = 0;' ],
         [ 'counter rebound from safeInteger keeps object', 'f (o) { let n = 0; n += 1; n = this.safeInteger (o, "x"); return n > 0; }', 'object n = 0;' ],
         [ 'counter += double keeps object', 'f (o) { let n = 0; n += 1.5; return n > 0; }', 'object n = 0;' ],
-        // 77c2: conditional initialisers whose arms both have a proven C# type
         [ '77c2 c ? this.omit (params, k) : params -> IDictionary',
             omitHost + ' fetchLedger (code: string = undefined, params = {}) { const u = this.safeString (params, "until"); const p = (u !== undefined) ? this.omit (params, [ "until" ]) : params; return this.extend ({}, p); }',
             'IDictionary<string, object> p = ((IDictionary<string, object>)(((u != null)) ? this.omit(parameters, new List<object>() {"until"}) : parameters));' ],
         [ '77c2 omit ternary on a written params keeps object',
             omitHost + ' fetchLedger (code: string = undefined, params = {}) { params = this.extend (params, {}); const p = (code !== undefined) ? this.omit (params, "x") : params; return p; }',
             'object p = ' ],
-        // stack-77c: with 77c1 (fetchLedger's params bag is IDictionary) and 77c5 (copies/extend of a typed bag) `q` is a proven Dictionary, so this arm pair is now typed; the untyped-oth...
         [ '77c2 omit ternary over another local keeps object',
             omitHost + ' fetchLedger (code: string = undefined, params = {}) { const q = this.extend (params, {}); const p = (code !== undefined) ? this.omit (params, "x") : q; return p; }',
             'Dictionary<string, object> q = this.extend(parameters, ' ],
         [ '77c2 omit ternary over an untyped local keeps object (stack-77c)',
             omitHost + ' fetchLedger (code: string = undefined, params = {}) { const q = code; const p = (code !== undefined) ? this.omit (params, "x") : q; return p; }',
             'object p = ' ],
-        // stack-77c: 77c5's core-parameter copy rule answers first with the core `string` type of `symbol`
         [ '77c2 c ? "lit" : <string parameter> -> string?',
             'async fetchTicker (symbol: string, params = {}) { const s = (symbol === undefined) ? "BTC/USDT" : symbol; return s; }',
             'string s = ((symbol == null)) ? "BTC/USDT" : symbol;', 'object s = ' ],
@@ -6063,7 +5528,6 @@ export function csharpNativeEmissionSelfTest (): string[] {
             omitHost + ' f (o) { const d = this.extend (o, {}); const p = (o !== undefined) ? this.omit (d, "x") : d; return p; }',
             'Dictionary<string, object> p = ((o != null)) ? this.omit(d, "x") : d;' ],
         [ '77c2 c ? "lit" : <untyped parameter> keeps object', 'f (x) { const s = (x === undefined) ? "BTC/USDT" : x; return s; }', 'object s = ' ],
-        // 84c2: conditional initialisers over cast-proven arms / the printer's null-guard concat
         [ '84c2 c ? this.triggerOrders : this.orders -> ArrayCache with a native append',
             cacheBody, 'ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)(isTrue(isTrigger) ? this.triggerOrders : this.orders));', 'object stored = ' ],
         [ '84c2 triggerOrders written with a non-cache value keeps object', cacheBody.replace ('client.resolve', 'this.triggerOrders = message; client.resolve'), 'object stored = ' ],
@@ -6086,14 +5550,12 @@ export function csharpNativeEmissionSelfTest (): string[] {
         [ '84c2 c ? market[quote] : market[base] never a key keeps object',
             rowHost + ' f (marketId) { const market = this.safeMarket (marketId, undefined, undefined, \'contract\'); const code = (this.safeBool (market, \'linear\', false)) ? market[\'quote\'] : market[\'base\']; return { \'code\': code }; }',
             'object code = ' ],
-        // 87c2 R1: a literal-key element read whose first write is an unconditional push -> IList<object>
         [ '87c2 literal-key read pushed in its block -> IList with a native Add',
             'f (eventGroup: Dict, m) { const groupMarkets = eventGroup[\'markets\']; groupMarkets.push (m); eventGroup[\'markets\'] = groupMarkets; }',
             'groupMarkets.Add(m);', 'object groupMarkets = ' ],
         [ '87c2 literal-key read pushed only inside a branch keeps object',
             'f (eventGroup: Dict, m) { const groupMarkets = eventGroup[\'markets\']; if (m) { groupMarkets.push (m); } return groupMarkets; }',
             'object groupMarkets = ' ],
-        // 90c2 R2: arms are parameters the printed signature names IList<object>; R3/R4: element reads of local literal maps (R2 needs the printed IList<object> signature, which only the ...
         [ '90c2 c ? <object param> : <object param> keeps object', 'f (xs, zs, m) { const ys = (m === undefined) ? zs : xs; return ys.length; }', 'object ys = ' ],
         [ '90c2 read of a local string-literal map used as a key -> string?',
             'f (has: Dict, k) { const fb: Dict = { \'a\': \'b\' }; const s = fb[k]; if (s in has) { has[k] = has[s]; } }',
@@ -6102,7 +5564,6 @@ export function csharpNativeEmissionSelfTest (): string[] {
         [ '90c2 read of a local list-literal map with write-back -> List with a native element write',
             'safeValue (o, k) { return o; }\n f (n: number, p: number) { const cs = {}; const k = n.toString (); if (!(k in cs)) { cs[k] = [ p, p ]; } else { const c = cs[k]; c[1] = p; cs[k] = c; } return this.safeValue (cs, k); }',
             'c[Convert.ToInt32(1)] = p;', 'object c = ' ],
-        // conditional initialisers handed to typed consumers: a typed-dict string arm into a string slot; a string-tested arm
         [ 'c ? dict[code] : undefined handed to a string parameter -> string? with no call-site cast',
             'filterByCurrencySinceLimit (a, code: Str = undefined, s = undefined, l = undefined) { return a; }\n f (rows, m) { const c = { \'code\': \'BTC\' }; const code = (m !== undefined) ? c[\'code\'] : undefined; return this.filterByCurrencySinceLimit (rows, code, 1, 2); }',
             'string? code = ((string)(', 'object code = ((' ],
@@ -6114,11 +5575,9 @@ export function csharpNativeEmissionSelfTest (): string[] {
         [ 'c ? lit : <unwritten Str param> compared to literals -> string? with native ==',
             'f (type: Str, postOnly) { let t: Str = postOnly ? \'post_only\' : type; if (postOnly) { t = \'ioc\'; } if (t === \'limit\' || t === \'ioc\') { return 1; } return 0; }',
             'string? t = ((string)(', 'object t = ' ],
-        // (venue sources only, the in-memory snippet tier keeps object: the positive case is proven on the farm)
         [ 'dict[lit] read as a string receiver outside a venue source keeps object', 'f (d: Dict, k): string { const u = d[\'stock\']; if (k) { return u.replace (\'/ws\', \'/stream\'); } return u; }', 'object u = ' ],
         [ 'dict[lit] read also stored in a map keeps object', 'f (d: Dict, k) { const u = d[\'stock\']; const r = u.replace (\'/ws\', \'/stream\'); return { \'u\': u, \'r\': r }; }', 'object u = ' ],
         [ 'c ? lit : <written Str param> keeps object', 'f (type: Str, postOnly) { type = \'x\'; let t: Str = postOnly ? \'post_only\' : type; if (t === \'limit\') { return 1; } return 0; }', 'object t = ' ],
-        // conditional of a literal and a typed string local, read only as a guarded `+` left operand
         [ 'c ? lit : <string? local> read only as a + left -> string? with no object box at the read',
             'safeString (o, k, d = undefined) { return d; }\n f (c, o) { const s = this.safeString (o, \'k\'); const m = c ? \'/a\' : s; const t = m + \':\' + o; return t; }',
             'string? m = isTrue(c) ? ', 'object m = ' ],
@@ -6129,7 +5588,6 @@ export function csharpNativeEmissionSelfTest (): string[] {
             'safeString (o, k, d = undefined) { return d; }\n f (c, o) { const s = this.safeString (o, \'k\'); const m = c ? \'/a\' : s; const t = m + \':\' + o; return t; }',
             'string? t = (m == null ? null : ', 'string? t = ((string)(' ],
     ]);
-    // a `namespace Tests;` body is the whole file
     counted ('arithmetic twins', (body) => csharpNativeArithmetic (body.startsWith ('namespace Tests;') ? body : 'namespace ccxt;\npublic partial class t : Exchange\n{\n    public virtual object f(object since, Int64? limit = null)\n    {\n' + body + '\n    }\n}\n'), [
         [ 'int * Int64? -> lifted *', '        int duration = this.parseTimeframe(tf);\n        Int64? n = limit;\n        return subtract(since, multiply(duration, n));', 'subtract(since, (duration * n))' ],
         [ 'Int64? * int literal', '        Int64? n = limit;\n        object p = multiply(n, 2);', 'object p = (n * 2);' ],
@@ -6149,7 +5607,6 @@ export function csharpNativeEmissionSelfTest (): string[] {
         [ 'test tier untouched', '', 'public virtual object f' ],
         [ 'tests namespace', 'namespace Tests;\npublic partial class t\n{\n    public void f()\n    {\n        Int64 a = 1;\n        object x = multiply(a, 2);\n    }\n}\n', 'multiply(a, 2)' ],
     ]);
-    // [ body, expected (undefined: the helper stays), extra member ]: nativeDeclaredHelperCalls inside a one-method class
     const hasOrKeeps = (label: string, signature: string, stays: (out: string) => boolean, rows: [string, string | undefined, string?][], tests = false) => {
         const { assert } = selfTestSink (problems, label);
         const wrap = (body: string, extra?: string) => [ 'namespace ccxt;', 'public partial class test : Exchange', '{', '    public virtual object ' + signature, '    {',
@@ -6159,12 +5616,10 @@ export function csharpNativeEmissionSelfTest (): string[] {
             if (expected !== undefined) assert.ok (out.includes (expected), `expected ${expected}\n${out}`); else assert.ok (stays (out), `expected the helper to stay\n${out}`);
         }
         if (tests) {
-            // the test tier: `this` is the harness, not an Exchange
             const out = nativeDeclaredHelperCalls (wrap ('if (isEqual(this.safeValue(response, "a"), null)) { }', '').replace ('namespace ccxt;', 'namespace Tests;'));
             assert.ok (out.includes ('isEqual('), out);
         }
     };
-    // positives, then negatives: numeric-looking strings, numbers, untyped operands, value types vs null, shadowed fields, mixed signatures
     hasOrKeeps ('csharp native emission self test native equality', 'parseX(IDictionary<string, object> market, object response, List<object> rows)',
         (out) => out.includes ('isEqual(') || out.includes ('(((object)(') || out.includes ('static (c34x, c34y) =>'), [ // exact inline forms
         [ 'if (isEqual(getValue(response, "a"), null)) { }', '((getValue(response, "a") == null))' ],
@@ -6195,7 +5650,6 @@ export function csharpNativeEmissionSelfTest (): string[] {
         [ 'if (isEqual((other != null && other.ContainsKey("k") ? other["k"] : null), true)) { }', undefined ],
         [ 'if (isEqual(getValue(response, "a"), getValue(response, "b"))) { }', undefined ],
     ], true);
-    // positives, then negatives: doubles, object, expressions, rebinding with another type
     hasOrKeeps ('nullable comparisons', 'fetchX(Int64? since = null, Int64? limit = null, object parameters = null)', (out) => /is(Less|Greater)Than|c32Gt\(/.test (out), [
         [ 'if (isLessThan(limit, 26)) { }', '((limit == null || limit < 26))' ],
         [ 'Int64 allowed = 5;\nif (isLessThan(since, allowed)) { }', '((since == null || since < allowed))' ],
@@ -6218,7 +5672,6 @@ export function csharpNativeEmissionSelfTest (): string[] {
     const exchangeWrap = (signature: string) => (body: string) => 'namespace ccxt;\npublic partial class t : Exchange\n{\n    public virtual object f(' + signature + ')\n    {\n' + body + '\n    }\n}\n';
     const transpiled = (prefix: string) => { const transpiler = selfTestTranspiler (); return (body: string) => transpiler.transpileCSharp (prefix + body + '\n}').content; };
     const groups: [string, () => (body: string) => string, number | undefined, [string, string, string, string?][]][] = [
-        // a safeDict* local rewritten through the 2-argument dict-receiver omit stays IDictionary
         [ 'omit-rewritten safeDict local', () => transpiled ('type Dict = any; class Test {\n safeDict (o, k, d = undefined): Dict { return d; }\n omit (o, ...k): any { return o; }\n safeString (o, k): string { return k; }\n'), 600, [
             [ 'omit(self, keys) keeps IDictionary',
                 'f (raw) { let p = this.safeDict (raw, "params", {}); p["s"] = 1; p = this.omit (p, [ "a" ]); return this.safeString (p, "b"); }',
@@ -6230,7 +5683,6 @@ export function csharpNativeEmissionSelfTest (): string[] {
                 'f (raw) { let p = this.safeDict (raw, "k", {}); p = this.omit (p, "x"); p = undefined; return p; }', 'IDictionary<string, object> p = this.safeDict(' ],
             [ 'list write stays object', 'f (raw, xs) { let p = this.safeDict (raw, "k", {}); p = this.omit (p, "x"); p = [ xs ]; return p; }', 'object p = this.safeDict(' ],
         ] ],
-        // `const x = this.omit (params, …)` on the trailing `params = {}` parameter
         [ 'omit(params) local', () => transpiled ('type Dict = any; class Test {\n omit (o, ...k): any { return o; }\n safeString (o, k): string { return k; }\n'), 600, [
             [ 'omit(params, key) -> IDictionary',
                 'fetchX (symbol: string, params: Dict = {}) { const query = this.omit (params, \'a\'); return this.safeString (query, \'b\'); }',
@@ -6243,7 +5695,6 @@ export function csharpNativeEmissionSelfTest (): string[] {
             [ 'params without default keeps object', 'fetchX (params: Dict) { const query = this.omit (params, \'a\'); return query; }', 'object query = this.omit(' ],
             [ 'later list write keeps object', 'fetchX (xs, params: Dict = {}) { let query = this.omit (params, \'a\'); query = [ xs ]; return query; }', 'object query = this.omit(' ],
         ] ],
-        // getValue(list, <Int64 local>) on a declared list
         [ 'Int64 list index', () => (body) => nativeDeclaredHelperCalls (exchangeWrap ('object since, object parameters = null') (body)), undefined, [
             [ 'List<object> x Int64 local', '        List<object> data = this.safeList(parameters, "d", new List<object>() {});\n        int n = data.Count;\n        for (Int64 i = 0; i < n; i++)\n        {\n            Int64 index = ((n - i) - 1);\n            object row = getValue(data, index);\n        }',
                 'object row = (data != null && index < data.Count ? data[(int)index] : null);' ],
@@ -6253,7 +5704,6 @@ export function csharpNativeEmissionSelfTest (): string[] {
             [ 'Int64? index', '        List<object> data = new List<object>() {};\n        Int64? index = 1;\n        object row = getValue(data, index);', 'object row = (data != null && index != null && index < data.Count ? data[(int)index] : null);' ],
             [ 'index rebound with another type keeps helper', '        List<object> data = new List<object>() {};\n        if (true)\n        {\n            Int64 index = 1;\n            object row = getValue(data, index);\n        } else\n        {\n            object index = 2;\n        }', 'object row = getValue(data, index);' ],
         ] ],
-        // native `+` on a left operand proven a non-null string
         [ 'csharp native emission self test native concat', () => transpiled ('class Test {\n safeString (o, k, d = undefined): string { return d; }\n implodeParams (p, o): string { return p; }\n'), undefined, [
             [ 'literal-initialized accumulator += element', 'f (o, xs) { let s = \'\'; for (let i = 0; i < xs.length; i++) { s += \',\'; s += xs[i]; } return s + \'!\'; }', 'return (s + "!")', 'add(s, ",")' ],
             [ '+= conditional right keeps its parentheses', 'f (o, side) { let s = \'\'; s += (side === \'sell\') ? \'A\' : \'B\'; return s; }', 's = s + ((', '(s + (isEqual' ],
@@ -6267,14 +5717,12 @@ export function csharpNativeEmissionSelfTest (): string[] {
             [ 'loop write of unknown box keeps helper', 'f (o, xs) { let s = \'\'; for (let i = 0; i < xs.length; i++) { s = xs[i]; } return s + \':\'; }', 'add(s, ":")' ],
             [ 'closure write keeps helper', 'f (o) { let s = \'\'; const g = () => { s = o[\'x\']; }; g (); return s + \':\'; }', 'add(s, ":")' ],
         ] ],
-        // annotated exchange-local returns / string params
         [ 'typed signatures', () => transpiled ('type Str = string | undefined; type Dict = any; class Test {\n'), undefined, [
             [ 'sbe row builder returns Dictionary', 'parseSbeTrade (frameHex: string, a: number, b: number): Dict { if (a < 8) { return undefined; } return { \'id\': frameHex }; }', 'public virtual Dictionary<string, object> parseSbeTrade(' ],
             [ 'string return gets boundary cast', 'fixCommaNumber (numberStr: Str): Str { const s = numberStr; return s; }', 'public virtual string? fixCommaNumber(' ],
             [ 'caller local takes the return type', 'hashMessage (m: string): string { return m; }\n g (m) { const h = this.hashMessage (m); return h; }', 'string? h = this.hashMessage(m);' ],
             [ 'unannotated parameter keeps object', 'parseOrderStatus (status) { return status; }', 'parseOrderStatus(object status)' ],
         ] ],
-        // typed-expression comparisons
         [ 'csharp native emission self test', () => (body) => nativeDeclaredHelperCalls (exchangeWrap ('object since0, Int64? since = null, Int64? limit = null') (body)), undefined, [
             [ 'Int64 compound > Int64', '        Int64 a = this.milliseconds();\n        Int64 b = 5;\n        bool x = isGreaterThan((a - b), b);', 'bool x = ((a - b) > b);' ],
             [ 'nullable compound keeps helper', '        Int64 a = this.milliseconds();\n        Int64? b = limit;\n        bool x = isGreaterThan((a - b), 1);', 'bool x = ((a - b) > 1);' ], // null left is false in both
@@ -6295,8 +5743,6 @@ export function csharpNativeEmissionSelfTest (): string[] {
     problems.push (...nonNullDivModNegateSelfTest ());
     return problems.concat (stringAddEqualityTruthSelfTest ());
 }
-// final-text pass: `for (object i = <int>; …; postFixIncrement(ref i))` counters whose every read normalises the box become `Int64 i … i++`; `prefixUnaryNeg(ref x)` on a numeric p...
-// the call name and argument index whose argument list holds `pos`, plus that argument's text
 function enclosingHelperCall (text: string, pos: number): { name: string, index: number, arg: string } | undefined {
     let depth = 0;
     let index = 0;
@@ -6323,14 +5769,12 @@ function enclosingHelperCall (text: string, pos: number): { name: string, index:
     return undefined;
 }
 function csharpIndent (line: string): number { return line.length - line.trimStart ().length; }
-// last line of the block opened by the `{` on line `open`
 function csharpBlockEnd (masked: string[], open: number, end: number): number {
     let depth = 0;
     for (let i = open; i < end; i++) { for (const ch of masked[i]) { if (ch === '{') depth++; if (ch === '}') { depth--; if (depth === 0) return i; } } }
     return end - 1;
 }
 function nameWriteRe (name: string): RegExp { return new RegExp ('(?<![\\w.])' + name + '[ ]*(?:=(?!=)|\\+=|-=|\\*=|/=|%=|\\?\\?=|\\+\\+|--)|\\b(?:ref|out)[ ]+' + name + '\\b|(?:\\+\\+|--)' + name + '\\b'); }
-// a conjunct that is false when `name` is null: `name != null`, `!(name == null)`, a lifted `<`/`>` compare
 function conjunctProvesNonNull (conjunct: string, name: string): boolean {
     const c = csharpStripParens (conjunct);
     if (new RegExp ('^' + name + '[ ]*!=[ ]*null$').test (c) || new RegExp ('^null[ ]*!=[ ]*' + name + '$').test (c)) return true;
@@ -6349,7 +5793,6 @@ function topLevelSplit (text: string, token: string): string[] {
     parts.push (text.slice (last));
     return parts;
 }
-// `name` is non-null at (line, col): an enclosing `if (… && name != null && …)` block with no write of `name` inside it, or a same-line `(name != null) && (…)` / `(name == null) |...
 function isNonNullGuarded (masked: string[], start: number, line: number, col: number, name: string): boolean {
     const write = nameWriteRe (name);
     const text = masked[line];
@@ -6358,13 +5801,11 @@ function isNonNullGuarded (masked: string[], start: number, line: number, col: n
         let m;
         while ((m = re.exec (text)) !== null) {
             if (m.index >= col) break;
-            // the operator and col share the operator's paren group
             let depth = 0;
             let ok = true;
             for (let j = m.index + m[0].length; j < col; j++) { if (text[j] === '(') depth++; if (text[j] === ')') { depth--; if (depth < 0) { ok = false; break; } } }
             let opDepth = 0;
             for (let j = m.index; j < m.index + m[0].length - op.length; j++) { if (text[j] === '(') opDepth++; if (text[j] === ')') opDepth--; }
-            // the null test must be the FIRST operand of the group holding the operator (`(A && (x == null)) || B` would not guard B)
             const p = m.index + m[0].length - op.length;
             let d = 0;
             let groupStart = -1;
@@ -6385,20 +5826,17 @@ function isNonNullGuarded (masked: string[], start: number, line: number, col: n
         const close = csharpClosingParen (masked[k - 1], open);
         if (close === undefined) continue;
         const cond = masked[k - 1].slice (open + 1, close);
-        // a `||` nested inside another conjunct cannot undo the conjunct that proves `name` non-null
         if (topLevelSplit (csharpStripParens (cond), '||').length > 1) continue;
         if (!topLevelSplit (csharpStripParens (cond), '&&').some ((c) => conjunctProvesNonNull (c, name))) continue;
         const blockEnd = csharpBlockEnd (masked, k, masked.length);
         let written = false;
         for (let j = k; j <= blockEnd; j++) {
-            // the negation being proven is the read itself, not a write before it
             if (write.test (masked[j].replace ('prefixUnaryNeg(ref ' + name + ')', ''))) { written = true; break; }
         }
         if (!written) return true;
     }
     return false;
 }
-// arithmeticOperandType plus the typed base calls: `this.sum` of integer operands binds sum(Int64[?], Int64[?]) (returns Int64), `this.parseToInt(...)` returns Int64?
 function guardedOperandType (arg: string, typeOfName: (name: string) => string | undefined): { type: string, text: string, literal: boolean } | undefined {
     const known = arithmeticOperandType (arg, typeOfName, new Map ());
     if (known !== undefined) { return known; }
@@ -6435,23 +5873,18 @@ function guardedArithmetic (text: string, typeOfName, guardedName: (name: string
             const kinds = [ typed[0].type, typed[1].type ];
             const base = kinds.map ((k) => k.replace ('?', ''));
             if (m[1] === 'subtract') {
-                // only a null-guarded identifier may be nullable (subtract(object, object) dereferences null)
                 const proven = [ 0, 1 ].every ((n) => !kinds[n].endsWith ('?') || (/^[A-Za-z_]\w*$/.test (typed[n].text) && guardedName (typed[n].text, offset + m.index)));
                 const nullable = kinds.some ((k) => k.endsWith ('?'));
-                // the object overload: double left converts any right; Int64 left casts the right to Int64
                 const pair = (base[0] === 'double') || ((base[1] !== 'double') && !((base[0] === 'int') && (base[1] === 'int')));
                 if (nullable && proven && pair) native = '(' + L + ' - ' + R + ')';
-                // a non-null this.sum operand (the Int64 sum twin) the operand-type pass could not type: the subtract twin's body
                 else if (!nullable && pair) native = '(' + L + ' - ' + R + ')';
             } else if ((m[1] === 'multiply') && (kinds[0] === 'int') && (kinds[1] === 'int') && !typed[0].literal && !typed[1].literal) {
                 native = '((Int64)' + L + ' * ' + R + ')'; // the multiply(Int64, Int64) twin's body
-            } else if ((arithmeticOperandType (inner[0], typeOfName, new Map ()) === undefined) || (arithmeticOperandType (inner[1], typeOfName, new Map ()) === undefined)) {
-                // a this.sum / parseToInt operand the operand-type pass could not type: the divide twin it would have chosen
+            } else if ((arithmeticOperandType (inner[0], typeOfName, EMPTY_STR_MAP) === undefined) || (arithmeticOperandType (inner[1], typeOfName, EMPTY_STR_MAP) === undefined)) {
                 const twin = arithmeticTwinType (m[1], kinds[0], kinds[1]);
                 if ((twin !== undefined) && (m[1] === 'divide')) { native = '((' + twin + ')' + L + ' / ' + R + ')'; }
             }
         } else if ((m[1] === 'divide') && (typed[1] !== undefined)) {
-            // divide(this.sum(a, b), r) on two non-null-guarded double / double? identifiers -> (((double)a + (double)b) / r)
             const sumMatch = /^this\.sum\(([A-Za-z_]\w*),\s*([A-Za-z_]\w*)\)$/.exec (csharpStripParens (inner[0].trim ()));
             if (sumMatch !== null) {
                 const ta = typeOfName (sumMatch[1]);
@@ -6471,7 +5904,6 @@ function guardedArithmetic (text: string, typeOfName, guardedName: (name: string
     }
     return out + text.slice (last);
 }
-// every read of the counter in its header condition / body hands the box to a helper that normalises it
 function counterReadsNormalise (masked: string[], from: number, to: number, header: string, name: string): boolean {
     const compare = [ 'isLessThan', 'isGreaterThan', 'isLessThanOrEqual', 'isGreaterThanOrEqual', 'isEqual' ];
     const keyed = [ 'getValue', 'GetValue', 'this.safeDict', 'this.safeList', 'this.safeValue', 'this.safeString', 'this.safeInteger', 'this.safeNumber' ];
@@ -6500,7 +5932,6 @@ export function csharpCounterAndGuardedMath (content: string): string {
         const declarations = () => csharpRegionDeclarations (masked, start, end);
         const occurrences = (name: string) => { const re = new RegExp ('(?<![\\w.])' + name + '(?![\\w])'); const at = []; for (let i = start + 1; i < end; i++) if (re.test (masked[i])) at.push (i); return at; };
         const written = (name: string, except: number[]) => { const re = nameWriteRe (name); for (let i = start + 1; i < end; i++) if (!except.includes (i) && re.test (masked[i])) return true; return false; };
-        // (2) prefixUnaryNeg(ref x)
         for (let i = start + 1; i < end; i++) {
             const site = /(?<![\w.])prefixUnaryNeg\(ref ([A-Za-z_]\w*)\)/.exec (masked[i]);
             if (site === null) continue;
@@ -6508,7 +5939,6 @@ export function csharpCounterAndGuardedMath (content: string): string {
             const decls = declarations ().filter ((d) => d.name === name);
             if ((decls.length !== 1) || (decls[0].line >= i)) continue;
             const decl = decls[0];
-            // an identity copy already retyped to its parameter's type negates the same value
             if ((decl.type !== 'object') && ((decl.type !== 'Int64?') || (params[decl.value] !== 'Int64?'))) continue;
             const uses = occurrences (name).filter ((k) => k !== decl.line && k !== i);
             const tail = masked[i].slice (site.index + site[0].length);
@@ -6516,11 +5946,10 @@ export function csharpCounterAndGuardedMath (content: string): string {
             if (written (name, [ decl.line, i ]) || after) continue;
             const guarded = () => isNonNullGuarded (masked, start, i, site.index, name) || new RegExp ('\\(!\\(' + name + ' == null\\)\\) \\? [^:]*$').test (masked[i].slice (0, site.index));
             const param = params[decl.value];
-            // the helper negates the copy in place: no other read, or the read is the method's return
             const final = (uses.length === 0) || /^[ ]*return\b/.test (masked[i]);
             if ((param !== undefined) && /^[A-Za-z_]\w*$/.test (decl.value) && final) {
-                const nonNull = [ 'double', 'Int64', 'int', 'long' ].includes (param);
-                const nullable = [ 'double?', 'Int64?', 'long?' ].includes (param) && (isNonNullGuarded (masked, start, i, site.index, decl.value) || guarded ());
+                const nonNull = CS_NON_NULL_NUMERIC.has (param);
+                const nullable = CS_NULLABLE_NUMERIC.has (param) && (isNonNullGuarded (masked, start, i, site.index, decl.value) || guarded ());
                 if ((nonNull || nullable) && !written (decl.value, [])) { set (i, lines[i].replace (site[0], '(-' + decl.value + ')')); }
                 continue;
             }
@@ -6534,7 +5963,6 @@ export function csharpCounterAndGuardedMath (content: string): string {
             set (decl.line, lines[decl.line].replace ('object ' + name + ' = ', 'Int64? ' + name + ' = '));
             set (i, lines[i].replace (site[0], '(-' + name + ')'));
         }
-        // (3) arithmetic on guarded nullable / this.sum / int x int operands
         const bound = arithmeticBoundNames (masked, start, end);
         const region = { start, end, params, declarations: declarations (), lines: masked, bound };
         for (let i = start + 1; i < end; i++) {
@@ -6542,14 +5970,12 @@ export function csharpCounterAndGuardedMath (content: string): string {
             const typeOfName = (name: string) => bound.has (name) ? undefined : csharpHelperReceiverType (region, name, i, params)?.type;
             const comment = masked[i].indexOf ('//');
             const code = (comment < 0) ? lines[i] : lines[i].slice (0, comment);
-            // string literals become same-length opaque runs (columns stay valid), restored in order
             const strings = [];
             const opaque = code.replace (/"(?:[^"\\]|\\.)*"/g, (s) => { strings.push (s); return '\u0001' + '\u0002'.repeat (s.length - 2) + '\u0001'; });
             let k = 0;
             const rewritten = guardedArithmetic (opaque, typeOfName, (name: string, col: number) => isNonNullGuarded (masked, start, i, col, name), 0) .replace (/\u0001\u0002*\u0001/g, () => strings[k++]);
             if (k !== strings.length) continue;
             let finalLine = rewritten + ((comment < 0) ? '' : lines[i].slice (comment));
-            // single-write `object x = (a - b);` rewritten from guarded double subtraction -> `double? x = (a - b);`
             if (rewritten !== code) {
                 const diffDecl = /^([ ]*)object ([A-Za-z_]\w*) = \(([A-Za-z_]\w*) - ([A-Za-z_]\w*)\);$/.exec (rewritten.trimEnd ());
                 if (diffDecl !== null) {
@@ -6564,7 +5990,6 @@ export function csharpCounterAndGuardedMath (content: string): string {
             set (i, finalLine);
         }
     }
-    // the retyped counters / negations feed the declared-operand twins once more
     return changed ? csharpNativeArithmetic (lines.join ('\n')) : content;
 }
 export function counterAndGuardedMathSelfTest (): string[] {
@@ -6598,7 +6023,6 @@ export function counterAndGuardedMathSelfTest (): string[] {
     check ('double? multiply keeps helper', '        double? a = this.safeNumber(o, "a");\n        double? b = this.safeNumber(o, "b");\n        if ((a != null) && (b != null))\n        {\n            object c = multiply(a, b);\n        }', 'multiply(a, b)');
     return problems;
 }
-// a name's C# type at `line`: one declared type, a parameter, or a `for (int name = ...)` counter nothing else binds; names written by ref/out keep the helper
 function declaredNameType (region: CsharpRegion, name: string, line: number): string | undefined {
     if (!/^[A-Za-z_]\w*$/.test (name) || region.bound.has (name)) return undefined;
     const sink = new RegExp ('\\b(?:ref|out)[ ]+' + name + '\\b');
@@ -6608,11 +6032,9 @@ function declaredNameType (region: CsharpRegion, name: string, line: number): st
     const other = region.declarations.some ((d) => d.name === name) || (region.params[name] !== undefined);
     return (!other && region.forInt.has (name)) ? 'int' : undefined;
 }
-// inOp on a declared string->object dictionary with a non-identifier key: InOp's IDictionary branch answers ContainsKey for a string key, else false, so `K is string k` reads K on...
 export function csharpPureKeyInOp (content: string): string {
     if (!/(?<![\w.])(?:inOp|getIndexOf)\(/.test (content)) { return content; }
     const objectDicts = [ 'Dictionary<string,object>', 'IDictionary<string,object>', 'ConcurrentDictionary<string,object>', 'IDictionary<string,List<object>>' ];
-    // hand-written base fields declared as a string->object dictionary (cs/ccxt/base/Exchange.Options.cs, ws/Client.cs)
     const fields = { 'this.features': 'Dictionary<string, object>', 'this.markets_by_id': 'IDictionary<string, List<object>>',
         'this.orderbooks': 'IDictionary<string, object>', 'this.markets': 'IDictionary<string, object>',
         'this.currencies_by_id': 'IDictionary<string, object>', 'this.has': 'Dictionary<string, object>',
@@ -6628,7 +6050,6 @@ export function csharpPureKeyInOp (content: string): string {
         return pureKeyInOpLine (original, masked, receiverOf, objectDicts, () => `inOpKey${keys++}`);
     });
 }
-// a key expression with no call but getValue / ContainsKey / Count and no write: evaluating it after the receiver's null test is unobservable
 function isPureKey (mask: string): boolean {
     if (/(?<![=!<>])=(?!=)|\+\+|--|\bawait\b|\bnew\b/.test (mask)) return false;
     for (const m of mask.matchAll (/([A-Za-z_][\w.]*)[ ]*\(/g)) { if (!/(?:^|\.)(?:getValue|ContainsKey)$/.test (m[1])) return false; }
@@ -6652,14 +6073,12 @@ function pureKeyInOpLine (original: string, masked: string, receiverOf, objectDi
         const type = receiverOf (name);
         if (type === undefined) continue;
         if (m[1] === 'getIndexOf') {
-            // only the `xs[i]` needle shape is handled here (literal / string needles are an earlier pass's)
             if (!/^[A-Za-z_]\w*\[[A-Za-z_]\w*\]$/.test (keyMask) || ((type !== 'string') && (type !== 'string?'))) continue;
             const scan = `IndexOf((string)${keyText}, StringComparison.Ordinal)`;
             edits.push ({ start: m.index, end: close + 1, text: (type === 'string') ? `${name}.${scan}` : `(${name}?.${scan} ?? -1)` });
             continue;
         }
         if (!objectDicts.includes (type.replace (/\s+/g, ''))) continue;
-        // literal and identifier keys belong to the declared-helper pass
         if (/^[A-Za-z_]\w*$/.test (keyMask) || /^"[^"]*"$/.test (keyMask) || !isPureKey (keyMask)) continue;
         const bound = keyName ();
         edits.push ({ start: m.index, end: close + 1, text: `(${name} != null && ${keyText} is string ${bound} && ${name}.ContainsKey(${bound}))` });
@@ -6669,7 +6088,6 @@ function pureKeyInOpLine (original: string, masked: string, receiverOf, objectDi
 function pureKeyInOpSelfTest (): string[] {
     const problems: string[] = [];
     const wrap = (sig: string, body: string) => [ 'namespace ccxt;', 'public partial class test : Exchange', '{', `    public virtual object ${sig}`, '    {', ...body.split ('\n').map ((l) => '        ' + l), '    }', '}' ].join ('\n');
-    // negatives: object receiver, call-bearing key, identifier key (other pass)
     const rows: [string, (content: string) => string, string, string, string][] = [
         [ 'declared dict + getValue key', csharpPureKeyInOp, 'f(object v)', 'IDictionary<string, object> d = this.safeDict(v, "a", new Dictionary<string, object>() {});\nif (inOp(d, getValue(v, "id"))) { }',
             '(d != null && getValue(v, "id") is string inOpKey0 && d.ContainsKey(inOpKey0))' ],
@@ -6689,7 +6107,6 @@ function pureKeyInOpSelfTest (): string[] {
     for (const [ name, pass, sig, body, expected ] of rows) { snippetChecker (problems, 'pure key in op self', (b) => pass (wrap (sig, b))) (name, body, expected); }
     return problems;
 }
-// `add(L, R)` whose left prints a C# string binds add(string, string|object): body `L + R` (`b?.ToString()` is what string concatenation does); `isEqual` on proven string/int/bool...
 export function csharpStringAddEqualityTruth (content: string): string {
     if (!/(?<![A-Za-z0-9_.])(add|isEqual|isTrue)\(/.test (content) || /^namespace Tests\b/m.test (content)) { return content; }
     const stringFields = [ 'id', 'version', 'userAgent', 'url', 'hostname', 'apiKey', 'secret', 'password', 'uid', 'accountId', 'login', 'privateKey', 'walletAddress', 'twofa', 'rateLimiterAlgorithm' ];
@@ -6700,7 +6117,6 @@ export function csharpStringAddEqualityTruth (content: string): string {
         'priceToPrecision', 'costToPrecision', 'currencyToPrecision', 'feeToPrecision', 'uuid5', 'safeCurrencyCode' ];
     const nullableBoolCalls = [ 'safeBool', 'safeBool2', 'safeBoolN' ];
     const lines = content.split ('\n');
-    // the return types every in-file declaration of a method gives it
     const ownReturns: { [name: string]: string[] } = {};
     for (const l of lines.map (csharpHelperMaskLine)) {
         const m = /^[ ]{4}(?:(?:public|private|protected|internal|static|virtual|override|async|new)[ ]+)+([\w<>,.?\[\]]+)[ ]+([A-Za-z_]\w*)[ ]*\(/.exec (l);
@@ -6708,7 +6124,6 @@ export function csharpStringAddEqualityTruth (content: string): string {
     }
     const ownMember = (name: string) => new RegExp ('^[ ]+(?:(?:public|private|protected|internal|static|virtual|override|new)[ ]+)+[\\w<>,.?\\[\\]]+[ ]+' + name + '[ ]*(?:\\{|;|=)', 'm').test (content);
     const returnsOf = (name: string, table: string[], kinds: string[]) => { const own = ownReturns[name]; if (own !== undefined) return own.every ((t) => kinds.includes (t)); return table.includes (name); };
-    // per region, on its first line: the names bound by any other syntax (for/foreach/out/lambda/pattern/catch) are not proven, and its `for (int i = ...` counters
     const regionNames = (region) => {
         const { start, end, declarations, lines: masked } = region;
         const bound = new Set<string> ();
@@ -6717,7 +6132,6 @@ export function csharpStringAddEqualityTruth (content: string): string {
             for (const b of masked[i].matchAll (/([A-Za-z_]\w*)[ ]*=>/g)) bound.add (b[1]);
             for (const b of masked[i].matchAll (/\(([^()]*)\)[ ]*=>/g)) { for (const n of b[1].split (',')) bound.add (n.trim ().split (/\s+/).pop ()); }
         }
-        // `for (int i = ...` headers: one type for every header of the name and no other binding
         const forTypes = new Map<string, Set<string>> ();
         for (let i = start + 1; i < end; i++) {
             for (const f of masked[i].matchAll (/\bfor[ ]*\([ ]*(int|Int64)[ ]+([A-Za-z_]\w*)[ ]*=/g)) { if (!forTypes.has (f[2])) forTypes.set (f[2], new Set ()); forTypes.get (f[2]).add (f[1]); }
@@ -6733,9 +6147,7 @@ export function csharpStringAddEqualityTruth (content: string): string {
         region.counters = counters;
         region.lines = masked.slice (); // the pass reads the masked text as it was before its own rewrites
     };
-    // the outermost parenthesis pair wraps the whole text
     const wrapped = (m: string) => m.startsWith ('(') && (csharpHelperCallEnd (m, 0) === m.length - 1);
-    // top-level `+` operands of a text with no other top-level operator, else undefined
     const plusOperands = (m: string, o: string): string[] | undefined => {
         const parts = [];
         let depth = 0;
@@ -6750,7 +6162,6 @@ export function csharpStringAddEqualityTruth (content: string): string {
         parts.push (o.substring (last));
         return (parts.length > 1) ? parts : undefined;
     };
-    // the printed C# type of an operand: 'string', 'int', 'bool', 'bool?' (undefined when unproven)
     const typeOf = (region: CsharpRegion, line: number, text: string, depth = 0): string | undefined => {
         const t = text.trim ();
         const m = csharpHelperMaskLine (t);
@@ -6773,7 +6184,6 @@ export function csharpStringAddEqualityTruth (content: string): string {
         }
         const field = /^this\.([A-Za-z_]\w*)$/.exec (t);
         if (field !== null) return (stringFields.includes (field[1]) && !ownMember (field[1])) ? 'string' : undefined;
-        // an object-left concat this pass made native was an `object` in the text the overloads bound
         if (objectConcats.has (t)) return 'objstring';
         if (wrapped (m)) {
             const inner = t.slice (1, -1);
@@ -6791,12 +6201,10 @@ export function csharpStringAddEqualityTruth (content: string): string {
         const call = /^((?:this|Precise|base)\.)?([A-Za-z_]\w*)\(/.exec (m);
         if ((call !== null) && (csharpHelperCallEnd (m, call[0].length - 1) === m.length - 1)) {
             const name = call[2];
-            // `base.f(...)` binds the Exchange declaration: only the table proves it
             if (call[1] === 'base.') return stringCalls.includes (name) ? 'string' : undefined;
             if (call[1] === 'this.') { if (returnsOf (name, stringCalls, [ 'string', 'string?' ])) return 'string'; if (returnsOf (name, nullableBoolCalls, [ 'bool?' ])) return 'bool?'; return undefined; }
             return undefined;
         }
-        // a string-only member call (an NRE on a null receiver happens before the helper too)
         for (const tail of m.matchAll (/\.(?:PadLeft|PadRight|Substring|ToLower|ToUpper|ToLowerInvariant|ToUpperInvariant|Trim|TrimStart|TrimEnd)\(/g)) {
             if (csharpHelperCallEnd (m, tail.index + tail[0].length - 1) !== m.length - 1) continue;
             if (/^\([A-Za-z_]\w* as String\)$/.test (m.substring (0, tail.index))) return 'string';
@@ -6804,22 +6212,17 @@ export function csharpStringAddEqualityTruth (content: string): string {
         if (/^String\.Join\(/.test (m) && (csharpHelperCallEnd (m, 11) === m.length - 1)) return 'string';
         return undefined;
     };
-    // every write of an `object` local in the method stores a non-null string (or a self-concat)
     const objectConcats = new Set<string> ();
     const banned = new Set<string> ();
     let objectListAt: { region: any, line: number } | undefined = undefined;
-    // an object-left concat now prints `string` where the helper printed `object`: keep it only where the static type picks nothing (assignment / return / string cast / concat or add ...
     const objectConcatContextsBad = (text: string): string | undefined => {
         for (const e of objectConcats) {
             let at = text.indexOf (e);
             while (at >= 0) {
                 const before = csharpHelperMaskLine (text.substring (0, at)).trimEnd ();
                 const after = csharpHelperMaskLine (text.substring (at + e.length)).trimStart ();
-                // `var x =` would infer string where it inferred object
                 let ok = (/(?<![=!<>])=$/.test (before) && !/\bvar[ ]+[A-Za-z_]\w*[ ]*=$/.test (before)) || /\breturn$/.test (before) || /\(string\)$/.test (before) || /\+$/.test (before);
-                // the left operand of a native concat (that concat proved its right a string)
                 if (!ok && before.endsWith ('(') && !/[\w.]\($/.test (before) && /^\+ /.test (after)) ok = true;
-                // the sole argument of Add on a List<object> local (Add(object) takes either type)
                 const adder = /(?<![\w.])([A-Za-z_]\w*)\.Add\($/.exec (before);
                 if (!ok && (adder !== null) && /^\)/.test (after) && (objectListAt !== undefined)) {
                     const d = csharpHelperReceiverType (objectListAt.region, adder[1], objectListAt.line, objectListAt.region.params);
@@ -6849,14 +6252,12 @@ export function csharpStringAddEqualityTruth (content: string): string {
         nonNullMemo.set (key, ok);
         return ok;
     };
-    // the block of `line` opened at or after `from` is still open at `to` (brace depth never closes it)
     const openThrough = (region: CsharpRegion, from: number, to: number): boolean => {
         let depth = 0;
         for (let k = from + 1; k < to; k++) { for (const ch of region.lines[k]) { if (ch === '{') depth++; if ((ch === '}') && (--depth < 0)) return false; } }
         return true;
     };
     const writesName = (l: string, name: string) => new RegExp ('(?<![\\w.])' + name + '[ ]*(=(?![=>])|\\+=|-=|\\?\\?=|\\+\\+|--)|\\b(?:ref|out)[ ]+' + name + '\\b|\\+\\+[ ]*' + name + '\\b').test (l);
-    // `name != null` dominates `line`: an enclosing `if ((name != null))` block, or an earlier `if ((name == null)) { throw|return }` in an enclosing block; no write of `name` in betw...
     const laterWritesNonNull = (region: CsharpRegion, name: string, line: number, depth: number): boolean => {
         for (let k = line + 1; k < region.end; k++) {
             if (!writesName (region.lines[k], name)) continue;
@@ -6878,7 +6279,6 @@ export function csharpStringAddEqualityTruth (content: string): string {
         }
         return false;
     };
-    // the write of an `object` local that reaches `line`: a plain statement in a block still open at `line` with no write of the name between, whose value is a non-null string
     const nonNullStringAt = (region: CsharpRegion, name: string, line: number, depth: number): boolean => {
         if (region.bound.has (name) || (region.params[name] !== undefined) || (depth > 6) || !laterWritesNonNull (region, name, line, depth)) return false;
         for (let k = line - 1; k > region.start; k--) {
@@ -6888,12 +6288,10 @@ export function csharpStringAddEqualityTruth (content: string): string {
             const m = new RegExp ('^[ ]*(?:object[ ]+)?' + name + '[ ]*=[ ]*(.*);[ ]*$').exec (l);
             if ((m === null) || !openThrough (region, k, line)) return false;
             const value = lines[k].trim ().replace (/^(?:object[ ]+)?[A-Za-z_]\w*[ ]*=[ ]*/, '').replace (/;[ ]*$/, '');
-            // a string-typed value (possibly null) behind a dominating null test
             return nonNullString (region, k, value, '\u0000', depth + 1) || ((typeOf (region, k, value, depth + 1) === 'string') && nullGuarded (region, name, line));
         }
         return false;
     };
-    // a string local written once, by its declaration, with a non-null string value
     const singleWriteNonNull = (region: CsharpRegion, name: string, depth: number): boolean => {
         if (region.bound.has (name) || (region.params[name] !== undefined) || (depth > 6)) return false;
         const decls = region.declarations.filter ((x) => x.name === name);
@@ -6902,7 +6300,6 @@ export function csharpStringAddEqualityTruth (content: string): string {
         if ((decls.length !== 1) || (writes !== 1) || (decls[0].value === undefined)) return false;
         return nonNullString (region, decls[0].line, lines[decls[0].line].replace (/^[^=]*=[ ]*/, '').replace (/;[ ]*(?:\/\/.*)?$/, ''), '\u0000', depth + 1);
     };
-    // handleOptionStringAndParams(2) answers its default for a missing option and throws on a non-string
     const optionTupleNonNull = (region: CsharpRegion, name: string, depth: number): boolean => {
         if (region.bound.has (name) || (region.params[name] !== undefined) || (depth > 6)) return false;
         const writeLines = [];
@@ -6932,12 +6329,10 @@ export function csharpStringAddEqualityTruth (content: string): string {
             if ((d.type === 'string') || (d.type === 'string?')) return nullGuarded (region, t, line) || ((d.kind === 'local') && singleWriteNonNull (region, t, depth + 1));
             return (d.kind === 'local') && (d.type === 'object') && (nonNullStringLocal (region, t, depth + 1) || nonNullStringAt (region, t, line, depth + 1));
         }
-        // element 0 of a handleOption*StringAndParams holder (pre-tuple `(string)H[0]` or `H.Item1`) with a non-null default
         const item = /^\(*(?:\(string\)\(?)?([A-Za-z_]\w*)(?:\.Item1|\[0\]| != null && 0 < \1\.Count \? \1\[0\] : null)\)*$/.exec (t);
         if (item !== null) return optionTupleNonNull (region, item[1], depth + 1);
         if (wrapped (m)) {
             const parts = plusOperands (m.slice (1, -1), t.slice (1, -1));
-            // a C# string concatenation is never null
             if ((parts !== undefined) && (parts.length === 2)) return [ 0, 1 ].some ((n) => typeOf (region, line, parts[n], depth + 1) === 'string');
             return nonNullString (region, line, t.slice (1, -1), self, depth + 1);
         }
@@ -6946,16 +6341,13 @@ export function csharpStringAddEqualityTruth (content: string): string {
         const open = call[0].length - 1;
         const comma = csharpHelperTopLevelComma (m, open, m.length - 1);
         if (call[1] === 'add') return (comma !== undefined) && nonNullString (region, line, t.substring (open + 1, comma), self, depth + 1);
-        // NumberToString answers null only for a null number
         if ((call[1] === 'this.numberToString') && (comma === undefined) && !ownMember ('numberToString') && (ownReturns['numberToString'] === undefined)) {
             const arg = t.substring (open + 1, m.length - 1).trim ();
             if (!/^[A-Za-z_]\w*$/.test (arg) || region.bound.has (arg)) return false;
             const d = csharpHelperReceiverType (region, arg, line, region.params);
             return (d !== undefined) && nullGuarded (region, arg, line);
         }
-        // BinaryToBase16 (a null buffer throws in the hex loop) and IntToBase16 (Convert.ToInt64(null) is 0) never answer null
         if ([ 'this.binaryToBase16', 'this.intToBase16' ].includes (call[1]) && (comma === undefined) && !ownMember (call[1].slice (5)) && (ownReturns[call[1].slice (5)] === undefined)) return true;
-        // SafeString / SafeString2 answer `defaultValue as string` for a missing / null value
         const arity = { 'this.safeString': 3, 'this.safeString2': 4 }[call[1]];
         if (arity !== undefined) {
             const args = [];
@@ -6995,9 +6387,7 @@ export function csharpStringAddEqualityTruth (content: string): string {
                 const b = text.substring (comma + 1, close).trim ();
                 const ta = typeOf (region, line, a);
                 if (c[1] === 'add') {
-                    // a non-null string box on the left: the helper's `(string)a + (string)b` for a string right
                     if (ta === 'string') out = `(${atom (a)} + ${atom (b)})`;
-                    // both operands non-null string boxes -> the helper's `(string)a + (string)b`
                     else if ((ta === 'objstring') && (typeOf (region, line, b) === 'objstring') && !banned.has (`((string)${atom (a)} + (string)${atom (b)})`)) {
                         out = `((string)${atom (a)} + (string)${atom (b)})`;
                         objectConcats.add (out);
@@ -7008,7 +6398,6 @@ export function csharpStringAddEqualityTruth (content: string): string {
                     const literal = (x: string) => /^"(?:[^"\\]|\\.)*"$/.test (x) || /^-?[0-9]+$/.test (x) || /^(true|false)$/.test (x);
                     if (literal (a) && literal (b)) continue;
                     if (((ta === 'string') && (tb === 'string')) || ((ta === 'int') && (tb === 'int'))) out = `(${atom (a)} == ${atom (b)})`;
-                    // lifted `==` on Int64? is isEqual's numeric compare with its null rows
                     else if ([ 'nint', 'int' ].includes (ta) && [ 'nint', 'int' ].includes (tb) && (ta === 'nint')) out = `(${atom (a)} == ${atom (b)})`;
                     else if ([ 'nint', 'string', 'bool?' ].includes (ta) && (b === 'null') && !/^"/.test (a)) out = `(${atom (a)} == null)`;
                     else if ((ta === 'bool?' || ta === 'bool') && /^(true|false)$/.test (b)) out = `(${atom (a)} == ${b})`;
@@ -7037,7 +6426,6 @@ export function csharpStringAddEqualityTruth (content: string): string {
         return out;
     });
 }
-// snippet checks (part of `csharpTranspiler.ts --self-test`)
 export function stringAddEqualityTruthSelfTest (): string[] {
     const problems: string[] = [];
     const wrap = (body: string) => 'namespace ccxt;\npublic partial class t : Exchange\n{\n    public virtual object f(object a, string b, string? c)\n    {\n'
@@ -7091,7 +6479,6 @@ export function stringAddEqualityTruthSelfTest (): string[] {
     if (!tests.includes ('add(b, 1)')) problems.push ('string add equality truth self tests namespace rewritten');
     return problems;
 }
-// the per-line driver of the two-argument helper passes: each top-level `helper(a, b)` call on a method body line (not overlapping an earlier rewrite on that line) goes to `emit`,...
 function csharpTwoArgCallPass (content: string, helper: string, emit: (region: CsharpRegion, line: number, call: { start: number, close: number, masked: string, a: string, b: string, aText: string, bText: string }) => string | undefined): string {
     if (!new RegExp ('\\b' + helper + '\\(').test (content) || /^namespace Tests;/m.test (content)) { return content; }
     return csharpLinePass (content, false, (region, original, masked, i) => {
@@ -7116,40 +6503,33 @@ function csharpTwoArgCallPass (content: string, helper: string, emit: (region: C
         return out;
     });
 }
-// the types of every typed binding of `name` in the method (declarations, loop headers, lambdas, params); a generic type with a space is captured from its last segment (`object>`)...
 function csharpTypedBindings (region: CsharpRegion, name: string, pair = false): Set<string> {
     const typed = new RegExp ('([A-Za-z_][\\w<>?.\\[\\]]*' + (pair ? '(?:, object>)?' : '') + ')[ ]+' + name + '\\b(?=[ ]*(?:=[^=]|;|\\)|,|in\\b))', 'g');
     const seen = new Set<string> ();
     for (let k = region.start; k < region.end; k++) { for (const m of region.lines[k].matchAll (typed)) { if (![ 'return', 'throw', 'else', 'case', 'await', 'new', 'in' ].includes (m[1])) seen.add (m[1]); } }
     return seen;
 }
-// a lambda parameter (or, with `refOut`, a ref/out sink) rebinds `name` somewhere in the method
 function csharpRebinds (region: CsharpRegion, name: string, refOut = true): boolean {
     const lambda = new RegExp ('\\((?:[ ]*[A-Za-z_]\\w*[ ]*,)*[ ]*' + name + '[ ]*(?:,[ ]*[A-Za-z_]\\w*[ ]*)*\\)[ ]*=>');
     const sink = new RegExp ('\\b(?:ref|out)[ ]+' + name + '\\b');
     return region.lines.slice (region.start, region.end).some ((l) => lambda.test (l) || (refOut && sink.test (l)));
 }
-// a snippet suite: the case table, then the `namespace Tests` input must come back unchanged
 function snippetSuite (label: string, pass: (text: string) => string, wrap: (body: string) => string, cases: [string, string, string][], keeps: [string, string][], tail: number, idempotent: boolean, tests: string, testsProblem: string): string[] {
     const problems = snippetCaseProblems (label, pass, wrap, cases, keeps, tail, idempotent);
     if (pass (tests) !== tests) problems.push (testsProblem);
     return problems;
 }
-// getValue reads earlier passes leave on a declared receiver: hand-written base dictionary / list fields, `object` keys on declared dictionaries (GetValue's `(string)key` cast kep...
 export function csharpDeclaredGetValue (content: string): string {
-    // hand-written field types (cs/ccxt/base/Exchange.Options.cs); no venue redeclares them
     const dictFields = [ 'features', 'userAgents', 'has', 'timeframes', 'precision', 'markets', 'markets_by_id', 'currencies_by_id', 'options', 'balance', 'tickers', 'fundingRates', 'bidsasks', 'trades', 'ohlcvs', 'events' ];
     const listFields = [ 'symbols', 'codes', 'ids' ];
     const dictTypes = [ 'Dictionary<string,object>', 'IDictionary<string,object>', 'ConcurrentDictionary<string,object>', 'ccxt.pro.IOrderBook', 'ccxt.pro.IOrderBook?', 'IDictionary<string,List<object>>' ];
     const listTypes = [ 'List<object>', 'IList<object>', 'IReadOnlyList<object>', 'List<Dictionary<string, object>>', 'IList<Int64>', 'List<Int64>', 'ccxt.pro.IBids', 'ccxt.pro.IAsks', 'ccxt.pro.IOrderBookSide' ];
     return csharpTwoArgCallPass (content, 'getValue', (region, i, { start: at, close, masked: line, a: r, b: keyMask, bText: k }) => {
         const { start, params, declarations, lines: masked } = region;
-        // every typed binding of `name` in the method is `type`, and no lambda rebinds it
         const onlyBinding = (name: string, type: string) => [ ...csharpTypedBindings (region, name) ].every ((t) => [ type.split (' ').pop (), 'ref', 'out' ].includes (t)) && !csharpRebinds (region, name, false);
         const declared = (name: string) => (/^[A-Za-z_]\w*$/.test (name) ? csharpHelperReceiverType (region, name, i, params) : undefined);
         const intName = (name: string) => (params[name] === undefined) && onlyBinding (name, 'int')
             && (declarations.some ((d) => (d.name === name) && (d.line < i)) || masked.some ((l, j) => (j > start) && (j <= i) && new RegExp ('\\bfor[ ]*\\([ ]*int[ ]+' + name + '[ ]*=').test (l)));
-        // a C# int index: a literal, or `+`/`-` over int-only names and literals (pure, read twice)
         const intIndex = (text: string) => {
             if (/^\d{1,9}$/.test (text) || (/^[A-Za-z_]\w*$/.test (text) && intName (text))) return true;
             if (!/^[\w ()+-]+$/.test (text) || !/[+-]/.test (text) || !text.startsWith ('(')) return false;
@@ -7170,29 +6550,24 @@ export function csharpDeclaredGetValue (content: string): string {
             } else if ((key !== undefined) && ((key.type === 'object') || (key.type === 'string?')) && onlyBinding (keyMask, key.type)) {
                 return dictionaryGetValue (r, k, key.type);
             } else {
-                // an element of a declared list read at an int index: an `object` key, cast like the helper
                 const element = /^([A-Za-z_]\w*)\[([A-Za-z_]\w*)\]$/.exec (keyMask);
                 const list = (element === null) ? undefined : declared (element[1]);
                 if ((list !== undefined) && listTypes.includes (list.type) && onlyBinding (element[1], list.type) && intName (element[2])) { return dictionaryGetValue (r, k, 'object'); }
             }
         } else if (rType === 'list') {
-            // the IList<object> branch: at or past Count reads null, a negative index throws in both
             const fallback = ((local !== undefined) && ((local.type === 'IList<Int64>') || (local.type === 'List<Int64>'))) ? '(Int64?)null' : 'null';
             if (intIndex (keyMask)) return `(${r} != null && ${k} < ${r}.Count ? ${r}[${k}] : ${fallback})`;
         } else if (/^\d{1,9}$/.test (keyMask) || intName (keyMask)) {
-            // the string branch: `str[i].ToString()` (out of range throws in both); only where the read is compared, so the `string` result cannot rebind an overload
             const after = line.substring (close + 1);
             if (/^\)*[ ]+is[ ]+"/.test (after) || (/isEqual\($/.test (line.substring (0, at)) && /^[ ]*,/.test (after))) return `(${r} != null ? ${r}[${k}].ToString() : null)`;
         }
         return undefined;
     });
 }
-// GetValue's dictionary branch inline: null receiver / key read null, a literal key skips the key test, an `object` key is cast like the helper (a non-string key throws there too)
 function dictionaryGetValue (r: string, k: string, keyType: string): string {
     const sk = (keyType === 'object') ? `(string)${k}` : k;
     return (keyType === 'literal') ? `(${r} != null && ${r}.ContainsKey(${k}) ? ${r}[${k}] : null)` : `(${r} != null && ${k} != null && ${r}.ContainsKey(${sk}) ? ${r}[${sk}] : null)`;
 }
-// the shared snippet runner: each case's output must contain its expected text (and be a fixed point when `idempotent`), each keep must come back unchanged
 function snippetCaseProblems (label: string, pass: (text: string) => string, wrap: (body: string) => string, cases: [string, string, string][], keeps: [string, string][], tail: number, idempotent = true): string[] {
     const problems: string[] = [];
     for (const [ name, body, expected ] of cases) {
@@ -7203,7 +6578,6 @@ function snippetCaseProblems (label: string, pass: (text: string) => string, wra
     for (const [ name, body ] of keeps) { const out = pass (wrap (body)); if (out !== wrap (body)) problems.push (`${label} keeps ${name}: ${out.slice (-tail)}`); }
     return problems;
 }
-// snippet checks (run from csharpNativeEmissionSelfTest)
 function declaredGetValueSelfTest (): string[] {
     const wrap = (body: string, ns = 'ccxt') => `namespace ${ns};\npublic partial class t : Exchange\n{\n    public virtual object f(object key, string s, IDictionary<string, object> d, ccxt.pro.IOrderBook ob)\n    {\n${body}\n    }\n}\n`;
     const cases: [string, string, string][] = [
@@ -7226,7 +6600,6 @@ function declaredGetValueSelfTest (): string[] {
     ];
     return snippetSuite ('declared get value self test', csharpDeclaredGetValue, wrap, cases, keeps, 400, false, wrap ('        object a = getValue(this.userAgents, "chrome");', 'Tests'), 'declared get value self test tests namespace changed');
 }
-// Retypes `object` numeric locals whose every read hands the box to a helper blind to the typed spelling, so typed twins / native operators apply: (A) `safeInteger(..) - N` read o...
 function csharpRegionEdits (content: string, trigger: RegExp, body: (r: { start: number, end: number, params: any, lines: string[], masked: string[], set: (i: number, next: string) => void, region: () => CsharpRegion }) => void): string {
     if (!trigger.test (content) || /^namespace Tests\b/m.test (content)) { return content; }
     const state = csharpGetPassCache (content, false);
@@ -7245,7 +6618,6 @@ export function csharpObjectNumericLocalRetype (content: string): string {
     const intKinds = [ 'int', 'Int64', 'Int64?' ];
     return csharpRegionEdits (content, /(?<![\w.])(?:postFixIncrement|prefixUnaryNeg|multiply|divide|this\.sum)\(/, ({ start, end, lines, masked, set, region }) => {
         const nameRe = (name: string) => new RegExp ('(?<![\\w.])' + name + '(?![\\w])', 'g');
-        // every occurrence of `name` after its declaration line: [line, column]
         const uses = (name: string, decl: number) => {
             const at: [number, number][] = [];
             for (let i = start + 1; i < end; i++) { if (i === decl) continue; for (const m of masked[i].matchAll (nameRe (name))) at.push ([ i, m.index ]); }
@@ -7258,14 +6630,12 @@ export function csharpObjectNumericLocalRetype (content: string): string {
             for (let k = start + 1; k < end; k++) if (sink.test (masked[k])) return undefined;
             return csharpHelperReceiverType (r, name, line, r.params)?.type;
         };
-        // (A) Int64? page offsets
         for (let i = start + 1; i < end; i++) {
             const m = /^[ ]*object ([A-Za-z_]\w*) = \((this\.safeInteger2?\(.*\)) - (\d{1,9})\);[ ]*$/.exec (masked[i]);
             if ((m === null) || (csharpClosingParen (m[2], m[2].indexOf ('(')) !== m[2].length - 1) || (single (m[1]).length !== 1)) continue;
             const ok = uses (m[1], i).every (([ k, col ]) => { const call = enclosingHelperCall (masked[k], col); return (call !== undefined) && (call.arg === m[1]) && [ 'multiply', 'divide' ].includes (call.name) && (call.index <= 1); });
             if (ok) set (i, lines[i].replace ('object ' + m[1] + ' = ', 'Int64? ' + m[1] + ' = '));
         }
-        // (B) integer-literal counters advanced by this.sum
         for (let i = start + 1; i < end; i++) {
             const m = /^[ ]*object ([A-Za-z_]\w*) = (\d{1,9});[ ]*$/.exec (masked[i]);
             if ((m === null) || (single (m[1]).length !== 1)) continue;
@@ -7297,7 +6667,6 @@ export function csharpObjectNumericLocalRetype (content: string): string {
             if (!counterReadsNormalise (masked, i + 2, blockEnd - 1, loop[4], loop[2])) continue;
             set (i, lines[i].replace ('for (object ' + loop[2] + ' = ', 'for (' + type + ' ' + loop[2] + ' = ').replace ('postFixIncrement(ref ' + loop[2] + '))', loop[2] + '++)'));
         }
-        // (C) guarded in-place negation of a safeNumber local
         for (let i = start + 1; i < end; i++) {
             const m = /^[ ]*object ([A-Za-z_]\w*) = (this\.(?:safeNumber2?|safeFloat)\(.*\));[ ]*$/.exec (masked[i]);
             if ((m === null) || (csharpClosingParen (m[2], m[2].indexOf ('(')) !== m[2].length - 1) || (single (m[1]).length !== 1)) continue;
@@ -7324,7 +6693,6 @@ export function csharpObjectNumericLocalRetype (content: string): string {
         }
     });
 }
-// snippet checks (run from csharpNativeEmissionSelfTest)
 export function objectNumericLocalRetypeSelfTest (): string[] {
     const problems: string[] = [];
     const wrap = (body: string) => 'namespace ccxt;\npublic partial class t : Exchange\n{\n    public virtual object f(object o, IList<object> xs, Int64? limit = null)\n    {\n' + body + '\n    }\n}\n';
@@ -7345,18 +6713,15 @@ export function objectNumericLocalRetypeSelfTest (): string[] {
     check ('safeNumber cast read keeps helper', '        object d = this.safeNumber(o, 2);\n        if (!(d == null))\n        {\n            string s = this.numberToString(prefixUnaryNeg(ref d));\n            string t = ((string)d);\n        }', 'prefixUnaryNeg(ref d)');
     return problems;
 }
-// `isEqual(E, "lit")` -> `(E is "lit")` for literals with a digit the earlier rule leaves: Double.TryParse cannot read a literal with an ASCII letter other than e/E (and no nan/in...
 export function csharpDigitLiteralEquality (content: string): string {
     const neverNumeric = (body: string) => /[0-9]/.test (body) && /^[\x20-\x7e]*$/.test (body) && !/[\\"]/.test (body) && /[A-DF-Za-df-z]/.test (body) && !/nan|inf/i.test (body);
     return csharpTwoArgCallPass (content, 'isEqual', (region, i, { close, aText: left, bText: right }) => {
         const { start, params, lines: masked } = region;
-        // every typed binding of `name` in the method is one of `types`, and no lambda / ref / out rebinds it
         const onlyBinding = (name: string, types: string[]) => [ ...csharpTypedBindings (region, name) ].every ((t) => types.includes (t)) && !csharpRebinds (region, name);
         const declaredAs = (name: string, types: string[]) => {
             const t = csharpHelperReceiverType (region, name, i, params);
             return (t !== undefined) && types.includes (t.type.replace (/\s+/g, ' ')) && onlyBinding (name, types.map ((x) => x.split (' ').pop ()));
         };
-        // the operand's static C# type is object or string, and reading it once is what the call did
         const objectOperand = (text: string) => {
             let m = /^([A-Za-z_]\w*)$/.exec (text);
             if (m !== null) return declaredAs (m[1], [ 'object', 'string', 'string?' ]);
@@ -7370,7 +6735,6 @@ export function csharpDigitLiteralEquality (content: string): string {
         return ((lit === null) || !neverNumeric (lit[1]) || !objectOperand (left)) ? undefined : `(${left} is ${right})`;
     });
 }
-// snippet checks (run from the --self-test path)
 function digitLiteralEqualitySelfTest (): string[] {
     const wrap = (body: string, ns = 'ccxt') => `namespace ${ns};\npublic partial class t : Exchange\n{\n    public virtual object f(object api, string? s, List<object> xs)\n    {\n${body}\n    }\n}\n`;
     const cases: [string, string, string][] = [
@@ -7391,12 +6755,10 @@ function digitLiteralEqualitySelfTest (): string[] {
     ];
     return snippetSuite ('digit literal equality self test', csharpDigitLiteralEquality, wrap, cases, keeps, 400, true, wrap ('        object a = getValue(api, 0);\n        if (isEqual(a, "v2")) { }', 'Tests'), 'digit literal equality self test tests namespace changed');
 }
-// (A) subtract on Int64?/double? names proven non-null by a non-null single-binding declaration, a dominating `if (x == null) { exit | x = <non-null> }`, or the guarded-math pass'...
 function isNonNullNumericAtom (text: string, typeOf: (name: string) => string | undefined, nonNullName: (name: string) => boolean): boolean {
     const t = csharpStripParens (text);
     if (/^-?\d{1,15}L?$/.test (t) || /^\d+\.\d+$/.test (t) || /^this\.(milliseconds|seconds)\(\)$/.test (t)) return true;
     if (/^[A-Za-z_]\w*$/.test (t)) { const type = typeOf (t); if ([ 'int', 'Int64', 'long', 'double' ].includes (type)) return true; return [ 'Int64?', 'long?', 'double?' ].includes (type) && nonNullName (t); }
-    // parseToInt never answers null for a finite in-range number: numberToString(null) parses to 0
     const parse = /^this\.parseToInt\((.*)\)$/.exec (t);
     if ((parse !== null) && (csharpClosingParen (t, 'this.parseToInt'.length) === t.length - 1)) {
         const arg = csharpStripParens (parse[1]);
@@ -7405,7 +6767,6 @@ function isNonNullNumericAtom (text: string, typeOf: (name: string) => string | 
     }
     const safe = /^this\.safeInteger\((.*)\)$/.exec (t);
     if ((safe !== null) && (csharpClosingParen (t, 'this.safeInteger'.length) === t.length - 1)) { const args = topLevelSplit (safe[1], ','); return (args.length === 3) && /^-?\d{1,9}$/.test (args[2].trim ()); }
-    // `((n == null)) ? A : n` / `((n != null)) ? n : A`, or both arms non-null
     const q = topLevelSplit (t, ' ? ');
     if (q.length === 2) {
         const arms = topLevelSplit (q[1], ' : ');
@@ -7420,9 +6781,7 @@ function isNonNullNumericAtom (text: string, typeOf: (name: string) => string | 
     const binary = topLevelBinaryOperands (t);
     return (binary !== undefined) && isNonNullNumericAtom (binary.left, typeOf, nonNullName) && isNonNullNumericAtom (binary.right, typeOf, nonNullName);
 }
-// ordered comparisons whose operands the name pass leaves: `for (Int64 i = …)` counters, `Int64?` locals bound once from `safeInteger*(…, <int literal>)` (never null: SafeIntegerN...
 export function csharpNonNullIntCompare (content: string): string { return csharpOrderedComparePass (content, (region, line, name, a, b) => nonNullIntCompareText (region, line, name, a, b)); }
-// ordered-compare passes: each 2-arg `isLessThan|isGreaterThan[OrEqual](a, b)` call on a body line goes to `emit`; non-nested answers are spliced in, right to left
 function csharpOrderedComparePass (content: string, emit: (region: CsharpRegion, line: number, name: string, a: string, b: string) => string | undefined): string {
     if (!/(?<![\w.])(?:isLessThan|isGreaterThan|isLessThanOrEqual|isGreaterThanOrEqual)\(/.test (content) || /^namespace Tests\b/m.test (content)) { return content; }
     return csharpLinePass (content, true, (region, original, masked, line) => {
@@ -7448,13 +6807,11 @@ function csharpOrderedComparePass (content: string, emit: (region: CsharpRegion,
         return (out === original) ? undefined : out;
     });
 }
-// any write of `name` in the region other than its declaration line
 function isWrittenAfterDeclaration (region: CsharpRegion, name: string, declLine: number): boolean {
     const write = new RegExp ('(?<![\\w.])' + name + '[ ]*(?:=[^=>]|\\+=|-=|\\*=|/=|\\?\\?=|\\+\\+|--)|(?:\\+\\+|--)' + name + '\\b|\\b(?:ref|out)[ ]+' + name + '\\b');
     for (let k = region.start + 1; k < region.end; k++) { if ((k !== declLine) && write.test (region.lines[k])) return true; }
     return false;
 }
-// an `Int64?` local that can never hold null: bound once, never written, from safeInteger(o, k, <int>) / safeInteger2(o, k1, k2, <int>), or `(N ± <int>)` / `((N == null)) ? <int> ...
 function isNonNullInt64Local (region: CsharpRegion, name: string, depth = 0): boolean {
     if ((depth > 4) || !/^[A-Za-z_]\w*$/.test (name) || region.bound.has (name) || (region.params[name] !== undefined)) return false;
     const all = region.declarations.filter ((d) => d.name === name);
@@ -7487,7 +6844,6 @@ function nonNullIntNameType (region: CsharpRegion, name: string, line: number): 
 function nonNullIntCompareText (region: CsharpRegion, line: number, name: string, a: string, b: string): string | undefined {
     const atom = (x: string) => ((/^[A-Za-z_][\w.]*$/.test (x) || /^-?[\d.]+$/.test (x) || (csharpStripParens (x) !== x.trim ())) ? x : '(' + x + ')');
     const tokens = { isGreaterThan: '>', isGreaterThanOrEqual: '>=', isLessThan: '<', isLessThanOrEqual: '<=' };
-    // handleErrors(object code, …): every caller passes an int / Int64 / Int64? box. A null box reads 0 through Convert.ToInt64, which answers like the helper's null branch against a ...
     const statusCode = /\boverride[ ]+object[ ]+handleErrors\([ ]*object[ ]+([A-Za-z_]\w*)[ ]*,/.exec (region.lines[region.start])?.[1];
     if ((statusCode !== undefined) && (a === statusCode) && /^[1-9]\d{0,8}$/.test (b)
         && !isWrittenAfterDeclaration (region, statusCode, -1) && !region.bound.has (statusCode)
@@ -7499,7 +6855,6 @@ function nonNullIntCompareText (region: CsharpRegion, line: number, name: string
         if (/^-?\d{1,15}$/.test (bare)) return { kind: 'integer-literal' };
         const typed = arithmeticOperandType (text, (x: string) => nonNullIntNameType (region, x, line), new Map ());
         if ((typed === undefined) || typed.literal) return undefined;
-        // integers only here: double operands are handled by the name pass
         if (![ 'int', 'Int64', 'Int64?' ].includes (typed.type) || typed.type.endsWith ('?') && !/^[A-Za-z_]\w*$/.test (bare)) return undefined;
         return { kind: 'name', type: typed.type };
     };
@@ -7508,7 +6863,6 @@ function nonNullIntCompareText (region: CsharpRegion, line: number, name: string
     if ((l === undefined) || (r === undefined) || ((l.kind !== 'name') && (r.kind !== 'name'))) return undefined;
     return csharpNativeOperatorText (name, l, r, atom (a), atom (b), false) ?? csharpNullableIntegerComparisonText (name, l, r, atom (a), atom (b));
 }
-// snippet checks (run from the --self-test path)
 function nonNullIntCompareSelfTest (): string[] {
     const problems: string[] = [];
     const wrap = (body: string, sig = 'public virtual object f(object o, Int64? limit = null)') => `namespace ccxt;\npublic partial class t : Exchange\n{\n    ${sig}\n    {\n${body}\n    }\n}\n`;
@@ -7533,7 +6887,6 @@ function nonNullIntCompareSelfTest (): string[] {
     for (const [ name, body, kept, sig ] of keeps) { const out = nativeDeclaredHelperCalls (wrap (body, sig)); if (!out.includes (kept)) problems.push (`non null int compare self keeps ${name}: ${out.slice (-500)}`); }
     return problems;
 }
-// snippet checks (run from the --self-test path): object-left concat on two non-null string boxes
 function stringBoxConcatSelfTest (): string[] {
     const problems: string[] = [];
     const wrap = (body: string) => 'namespace ccxt;\npublic partial class t : Exchange\n{\n    public virtual object f(object a, string b, string? c)\n    {\n'
@@ -7549,51 +6902,41 @@ function stringBoxConcatSelfTest (): string[] {
     check ('Int64? rebound as double keeps helper', 'Int64? n = this.safeInteger(a, "n");\nif (isEqual(n, 1)) {}\n{\n    double? n = 1;\n}', 'isEqual(n, 1)');
     return problems;
 }
-// getValue reads earlier getValue passes leave: ws `client.subscriptions`, ws ArrayCache receivers, Int64/Int64?/mixed int index expressions on declared lists, and `keys[i]` eleme...
 export function csharpWsAndIndexGetValue (content: string): string {
     const dictTypes = [ 'Dictionary<string,object>', 'IDictionary<string,object>', 'ConcurrentDictionary<string,object>' ];
     const listTypes = [ 'List<object>', 'IList<object>' ];
-    // SlimConcurrentList<object> subclasses: GetValue takes its IList<object> branch
     const cacheTypes = [ 'ccxt.pro.ArrayCache', 'ccxt.pro.ArrayCacheByTimestamp', 'ccxt.pro.ArrayCacheBySymbolById', 'ccxt.pro.ArrayCacheBySymbolBySide' ];
     return csharpTwoArgCallPass (content, 'getValue', (region, i, { start: at, a: r, b: keyMask, bText: k }) => {
         const { start, params, lines: masked } = region;
-        // the one typed binding of `name` in the method, when no lambda parameter and no ref/out sink rebinds it
         const bindingType = (name: string): string | undefined => {
             if (!/^[A-Za-z_]\w*$/.test (name)) return undefined;
             const seen = csharpTypedBindings (region, name);
             if ((seen.size !== 1) || csharpRebinds (region, name)) return undefined;
             const t = [ ...seen ][0];
             if (masked.some ((l, j) => (j > start) && (j <= i) && new RegExp ('\\bfor[ ]*\\([ ]*' + t.replace (/[?.]/g, '\\$&') + '[ ]+' + name + '[ ]*=').test (l))) return t;
-            // a generic type with a space is captured from its last segment (`object>`)
             const full = csharpHelperReceiverType (region, name, i, params);
             return ((full !== undefined) && (full.type.split (' ').pop () === t)) ? full.type : undefined;
         };
-        // an integer index: int/Int64 names and int literals under `+`/`-` (pure, read twice); `Int64?` alone
         const indexKind = (text: string): string | undefined => {
             if (/^\d{1,9}$/.test (text)) return 'int';
-            // the printer's guarded literal read of a declared List<Int64>: an Int64? with no side effect
             const own = /^\(([A-Za-z_]\w*) != null && (\d{1,9}) < \1\.Count \? \1\[\2\] : \(Int64\?\)null\)$/.exec (text);
             if (own !== null) return (bindingType (own[1]) === 'List<Int64>') ? 'Int64?read' : undefined;
             if (/^[A-Za-z_]\w*$/.test (text)) { const t = bindingType (text); return [ 'int', 'Int64', 'Int64?' ].includes (t) ? t : undefined; }
             if (!/^\([\w ()+-]+\)$/.test (text) || !/[+-]/.test (text) || /\b\d{10,}\b/.test (text)) return undefined;
             const names = text.match (/[A-Za-z_]\w*/g) ?? [];
             const kinds = names.map ((x) => bindingType (x));
-            // an `Int64?` operand makes the sum null exactly when GetValue's key is null
             if ((names.length === 0) || !kinds.every ((t) => (t === 'int') || (t === 'Int64') || (t === 'Int64?'))) return undefined;
             return kinds.includes ('Int64?') ? 'Int64?' : (kinds.includes ('Int64') ? 'Int64' : 'int');
         };
         const wsMap = CSHARP_WS_CLIENT_MAP_RE.exec (r);
         if (wsMap !== null) {
-            // futures (IDictionary<string, Future>) reads through GetValue's snapshot copy: a ContainsKey-then-indexer read could race a concurrent TryRemove, so it keeps the helper
             if ((wsMap[2] !== 'subscriptions') || (csharpInOpReceiverType (region, r, i) === undefined)) return undefined;
             const kt = /^"[ ]*"$/.test (keyMask) ? 'literal' : bindingType (keyMask);
             if ((kt !== undefined) && [ 'literal', 'string', 'string?', 'object' ].includes (kt)) return dictionaryGetValue (r, k, kt);
-            // `keys[i]`: an element of a declared list indexed by an int name, read as an `object` key
             const wel = /^([A-Za-z_]\w*)\[([A-Za-z_]\w*)\]$/.exec (keyMask);
             const listed = (wel !== null) && listTypes.includes ((bindingType (wel[1]) ?? '').replace (/\s+/g, '')) && (bindingType (wel[2]) === 'int');
             return listed ? dictionaryGetValue (r, k, 'object') : undefined;
         }
-        // `ex.options` of a declared exchange (ConcurrentDictionary): TryGetValue reads it atomically
         const opt = /^([A-Za-z_]\w*)\.options$/.exec (r);
         if ((opt !== null) && (bindingType (opt[1]) === 'BaseExchange') && [ 'string', 'string?', 'object' ].includes (bindingType (keyMask) ?? '')) {
             const v = opt[1] + 'Option' + i + '_' + at;
@@ -7605,26 +6948,21 @@ export function csharpWsAndIndexGetValue (content: string): string {
         if (listTypes.includes (rn) || cacheTypes.includes (rt)) {
             const kind = indexKind (keyMask);
             if (kind === 'int') {
-                // literal / int names on declared lists are handled earlier; caches are handled here
                 if (cacheTypes.includes (rt)) return `(${r} != null && ${k} < ${r}.Count ? ${r}[${k}] : null)`;
             } else if (kind === 'Int64') {
                 if (!/^[A-Za-z_]\w*$/.test (keyMask) || cacheTypes.includes (rt)) return `(${r} != null && ${k} < ${r}.Count ? ${r}[(int)${k}] : null)`;
             } else if (kind === 'Int64?read') {
-                // a repeated read expression is not null-flow tracked: bind it once by a type pattern
                 const v = r + 'Key' + i + '_' + at;
                 return `(${r} != null && ${k} is Int64 ${v} && ${v} < ${r}.Count ? ${r}[(int)${v}] : null)`;
             } else if (kind === 'Int64?') { return `(${r} != null && ${k} != null && ${k} < ${r}.Count ? ${r}[(int)${k}] : null)`; }
         } else if (dictTypes.includes (rn)) {
-            // `keys[j]`: an element of a declared List<object>/IList<object> indexed by an int name
             const el = /^([A-Za-z_]\w*)\[([A-Za-z_]\w*)\]$/.exec (keyMask);
             if ((el !== null) && listTypes.includes ((bindingType (el[1]) ?? '').replace (/\s+/g, '')) && (bindingType (el[2]) === 'int')) { return dictionaryGetValue (r, k, 'object'); }
-            // a guarded element read of a declared list by an int name (an `object` key): read once into TryGetValue; a null key reads null and a non-string key throws, as GetValue's `(string...
             const g = /^\(([A-Za-z_]\w*) != null && ([A-Za-z_]\w*) < \1\.Count \? \1\[\2\] : null\)$/.exec (keyMask);
             if ((g !== null) && listTypes.includes ((bindingType (g[1]) ?? '').replace (/\s+/g, '')) && (bindingType (g[2]) === 'int')) {
                 const v = r + 'Value' + i + '_' + at;
                 return `(${r} != null && ${k} != null && ${r}.TryGetValue((string)${k}, out var ${v}) ? ${v} : null)`;
             }
-            // a guarded literal-key read of a declared dictionary (pure) as the key
             const lk = /^\(([A-Za-z_]\w*) != null && \1\.ContainsKey\("[ ]+"\) \? \1\["[ ]+"\] : null\)$/.exec (keyMask);
             if ((lk !== null) && dictTypes.includes ((bindingType (lk[1]) ?? '').replace (/\s+/g, ''))) {
                 const v = r + 'Value' + i + '_' + at;
@@ -7634,7 +6972,6 @@ export function csharpWsAndIndexGetValue (content: string): string {
         return undefined;
     });
 }
-// snippet checks (run from csharpNativeEmissionSelfTest)
 function wsAndIndexGetValueSelfTest (): string[] {
     const wrap = (body: string, ns = 'ccxt') => `namespace ${ns};\npublic partial class t : Exchange\n{\n    public virtual object f(WebSocketClient client, object mh, string s, List<object> xs, IDictionary<string, object> d, BaseExchange ex)\n    {\n${body}\n    }\n}\n`;
     const cases: [string, string, string][] = [
@@ -7668,13 +7005,11 @@ function wsAndIndexGetValueSelfTest (): string[] {
     ];
     return snippetSuite ('ws and index get value', csharpWsAndIndexGetValue, wrap, cases, keeps, 400, true, wrap ('        object a = getValue(client.subscriptions, "x");', 'Tests'), 'ws and index get value tests namespace changed');
 }
-// ordered comparisons whose nullable integer side is a call-free arithmetic expression (`(r + 1)`, `(now - expires)`): its value is the lifted Int64? the helper boxes, so the null...
 export function csharpArithmeticNullableCompare (content: string): string {
     return csharpOrderedComparePass (content, (region, line, name, a, b) => {
         const operand = (text: string) => {
             const bare = csharpStripParens (text);
             if (/^-?\d{1,15}$/.test (bare)) return { kind: 'integer-literal', text: bare };
-            // names, integer literals, `+ - *` and parentheses only: evaluating it twice is the same value
             if (!/^[\w ()+*-]+$/.test (bare) || /\w[ ]*\(/.test (bare) || /\d[A-Za-z_]/.test (bare)) return undefined;
             const typed = arithmeticOperandType (text, (x: string) => nonNullIntNameType (region, x, line), new Map ());
             if ((typed === undefined) || typed.literal || ![ 'int', 'Int64', 'Int64?' ].includes (typed.type)) return undefined;
@@ -7683,13 +7018,11 @@ export function csharpArithmeticNullableCompare (content: string): string {
         const l = operand (a);
         const r = operand (b);
         if ((l === undefined) || (r === undefined) || ((l.kind !== 'name') && (r.kind !== 'name'))) return undefined;
-        // plain-name nullable pairs are handled by earlier passes: only rewrite when an expression side is nullable
         const exprNullable = (o, t: string) => (o.kind === 'name') && (o.type === 'Int64?') && !/^[A-Za-z_]\w*$/.test (csharpStripParens (t));
         if (!exprNullable (l, a) && !exprNullable (r, b)) return undefined;
         return csharpNullableIntegerComparisonText (name, l, r, l.text, r.text);
     });
 }
-// snippet checks (run from the --self-test path)
 function arithmeticNullableCompareSelfTest (): string[] {
     const wrap = (body: string) => `namespace ccxt;\npublic partial class t : Exchange\n{\n    public virtual object f(object o, Int64? limit = null)\n    {\n${body}\n    }\n}\n`;
     const cases: [string, string, string][] = [
@@ -7708,7 +7041,6 @@ function arithmeticNullableCompareSelfTest (): string[] {
     ];
     return snippetSuite ('arithmetic nullable compare self test', csharpArithmeticNullableCompare, wrap, cases, keeps, 300, true, 'namespace Tests;\n' + wrap ('        Int64? r = this.safeInteger(o, "r");\n        bool x = isLessThan(1, (r + 1));').split ('\n').slice (1).join ('\n'), 'arithmetic nullable compare self test tests namespace changed');
 }
-// native `-` / `/` / `%` / unary `-` earlier passes leave: (A) subtract on proven non-null nullable operands; (B) divide by the hand-written `double this.rateLimit`; (C) mod(<Int6...
 export function csharpNonNullDivModNegate (content: string): string {
     const DOUBLE_FIELDS: { [name: string]: string } = { 'this.rateLimit': 'double' }; // cs/ccxt/base/Exchange.Options.cs
     return csharpRegionEdits (content, /(?<![\w.])(?:prefixUnaryNeg|subtract|divide|mod)\(/, ({ start, end, params, lines, masked, set, region }) => {
@@ -7717,7 +7049,6 @@ export function csharpNonNullDivModNegate (content: string): string {
             for (const b of masked[i].matchAll (/(?:\bfor(?:each)?[ ]*\([ ]*[A-Za-z_][\w<>?,]*[ ]+|\bout[ ]+[A-Za-z_][\w<>?]*[ ]+|\bis[ ]+[A-Za-z_][\w<>?]*[ ]+)([A-Za-z_]\w*)/g)) bound.add (b[1]);
         }
         const typeAt = (name: string, line: number) => bound.has (name) ? undefined : csharpHelperReceiverType (region (), name, line, params)?.type;
-        // (D) proves the returned negation itself: that `ref` is the read, not a write before it
         let negSite = -1;
         const writeLines = (name: string) => {
             const re = nameWriteRe (name);
@@ -7726,7 +7057,6 @@ export function csharpNonNullDivModNegate (content: string): string {
             return out;
         };
         const conjunctProves = (c: string, name: string) => conjunctProvesNonNull (c, name) || (csharpStripParens (c) === 'this.valueIsDefined(' + name + ')');
-        // an enclosing `if (… && <proof> && …)` block, or an else-branch of a chain an earlier `(x == null || …)` heads, with no write of the name from the proving header to the read
         const blockGuard = (name: string, line: number): boolean => {
             const writes = writeLines (name);
             const clean = (from: number) => !writes.some ((w) => (w >= from) && (w <= line));
@@ -7744,7 +7074,6 @@ export function csharpNonNullDivModNegate (content: string): string {
                     if ((close !== undefined) && !cond.includes ('||') && topLevelSplit (csharpStripParens (cond), '&&').some ((c) => conjunctProves (c, name)) && clean (k - 1)) return true;
                 }
                 if (!/^[ ]*\}[ ]*else\b/.test (headerLine)) continue;
-                // earlier headers of the same chain (same indent, `if (` / `} else if (`), up to the chain head
                 for (let j = k - 2; j > start; j--) {
                     if ((masked[j].trim () === '') || (csharpIndent (masked[j]) !== ind)) continue;
                     const h = /^[ ]*(\}[ ]*else[ ]+)?if[ ]*\(/.exec (masked[j]);
@@ -7766,7 +7095,6 @@ export function csharpNonNullDivModNegate (content: string): string {
             if ((decls.length !== 1) || (decls[0].line >= line) || (decls[0].value === '')) return false;
             const atom = (text: string, at: number) => isNonNullNumericAtom (text, (x) => typeAt (x, at), (x) => nonNull (x, at, 0, depth + 1));
             if (!atom (decls[0].value, decls[0].line)) return false;
-            // every later write is a plain `name = <non-null>;` statement
             for (const w of writeLines (name)) { if (w === decls[0].line) continue; const m = new RegExp ('^[ ]*' + name + ' = ([^;]*);[ ]*$').exec (masked[w]); if ((m === null) || !atom (m[1], w)) return false; }
             return true;
         };
@@ -7775,7 +7103,6 @@ export function csharpNonNullDivModNegate (content: string): string {
             if (Object.prototype.hasOwnProperty.call (DOUBLE_FIELDS, bare)) return { type: DOUBLE_FIELDS[bare], text: bare, literal: false };
             return guardedOperandType (text, (x) => typeAt (x, line));
         };
-        // innermost first: subtract / divide on proven operands
         const rewrite = (text: string, line: number, offset: number): string => {
             let out = '';
             let last = 0;
@@ -7818,11 +7145,9 @@ export function csharpNonNullDivModNegate (content: string): string {
             if (k !== strings.length) continue;
             set (i, rewritten);
         }
-        // (C) mod(<Int64 / Int64? name>, <positive int literal>)
         for (let i = start + 1; i < end; i++) {
             set (i, lines[i].replace (/(?<![A-Za-z0-9_.])mod\(([A-Za-z_]\w*), ([1-9]\d{0,8})\)/g, (all, x, d) => { const t = typeAt (x, i); if ((t === 'Int64?') || (t === 'long?')) return '((Int64?)((double?)' + x + ' % ' + d + '))'; return all; }));
         }
-        // (D) the slice start of a returned arraySlice: the in-place negation is unobservable
         for (let i = start + 1; i < end; i++) {
             const site = /^[ ]*return .*this\.arraySlice\(([A-Za-z_]\w*), prefixUnaryNeg\(ref ([A-Za-z_]\w*)\)\)/.exec (masked[i]);
             if (site === null) continue;
@@ -7845,7 +7170,6 @@ export function csharpNonNullDivModNegate (content: string): string {
         }
     });
 }
-// snippet checks (run from the --self-test path)
 function nonNullDivModNegateSelfTest (): string[] {
     const problems: string[] = [];
     const wrap = (body: string) => 'namespace ccxt;\npublic partial class t : Exchange\n{\n    public virtual object f(object o, string s, object array, Int64? since = null, Int64? limit = null, object lim = null)\n    {\n' + body + '\n    }\n}\n';
@@ -7877,18 +7201,14 @@ function nonNullDivModNegateSelfTest (): string[] {
     if (csharpNonNullDivModNegate (tests) !== tests) problems.push ('non null div mod negate tests namespace changed');
     return problems;
 }
-// getValue reads earlier getValue passes leave: a params-bag dictionary (`p ??= new Dictionary<...>()`, never rebound) with a literal / string key, and a declared list indexed by ...
 export function csharpParamsBagGetValue (content: string): string {
     const listTypes = [ 'List<object>', 'IList<object>' ];
     return csharpTwoArgCallPass (content, 'getValue', (region, i, { start: at, masked: line, a: r, b: keyMask, bText: k }) => {
         const { start, end, params, lines: masked } = region;
         if (!/^[A-Za-z_]\w*$/.test (r)) return undefined;
-        // `isEqual(getValue(..), x)`: left for the isEqual rule, which only proves a getValue operand
         if (/\bisEqual\([ ]*$/.test (line.substring (0, at))) return undefined;
-        // ref/out sinks and lambda parameters rebind a name: never typed here
         const rebound = (name: string) => csharpRebinds (region, name) || new RegExp ('(?:^|[^\\w.])' + name + '[ ]*=>').test (masked.slice (start, end).join ('\n'));
         const bindings = (name: string) => csharpTypedBindings (region, name, true);
-        // the `for (T name = ...)` header whose `{ ... }` block (header-next line) encloses `i`
         const forCounter = (name: string): string | undefined => {
             const header = new RegExp ('^[ ]*for[ ]*\\([ ]*(int|Int64)[ ]+' + name + '[ ]*=');
             for (let k = i - 1; k > start; k--) {
@@ -7901,7 +7221,6 @@ export function csharpParamsBagGetValue (content: string): string {
             }
             return undefined;
         };
-        // a non-nullable integer name at `i`: one int/Int64 binding in the method, or its enclosing loop counter
         const intName = (name: string): string | undefined => {
             if (!/^[A-Za-z_]\w*$/.test (name) || rebound (name)) return undefined;
             const seen = bindings (name);
@@ -7910,7 +7229,6 @@ export function csharpParamsBagGetValue (content: string): string {
                 const declared = new RegExp ('\\b' + t + '[ ]+' + name + '\\b');
                 return masked.some ((l, j) => (j > start) && (j < i) && declared.test (l)) ? t : undefined;
             }
-            // a non-nullable `Int64` parameter the method never writes: the signature is its one binding
             if ((params[name] === 'Int64') && (seen.size === 1) && ([ ...seen ][0] === 'Int64')
                 && !masked.some ((l, j) => (j > start) && (j < end) && new RegExp ('(?:^|[^\\w.])' + name + '[ ]*(?:=[^=>]|\\+=|-=|\\+\\+|--)|(?:\\+\\+|--)' + name + '\\b').test (l))) {
                 return 'Int64';
@@ -7922,7 +7240,6 @@ export function csharpParamsBagGetValue (content: string): string {
         if ((params[r] === 'object') && (bindings (r).size === 1) && !rebound (r)
             && masked.some ((l, j) => (j > start) && (j < i) && bag.test (l))
             && !masked.some ((l, j) => (j > start) && (j < end) && new RegExp ('(?:^|[^\\w.])' + r + '[ ]*(?:=[^=>]|\\+=|-=)').test (l))) {
-            // the bag's box is the printer's Dictionary<string, object> (same cast the printer's params-bag inOp emits)
             const d = `((IDictionary<string, object>)${r})`;
             if (/^"[ ]*"$/.test (keyMask)) return `(${d}.ContainsKey(${k}) ? ${d}[${k}] : null)`;
             if (/^[A-Za-z_]\w*$/.test (keyMask) && !rebound (keyMask)) {
@@ -7931,7 +7248,6 @@ export function csharpParamsBagGetValue (content: string): string {
             }
             return undefined;
         }
-        // the receiver's one typed binding in the method
         const seen = rebound (r) ? new Set<string> () : bindings (r);
         if (seen.size !== 1) return undefined;
         const full = csharpHelperReceiverType ({ start, end, params, lines: masked, declarations: masked.slice (start, end).map ((l, j) => { const d = csharpHelperDeclarationOfLine (l); return (d === undefined) ? undefined : { line: start + j, name: d.name, type: d.type, value: d.value }; }).filter ((d) => d !== undefined) }, r, i, params);
@@ -7954,7 +7270,6 @@ export function csharpParamsBagGetValue (content: string): string {
         return undefined;
     });
 }
-// snippet checks (run from csharpNativeEmissionSelfTest)
 function paramsBagGetValueSnippetChecks (): string[] {
     const problems: string[] = [];
     const wrap = (body: string, ns = 'ccxt') => `namespace ${ns};\npublic partial class t : Exchange\n{\n    public virtual object f(List<object> xs, IList<object> ys, object parameters = null)\n    {\n        parameters ??= new Dictionary<string, object>();\n${body}\n    }\n}\n`;
@@ -7982,7 +7297,6 @@ function paramsBagGetValueSnippetChecks (): string[] {
         const out = nativeDeclaredHelperCalls (wrap ('        if (isEqual(getValue(parameters, "k"), null))\n        {\n        }'));
         if (/\bisEqual\(/.test (out) || !out.includes (': null) == null)')) problems.push (`isEqual(getValue(bag), null): ${out.slice (-400)}`);
     }
-    // an unwritten non-nullable Int64 parameter indexes a declared list; written / nullable ones keep the helper
     const paramWrap = (sig: string, body: string) => wrap (body).replace ('List<object> xs, IList<object> ys, object parameters = null', 'IList<object> xs, ' + sig + ', object parameters = null');
     for (const [ label, sig, body, expected ] of [
         [ 'Int64 param index', 'Int64 index', '        object a = getValue(xs, index);', 'object a = (xs != null && index < xs.Count ? xs[(int)index] : null);' ],
@@ -7995,8 +7309,6 @@ function paramsBagGetValueSnippetChecks (): string[] {
     }
     return [ ...problems, ...snippetSuite ('params bag get value snippet', csharpParamsBagGetValue, wrap, cases, keeps, 500, true, wrap ('        object a = getValue(parameters, "k");', 'Tests'), 'params bag get value snippet tests namespace changed') ];
 }
-// every `subtract(a, b)` / `multiply(a, b)` whose operand types are proven goes native. A typed-twin binding prints the twin body (`(a - b)`, `((Int64)a * b)`); an object-overload...
-// the overload C# binds for `subtract|multiply(L, R)` (TranspileHelpers.cs twins), by operand static type the helper bodies (TDZ: kept inside the function, see the END-block rule)
 function subMulHelperBody (name: string): string {
     const sub = '((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? (hx4x.GetType() == typeof(Int64) ? (object)((Int64)hx4x - (Int64)hx4y) : hx4x.GetType() == typeof(double) ? (object)((double)hx4x - Convert.ToDouble(hx4y)) : null) : null))';
     const mul = '((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))';
@@ -8005,7 +7317,6 @@ function subMulHelperBody (name: string): string {
 function subMulTwinBind (name: string, l: string, r: string): string {
     const rank = { 'int': 0, 'Int64': 1, 'double': 2 };
     if (name === 'subtract') {
-        // Int64? beside int/Int64: lifted `-` (null stays null) in place of the object blob
         const lifted = [ 'int', 'Int64', 'int?', 'Int64?' ];
         if (lifted.includes (l) && lifted.includes (r) && (l === 'Int64?' || r === 'Int64?')) return 'Int64?';
         return ((l in rank) && (r in rank)) ? [ 'int', 'Int64', 'double' ][Math.max (rank[l], rank[r])] : 'object';
@@ -8015,7 +7326,6 @@ function subMulTwinBind (name: string, l: string, r: string): string {
     const lifted = [ 'int', 'Int64', 'int?', 'Int64?' ];
     return (lifted.includes (l) && lifted.includes (r)) ? 'Int64?' : 'object';
 }
-// the type of the innermost `for (T name = …)` whose body is still open at `line` (C# forbids shadowing it)
 function openLoopCounterType (masked: string[], start: number, line: number, name: string): string | undefined {
     const header = new RegExp ('\\bfor[ ]*\\([ ]*(int|Int64)[ ]+' + name + '[ ]*=');
     for (let k = line - 1; k > start; k--) {
@@ -8033,7 +7343,6 @@ function subMulAtom (text: string): string {
     if (/^[A-Za-z_][\w.]*$/.test (t) || /^\d+L?$/.test (t) || (t.startsWith ('(') && (csharpClosingParen (t, 0) === t.length - 1))) return t;
     return '(' + t + ')';
 }
-// the static C# type of an emitted operand expression, or undefined when not proven
 function emittedOperandType (arg: string, typeOfName: (name: string) => string | undefined, results: Map<string, string>, file: string): string | undefined {
     const text = arg.trim ();
     if (results.has (text)) return results.get (text);
@@ -8069,7 +7378,6 @@ function emittedOperandType (arg: string, typeOfName: (name: string) => string |
             'this.safeNumber': 'double?', 'this.parseNumber': 'double?', 'getValue': 'object', 'this.safeValue': 'object', 'this.safeValue2': 'object', 'parseFloat': 'object', 'mathMin': 'object',
             'mathMax': 'object', 'this.parseToNumeric': 'object', 'divide': undefined, 'Math.Pow': 'double', 'Math.Floor': undefined, 'Math.Ceiling': undefined, 'this.precisionFromString': 'int',
         };
-        // grvt's own `public virtual Int64? convertToBigIntCustom(object x)`
         if ((call[1] === 'this.convertToBigIntCustom') && /public virtual Int64\? convertToBigIntCustom\(object x\)/.test (file)) return 'Int64?';
         if ((call[1] === 'Math.Floor') || (call[1] === 'Math.Ceiling')) { return /^Math\.(Floor|Ceiling)\(Double\.Parse\(/.test (bare) ? 'double' : undefined; }
         if ((call[1] === 'this.sum') || (call[1] === 'add') || (call[1] === 'divide')) {
@@ -8080,20 +7388,17 @@ function emittedOperandType (arg: string, typeOfName: (name: string) => string |
             const r = emittedOperandType (bare.slice (comma + 1, -1), typeOfName, results, file);
             if ((l === undefined) || (r === undefined)) return undefined;
             if (call[1] === 'add') {
-                // add twins: (Int64, Int64), (double, double), string forms; every other numeric pair binds (object, object)
                 if ([ l, r ].some ((x) => x.startsWith ('string'))) return undefined;
                 if ([ 'int', 'Int64' ].includes (l) && [ 'int', 'Int64' ].includes (r)) return 'Int64';
                 if ([ 'int', 'Int64', 'double' ].includes (l) && [ 'int', 'Int64', 'double' ].includes (r)) return 'double';
                 return 'object';
             }
             if ((call[1] === 'divide') && (l !== 'object') && (r !== 'object')) return undefined;
-            // add / divide over these operands bind the (object, object) overload
             return ((call[1] !== 'this.sum') || ![ l, r ].every ((x) => [ 'int', 'Int64', 'int?', 'Int64?' ].includes (x))) ? 'object' : 'Int64';
         }
         if (Object.prototype.hasOwnProperty.call (fixed, call[1])) return fixed[call[1]];
         return undefined;
     }
-    // a guarded dictionary read `(r != null && r.ContainsKey("k") ? r["k"] : null)` is an object
     if (/^[A-Za-z_]\w* != null && [A-Za-z_]\w*\.ContainsKey\("[^"]*"\) \? [A-Za-z_]\w*\["[^"]*"\] : null$/.test (bare)
         || /^[A-Za-z_]\w*\.ContainsKey\("[^"]*"\) \? [A-Za-z_]\w*\["[^"]*"\] : null$/.test (bare)) {
         const recv = /([A-Za-z_]\w*)\[/.exec (bare)[1];
@@ -8123,7 +7428,6 @@ function subMulRewrite (text: string, typeOfName: (name: string) => string | und
         last = close + 1;
         const comma = csharpHelperTopLevelComma (text, open, close);
         if ((comma === undefined) || (csharpHelperTopLevelComma (text, comma, close) !== undefined)) { out += text.slice (m.index, close + 1); continue; }
-        // arguments first (inner calls), with every inner rewrite typed in `results`
         const args = [ text.slice (open + 1, comma), text.slice (comma + 1, close) ].map ((a) => subMulRewrite (a, typeOfName, results, file));
         const types = args.map ((a) => emittedOperandType (a, typeOfName, results, file));
         const rebuilt = m[1] + '(' + args[0] + ',' + args[1] + ')';
@@ -8132,16 +7436,12 @@ function subMulRewrite (text: string, typeOfName: (name: string) => string | und
         const bind = subMulTwinBind (m[1], t[0], t[1]);
         let native: string;
         const numeric = [ 'int', 'Int64', 'double', 'int?', 'Int64?', 'double?' ];
-        // parseToInt(object) reads Int64 N and double N.0 alike below 1e15 (decimal keeps 15 digits), so a numeric product by a small integer literal that parseToInt alone consumes needs ...
         const smallLiteral = args.some ((a) => /^(\d{1,4}|\([A-Za-z_]\w* \* \d{1,4}\))$/.test (a.trim ()));
         const intoParseToInt = smallLiteral && /this\.parseToInt\($/.test (text.slice (0, m.index)) && (text[close + 1] === ')') && t.every ((x) => numeric.includes (x));
-        // divide(object, object) converts a re-boxed Int64 product back to the same double, so a product with a double operand that is divide's first argument needs no re-box either
         const intoDivide = /(?<![\w.])divide\($/.test (text.slice (0, m.index)) && (text[close + 1] === ',') && t.every ((x) => numeric.includes (x)) && t.some ((x) => x.startsWith ('double'));
-        // `x = multiply(a, b);` into a declared double? local over two double / double? names: the lifted operator
         const target = /^[ ]*([A-Za-z_]\w*) = $/.exec (text.slice (0, m.index));
         const doubleNames = args.every ((a) => /^[A-Za-z_]\w*$/.test (a.trim ())) && t.every ((x) => (x === 'double') || (x === 'double?'));
         const intoDoubleLocal = (target !== null) && doubleNames && (text.slice (close + 1).trim () === ';') && (typeOfName (target[1]) === 'double?');
-        // `return multiply(a, b);` in a method declared double? over two double / double? names
         const intoDoubleReturn = returnsDouble && doubleNames && /^[ ]*return $/.test (text.slice (0, m.index)) && (text.slice (close + 1).trim () === ';');
         if ((bind === 'object') && (m[1] === 'multiply') && (intoDoubleLocal || intoDoubleReturn)) {
             native = '(' + args[0].trim () + ' * ' + args[1].trim () + ')';
@@ -8192,7 +7492,6 @@ export function csharpTypedSubtractMultiply (objectNull: boolean, content: strin
             const strings = [];
             const opaque = lines[i].replace (/"(?:[^"\\]|\\.)*"/g, (s) => '\u0001' + (strings.push (s) - 1) + '\u0001');
             const restored = (s: string) => s.replace (/\u0001(\d+)\u0001/g, (_, k) => strings[Number (k)]);
-            // operand typing sees the string literals (dictionary keys), emission keeps them verbatim
             const returnsDouble = /^[ ]*(?:public|protected|private|internal)[ \w]*[ ]double\?[ ]+[A-Za-z_]\w*\(/.test (masked[start]);
             const next = restored (subMulRewrite (restored (opaque), typeOfName, new Map (), content, returnsDouble));
             if (next !== lines[i]) { lines[i] = next; changed = true; }
@@ -8200,7 +7499,6 @@ export function csharpTypedSubtractMultiply (objectNull: boolean, content: strin
     }
     return changed ? lines.join ('\n') : content;
 }
-// snippet checks (run from csharpNativeEmissionSelfTest)
 function typedSubtractMultiplySnippetChecks (): string[] {
     const problems: string[] = [];
     const wrap = (body: string, ns = 'ccxt') => 'namespace ' + ns + ';\npublic partial class t : Exchange\n{\n    public virtual object f(object o, string s, Int64? since = null, Int64? limit = null)\n    {\n' + body + '\n    }\n}\n';
@@ -8239,10 +7537,8 @@ function typedSubtractMultiplySnippetChecks (): string[] {
     if (csharpTypedSubtractMultiply (false, early) !== early) problems.push ('typed subtract multiply snippet checks fired in a non-final pass');
     return problems;
 }
-// isTrue / getArrayLength / getIndexOf / inOp stay helper calls here; isEqual(X, null|bool|non-numeric "lit") becomes a switch over `(object)(X)` copying the helper's type tests i...
 export function csharpInlineHelperSwitch (objectNull: boolean, content: string): string {
     if (!objectNull || !/(?<![A-Za-z0-9_.])isEqual\(/.test (content) || /^namespace Tests\b/m.test (content)) { return content; }
-    // Double.TryParse can never read it: isEqual answers false at its isNumber gate unless both are equal strings
     const neverNumeric = (body: string) => /^[\x20-\x7e]*$/.test (body) && !/[\\"]/.test (body) && !/nan|inf/i.test (body) && (!/[0-9]/.test (body) || /[A-DF-Za-df-z]/.test (body));
     const state = csharpGetPassCache (content, true);
     const lines = state.lines.slice ();
@@ -8261,7 +7557,6 @@ export function csharpInlineHelperSwitch (objectNull: boolean, content: string):
         if (k === 'null') return `(((object)(${x})) == null)`;
         if ((k === 'true') || (k === 'false')) return `(((object)(${x})) is ${k})`;
         if (lit) return neverNumeric (k.slice (1, -1)) ? `(((object)(${x})) is ${k})` : undefined;
-        // an int literal: the plain `X == n` only when the printed declaration proves X an int / Int64 (or their nullable forms: a null box answers false in both); every other site keeps ...
         const isLit = (t: string) => /^-?\d{1,9}$/.test (csharpStripParens (t));
         const name = isLit (k) ? x : (isLit (x) ? k : undefined);
         if (name === undefined) return undefined;
@@ -8277,7 +7572,6 @@ export function csharpInlineHelperSwitch (objectNull: boolean, content: string):
         let masked = state.masked[i];
         if (!masked.includes ('isEqual(')) continue;
         const starts = Array.from (masked.matchAll (/(?<![A-Za-z0-9_.])isEqual\(/g), (m) => m.index);
-        // innermost first: a later start is never the container of an earlier one
         for (const s of starts.reverse ()) {
             const open = s + 'isEqual'.length;
             const close = csharpHelperCallEnd (masked, open);
@@ -8298,7 +7592,6 @@ export function csharpInlineHelperSwitch (objectNull: boolean, content: string):
     }
     return changed ? lines.join ('\n') : content;
 }
-// snippet checks (run from csharpNativeEmissionSelfTest)
 function inlineHelperSwitchSnippetChecks (): string[] {
     const problems: string[] = [];
     const wrap = (body: string, ns = 'ccxt') => `namespace ${ns};\npublic partial class t : Exchange\n{\n    public virtual object f(object x, object y, int z = 0)\n    {\n${body}\n    }\n}\n`;
@@ -8326,10 +7619,8 @@ function inlineHelperSwitchSnippetChecks (): string[] {
         [ 'getIndexOf call target', '        int p = getIndexOf(x, this.f(x, y));' ],
         [ 'isTrue object', '        if (isTrue(x)) { }' ], // unproven operand keeps the helper call
         [ 'isTrue call', '        if (isTrue(this.isDictionary(x))) { }' ],
-        // an object receiver with a literal needle keeps the plain helper call
         [ 'getIndexOf object receiver', '        int p = getIndexOf(x, "?");' ],
         [ 'in string', '        string s = "isTrue(x)"; // isTrue(x)' ],
-        // an unproven getArrayLength keeps the helper call (never an inline switch)
         [ 'getArrayLength object', '        for (int i = 0; i < getArrayLength(x); i++) { }' ],
         [ 'getArrayLength call arg', '        int n = getArrayLength(this.f(x, y));' ],
     ];
@@ -8338,7 +7629,6 @@ function inlineHelperSwitchSnippetChecks (): string[] {
     if (csharpInlineHelperSwitch (true, wrap ('        if (isTrue(x)) { }', 'Tests')) !== wrap ('        if (isTrue(x)) { }', 'Tests')) problems.push ('inline helper switch snippet checks tests namespace changed');
     return problems;
 }
-// exact snippet checks: `pass (wrap (body[, sig]))` must equal `wrap (expected[, sig])` and be a fixed point
 function exactSnippetChecker (problems: string[], label: string, pass: (text: string) => string, wrap: (body: string, sig?: string) => string) {
     return (name: string, body: string, expected: string, sig?: string) => {
         const output = pass (wrap (body, sig));
@@ -8346,7 +7636,6 @@ function exactSnippetChecker (problems: string[], label: string, pass: (text: st
         if (pass (output) !== output) problems.push (`${label}: ${name}: not idempotent`);
     };
 }
-// tuple-slot: `getValue(this.handleXAndParams(..), 0)` -> `this.handleXAndParams(..)[0]`. These producers always return a two-element List<object> (cs/ccxt/base, bitget), so the i...
 export function csharpTupleSlotRead (objectNull: boolean, content: string): string {
     if (!objectNull || !/\bgetValue\(this\.handle/.test (content) || /^namespace Tests;/m.test (content)) { return content; }
     const producers = [ 'handleMarketTypeAndParams', 'handleSubTypeAndParams', 'handleProductTypeAndParams', 'handleOptionAndParams', 'handleOptionAndParams2' ];
@@ -8383,7 +7672,6 @@ export function tupleSlotReadSnippetChecks (): string[] {
     if (csharpTupleSlotRead (false, wrap ('        object t = getValue(this.handleOptionAndParams(p, "f", "o"), 0);')) !== wrap ('        object t = getValue(this.handleOptionAndParams(p, "f", "o"), 0);')) problems.push ('tuple-slot: fired in a non-final pass');
     return problems;
 }
-// 77c4 (run from the --self-test path): a null-seeded local whose writes are all element 1 of the params-tuple helpers (base handle*AndParams, the awaited bitget handleUTAAndParam...
 export function nullSeedParamsSlotChecks (): string[] {
     const problems: string[] = [];
     const config: any = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
@@ -8404,7 +7692,6 @@ export function nullSeedParamsSlotChecks (): string[] {
     expect ('bitget fetchMarketLeverageTiers (awaited venue tuple)', method ('./ts/src/bitget.ts', 'fetchMarketLeverageTiers'), [ 'IDictionary<string, object> paramsMarginMode = null;', 'paramsMarginMode = (IDictionary<string, object>)((IList<object>)utaparamsMarginModeVariable)[1];', ]);
     return problems;
 }
-// 77c5 snippet checks (part of `csharpTranspiler.ts --self-test`): copies of a typed local / core parameter and the omit writes of such copies name the source's type; an untyped s...
 export function copyLocalSnippetChecks77c5 (): string[] {
     const problems: string[] = [];
     const config: any = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
@@ -8420,7 +7707,6 @@ export function copyLocalSnippetChecks77c5 (): string[] {
     check ('omit of an object receiver keeps object', 'f (o) { let q = o; if (o) { q = this.omit (o, "x"); } return this.safeString (q, "a"); }', 'object q = o;');
     return problems;
 }
-// 77c7: `this.<base helper / venue builder>(...)` locals typed from the callee's own C# signature (build/csharp-local-types.js, block "77c7"); each case fails on the parent, each ...
 export function helperReturnLocalsSnippetChecks (): string[] {
     const problems: string[] = [];
     const config: any = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
@@ -8434,12 +7720,10 @@ export function helperReturnLocalsSnippetChecks (): string[] {
         [ 'per-declaration Sig builder', 'signUserSignedAction (t: Dict, m: Dict): Dict { const signature = { \'r\': 1 }; return signature; }\n buildSendAssetSig (m: Dict): Dict { return this.signUserSignedAction ({}, m); }\n g (p) { const sig = this.buildSendAssetSig (p); return this.hash (sig, 1, 1); }', 'Dictionary<string, object> sig = this.buildSendAssetSig(p);' ],
     ];
     for (const [ name, body, expected ] of cases) { const out = print (body); if (!out.includes (expected)) problems.push (`77c7 helper-return locals: ${name}: ${out.replace (/\n/g, ' | ').slice (-400)}`); }
-    // a Sig builder whose return path is not a proven dict keeps object, and so does its caller
     const kept = print ('buildSendAssetSig (m: Dict): Dict { return m; }\n g (p) { const sig = this.buildSendAssetSig (p); return this.hash (sig, 1, 1); }');
     if (!kept.includes ('object sig = this.buildSendAssetSig(p);')) problems.push (`77c7 helper-return locals: unproven builder retyped: ${kept.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
 }
-// 84c5: copies of typed parameters and their extend / omit results (build/csharp-local-types.js, block "84c5"); each case fails on the parent, each keep holds there
 export function copyLocalSnippetChecks84c5 (): string[] {
     const problems: string[] = [];
     const config: any = { verbose: false, csharp: { dictParamsMethods: [ 'fetchBalance' ], parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
@@ -8455,11 +7739,9 @@ export function copyLocalSnippetChecks84c5 (): string[] {
     check ('copy of the typed params bag with only helper uses keeps object', 'async fetchBalance (params = {}) { let q = params; q = this.omit (params, "x"); return this.extend ({}, q); }', 'object q = parameters;');
     check ('params bag of an unlisted method keeps object', 'async fooBar (params = {}) { let q = params; return this.safeString (q, "a"); }', 'object q = parameters;');
     check ('R3 keeps a plain Dictionary omit result Dictionary', 'async fetchBalance (params = {}) { const q = this.omit ({}, "x"); return this.extend ({}, q); }', 'Dictionary<string, object> q = this.omit(');
-    // R2 (slot-1 writes into a typed bag copy) proves through the base Exchange.ts / ts/src corpus tables (nullSeedElement1Call / tupleDictSlotCall), which an in-memory snippet cannot...
     check ('written params bag keeps object', 'async fetchBalance (params = {}) { params = this.omit (params, "y"); let q = params; return this.safeString (q, "a"); }', 'object q = parameters;');
     return problems;
 }
-// ral-84c7: locals initialised by a helper whose result is a non-null string print `string` and their `+` reads print the native concatenation (no null-guarded object concat)
 export function nonNullStringCallSnippetChecks84c7 (): string[] {
     const problems: string[] = [];
     const config: any = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
@@ -8471,20 +7753,16 @@ export function nonNullStringCallSnippetChecks84c7 (): string[] {
         [ 'same-file literal-concat helper', 'chan (id: string, deltas: boolean = false): string { if (deltas) { return \'book.\' + id + \'.d\'; } return \'book.\' + id; }\n g (id) { const c = this.chan (id, true); const k = c + \':requested\'; return this.hash (k, 1, 1); }', 'string c = this.chan(id, true);' ],
     ];
     for (const [ name, body, expected ] of cases) { const out = print (body); if (!out.includes (expected)) problems.push (`84c7 non-null string call locals: ${name}: ${out.replace (/\n/g, ' | ').slice (-400)}`); }
-    // ral-84c7 R2: pass-through helpers keep the argument's collection type
     const passThrough = (transpiler as any).transpileCSharp ('class Test {\n clone (o) { return o; }\n requireValue (v, m) { return v; }\n hash (a, b, c) { return a; }\n'
         + ' f (p) { const position = { \'a\': 1 }; const s = this.clone (position); s[\'side\'] = \'short\'; const r = this.requireValue (position, \'m\'); r[\'x\'] = 1; return this.hash (s, r, 1); }\n}').content as string;
     if (!passThrough.includes ('Dictionary<string, object> s = ((Dictionary<string, object>)this.clone(position));')) problems.push (`84c7 pass-through clone: ${passThrough.replace (/\n/g, ' | ').slice (-400)}`);
     if (!passThrough.includes ('Dictionary<string, object> r = ((Dictionary<string, object>)this.requireValue(position, "m"));')) problems.push (`84c7 pass-through requireValue: ${passThrough.replace (/\n/g, ' | ').slice (-400)}`);
-    // a helper with a non-literal return path keeps object
     const kept = print ('chan (id) { if (id) { return \'a\'; } return id; }\n g (id) { const c = this.chan (id); const k = c + \':r\'; return this.hash (k, 1, 1); }');
     if (!kept.includes ('object c = this.chan(id);')) problems.push (`84c7 non-null string call locals: unproven helper retyped: ${kept.replace (/\n/g, ' | ').slice (-400)}`);
-    // ral-87c7: the clock string seeding a guarded `+` chain takes the non-null `string`, so the chain local is native too
     const signed = print ('sign (method, path) { const ts = this.numberToString (this.milliseconds ()); let auth = ts + method + path; if (path) { auth = auth + \'?\'; } return this.hash (auth, 1, 1); }');
     for (const expected of [ 'string ts = callDynamically(this, "numberToString"', 'string auth = ((ts + method) + (path));', 'auth = (auth + "?");' ]) {
         if (!signed.includes (expected)) problems.push (`87c7 clock-string seed of a guarded concat: ${expected}: ${signed.replace (/\n/g, ' | ').slice (-400)}`);
     }
-    // ral-87c7 R2: an Int64 sum bound clamped by an int length and read only by comparisons
     const chunked = (transpiler as unknown as { transpileCSharp (src: string): { content: string }, transpileCSharpByPath (file: string): { content: string } }).transpileCSharp ('class Test {\n sum (a, b) { return a; }\n safeInteger (o, k, d = undefined) { return d; }\n'
         + ' f (ids: string[]) { const n = ids.length; const size = this.safeInteger ({}, \'x\', 50); let start = 0; const out = []; while (start < n) { let end = this.sum (start, size); if (end > n) { end = n; } for (let i = start; i < end; i++) { out.push (ids[i]); } start = this.sum (start, size); } return out; }\n}').content as string;
     for (const expected of [ 'Int64 end = this.sum(start, size);', 'if (end > n)' ]) {
@@ -8493,11 +7771,9 @@ export function nonNullStringCallSnippetChecks84c7 (): string[] {
     const escaped = (transpiler as unknown as { transpileCSharp (src: string): { content: string }, transpileCSharpByPath (file: string): { content: string } }).transpileCSharp ('class Test {\n sum (a, b) { return a; }\n safeInteger (o, k, d = undefined) { return d; }\n'
         + ' f (ids: string[]) { const n = ids.length; const size = this.safeInteger ({}, \'x\', 50); let start = 0; let end = this.sum (start, size); if (end > n) { end = n; } return [ start, end ]; }\n}').content as string;
     if (!escaped.includes ('object end = this.sum(start, size);')) problems.push (`87c7 Int64 sum bound: escaping read retyped: ${escaped.replace (/\n/g, ' | ').slice (-500)}`);
-    // ral-87c7 R3: element read of a local map whose every element write is a list
     const bucketBody = (tail: string) => 'class Test {\n safeList (o, k, d = undefined) { return d; }\n hash (a, b, c) { return a; }\n'
         + ' f (keys: string[], rows: string[]) { const byKey = {}; for (let i = 0; i < keys.length; i++) { const k = keys[i]; if (!(k in byKey)) { byKey[k] = []; } const g = this.safeList (byKey, k, []); g.push (rows[i]); byKey[k] = g; }' + tail + ' }\n}';
     const bucket = (transpiler as unknown as { transpileCSharp (src: string): { content: string }, transpileCSharpByPath (file: string): { content: string } }).transpileCSharp (bucketBody (' const out = []; for (let i = 0; i < keys.length; i++) { const grouped = byKey[keys[i]]; for (let j = 0; j < grouped.length; j++) { out.push (grouped[j]); } } return out;')).content as string;
-    // ral-90c7: the bucket map itself is Dictionary<string, List<object>>, so a string-keyed read needs no cast back
     const typedBucket = (tail: string) => (transpiler as unknown as { transpileCSharp (src: string): { content: string } }).transpileCSharp ('type Str = string | undefined;\nclass Test {\n safeList (o, k, d = undefined) { return d; }\n safeString (o, k, d = undefined): Str { return d; }\n hash (a, b, c) { return a; }\n'
         + ' f (rows) { const byKey = {}; for (let i = 0; i < rows.length; i++) { const k = this.safeString (rows[i], \'id\'); if (k === undefined) { continue; } if (!(k in byKey)) { byKey[k] = []; } const g = this.safeList (byKey, k, []); g.push (rows[i]); byKey[k] = g; } const out = []; for (let i = 0; i < rows.length; i++) { const m = this.safeString (rows[i], \'id\');' + tail + ' } return out; }\n}').content as string;
     const typed = typedBucket (' if ((m === undefined) || !(m in byKey)) { continue; } const grouped = byKey[m]; for (let j = 0; j < grouped.length; j++) { out.push (grouped[j]); }');
@@ -8505,10 +7781,8 @@ export function nonNullStringCallSnippetChecks84c7 (): string[] {
         if (!typed.includes (expected)) problems.push (`90c7 list-bucket map value type: ${expected}: ${typed.replace (/\n/g, ' | ').slice (-700)}`);
     }
     if (typed.includes ('((List<object>)') || typed.includes ('((IDictionary<string,object>)byKey)')) problems.push (`90c7 list-bucket map value type: cast kept: ${typed.replace (/\n/g, ' | ').slice (-700)}`);
-    // a map with an element read that is not a local's initializer keeps Dictionary<string, object>
     const escapedMap = typedBucket (' const grouped = byKey[m]; out.push (grouped.length); out.push (byKey[m]);');
     if (escapedMap.includes ('List<object>> byKey')) problems.push (`90c7 list-bucket map value type: other element read retyped the map: ${escapedMap.replace (/\n/g, ' | ').slice (-700)}`);
-    // ral-92c7: a self padStart write keeps the non-null string; a hex string also passed to calls is typed by its .length read
     const bare = (body: string) => (transpiler as unknown as { transpileCSharp (src: string): { content: string } }).transpileCSharp ('class Test {\n hash (a, b, c) { return a; }\n read (h, o) { return o; }\n' + body + '\n}').content;
     const padded = bare ('g (fee) { let h = this.intToBase16 (fee); h = h.padStart (24, \'0\'); const p = h + \'00\'; return this.hash (p, 1, 1); }');
     if (!padded.includes ('string h = ') || !padded.includes ('string p = (h + "00");')) problems.push (`92c7 self padStart write: ${padded.replace (/\n/g, ' | ').slice (-400)}`);
@@ -8516,25 +7790,21 @@ export function nonNullStringCallSnippetChecks84c7 (): string[] {
     if (!frame.includes ('string h = ') || !frame.includes ('h?.Length') || frame.includes ('((string)h)')) problems.push (`92c7 string-receiver call argument: ${frame.replace (/\n/g, ' | ').slice (-400)}`);
     const argOnly = bare ('g (m) { const h = this.binaryToBase16 (m); return this.read (h, 1); }');
     if (!argOnly.includes ('object h = ')) problems.push (`92c7 string-receiver call argument: argument-only local retyped: ${argOnly.replace (/\n/g, ' | ').slice (-400)}`);
-    // ral-92c7 R4: a JSON.parse result whose first use (the next statement) needs a map is declared Dictionary
     const parsedMap = bare ('g (t, a) { const w = JSON.parse (t); w[\'x\'] = a; if (\'m\' in w) { w[\'m\'] = a; } return this.hash (w, 1, 1); }');
     if (!parsedMap.includes ('Dictionary<string, object> w = ((Dictionary<string, object>)') || parsedMap.includes ('((IDictionary<string,object>)w)')) problems.push (`92c7 JSON.parse map local: ${parsedMap.replace (/\n/g, ' | ').slice (-400)}`);
     const parsedLater = bare ('g (t, a) { const w = JSON.parse (t); const n = this.hash (a, 1, 1); w[\'x\'] = n; return w; }');
     if (!parsedLater.includes ('object w = ')) problems.push (`92c7 JSON.parse map local: map use not next retyped: ${parsedLater.replace (/\n/g, ' | ').slice (-400)}`);
-    // ral-93c7: a helper declared once whose every return is an object literal, read as x[k]
     const req = (use: string) => bare ('unsubscribeRequest (c) { return { \'id\': c, \'method\': \'unsubscribe\' }; }\n g (c) { const u = this.unsubscribeRequest (c); ' + use + ' }');
     const literalDict = req ('return u[\'id\'];');
     if (!literalDict.includes ('Dictionary<string, object> u = ((Dictionary<string, object>)') || literalDict.includes ('getValue(u')) problems.push (`93c7 literal dict helper result: ${literalDict.replace (/\n/g, ' | ').slice (-400)}`);
     const literalPassed = req ('return this.hash (u, 1, 1);');
     if (!literalPassed.includes ('object u = ')) problems.push (`93c7 literal dict helper result: hand-off only retyped: ${literalPassed.replace (/\n/g, ' | ').slice (-400)}`);
-    // ral-93c7 R3: `const c = this.currencies` read only by key reads the hand-written currenciesDict view
     const view = bare ('g (code) { const c = this.currencies; if (code in c) { return c[code]; } return undefined; }');
     if (!view.includes ('IDictionary<string, object> c = this.currenciesDict;')) problems.push (`93c7 currencies view local: ${view.replace (/\n/g, ' | ').slice (-400)}`);
     const viewPassed = bare ('g (code) { const c = this.currencies; return this.hash (c, code, 1); }');
     if (!viewPassed.includes ('object c = ')) problems.push (`93c7 currencies view local: hand-off retyped: ${viewPassed.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
 }
-// 87c4 snippet checks (part of `csharpTranspiler.ts --self-test`): a `let x: Str = undefined` read as a string receiver is declared `string?`, its same-file string-call write need...
 export function nullSeedNativeStringChecks87c4 (): string[] {
     const problems: string[] = [];
     const config = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
@@ -8547,17 +7817,14 @@ export function nullSeedNativeStringChecks87c4 (): string[] {
     if (!out.includes ('string? x = null;') || out.includes ('((string)x)')) problems.push (`87c4 null-seed native string: ${out.replace (/\n/g, ' | ').slice (-400)}`);
     const kept = print ('f (o, a: Str) { let x: Str = undefined; if (o) { x = this.signed (a); } return x; }');
     if (!kept.includes ('object x = null;')) problems.push (`87c4 null-seed native string: seed with no string use retyped: ${kept.replace (/\n/g, ' | ').slice (-400)}`);
-    // R2: a null seed written by `this.sum (a, b)` over integer operands and read by `<` is Int64? (needs the corpus' typed until/since)
     const whitebit: string = emit.transpileCSharpByPath ('./ts/src/whitebit.ts').content;
     const start = whitebit.indexOf (' fetchOHLCV(');
     const body = (start < 0) ? '' : whitebit.slice (start, whitebit.indexOf ('\n    }\n', start));
     if (!body.includes ('Int64? endTime = null;')) problems.push ('87c4 R2 null-seed sum write: whitebit fetchOHLCV endTime not Int64?');
-    // R4: `let p = undefined; p = this.safeDict (o, 1, {}); … p = this.omit (p, k)` is IDictionary, so the omit binds the dict overload
     const r4 = print ('safeDict (o, k, d = undefined) { return d; }\n omit (o, k) { return o; }\n f (o) { let p = undefined; p = this.safeDict (o, 1, {}); if (o) { p = this.omit (p, \'a\'); } return p; }');
     if (!r4.includes ('IDictionary<string, object> p = null;')) problems.push (`87c4 R4 null-seed self-omit: ${r4.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
 }
-// ral-90c4 snippet checks (part of `csharpTranspiler.ts --self-test`)
 export function nullSeedChecks90c4 (): string[] {
     const problems: string[] = [];
     const config = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
@@ -8566,18 +7833,14 @@ export function nullSeedChecks90c4 (): string[] {
     const emit = transpiler as unknown as { transpileCSharp (src: string): { content: string } };
     const pre = 'type Str = string | undefined;\nclass Test {\n signed (a: Str): Str { if (a === undefined) { return undefined; } return \'-\' + a; }\n';
     const print = (body: string) => emit.transpileCSharp (pre + body + '\n}').content;
-    // R1: a `Str` null seed read as the LEFT of `+` keeps the printer's guarded concat, typed string?, no ((object)..) box
     const r1 = print ('f (o, a: Str) { let x: Str = undefined; if (o) { x = \'p\'; } x += \'?\' + a; return x; }');
     if (!r1.includes ('string? x = null;') || r1.includes ('((object)(x == null')) problems.push (`90c4 R1 null-seed guarded concat: ${r1.replace (/\n/g, ' | ').slice (-400)}`);
-    // R2: a `typeof r === 'string'` const alias guards the copy `x = r` like the direct test, so the receiver prints natively
     const r2 = print ('f (r) { let x: Str = undefined; const isString = (typeof r === \'string\'); if (isString) { x = r; } else { x = this.signed (\'a\'); } const u = (x as string).toUpperCase (); return u; }');
     if (!r2.includes ('string? x = null;') || !r2.includes ('x = ((string)r);')) problems.push (`90c4 R2 typeof alias copy: ${r2.replace (/\n/g, ' | ').slice (-400)}`);
-    // R4: a concat write whose left leaf is a typed string local, into a seed compared with a string literal: native ==
     const r4 = print ('safeString (o, k, d = undefined): Str { return d; }\n f (o) { let x: Str = undefined; const a = this.safeString (o, 4); const b = this.safeString (o, 5); if (a === \'limit\') { x = a; } else { x = a + \' \' + b; } if (x === \'stop loss\') { return 1; } return 0; }');
     if (!r4.includes ('string? x = null;') || !r4.includes ('x == "stop loss"')) problems.push (`90c4 R4 concat write: ${r4.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
 }
-// ral-87c5 R1: a copy of a typed string local whose `+` reads are left operands prints `string?` and keeps the printer's null-guarded concatenation, minus the `((object)…)` box
 export function copyLocalSnippetChecks87c5 (): string[] {
     const problems: string[] = [];
     const config = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
@@ -8588,19 +7851,15 @@ export function copyLocalSnippetChecks87c5 (): string[] {
     const out = print ('f (o) { const orderType = this.safeString (o, \'t\'); const q = orderType; const z = q + \'.x\'; const y = q + \'.y\'; return this.hash (z, y, 1); }');
     if (!out.includes ('string? q = orderType;')) problems.push (`87c5 string copy: not typed: ${out.replace (/\n/g, ' | ').slice (-400)}`);
     if (!out.includes ('string? z = ((string)(q == null ? null : q + ".x"));')) problems.push (`87c5 string copy: guarded read not native: ${out.replace (/\n/g, ' | ').slice (-400)}`);
-    // R2: a Dictionary omit result later written from an IDictionary reader and through omit itself
     const widened = (transpiler as unknown as { transpileCSharp (src: string): { content: string }, transpileCSharpByPath (file: string): { content: string } }).transpileCSharp ('type Dict = { [key: string]: any };\nclass Test {\n omit (o, k): Dict { return o; }\n safeDict (o, k, d = undefined): Dict { return d; }\n hash (a, b, c) { return a; }\n'
         + ' f (o) { let p = this.omit ({}, \'a\'); if (o) { p = this.safeDict (o, \'b\'); } p = this.omit (p, \'c\'); return this.hash (p, 1, 1); }\n}').content as string;
     if (!widened.includes ('IDictionary<string, object> p = this.omit(')) problems.push (`87c5 R2 dictionary widening: ${widened.replace (/\n/g, ' | ').slice (-400)}`);
-    // R3: self-concat writes `x = x + r` keep the guarded form, now without the box
     const selfWrite = print ('f (o, e) { const id = this.safeString (o, \'i\'); let s = id; if (e) { s = s + \'-\' + e; } const k = s + \':\'; return this.hash (k, 1, 1); }');
     if (!selfWrite.includes ('string? s = id;') || !selfWrite.includes ('s = (s == null ? null : s + "-" + ')) problems.push (`87c5 R3 string self write: ${selfWrite.replace (/\n/g, ' | ').slice (-400)}`);
-    // a copy of an untyped value keeps object
     const kept = print ('f (o, r) { let q = o; q = q + \'?\' + r; return this.hash (q, 1, 1); }');
     if (!kept.includes ('object q = o;')) problems.push (`87c5 string copy: untyped source retyped: ${kept.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
 }
-// null-seed consumer checks (part of `csharpTranspiler.ts --self-test`)
 export function nullSeedChecks92c4 (): string[] {
     const problems: string[] = [];
     const config = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
@@ -8609,18 +7868,14 @@ export function nullSeedChecks92c4 (): string[] {
     const emit = transpiler as unknown as { transpileCSharp (src: string): { content: string } };
     const pre = 'type Str = string | undefined;\nclass Test {\n signed (a: Str): Str { if (a === undefined) { return undefined; } return \'-\' + a; }\n currency (c) { return {}; }\n';
     const print = (body: string) => emit.transpileCSharp (pre + body + '\n}').content;
-    // a Str seed compared with a non-numeric string literal prints the native != on string?
     const lit = print ('f (o, a: Str) { let x: Str = undefined; if (o) { x = this.signed (a); } return (x !== \'\') ? 1 : 0; }');
     if (!lit.includes ('string? x = null;') || !lit.includes ('(x != "")')) problems.push (`literal-compare seed: ${lit.replace (/\n/g, ' | ').slice (-400)}`);
-    // the currency-row id read is a string write: the receiver call prints natively
     const row = print ('f (code: Str, n: Str) { const currency = this.currency (code); let id: Str = undefined; if (n === undefined) { id = currency[\'id\']; } return id.toUpperCase (); }');
     if (!row.includes ('string? id = null;') || !row.includes ('id.ToUpper()')) problems.push (`currency-row id write: ${row.replace (/\n/g, ' | ').slice (-400)}`);
-    // slot 0 of hyperliquid isUnifiedEnabled is its bool? local: a seed compared `=== true` prints native ==
     const hl: string = (transpiler as unknown as { transpileCSharpByPath (file: string): { content: string } }).transpileCSharpByPath ('./ts/src/hyperliquid.ts').content;
     const t0 = hl.search (/ transfer\(/i);
     const tb = (t0 < 0) ? '' : hl.slice (t0, hl.indexOf ('\n    }\n', t0));
     if (!tb.includes ('bool? isUnified = null;') || !tb.includes ('(isUnified == true)')) problems.push ('hyperliquid transfer isUnified not bool? / native ==');
-    // a ws url seed written from `wsUrls['public']` (wsUrls = this.safeDict (this.urls['api'], 'ws', {})) and read `url as string`
     const wsu = print ('describe () { return { \'urls\': { \'api\': { \'ws\': { \'public\': \'wss://a\', \'private\': \'wss://b\' } } } }; }\n safeDict (o, k, d = undefined) { return d; }\n watch (u: string) { return u; }\n f (o) { const wsUrls = this.safeDict (this.urls[\'api\'], \'ws\', {}); let url: Str = undefined; if (o) { url = wsUrls[\'public\']; } else { url = wsUrls[\'private\']; } return this.watch (url as string); }');
     if (!wsu.includes ('string? url = null;') || !wsu.includes ('url = ((string)(wsUrls')) problems.push (`ws url element write: ${wsu.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
@@ -8631,13 +7886,11 @@ export function nullSeedChecks93c4 (): string[] {
     const transpiler = new Transpiler (config);
     setupCsharpPrinter (transpiler);
     const emit = transpiler as unknown as { transpileCSharp (src: string): { content: string } };
-    // `const c = x; x = (c === undefined) ? {} : c`: the const copy is the self arm, so the dict seed stays typed
     const src = 'type NullableDict = { [key: string]: unknown } | undefined;\nclass Test {\n f (o, b: string) { let h: NullableDict = undefined; if (o) { h = { \'a\': 1 }; } const c = h; h = (c === undefined) ? {} : c; h[\'r\'] = b; return h; }\n}';
     const out = emit.transpileCSharp (src).content;
     if (!out.includes ('Dictionary<string, object> h = null;') || !out.includes ('h["r"] = b;')) problems.push (`const-copy self ternary: ${out.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
 }
-// a safeString seed rewritten from an element of its own split keeps `string?` (part of `--self-test`)
 export function readerSeedElementWriteChecks (): string[] {
     const problems: string[] = [];
     const config = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
@@ -8653,7 +7906,6 @@ export function readerSeedElementWriteChecks (): string[] {
     if (!callee.includes ('string? i = "GTC";') || !callee.includes ('(i != "RPI")')) problems.push (`literal seed written from a string? method: ${callee.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
 }
-// generic `List<T> filterBy*SinceLimit<T>(IList<T> ...)`: T comes from the first argument alone, so the later arguments may carry any printed form (no space, nested casts such as ...
 function h28C03FilteredReturnIsTyped (value: string, targetType: string, methodLines: string[]): boolean | undefined {
     const head = /^this\.(?:filterBySinceLimit|filterBySymbolSinceLimit|filterByCurrencySinceLimit)\(([A-Za-z_]\w*),/.exec (value)
     if ((head === null) || (targetType !== 'List<Dictionary<string, object>>')) { return undefined }
@@ -8668,13 +7920,11 @@ function h28C03FilteredReturnIsTyped (value: string, targetType: string, methodL
     const types = csharpRetMethodBindings (methodLines).get (head[1])
     return ((types !== undefined) && (types.length === 1) && (types[0] === targetType)) ? true : undefined
 }
-// an IDictionary<string, object> core (options-cache readers) returns only safeDict reads or locals bound once as IDictionary; anything else fails the build instead of adding a co...
 function h29C03IDictReturnIsTyped (expr: string, targetType: string, methodLines: string[]): boolean | undefined {
     if (targetType !== 'IDictionary<string, object>') { return undefined }
     const value = expr.trim ()
     if (value === 'null') { return true }
     if (/^this\.safeDict\(/.test (value)) {
-        // the call must be the whole expression: its opening paren closes on the last character
         return csharpMatchingClose (value, value.indexOf ('('), '(', ')', '"') === value.length - 1
     }
     if (CSHARP_RET_IDENTIFIER.test (value)) {
@@ -8683,7 +7933,6 @@ function h29C03IDictReturnIsTyped (expr: string, targetType: string, methodLines
     }
     return false
 }
-// an IDictionary<string, object> return that is one whole call of a hand-written outcome reader (outcome / safeOutcome, declared IDictionary in PredictionExchange.cs) or the base ...
 function h30C03OutcomeReturnIsTyped (expr: string, targetType: string): boolean | undefined {
     if (targetType !== 'IDictionary<string, object>') { return undefined }
     const value = expr.trim ()
@@ -8691,7 +7940,6 @@ function h30C03OutcomeReturnIsTyped (expr: string, targetType: string): boolean 
     if (m === null) { return undefined }
     return csharpMatchingClose (value, m[0].length - 1, '(', ')', '"') === value.length - 1 ? true : undefined
 }
-// a `let x: Dict` written from slot 1 of a tuple helper whose printed slot is IDictionary keeps that type; an unannotated let, a write of another kind and an unlisted helper keep ...
 export function tupleSlotDictLetChecks (): string[] {
     const problems: string[] = [];
     const transpiler = new Transpiler ({ verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } } as any);
@@ -8707,7 +7955,7 @@ export function tupleSlotDictLetChecks (): string[] {
     check ('later write of another kind keeps object', 'f (c, m: Str) { let t: Str = "SPOT"; let q: Dict = {}; if (c) { [ t, q ] = this.getInstType (m, q); } q = (t as any); return this.extend (q, { "a": t }); }', 'object q = new Dictionary<string, object>()');
     return problems;
 }
-// ---- H131-C01: route safeDeterministicCall overrides through the typed endpoint delegates before typeCores
+// ==== route safeDeterministicCall overrides through the typed endpoint delegates before typeCores ====
 function h131C01RewriteSafeDeterministicCallOverride (content: string): string {
     const marker = 'public async override Task<object> safeDeterministicCall(';
     if (!content.includes (marker)) { return content; }
@@ -8730,7 +7978,7 @@ function h131C01RewriteSafeDeterministicCallOverride (content: string): string {
     }
     return lines.join ('\n');
 }
-// ---- H140-C01: route bracket-dispatched exchange calls in generated tests through invokeExchangeDynamically
+// ==== route bracket-dispatched exchange calls in generated tests through invokeExchangeDynamically ====
 function h140C01RewriteTestCallDynamically (content: string): string {
     if (!content.includes ('callDynamically(exchange, ')) { return content; }
     const fn = content.includes ('string method = "watchLiquidations";') ? 'invokeExchangeDynamicallyList' : 'invokeExchangeDynamically';
@@ -8739,7 +7987,7 @@ function h140C01RewriteTestCallDynamically (content: string): string {
         .replace (/await \(\(Task<object>\)callDynamically\(exchange, ([^,]+), new object\[\] \{\s*\}\)\)/g, `await ${fn}(exchange, $1)`)
         .replace (/await \(\(Task<object>\)callDynamically\(exchange, ([^,]+), new object\[\] \{ ([^}]+) \}\)\)/g, `await ${fn}(exchange, $1, $2)`);
 }
-// ---- H140-C03: concrete struct / struct-list return identity ----
+// ==== concrete struct / struct-list return identity ====
 function h140C03ReturnIsTyped (expr: string, targetType: string, methodLines: string[]): boolean | undefined {
     const trimmed = expr.trim ();
     if (targetType === 'Dictionary<string, object>' && /^(?:this|base)\.extend\(/.test (trimmed) && csharpMatchingClose (trimmed, trimmed.indexOf ('('), '(', ')', '"') === trimmed.length - 1) {
@@ -8787,7 +8035,7 @@ function h140C03ReturnIsTyped (expr: string, targetType: string, methodLines: st
     }
     return undefined;
 }
-// ---- H141-C03: concrete struct-list parsers & remaining typed-core consumers ----
+// ==== concrete struct-list parsers & remaining typed-core consumers ====
 function h141C03NativeDictLiteral (value: string): string {
     let inner = value.trim ();
     if (inner.startsWith ('((object)') && inner.endsWith (')') && csharpMatchingClose (inner, 0, '(', ')', '"') === inner.length - 1) {
@@ -8802,7 +8050,6 @@ function h141C03TypedCoreLowering (content: string): string {
         return content;
     }
     let out = content;
-    // BaseExchange.parseMarginModifications -> List<ccxt.MarginModification>
     out = out.replace (
         /public virtual List<object> parseMarginModifications\(IList<object> response, IList<object> symbols = null, object symbolKey = null, object marketType = null\)\n(\s*)\{\n(\s*)List<object> marginModifications = new List<object>\(\) \{\};\n([\s\S]*?)marginModifications\.Add\((this\.parseMarginModification\([^\n]+\))\);/,
         'public virtual List<ccxt.MarginModification> parseMarginModifications(IList<object> response, IList<object> symbols = null, object symbolKey = null, object marketType = null)\n$1{\n$2List<ccxt.MarginModification> marginModifications = new List<ccxt.MarginModification>() {};\n$3marginModifications.Add(new ccxt.MarginModification($4));'
@@ -8811,7 +8058,6 @@ function h141C03TypedCoreLowering (content: string): string {
         /^(\s*)List<object> (\w+) = this\.parseMarginModifications\(([^\n]+)\);\n(\s*)return ccxt\.BaseExchange\.ToMarginModificationList\((this\.filterBySymbolSinceLimit\(\2,[^\n]+\))\);$/gm,
         '$1List<ccxt.MarginModification> $2 = this.parseMarginModifications($3);\n$4return $5;'
     );
-    // BaseExchange.parseLongShortRatioHistory -> List<ccxt.LongShortRatio>
     out = out.replace (
         /public virtual object parseLongShortRatioHistory\(IList<object> response, IDictionary<string, object> market = null, Int64\? since = null, Int64\? limit = null\)\n(\s*)\{\n(\s*)List<object> rates = new List<object>\(\) \{\};\n(\s*)for \(int i = 0; i < \(response\?\.Count \?\? 0\); i\+\+\)\n(\s*)\{\n(\s*)rates\.Add\((this\.parseLongShortRatio\([^\n]+\))\);\n(\s*)\}\n(\s*)List<object> sorted = this\.sortBy\(rates, "timestamp"\);/,
         'public virtual List<ccxt.LongShortRatio> parseLongShortRatioHistory(IList<object> response, IDictionary<string, object> market = null, Int64? since = null, Int64? limit = null)\n$1{\n$2List<ccxt.LongShortRatio> rates = new List<ccxt.LongShortRatio>() {};\n$3for (int i = 0; i < (response?.Count ?? 0); i++)\n$4{\n$5rates.Add(new ccxt.LongShortRatio($6));\n$7}\n$8List<ccxt.LongShortRatio> sorted = this.sortBy(rates, "timestamp");'
@@ -8820,7 +8066,6 @@ function h141C03TypedCoreLowering (content: string): string {
         /^(\s*)return ccxt\.BaseExchange\.ToLongShortRatioList\((this\.parseLongShortRatioHistory\([^\n]+\))\);$/gm,
         '$1return $2;'
     );
-    // FetchSettlements native List<ccxt.PredictionSettlement> accumulators (kalshi & sxbet)
     out = out.replace (
         /^(\s*)List<object> parsed = new List<object>\(\) \{\};\n(\s*)for \(int i = 0; i < rawSettlementsLength; i\+\+\)\n(\s*)\{\n(\s*)parsed\.Add\((this\.parseSettlement\([^\n]+\))\);\n(\s*)\}\n(\s*)IDictionary<string, object> wantedOutcomeObj = ([^\n]+);\n(\s*)string\? wantedOutcome = ([^\n]+);\n(\s*)List<object> result = new List<object>\(\) \{\};\n(\s*)for \(int i = 0; i < \(parsed\?\.Count \?\? 0\); i\+\+\)\n(\s*)\{\n(\s*)Dictionary<string, object> settlement = \(\(Dictionary<string, object>\)parsed\[i\]\);\n(\s*)if \(\(\(wantedOutcome == null\)\) \|\| \(\(this\.safeString\(settlement, "outcome"\) == wantedOutcome\)\)\)\n(\s*)\{\n(\s*)result\.Add\(settlement\);\n(\s*)\}\n(\s*)\}\n(\s*)return ccxt\.BaseExchange\.ToPredictionSettlementList\((this\.filterBySinceLimit\(result, since, limit, "timestamp"\))\);$/gm,
         '$1List<ccxt.PredictionSettlement> parsed = new List<ccxt.PredictionSettlement>() {};\n$2for (int i = 0; i < rawSettlementsLength; i++)\n$3{\n$4parsed.Add(new ccxt.PredictionSettlement($5));\n$6}\n$7IDictionary<string, object> wantedOutcomeObj = $8;\n$9string? wantedOutcome = $10;\n$11List<ccxt.PredictionSettlement> result = new List<ccxt.PredictionSettlement>() {};\n$12for (int i = 0; i < (parsed?.Count ?? 0); i++)\n$13{\n$14ccxt.PredictionSettlement settlement = parsed[i];\n$15if (((wantedOutcome == null)) || ((settlement.outcome == wantedOutcome)))\n$16{\n$17result.Add(settlement);\n$18}\n$19}\n$20return $21;'
@@ -8829,19 +8074,17 @@ function h141C03TypedCoreLowering (content: string): string {
         /^(\s*)List<object> result = new List<object>\(\) \{\};\n(\s*)int rawTradesLength = rawTrades\.Count;\n(\s*)for \(int i = 0; i < rawTradesLength; i\+\+\)\n(\s*)\{\n(\s*)Dictionary<string, object> settlement = (this\.parseSettlement\([^\n]+\));\n(\s*)if \(\(\(wantedOutcomeId == null\)\) \|\| \(\(this\.safeString\(settlement, "outcomeId"\) == wantedOutcomeId\)\)\)\n(\s*)\{\n(\s*)result\.Add\(settlement\);\n(\s*)\}\n(\s*)\}\n(\s*)return ccxt\.BaseExchange\.ToPredictionSettlementList\(result\);$/gm,
         '$1List<ccxt.PredictionSettlement> result = new List<ccxt.PredictionSettlement>() {};\n$2int rawTradesLength = rawTrades.Count;\n$3for (int i = 0; i < rawTradesLength; i++)\n$4{\n$5ccxt.PredictionSettlement settlement = new ccxt.PredictionSettlement($6);\n$7if (((wantedOutcomeId == null)) || ((settlement.outcomeId == wantedOutcomeId)))\n$8{\n$9result.Add(settlement);\n$10}\n$11}\n$12return result;'
     );
-    // FromMarginModes single dict-key ternary consumer (woofipro FetchMarginMode)
     out = out.replace (
         /^(\s*)(?:object|I?Dictionary<string, object>) (\w+) = ccxt\.BaseExchange\.FromMarginModes\((await this\.FetchMarginModes\([^\n]+\))\);\n(\s*)IDictionary<string, object> (\w+) = this\.safeDict\(\2, \((\w+)\.ContainsKey\("(\w+)"\) \? \6\["\7"\] : null\)\);\n(\s*)if \(\(\5 == null\)\)\n(\s*)\{\n(\s*throw [^\n]+)\n(\s*)\}\n(\s*)return ccxt\.BaseExchange\.ToMarginMode\(\5\);$/gm,
         '$1ccxt.MarginModes $2 = $3;\n$4ccxt.MarginMode? $5 = ($2.marginModes != null && $6.ContainsKey("$7") && $6["$7"] is string $5Key && $2.marginModes.ContainsKey($5Key)) ? $2.marginModes[$5Key] : default(ccxt.MarginMode?);\n$8if (($5 == null))\n$9{\n$10\n$11}\n$12return $5.Value;'
     );
-    // FromAccountList consumer in FetchPositionMode (okx)
     out = out.replace (
         /^(\s*)List<object> accounts = ccxt\.BaseExchange\.FromAccountList\((await this\.FetchAccounts\(\))\);\n(\s*)int length = \(accounts\?\.Count \?\? 0\);\n(\s*)object selectedAccount = null;\n(\s*)if \(length > 1\)\n(\s*)\{\n(\s*)string\? accountId = this\.safeString\(parameters, "accountId"\);\n(\s*)if \(\(accountId == null\)\)\n(\s*)\{\n(\s*)List<object> accountIds = new List<object>\(\) \{\};\n(\s*)for \(int i = 0; i < length; i\+\+\)\n(\s*)\{\n(\s*)accountIds\.Add\(this\.safeString\(this\.safeDict\(accounts, i\), "id", ""\)\);\n(\s*)\}\n(\s*throw [^\n]+)\n(\s*)\} else\n(\s*)\{\n(\s*)Dictionary<string, object> accountsById = this\.indexBy\(accounts, "id"\);\n(\s*)selectedAccount = this\.safeDict\(accountsById, accountId\);\n(\s*)\}\n(\s*)\} else if \(length > 0\)\n(\s*)\{\n(\s*)selectedAccount = \(accounts != null && 0 < accounts\.Count \? accounts\[0\] : null\);\n(\s*)\}\n(\s*)Dictionary<string, object> mainAccount = this\.extend\(new Dictionary<string, object>\(\) \{\}, this\.safeDict\(selectedAccount, "info"\)\);$/gm,
         '$1List<ccxt.Account> accounts = $2;\n$3int length = (accounts?.Count ?? 0);\n$4ccxt.Account? selectedAccount = null;\n$5if (length > 1)\n$6{\n$7string? accountId = this.safeString(parameters, "accountId");\n$8if ((accountId == null))\n$9{\n$10List<object> accountIds = new List<object>() {};\n$11for (int i = 0; i < length; i++)\n$12{\n$13accountIds.Add(accounts[i].id ?? "");\n$14}\n$15\n$16} else\n$17{\n$18Dictionary<string, ccxt.Account> accountsById = this.indexBy(accounts, "id");\n$19selectedAccount = (accountId != null && accountsById.ContainsKey(accountId)) ? accountsById[accountId] : default(ccxt.Account?);\n$20}\n$21} else if (length > 0)\n$22{\n$23selectedAccount = (accounts != null && 0 < accounts.Count ? accounts[0] : default(ccxt.Account?));\n$24}\n$25Dictionary<string, object> mainAccount = this.extend(new Dictionary<string, object>() {}, selectedAccount?.info);'
     );
     return out;
 }
-// ---- H141-C04: concrete typed-core returns and consumers ----
+// ==== concrete typed-core returns and consumers ====
 function h141C04TypedCorePass (content: string): string {
     const lines = content.split ('\n');
     const findBounds = (sigIdx: number, indent: string): [ number, number ] | undefined => {
@@ -8865,41 +8108,11 @@ function h141C04TypedCorePass (content: string): string {
         }
         return bodyEnd;
     };
-    const mentionsIn = (id: string, from: number, end: number): number[] => {
-        const re = new RegExp ('\\b' + id + '\\b');
-        const hits: number[] = [];
-        for (let k = from; k < end; k++) {
-            if (lines[k].trim ().startsWith ('//')) { continue; }
-            if (re.test (csharpHelperMaskLine (lines[k]))) { hits.push (k); }
-        }
-        return hits;
-    };
-    const wrapDictLiteral = (startLine: number, openCol: number, bodyEnd: number, structType: string): boolean => {
-        let depth = 0;
-        for (let k = startLine; k < bodyEnd; k++) {
-            const masked = csharpHelperMaskLine (lines[k]);
-            for (let p = (k === startLine ? openCol : 0); p < masked.length; p++) {
-                if (masked[p] === '{') { depth++; }
-                else if (masked[p] === '}') {
-                    depth--;
-                    if (depth === 0) {
-                        if (k === startLine) {
-                            lines[k] = lines[k].slice (0, openCol) + `new ${structType}(` + lines[k].slice (openCol, p + 1) + ')' + lines[k].slice (p + 1);
-                        } else {
-                            lines[startLine] = lines[startLine].slice (0, openCol) + `new ${structType}(` + lines[startLine].slice (openCol);
-                            lines[k] = lines[k].slice (0, p + 1) + ')' + lines[k].slice (p + 1);
-                        }
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
-    };
+    const mentionsIn = (id: string, from: number, end: number) => h141C05MentionsIn (lines, id, from, end);
+    const wrapDictLiteral = (startLine: number, openCol: number, bodyEnd: number, structType: string) => wrapMultilineStructExpr (lines, startLine, openCol, bodyEnd, '{', '}', `new ${structType}(`);
     let retypedMyriadOrderToTrade = false;
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
-        // 1. parseADLRanks -> List<ccxt.ADL>
         const adlM = /^(\s*)public virtual object parseADLRanks\(/.exec (line);
         if (adlM !== null) {
             const b = findBounds (i, adlM[1]);
@@ -8913,7 +8126,6 @@ function h141C04TypedCorePass (content: string): string {
                 i = b[1]; continue;
             }
         }
-        // 2. filterByArrayADLRanks -> List<ccxt.ADL>
         const fAdlM = /^(\s*)public virtual object filterByArrayADLRanks\(object objects, string key, object values = null\)/.exec (line);
         if (fAdlM !== null) {
             const b = findBounds (i, fAdlM[1]);
@@ -8925,7 +8137,6 @@ function h141C04TypedCorePass (content: string): string {
                 i = b[1]; continue;
             }
         }
-        // 3. parseConversions -> List<ccxt.Conversion>
         const convM = /^(\s*)public virtual object parseConversions\(/.exec (line);
         if (convM !== null) {
             const b = findBounds (i, convM[1]);
@@ -8943,7 +8154,6 @@ function h141C04TypedCorePass (content: string): string {
                 i = b[1]; continue;
             }
         }
-        // 4. parseMarketLeverageTiers & parseEmulatedLeverageTiers -> List<ccxt.LeverageTier>
         const ltM = /^(\s*)public (virtual|override) List<object> (parseMarketLeverageTiers|parseEmulatedLeverageTiers)\(/.exec (line);
         if (ltM !== null) {
             const b = findBounds (i, ltM[1]);
@@ -8969,14 +8179,12 @@ function h141C04TypedCorePass (content: string): string {
                 i = b[1]; continue;
             }
         }
-        // 5. Async methods: typed returns and native consumers
         const sigM = /^(\s*)public async (?:virtual|override) Task(?:<([\w.<>, ?]+)>)? (\w+)\(/.exec (line);
         if (sigM === null) { continue; }
         const bounds = findBounds (i, sigM[1]);
         if (bounds === undefined) { continue; }
         const [ bodyStart, bodyEnd ] = bounds;
         const retType = sigM[2] ?? '';
-        // Unwrap ToADLList / ToConversionList / ToLeverageTierList on already-typed parser returns
         for (let k = bodyStart + 1; k < bodyEnd; k++) {
             if (lines[k].includes ('ccxt.BaseExchange.ToADLList(this.parseADLRanks(')) {
                 lines[k] = lines[k].replace (/return ccxt\.BaseExchange\.ToADLList\((this\.parseADLRanks\(.+\))\);/, 'return $1;');
@@ -8986,7 +8194,6 @@ function h141C04TypedCorePass (content: string): string {
                 lines[k] = lines[k].replace (/return ccxt\.BaseExchange\.ToLeverageTierList\((this\.parseMarketLeverageTiers\(.+\))\);/, 'return $1;');
             }
         }
-        // phemex FetchPositionsADLRank: concrete List<ccxt.ADL> before filterByArrayADLRanks
         if (retType === 'List<ccxt.ADL>') {
             let retIdx = -1, declIdx = -1, addIdx = -1;
             for (let k = bodyStart + 1; k < bodyEnd; k++) {
@@ -9000,7 +8207,6 @@ function h141C04TypedCorePass (content: string): string {
                 lines[retIdx] = lines[retIdx].replace ('return ccxt.BaseExchange.ToADLList(this.filterByArrayADLRanks(result, "symbol", symbolsNormalized));', 'return this.filterByArrayADLRanks(result, "symbol", symbolsNormalized);');
             }
         }
-        // kucoin FetchLeverageTiers: consume List<ccxt.LeverageTier> from parseMarketLeverageTiers natively
         if (retType === 'ccxt.LeverageTiers') {
             let tiersDecl = -1, tierRead = -1, symRead = -1;
             for (let k = bodyStart + 1; k < bodyEnd; k++) {
@@ -9014,7 +8220,6 @@ function h141C04TypedCorePass (content: string): string {
                 lines[symRead] = lines[symRead].replace ('string? symbol = this.safeString(tier, "symbol");', 'string? symbol = tier.symbol;');
             }
         }
-        // Native DepositAddresses consumers (FetchDepositAddressesByNetwork)
         if (retType === 'ccxt.DepositAddress') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const dm = /^(\s*)(?:object|I?Dictionary<string, object>) (\w+) = (?:ccxt\.BaseExchange\.FromDepositAddresses\((await this\.FetchDepositAddressesByNetwork\(.+\))\)|(await this\.FetchDepositAddressesByNetwork\(.+\)));$/.exec (lines[j]);
@@ -9026,7 +8231,6 @@ function h141C04TypedCorePass (content: string): string {
                 const tracked = new Set<string> ([ rootVar ]);
                 const edits = new Map<number, string> ();
                 edits.set (j, `${pad}ccxt.DepositAddresses ${rootVar} = ${awaitExpr};`);
-                // check optional direct alias `Dictionary<string, object> alias = rootVar;`
                 if (j + 1 < end) {
                     const aliasM = new RegExp ('^(\\s*)(?:object|I?Dictionary<string, object>) (\\w+) = ' + rootVar + ';$').exec (lines[j + 1]);
                     if (aliasM !== null) {
@@ -9045,31 +8249,26 @@ function h141C04TypedCorePass (content: string): string {
                     if (hitVar === undefined) { continue; }
                     const w = hitVar;
                     let rewritten = raw;
-                    // a) selectNetworkKeyFromNetworks(..., w, ...)
                     const selRe = new RegExp ('(this\\.selectNetworkKeyFromNetworks\\([^;]+, )' + w + '(, [^;]+\\))');
                     if (selRe.test (rewritten)) {
                         rewritten = rewritten.replace (selRe, `$1${w}.depositAddresses$2`);
                         edits.set (k, rewritten); continue;
                     }
-                    // b) Dictionary<string, object> copy = this.extend(new Dictionary<string, object>() {}, w);
                     const extM = new RegExp ('^(\\s*)Dictionary<string, object> (\\w+) = this\\.extend\\(new Dictionary<string, object>\\(\\) \\{\\}, ' + w + '\\);$').exec (rewritten);
                     if (extM !== null) {
                         edits.set (k, `${extM[1]}Dictionary<string, ccxt.DepositAddress> ${extM[2]} = ${w}.depositAddresses ?? new Dictionary<string, ccxt.DepositAddress>();`);
                         continue;
                     }
-                    // c) List<object> keys = new List<object>(w.Keys);
                     const keysM = new RegExp ('^(\\s*)List<object> (\\w+) = new List<object>\\(' + w + '\\.Keys\\);$').exec (rewritten);
                     if (keysM !== null) {
                         edits.set (k, `${keysM[1]}List<object> ${keysM[2]} = (${w}.depositAddresses != null ? new List<object>(${w}.depositAddresses.Keys) : new List<object>());`);
                         continue;
                     }
-                    // d) return ccxt.BaseExchange.ToDepositAddress(this.safeDict(w, keyExpr));
                     const retM = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToDepositAddress\\(this\\.safeDict\\(' + w + ', (.+)\\)\\);$').exec (rewritten);
                     if (retM !== null) {
                         edits.set (k, `${retM[1]}return ((${retM[2]}) is string _dk${k} && ${w}.depositAddresses != null && ${w}.depositAddresses.TryGetValue(_dk${k}, out var _dv${k}) ? _dv${k} : default(ccxt.DepositAddress));`);
                         continue;
                     }
-                    // e) IDictionary<string, object> item = this.safeDict(w, keyExpr); followed by null check and return ToDepositAddress(item);
                     const itemM = new RegExp ('^(\\s*)IDictionary<string, object> (\\w+) = this\\.safeDict\\(' + w + ', (.+)\\);$').exec (rewritten);
                     if (itemM !== null) {
                         const item = itemM[2];
@@ -9084,7 +8283,6 @@ function h141C04TypedCorePass (content: string): string {
                             }
                         }
                     }
-                    // f) safeDict(w, key) == null / w.ContainsKey(key) / w?.ContainsKey(key)
                     const orig = rewritten;
                     rewritten = rewritten
                         .replace (new RegExp ('\\(\\(this\\.safeDict\\(' + w + ', (\\w+)\\) == null\\)\\)', 'g'), `!((${w}.depositAddresses != null && $1 != null && ${w}.depositAddresses.ContainsKey($1)))`)
@@ -9101,7 +8299,6 @@ function h141C04TypedCorePass (content: string): string {
                 }
             }
         }
-        // Native FundingRates consumers (FetchFundingRates / FetchFundingIntervals / WatchFundingRates)
         if (retType === 'ccxt.FundingRate') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const fm = /^(\s*)(?:object|I?Dictionary<string, object>) (\w+) = (?:ccxt\.BaseExchange\.FromFundingRates\((await this\.(?:FetchFundingRates|FetchFundingIntervals|WatchFundingRates)\(.+\))\)|(await this\.(?:FetchFundingRates|FetchFundingIntervals|WatchFundingRates)\(.+\)));$/.exec (lines[j]);
@@ -9139,14 +8336,12 @@ function h141C04TypedCorePass (content: string): string {
                 }
             }
         }
-        // Native PredictionOrder list consumers (FromPredictionOrderList)
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const pm = /^(\s*)(?:object|I?List<object>) (\w+) = ccxt\.BaseExchange\.FromPredictionOrderList\((await this\.\w+\(.+\))\);$/.exec (lines[j]);
             if (pm === null) { continue; }
             const [ , pad, r, awaitExpr ] = pm;
             const end = scopeEndOf (j + 1, bodyEnd);
             const rHits = mentionsIn (r, j + 1, end);
-            // Case A: single safeDict(orders, 0) -> return ToPredictionOrder(item)
             if (rHits.length === 1) {
                 const dm = new RegExp ('^(\\s*)IDictionary<string, object> (\\w+) = this\\.safeDict\\(' + r + ', 0(?:, new Dictionary<string, object>\\(\\) \\{\\})?\\);$').exec (lines[rHits[0]]);
                 if (dm !== null) {
@@ -9172,7 +8367,6 @@ function h141C04TypedCorePass (content: string): string {
                     }
                 }
             }
-            // Case B: kalshi FetchClosedOrders filter loop -> filterBySinceLimit(List<PredictionOrder>, ...)
             if (rHits.length === 2 && retType === 'List<ccxt.PredictionOrder>') {
                 const forM = new RegExp ('^\\s*for \\(int (\\w+) = 0; \\1 < \\(' + r + '\\?\\.Count \\?\\? 0\\); \\1\\+\\+\\)$').exec (lines[rHits[0]]);
                 const elemM = forM === null ? null : new RegExp ('^(\\s*)IDictionary<string, object> (\\w+) = \\(\\(IDictionary<string, object>\\)' + r + '\\[' + forM[1] + '\\]\\);$').exec (lines[rHits[1]]);
@@ -9201,7 +8395,6 @@ function h141C04TypedCorePass (content: string): string {
                     }
                 }
             }
-            // Case C: myriad FetchMyTrades loop -> this.orderToTrade(ccxt.PredictionOrder)
             if (rHits.length === 2) {
                 const lenM = new RegExp ('^\\s*int (\\w+) = \\(' + r + '\\?\\.Count \\?\\? 0\\);$').exec (lines[rHits[0]]);
                 const elemM = new RegExp ('^(\\s*)IDictionary<string, object> (\\w+) = \\(\\(IDictionary<string, object>\\)\\(' + r + ' != null && (\\w+) < ' + r + '\\.Count \\? ' + r + '\\[\\3\\] : null\\)\\);$').exec (lines[rHits[1]]);
@@ -9218,7 +8411,6 @@ function h141C04TypedCorePass (content: string): string {
                 }
             }
         }
-        // Native PredictionEvent list single-element consumers (FromPredictionEventList)
         if (retType === 'ccxt.PredictionEvent') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const em = /^(\s*)(?:object|I?List<object>) (\w+) = ccxt\.BaseExchange\.FromPredictionEventList\((await this\.\w+\(.+\))\);$/.exec (lines[j]);
@@ -9233,7 +8425,6 @@ function h141C04TypedCorePass (content: string): string {
                 lines[rHits[0]] = `${rm[1]}return (${r} != null && ${r}.Count > 0) ? ${r}[0] : default(ccxt.PredictionEvent);`;
             }
         }
-        // Native MarketInterface list consumers (filterBy and typed arrayConcat)
         if (retType === 'List<ccxt.MarketInterface>') {
             const typedMarketLists = new Set<string> ();
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
@@ -9269,7 +8460,6 @@ function h141C04TypedCorePass (content: string): string {
                 lines[rHits[0]] = `${rm[1]}return this.filterBy(${r}, ${rm[2]});`;
             }
         }
-        // Native DepositAddress list accumulator (indodax FetchDepositAddresses)
         if (retType === 'List<ccxt.DepositAddress>') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const accM = /^(\s*)List<object> (\w+) = new List<object>\(\) \{\};$/.exec (lines[j]);
@@ -9308,24 +8498,178 @@ function h141C04TypedCorePass (content: string): string {
     }
     return lines.join ('\n');
 }
-// ---- H141-C05: concrete typing for 10-15-site TypedCores converters ----
-function h141C05SingleStructTo (name: string): string | undefined {
-    switch (name) {
-        case 'ToDepositAddresses': return 'DepositAddresses';
-        case 'ToLeverageTiers': return 'LeverageTiers';
-        case 'ToMarginMode': return 'MarginMode';
-        case 'ToOpenInterests': return 'OpenInterests';
-        case 'ToOrderBook': return 'OrderBook';
-        case 'ToPositionModeInfo': return 'PositionModeInfo';
-        case 'ToPredictionOrderBook': return 'PredictionOrderBook';
-        case 'ToPredictionTickers': return 'PredictionTickers';
-        default: return undefined;
+// ==== concrete typing for 10-15-site TypedCores converters ====
+const STRUCT_TO_PASS1: Record<string, string> = {
+    'ToDepositAddresses': 'DepositAddresses', 'ToLeverageTiers': 'LeverageTiers', 'ToMarginMode': 'MarginMode', 'ToOpenInterests': 'OpenInterests',
+    'ToOrderBook': 'OrderBook', 'ToPositionModeInfo': 'PositionModeInfo', 'ToPredictionOrderBook': 'PredictionOrderBook', 'ToPredictionTickers': 'PredictionTickers',
+};
+const STRUCT_TO_PASS2: Record<string, string> = { 'ToConversion': 'Conversion', 'ToDepositWithdrawFees': 'DepositWithdrawFees', 'ToPredictionOrder': 'PredictionOrder' };
+const STRUCT_TO_PASS3: Record<string, string> = { 'ToStatus': 'Status', 'ToOpenInterest': 'OpenInterest', 'ToLeverage': 'Leverage', 'ToTradingFeeInterface': 'TradingFeeInterface', 'ToPosition': 'Position' };
+const STRUCT_TO_PASS4: Record<string, string> = { 'ToDepositAddress': 'DepositAddress', 'ToFundingRate': 'FundingRate', 'ToFundingRates': 'FundingRates', 'ToTradingFees': 'TradingFees', 'ToTransferEntry': 'TransferEntry' };
+const DICT_RETURNING_PASS1 = new Set ([ 'extend', 'parseContractOrderBook', 'parseLeverageTiers', 'parseMarginMode', 'parseMarginModeFromSetting', 'parseOpenInterests', 'parseSxbetTickersByHash', 'safePredictionOrderBook' ]);
+const DICT_RETURNING_PASS3 = new Set ([ 'parseOpenInterest', 'parseOpenInterestRow', 'safeOpenInterest', 'parseLeverage', 'parseLeverageList', 'parseLeverageFromMarket', 'parseLeverageFromSetting', 'parseTradingFee', 'parsePosition', 'parseOptionPosition', 'safeDict', 'parseAccount', 'parseTransfer', 'parseIncome', 'parseFundingHistory', 'parseLiquidation', 'parseLiquidationRow', 'parsePredictionOrder', 'safePredictionOrder', 'parseAmmEventToOrder' ]);
+const DICT_RETURNING_PASS4 = new Set ([ 'extend', 'parseFundingRates', 'parseFundingRate', 'parseTradingFees', 'parseDepositAddress', 'parseDepositAddressSpecial', 'parseTransfer', 'indexBy' ]);
+const h141C05SingleStructTo = (name: string): string | undefined => STRUCT_TO_PASS1[name];
+const h142C03SingleStructTo = (name: string): string | undefined => STRUCT_TO_PASS2[name];
+const h142C04SingleStructTo = (name: string): string | undefined => STRUCT_TO_PASS3[name];
+const h142C05SingleStructTo = (name: string): string | undefined => STRUCT_TO_PASS4[name];
+const h141C05IsDictReturningMethod = (fn: string): boolean => DICT_RETURNING_PASS1.has (fn);
+const h142C04IsDictReturningMethod = (fn: string): boolean => DICT_RETURNING_PASS3.has (fn);
+const h142C05IsDictReturningMethod = (fn: string): boolean => DICT_RETURNING_PASS4.has (fn);
+function wrapMultilineStructExpr (lines: string[], startLine: number, openCol: number, bodyEnd: number, openCh: string, closeCh: string, prefix: string): boolean {
+    let depth = 0;
+    for (let k = startLine; k < bodyEnd; k++) {
+        const masked = csharpHelperMaskLine (lines[k]);
+        for (let p = (k === startLine ? openCol : 0); p < masked.length; p++) {
+            if (masked[p] === openCh) { depth++; }
+            else if (masked[p] === closeCh) {
+                depth--;
+                if (depth === 0) {
+                    if (k === startLine) { lines[k] = lines[k].slice (0, openCol) + prefix + lines[k].slice (openCol, p + 1) + ')' + lines[k].slice (p + 1); }
+                    else { lines[startLine] = lines[startLine].slice (0, openCol) + prefix + lines[startLine].slice (openCol); lines[k] = lines[k].slice (0, p + 1) + ')' + lines[k].slice (p + 1); }
+                    return true;
+                }
+            }
+        }
     }
+    return false;
 }
-function h141C05IsDictReturningMethod (fn: string): boolean {
-    return fn === 'extend' || fn === 'parseContractOrderBook' || fn === 'parseLeverageTiers'
-        || fn === 'parseMarginMode' || fn === 'parseMarginModeFromSetting' || fn === 'parseOpenInterests'
-        || fn === 'parseSxbetTickersByHash' || fn === 'safePredictionOrderBook';
+type BaseMethodRewriteRule = { match: string; exact?: boolean; sigReplace?: [ string, string ]; bodyReplace?: Array<[ string, string ]>; drop?: (line: string) => boolean; replaceWhole?: string[]; spliceLine?: [ string, string[] ]; };
+const BASE_FILE_RETYPE_RULES: Record<string, BaseMethodRewriteRule[]> = {
+    'Exchange.BaseMethods.cs': [
+        { match: 'public async virtual Task<List<T>> fetchPaginatedCallCursorCore<T>(', bodyReplace: [
+            [ 'List<object> result = new List<object>() {};', 'List<T> result = new List<T>() {};' ],
+            [ 'result = this.arrayConcat(result, response);', 'result.AddRange(response);' ],
+            [ 'IDictionary<string, object> last = this.safeDict(response, (responseLength - 1));', 'T last = response[responseLength - 1];' ],
+            [ 'for (Int64 j = 0; j < responseLength; j++)', 'for (int j = 0; j < responseLength; j++)' ],
+            [ 'Int64 index = ((responseLength - j) - 1);', 'int index = ((responseLength - j) - 1);' ],
+            [ 'IDictionary<string, object> entry = this.safeDict(response, index);', 'T entry = response[index];' ],
+            [ 'IList<object> sorted = this.sortCursorPaginatedResult(result);', 'IList<T> sorted = this.sortCursorPaginatedResult(result);' ],
+        ] },
+        { match: '    public virtual IList<object> sortCursorPaginatedResult(IList<object> result)', exact: true, replaceWhole: [
+            '    public virtual IList<T> sortCursorPaginatedResult<T>(IList<T> result)', '    {', '        if (result != null && result.Count > 0)', '        {', '            T first = result[0];', '            if (first is IDictionary<string, object> firstDict)', '            {', '                if (firstDict.ContainsKey("timestamp"))', '                {', '                    return this.sortBy(result, "timestamp", true);', '                }', '                if (firstDict.ContainsKey("id"))', '                {', '                    return this.sortBy(result, "id", true);', '                }', '            }', '            else', '            {', '                if (this.safeValue(first, "timestamp") != null)', '                {', '                    return this.sortBy(result, "timestamp", true);', '                }', '                if (this.safeValue(first, "id") != null)', '                {', '                    return this.sortBy(result, "id", true);', '                }', '            }', '        }', '        return result;', '    }',
+        ] },
+        { match: '    public virtual List<object> parseBorrowInterests(', sigReplace: [ 'public virtual List<object> parseBorrowInterests(', 'public virtual List<ccxt.BorrowInterest> parseBorrowInterests(' ], bodyReplace: [
+            [ 'List<object> interests = new List<object>() {};', 'List<ccxt.BorrowInterest> interests = new List<ccxt.BorrowInterest>() {};' ],
+            [ 'interests.Add(this.parseBorrowInterest(row, market));', 'interests.Add(new ccxt.BorrowInterest(this.parseBorrowInterest(row, market)));' ],
+        ] },
+        { match: '    public virtual object parseOpenInterestsHistory(', sigReplace: [ 'public virtual object parseOpenInterestsHistory(', 'public virtual List<ccxt.OpenInterest> parseOpenInterestsHistory(' ], bodyReplace: [
+            [ 'List<object> interests = new List<object>() {};', 'List<ccxt.OpenInterest> interests = new List<ccxt.OpenInterest>() {};' ],
+            [ 'interests.Add(this.parseOpenInterest(response[i], market));', 'interests.Add(new ccxt.OpenInterest(this.parseOpenInterest(response[i], market)));' ],
+            [ 'List<object> sorted = this.sortBy(interests, "timestamp");', 'List<ccxt.OpenInterest> sorted = this.sortBy(interests, "timestamp");' ],
+        ] },
+        { match: '    public virtual object parseDepositAddresses(', sigReplace: [ 'public virtual object parseDepositAddresses(', 'public virtual List<ccxt.DepositAddress> parseDepositAddresses(' ], bodyReplace: [
+            [ 'IList<object> result = new List<object>() {};', 'List<ccxt.DepositAddress> result = new List<ccxt.DepositAddress>() {};' ],
+            [ 'result.Add(address);', 'result.Add(new ccxt.DepositAddress(address));' ],
+            [ 'result = this.toArray(this.filterByArray(result, "currency", codes, false));', 'result = this.filterByArrayPositions(result, "currency", codes);' ],
+            [ 'result = new List<object>(this.indexBy(result, "currency").Values);', 'result = new List<ccxt.DepositAddress>(this.indexBy(result, "currency").Values);' ],
+        ] },
+        { match: '    public async virtual Task<IList<object>> fetchPaginatedCallIncremental<T>(', sigReplace: [ 'public async virtual Task<IList<object>> fetchPaginatedCallIncremental<T>(', 'public async virtual Task<List<T>> fetchPaginatedCallIncremental<T>(' ], drop: (l) => l.trim () === 'object response = FromTyped(typedResponse);', bodyReplace: [
+            [ 'List<object> result = new List<object>() {};', 'List<T> result = new List<T>() {};' ],
+            [ 'result = this.arrayConcat(result, response);', 'result.AddRange(typedResponse);' ],
+        ] },
+        { match: '    public virtual List<object> parseAccounts(', sigReplace: [ 'public virtual List<object> parseAccounts(', 'public virtual List<ccxt.Account> parseAccounts(' ], bodyReplace: [
+            [ 'List<object> result = new List<object>() {};', 'List<ccxt.Account> result = new List<ccxt.Account>() {};' ],
+            [ 'result.Add(account);', 'result.Add(new ccxt.Account(account));' ],
+        ] },
+        { match: '    public virtual object parseTransfers(', sigReplace: [ 'public virtual object parseTransfers(', 'public virtual List<ccxt.TransferEntry> parseTransfers(' ], bodyReplace: [
+            [ 'List<object> result = new List<object>() {};', 'List<ccxt.TransferEntry> result = new List<ccxt.TransferEntry>() {};' ],
+            [ 'result.Add(transfer);', 'result.Add(new ccxt.TransferEntry(transfer));' ],
+        ] },
+        { match: '    public virtual object parseIncomes(', sigReplace: [ 'public virtual object parseIncomes(', 'public virtual List<ccxt.FundingHistory> parseIncomes(' ], bodyReplace: [
+            [ 'List<object> result = new List<object>() {};', 'List<ccxt.FundingHistory> result = new List<ccxt.FundingHistory>() {};' ],
+            [ 'result.Add(this.parseIncome(this.extend(new Dictionary<string, object>() {}, incomes[i]), market));', 'result.Add(new ccxt.FundingHistory(this.parseIncome(this.extend(new Dictionary<string, object>() {}, incomes[i]), market)));' ],
+            [ 'List<object> sorted = this.sortBy(result, "timestamp");', 'List<ccxt.FundingHistory> sorted = this.sortBy(result, "timestamp");' ],
+        ] },
+        { match: '    public virtual IList<object> parseLiquidations(', sigReplace: [ 'public virtual IList<object> parseLiquidations(', 'public virtual List<ccxt.Liquidation> parseLiquidations(' ], bodyReplace: [
+            [ 'List<object> result = new List<object>() {};', 'List<ccxt.Liquidation> result = new List<ccxt.Liquidation>() {};' ],
+            [ 'result.Add(parsed);', 'result.Add(new ccxt.Liquidation(parsed));' ],
+            [ 'List<object> sorted = this.sortBy(result, "timestamp");', 'List<ccxt.Liquidation> sorted = this.sortBy(result, "timestamp");' ],
+        ] },
+        { match: '    public async virtual Task<IList<object>> fetchPaginatedCallDynamic<T>(', sigReplace: [ 'public async virtual Task<IList<object>> fetchPaginatedCallDynamic<T>(', 'public async virtual Task<List<T>> fetchPaginatedCallDynamic<T>(' ], drop: (l) => l.trim () === 'object response = FromTyped(typedResponse);' || l.trim () === 'object forwardResponse = FromTyped(typedResponse);', bodyReplace: [
+            [ 'List<object> result = new List<object>() {};', 'List<T> result = new List<T>() {};' ],
+            [ 'result = this.arrayConcat(result, response);', 'result.AddRange(typedResponse);' ],
+            [ 'IDictionary<string, object> firstElement = this.safeDict(response, 0);', 'T firstElement = typedResponse[0];' ],
+            [ 'result = this.arrayConcat(result, forwardResponse);', 'result.AddRange(typedResponse);' ],
+            [ 'IDictionary<string, object> last = this.safeDict(forwardResponse, (responseLength - 1));', 'T last = typedResponse[responseLength - 1];' ],
+            [ 'IList<object> uniqueResults = result;', 'IList<T> uniqueResults = result;' ],
+            [ 'List<object> sortedRes = this.sortBy(uniqueResults, key);', 'List<T> sortedRes = this.sortBy(uniqueResults, key);' ],
+        ] },
+        { match: '    public virtual IList<object> parseLedger(', sigReplace: [ 'public virtual IList<object> parseLedger(', 'public virtual List<ccxt.LedgerEntry> parseLedger(' ], bodyReplace: [
+            [ 'List<object> result = new List<object>() {};', 'List<ccxt.LedgerEntry> result = new List<ccxt.LedgerEntry>() {};' ],
+            [ 'result.Add(this.extend(entry, parameters));', 'result.Add(new ccxt.LedgerEntry(this.extend(entry, parameters)));' ],
+        ] },
+        { match: '    public virtual IList<object> parseFundingRateHistories(', sigReplace: [ 'public virtual IList<object> parseFundingRateHistories(', 'public virtual List<ccxt.FundingRateHistory> parseFundingRateHistories(' ], bodyReplace: [
+            [ 'List<object> rates = new List<object>() {};', 'List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};' ],
+            [ 'rates.Add(this.parseFundingRateHistory(response[i], market));', 'rates.Add(new ccxt.FundingRateHistory(this.parseFundingRateHistory(response[i], market)));' ],
+            [ 'List<object> sorted = this.sortBy(rates, "timestamp");', 'List<ccxt.FundingRateHistory> sorted = this.sortBy(rates, "timestamp");' ],
+        ] },
+    ],
+    'PredictionExchange.cs': [
+        { match: '    public virtual object applyEventFetchParams(', sigReplace: [ 'public virtual object applyEventFetchParams(', 'public virtual List<ccxt.PredictionEvent> applyEventFetchParams(' ], spliceLine: [ '        return result;', [
+            '        List<ccxt.PredictionEvent> typedEvents = new List<ccxt.PredictionEvent>();',
+            '        for (int i = 0; i < (result?.Count ?? 0); i++)', '        {', '            typedEvents.Add(new ccxt.PredictionEvent(result[i]));', '        }', '        return typedEvents;',
+        ] ] },
+        { match: '    public virtual List<object> parsePredictionPositions(', sigReplace: [ 'public virtual List<object> parsePredictionPositions(', 'public virtual List<ccxt.PredictionPosition> parsePredictionPositions(' ], bodyReplace: [
+            [ 'List<object> results = new List<object>() {};', 'List<ccxt.PredictionPosition> results = new List<ccxt.PredictionPosition>() {};' ],
+            [ 'results.Add(position);', 'results.Add(new ccxt.PredictionPosition(position));' ],
+        ] },
+        { match: '    public virtual IList<object> filterByOutcomeSinceLimit(IList<object> array,', sigReplace: [ 'public virtual IList<object> filterByOutcomeSinceLimit(IList<object> array,', 'public virtual List<T> filterByOutcomeSinceLimit<T>(IList<T> array,' ] },
+        { match: '    public virtual IList<object> parsePredictionTrades(', sigReplace: [ 'public virtual IList<object> parsePredictionTrades(', 'public virtual List<ccxt.PredictionTrade> parsePredictionTrades(' ], bodyReplace: [
+            [ 'List<object> results = new List<object>() {};', 'List<ccxt.PredictionTrade> results = new List<ccxt.PredictionTrade>() {};' ],
+            [ 'results.Add(trade);', 'results.Add(new ccxt.PredictionTrade(trade));' ],
+            [ 'return ((IList<object>)((object)(this.filterByValueSinceLimit(results, "outcome", outcomeHandle, since, limit, "timestamp", false))));', 'return this.filterByValueSinceLimit(results, "outcome", outcomeHandle, since, limit, "timestamp", false);' ],
+        ] },
+        { match: '    public virtual Dictionary<string, object> safePredictionOrder(', bodyReplace: [
+            [ 'IList<object> trades = this.parsePredictionTrades(rawTrades, outcomeObj);', 'List<ccxt.PredictionTrade> trades = this.parsePredictionTrades(rawTrades, outcomeObj);' ],
+            [ 'IDictionary<string, object> trade = ((IDictionary<string, object>)(trades != null && i < trades.Count ? trades[i] : null));', 'ccxt.PredictionTrade trade = trades[i];' ],
+            [ 'string? tradeAmount = this.safeString(trade, "amount");', 'string? tradeAmount = this.numberToString(trade.amount);' ],
+            [ 'string? tradeCost = this.safeString(trade, "cost");', 'string? tradeCost = this.numberToString(trade.cost);' ],
+            [ 'side = this.safeString(trade, "side");', 'side = trade.side;' ],
+            [ 'Int64? tradeTimestamp = this.safeInteger(trade, "timestamp");', 'Int64? tradeTimestamp = trade.timestamp;' ],
+            [ 'IDictionary<string, object> tradeFee = this.safeDict(trade, "fee");', 'ccxt.Fee? tradeFee = trade.fee;' ],
+            [ 'feeList.Add(tradeFee);', 'feeList.Add(new Dictionary<string, object>() { { "cost", tradeFee.Value.cost }, { "currency", tradeFee.Value.currency }, { "rate", tradeFee.Value.rate } });' ],
+        ] },
+        { match: '    public virtual IList<object> parsePredictionOrders(', sigReplace: [ 'public virtual IList<object> parsePredictionOrders(', 'public virtual List<ccxt.PredictionOrder> parsePredictionOrders(' ], bodyReplace: [
+            [ 'List<object> results = new List<object>() {};', 'List<ccxt.PredictionOrder> results = new List<ccxt.PredictionOrder>() {};' ],
+            [ 'results.Add(order);', 'results.Add(new ccxt.PredictionOrder(order));' ],
+            [ 'return ((IList<object>)((object)(this.filterByOutcomeSinceLimit(results, outcomeHandle, since, limit))));', 'return this.filterByOutcomeSinceLimit(results, outcomeHandle, since, limit);' ],
+        ] },
+    ],
+};
+function retypeStructBaseFiles (content: string, path: string): string {
+    if (path.endsWith ('Exchange.TradingMethods.cs')) {
+        return content
+            .replace (/                (?:Dictionary<string, object>|object) orderBook = ccxt\.BaseExchange\.FromOrderBook\(await this\.FetchOrderBook\(\(\(string\)symbol\), limit, fetchParams\)\);\n                return (?:ccxt\.BaseExchange\.ToOrderBook|new ccxt\.OrderBook)\(orderBook\);/, '                ccxt.OrderBook orderBook = await this.FetchOrderBook(((string)symbol), limit, fetchParams);\n                return orderBook;')
+            .replace ('        return ccxt.BaseExchange.ToOrderBook(null);', '        return default(ccxt.OrderBook);');
+    }
+    const rules = Object.entries (BASE_FILE_RETYPE_RULES).find (([ suffix ]) => path.endsWith (suffix))?.[1];
+    if (rules === undefined) { return content; }
+    const lines = content.split ('\n');
+    for (let i = 0; i < lines.length; i++) {
+        const rule = rules.find ((r) => r.exact ? lines[i] === r.match : (r.match.startsWith ('    ') ? lines[i].startsWith (r.match) : lines[i].includes (r.match)));
+        if (rule === undefined) { continue; }
+        if (!rule.bodyReplace && !rule.drop && !rule.replaceWhole && !rule.spliceLine) {
+            if (rule.sigReplace) { lines[i] = lines[i].replace (rule.sigReplace[0], rule.sigReplace[1]); }
+            continue;
+        }
+        const b = h141C05MethodBounds (lines, i, '    ');
+        if (b === undefined) { continue; }
+        if (rule.replaceWhole) {
+            lines.splice (i, b[1] - i + 1, ...rule.replaceWhole);
+            i += rule.replaceWhole.length - 1;
+            continue;
+        }
+        if (rule.sigReplace) { lines[i] = lines[i].replace (rule.sigReplace[0], rule.sigReplace[1]); }
+        const drop: number[] = [];
+        for (let j = b[0] + 1; j < b[1]; j++) {
+            if (rule.drop?.(lines[j])) { drop.push (j); continue; }
+            if (rule.spliceLine && lines[j] === rule.spliceLine[0]) { lines.splice (j, 1, ...rule.spliceLine[1]); break; }
+            if (rule.bodyReplace) { for (const [ from, to ] of rule.bodyReplace) { lines[j] = lines[j].replace (from, to); } }
+        }
+        for (let k = drop.length - 1; k >= 0; k--) { lines.splice (drop[k], 1); }
+    }
+    return lines.join ('\n');
 }
 function h141C05MethodBounds (lines: string[], sigIdx: number, indent: string): [ number, number ] | undefined {
     let open = -1;
@@ -9355,6 +8699,21 @@ function h141C05CollectBindings (methodLines: string[]): Map<string, string[]> {
 function h141C05BalancedCall (expr: string, openIdx: number): boolean {
     return openIdx >= 0 && csharpMatchingClose (expr, openIdx, '(', ')', '"') === expr.length - 1;
 }
+function isBasicConcreteDictExpr (v: string, bindings: Map<string, string[]>, dictMethods?: Set<string>): boolean {
+    if (v.startsWith ('new Dictionary<string, object>()')) {
+        const brace = v.indexOf ('{');
+        if (brace >= 0 && csharpMatchingClose (v, brace, '{', '}', '"') === v.length - 1) { return true; }
+    }
+    if (dictMethods !== undefined) {
+        const callM = /^this\.([A-Za-z_]\w*)\(/.exec (v);
+        if (callM !== null && h141C05BalancedCall (v, callM[0].length - 1) && dictMethods.has (callM[1])) { return true; }
+    }
+    if (/^[A-Za-z_]\w*$/.test (v)) {
+        const types = bindings.get (v);
+        if (types !== undefined && types.length === 1 && (types[0] === 'Dictionary<string, object>' || types[0] === 'IDictionary<string, object>')) { return true; }
+    }
+    return false;
+}
 function h141C05IsConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
     const v = expr.trim ();
     if (v.startsWith ('new Dictionary<string, object>()')) {
@@ -9372,9 +8731,7 @@ function h141C05IsConcreteDictExpr (expr: string, helperName: string, bindings: 
                 return v;
             }
         }
-        if (helperName === 'ToPredictionTickers' && fn === 'filterByArray' && v.endsWith (', true)')) {
-            return v.slice (0, -7) + ')';
-        }
+        if (helperName === 'ToPredictionTickers' && fn === 'filterByArray' && v.endsWith (', true)')) { return v.slice (0, -7) + ')'; }
     }
     if (/^[A-Za-z_]\w*$/.test (v)) {
         const types = bindings.get (v);
@@ -9392,139 +8749,6 @@ function h141C05IsConcreteDictExpr (expr: string, helperName: string, bindings: 
         }
     }
     return undefined;
-}
-function h141C05RetypeBaseFiles (content: string, path: string): string {
-    if (path.endsWith ('Exchange.BaseMethods.cs')) {
-        const lines = content.split ('\n');
-        for (let i = 0; i < lines.length; i++) {
-            if (lines[i].includes ('public async virtual Task<List<T>> fetchPaginatedCallCursorCore<T>(')) {
-                const bounds = h141C05MethodBounds (lines, i, '    ');
-                if (bounds !== undefined) {
-                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
-                        lines[j] = lines[j]
-                            .replace ('List<object> result = new List<object>() {};', 'List<T> result = new List<T>() {};')
-                            .replace ('result = this.arrayConcat(result, response);', 'result.AddRange(response);')
-                            .replace ('IDictionary<string, object> last = this.safeDict(response, (responseLength - 1));', 'T last = response[responseLength - 1];')
-                            .replace ('for (Int64 j = 0; j < responseLength; j++)', 'for (int j = 0; j < responseLength; j++)')
-                            .replace ('Int64 index = ((responseLength - j) - 1);', 'int index = ((responseLength - j) - 1);')
-                            .replace ('IDictionary<string, object> entry = this.safeDict(response, index);', 'T entry = response[index];')
-                            .replace ('IList<object> sorted = this.sortCursorPaginatedResult(result);', 'IList<T> sorted = this.sortCursorPaginatedResult(result);');
-                    }
-                }
-            } else if (lines[i] === '    public virtual IList<object> sortCursorPaginatedResult(IList<object> result)') {
-                const bounds = h141C05MethodBounds (lines, i, '    ');
-                if (bounds !== undefined) {
-                    const replacement = [
-                        '    public virtual IList<T> sortCursorPaginatedResult<T>(IList<T> result)',
-                        '    {',
-                        '        if (result != null && result.Count > 0)',
-                        '        {',
-                        '            T first = result[0];',
-                        '            if (first is IDictionary<string, object> firstDict)',
-                        '            {',
-                        '                if (firstDict.ContainsKey("timestamp"))',
-                        '                {',
-                        '                    return this.sortBy(result, "timestamp", true);',
-                        '                }',
-                        '                if (firstDict.ContainsKey("id"))',
-                        '                {',
-                        '                    return this.sortBy(result, "id", true);',
-                        '                }',
-                        '            }',
-                        '            else',
-                        '            {',
-                        '                if (this.safeValue(first, "timestamp") != null)',
-                        '                {',
-                        '                    return this.sortBy(result, "timestamp", true);',
-                        '                }',
-                        '                if (this.safeValue(first, "id") != null)',
-                        '                {',
-                        '                    return this.sortBy(result, "id", true);',
-                        '                }',
-                        '            }',
-                        '        }',
-                        '        return result;',
-                        '    }',
-                    ];
-                    lines.splice (i, bounds[1] - i + 1, ...replacement);
-                    i += replacement.length - 1;
-                }
-            } else if (lines[i].startsWith ('    public virtual List<object> parseBorrowInterests(')) {
-                const bounds = h141C05MethodBounds (lines, i, '    ');
-                if (bounds !== undefined) {
-                    lines[i] = lines[i].replace ('public virtual List<object> parseBorrowInterests(', 'public virtual List<ccxt.BorrowInterest> parseBorrowInterests(');
-                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
-                        lines[j] = lines[j]
-                            .replace ('List<object> interests = new List<object>() {};', 'List<ccxt.BorrowInterest> interests = new List<ccxt.BorrowInterest>() {};')
-                            .replace ('interests.Add(this.parseBorrowInterest(row, market));', 'interests.Add(new ccxt.BorrowInterest(this.parseBorrowInterest(row, market)));');
-                    }
-                }
-            } else if (lines[i].startsWith ('    public virtual object parseOpenInterestsHistory(')) {
-                const bounds = h141C05MethodBounds (lines, i, '    ');
-                if (bounds !== undefined) {
-                    lines[i] = lines[i].replace ('public virtual object parseOpenInterestsHistory(', 'public virtual List<ccxt.OpenInterest> parseOpenInterestsHistory(');
-                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
-                        lines[j] = lines[j]
-                            .replace ('List<object> interests = new List<object>() {};', 'List<ccxt.OpenInterest> interests = new List<ccxt.OpenInterest>() {};')
-                            .replace ('interests.Add(this.parseOpenInterest(response[i], market));', 'interests.Add(new ccxt.OpenInterest(this.parseOpenInterest(response[i], market)));')
-                            .replace ('List<object> sorted = this.sortBy(interests, "timestamp");', 'List<ccxt.OpenInterest> sorted = this.sortBy(interests, "timestamp");');
-                    }
-                }
-            }
-        }
-        return lines.join ('\n');
-    }
-    if (path.endsWith ('PredictionExchange.cs')) {
-        const lines = content.split ('\n');
-        for (let i = 0; i < lines.length; i++) {
-            if (lines[i].startsWith ('    public virtual object applyEventFetchParams(')) {
-                const bounds = h141C05MethodBounds (lines, i, '    ');
-                if (bounds !== undefined) {
-                    lines[i] = lines[i].replace ('public virtual object applyEventFetchParams(', 'public virtual List<ccxt.PredictionEvent> applyEventFetchParams(');
-                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
-                        if (lines[j] === '        return result;') {
-                            lines.splice (
-                                j,
-                                1,
-                                '        List<ccxt.PredictionEvent> typedEvents = new List<ccxt.PredictionEvent>();',
-                                '        for (int i = 0; i < (result?.Count ?? 0); i++)',
-                                '        {',
-                                '            typedEvents.Add(new ccxt.PredictionEvent(result[i]));',
-                                '        }',
-                                '        return typedEvents;'
-                            );
-                            break;
-                        }
-                    }
-                }
-            } else if (lines[i].startsWith ('    public virtual List<object> parsePredictionPositions(')) {
-                const bounds = h141C05MethodBounds (lines, i, '    ');
-                if (bounds !== undefined) {
-                    lines[i] = lines[i].replace ('public virtual List<object> parsePredictionPositions(', 'public virtual List<ccxt.PredictionPosition> parsePredictionPositions(');
-                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
-                        lines[j] = lines[j]
-                            .replace ('List<object> results = new List<object>() {};', 'List<ccxt.PredictionPosition> results = new List<ccxt.PredictionPosition>() {};')
-                            .replace ('results.Add(position);', 'results.Add(new ccxt.PredictionPosition(position));');
-                    }
-                }
-            } else if (lines[i].startsWith ('    public virtual IList<object> filterByOutcomeSinceLimit(IList<object> array,')) {
-                lines[i] = lines[i].replace ('public virtual IList<object> filterByOutcomeSinceLimit(IList<object> array,', 'public virtual List<T> filterByOutcomeSinceLimit<T>(IList<T> array,');
-            }
-        }
-        return lines.join ('\n');
-    }
-    if (path.endsWith ('Exchange.TradingMethods.cs')) {
-        return content
-            .replace (
-                /                (?:Dictionary<string, object>|object) orderBook = ccxt\.BaseExchange\.FromOrderBook\(await this\.FetchOrderBook\(\(\(string\)symbol\), limit, fetchParams\)\);\n                return (?:ccxt\.BaseExchange\.ToOrderBook|new ccxt\.OrderBook)\(orderBook\);/,
-                '                ccxt.OrderBook orderBook = await this.FetchOrderBook(((string)symbol), limit, fetchParams);\n                return orderBook;'
-            )
-            .replace (
-                '        return ccxt.BaseExchange.ToOrderBook(null);',
-                '        return default(ccxt.OrderBook);'
-            );
-    }
-    return content;
 }
 function h141C05LowerParadexCursor (content: string): string {
     if (!content.includes ('filterTransactionsByKind') && !content.includes ('IList<object> pages = await this.fetchPaginatedCallCursor(')) { return content; }
@@ -9569,7 +8793,6 @@ function h141C05MentionsIn (lines: string[], id: string, from: number, end: numb
     return hits;
 }
 function h141C05AfterTuple (content: string, path: string): string {
-    content = h141C05RetypeBaseFiles (content, path);
     content = h141C05LowerParadexCursor (content);
     if (content.includes ('public virtual object parseSxbetTickersByHash(')) {
         content = content
@@ -9586,7 +8809,6 @@ function h141C05AfterTuple (content: string, path: string): string {
         if (bounds === undefined) { continue; }
         const [ bodyStart, bodyEnd ] = bounds;
         const retType = sig[2];
-        // 1. Strip To<X>List around typed fetchPaginatedCallDeterministic / fetchPaginatedCallCursor returns
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const pm = /^(\s*return )ccxt\.BaseExchange\.To[A-Za-z0-9]+List\((await this\.fetchPaginatedCall(?:Deterministic|Cursor|CursorSymbols)\(.*)\);$/.exec (lines[j]);
             if (pm !== null) {
@@ -9596,14 +8818,12 @@ function h141C05AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        // 2. FromTransactionList typed-local pipelines
         if (retType === 'List<ccxt.Transaction>' || retType === 'ccxt.Transaction') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const fm = /^(\s*)(?:List<object>|object) (\w+) = ccxt\.BaseExchange\.FromTransactionList\((await this\.\w+\(.*\))\);$/.exec (lines[j]);
                 if (fm === null) { continue; }
                 const [ , pad, v, awaitExpr ] = fm;
                 const hits = h141C05MentionsIn (lines, v, j + 1, bodyEnd);
-                // 2a. direct pass-through: return ToTransactionList(v) or ToTransactionList(this.toArray(v))
                 if (retType === 'List<ccxt.Transaction>' && hits.length === 1) {
                     const rm = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToTransactionList\\((?:this\\.toArray\\(' + v + '\\)|' + v + ')\\);$').exec (lines[hits[0]]);
                     if (rm !== null) {
@@ -9611,14 +8831,12 @@ function h141C05AfterTuple (content: string, path: string): string {
                         lines[hits[0]] = `${rm[1]}return ${v};`;
                         continue;
                     }
-                    // 2b. filterByArray(v, ..., false)
                     const fa = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToTransactionList\\((this\\.filterByArray\\(' + v + ', .+, false\\))\\);$').exec (lines[hits[0]]);
                     if (fa !== null) {
                         lines[j] = `${pad}List<ccxt.Transaction> ${v} = ${awaitExpr};`;
                         lines[hits[0]] = `${fa[1]}return ${fa[2]};`;
                         continue;
                     }
-                    // 2c. filterBy(v, ...) -> filterBySinceLimit
                     const fb = new RegExp ('^(\\s*)(?:List<object>|object) (\\w+) = (this\\.filterBy\\(' + v + ', .+\\));$').exec (lines[hits[0]]);
                     if (fb !== null) {
                         const fHits = h141C05MentionsIn (lines, fb[2], hits[0] + 1, bodyEnd);
@@ -9632,7 +8850,6 @@ function h141C05AfterTuple (content: string, path: string): string {
                             }
                         }
                     }
-                    // 2d. pair arrayConcat(v1, v2) -> sortBy -> return
                     if (j + 1 < bodyEnd) {
                         const fm2 = /^(\s*)(?:List<object>|object) (\w+) = ccxt\.BaseExchange\.FromTransactionList\((await this\.\w+\(.*\))\);$/.exec (lines[j + 1]);
                         if (fm2 !== null) {
@@ -9664,7 +8881,6 @@ function h141C05AfterTuple (content: string, path: string): string {
                         }
                     }
                 }
-                // 2e. first-element safeDict(v, 0, {}) -> ToTransaction(elem)
                 if (retType === 'ccxt.Transaction' && hits.length === 1) {
                     const dm = new RegExp ('^(\\s*)IDictionary<string, object> (\\w+) = this\\.safeDict\\(' + v + ', 0, new Dictionary<string, object>\\(\\) \\{\\}\\);$').exec (lines[hits[0]]);
                     if (dm !== null) {
@@ -9682,7 +8898,6 @@ function h141C05AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        // 3. ToBorrowInterestList pipelines (parseBorrowInterests -> optional sortBy / filterByCurrencySinceLimit -> return)
         if (retType === 'List<ccxt.BorrowInterest>') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const bm = /^(\s*)List<object> (\w+) = (this\.parseBorrowInterests\(.*\));$/.exec (lines[j]);
@@ -9700,7 +8915,6 @@ function h141C05AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        // 4. ToOpenInterestList & parseOpenInterestsHistory pipelines
         if (retType === 'List<ccxt.OpenInterest>') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const dm = /^(\s*return )ccxt\.BaseExchange\.ToOpenInterestList\((this\.parseOpenInterestsHistory\(.*\))\);$/.exec (lines[j]);
@@ -9758,7 +8972,6 @@ function h141C05AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        // 4b. ToPredictionEventList around typed applyEventFetchParams
         if (retType === 'List<ccxt.PredictionEvent>') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const em = /^(\s*return )ccxt\.BaseExchange\.ToPredictionEventList\((this\.applyEventFetchParams\(.*\))\);$/.exec (lines[j]);
@@ -9767,7 +8980,6 @@ function h141C05AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        // 5. ToPredictionPositionList & parsePredictionPositions pipelines
         if (retType === 'List<ccxt.PredictionPosition>') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const dr = /^(\s*return )ccxt\.BaseExchange\.ToPredictionPositionList\((this\.parsePredictionPositions\(.*\))\);$/.exec (lines[j]);
@@ -9775,7 +8987,6 @@ function h141C05AfterTuple (content: string, path: string): string {
                     lines[j] = `${dr[1]}${dr[2]};`;
                     continue;
                 }
-                // 5a. parsePredictionPositions -> filter loop -> ToPredictionPositionList
                 const pm = /^(\s*)List<object> (\w+) = (this\.parsePredictionPositions\(.*\));$/.exec (lines[j]);
                 if (pm !== null) {
                     const [ , pad, parsed, callExpr ] = pm;
@@ -9805,7 +9016,6 @@ function h141C05AfterTuple (content: string, path: string): string {
                     }
                     continue;
                 }
-                // 5b. accumulator List<object> -> Add(dict position) -> return ToPredictionPositionList(acc)
                 const am = /^(\s*)List<object> (\w+) = new List<object>\(\) \{\};$/.exec (lines[j]);
                 if (am !== null) {
                     const [ , pad, acc ] = am;
@@ -9846,7 +9056,6 @@ function h141C05AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        // 6. Single-struct To* lowering for concrete dictionary / IOrderBook operands
         const bindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const tm = /^(\s*return )ccxt\.BaseExchange\.(To[A-Za-z0-9]+)\((.*)\);$/.exec (lines[j]);
@@ -9861,15 +9070,7 @@ function h141C05AfterTuple (content: string, path: string): string {
     }
     return lines.join ('\n');
 }
-// ---- H142-C03: concrete typing for ToDepositAddressList, ToPredictionTradeList, ToPredictionOrder, ToConversion, ToDepositWithdrawFees ----
-function h142C03SingleStructTo (name: string): string | undefined {
-    switch (name) {
-        case 'ToConversion': return 'Conversion';
-        case 'ToDepositWithdrawFees': return 'DepositWithdrawFees';
-        case 'ToPredictionOrder': return 'PredictionOrder';
-        default: return undefined;
-    }
-}
+// ==== concrete typing for ToDepositAddressList, ToPredictionTradeList, ToPredictionOrder, ToConversion, ToDepositWithdrawFees ====
 function h142C03IsConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
     const v = expr.trim ();
     if (v.startsWith ('new Dictionary<string, object>()')) {
@@ -9896,79 +9097,7 @@ function h142C03IsConcreteDictExpr (expr: string, helperName: string, bindings: 
     }
     return undefined;
 }
-function h142C03RetypeBaseFiles (content: string, path: string): string {
-    if (path.endsWith ('Exchange.BaseMethods.cs')) {
-        const lines = content.split ('\n');
-        for (let i = 0; i < lines.length; i++) {
-            if (lines[i].startsWith ('    public virtual object parseDepositAddresses(')) {
-                const bounds = h141C05MethodBounds (lines, i, '    ');
-                if (bounds !== undefined) {
-                    lines[i] = lines[i].replace ('public virtual object parseDepositAddresses(', 'public virtual List<ccxt.DepositAddress> parseDepositAddresses(');
-                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
-                        lines[j] = lines[j]
-                            .replace ('IList<object> result = new List<object>() {};', 'List<ccxt.DepositAddress> result = new List<ccxt.DepositAddress>() {};')
-                            .replace ('result.Add(address);', 'result.Add(new ccxt.DepositAddress(address));')
-                            .replace ('result = this.toArray(this.filterByArray(result, "currency", codes, false));', 'result = this.filterByArrayPositions(result, "currency", codes);')
-                            .replace ('result = new List<object>(this.indexBy(result, "currency").Values);', 'result = new List<ccxt.DepositAddress>(this.indexBy(result, "currency").Values);');
-                    }
-                }
-            } else if (lines[i].startsWith ('    public async virtual Task<IList<object>> fetchPaginatedCallIncremental<T>(')) {
-                const bounds = h141C05MethodBounds (lines, i, '    ');
-                if (bounds !== undefined) {
-                    lines[i] = lines[i].replace ('public async virtual Task<IList<object>> fetchPaginatedCallIncremental<T>(', 'public async virtual Task<List<T>> fetchPaginatedCallIncremental<T>(');
-                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
-                        if (lines[j].trim () === 'object response = FromTyped(typedResponse);') {
-                            lines.splice (j, 1);
-                            bounds[1]--;
-                            j--;
-                            continue;
-                        }
-                        lines[j] = lines[j]
-                            .replace ('List<object> result = new List<object>() {};', 'List<T> result = new List<T>() {};')
-                            .replace ('result = this.arrayConcat(result, response);', 'result.AddRange(typedResponse);');
-                    }
-                }
-            }
-        }
-        return lines.join ('\n');
-    }
-    if (path.endsWith ('PredictionExchange.cs')) {
-        const lines = content.split ('\n');
-        for (let i = 0; i < lines.length; i++) {
-            if (lines[i].startsWith ('    public virtual IList<object> parsePredictionTrades(')) {
-                const bounds = h141C05MethodBounds (lines, i, '    ');
-                if (bounds !== undefined) {
-                    lines[i] = lines[i].replace ('public virtual IList<object> parsePredictionTrades(', 'public virtual List<ccxt.PredictionTrade> parsePredictionTrades(');
-                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
-                        lines[j] = lines[j]
-                            .replace ('List<object> results = new List<object>() {};', 'List<ccxt.PredictionTrade> results = new List<ccxt.PredictionTrade>() {};')
-                            .replace ('results.Add(trade);', 'results.Add(new ccxt.PredictionTrade(trade));')
-                            .replace ('return ((IList<object>)((object)(this.filterByValueSinceLimit(results, "outcome", outcomeHandle, since, limit, "timestamp", false))));', 'return this.filterByValueSinceLimit(results, "outcome", outcomeHandle, since, limit, "timestamp", false);');
-                    }
-                }
-            } else if (lines[i].startsWith ('    public virtual Dictionary<string, object> safePredictionOrder(')) {
-                const bounds = h141C05MethodBounds (lines, i, '    ');
-                if (bounds !== undefined) {
-                    for (let j = bounds[0] + 1; j < bounds[1]; j++) {
-                        lines[j] = lines[j]
-                            .replace ('IList<object> trades = this.parsePredictionTrades(rawTrades, outcomeObj);', 'List<ccxt.PredictionTrade> trades = this.parsePredictionTrades(rawTrades, outcomeObj);')
-                            .replace ('IDictionary<string, object> trade = ((IDictionary<string, object>)(trades != null && i < trades.Count ? trades[i] : null));', 'ccxt.PredictionTrade trade = trades[i];')
-                            .replace ('string? tradeAmount = this.safeString(trade, "amount");', 'string? tradeAmount = this.numberToString(trade.amount);')
-                            .replace ('string? tradeCost = this.safeString(trade, "cost");', 'string? tradeCost = this.numberToString(trade.cost);')
-                            .replace ('side = this.safeString(trade, "side");', 'side = trade.side;')
-                            .replace ('Int64? tradeTimestamp = this.safeInteger(trade, "timestamp");', 'Int64? tradeTimestamp = trade.timestamp;')
-                            .replace ('IDictionary<string, object> tradeFee = this.safeDict(trade, "fee");', 'ccxt.Fee? tradeFee = trade.fee;')
-                            .replace ('feeList.Add(tradeFee);', 'feeList.Add(new Dictionary<string, object>() { { "cost", tradeFee.Value.cost }, { "currency", tradeFee.Value.currency }, { "rate", tradeFee.Value.rate } });');
-                    }
-                }
-            }
-        }
-        return lines.join ('\n');
-    }
-    return content;
-}
 function h142C03AfterTuple (content: string, path: string): string {
-    content = h142C03RetypeBaseFiles (content, path);
     if (!content.includes ('ccxt.BaseExchange.') && !content.includes ('parseDepositAddresses(') && !content.includes ('fetchPaginatedCallIncremental(')) { return content; }
     const lines = content.split ('\n');
     const sigRe = /^(\s*)public async (?:virtual|override) Task<([\w.<>, ?]+)> \w+\(/;
@@ -9979,7 +9108,6 @@ function h142C03AfterTuple (content: string, path: string): string {
         if (bounds === undefined) { continue; }
         let [ bodyStart, bodyEnd ] = bounds;
         const retType = sig[2];
-        // 1. Typed fetchPaginatedCallIncremental consumers
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const pm = /^(\s*return )ccxt\.BaseExchange\.To[A-Za-z0-9]+List\((await this\.fetchPaginatedCallIncremental\(.*)\);$/.exec (lines[j]);
             if (pm !== null && h141C05BalancedCall (pm[2], pm[2].indexOf ('('))) {
@@ -9995,7 +9123,6 @@ function h142C03AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        // 2. Typed parseDepositAddresses consumers + coinone FetchDepositAddresses
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const dm = /^(\s*return )ccxt\.BaseExchange\.ToDepositAddressList\((this\.parseDepositAddresses\(.*)\);$/.exec (lines[j]);
             if (dm !== null && h141C05BalancedCall (dm[2], dm[2].indexOf ('('))) {
@@ -10041,7 +9168,6 @@ function h142C03AfterTuple (content: string, path: string): string {
                 }
                 continue;
             }
-            // digifinex FetchDepositAddress: indexBy(parseDepositAddresses(...), "currency")
             const idxM = /^(\s*)Dictionary<string, object> (\w+) = (this\.indexBy\(this\.parseDepositAddresses\(.*\), "currency"\));$/.exec (lines[j]);
             if (idxM !== null && retType === 'ccxt.DepositAddress' && j + 2 < bodyEnd) {
                 const [ , pad, dictVar, callExpr ] = idxM;
@@ -10080,7 +9206,6 @@ function h142C03AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        // 3. ToPredictionTradeList consumers (parsePredictionTrades + kalshi/myriad/sxbet accumulators)
         if (retType === 'List<ccxt.PredictionTrade>') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const dm = /^(\s*return )ccxt\.BaseExchange\.ToPredictionTradeList\((this\.parsePredictionTrades\(.*)\);$/.exec (lines[j]);
@@ -10134,7 +9259,6 @@ function h142C03AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        // 4. Single-struct To* lowering for ToConversion, ToDepositWithdrawFees, ToPredictionOrder
         const bindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const tm = /^(\s*return )ccxt\.BaseExchange\.(To[A-Za-z0-9]+)\((.*)\);$/.exec (lines[j]);
@@ -10149,25 +9273,7 @@ function h142C03AfterTuple (content: string, path: string): string {
     }
     return lines.join ('\n');
 }
-// ---- H142-C04: concrete typed-core returns and converters ----
-function h142C04SingleStructTo (helperName: string): string | undefined {
-    switch (helperName) {
-        case 'ToStatus': return 'Status';
-        case 'ToOpenInterest': return 'OpenInterest';
-        case 'ToLeverage': return 'Leverage';
-        case 'ToTradingFeeInterface': return 'TradingFeeInterface';
-        case 'ToPosition': return 'Position';
-        default: return undefined;
-    }
-}
-function h142C04IsDictReturningMethod (fn: string): boolean {
-    return fn === 'parseOpenInterest' || fn === 'parseOpenInterestRow' || fn === 'safeOpenInterest'
-        || fn === 'parseLeverage' || fn === 'parseLeverageList' || fn === 'parseLeverageFromMarket' || fn === 'parseLeverageFromSetting'
-        || fn === 'parseTradingFee' || fn === 'parsePosition' || fn === 'parseOptionPosition'
-        || fn === 'safeDict' || fn === 'parseAccount' || fn === 'parseTransfer' || fn === 'parseIncome'
-        || fn === 'parseFundingHistory' || fn === 'parseLiquidation' || fn === 'parseLiquidationRow'
-        || fn === 'parsePredictionOrder' || fn === 'safePredictionOrder' || fn === 'parseAmmEventToOrder';
-}
+// ==== concrete typed-core returns and converters ====
 function h142C04IsConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
     const v = expr.trim ();
     if (v.startsWith ('new Dictionary<string, object>()')) {
@@ -10209,138 +9315,7 @@ function h142C04IsConcreteDictExpr (expr: string, helperName: string, bindings: 
     }
     return undefined;
 }
-function h142C04WrapMultilineCall (lines: string[], startLine: number, openCol: number, bodyEnd: number, openCh: string, closeCh: string, structType: string): boolean {
-    let depth = 0;
-    for (let k = startLine; k < bodyEnd; k++) {
-        const masked = csharpHelperMaskLine (lines[k]);
-        for (let p = (k === startLine ? openCol : 0); p < masked.length; p++) {
-            if (masked[p] === openCh) { depth++; }
-            else if (masked[p] === closeCh) {
-                depth--;
-                if (depth === 0) {
-                    const prefix = `new ccxt.${structType}(`;
-                    if (k === startLine) {
-                        lines[k] = lines[k].slice (0, openCol) + prefix + lines[k].slice (openCol, p + 1) + ')' + lines[k].slice (p + 1);
-                    } else {
-                        lines[startLine] = lines[startLine].slice (0, openCol) + prefix + lines[startLine].slice (openCol);
-                        lines[k] = lines[k].slice (0, p + 1) + ')' + lines[k].slice (p + 1);
-                    }
-                    return true;
-                }
-            }
-        }
-    }
-    return false;
-}
-function h142C04RetypeBaseFiles (content: string, path: string): string {
-    if (path.endsWith ('Exchange.BaseMethods.cs')) {
-        const lines = content.split ('\n');
-        for (let i = 0; i < lines.length; i++) {
-            if (lines[i].startsWith ('    public virtual List<object> parseAccounts(')) {
-                const b = h141C05MethodBounds (lines, i, '    ');
-                if (b !== undefined) {
-                    lines[i] = lines[i].replace ('public virtual List<object> parseAccounts(', 'public virtual List<ccxt.Account> parseAccounts(');
-                    for (let j = b[0] + 1; j < b[1]; j++) {
-                        lines[j] = lines[j]
-                            .replace ('List<object> result = new List<object>() {};', 'List<ccxt.Account> result = new List<ccxt.Account>() {};')
-                            .replace ('result.Add(account);', 'result.Add(new ccxt.Account(account));');
-                    }
-                }
-            } else if (lines[i].startsWith ('    public virtual object parseTransfers(')) {
-                const b = h141C05MethodBounds (lines, i, '    ');
-                if (b !== undefined) {
-                    lines[i] = lines[i].replace ('public virtual object parseTransfers(', 'public virtual List<ccxt.TransferEntry> parseTransfers(');
-                    for (let j = b[0] + 1; j < b[1]; j++) {
-                        lines[j] = lines[j]
-                            .replace ('List<object> result = new List<object>() {};', 'List<ccxt.TransferEntry> result = new List<ccxt.TransferEntry>() {};')
-                            .replace ('result.Add(transfer);', 'result.Add(new ccxt.TransferEntry(transfer));');
-                    }
-                }
-            } else if (lines[i].startsWith ('    public virtual object parseIncomes(')) {
-                const b = h141C05MethodBounds (lines, i, '    ');
-                if (b !== undefined) {
-                    lines[i] = lines[i].replace ('public virtual object parseIncomes(', 'public virtual List<ccxt.FundingHistory> parseIncomes(');
-                    for (let j = b[0] + 1; j < b[1]; j++) {
-                        lines[j] = lines[j]
-                            .replace ('List<object> result = new List<object>() {};', 'List<ccxt.FundingHistory> result = new List<ccxt.FundingHistory>() {};')
-                            .replace ('result.Add(this.parseIncome(this.extend(new Dictionary<string, object>() {}, incomes[i]), market));', 'result.Add(new ccxt.FundingHistory(this.parseIncome(this.extend(new Dictionary<string, object>() {}, incomes[i]), market)));')
-                            .replace ('List<object> sorted = this.sortBy(result, "timestamp");', 'List<ccxt.FundingHistory> sorted = this.sortBy(result, "timestamp");');
-                    }
-                }
-            } else if (lines[i].startsWith ('    public virtual IList<object> parseLiquidations(')) {
-                const b = h141C05MethodBounds (lines, i, '    ');
-                if (b !== undefined) {
-                    lines[i] = lines[i].replace ('public virtual IList<object> parseLiquidations(', 'public virtual List<ccxt.Liquidation> parseLiquidations(');
-                    for (let j = b[0] + 1; j < b[1]; j++) {
-                        lines[j] = lines[j]
-                            .replace ('List<object> result = new List<object>() {};', 'List<ccxt.Liquidation> result = new List<ccxt.Liquidation>() {};')
-                            .replace ('result.Add(parsed);', 'result.Add(new ccxt.Liquidation(parsed));')
-                            .replace ('List<object> sorted = this.sortBy(result, "timestamp");', 'List<ccxt.Liquidation> sorted = this.sortBy(result, "timestamp");');
-                    }
-                }
-            } else if (lines[i].startsWith ('    public async virtual Task<IList<object>> fetchPaginatedCallDynamic<T>(')) {
-                const b = h141C05MethodBounds (lines, i, '    ');
-                if (b !== undefined) {
-                    lines[i] = lines[i].replace ('public async virtual Task<IList<object>> fetchPaginatedCallDynamic<T>(', 'public async virtual Task<List<T>> fetchPaginatedCallDynamic<T>(');
-                    const drop: number[] = [];
-                    for (let j = b[0] + 1; j < b[1]; j++) {
-                        if (lines[j].trim () === 'object response = FromTyped(typedResponse);' || lines[j].trim () === 'object forwardResponse = FromTyped(typedResponse);') {
-                            drop.push (j);
-                            continue;
-                        }
-                        lines[j] = lines[j]
-                            .replace ('List<object> result = new List<object>() {};', 'List<T> result = new List<T>() {};')
-                            .replace ('result = this.arrayConcat(result, response);', 'result.AddRange(typedResponse);')
-                            .replace ('IDictionary<string, object> firstElement = this.safeDict(response, 0);', 'T firstElement = typedResponse[0];')
-                            .replace ('result = this.arrayConcat(result, forwardResponse);', 'result.AddRange(typedResponse);')
-                            .replace ('IDictionary<string, object> last = this.safeDict(forwardResponse, (responseLength - 1));', 'T last = typedResponse[responseLength - 1];')
-                            .replace ('IList<object> uniqueResults = result;', 'IList<T> uniqueResults = result;')
-                            .replace ('List<object> sortedRes = this.sortBy(uniqueResults, key);', 'List<T> sortedRes = this.sortBy(uniqueResults, key);');
-                    }
-                    for (let k = drop.length - 1; k >= 0; k--) { lines.splice (drop[k], 1); }
-                }
-            } else if (lines[i].startsWith ('    public async virtual Task<IList<object>> fetchPaginatedCallIncremental<T>(')) {
-                const b = h141C05MethodBounds (lines, i, '    ');
-                if (b !== undefined) {
-                    lines[i] = lines[i].replace ('public async virtual Task<IList<object>> fetchPaginatedCallIncremental<T>(', 'public async virtual Task<List<T>> fetchPaginatedCallIncremental<T>(');
-                    const drop: number[] = [];
-                    for (let j = b[0] + 1; j < b[1]; j++) {
-                        if (lines[j].trim () === 'object response = FromTyped(typedResponse);') {
-                            drop.push (j);
-                            continue;
-                        }
-                        lines[j] = lines[j]
-                            .replace ('List<object> result = new List<object>() {};', 'List<T> result = new List<T>() {};')
-                            .replace ('result = this.arrayConcat(result, response);', 'result.AddRange(typedResponse);');
-                    }
-                    for (let k = drop.length - 1; k >= 0; k--) { lines.splice (drop[k], 1); }
-                }
-            }
-        }
-        return lines.join ('\n');
-    }
-    if (path.endsWith ('PredictionExchange.cs')) {
-        const lines = content.split ('\n');
-        for (let i = 0; i < lines.length; i++) {
-            if (lines[i].startsWith ('    public virtual IList<object> parsePredictionOrders(')) {
-                const b = h141C05MethodBounds (lines, i, '    ');
-                if (b !== undefined) {
-                    lines[i] = lines[i].replace ('public virtual IList<object> parsePredictionOrders(', 'public virtual List<ccxt.PredictionOrder> parsePredictionOrders(');
-                    for (let j = b[0] + 1; j < b[1]; j++) {
-                        lines[j] = lines[j]
-                            .replace ('List<object> results = new List<object>() {};', 'List<ccxt.PredictionOrder> results = new List<ccxt.PredictionOrder>() {};')
-                            .replace ('results.Add(order);', 'results.Add(new ccxt.PredictionOrder(order));')
-                            .replace ('return ((IList<object>)((object)(this.filterByOutcomeSinceLimit(results, outcomeHandle, since, limit))));', 'return this.filterByOutcomeSinceLimit(results, outcomeHandle, since, limit);');
-                    }
-                }
-            }
-        }
-        return lines.join ('\n');
-    }
-    return content;
-}
 function h142C04LowerSpecialVenues (content: string, path: string): string {
-    // 1. grvt: internalFetchTransfers + filterTransfersByType -> concrete List<ccxt.TransferEntry>
     if (content.includes ('public virtual List<object> filterTransfersByType(IList<object> transfers,')) {
         const lines = content.split ('\n');
         for (let i = 0; i < lines.length; i++) {
@@ -10378,13 +9353,11 @@ function h142C04LowerSpecialVenues (content: string, path: string): string {
         }
         content = lines.join ('\n');
     }
-    // 2. derive: FetchCanceledAndClosedOrders incremental pagination
     if (content.includes ('IList<object> allOrders = await this.fetchPaginatedCallIncremental("fetchCanceledAndClosedOrders",')) {
         content = content
             .replace ('IList<object> allOrders = await this.fetchPaginatedCallIncremental("fetchCanceledAndClosedOrders",', 'List<ccxt.Order> allOrders = await this.fetchPaginatedCallIncremental("fetchCanceledAndClosedOrders",')
             .replace ('return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(allOrders, symbol, since, limit));', 'return this.filterBySymbolSinceLimit(allOrders, symbol, since, limit);');
     }
-    // 3. bittrade: FetchAccounts raw list -> concrete List<ccxt.Account> loop
     if (content.includes ('return ccxt.BaseExchange.ToAccountList(this.safeList(response, "data", new List<object>() {}));')) {
         content = content.replace (
             '        return ccxt.BaseExchange.ToAccountList(this.safeList(response, "data", new List<object>() {}));',
@@ -10399,7 +9372,6 @@ function h142C04LowerSpecialVenues (content: string, path: string): string {
             ].join ('\n')
         );
     }
-    // 4. Venue parseFundingHistories -> List<ccxt.FundingHistory> (bitget, extended, gate, whitebit)
     if (content.includes ('public virtual IList<object> parseFundingHistories(')) {
         const lines = content.split ('\n');
         for (let i = 0; i < lines.length; i++) {
@@ -10417,15 +9389,12 @@ function h142C04LowerSpecialVenues (content: string, path: string): string {
         }
         content = lines.join ('\n');
     }
-    // 5. predictfun: fetchOrdersHelper -> Task<List<ccxt.PredictionOrder>>
     if (content.includes ('public async virtual Task<object> fetchOrdersHelper(')) {
         content = content.replace ('public async virtual Task<object> fetchOrdersHelper(', 'public async virtual Task<List<ccxt.PredictionOrder>> fetchOrdersHelper(');
     }
-    // 6. myriad: parseAmmEventToOrder -> Dictionary<string, object>
     if (content.includes ('public virtual object parseAmmEventToOrder(')) {
         content = content.replace ('public virtual object parseAmmEventToOrder(', 'public virtual Dictionary<string, object> parseAmmEventToOrder(');
     }
-    // 7. sxbet: parseSxbetCancelResponse -> List<ccxt.PredictionOrder> + callers
     if (content.includes ('public virtual List<object> parseSxbetCancelResponse(')) {
         const lines = content.split ('\n');
         for (let i = 0; i < lines.length; i++) {
@@ -10488,14 +9457,12 @@ function h142C04LowerSpecialVenues (content: string, path: string): string {
         }
         content = lines.join ('\n');
     }
-    // 8. pro/kucoin: WatchPosition subscribeTyped<Dictionary<string, object>>
     if (content.includes ('return ccxt.BaseExchange.ToPosition(await this.subscribe(url, messageHash, topic, this.extend(request, parameters)));')) {
         content = content.replace (
             'return ccxt.BaseExchange.ToPosition(await this.subscribe(url, messageHash, topic, this.extend(request, parameters)));',
             'return new ccxt.Position(await this.subscribeTyped<Dictionary<string, object>>(url, messageHash, topic, this.extend(request, parameters)));'
         );
     }
-    // 9. pro WS liquidations -> typed ArrayCache<ccxt.Liquidation> + List<ccxt.Liquidation>
     if (content.includes ('ToLiquidationList(') && path.includes ('/pro/')) {
         content = h142C04LowerProLiquidations (content);
     }
@@ -10597,7 +9564,6 @@ function h142C04LowerProLiquidations (content: string): string {
     return lines.join ('\n');
 }
 function h142C04AfterTuple (content: string, path: string): string {
-    content = h142C04RetypeBaseFiles (content, path);
     content = h142C04LowerSpecialVenues (content, path);
     if (!content.includes ('ccxt.BaseExchange.To')) { return content; }
     const lines = content.split ('\n');
@@ -10616,14 +9582,12 @@ function h142C04AfterTuple (content: string, path: string): string {
         if (bounds === undefined) { continue; }
         const [ bodyStart, bodyEnd ] = bounds;
         const retType = sig[2];
-        // 1. Strip To<X>List around typed fetchPaginatedCallDynamic / fetchPaginatedCallIncremental returns
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const pm = /^(\s*return )ccxt\.BaseExchange\.To[A-Za-z0-9]+List\((await this\.fetchPaginatedCall(?:Dynamic|Incremental)\(.*)\);$/.exec (lines[j]);
             if (pm !== null && h141C05BalancedCall (pm[2], pm[2].indexOf ('('))) {
                 lines[j] = `${pm[1]}${pm[2]};`;
             }
         }
-        // 2. Strip To<Struct>List around direct typed parser / helper / empty-list returns
         const listStruct = listRetStructs[retType];
         if (listStruct !== undefined) {
             const toHelper = `To${listStruct}List`;
@@ -10655,7 +9619,6 @@ function h142C04AfterTuple (content: string, path: string): string {
                     }
                 }
             }
-            // 3. parsePredictionOrders -> filterByOutcomeSinceLimit local pipeline
             if (listStruct === 'PredictionOrder') {
                 for (let j = bodyStart + 1; j < bodyEnd; j++) {
                     const pm = /^(\s*)IList<object> (\w+) = (this\.parsePredictionOrders\(.*\));$/.exec (lines[j]);
@@ -10671,7 +9634,6 @@ function h142C04AfterTuple (content: string, path: string): string {
                     }
                 }
             }
-            // 4. Typed List<ccxt.<Struct>> accumulators
             const bindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const am = /^(\s*)List<object> (\w+) = new List<object>\(\) \{\};$/.exec (lines[j]);
@@ -10705,7 +9667,6 @@ function h142C04AfterTuple (content: string, path: string): string {
                     }
                 }
                 if (retLine < 0) { continue; }
-                // verify every earlier mention of acc is an `.Add(<dictExpr>)` (single-line or multiline)
                 const addPlans: Array<{ line: number, kind: 'single' | 'dictLit' | 'safePredCall', pad: string, inner: string, openCol: number }> = [];
                 let allAddOk = true;
                 for (const hLine of addLines) {
@@ -10737,7 +9698,7 @@ function h142C04AfterTuple (content: string, path: string): string {
                     if (plan.kind === 'single') {
                         lines[plan.line] = `${plan.pad}${acc}.Add(new ccxt.${listStruct}(${plan.inner}));`;
                     } else if (plan.kind === 'dictLit') {
-                        h142C04WrapMultilineCall (lines, plan.line, plan.openCol, bodyEnd, '{', '}', listStruct);
+                        wrapMultilineStructExpr (lines, plan.line, plan.openCol, bodyEnd, '{', '}', `new ccxt.${listStruct}(`);
                     } else if (plan.kind === 'safePredCall') {
                         const parenCol = lines[plan.line].indexOf ('(', plan.openCol);
                         let depth = 0;
@@ -10764,7 +9725,6 @@ function h142C04AfterTuple (content: string, path: string): string {
                 lines[retLine] = retRepl;
             }
         }
-        // 5. Single-struct To* lowering for concrete dictionary / ArrayCache operands
         const bindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const tm = /^(\s*return )ccxt\.BaseExchange\.(To[A-Za-z0-9]+)\((.*)\);$/.exec (lines[j]);
@@ -10779,137 +9739,21 @@ function h142C04AfterTuple (content: string, path: string): string {
     }
     return lines.join ('\n');
 }
-// ---- H142-C05: concrete typing for 7 Exchange.TypedCores To* converters ----
-function h142C05SingleStructTo (name: string): string | undefined {
-    switch (name) {
-        case 'ToDepositAddress': return 'DepositAddress';
-        case 'ToFundingRate': return 'FundingRate';
-        case 'ToFundingRates': return 'FundingRates';
-        case 'ToTradingFees': return 'TradingFees';
-        case 'ToTransferEntry': return 'TransferEntry';
-        default: return undefined;
-    }
-}
-function h142C05IsDictReturningMethod (fn: string): boolean {
-    return fn === 'extend' || fn === 'parseFundingRates' || fn === 'parseFundingRate'
-        || fn === 'parseTradingFees' || fn === 'parseDepositAddress'
-        || fn === 'parseDepositAddressSpecial' || fn === 'parseTransfer' || fn === 'indexBy';
-}
+// ==== concrete typing for 7 Exchange.TypedCores To* converters ====
 function h142C05IsConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
     const v = expr.trim ();
-    if (v.startsWith ('new Dictionary<string, object>()')) {
-        const brace = v.indexOf ('{');
-        if (brace >= 0 && csharpMatchingClose (v, brace, '{', '}', '"') === v.length - 1) { return v; }
-    }
-    const callM = /^this\.([A-Za-z_]\w*)\(/.exec (v);
-    if (callM !== null && h141C05BalancedCall (v, callM[0].length - 1)) {
-        const fn = callM[1];
-        if (h142C05IsDictReturningMethod (fn)) { return v; }
-        if (helperName === 'ToFundingRates' && fn === 'filterByArray' && !v.endsWith (', false)')) { return v; }
+    if (isBasicConcreteDictExpr (v, bindings, DICT_RETURNING_PASS4)) { return v; }
+    if (helperName === 'ToFundingRates') {
+        const callM = /^this\.filterByArray\(/.exec (v);
+        if (callM !== null && h141C05BalancedCall (v, callM[0].length - 1) && !v.endsWith (', false)')) { return v; }
     }
     if (helperName === 'ToTransferEntry') {
         const awaitM = /^await this\.futuresTransfer\(/.exec (v);
         if (awaitM !== null && h141C05BalancedCall (v, awaitM[0].length - 1)) { return v; }
     }
-    if (/^[A-Za-z_]\w*$/.test (v)) {
-        const types = bindings.get (v);
-        if (types !== undefined && types.length === 1) {
-            const t = types[0];
-            if (t === 'Dictionary<string, object>' || t === 'IDictionary<string, object>') { return v; }
-        }
-    }
     return undefined;
 }
-function h142C05WrapDictLiteral (lines: string[], startLine: number, openCol: number, bodyEnd: number, structType: string): boolean {
-    let depth = 0;
-    for (let k = startLine; k < bodyEnd; k++) {
-        const masked = csharpHelperMaskLine (lines[k]);
-        for (let p = (k === startLine ? openCol : 0); p < masked.length; p++) {
-            if (masked[p] === '{') { depth++; }
-            else if (masked[p] === '}') {
-                depth--;
-                if (depth === 0) {
-                    if (k === startLine) {
-                        lines[k] = lines[k].slice (0, openCol) + `new ${structType}(` + lines[k].slice (openCol, p + 1) + ')' + lines[k].slice (p + 1);
-                    } else {
-                        lines[startLine] = lines[startLine].slice (0, openCol) + `new ${structType}(` + lines[startLine].slice (openCol);
-                        lines[k] = lines[k].slice (0, p + 1) + ')' + lines[k].slice (p + 1);
-                    }
-                    return true;
-                }
-            }
-        }
-    }
-    return false;
-}
-function h142C05RetypeBaseFiles (content: string, path: string): string {
-    if (!path.endsWith ('Exchange.BaseMethods.cs')) { return content; }
-    const lines = content.split ('\n');
-    for (let i = 0; i < lines.length; i++) {
-        if (lines[i].startsWith ('    public virtual IList<object> parseLedger(')) {
-            const bounds = h141C05MethodBounds (lines, i, '    ');
-            if (bounds !== undefined) {
-                lines[i] = lines[i].replace ('public virtual IList<object> parseLedger(', 'public virtual List<ccxt.LedgerEntry> parseLedger(');
-                for (let j = bounds[0] + 1; j < bounds[1]; j++) {
-                    lines[j] = lines[j]
-                        .replace ('List<object> result = new List<object>() {};', 'List<ccxt.LedgerEntry> result = new List<ccxt.LedgerEntry>() {};')
-                        .replace ('result.Add(this.extend(entry, parameters));', 'result.Add(new ccxt.LedgerEntry(this.extend(entry, parameters)));');
-                }
-            }
-        } else if (lines[i].startsWith ('    public virtual IList<object> parseFundingRateHistories(')) {
-            const bounds = h141C05MethodBounds (lines, i, '    ');
-            if (bounds !== undefined) {
-                lines[i] = lines[i].replace ('public virtual IList<object> parseFundingRateHistories(', 'public virtual List<ccxt.FundingRateHistory> parseFundingRateHistories(');
-                for (let j = bounds[0] + 1; j < bounds[1]; j++) {
-                    lines[j] = lines[j]
-                        .replace ('List<object> rates = new List<object>() {};', 'List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};')
-                        .replace ('rates.Add(this.parseFundingRateHistory(response[i], market));', 'rates.Add(new ccxt.FundingRateHistory(this.parseFundingRateHistory(response[i], market)));')
-                        .replace ('List<object> sorted = this.sortBy(rates, "timestamp");', 'List<ccxt.FundingRateHistory> sorted = this.sortBy(rates, "timestamp");');
-                }
-            }
-        } else if (lines[i].startsWith ('    public async virtual Task<IList<object>> fetchPaginatedCallDynamic<T>(')) {
-            const bounds = h141C05MethodBounds (lines, i, '    ');
-            if (bounds !== undefined) {
-                lines[i] = lines[i].replace ('Task<IList<object>> fetchPaginatedCallDynamic<T>(', 'Task<List<T>> fetchPaginatedCallDynamic<T>(');
-                const drop = new Set<number> ();
-                for (let j = bounds[0] + 1; j < bounds[1]; j++) {
-                    if (/^\s*object (?:response|forwardResponse) = FromTyped\(typedResponse\);$/.test (lines[j])) {
-                        drop.add (j);
-                        continue;
-                    }
-                    lines[j] = lines[j]
-                        .replace ('List<object> result = new List<object>() {};', 'List<T> result = new List<T>() {};')
-                        .replace ('result = this.arrayConcat(result, response);', 'result.AddRange(typedResponse);')
-                        .replace ('result = this.arrayConcat(result, forwardResponse);', 'result.AddRange(typedResponse);')
-                        .replace ('IDictionary<string, object> firstElement = this.safeDict(response, 0);', 'T firstElement = typedResponse[0];')
-                        .replace ('IDictionary<string, object> last = this.safeDict(forwardResponse, (responseLength - 1));', 'T last = typedResponse[(responseLength - 1)];')
-                        .replace ('IList<object> uniqueResults = result;', 'IList<T> uniqueResults = result;')
-                        .replace ('List<object> sortedRes = this.sortBy(uniqueResults, key);', 'List<T> sortedRes = this.sortBy(uniqueResults, key);');
-                }
-                for (const j of Array.from (drop).sort ((a, b) => b - a)) { lines.splice (j, 1); }
-            }
-        } else if (lines[i].startsWith ('    public async virtual Task<IList<object>> fetchPaginatedCallIncremental<T>(')) {
-            const bounds = h141C05MethodBounds (lines, i, '    ');
-            if (bounds !== undefined) {
-                lines[i] = lines[i].replace ('Task<IList<object>> fetchPaginatedCallIncremental<T>(', 'Task<List<T>> fetchPaginatedCallIncremental<T>(');
-                const drop = new Set<number> ();
-                for (let j = bounds[0] + 1; j < bounds[1]; j++) {
-                    if (/^\s*object response = FromTyped\(typedResponse\);$/.test (lines[j])) {
-                        drop.add (j);
-                        continue;
-                    }
-                    lines[j] = lines[j]
-                        .replace ('List<object> result = new List<object>() {};', 'List<T> result = new List<T>() {};')
-                        .replace ('result = this.arrayConcat(result, response);', 'result.AddRange(typedResponse);');
-                }
-                for (const j of Array.from (drop).sort ((a, b) => b - a)) { lines.splice (j, 1); }
-            }
-        }
-    }
-    return lines.join ('\n');
-}
 function h142C05AfterTuple (content: string, path: string): string {
-    content = h142C05RetypeBaseFiles (content, path);
     if (!content.includes ('ccxt.BaseExchange.To') && !content.includes ('fetchPaginatedCallIncremental(')) { return content; }
     const lines = content.split ('\n');
     const sigRe = /^(\s*)public async (?:virtual|override) Task<([\w.<>, ?]+)> (\w+)\(/;
@@ -10923,29 +9767,18 @@ function h142C05AfterTuple (content: string, path: string): string {
         const [ bodyStart, bodyEnd ] = bounds;
         const retType = sig[2];
         const methodName = sig[3];
-        // 1. Unwrap already-typed paginated, parser, and base.FetchDepositAddress returns
+        const unwrapRes = [
+            /^(\s*return )ccxt\.BaseExchange\.To[A-Za-z0-9]+List\((await this\.fetchPaginatedCall(?:Dynamic|Incremental)\(.*)\);$/,
+            /^(\s*return )ccxt\.BaseExchange\.ToLedgerEntryList\((this\.parseLedger\(.*)\);$/,
+            /^(\s*return )ccxt\.BaseExchange\.ToFundingRateHistoryList\((this\.parseFundingRateHistories\(.*)\);$/,
+            /^(\s*return )ccxt\.BaseExchange\.ToDepositAddress\((await base\.FetchDepositAddress\(.*)\);$/,
+        ];
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
-            const pm = /^(\s*return )ccxt\.BaseExchange\.To[A-Za-z0-9]+List\((await this\.fetchPaginatedCall(?:Dynamic|Incremental)\(.*)\);$/.exec (lines[j]);
-            if (pm !== null && h141C05BalancedCall (pm[2], pm[2].indexOf ('('))) {
-                lines[j] = `${pm[1]}${pm[2]};`;
-                continue;
-            }
-            const pl = /^(\s*return )ccxt\.BaseExchange\.ToLedgerEntryList\((this\.parseLedger\(.*)\);$/.exec (lines[j]);
-            if (pl !== null && h141C05BalancedCall (pl[2], pl[2].indexOf ('('))) {
-                lines[j] = `${pl[1]}${pl[2]};`;
-                continue;
-            }
-            const pf = /^(\s*return )ccxt\.BaseExchange\.ToFundingRateHistoryList\((this\.parseFundingRateHistories\(.*)\);$/.exec (lines[j]);
-            if (pf !== null && h141C05BalancedCall (pf[2], pf[2].indexOf ('('))) {
-                lines[j] = `${pf[1]}${pf[2]};`;
-                continue;
-            }
-            const pd = /^(\s*return )ccxt\.BaseExchange\.ToDepositAddress\((await base\.FetchDepositAddress\(.*)\);$/.exec (lines[j]);
-            if (pd !== null && h141C05BalancedCall (pd[2], pd[2].indexOf ('('))) {
-                lines[j] = `${pd[1]}${pd[2]};`;
+            for (const re of unwrapRes) {
+                const um = re.exec (lines[j]);
+                if (um !== null && h141C05BalancedCall (um[2], um[2].indexOf ('('))) { lines[j] = `${um[1]}${um[2]};`; break; }
             }
         }
-        // 2. Typed Order local from fetchPaginatedCallIncremental (derive)
         if (retType === 'List<ccxt.Order>') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 if (lines[j].includes ('IList<object> allOrders = await this.fetchPaginatedCallIncremental(')) {
@@ -10959,7 +9792,6 @@ function h142C05AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        // 3. Typed LedgerEntry list post-processing (coinbase FetchLedger cursor attachment)
         if (retType === 'List<ccxt.LedgerEntry>') {
             let ledgerLine = -1;
             let retLedgerLine = -1;
@@ -10979,11 +9811,9 @@ function h142C05AfterTuple (content: string, path: string): string {
                 lines[retLedgerLine] = lines[retLedgerLine].replace ('return ccxt.BaseExchange.ToLedgerEntryList(ledger);', 'return ledger;');
             }
         }
-        // 4. Concrete List<ccxt.FundingRateHistory> local & accumulator pipelines
         if (retType === 'List<ccxt.FundingRateHistory>') {
             const methodBindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
-                // 4a. btse: parseFundingRateHistories -> filter loop -> result
                 if (lines[j].includes ('IList<object> rates = this.parseFundingRateHistories(')) {
                     let retRes = -1;
                     for (let k = j + 1; k < bodyEnd; k++) {
@@ -11001,7 +9831,6 @@ function h142C05AfterTuple (content: string, path: string): string {
                         continue;
                     }
                 }
-                // 4b. bitfinex: rates -> filterBySymbolSinceLimit -> reversedArray
                 if (/^\s*return ccxt\.BaseExchange\.ToFundingRateHistoryList\(reversedArray\);$/.test (lines[j])) {
                     for (let k = bodyStart + 1; k < j; k++) {
                         lines[k] = lines[k]
@@ -11014,7 +9843,6 @@ function h142C05AfterTuple (content: string, path: string): string {
                     lines[j] = lines[j].replace ('return ccxt.BaseExchange.ToFundingRateHistoryList(reversedArray);', 'return reversedArray;');
                     continue;
                 }
-                // 4c. Accumulator list -> optional sortBy -> filterBy(Symbol)?SinceLimit
                 const fm = /^(\s*return )ccxt\.BaseExchange\.ToFundingRateHistoryList\((this\.filterBy(?:Symbol)?SinceLimit\((.*)\))\);$/.exec (lines[j]);
                 if (fm === null) { continue; }
                 const filterArgs = fm[3];
@@ -11056,7 +9884,7 @@ function h142C05AfterTuple (content: string, path: string): string {
                     const col = lines[h].indexOf (addPrefix) + addPrefix.length;
                     const rest = lines[h].slice (col);
                     if (rest.startsWith ('new Dictionary<string, object>() {')) {
-                        if (!h142C05WrapDictLiteral (lines, h, col, bodyEnd, 'ccxt.FundingRateHistory')) { wrappedAll = false; break; }
+                        if (!wrapMultilineStructExpr (lines, h, col, bodyEnd, '{', '}', `new ${'ccxt.FundingRateHistory'}(`)) { wrappedAll = false; break; }
                     } else if (/^this\.parseFundingRateHistory\(.*\);$/.test (rest)) {
                         lines[h] = lines[h].slice (0, col) + 'new ccxt.FundingRateHistory(' + rest.slice (0, -2) + '));';
                     } else {
@@ -11077,7 +9905,6 @@ function h142C05AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        // 5. WS WatchFundingRate / FetchTradingFeesWs typed watchers
         if (retType === 'ccxt.FundingRate' && methodName === 'WatchFundingRate') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const wm = /^(\s*return )ccxt\.BaseExchange\.ToFundingRate\((await this\.(watch|subscribePublicUta<object>|watchSwapPublic|subscribeChannels<object>|watchPublic<object>|subscribe<object>)\(.*)\);$/.exec (lines[j]);
@@ -11101,7 +9928,6 @@ function h142C05AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        // 6. Single-struct To* lowering for concrete dictionary operands
         const bindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const tm = /^(\s*return )ccxt\.BaseExchange\.(To[A-Za-z0-9]+)\((.*)\);$/.exec (lines[j]);
@@ -11142,7 +9968,7 @@ function h142C05AfterTuple (content: string, path: string): string {
     }
     return lines.join ('\n');
 }
-// ---- H144-C06: restore multi-line layout on struct/dict returns flattened by collectReturnStatement ----
+// ==== restore multi-line layout on struct/dict returns flattened by collectReturnStatement ====
 function h144C06RestoreMultilineReturns (content: string): string {
     if (!content.includes ('new Dictionary<string, object>() {   ')) { return content; }
     return content.split ('\n').map ((line) => {
@@ -11169,7 +9995,7 @@ function h144C06RestoreMultilineReturns (content: string): string {
         return out;
     }).join ('\n');
 }
-// ---- H145-C02: wrap long generated C# lines over 400 chars ----
+// ==== wrap long generated C# lines over 400 chars ====
 function h145C02ScanStrings (line: string): { codeMask: Uint8Array; plainStrings: Array<{ start: number; end: number }> } {
     const n = line.length;
     const codeMask = new Uint8Array (n);
@@ -11177,9 +10003,7 @@ function h145C02ScanStrings (line: string): { codeMask: Uint8Array; plainStrings
     let i = 0;
     while (i < n) {
         const ch = line[i];
-        if (ch === '/' && i + 1 < n && line[i + 1] === '/') {
-            break;
-        }
+        if (ch === '/' && i + 1 < n && line[i + 1] === '/') { break; }
         if (ch === '"') {
             const prev = i > 0 ? line[i - 1] : '';
             const prev2 = i > 1 ? line[i - 2] : '';
@@ -11337,7 +10161,6 @@ function h145C02BreakBinaryOps (line: string, ops: string[], byDepth: boolean, t
     return best.length > 1 ? best.join ('\n') : line;
 }
 function h145C02SplitPlainStringLiteral (lit: string, contIndent: string, maxChunk: number): string {
-    // lit starts and ends with '"'; split into compile-time folded ("a" + "b") chunks without cutting escapes
     const inner = lit.slice (1, -1);
     const cuts: number[] = [];
     let chunkStart = 0;
@@ -11392,18 +10215,14 @@ function h145C02WrapSingleLine (line: string, recDepth = 0): string {
     if (cur !== line) {
         return cur.split ('\n').map ((l) => (l.length > 400 ? h145C02WrapSingleLine (l, recDepth + 1) : l)).join ('\n');
     }
-    // Break before a single long plain string argument (`foo("..."`) if that alone brings both lines <= 400
     const { plainStrings } = h145C02ScanStrings (line);
     for (const s of plainStrings) {
         if (s.start > 0 && line[s.start - 1] === '(' && (s.end - s.start) >= 160) {
             const head = line.slice (0, s.start);
             const tail = contIndent + line.slice (s.start);
-            if (head.length <= 400 && tail.length <= 400) {
-                return head + '\n' + tail;
-            }
+            if (head.length <= 400 && tail.length <= 400) { return head + '\n' + tail; }
         }
     }
-    // Split any remaining long plain string literal into compile-time constant chunks
     let out = '';
     let pos = 0;
     let changed = false;
@@ -11417,9 +10236,7 @@ function h145C02WrapSingleLine (line: string, recDepth = 0): string {
             changed = true;
         }
     }
-    if (changed) {
-        return out + line.slice (pos);
-    }
+    if (changed) { return out + line.slice (pos); }
     return line;
 }
 function h145C02WrapLongLines (content: string): string {
@@ -11436,3 +10253,50 @@ function h145C02WrapLongLines (content: string): string {
     }
     return changed ? lines.join ('\n') : content;
 }
+// ==== CLI & Self-Test ====
+async function runMain () {
+    if (process.argv.includes ('--self-test')) {
+        const problems = [ ...csharpNativeEmissionSelfTest (), ...counterAndGuardedMathSelfTest (), ...pureKeyInOpSelfTest (), ...digitLiteralEqualitySelfTest (), ...nonNullIntCompareSelfTest (), ...stringBoxConcatSelfTest (), ...csharpReturnIdentitySelfTest (), ...csharpTypedCoreConversionSelfTest (), ...tupleSlotReadSnippetChecks (), ...nullSeedParamsSlotChecks (), ...copyLocalSnippetChecks77c5 (), ...helperReturnLocalsSnippetChecks (), ...rowWriteElementSnippetChecks84c3 (), ...copyLocalSnippetChecks84c5 (), ...nonNullStringCallSnippetChecks84c7 (), ...nullSeedNativeStringChecks87c4 (), ...nullSeedChecks90c4 (), ...nullSeedChecks92c4 (), ...nullSeedChecks93c4 (), ...copyLocalSnippetChecks87c5 (), ...readerSeedElementWriteChecks (), ...tupleSlotDictLetChecks () ];
+        if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
+        console.log ('SELF-TEST PASSED');
+        return;
+    }
+    const ws = process.argv.includes ('--ws')
+    const cliExchanges = process.argv.slice (2).filter (x => !x.startsWith ('--'))
+    const allArePredictionOnly = cliExchanges.length > 0 && cliExchanges.every (x => predictionIds.includes (x) && !exchangeIds.includes (x))
+    const prediction = process.argv.includes ('--prediction') || allArePredictionOnly
+    const baseTestsOnly = process.argv.includes ('--baseTests')
+    const test = process.argv.includes ('--test') || process.argv.includes ('--tests')
+    const examples = process.argv.includes ('--examples');
+    const force = process.argv.includes ('--force')
+    const baseClassOnly = process.argv.includes ('--baseClass')
+    const restAndWs = process.argv.includes ('--rest-and-ws')
+    shouldTranspileTests = process.argv.includes ('--noTests') ? false : true
+    log.bright.green ({ force })
+    const transpiler = new NewTranspiler ();
+    const inputExchanges = process.argv.slice (2).filter (x => !x.startsWith ('--'))
+    try {
+        if (baseClassOnly) {
+            transpiler.transpileBaseMethods ('./ts/src/base/Exchange.ts')
+            transpiler.transpilePredictionBaseMethods ()
+        } else if (restAndWs) {
+            await transpiler.transpileEverything (force, false, examples, prediction)
+            await transpiler.transpileWS (force)
+            if (!inputExchanges.length) {
+                await transpiler.transpileWS (force, true)
+            }
+        } else if (ws) {
+            if (prediction) {
+                await transpiler.transpileWS (force, true)
+            } else {
+                await transpiler.transpileWS (force)
+                if (!inputExchanges.length) {
+                    await transpiler.transpileWS (force, true)
+                }
+            }
+        } else if (test || baseTestsOnly) { await transpiler.transpileTests () } else { await transpiler.transpileEverything (force, false, examples, prediction) }
+    } finally {
+        await transpiler.destroy ();
+    }
+}
+if (isMainEntry(metaUrl)) { await runMain(); }

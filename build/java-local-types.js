@@ -1,15 +1,75 @@
-// Concrete Java types for generated Java signatures and locals: closed per-name tables of producers whose runtime box is already the named type, plus the printer hooks that retype...
+// ==== Hook Registration Toolkit & Shared AST Helpers ====
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ts, urlsDescribeStringProducer, isTsIndexSource, readTsIndexSource } from './csharp-local-types.js';
 import { typedReturnTable, qualifyJavaType } from './javaTypedCore.js';
 import { shortenJavaReferences } from './javaUtilImports.js';
+// Shared printer-hook registration helpers used across local-type installers.
+function guardPrinter (transpiler, flag, ...requiredMethods) {
+    const printer = transpiler?.javaTranspiler;
+    if (!printer || printer[flag] || requiredMethods.some ((m) => typeof printer[m] !== 'function')) { return undefined; }
+    printer[flag] = true;
+    return printer;
+}
+function wrapPrinter (printer, method, wrapper) {
+    const prev = printer[method].bind (printer);
+    printer[method] = function (...args) { return wrapper.call (this, prev, ...args); };
+}
+function chainPrinterFallback (printer, method, fallback) {
+    const prev = printer[method].bind (printer);
+    printer[method] = function (...args) { return prev (...args) ?? fallback (...args); };
+}
+function chainPrinterOr (printer, method, predicate) {
+    const prev = printer[method].bind (printer);
+    printer[method] = function (...args) { return prev (...args) || predicate (...args); };
+}
+function findObjectDeclMarker (printer, node, identation, printed) {
+    const declaration = node?.declarations?.[0];
+    if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return undefined; }
+    const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
+    const at = printed.indexOf (marker);
+    return (at === 0 || (at > 0 && printed[at - 1] === '\n')) ? { declaration, marker, at } : undefined;
+}
+function installHeadTypedLocal (printer, javaType, predicate) {
+    const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
+    const typed = new WeakSet ();
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
+        const printed = upstream (node, identation);
+        const declaration = node?.declarations?.[0];
+        if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
+        const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
+        let ok;
+        try { ok = (typed.has (declaration) || r87j6HeadIsObject (printer, declaration, upto)) && predicate (declaration); } catch (e) { ok = false; }
+        if (!ok || !printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
+        typed.add (declaration);
+        return r87j6Head (printer, declaration, identation, javaType) + printed.slice (marker.length);
+    });
+    publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? javaType : undefined));
+}
+function replaceObjectDeclHead (printed, hit, newType) {
+    return printed.slice (0, hit.at) + hit.marker.replace (/Object (\S+) = $/, `${newType} $1 = `) + printed.slice (hit.at + hit.marker.length);
+}
+function tryResolveValueDecl (printer, node) {
+    try { return printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve (); } catch (e) { return undefined; }
+}
+const J_PAIR_BOOL_HANDLERS = new Set ([ 'handleOptionBoolAndParams', 'handleOptionBoolAndParams2' ]);
+const J_CALLBACK_FIELD_NAMES = new Set ([ 'proxyUrlCallback', 'proxy_url_callback', 'httpProxyCallback', 'http_proxy_callback', 'httpsProxyCallback', 'https_proxy_callback', 'socksProxyCallback', 'socks_proxy_callback' ]);
+const J_HASHMAP_FIELD_CANDIDATES = new Set ([ 'events', 'events_by_slug', 'outcomes', 'outcomes_by_id' ]);
+const J_NUMERIC_TYPE_NAMES = new Set ([ 'int', 'Integer', 'long', 'Long', 'double', 'Double', 'Number' ]);
+function isHandWrittenMethod (handWritten, name, allowDot = false) {
+    const re = new RegExp (`${allowDot ? '[.\\s]' : '\\s'}${name}\\s*\\(`);
+    return handWritten.some ((text) => text === undefined || re.test (text));
+}
+function normSourcePath (node) {
+    return String (node?.getSourceFile?. ()?.fileName ?? '').replace (/\\/g, '/');
+}
 // Shared ts/src text, parsed-AST, and reverse-import cache reused across all whole-tree indexes.
 const JAVA_TS_ROOT = path.resolve (path.dirname (fileURLToPath (import.meta.url)), '..', 'ts', 'src');
 const javaParsedSfCache = new Map (); // resolved -> { text, sf }
 const javaDecl4Cache = new Map (); // resolved -> { text, counts: Map<name, count> }
 let javaTsTreeCache;
+// ==== Repository AST Indexes & Base Return Tables ====
 export function javaTsSrcTree () {
     if (javaTsTreeCache !== undefined) { return javaTsTreeCache; }
     const entries = [];
@@ -79,7 +139,6 @@ function javaPropCallsByName (file, name) {
     }
     return byName.get (name) ?? [];
 }
-// Single-pass whole-repo AST bundle feeding javaVenueNameIndex, javaStringReturnsClassIndex, and javaRepoMethodUsesIndex.
 let javaRepoAstBundleCache;
 function javaIsAsyncVoidMethodNode (n) {
     if (!ts.isMethodDeclaration (n) || n.body === undefined || n.type !== undefined || !(n.modifiers ?? []).some ((m) => m.kind === ts.SyntaxKind.AsyncKeyword)) { return false; }
@@ -179,20 +238,16 @@ export function javaRepoAstBundle () {
     javaRepoAstBundleCache = { declared, referenced, literals, keyLiterals, files, srFiles, repo: { declared: repoDeclared, mentioned: repoMentioned, asyncVoid: repoAsyncVoid, calls: repoCalls, declaredIn: repoDeclaredIn, key: keyFn }, };
     return javaRepoAstBundleCache;
 }
-// ===== tables =====
+// ==== Base Return & Type Tables ====
 // every name whose every generated return expression is already a Java String
 export const JAVA_STRING_RETURN_METHODS = new Set ([ 'amountToPrecision', 'costToPrecision', 'feeToPrecision', 'outcomeSearchQuery', 'priceToPrecision', 'walletAddressOrUndefined', 'createAuthToken', 'signEvmTransaction', 'padHexToEven', 'rlpEncodeBytes', 'hexToRlpBytes', ]);
-// Same retyped signature as JAVA_STRING_RETURN_METHODS, but some return sites are an Object row field (`market['symbol']`, `currency['code']`) or a guarded null, so they carry `(S...
 export const JAVA_STRING_RETURN_METHODS_CAST = new Set ([
     'getExtendedCurrencyCodeById', 'marketId', 'safeCurrencyCode', 'safeSymbol',
-    // ral-84j5: networkCodeToId (Exchange.ts, never redeclared in ts/src): every return is null, a safeString read, the String param, or an element read of options.networks (the one c...
     'networkCodeToId',
     // base-only commonCurrencyCode: returns its `code: string` param (checkcast) or a safeString read
     'commonCurrencyCode',
-    // convertTypeToAccount returns a safeString read or its `account: string` param (already cast by its toLowerCase); safeOutcomeSymbol returns a safeString read or the outcome row's...
     'convertTypeToAccount', 'safeOutcomeSymbol',
 ]);
-// base filterByArrayPositions returns this.toArray (..); parsePositions returns filterByArrayPositions; parseDepositAddresses returns its own List `result` (no override of any). A...
 const J92J7_LIST_RETURN_METHODS = [ 'filterByArrayPositions', 'parsePositions', 'parseDepositAddresses' ];
 // every name whose every generated return expression is already a java.util.List<Object>
 export const JAVA_LIST_RETURN_METHODS = new Set ([
@@ -204,9 +259,7 @@ export const JAVA_LIST_RETURN_METHODS = new Set ([
     'parseBorrowInterests', 'parseMarginModifications', 'parseConversions', 'parseIncomes',
     'parseLiquidations', 'parseFundingRateHistories', 'parseLongShortRatioHistory', 'parseOpenInterestsHistory',
     'arraySlice',
-    // ral-87j7: no override in ts/src; parsePredictionPositions returns its own List<Object> `results` local, parsePredictionTrades returns filterByValueSinceLimit (List<Object>). Onl...
     'parsePredictionPositions', 'parsePredictionTrades',
-    // ral-90j7 R5: base parseWsTrades returns parseTradesHelper (List), the hitbtc override filterBySymbolSinceLimit (List); the hitbtc handleTrades result local is read by size()/get(j)
     'parseWsTrades',
     ...J92J7_LIST_RETURN_METHODS,
     // bitfinex parseOrderFlags: its one return is safeList (dict, key, [ .. ]), a List on every path
@@ -228,18 +281,14 @@ export const JAVA_LIST_RETURN_METHODS = new Set ([
     // base-only parseTransfers returns filterByCurrencySinceLimit (List<Object>); no override in ts/src
     'parseTransfers',
 ]);
-// awaited typed cores added by ral-84j7 to build/javaTypedCore.ts BASE_ASYNC_HELPERS (keep in sync)
-const J84J7_TYPED_CORES = { 'fetchDepositAddressesByNetwork': 'Map<String, Object>', 'sendEvmTransaction': 'String' }; // ral-90j5 R1: + sendEvmTransaction
-// ral-84j7 R3: prediction order structures. safePredictionOrder returns its fresh Map<String, Object> `result` on its one path; every parsePredictionOrder declaration (base throws...
+// awaited typed cores matching build/javaTypedCore.ts BASE_ASYNC_HELPERS (keep in sync)
+const J84J7_TYPED_CORES = { 'fetchDepositAddressesByNetwork': 'Map<String, Object>', 'sendEvmTransaction': 'String' };
 const JAVA_84J7_MAP_RETURN_METHODS = [ 'safePredictionOrder', 'parsePredictionOrder' ];
-// a long initializer calling one of them keeps Object: later core-argument coercions widen the printed arguments, the declaration token grows by 13 characters, and the house limit...
 function j84j7InitWithinWidth (printer, initializer) {
     const call = unwrapParens (initializer);
     if (call === undefined || !ts.isCallExpression (call) || !isThisCall (call) || !JAVA_84J7_MAP_RETURN_METHODS.includes (String (call.expression.name.text))) { return true; }
-    // an `x as any` argument into a typed core slot prints a switch-expression coercion blob (the two long polymarket sites); a plain argument list stays short
     return !call.arguments.some ((a) => ts.isAsExpression (unwrapParens (a)) && unwrapParens (a).type.kind === ts.SyntaxKind.AnyKeyword);
 }
-// base methods whose every return is the own `symbols` parameter (checkcast) or a String accumulator list (section 26) print `java.util.List<String>`; locals take it in section 31
 export const JAVA_STRING_LIST_RETURN_METHODS = new Set ([ 'marketIds', 'marketSymbols', 'stringToCharsArray' ]);
 const JAVA_STRING_LIST_TYPE = 'java.util.List<String>';
 // one name in both tables is a hard bug: the fixed per-name return type would differ
@@ -248,7 +297,6 @@ for (const name of JAVA_LIST_RETURN_METHODS) {
 }
 // a name in both string tables is a config bug
 for (const name of JAVA_STRING_RETURN_METHODS_CAST) { if (JAVA_STRING_RETURN_METHODS.has (name)) { throw new Error ('java-local-types: ' + name + ' listed as both no-cast and cast string return'); } }
-// plain: Java declares `String`; cast: Java declares `Object` but returns String/null on every path. hash/encode/binaryToString return byte[] or have no Java body and are never re...
 export const JAVA_STRING_HELPER_PLAIN = new Set ([
     'json', 'urlencode', 'urlencodeNested', 'urlencodeWithArrayRepeat', 'urlencodeBase64', 'rawencode', 'stringToBase64', 'binaryToBase64', 'binaryToBase58', 'binaryToBase16', 'intToBase16', 'jwt', 'rsa',
     'totp', 'remove0xPrefix', 'decode', 'uuid', 'uuidv1', 'uuid16', 'uuid22', 'uuid5', 'capitalize', 'numberToString', 'decimalToPrecision', 'hmac', 'eddsa',
@@ -262,11 +310,8 @@ if (JAVA_STRING_HELPER_PLAIN.has ('hash') || JAVA_STRING_HELPER_CAST.has ('hash'
     || JAVA_STRING_HELPER_PLAIN.has ('encode') || JAVA_STRING_HELPER_PLAIN.has ('binaryToString')) {
     throw new Error ('java-local-types: hash/encode/binaryToString must never be retyped');
 }
-// helpers whose locals additionally run the guarded-string scan (the add-left rule and the += rule below); the safeString family and the parse*/accessor families keep the original...
 export function isGuardedStringHelper (name) { return JAVA_STRING_HELPER_PLAIN.has (name) || JAVA_STRING_HELPER_CAST.has (name); }
-// base helpers declared `byte[]` in the hand-written Java base (BaseExchange.base64ToBinary returns Encode.base64ToBinary's byte[] on every path). Declaration-only retype of the l...
 export const JAVA_BYTES_HELPER_PLAIN = new Set ([ 'base64ToBinary', 'base58ToBinary', 'base16ToBinary', 'binaryConcat', 'binaryConcatArray' ]);
-// the only consumers a byte[] local may feed: this.<m>(..) whose Java parameters are all Object, so the static type change binds the same overload
 const JAVA_BYTES_CONSUMERS = new Set ([
     'hmac', 'arraySlice', 'binaryToBase58', 'binaryConcat',
     'hash', // BaseExchange.hash (Object, Object[, Object]): Crypto.Hash hashes a byte[] input as is
@@ -296,7 +341,6 @@ function javaBytesHelperCall (printer, node) {
     if (node === undefined || !isThisCall (node) || node.arguments.some ((a) => ts.isSpreadElement (a))) { return false; }
     const name = String (node.expression.name.text);
     if (!JAVA_BYTES_HELPER_PLAIN.has (name) || LOCAL_THIS_RETURN_TYPES[name]?.type !== 'byte[]') { return false; }
-    // the helper is a field alias (`base64ToBinary = base64ToBinary`), so its call signature resolves into @scure/base: gate on the callee property's own declaration in ts/src/base/ i...
     const declaration = printer.getChecker ().getSymbolAtLocation (node.expression)?.valueDeclaration?.resolve ();
     const file = declaration?.getSourceFile?.().fileName;
     helperDebug ('bytes ' + name + ' <- ' + file, node);
@@ -327,10 +371,7 @@ function javaBytesReturnType (printer, node) {
     return printer.javaEveryReturn (node.body, (r) => r.expression !== undefined && javaBytesReturnSite (printer, node, r.expression)) ? 'byte[]' : undefined;
 }
 export function patchJavaBytesHelperLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaBytesHelperLocalsPatched) { return; }
-    printer._javaBytesHelperLocalsPatched = true;
-    // a sync venue method whose every return is a bytes helper call, or a never-written local set from one, prints byte[]: the helpers' hand-written Java returns byte[] on every path
+    const printer = guardPrinter (transpiler, '_javaBytesHelperLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     if (typeof printer.javaNativeReturnType === 'function') {
         const upstreamReturnType = printer.javaNativeReturnType.bind (printer);
         const memo = new Map ();
@@ -346,8 +387,7 @@ export function patchJavaBytesHelperLocals (transpiler) {
             return memo.get (node);
         };
     }
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return printed; }
@@ -360,9 +400,8 @@ export function patchJavaBytesHelperLocals (transpiler) {
         const at = printed.lastIndexOf (marker);
         if (at === -1) { return printed; }
         return printed.slice (0, at) + marker.replace (printer.VAR_TOKEN, 'byte[]') + printed.slice (at + marker.length);
-    };
+    });
 }
-// this.<name>(...) -> Java type the call sites print for the LOCALS. Declared return types of the hand-written Java base (`cast` entries are declared Object but hand back the name...
 const LOCAL_THIS_RETURN_TYPES = {
     'parse8601': { type: 'Long' },
     // BaseExchange.crc32 is declared Long (unsigned or signed 32-bit value on every path)
@@ -381,9 +420,7 @@ const LOCAL_THIS_RETURN_TYPES = {
     'safeInteger2': { type: 'Long', cast: '(Long)' },
     'safeSymbol': { type: 'String', cast: '(String)' },
     'safeCurrencyCode': { type: 'String', cast: '(String)' },
-    // `Object x = this.safeBool (a, k[, default])` -> `Boolean x = (Boolean) ...`. `defaultArg: 2` marks the entry whose box is Boolean|null ONLY when the call's own default argument ...
     'safeBool': { type: 'Boolean', defaultArg: 2, safeBool: true },
-    // `safeBool2(a, k1, k2[, default])` / `safeBoolN(a, keys[, default])` are the same box (BaseExchange.safeBool2/safeBoolN return `value instanceof Boolean ? value : defaultValue`, ...
     'safeBool2': { type: 'Boolean', defaultArg: 3, safeBool: true },
     'safeBoolN': { type: 'Boolean', defaultArg: 2, safeBool: true },
     // string/crypto/url helpers (section 4); classifyStringHelperCall adds the ts/src/base file gate
@@ -408,7 +445,6 @@ const LOCAL_THIS_RETURN_TYPES = {
     'hmac': { type: 'String' },
     'eddsa': { type: 'String' },
 };
-// Market/currency rows are plain HashMaps in generated Java; the Object-declared accessors need a `(java.util.Map<String, Object>)` checkcast, gated by resolvesToMethodNamed.
 const JAVA_STRUCTURE_TYPE = 'java.util.Map<String, Object>';
 const STRUCTURE_THIS_RETURN_TYPES = {
     'safeMarket': JAVA_STRUCTURE_TYPE,
@@ -421,19 +457,14 @@ const STRUCTURE_THIS_RETURN_TYPES = {
     'account': JAVA_STRUCTURE_TYPE,
     'getMarketFromSymbols': JAVA_STRUCTURE_TYPE,
 };
-// Structure accessors whose Java return is declared Map<String, Object> on every declaration (base + overrides): each return is a literal/null, a markets/currencies row, super./th...
 const J90J7_MAP_RETURN_METHODS = [ 'setMarkets', 'safePredictionPosition', 'parsePredictionPosition' ];
-// base safePosition returns its own Map parameter after in-place writes (no override); pro kucoin parseWsUtaPosition returns this.safePosition ({..}). Result locals are read by ke...
 const J92J7_MAP_RETURN_METHODS = [ 'safePosition', 'parseWsUtaPosition', 'parseTradingBalance', 'parseTickers', 'filterByArrayTickers' ];
 // okx parseTradingBalance returns this.safeBalance (..) (a Balances view, itself a Map<String, Object>)
 const J92J7_MAP_VIEW_RETURNS = new Set ([ 'safeBalance', 'indexBy' ]);
-// base parseTickers / hollaex parseTickers return filterByArrayTickers, which returns this.indexBy (..) (a Map); a result local takes Map only when it feeds a Map core parameter
 const J92J7_MAP_GATED_RETURNS = [ 'parseTickers', 'filterByArrayTickers' ];
 const JAVA_MAP_RETURN_METHODS = new Set ([ 'account', 'currency', 'safeCurrency', 'market', 'safeMarket', ...JAVA_84J7_MAP_RETURN_METHODS, ...J90J7_MAP_RETURN_METHODS, ...J92J7_MAP_RETURN_METHODS ]);
-// parsePosition: base throws, every override returns this.safePosition (..) or a literal; PredictionExchange safePredictionTrade returns its own Map `result` (no override)
 const H30T07_MAP_RETURN_METHODS = [ 'parsePosition', 'safePredictionTrade' ];
 H30T07_MAP_RETURN_METHODS.forEach ((m) => { J92J7_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
-// row parsers whose every declaration returns a literal, a Map local or a same-table call (census of base + venue + pro + prediction); safeOpenInterest returns this.extend (intere...
 const ROW_PARSER_MAP_RETURN_METHODS = [ 'parseTransfer', 'parseFundingRate', 'parseTransaction', 'parseDepositAddress', 'parseLedgerEntry', 'safeLedgerEntry', 'parseOpenInterest', 'safeOpenInterest' ];
 // parseCurrencies (: Currencies): base and the bitstamp override return their own Map `result`
 ROW_PARSER_MAP_RETURN_METHODS.push ('parseCurrencies');
@@ -451,7 +482,6 @@ ROW_PARSER_MAP_RETURN_METHODS_3.forEach ((m) => { J92J7_MAP_RETURN_METHODS.push 
 [ 'parseLongShortRatio' ].forEach ((m) => { J92J7_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
 // bitfinex / okx parseOpenInterestRow: every declaration returns this.safeOpenInterest (..)
 [ 'parseOpenInterestRow' ].forEach ((m) => { J92J7_MAP_RETURN_METHODS.push (m); JAVA_MAP_RETURN_METHODS.add (m); });
-// Methods returning a unified struct (TypedMap view) on every declaration. Return sites: null / same-table this|super call pass, a proven Map prints `new T(x)`, a const local of a...
 const JAVA_STRUCT_RETURN_METHODS = {
     'parseTicker': 'io.github.ccxt.types.Ticker',
     'safeTicker': 'io.github.ccxt.types.Ticker',
@@ -480,7 +510,6 @@ const JAVA_STRUCT_RETURN_METHODS = {
     'parseBalance': 'io.github.ccxt.types.Balances',
     'parseBalanceList': 'io.github.ccxt.types.Balances',
     'parseOrderBook': 'io.github.ccxt.types.OrderBook',
-    // build-once producers only; market()/currency()/safeMarket()/safeCurrency() stay Map (hot lookups: the view ctor snapshots ~45 keys and copies info, per call)
     'safeMarketStructure': 'io.github.ccxt.types.MarketInterface',
     'createExpiredOptionMarket': 'io.github.ccxt.types.MarketInterface',
     'parseMarket': 'io.github.ccxt.types.MarketInterface',
@@ -490,9 +519,7 @@ const JAVA_STRUCT_RETURN_METHODS = {
     'parseCurrency': 'io.github.ccxt.types.CurrencyInterface',
     'parseWsOrderRow': 'io.github.ccxt.types.Order', // pro bitfinex: returns this.safeOrder (..)
 };
-// safeDict returns a Map or the caller default, so only calls with no default or `{}` are typed (with a Map checkcast); later writes are audited by isSafeToNarrow.
 const JAVA_SAFE_DICT_TYPE = 'java.util.Map<String, Object>';
-// name -> index of the optional default argument in the call (a call with a default has one argument more). safeDict2's default sits at index 3, safeDictN's at 2.
 const SAFE_DICT_ACCESSORS = new Map ([ [ 'safeDict', 2 ], [ 'safeDict2', 3 ], [ 'safeDictN', 2 ] ]);
 // the third argument, when present, must be an empty object literal — the only default that prints a Map
 function safeDictDefaultIsEmptyMap (node) { const unwrapped = unwrapParens (node); return unwrapped !== undefined && ts.isObjectLiteralExpression (unwrapped) && unwrapped.properties.length === 0; }
@@ -508,7 +535,6 @@ function safeDictLocalType (printer, initializer, name) {
     const mapDefault = name === 'safeDict' || javaSafeDict2MapOverload (printer, initializer);
     return { type: JAVA_SAFE_DICT_TYPE, cast: mapDefault ? undefined : '(' + JAVA_SAFE_DICT_TYPE + ')', noCastAssertions: true, writeOk };
 }
-// a base safeDict2 call whose default prints null, a plain `{..}` or a declared Map binds the hand-written Map-default safeDict2 overload of BaseExchange.java: the call is already...
 function javaSafeDict2MapOverload (printer, call) {
     if (!isThisCall (call) || String (call.expression.name.text) !== 'safeDict2' || call.arguments.length < 3 || call.arguments.length > 4
         || call.arguments.some ((a) => ts.isSpreadElement (a)) || !resolvesToBaseOrStrippedAccessor (printer, call, 'safeDict2')) {
@@ -520,7 +546,6 @@ function javaSafeDict2MapOverload (printer, call) {
     const declared = ts.isIdentifier (fallback) ? String (printer.javaDeclaredTypeOf?.(fallback) ?? '').replace (/\s+/g, '').replace (/^java\.util\./, '') : '';
     return declared === 'Map<String,Object>' && printer.printNode (fallback, 0) === fallback.text;
 }
-// parse* names whose resolved TS return is a structure interface (Map checkcast) or an array/tuple (List checkcast); filterByArray-based names are excluded (their box depends on `...
 const JAVA_PARSE_MAP_TYPE = 'java.util.Map<String, Object>';
 const JAVA_PARSE_LIST_TYPE = 'java.util.List<Object>';
 const PARSE_MAP_LOCAL_NAMES = new Set ([
@@ -528,7 +553,6 @@ const PARSE_MAP_LOCAL_NAMES = new Set ([
     'parseWsOrder', 'parseWsTicker', 'parseWsPosition',
 ]);
 const PARSE_LIST_LOCAL_NAMES = new Set ([ 'parseOHLCV', 'parseOrderBookBidAsk', 'parseOrderBookBidsAsks', ]);
-// the return type the checker gives the RESOLVED declaration of the call (never a name heuristic): an unannotated override falls back to the signature's inferred return type
 function callDeclarationReturnType (printer, initializer) {
     let signature;
     try { signature = printer.getChecker ().getResolvedSignature (initializer); } catch (e) { return undefined; }
@@ -536,7 +560,6 @@ function callDeclarationReturnType (printer, initializer) {
     if (declaration?.type !== undefined) { return printer.getChecker ().getTypeAtLocation (declaration.type); }
     return typeof signature?.getReturnType === 'function' ? signature.getReturnType () : undefined;
 }
-// the callee's declared TS return type is a structure interface / type literal / object alias; classes, functions, arrays, scalars, unions and `any` never classify
 function isParseStructureReturnType (printer, type) {
     if (type === undefined) { return false; }
     if (typeof printer.isJavaMapStructureType === 'function' && printer.isJavaMapStructureType (type)) { return true; }
@@ -551,7 +574,6 @@ function isParseStructureReturnType (printer, type) {
     if (symbol === undefined || (symbol.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Function | ts.SymbolFlags.Method)) !== 0) return false;
     return (symbol.flags & (ts.SymbolFlags.Interface | ts.SymbolFlags.TypeLiteral | ts.SymbolFlags.TypeAlias | ts.SymbolFlags.ObjectLiteral)) !== 0;
 }
-// a whole call to an internal method the printer itself retyped (javaNativeReturnType): the declaration takes that native type with no checkcast
 function internalReturnLocalType (printer, initializer) {
     // a pro file's `super.x ()` resolves to the parent declaration, whose retyped return it carries
     const proSuper = isThisOrSuperCall (initializer) && !isThisCall (initializer) && /[\\/]ts[\\/]src[\\/]pro[\\/]/.test (initializer.getSourceFile ().fileName);
@@ -578,7 +600,6 @@ function parseStructureLocalType (printer, initializer, name) {
     if (returnType === undefined || !(checker.isArrayType (returnType) || checker.isTupleType (returnType))) { return undefined; }
     return { type: JAVA_PARSE_LIST_TYPE, cast: '(' + JAVA_PARSE_LIST_TYPE + ')' };
 }
-// ts sources that may hold the resolved declaration of an admitted accessor call — anything else (a venue override) never classifies
 const ACCESSOR_SOURCE_FILES = [
     /[\\/]base[\\/]functions[\\/]type\.ts$/,
     /[\\/]base[\\/]functions[\\/]time\.ts$/,
@@ -590,14 +611,10 @@ const ACCESSOR_SOURCE_FILES = [
     /[\\/]base[\\/]functions[\\/]misc\.ts$/,
     /[\\/]base[\\/]Exchange\.ts$/,
 ];
-// time functions are assigned as instance fields (`iso8601 = iso8601;`), so the checker resolves no declaration for the call; they are hand-written Java methods with no generated ...
 const FIELD_FUNCTION_NAMES = new Set ([ 'parse8601', 'parseDate', 'iso8601' ]);
-// `recv[i]` gets a `(String)` checkcast when recv is a single-binding, never-written local built by `x.split (sep)` or a string-literal array; strictPlus guards the add(Object,Obj...
-// TS method names that rebuild / mutate a list in place — any use of the receiver through one disqualifies it (the same set the C# port uses).
 const LIST_MUTATING_METHODS = new Set ([ 'push', 'pop', 'shift', 'splice', 'sort', 'reverse', 'fill', 'copyWithin', ]);
 // every assignment operator kind (ts.SyntaxKind.FirstAssignment .. LastAssignment)
 const ASSIGNMENT_OPERATORS = (() => { const operators = []; for (let kind = ts.SyntaxKind.FirstAssignment; kind <= ts.SyntaxKind.LastAssignment; kind++) { operators.push (kind); } return operators; }) ();
-// does the PRINTED Java for this initializer hand a list whose every runtime element is a String instance? `Object.keys` is excluded on purpose — see above.
 function stringElementsProducer (initializer) {
     const node = unwrapParens (initializer);
     if (node === undefined) { return false; }
@@ -605,7 +622,6 @@ function stringElementsProducer (initializer) {
     if (ts.isArrayLiteralExpression (node)) return node.elements.length > 0 && node.elements.every ((element) => element.kind === ts.SyntaxKind.StringLiteral || element.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral);
     return false;
 }
-// is this occurrence of the receiver able to change what the list holds, hand it to another scope, or rebuild it? Any such use disqualifies the receiver.
 function receiverUseIsWrite (identifier) {
     const parent = identifier.parent;
     if (!parent) { return true; }
@@ -629,7 +645,6 @@ function receiverUseIsWrite (identifier) {
     }
     return false;
 }
-// the element type of `recv[key]` when recv is a local whose elements are provably strings; exported for the reassignment acceptance in build/javaTranspiler.ts
 export function elementAccessHasStringElements (initializer) {
     const site = unwrapParens (initializer);
     if (site?.kind !== ts.SyntaxKind.ElementAccessExpression) { return false; }
@@ -649,16 +664,12 @@ export function elementAccessHasStringElements (initializer) {
     for (const n of uses) { if (n === receiver || n === declaration.name) { continue; } if (receiverUseIsWrite (n)) { return false; } }
     return true;
 }
-// a string literal `x + 'lit'` binds add(String, String) AFTER narrowing where it bound add(Object, Object) before; the two only agree when the right operand is provably a string ...
 function isProvablyStringOperand (node) { const value = unwrapParens (node); return value !== undefined && (value.kind === ts.SyntaxKind.StringLiteral || value.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral); }
-// `x + y` prints the native `(x + y)` when the printer proved one operand is a String (a String on every path, JLS 15.18.1, null included), else the helper `Helpers.add (x, y)`, w...
 const MAX_STRING_PROOF_DEPTH = 64;
-// the printer's verdict for the native concat `left + right`; an absent proof or a throwing printer proves nothing and keeps the conservative literal rule.
 function printedConcatIsNative (printer, left, right) {
     if (typeof printer?.javaStringConcatIsProvable !== 'function' || typeof printer?.javaScalarFamily !== 'function') { return false; }
     try { return printer.javaStringConcatIsProvable (left, right, printer.javaScalarFamily (left), printer.javaScalarFamily (right)) === true; } catch (e) { return false; }
 }
-// the printer's resolver proof (javaProvableString): a local whose FINAL emitted declaration is `String <name> = `, a hand-written `public String` runtime method, or a nested nati...
 function printerProvesString (printer, node) { if (typeof printer?.javaProvableString !== 'function') { return false; } try { return printer.javaProvableString (node) === true; } catch (e) { return false; } }
 // the printed-Java String proofs of a CALL node
 function printedJavaCallIsString (printer, node) {
@@ -674,9 +685,7 @@ function printedJavaCallIsString (printer, node) {
     // `Precise.<name> (...)`: the string statics the dataflow call case already trusts
     return ts.isIdentifier (callee.expression) && callee.expression.text === 'Precise' && PRECISE_STRING_STATICS.has (name);
 }
-// `this.<member>` whose hand-written Java field is declared String (THIS_MEMBER_TYPES); `this.` cannot be shadowed by a local
 function printedJavaFieldIsString (node) { return ts.isPropertyAccessExpression (node) && node.expression.kind === ts.SyntaxKind.ThisKeyword && THIS_MEMBER_TYPES[String (node.name.text)] === 'String'; }
-// true when the PRINTED Java for `node` is statically a String; deliberately stricter than isProvablyStringOperand (literals only) and isProvablyStringExpression (whose null arms ...
 function printedJavaIsString (printer, node, depth = 0) {
     const value = unwrapParens (node);
     if (value === undefined || depth > MAX_STRING_PROOF_DEPTH) { return false; }
@@ -696,15 +705,12 @@ function printedJavaIsString (printer, node, depth = 0) {
     }
     return false;
 }
-// a provably NON-NULL String, what a widened `+=` / later-`+` acceptance needs: the helper overloads only agree when the right operand is a String at runtime too, and a String-dec...
 function printedJavaIsNonNullString (printer, node) {
     const value = unwrapParens (node);
     if (value === undefined) { return false; }
     if (value.kind === ts.SyntaxKind.StringLiteral || value.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral) { return true; }
-    // a `+` the String proof accepted: the native concat and both String overloads are non-null on every path, a null left included
     return value.kind === ts.SyntaxKind.BinaryExpression && value.operatorToken.kind === ts.SyntaxKind.PlusToken && printedJavaIsString (printer, value);
 }
-// walk up through `+` parents: at every level where our chain is the LEFT operand the printed add switches overload family after narrowing, so its right operand must be a provably...
 function plusUsesAreSafe (identifier) {
     let child = identifier;
     let current = identifier.parent;
@@ -715,18 +721,14 @@ function plusUsesAreSafe (identifier) {
     }
     return true;
 }
-// pro-file only: orderBook() factories, this.trades/this.orderbooks reads (ArrayCache/WsOrderBook checkcast) and `messageHash<n>` locals whose initializer prints statically String.
 const ARRAYCACHE_TYPE = 'io.github.ccxt.ws.ArrayCache';
 const ORDERBOOK_TYPE = 'io.github.ccxt.ws.WsOrderBook';
 const WS_THIS_CALL_TYPES = { 'orderBook': ORDERBOOK_TYPE, 'countedOrderBook': ORDERBOOK_TYPE + '.CountedOrderBook', };
 const WS_MAP_READ_TYPES = { 'trades': ARRAYCACHE_TYPE, 'orderbooks': ORDERBOOK_TYPE, };
-// the resolved TS declaration must live in ts/src/base/** so an exchange-local override (printed with its own signature) never classifies
 const BASE_SOURCE_FILE = /[\\/]ts[\\/]src[\\/]base[\\/]/;
 function thisPropName (node) { if (node !== undefined && ts.isPropertyAccessExpression (node) && node.expression.kind === ts.SyntaxKind.ThisKeyword) { return node.name.text; } return undefined; }
-// Java type of a ws map read: `this.<map>[key]` (prints Helpers.GetValue) or `this.safeValue(this.<map>, key)` (prints itself), or undefined
 function wsMapReadType (node) {
     node = unwrapParens (node);
-    // `this.orderbooks[k] as WsOrderBook` — the assertion prints no cast of its own (the declaration/write hooks add the WsOrderBook checkcast), so it reads like the bare map read
     if (node !== undefined && ts.isAsExpression (node) && ts.isTypeReferenceNode (node.type)
         && ts.isIdentifier (node.type.typeName) && node.type.typeName.text === 'WsOrderBook'
         && ts.isElementAccessExpression (unwrapParens (node.expression))
@@ -741,7 +743,6 @@ function wsMapReadType (node) {
     }
     return undefined;
 }
-// `this.ohlcvs[symbol]` / `this.safeValue|safeDict (this.ohlcvs, symbol)`: the per-symbol timeframe map, whose values are ArrayCacheByTimestamp (base `ohlcvs` field declaration)
 function isOhlcvsSymbolRead (node) {
     node = unwrapParens (node);
     if (node === undefined) { return false; }
@@ -758,7 +759,6 @@ const WS_TS_CLASS_JAVA_TYPES = {
     'OrderBookSide': ORDERBOOKSIDE_TYPE,
 };
 const WS_BASE_SOURCE_FILE = /[\\/]ts[\\/]src[\\/]base[\\/](ws[\\/]\w+|Exchange)\.ts$/;
-// Java type of a local whose checker type (undefined stripped) is one ws class of ts/src/base/ws (the declared type when the local is annotated: `const cache: ArrayCache = this.po...
 function wsCheckerLocalType (printer, initializer) {
     let type;
     try {
@@ -782,7 +782,6 @@ function isBaseDeclaration (printer, callNode) {
     return declaration !== undefined && BASE_SOURCE_FILE.test (declaration.getSourceFile ().fileName);
 }
 const SAFE_STRING_ACCESSORS = new Set ([ 'safeString', 'safeString2', 'safeStringN' ]);
-// does the PRINTED Java for this expression have the static type String ALREADY (no cast needed)? Covers the shapes the ws cores build message hashes with.
 function isProvablyStringExpression (printer, node, selfName, narrowed) {
     node = unwrapParens (node);
     if (node === undefined) { return false; }
@@ -793,8 +792,7 @@ function isProvablyStringExpression (printer, node, selfName, narrowed) {
         case ts.SyntaxKind.Identifier:
             if (node.text === 'undefined' || node.text === selfName) { return true; }
             if (narrowed !== undefined) {
-                let declaration;
-                try { declaration = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve (); } catch (e) { declaration = undefined; }
+                const declaration = tryResolveValueDecl (printer, node);
                 if (declaration !== undefined && narrowed.get (declaration) === 'String') { return true; }
             }
             return false;
@@ -816,12 +814,10 @@ function isProvablyStringExpression (printer, node, selfName, narrowed) {
         default: return false;
     }
 }
-// this.<member> — hand-written BaseExchange fields whose Java declaration is concrete (used by the ws String prover and the error-path member family; the fields are audited tree-w...
 const THIS_MEMBER_TYPES = {
     'id': 'String', 'version': 'String', 'name': 'String', 'secret': 'String', 'apiKey': 'String', 'password': 'String', 'uid': 'String', 'login': 'String', 'url': 'String', 'hostname': 'String',
     'symbols': 'java.util.List<Object>', 'markets_by_id': 'java.util.Map<String, Object>',
 };
-// the Java declaration of this base method returns String (checked on the printer's own resolved declaration through the checker's declared return type)
 function baseMethodReturnsString (printer, node, name) {
     let declaration;
     try { declaration = printer.getChecker ().getResolvedSignature (node)?.declaration?.resolve (); } catch (e) { return false; }
@@ -831,7 +827,6 @@ function baseMethodReturnsString (printer, node, name) {
     if (ts.isTypeReferenceNode (type) && ts.isIdentifier (type.typeName)) { const name2 = String (type.typeName.text); return name2 === 'Str'; }
     return false;
 }
-// `await this.<endpoint>(...)` prints `(this.<endpoint>(...)).join()`. The generated implicit-api wrappers declare one `public CompletableFuture<T> <name> (Object... optionalArgs)...
 const JAVA_API_SHORT_NAMES = /\b(?<!\.)(Map|List)</g;
 const JAVA_UNIFIED_TYPES_FOLDER = path.join (path.dirname (fileURLToPath (import.meta.url)), '..', 'java', 'lib', 'src', 'main', 'java', 'io', 'github', 'ccxt', 'types');
 let javaUnifiedTypeNames;
@@ -843,7 +838,6 @@ function qualifyApiReturnType (t) {
     return t.replace (JAVA_API_SHORT_NAMES, 'java.util.$1<') .replace (/(?<![\w.])([A-Z][A-Za-z0-9_]*)\b/g, (m, name) => (javaUnifiedTypeNames.has (name) ? 'io.github.ccxt.types.' + name : m));
 }
 const awaitedApiTables = new Map ();
-// a prediction venue extends api/prediction/<X>Api.java, whose id may collide with a REST venue. generateImplicitAPI.ts prints each wrapper from the endpoint of ts/src/abstract/<i...
 const JAVA_API_TS_ENDPOINT = /^    (?:override )?(\w+) \(params = \{\}\): Promise<(.+?)> \{\s*$/;
 const JAVA_API_TS_TYPES = { 'Dict': 'java.util.Map<String, Object>', 'List': 'java.util.List<Object>', 'string': 'String' };
 function awaitedApiReturnTypes (exchange, predictionSource = false) {
@@ -863,9 +857,7 @@ function awaitedApiReturnTypes (exchange, predictionSource = false) {
     awaitedApiTables.set (cacheKey, table);
     return table;
 }
-// the source file's basename is the exchange id: ts/src/kucoin.ts -> kucoin, ts/src/pro/kucoin.ts -> kucoin, ts/src/prediction/kalshi.ts -> kalshi. The ws and prediction tiers reu...
 function sourceExchangeId (node) { const fileName = node.getSourceFile?.()?.fileName ?? ''; const base = fileName.split (/[\\/]/).pop () ?? ''; return base.replace (/\.(ts|js)$/, ''); }
-// the Java type of `await this.<name>(...)`, or undefined when the callee's CompletableFuture<T> cannot be proven from an on-disk Java signature
 function awaitedThisCallType (node) {
     if (node?.kind !== ts.SyntaxKind.AwaitExpression) { return undefined; }
     const call = node.expression;
@@ -875,7 +867,6 @@ function awaitedThisCallType (node) {
     const table = awaitedApiReturnTypes (sourceExchangeId (node), javaCoreTierOf (node) === 'prediction');
     return table?.get (methodName);
 }
-// The compiler resolves the call through the venue's own class, the REST parent of a pro venue, the tier base and BaseExchange. Each generated declaration is printed from one ts/s...
 const JAVA_CORE_METHOD = /^\s*(?:public|protected)\s+(?:java\.util\.concurrent\.)?CompletableFuture<(.+?)>\s+(\w+)\s*\(/;
 const JAVA_CORE_TYPE_OK = /^(?:java\.util\.)?(?:List|Map)<[A-Za-z0-9_$<>,. ]+>$|^(?:io\.github\.ccxt\.types\.)?[A-Z][A-Za-z0-9_]*$|^String$|^Long$|^Double$|^Boolean$|^Void$/;
 const JAVA_CORE_ANY_METHOD = /^\s*(?:public|protected)\s+(?:static\s+final\s+|static\s+|final\s+|abstract\s+|synchronized\s+)*([\w.$]+(?:<[^()]*>)?)\s+(\w+)\s*\(/;
@@ -947,7 +938,6 @@ function javaCorePredictionImplemented () {
     }
     return javaCorePredictionNames;
 }
-// one generated Java file of the chain: its ts/src declarations, the tier table its build pass retypes cores with, and the hand-written head; undefined decls = the ts/src file is ...
 function javaCoreSegment (state, own, kind, id) {
     const key = kind + '|' + id;
     if (state.segments.has (key)) { return state.segments.get (key); }
@@ -1063,7 +1053,6 @@ function javaCoreSegmentSpellings (printer, segment, name) {
     }
     return out;
 }
-// base-tier spellings the main process printed before the venue pool ran (kind -> name -> spellings); a worker asks for a base return before that base body is printed in its own t...
 let javaCoreHandedSpellings;
 let javaCoreHandedGeneration = 0;
 let javaCoreHandedKey;
@@ -1120,21 +1109,19 @@ function javaCoreReturnTypes (printer, node, name) {
     for (const spelling of spellings) { const match = JAVA_CORE_METHOD.exec ('public ' + spelling + ' ' + name + '('); if (match !== null) { types.add (qualifyApiReturnType (match[1])); } }
     return types.size === 0 ? undefined : types;
 }
-// the Java type of `await this.<core>(...)` / `await super.<core>(...)`, or undefined when the chain does not prove a single accepted T
 function awaitedCoreCallType (printer, node) {
     if (node?.kind !== ts.SyntaxKind.AwaitExpression) { return undefined; }
     const call = node.expression;
     if (call?.kind !== ts.SyntaxKind.CallExpression || !isThisOrSuperCall (call)) { return undefined; }
     const methodName = call.expression.name?.text;
     if (methodName === undefined) { return undefined; }
-    // ral-84j7: typed cores javaTypedCore.ts BASE_ASYNC_HELPERS retypes in the same pass
+    // typed cores javaTypedCore.ts BASE_ASYNC_HELPERS retypes in the same pass
     if (Object.hasOwn (J84J7_TYPED_CORES, methodName)) { return J84J7_TYPED_CORES[methodName]; }
     const types = javaCoreReturnTypes (printer, node, methodName);
     if (types === undefined || types.size !== 1) { return undefined; }
     const type = [ ...types ][0];
     return type !== 'Object' && JAVA_CORE_TYPE_OK.test (type) ? type : undefined;
 }
-// Same chain, and the value is never a future: a name with any reachable `CompletableFuture` declaration belongs to the awaited family; the module's own traps stay refused. method...
 function javaCoreDeclarationEntry (printer, node, name) {
     const spellings = javaCoreChainSpellings (printer, node, name);
     if (spellings === undefined || spellings.length === 0) { return undefined; }
@@ -1148,7 +1135,6 @@ function syncCoreCallType (printer, node) {
     if (methodName === undefined || JAVA_CORE_SYNC_DECLINED.has (methodName)) { return undefined; }
     // the List returns typed for list readers stay Object at a pass-through result local
     if (J92J7_LIST_RETURN_METHODS.includes (methodName) && !j92j7ReadAsList (printer, node) || J92J7_MAP_GATED_RETURNS.includes (methodName) && !j92j7FeedsMapSlot (printer, node)) return undefined;
-    // a generated venue callee's own printed signature decides here (printer rule), not the previous on-disk generation of the file this build rewrites
     const emitted = printer.javaVenueCalleeReturnType?.(node);
     if (emitted !== undefined) { return emitted; }
     const entry = javaCoreDeclarationEntry (printer, node, methodName);
@@ -1158,7 +1144,6 @@ function syncCoreCallType (printer, node) {
     // the on-disk file is the previous generation: a callee this run prints must print the same type
     return printedDeclarationAgrees (printer, node, type) ? type : undefined;
 }
-// bare `f(...)` of a ts/src/base function prints the inherited BaseExchange method of that name: the same on-disk declaration read as this-calls (a venue redeclaration with anothe...
 function bareBaseFunctionCallType (printer, node) {
     let declaration;
     try { declaration = printer.getChecker ().getResolvedSignature (node)?.declaration?.resolve (); } catch (e) { return undefined; }
@@ -1178,12 +1163,10 @@ function printedDeclarationAgrees (printer, call, type) {
     try { printed = printer.printFunctionType (declaration); } catch (e) { return false; }
     return typeof printed === 'string' && qualifyApiReturnType (printed.replace (/\s+/g, '')) === type;
 }
-// ===== helpers =====
+// ==== Array & Collection Typing Helpers ====
 const JAVA_ARRAY_TYPE = 'java.util.List<Object>';
 const JAVA_ARRAY_CAST = '(java.util.List<Object>)';
-// the printer's native list print (ast-transpiler javaTranspiler#javaNativeSplitCall, ARRAY_OPENING_TOKEN): statically a `java.util.ArrayList<Object>`, i.e. already assignable to ...
 const JAVA_ARRAY_NATIVE_OPENING = 'new java.util.ArrayList<Object>(java.util.Arrays.asList(';
-// The printer lowers each `x.<method>(...)` to a fixed Java shape with one concrete box; each entry names the printed prefix/regex it requires and the accepted argument counts.
 const RECEIVER_METHOD_LOCAL_ENTRIES = {
     'toUpperCase': { type: 'String', prefixes: [ '((String)' ], args: [ 0 ], nonNull: true },
     'toLowerCase': { type: 'String', prefixes: [ '((String)' ], args: [ 0 ], nonNull: true },
@@ -1219,13 +1202,11 @@ const MATH_LOCAL_ENTRIES = {
     'ceil':  { type: 'Double', prefixes: [ 'Math.ceil(' ], args: [ 1 ] },
     'round': { type: 'Long', prefixes: [ 'Math.round(' ], args: [ 1 ] },
 };
-// `x.length` prints Helpers.getArrayLength(x), ((String)x).length() or ((List<?>)x).size(): an int on every path; the `match` regex rejects other `((List<?>)x)` shapes
 const LENGTH_LOCAL_ENTRY = {
     type: 'Integer',
     prefixes: [ 'Helpers.getArrayLength(', '((String)' ],
     match: /^(\(\(List<\?>\)[^;]*\)|Helpers\.objectKeys\([^;]*\)|[\w.]+|\(\((?:java\.util\.)?Map<String, Object>\)[\w.]+\))\.size\(\)|^\w+\.length\(\)$/,
 };
-// the printed initializer must be the shape the entry's type was derived from: a fixed prefix list (`Helpers.split(`, `((String)`, ...) or a regex for the rewrites whose print sta...
 function printedValueMatches (info, printedValue) {
     if (info.prefixes !== undefined) { if (info.prefixes.some ((prefix) => printedValue.startsWith (prefix))) { return true; } }
     if (info.match !== undefined) { return info.match.test (printedValue); }
@@ -1241,7 +1222,6 @@ function isThisOrSuperCall (node) {
         && (node.expression.expression.kind === ts.SyntaxKind.ThisKeyword
             || node.expression.expression.kind === ts.SyntaxKind.SuperKeyword);
 }
-// strip an `as T` / `<T>x` assertion whose printed Java is the bare operand (every asserted type except any/string/T[], which print a cast)
 function unwrapNoCastAssertion (node) {
     if (node === undefined) { return undefined; }
     if (!ts.isAsExpression (node) && !ts.isTypeAssertion (node)) { return node; }
@@ -1266,7 +1246,6 @@ function enclosingFunction (node) {
     return undefined;
 }
 function enclosingMethod (node) { let current = node?.parent; while (current) { if (ts.isMethodDeclaration (current)) { return current; } current = current.parent; } return undefined; }
-// resolves an accessor call to the hand-written base; a venue override (its own file) or anything unresolvable-but-not-a-known-field-function never classifies
 function resolvesToBaseAccessor (printer, node, name, files = ACCESSOR_SOURCE_FILES) {
     let declaration;
     try { declaration = printer.getChecker ().getResolvedSignature (node)?.declaration?.resolve (); } catch (e) { declaration = undefined; }
@@ -1275,9 +1254,7 @@ function resolvesToBaseAccessor (printer, node, name, files = ACCESSOR_SOURCE_FI
     if (file === undefined) { return false; }
     return files.some ((re) => re.test (file));
 }
-// an admitted helper call must resolve under ts/src/base/ (venue overrides never classify); the base stage resolves to the RELATIVE `ts/src/base/Exchange.nooverloads.<pid>.ts`, he...
 const HELPER_SOURCE_FILE = /(^|[\\/])ts[\\/]src[\\/]base[\\/]/;
-// env-gated calibration trace: JAVA_STRING_HELPERS_DEBUG=1 prints the resolved declaration file of every candidate helper call, accepted or not
 const HELPER_DEBUG = !!process.env.JAVA_STRING_HELPERS_DEBUG;
 function resolvedSignatureFile (printer, node) {
     try {
@@ -1291,7 +1268,6 @@ function helperDebug (message, node) {
     try { text = (node === undefined) ? '' : String (node.getText ()).slice (0, 110); } catch (e) { text = '<no text>'; }
     console.error ('[java-string-helpers] ' + message + ' | ' + text);
 }
-// `this.<name>(...)` / bare `name(...)` -> { type, cast, kind } for the helper families. Bare calls only for the four names the generated tree actually calls that way; Java binds ...
 function classifyStringHelperCall (printer, node) {
     if (node === undefined || !ts.isCallExpression (node)) { return undefined; }
     const callee = node.expression;
@@ -1306,10 +1282,8 @@ function classifyStringHelperCall (printer, node) {
     helperDebug ((accessor.cast === undefined ? 'plain ' : 'cast ') + name + ' <- ' + file, node);
     return { type: accessor.type, cast: accessor.cast, kind: 'guarded-string', bare: bare ? name : undefined };
 }
-// the base stage resolves accessor calls to the stripped `Exchange.nooverloads.<pid>.ts` copy; the safeList family accepts it too
 const B15_STRIPPED_BASE_SOURCE_FILES = [ /[\\/]base[\\/]Exchange(\.nooverloads\.\d+)?\.ts$/, /[\\/]base[\\/]functions[\\/]type\.ts$/, ];
 function resolvesToBaseOrStrippedAccessor (printer, node, name) { return resolvesToBaseAccessor (printer, node, name, B15_STRIPPED_BASE_SOURCE_FILES); }
-// `super.describe ()` / `<local>.describe ()` (no arguments) in a pro file: the resolved declaration is a `describe (): Dict` method, which every Java tier prints as Map<String, O...
 function describeCallLocalType (printer, initializer) {
     if (!ts.isCallExpression (initializer) || initializer.arguments.length !== 0
         || !ts.isPropertyAccessExpression (initializer.expression) || initializer.expression.name.text !== 'describe'
@@ -1352,7 +1326,6 @@ const VENUE_RETURN_KINDS = {
     'getWsUrl': [ 'String' ], 'getUrlByMarket': [ 'String' ], 'getUrlByMarketType': [ 'String' ],
     'outcome': [ JAVA_ARRAY_TYPE_MAP () ], 'safeOutcome': [ JAVA_ARRAY_TYPE_MAP () ],
     'parseSearchQueries': [ 'java.util.List<Object>' ], 'parsePredictionTicker': [ JAVA_ARRAY_TYPE_MAP () ],
-    // `parseWsBalance (…): Balances` is a dict view — the field it feeds (this.balance) prints Map<String, Object>, so the venue declarations and their callers must say so too
     'parseWsBalance': [ JAVA_ARRAY_TYPE_MAP () ],
     // nado `parseWsTimestamp (…): Int` returns parseToInt/safeInteger only
     'parseWsTimestamp': [ 'Long' ],
@@ -1361,31 +1334,21 @@ const VENUE_RETURN_KINDS = {
     'getMarketFromClientAndMessage': [ JAVA_ARRAY_TYPE_MAP () ],
     // `: Dict` returning this.omit (map, keys), which binds the Map overload
     'handleRouteAndParams': [ JAVA_ARRAY_TYPE_MAP () ],
-    // ral-87j5: annotated `: string` / `: string[]` with no other declaration in ts/src; every return is a string read / replace / string literal (pro binance) or a safeList read / ow...
     'getStockWsUrl': [ 'String' ], 'getAccountTypeFromSubscriptions': [ 'String' ],
     'getSettlementCurrencies': [ 'java.util.List<Object>' ], 'findMessageHashes': [ 'java.util.List<Object>' ],
     // base `buildOHLCVC (..): OHLCVC[]` returns its own `ohlcvs` accumulator of 7-element rows (no override)
     'buildOHLCVC': [ 'java.util.List<java.util.List<Object>>' ],
-    // ral-87j5 R4b, one declaration each in ts/src: derive hashOrderMessage (returns this.hash (.., 'hex'), a hex String), hyperliquid findOutcomeInMarket (`: Dict`, returns safeDict ...
     'hashOrderMessage': [ 'String' ], 'findOutcomeInMarket': [ JAVA_ARRAY_TYPE_MAP () ],
-    // base `convertMarketIdExpireDate (date: Str): Str` (no override in ts/src): returns undefined or its String concat; the bybit / deribit `expiry` seeds it writes are handed to Str...
     'convertMarketIdExpireDate': [ 'String' ],
-    // pro kraken `formatNumber (data: string): string` (one declaration in ts/src): returns its own concat of two safeString (.., '') reads, trimmed by slice; the checksum concat of t...
     'formatNumber': [ 'String' ],
-    // gate `getGateFuturesSignedAmount (..): Str` (one declaration): returns amountToPrecision's String local or Precise.stringNeg (public static String); its null seed is parsed thro...
     'getGateFuturesSignedAmount': [ 'String' ],
     'getPrivateWsUrl': [ 'String' ],
-    // grvt convertToBigIntCustom / feeAmountMultiplier (`: int`, one declaration each): parseInt of a string prints Long.parseLong (never null), feeAmountMultiplier returns that call
     'convertToBigIntCustom': [ 'Long' ], 'feeAmountMultiplier': [ 'Long' ],
     // prediction `parseEvent (..): PredictionEvent`: every declaration returns this.extend (..), a fresh map
     'parseEvent': [ JAVA_ARRAY_TYPE_MAP () ],
-    // hyperliquid `infoList (..): Dict[]` (one declaration per class): returns its own list literal or the IsArray-guarded arg
     'infoList': [ 'java.util.List<Object>' ],
-    // hyperliquid `infoDict (..): Dict` (one declaration per class): returns the arg when it is neither String nor List, else {}
     'infoDict': [ JAVA_ARRAY_TYPE_MAP () ],
-    // venue `parseWsPosition (..): Position` / `parseMyTrade (..): Trade` (no base declaration): return this.safePosition / safeTrade / a literal
     'parseWsPosition': [ JAVA_ARRAY_TYPE_MAP () ], 'parseMyTrade': [ JAVA_ARRAY_TYPE_MAP () ],
-    // `: Str`, one declaration each: kucoin handleTradeType (safeString read or literals), interactivebrokers ibkrParseValue (null, Precise.stringMul or its own string local)
     'handleTradeType': [ 'String' ], 'ibkrParseValue': [ 'String' ],
     // okx / blofin `parseIds (ids): Strings`: a split list or safeStringList (a List or null)
     'parseIds': [ 'java.util.List<Object>' ],
@@ -1476,7 +1439,7 @@ function venueReturnCast (printer, node, method, javaType) {
     if (javaType === JAVA_ARRAY_TYPE_MAP () && constMapCallLocal (printer, expression)) { return undefined; }
     // a this.safePosition / safeTrade (..) call already prints a Map or a TypedMap view: no checkcast
     if (javaType === JAVA_ARRAY_TYPE_MAP () && isThisOrSuperCall (expression) && H29T07_MAP_VIEW_RETURNS.has (expression.expression.name.text)) { return undefined; }
-    // ral-87j5: a local the printer / layer already declares with the method's own type needs no checkcast
+    // a local the printer / layer already declares with the method's own type needs no checkcast
     if (ts.isIdentifier (expression) && venueReturnLocalDeclaredAs (printer, expression, javaType)) { return undefined; }
     // a this-call whose own venue-typed return is the method's type needs no checkcast
     if (javaType === 'java.util.List<Object>' && venueCallJavaType (printer, expression) === javaType) { return undefined; }
@@ -1506,7 +1469,7 @@ function omitZeroStringLocalType (printer, call, name) {
     if (file === undefined || !HELPER_SOURCE_FILE.test (file)) { return undefined; }
     return { type: 'String', nonNull: false, strictPlus: true };
 }
-// ===== method signature retype =====
+// ==== Method Signature Retyping ====
 function javaMethodReturnType (printer, node, own) {
     if (own !== 'Object' || node?.kind !== ts.SyntaxKind.MethodDeclaration || node.name === undefined || typeof printer.isAsyncFunction === 'function' && printer.isAsyncFunction (node)) return undefined;
     const name = node.name.text;
@@ -1517,7 +1480,7 @@ function javaMethodReturnType (printer, node, own) {
     if (JAVA_MAP_RETURN_METHODS.has (name)) { return JAVA_STRUCTURE_TYPE; }
     return venueReturnJavaType (printer, node);
 }
-// ===== return-statement casts =====
+// ==== Return-Statement Casts ====
 // struct-return site: undefined = print as is; {open, close} = wrap; throws on an unproven shape
 function structReturnSite (printer, node, method) {
     const struct = JAVA_STRUCT_RETURN_METHODS[method.name.text];
@@ -1530,7 +1493,6 @@ function structReturnSite (printer, node, method) {
         || (isThisCall (e) && [ 'extend', 'deepExtend' ].includes (e.expression.name.text)
             && e.arguments.length >= 1 && e.arguments.length <= 2 && !e.arguments.some (ts.isSpreadElement));
     if (freshMap (expression)) { return { open: 'new ' + struct + '(', close: ')' }; }
-    // const local: same-table call is already a struct box; a fresh map wraps at the return (after any in-place writes, so the field snapshot is current)
     if (ts.isIdentifier (expression)) {
         const declaration = printer.getChecker ().getSymbolAtLocation (expression)?.valueDeclaration?.resolve ();
         if (declaration !== undefined && ts.isVariableDeclaration (declaration)
@@ -1551,7 +1513,6 @@ function structReturnSite (printer, node, method) {
     }
     throw new Error ('java-local-types: unproven ' + method.name.text + ' return shape in ' + node.getSourceFile ().fileName + ': ' + node.getText ());
 }
-// `return X;` under an enclosing `if (X === undefined|null)` guard hands back the null the guard matched (`currencyId === undefined` prints Helpers.isEqual(currencyId, null))
 function guardedNullReturn (node, expression) {
     const name = expression.text;
     const isNullTest = (cond) => {
@@ -1585,7 +1546,6 @@ function returnCastFor (printer, node, methodName) {
         // `return currencyId;` under `if (currencyId === undefined)` returns the null the guard matched
         if (ts.isIdentifier (expression) && guardedNullReturn (node, expression)) { return '(String)'; }
         if ((methodName === 'commonCurrencyCode' || methodName === 'convertTypeToAccount') && ownParameterReturn (printer, node, expression)) { return '(String)'; }
-        // every other shape already prints String (census: the safeString reads and the Helpers.add / super.<name> chains of these declarations)
         return undefined;
     }
     if (JAVA_STRING_LIST_RETURN_METHODS.has (methodName)) { return ownParameterReturn (printer, node, expression) ? '(' + JAVA_STRING_LIST_TYPE + ')' : undefined; }
@@ -1612,7 +1572,6 @@ function ownParameterReturn (printer, node, expression) {
     const declaration = printer.getChecker ().getSymbolAtLocation (expression)?.valueDeclaration?.resolve ();
     return declaration !== undefined && method.parameters.includes (declaration);
 }
-// `Integer == Long` does not compile, so an Integer local compared by identity with anything but a number literal keeps Object
 function integerLocalHasBoxedEquality (declaration) {
     const scope = enclosingFunction (declaration);
     if (scope === undefined || !ts.isIdentifier (declaration.name)) { return false; }
@@ -1636,8 +1595,7 @@ function integerLengthLocalPeer (scope, other) {
     const init = unwrapParens (declaration?.initializer);
     return declaration !== undefined && (ts.getCombinedNodeFlags (declaration) & ts.NodeFlags.Const) !== 0 && init !== undefined && ts.isPropertyAccessExpression (init) && init.name.text === 'length';
 }
-// ===== local narrowing (initializer -> Java type) =====
-// a local initialised from a non-`this` call the printer rewrites to a known Java shape (string/array method calls, Math builtins) or from a `x.length` read
+// ==== Local Narrowing (Initializer -> Java Type) ====
 function receiverMethodLocalType (initializer) {
     const entry = receiverMethodLocalEntry (lengthMinusZeroOperand (initializer) ?? initializer);
     if (entry?.type === 'Integer' && ts.isVariableDeclaration (initializer.parent) && integerLocalHasBoxedEquality (initializer.parent)) { return undefined; }
@@ -1659,10 +1617,8 @@ function receiverMethodLocalEntry (initializer) {
     const entry = RECEIVER_METHOD_LOCAL_ENTRIES[name];
     return entry !== undefined && entry.args.includes (argCount) ? entry : undefined;
 }
-// Helpers.split (declared Object, always a List -> checkcast) and Helpers.objectKeys (declared List<Object>, no cast); Helpers.GetValue is not a list producer.
 const JAVA_LIST_PRODUCER_LOCAL_TYPES = {
     'objectKeys': { type: JAVA_ARRAY_TYPE, valuePrefixes: ['Helpers.objectKeys(', 'new java.util.ArrayList<Object>('] },
-    // `x.split(sep)` prints EITHER `Helpers.split(x, sep)` (the helper is declared Object -> the narrowed declaration needs the checkcast) OR the printer's native list print `new java...
     'split': { type: JAVA_ARRAY_TYPE, cast: JAVA_ARRAY_CAST, castFreePrefixes: [ JAVA_ARRAY_NATIVE_OPENING ], valuePrefixes: [ 'Helpers.split(', JAVA_ARRAY_NATIVE_OPENING ] },
 };
 // the proven Java type of a local initialised from a list-producing call, or undefined
@@ -1676,7 +1632,6 @@ function javaListProducerLocalType (initializer) {
     if (callee.name.text === 'split') { return JAVA_LIST_PRODUCER_LOCAL_TYPES['split']; }
     return undefined;
 }
-// does an accepted `messageHash*` initializer still need a `(String)` checkcast? Only shapes whose printed static type is Object; a conditional keeps its checkcast
 function messageHashValueNeedsCast (printer, node) {
     node = unwrapParens (node);
     if (node === undefined) {
@@ -1716,12 +1671,10 @@ function messageHashValueNeedsCast (printer, node) {
         default: return true; // unknown shape — keep the checkcast
     }
 }
-// `market['id']` on a local a structure producer built prints `((Map<String, Object>) market).get("id")`, which is statically Object although the DTO declares the key's own box.
 const STRUCTURE_PRODUCER_DTO = {
     'safeMarket': 'MarketInterface', 'safeMarketStructure': 'MarketInterface', 'market': 'MarketInterface', 'getMarketFromSymbols': 'MarketInterface', 'safeCurrency': 'CurrencyInterface',
     'currency': 'CurrencyInterface', 'parseTicker': 'Ticker', 'parseOrder': 'Order', 'parseTrade': 'Trade', 'parsePosition': 'Position', 'parseFundingRate': 'FundingRate',
 };
-// a key field is only used when its Java box is a reference check: the DTO classes themselves (Precision, Limits, ..) are never cast targets, because the stored value is the raw r...
 const STRUCTURE_KEY_CAST_TYPES = new Set ([ 'String', 'Boolean' ]);
 const JAVA_TYPES_FOLDER = path.join (path.dirname (fileURLToPath (import.meta.url)), '..', 'java', 'lib', 'src', 'main', 'java', 'io', 'github', 'ccxt', 'types');
 const structureKeyTables = new Map ();
@@ -1751,7 +1704,6 @@ function structureProducerDto (node) {
     if (!ts.isPropertyAccessExpression (callee) || callee.expression.kind !== ts.SyntaxKind.ThisKeyword) { return undefined; }
     return STRUCTURE_PRODUCER_DTO[String (callee.name.text)];
 }
-// the DTO of the structure an identifier receiver holds: its declaration is initialised by a structure producer, and no later write of the same name hands it another row
 function structureReceiverDto (printer, node) {
     if (node === undefined || !ts.isIdentifier (node)) { return undefined; }
     let declaration;
@@ -1768,7 +1720,6 @@ function structureReceiverDto (printer, node) {
     }
     return dtoName;
 }
-// `market['id']` on a structure local: the DTO names the key's Java box, so the read is declared with it and carries the matching checkcast
 function structureKeyReadLocalType (printer, initializer) {
     if (!ts.isElementAccessExpression (initializer)) { return undefined; }
     const key = initializer.argumentExpression;
@@ -1784,7 +1735,6 @@ function declaredMapReadPrefixes (printer, initializer) {
     const receiver = ts.isElementAccessExpression (initializer) ? initializer.expression : undefined;
     return receiver !== undefined && ts.isIdentifier (receiver) ? [ `${receiver.text}.get(` ] : [];
 }
-// `x['symbol']` on a ts/src/base interface field declared string, written only from safeSymbol / safeCurrencyCode / literals; raw ids stay Object.
 const STRING_ELEMENT_READ_KEYS = new Set ([ 'symbol', 'code', 'base', 'settle' ]);
 const ELEMENT_READ_PREFIXES = [ '((Map<String, Object>)', '((java.util.Map<String, Object>)', 'Helpers.GetValue(', 'this.safeValue(' ];
 function typeNodeIsString (checker, typeNode) {
@@ -1805,7 +1755,6 @@ function structureStringFieldRead (printer, node) {
             && typeNodeIsString (checker, declaration.type);
     } catch (e) { return false; }
 }
-// `this.urls[k1][k2]..` or `this.safeValue (this.urls[..], k)`: the key path, a non-literal key as null (every sibling), or undefined for any other shape
 function urlsReadPath (node) {
     const keys = [];
     let current = unwrapParens (node);
@@ -1849,7 +1798,6 @@ function urlsLeaves (node, keys) {
     return out;
 }
 function isStringLeaf (node) { return node !== 'other' && (ts.isStringLiteral (node) || ts.isNoSubstitutionTemplateLiteral (node) || ts.isTemplateExpression (node)); }
-// every describe() layer of the class chain gives string leaves at the path; an `api` path also checks the test/demo roots setSandboxMode / enableDemoTrading swap into `api`
 function urlsReadIsString (printer, node) {
     const keys = urlsReadPath (node);
     if (keys === undefined) { return false; }
@@ -1938,22 +1886,16 @@ function localInitializerType (printer, declaration, isProFile, narrowed) {
     // `const x: List = JSON.parse (s)` read only by `x.length` and as the container of a safe reader -> List<Object>
     const jsonParseList = jsonParseListLocalType (printer, declaration, initializer);
     if (jsonParseList !== undefined) { return jsonParseList; }
-    // string-element access: `const x = parts[0]` where `parts` is provably a list of String instances — printed `Helpers.GetValue(parts, 0)`, the cast is exact
     if (elementAccessHasStringElements (initializer)) { return { type: 'String', cast: '(String)', valuePrefix: 'Helpers.GetValue(', strictPlus: true }; }
-    // structure-key read: `market['id']` on a row a structure producer built — the DTO field names the Java box, emitted with its checkcast
     const structureKeyRead = structureKeyReadLocalType (printer, initializer);
     if (structureKeyRead !== undefined) { return structureKeyRead; }
-    // element reads whose value is a String on every path: a base structure field declared string, or a describe() urls leaf
     const stringElementRead = stringElementReadLocalType (printer, initializer);
     if (stringElementRead !== undefined) { return stringElementRead; }
-    // awaited generated api calls: `(this.<endpoint>(...)).join()` has the T of the endpoint's on-disk `CompletableFuture<T>` — cast-free
     if (initializer.kind === ts.SyntaxKind.AwaitExpression) {
         const awaited = awaitedThisCallType (initializer) ?? awaitedCoreCallType (printer, initializer) ?? awaitedVenueCallType (printer, initializer);
         if (awaited !== undefined) {
-            // the api stubs are reached through `this.` only; a generated core can be called through `super.` too — both print `(<receiver>.<m>(...)).join()`
             return { type: awaited, valuePrefixes: [ '(this.', '(super.' ], strictPlus: awaited === 'String' };
         }
-        // `const orderbook: Ob = await this.watch* (...)`: the annotated ws class, checkcast on the join (base `watch`/`watchMultiple` are generic: section 18 binds those through a witness)
         const awaitedWs = (isProFile === true || isPredictionWsFile (declaration)) && wsReceiveCall (declaration) === undefined ? wsCheckerLocalType (printer, initializer) : undefined;
         if (awaitedWs !== undefined) { return { type: awaitedWs, cast: '(' + awaitedWs + ')', anyValueShape: true, skipInheritedAsyncGuard: true }; }
         return undefined;
@@ -1966,7 +1908,6 @@ function localInitializerType (printer, declaration, isProFile, narrowed) {
         if (isThisCall (initializer)) { const wsCall = WS_THIS_CALL_TYPES[initializer.expression.name.text]; if (wsCall !== undefined && isBaseDeclaration (printer, initializer)) { return { type: wsCall }; } }
         const readType = wsMapReadType (initializer);
         if (readType !== undefined) {
-            // `this.<map>[key]` prints Helpers.GetValue(...), the native Map get or the guarded plain-cache get; `this.safeValue*(this.<map>, key)` prints itself
             const prefixes = ts.isElementAccessExpression (initializer) ? [ 'Helpers.', '((java.util.Map<?, ?>)this.', '((Map<?, ?>)this.', '(this.' ] : [ 'this.' ];
             return { type: readType, cast: '(' + readType + ')', valuePrefixes: prefixes, skipInheritedAsyncGuard: true };
         }
@@ -1978,13 +1919,11 @@ function localInitializerType (printer, declaration, isProFile, narrowed) {
             return { type: 'String', cast: messageHashValueNeedsCast (printer, initializer) ? '(String)' : undefined, strictPlus: true, skipInheritedAsyncGuard: true, anyValueShape: true };
         }
     }
-    // `{}` prints a HashMap (no cast); `this.<member>` reads a hand-written BaseExchange field whose Java declaration is concrete and never redeclared by a generated class.
     if (ts.isObjectLiteralExpression (initializer)) { return { type: JAVA_STRUCTURE_TYPE, anyValueShape: true }; }
     if (ts.isPropertyAccessExpression (initializer) && thisPropName (initializer) !== undefined) {
         const memberType = THIS_MEMBER_TYPES[String (initializer.name.text)];
         if (memberType !== undefined) { return { type: memberType }; }
     }
-    // receiver-method / Math / `x.length` table; no entry matches a `this.`/`super.` receiver, so the `this.`-call gate below keeps its precedence
     const receiverMethod = receiverMethodLocalType (initializer);
     if (receiverMethod !== undefined) { return receiverMethod; }
     const assertedCall = unwrapNoCastAssertion (initializer);
@@ -1993,7 +1932,7 @@ function localInitializerType (printer, declaration, isProFile, narrowed) {
         const bare = bareBaseFunctionCallType (printer, initializer);
         if (bare !== undefined) { return { type: bare, valuePrefix: String (initializer.expression.text) + '(' }; }
     }
-    // ral-90j7 R2: `this.setMarkets (..)` / `super.setMarkets (..)` print Map<String, Object> on every declaration
+    // R2: `this.setMarkets (..)` / `super.setMarkets (..)` print Map<String, Object> on every declaration
     if (!asserted && isThisOrSuperCall (initializer) && J90J7_MAP_RETURN_METHODS.includes (String (initializer.expression.name.text))
         && resolvesToMethodNamed (printer, initializer, String (initializer.expression.name.text))) {
         return { type: JAVA_STRUCTURE_TYPE, valuePrefixes: [ 'this.', 'super.' ] };
@@ -2014,7 +1953,6 @@ function localInitializerType (printer, declaration, isProFile, narrowed) {
     const name = assertedCall.expression.name.text;
     if (!j84j7InitWithinWidth (printer, assertedCall)) { return undefined; }
     if (!asserted && (JAVA_STRING_RETURN_METHODS.has (name) || JAVA_STRING_RETURN_METHODS_CAST.has (name))) {
-        // the signature hook retypes real method declarations by name; a field of the same name would print an untyped call and could not hold a String result
         return resolvesToMethodNamed (printer, initializer, name) ? { type: 'String' } : undefined;
     }
     if (!asserted && JAVA_LIST_RETURN_METHODS.has (name)) {
@@ -2036,23 +1974,19 @@ function localInitializerType (printer, declaration, isProFile, narrowed) {
     if (omitZero !== undefined) { return omitZero; }
     const accessor = LOCAL_THIS_RETURN_TYPES[name];
     if (!asserted && accessor !== undefined && accessor.type !== 'byte[]' && accessorResolvesToBase (printer, initializer, name, accessor)) {
-        // entries with `defaultArg` are only the named box when the call's own default argument is absent or a boolean literal — the accessor hands the caller's default back untouched on ...
         if (accessor.defaultArg !== undefined && (!accessorDefaultProvesBoolean (initializer, accessor.defaultArg) || !safeBoolCallTypeIsBoolean (printer, initializer))) { return undefined; }
         return { type: accessor.type, cast: accessor.cast, safeBool: accessor.safeBool === true };
     }
     const structure = STRUCTURE_THIS_RETURN_TYPES[name];
     if (structure !== undefined && resolvesToMethodNamed (printer, assertedCall, name)) {
-        // Map/List locals tolerate the `as Dict` / `as any` / `as any[]` assertions (no cast or an upcast is printed — see assertedPrintsNoUnsatisfiableCast)
         return { type: structure, cast: JAVA_MAP_RETURN_METHODS.has (name) ? undefined : '(' + structure + ')', noCastAssertions: true };
     }
     const dict = safeDictLocalType (printer, assertedCall, name);
     if (dict !== undefined) { return dict; }
-    // a call to a method the printer itself retyped: native type, no checkcast; placed before the name-list families so an admitted parse* name takes the cast-free declaration
     const internalReturn = internalReturnLocalType (printer, initializer);
     if (internalReturn !== undefined) { return internalReturn; }
     const parseStructure = parseStructureLocalType (printer, initializer, name);
     if (parseStructure !== undefined) { return parseStructure; }
-    // sync whole-call initialiser (`Object x = this.<m>(...)`): the callee's declaration read over the class chain has the static type of the call. Last in the function so every name ...
     if (!asserted) { const sync = syncCoreCallType (printer, assertedCall); if (sync !== undefined) { return { type: sync }; } }
     return undefined;
 }
@@ -2071,7 +2005,6 @@ function isProvablyOfType (printer, node, javaType, selfName) {
         case ts.SyntaxKind.ConditionalExpression: return isProvablyOfType (printer, node.whenTrue, javaType, selfName) && isProvablyOfType (printer, node.whenFalse, javaType, selfName);
         case ts.SyntaxKind.AsExpression: return false;
         case ts.SyntaxKind.BinaryExpression:
-            // `x = 'a' + b` prints Helpers.add(String, *) -> String; accepted for a String-typed local (the write needs no cast — the call already returns String in Java)
             return javaType === 'String' && node.operatorToken.kind === ts.SyntaxKind.PlusToken && isProvablyStringExpression (printer, node.left, selfName, undefined);
         case ts.SyntaxKind.AwaitExpression:
             // `x = await this.<endpoint>(...)` — same T as the declaration's callee
@@ -2085,17 +2018,14 @@ function isProvablyOfType (printer, node, javaType, selfName) {
         case ts.SyntaxKind.CallExpression: {
             const callee = node.expression;
             if (ts.isIdentifier (callee)) {
-                // bare helper call (`jwt(...)` / `eddsa(...)` / `rsa(...)` / `totp(...)`): Java binds it to the inherited BaseExchange method; its box is the same the `this.<name>(...)` form hand...
                 if (!JAVA_STRING_HELPER_BARE.has (callee.text) || javaType !== 'String') { return false; }
                 const helper = classifyStringHelperCall (printer, node);
                 if (helper === undefined) { return false; }
-                // a cast-family bare write (`x = eddsa(...)`) is admitted — the reassignment hook injects the same (String) checkcast the declaration got
                 return true;
             }
             if (!ts.isPropertyAccessExpression (callee) || callee.expression.kind !== ts.SyntaxKind.ThisKeyword) { return false; }
             const name = callee.name.text;
             if (isWsType (javaType)) {
-                // `x = this.safeValue(this.trades, key)` — a ws map read or `x = this.orderBook (...)`: the base factory is declared with the (sub)class
                 return wsMapReadType (node) === javaType || (javaType === ORDERBOOK_TYPE && WS_THIS_CALL_TYPES[name]?.startsWith (ORDERBOOK_TYPE) === true && isBaseDeclaration (printer, node));
             }
             if (javaType === JAVA_STRUCTURE_TYPE) { return (STRUCTURE_THIS_RETURN_TYPES[name] !== undefined && resolvesToMethodNamed (printer, node, name)) || safeDictLocalType (printer, node, name) !== undefined; }
@@ -2104,7 +2034,6 @@ function isProvablyOfType (printer, node, javaType, selfName) {
                 if (JAVA_STRING_RETURN_METHODS.has (name) || JAVA_STRING_RETURN_METHODS_CAST.has (name)) { return true; }
                 if (name === 'iso8601') { return resolvesToBaseAccessor (printer, node, name); }
                 if (isGuardedStringHelper (name)) {
-                    // plain families hand back a String (no cast needed); the cast family needs the (String) checkcast the reassignment hook injects
                     const helper = classifyStringHelperCall (printer, node);
                     return helper !== undefined;
                 }
@@ -2122,7 +2051,6 @@ function isProvablyOfType (printer, node, javaType, selfName) {
                 return printer.javaVenueCalleeReturnType?.(node) === JAVA_ARRAY_TYPE;
             }
             if (javaType === 'Boolean') {
-                // a later `x = this.safeBool (...)` write takes the same gate the declaration has (the reassignment hook injects the same (Boolean) checkcast the declaration got)
                 const accessor = LOCAL_THIS_RETURN_TYPES[name];
                 return accessor !== undefined && accessor.safeBool === true
                     && accessorDefaultProvesBoolean (node, accessor.defaultArg)
@@ -2138,7 +2066,6 @@ function isProvablyOfType (printer, node, javaType, selfName) {
         default: return false;
     }
 }
-// `x + y` prints Helpers.add and the LEFT static type picks the overload: a guarded local on the left is accepted only when every right operand of its add spine is a provably non-...
 // an identifier whose printed Java declaration is already `String` (a `String amount` local)
 function printedStringDeclaredIdentifier (printer, node) { try { return printer.printNode (node, 0) === node.text && printer.javaDeclaredTypeOf (node) === 'String'; } catch (e) { return false; } }
 // a bare identifier already declared `String` in the printed Java: writing it needs no cast
@@ -2166,7 +2093,6 @@ function isStaticallyStringExpression (printer, node, selfName) {
             // `'lit' + r` prints Helpers.add(String, ..) -> String on every path
             return node.operatorToken.kind === ts.SyntaxKind.PlusToken && isStaticallyStringExpression (printer, node.left, selfName);
         case ts.SyntaxKind.CallExpression: {
-            // test tier: `x = exchange.safeString* (...)` writes — declared String in BaseExchange, so the reassignment needs no cast (section 9)
             if (isBaseReceiverSafeStringCall (printer, node)) { return true; }
             if (isThisCall (node)
                 && (node.expression.name.text === 'safeString'
@@ -2191,13 +2117,11 @@ function isPlainSafeStringBaseCall (printer, node) {
     const file = resolvedSignatureFile (printer, node);
     return file !== undefined && /(^|[\\/])base[\\/]functions[\\/]type\.ts$/.test (file);
 }
-// safeString/safeString2/safeStringN are declared `public String` once (BaseExchange.java), so a local from `exchange.safeString (...)` is String with no cast; the `(String)` chec...
 const RECEIVER_SAFE_STRING_ACCESSORS = new Set ([ 'safeString', 'safeString2', 'safeStringN' ]);
 const TEST_TIER_SOURCE_FILE = /(^|[\\/])ts[\\/]src[\\/](?:test|pro[\\/]test)[\\/]/;
 const BASE_ACCESSOR_DECLARATION_FILE = /(^|[\\/])base[\\/]functions[\\/]type\.ts$/;
 // the ByContent transpile (transpileMainTest) runs through a virtual `__dummy-file.ts`
 const BY_CONTENT_DUMMY_FILE = /[\\/]__dummy-file\.ts$/;
-// `<recv>.<safeString*>(...)` whose Java receiver is a base-typed object: returns the printed receiver identifier, or undefined when the call is not admitted.
 function baseReceiverSafeStringAccessor (printer, node) {
     if (!ts.isCallExpression (node) || !ts.isPropertyAccessExpression (node.expression)) { return undefined; }
     const callee = node.expression;
@@ -2211,7 +2135,6 @@ function baseReceiverSafeStringAccessor (printer, node) {
     // (a) the call resolves to the hand-written accessor in ts/src/base/functions/type.ts
     const resolved = resolvedSignatureFile (printer, node);
     if (resolved !== undefined && BASE_ACCESSOR_DECLARATION_FILE.test (resolved)) { return receiverText; }
-    // (b) type-blind receivers: the test-tier transpile retypes `Object exchange` BY NAME, so only a receiver literally named `exchange` is known to print base-typed
     if (receiverText !== 'exchange') { return undefined; }
     const file = (typeof node.getSourceFile === 'function' ? node.getSourceFile ()?.fileName : '') ?? '';
     if (!TEST_TIER_SOURCE_FILE.test (file) && !BY_CONTENT_DUMMY_FILE.test (file)) { return undefined; }
@@ -2229,7 +2152,6 @@ function baseReceiverSafeStringAccessor (printer, node) {
     return undefined;
 }
 function isBaseReceiverSafeStringCall (printer, node) { return baseReceiverSafeStringAccessor (printer, node) !== undefined; }
-// declaration info for a receiver accessor call: String, cast-free, matched by the printed prefix so the wrapper can only rewrite the line the classifier saw
 function receiverSafeStringLocalInfo (printer, node) {
     const receiverText = baseReceiverSafeStringAccessor (printer, node);
     if (receiverText === undefined) { return undefined; }
@@ -2237,7 +2159,6 @@ function receiverSafeStringLocalInfo (printer, node) {
     if (process.env['CCXT_JAVA_RECEIVER_LOCAL_DEBUG'] === '1') console.error ('[receiver-local]', receiverText + '.' + name, '->', 'String', 'at', node.getSourceFile?.().fileName + ':' + (node.getStart ? node.getStart () : '?'));
     return { type: 'String', valuePrefixes: [ receiverText + '.' + name + '(' ], stringAsCast: true, typeofString: true, };
 }
-// `x as string` prints the identity checkcast `((String)x)` on a declared-String call / narrowed local; print the operand alone. Precise.stringXxx is declared `public static Strin...
 function isPreciseStringStaticCall (node) {
     return ts.isCallExpression (node) && ts.isPropertyAccessExpression (node.expression)
         && ts.isIdentifier (node.expression.expression) && node.expression.expression.text === 'Precise'
@@ -2245,8 +2166,7 @@ function isPreciseStringStaticCall (node) {
 }
 function patchJavaReceiverAccessorTypes (printer, narrowed) {
     if (printer._javaReceiverAccessorTypesPatched) { return; }
-    const upstreamAs = printer.printAsExpression.bind (printer);
-    printer.printAsExpression = function (node, identation) {
+    wrapPrinter (printer, 'printAsExpression', function (upstreamAs, node, identation) {
         if (node?.type?.kind === ts.SyntaxKind.StringKeyword && node.expression !== undefined) {
             if (isBaseReceiverSafeStringCall (printer, node.expression) || isPreciseStringStaticCall (node.expression)) { return printer.printNode (node.expression, identation); }
             if (narrowed !== undefined && ts.isIdentifier (node.expression)) {
@@ -2256,10 +2176,9 @@ function patchJavaReceiverAccessorTypes (printer, narrowed) {
             }
         }
         return upstreamAs (node, identation);
-    };
+    });
     printer._javaReceiverAccessorTypesPatched = true;
 }
-// true when the checker type of `node` could hold a Java Double box (number/bigint, any/unknown): Helpers.add tests `instanceof Double` before its String branches
 function isPossiblyNumericExpression (printer, node) {
     try {
         const type = printer.getChecker ().getTypeAtLocation (node);
@@ -2276,22 +2195,19 @@ function typeIsPossiblyNumeric (type) {
     if (flags & ts.TypeFlags.Intersection) { return ts.typeParts (type).some ((member) => typeIsPossiblyNumeric (member)); }
     return false;
 }
-// true when any leaf of the `+` chain (through parentheses) could be a Java Double box: a single Double operand turns the whole Helpers.add call numeric
 function isPossiblyNumericDeep (printer, node) {
     if (node === undefined) { return true; }
     let current = node;
-    while (ts.isParenthesizedExpression (current)) { current = current.expression; }
+    current = unwrapParens (current);
     if (ts.isBinaryExpression (current) && current.operatorToken.kind === ts.SyntaxKind.PlusToken) { return isPossiblyNumericDeep (printer, current.left) || isPossiblyNumericDeep (printer, current.right); }
     return isPossiblyNumericExpression (printer, current);
 }
-// `typeof x === 'string'` / `typeof x !== 'string'` — the only typeof comparison a String-typed local survives (it prints `x instanceof String`, see isSafeToNarrow)
 function typeofComparesToStringLiteral (typeofNode) {
     const binary = typeofNode.parent;
     if (binary === undefined || !ts.isBinaryExpression (binary)) { return false; }
     const other = binary.left === typeofNode ? binary.right : binary.left;
     return other !== undefined && other.kind === ts.SyntaxKind.StringLiteral && other.text === 'string';
 }
-// true when the printed Java for `node` is a String guaranteed non-null (add-left rule): a statically-String left operand, or one non-null String side with a never-numeric other s...
 function isProvablyNonNullStringExpression (printer, node, selfName) {
     if (node === undefined) { return false; }
     switch (node.kind) {
@@ -2307,7 +2223,6 @@ function isProvablyNonNullStringExpression (printer, node, selfName) {
         default: return false;
     }
 }
-// every right operand of the `+` chain whose left spine contains the read `n` (through parentheses); later entries belong to enclosing adds (see the guard in isSafeToNarrow)
 function addChainRights (n) {
     const rights = [];
     let node = n;
@@ -2322,16 +2237,12 @@ function addChainRights (n) {
     }
     return rights;
 }
-// receiver methods whose printed receiver cast is the narrowed type (or Object); unknown methods could print an inconvertible cast, so reject by default
 const STRING_RECEIVER_METHODS = new Set ([ 'toUpperCase', 'toLowerCase', 'trim', 'startsWith', 'endsWith', 'includes', 'indexOf', 'split', 'replace', 'replaceAll', 'slice', 'substring', 'padStart', 'padEnd', 'concat', 'charAt', 'search', 'toString', 'match', ]);
 const LIST_RECEIVER_METHODS = new Set ([ 'push', 'shift', 'slice', 'sort', 'reverse', 'concat', 'indexOf', 'includes', 'map', 'filter', 'forEach', 'some', 'every', 'find', 'keys', 'toString', 'at', 'clear', 'add', 'size', 'get', 'set', ]);
-// `x.join(sep)` casts x to List<String> — inconvertible from List<Object>, so join is absent Long / Integer / Double / Boolean boxes
 const BOX_RECEIVER_METHODS = new Set ([ 'toString' ]);
 // Map-safe receiver methods: only prints routed through an Object-taking helper
 const MAP_RECEIVER_METHODS = new Set ([ 'toString', 'indexOf', 'split', 'concat', 'slice' ]);
-// WS cache/orderbook receivers: dynamic-dispatch names print Helpers.callDynamically (Object) and the rest are plain members of the box
 const WS_RECEIVER_METHODS = new Set ([ 'append', 'reset', 'store', 'storeArray', 'getLimit', 'limit', 'clear', 'get', 'put', 'copy', ]);
-// argument positions the printer hard-casts (`(String)` / `(Number)`): a narrowed local there must be castable to the cast type
 const STRING_CAST_ARGUMENT_POSITIONS = { 'startsWith': [ 0 ], 'endsWith': [ 0 ], 'replace': [ 1, 2 ], 'replaceAll': [ 1, 2 ], 'join': [ 0 ], 'padEnd': [ 1 ], 'padStart': [ 1 ], };
 const NUMBER_CAST_ARGUMENT_POSITIONS = { 'padEnd': [ 0 ], 'padStart': [ 0 ] };
 function argumentCastIsSafe (method, index, javaType) {
@@ -2343,7 +2254,6 @@ function argumentCastIsSafe (method, index, javaType) {
 }
 function receiverCallIsSafe (method, javaType) {
     if (javaType === 'String') {
-        // `x.join(sep)` prints `(java.util.List<String>)x`: a String receiver is inconvertible there, so it is deliberately NOT in STRING_RECEIVER_METHODS
         return STRING_RECEIVER_METHODS.has (method);
     }
     if (javaType === 'Long' || javaType === 'Integer' || javaType === 'Double' || javaType === 'Boolean') { return BOX_RECEIVER_METHODS.has (method); }
@@ -2352,7 +2262,6 @@ function receiverCallIsSafe (method, javaType) {
     if (WS_TYPES.has (javaType) || javaType === 'Client') { return WS_RECEIVER_METHODS.has (method); }
     return false;
 }
-// every Identifier node in `scope`, by source name. Not cached: the Java printer renames identifiers inside object literals in place (`x` -> `finalX`) while a body is being printe...
 const identifierIndexCache = new WeakMap ();
 function identifierIndex (scope) {
     if (scope === undefined || scope === null) { return new Map (); }
@@ -2364,7 +2273,6 @@ function identifierIndex (scope) {
     identifierIndexCache.set (scope, index);
     return index;
 }
-// is `n` an argument of a `this.<async>()` call, either directly or through the expression forms whose printed Java type is my narrowed type whenever an operand is (`(x)`, `x + y`...
 function feedsInheritedAsyncCall (printer, n, scope) {
     let child = n;
     let current = n.parent;
@@ -2392,7 +2300,6 @@ function j08FeedsMapCoreSlot (printer, n) {
     return type !== undefined && r77j2Normalize (type) === JAVA_STRUCTURE_TYPE;
 }
 // reject the refinement when a later use needs the local to stay `Object`
-// asserted types that may sit on a narrowed Map/List local: printAsExpression prints `any` as an upcast, `any[]` as the List type, drops every other non-string assertion; `string`...
 function assertedPrintsNoUnsatisfiableCast (asserted, javaType) {
     if (asserted === undefined) { return false; }
     switch (asserted.kind) {
@@ -2436,7 +2343,6 @@ function isSafeToNarrow (printer, declaration, sourceName, javaType, isProFile, 
             continue;
         }
         if (ts.isElementAccessExpression (parent) && parent.expression === n) {
-            // `x[k]` reads print Helpers.GetValue (valid for every family); a write / delete through a String local prints a receiver cast the String cannot satisfy
             const grand = parent.parent;
             if (grand?.kind === ts.SyntaxKind.DeleteExpression && !(javaType === JAVA_STRUCTURE_TYPE && info?.r90j7DeleteOk === true)) { return false; }
             if (javaType === 'String' && grand?.kind === ts.SyntaxKind.BinaryExpression && grand.left === parent && ASSIGNMENT_OPERATORS.includes (grand.operatorToken.kind)) { return false; }
@@ -2454,7 +2360,6 @@ function isSafeToNarrow (printer, declaration, sourceName, javaType, isProFile, 
         if (ts.isBinaryExpression (parent) && parent.left === n
             && parent.operatorToken.kind === ts.SyntaxKind.PlusToken
             && info?.nonNull === false) {
-            // `x + y` with a nullable String left operand switches Helpers.add to add(String, Object) ("nullnull" instead of null) — only non-null String families may sit there
             return false;
         }
         if (ts.isPostfixUnaryExpression (parent) || ts.isPrefixUnaryExpression (parent)) { const op = parent.operator; if (op === ts.SyntaxKind.PlusPlusToken || op === ts.SyntaxKind.MinusMinusToken) { return false; } }
@@ -2463,7 +2368,6 @@ function isSafeToNarrow (printer, declaration, sourceName, javaType, isProFile, 
             return false; // loop-variable / nested destructuring writes are outside writeOk
         }
         if (ts.isTypeOfExpression (parent)) {
-            // `typeof x === 'string'` prints `x instanceof String`: admitted for info.typeofString families only; every other typeof target keeps Object
             if (!(info?.typeofString === true && typeofComparesToStringLiteral (parent))) { return false; }
         }
         if (ts.isArrayLiteralExpression (parent) && ts.isBinaryExpression (parent.parent)
@@ -2475,7 +2379,6 @@ function isSafeToNarrow (printer, declaration, sourceName, javaType, isProFile, 
             return false; // `[x, y] = f()` prints `x = ((List) tmp).get(i)`
         }
         if (ts.isAsExpression (parent) || ts.isTypeAssertion (parent)) {
-            // a TS cast prints a Java cast of the asserted type, possibly inconvertible: admit only `as string` for stringAsCast families and casts that cannot fail (noCastAssertions)
             const admitted = (info?.stringAsCast === true && (parent.type?.kind === ts.SyntaxKind.StringKeyword
                     || (ts.isTypeReferenceNode (parent.type) && ts.isIdentifier (parent.type.typeName) && parent.type.typeName.text === 'IndexType')))
                 || (info?.noCastAssertions === true && assertedPrintsNoUnsatisfiableCast (parent.type, javaType));
@@ -2489,7 +2392,6 @@ function isSafeToNarrow (printer, declaration, sourceName, javaType, isProFile, 
                     // families whose writes print with no checkcast: only writeOk proves them
                     ok = false;
                 } else if (javaType === 'String') {
-                    // the narrowed declaration can only take writes whose printed Java is statically String (isStaticallyStringExpression) or a same-family helper call the reassignment hook casts
                     ok = isStaticallyStringExpression (printer, unwrapParens (parent.right), sourceName)
                         || isDeclaredStringIdentifier (printer, unwrapParens (parent.right))
                         || isProvablyOfType (printer, unwrapParens (parent.right), javaType, sourceName);
@@ -2503,7 +2405,6 @@ function isSafeToNarrow (printer, declaration, sourceName, javaType, isProFile, 
                 if (!isProvablyNonNullStringExpression (printer, parent.right, sourceName) && info?.plusEqualsOk?.(parent.right) !== true) { return false; }
             } else if (op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment) { return false; }
         }
-        // strictPlus families (string-element access): the printed Helpers.add moves from add(Object, Object) to add(String, *) when the local is the LEFT of a `+` chain, and the two dive...
         if (info?.strictPlus === true && ts.isBinaryExpression (parent) && parent.operatorToken.kind === ts.SyntaxKind.PlusToken && !plusUsesAreSafe (n)) { return false; }
         // a venue-own async callee that overrides nothing has no typed wrapper overload to capture the argument
         if (isProFile && info?.skipInheritedAsyncGuard !== true && feedsInheritedAsyncCall (printer, n, scope)
@@ -2515,7 +2416,6 @@ function isSafeToNarrow (printer, declaration, sourceName, javaType, isProFile, 
     }
     return true;
 }
-// `fetchOrderBook (symbol, limit)` always prints the 3-arg `(Object, Long, Map)` call and the only 3-arg overload takes Object, so a String symbol argument cannot move onto a type...
 function feedsFetchOrderBookSymbol (printer, n) {
     const call = n.parent;
     if (call === undefined || !ts.isCallExpression (call) || call.arguments.indexOf (n) !== 0 || !isThisCall (call) || ![ 'fetchOrderBook', 'fetchRestOrderBookSafe' ].includes (String (call.expression.name.text))) return false;
@@ -2533,13 +2433,11 @@ function javaLocalTypeOf (printer, declaration, narrowed) {
     const fileName = declaration.getSourceFile ().fileName;
     const isProFile = /[\\/]pro[\\/]/.test (fileName);
     const info0 = localInitializerType (printer, declaration, isProFile, narrowed);
-    // ral-90j7 R1: `delete x[k]` prints `((Map<String,Object>)x).remove (k)`, legal on a Map-declared local
+    // R1: `delete x[k]` prints `((Map<String,Object>)x).remove (k)`, legal on a Map-declared local
     const info = info0?.type === JAVA_STRUCTURE_TYPE ? { ...info0, r90j7DeleteOk: true, writeOk: r90j7MapWriteOk (printer, sourceName, info0.writeOk, declaration) } : info0;
     if (info === undefined || !isSafeToNarrow (printer, declaration, sourceName, info.type, isProFile, info)) return undefined;
     return info;
 }
-// `[a, b] = this.handleX (...)` holders become `java.util.List<Object>` with the first read's cast hoisted; element 0/1 are typed only when the producer boxes that type on every p...
-// callee name -> element-0 type; `defaultArg` / `stringDefaultArg` = the default-argument index that must be absent or a boolean / string literal
 const HANDLE_ELEMENT_TYPES = {
     'handleParamString': { element0: 'String' },
     'handleParamString2': { element0: 'String' },
@@ -2566,7 +2464,6 @@ const HANDLE_ELEMENT_TYPES = {
     'handleMarketTypeAndParams': { element0: 'String', stringDefaultArg: 3 },
     'handleSubTypeAndParams': { element0: 'String', stringDefaultArg: 3 },
 };
-// venue-declared tuple producers whose Java body boxes element 0 as this type (or null) on every return path, declared once in the named venue file with no subclass override
 const HANDLE_VENUE_ELEMENT_TYPES = {
     'handleProductTypeAndParams': { element0: 'String', file: /(?:^|[\\/])ts[\\/]src[\\/]bitget\.ts$/ },
     'handleOriginAndSingleAddress': { element0: 'String', file: /(?:^|[\\/])ts[\\/]src[\\/]pacifica\.ts$/ },
@@ -2608,9 +2505,7 @@ const HANDLE_ELEMENT_1_PARAMS = new Set ([
     'handleNetworkCodeAndParams', 'handleOptionStringAndParams', 'handleOptionStringAndParams2', 'handleOptionBoolAndParams', 'handleOptionBoolAndParams2', 'handleOptionIntegerAndParams',
     'handleOptionIntegerAndParams2', 'isTriggerOrder',
 ]);
-// the element-1 type: a `Map` on every returning path except the list-valued `omit` passthrough, so the read carries a checkcast that can throw (approved convention)
 const HANDLE_ELEMENT_1_TYPE = 'java.util.Map<String, Object>';
-// the hand-written base declaration (also the overload-stripped Exchange.nooverloads.<pid>.ts copy); an exchange override never classifies
 const HANDLE_DECLARATION_FILE = /[\\/]base[\\/]Exchange(\.nooverloads\.\d+)?\.ts$/;
 // base helpers DECLARED `String` in the Java base (BaseExchange.java / SafeMethods.java)
 const HANDLE_DECLARED_STRING_ACCESSORS = new Set ([ 'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringLower2', 'safeStringLowerN', 'safeStringUpper', 'safeStringUpper2', 'safeStringUpperN', ]);
@@ -2618,9 +2513,7 @@ const HANDLE_DECLARED_STRING_ACCESSORS = new Set ([ 'safeString', 'safeString2',
 const HANDLE_DECLARED_STRING_METHODS = new Set ([ 'iso8601', 'numberToString', 'uuid22', 'yyyymmdd', ]);
 const HANDLE_PRECISE_STRING_STATICS = new Set ([ 'stringAdd', 'stringSub', 'stringMul', 'stringDiv', 'stringMod', 'stringAbs', 'stringNeg', 'stringMax', 'stringMin', 'stringOr', ]);
 const HANDLE_STRING_RETURNING_METHODS = new Set ([ 'toUpperCase', 'toLowerCase', 'trim', 'replace', 'replaceAll', 'padStart', 'charAt', 'toString', ]);
-// methods whose Java print hard-casts the receiver to java.util.List<Object> — never valid on a String/Long/Boolean local (the first five are the names javaTranspiler.ts rewrites)
 const HANDLE_LIST_RECEIVER_METHODS = new Set ([ 'push', 'reverse', 'join', 'sort', 'find', 'filter', 'map', 'forEach', 'some', 'every', 'keys', ]);
-// methods whose Java print casts the receiver to `(String)` — an inconvertible cast for a Long/Boolean local (`split`, `slice`, `concat`, `indexOf` print Object-parameter helpers ...
 const HANDLE_STRING_RECEIVER_METHODS = new Set ([ 'includes', 'search', 'startsWith', 'endsWith', 'trim', 'toUpperCase', 'toLowerCase', 'replace', 'replaceAll', 'padStart', 'charAt', 'match', ]);
 function handleIsBooleanLiteral (node) { return node !== undefined && (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword); }
 // a string literal, `undefined`, or an expression TS types as string | undefined | null
@@ -2676,7 +2569,6 @@ function handleValueProvablyTyped (printer, node, type, selfName) {
     if (type === HANDLE_ELEMENT_1_TYPE) { return isNullishInitializer (node); }
     return false;
 }
-// the element-1 type of a base tuple producer: the caller's params box, proven from the base declaration the checked signature resolves to
 function handleElement1Type (printer, node) {
     const callNode = (node !== undefined && ts.isAwaitExpression (node)) ? unwrapParens (node.expression) : node;
     if (!isThisCall (callNode)) { return undefined; }
@@ -2702,7 +2594,6 @@ function handleElement1Type (printer, node) {
     }
     return handleParamsArgumentIsDict (printer, arg, 0) ? HANDLE_ELEMENT_1_TYPE : undefined;
 }
-// a venue producer declared `[T, Dict]` (or a Promise of it): every return is a tuple whose slot 1 the checker holds to Dict, the same contract the base producers carry
 function handleDeclaresDictElement1 (declaration) {
     let type = declaration.type;
     if (type !== undefined && ts.isTypeReferenceNode (type) && type.typeName.getText () === 'Promise') { type = type.typeArguments?.[0]; }
@@ -2749,7 +2640,6 @@ function handleParamsArgumentIsDict (printer, arg, depth) {
     if (argDeclaration !== undefined && ts.isVariableDeclaration (argDeclaration) && ts.isIdentifier (argDeclaration.name)) { return handleNullInitParamsLocalIsDict (printer, argDeclaration, depth); }
     return !(type === undefined || (type.flags & (ts.TypeFlags.Any | ts.TypeFlags.NonPrimitive | ts.TypeFlags.Unknown)) !== 0);
 }
-// `let p = undefined; [a, p] = this.handleX (..., q, ...)`: p holds null or the element-1 box of each write, so it is a Dict when every write's own params argument is (p itself in...
 const HANDLE_PARAMS_LOCAL_VISITING = new Set ();
 function handleNullInitParamsLocalIsDict (printer, declaration, depth) {
     const checkerDict = () => {
@@ -2806,7 +2696,6 @@ function handleElementType (printer, callNode, index) {
     if (spec.defaultArg !== undefined) {
         const defaultArgument = callNode.arguments[spec.defaultArg];
         if (defaultArgument !== undefined && !handleIsBooleanLiteral (defaultArgument)) {
-            // the caller's default flows out of safeBool untouched when the found value is not a Boolean — only an absent / boolean-literal default proves the box
             return undefined;
         }
     }
@@ -2839,7 +2728,6 @@ function handleIsNotAUse (identifier) {
     }
 }
 function handleIsListReceiver (method) { return HANDLE_LIST_RECEIVER_METHODS.has (method); }
-// every use of the local must survive the narrowing; `skipNode` is the binding name the retype creates / the declaration name (its own binding is not a use)
 function handleTupleIsSafeToNarrow (printer, scope, skipNode, sourceName, expected, isProFile) {
     if (scope === undefined) { return false; }
     const uses = identifierIndex (scope).get (sourceName) ?? [];
@@ -2868,7 +2756,6 @@ function handleTupleIsSafeToNarrow (printer, scope, skipNode, sourceName, expect
             const grand = parent.parent;
             if (grand !== undefined && ts.isBinaryExpression (grand) && grand.left === parent
                 && grand.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-                // `[a, b] = this.handleX (...)` — accepted only for the audited handlers, whose element read gets the cast back to this type
                 const index = parent.elements.indexOf (use);
                 const type = (index === -1) ? undefined : handleElementType (printer, unwrapParens (grand.right), index);
                 if (type === undefined || type !== expected) { return false; }
@@ -2883,7 +2770,6 @@ function handleTupleIsSafeToNarrow (printer, scope, skipNode, sourceName, expect
             } else if (op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment) {
                 return false; // `x += r` prints `x = Helpers.add (x, r)` — an Object result
             } else if (op === ts.SyntaxKind.PlusToken && expected === 'String') {
-                // LEFT of `+` prints Helpers.add (x, r): add(String, *) re-binds and diverges from add(Object, Object) when x is null and r is not a string
                 if (!handleProvablyStringValue (printer, parent.right, sourceName)) { return false; }
             }
         }
@@ -2895,7 +2781,6 @@ function handleTupleIsSafeToNarrow (printer, scope, skipNode, sourceName, expect
     }
     return true;
 }
-// destructuring writes of `sourceName` in `scope`: the audited element type of the target, or undefined when any write is not one of them (the local then stays Object)
 function handleDestructuredWriteType (printer, scope, skipNode, sourceName) {
     const uses = identifierIndex (scope).get (sourceName) ?? [];
     let type;
@@ -2917,7 +2802,6 @@ function handleDestructuredWriteType (printer, scope, skipNode, sourceName) {
     }
     return found ? type : undefined;
 }
-// the Java type for a `let x = ... ` local whose writes are the audited destructuring element writes: the element type, when the initialiser and every other use survive the proof....
 function handleTupleTargetDeclarationType (printer, declaration) {
     if (declaration.name?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
     const sourceName = declaration.name.text;
@@ -2931,7 +2815,6 @@ function handleTupleTargetDeclarationType (printer, declaration) {
     if (!handleTupleIsSafeToNarrow (printer, scope, declaration.name, sourceName, type, isProFile)) { return undefined; }
     return type;
 }
-// `const [a, b] = this.handleX (...)` / `[a, b] = this.handleX (...)`: callee contains "andle", also through `await` and a `super.` receiver
 function isHandleDestructuringCallee (node) {
     let current = node;
     while (current !== undefined && (ts.isParenthesizedExpression (current) || ts.isAwaitExpression (current))) { current = current.expression; }
@@ -2961,7 +2844,6 @@ function handleTypedBindingReadType (printer, identifier) {
     }
     return (type === 'String' || type === 'Boolean') ? type : undefined;
 }
-// `var <holder> = ` -> `java.util.List<Object> <holder> = (java.util.List<Object>) ` on the line the reads prove; returns undefined when the line is not the expected holder
 function handleRetypeHolderLine (line, holderName) {
     const stripped = line.replace (/^[ \t]*/, '');
     const indent = line.slice (0, line.length - stripped.length);
@@ -2969,7 +2851,6 @@ function handleRetypeHolderLine (line, holderName) {
     if (!stripped.startsWith (head)) { return undefined; }
     return `${indent}java.util.List<Object> ${holderName} = (java.util.List<Object>) ` + stripped.slice (head.length);
 }
-// `const [a, b] = this.handleX (...)`: type the holder and, for the audited handlers, the element declarations whose uses survive the scan
 function handleRetypeBindingPatternBlock (printer, tupleTypes, declaration, printed) {
     if (!isHandleOrVenueTupleCallee (declaration.initializer)) { return printed; }
     const elements = declaration.name.elements;
@@ -3017,7 +2898,6 @@ function handleTupleTargetType (printer, tupleTypes, element) {
     if (tupleTypes.has (declaration.parent)) { return tupleTypes.get (declaration.parent); }
     return OMIT_TUPLE_TARGETS.has (declaration) ? HANDLE_ELEMENT_1_TYPE : undefined;
 }
-// element 0 of `[x, y] = this.handleUntilOption (k, x, ...)` is x's own box: the write takes the Map type x's declaration was printed with
 function handleUntilOptionEchoType (printer, assignment, index, element) {
     if (index !== 0 || !ts.isIdentifier (element) || !untilOptionEchoesElement0 (printer, assignment, element)) { return undefined; }
     let declaration;
@@ -3025,7 +2905,6 @@ function handleUntilOptionEchoType (printer, assignment, index, element) {
     const printed = (declaration === undefined || typeof printer.javaDeclaredLocalTypeResolver !== 'function') ? undefined : printer.javaDeclaredLocalType (declaration);
     return (printed === JAVA_STRUCTURE_TYPE || printed === 'Map<String, Object>') ? JAVA_STRUCTURE_TYPE : undefined;
 }
-// `[a, b] = this.handleX (...)` printed by printCustomBinaryExpressionIfAny: type the holder and cast the element writes whose target declaration this section retyped
 function handleRetypeDestructuringAssignment (printer, tupleTypes, node, printed) {
     if (!isHandleOrVenueTupleCallee (node.right)) { return printed; }
     const elements = node.left.elements;
@@ -3060,13 +2939,10 @@ function handleRetypeDestructuringAssignment (printer, tupleTypes, node, printed
     }
     return lines.join ('\n');
 }
-// install the handle* destructuring rewrites (idempotent): additive wrappers on printVariableDeclarationList and printCustomBinaryExpressionIfAny
 export function patchJavaHandlerLocalTypes (printer) {
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaHandlerLocalTypesPatched) { return; }
-    // declaration node -> proven Java type, filled as declarations / binding elements are printed and read back while a destructuring write in the same block is printed
     const tupleTypes = new WeakMap ();
-    const original = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (original, node, identation) {
         const printed = original (node, identation);
         const declarations = node?.declarations;
         if (!declarations || declarations.length !== 1) { return printed; }
@@ -3085,26 +2961,22 @@ export function patchJavaHandlerLocalTypes (printer) {
         tupleTypes.set (declaration, type);
         HANDLE_TYPED_BINDINGS.set (declaration, type);
         return printed.slice (0, at) + `${iden}${type} ${printedName} = ` + printed.slice (at + marker.length);
-    };
+    });
     if (typeof printer.printCustomBinaryExpressionIfAny === 'function') {
-        const originalCustom = printer.printCustomBinaryExpressionIfAny.bind (printer);
-        printer.printCustomBinaryExpressionIfAny = function (node, identation) {
+        wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (originalCustom, node, identation) {
             const printed = originalCustom (node, identation);
             if (typeof printed !== 'string' || node?.kind !== ts.SyntaxKind.BinaryExpression || node.operatorToken?.kind !== ts.SyntaxKind.EqualsToken || node.left?.kind !== ts.SyntaxKind.ArrayLiteralExpression) return printed;
             return handleRetypeDestructuringAssignment (printer, tupleTypes, node, printed);
-        };
+        });
     }
     printer._javaHandlerLocalTypesPatched = true;
 }
-// handle* tuple element-0 coercion: a consumer whose only reads are truthiness tests takes the nullable Boolean box and, on its element-0 write, the same truthiness function the r...
 const HANDLE_COERCION_DEBUG = typeof process !== 'undefined' && process.env !== undefined && process.env.CCXT_JAVA_HANDLE_COERCION_DEBUG === '1';
-// the truthiness spelling the site already prints for each kind of TS declaration, plus the Java declaration the retype gives the local (always the nullable BOX: the initialiser m...
 const HANDLE_COERCION_KINDS = {
     'boolean': { declaration: 'Boolean', wrapper: 'Boolean.TRUE.equals(' }, // TS type exactly `boolean`
     'Boolean': { declaration: 'Boolean', wrapper: 'Helpers.isTrue(' },      // TS nullable `Bool` / bool|null union
     'any': { declaration: 'Boolean', wrapper: 'Helpers.isTrue(' },          // TS `any`, null/undefined init only
 };
-// the TS-declared kind of the local, through the printer's OWN two predicates (the same ones that pick the read spelling): exactly `boolean` (no alias, no any/nullish member) or t...
 function handleCoercionKind (printer, declaration) {
     if (typeof printer.javaBooleanBoxType !== 'function' || typeof printer.javaTypeOfDeclaration !== 'function') {
         return undefined; // an older printer: decline, never guess
@@ -3119,7 +2991,6 @@ function handleCoercionKind (printer, declaration) {
     }
     return undefined;
 }
-// the initialiser must already print a value of the narrowed declaration on its own: a boolean literal for either kind, null for the nullable kind
 function handleCoercionInitIsKind (initializer, kind) {
     const node = unwrapParens (initializer);
     if (node === undefined) { return false; }
@@ -3127,7 +2998,6 @@ function handleCoercionInitIsKind (initializer, kind) {
     const nullish = node.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier (node) && node.text === 'undefined'); // both print `null`
     return kind !== 'boolean' && nullish;
 }
-// `if (x)` / `while (x)` / `do .. while (x)` / `x ? :` / `!x` / `x || y` / `x && y` inside a condition — exactly the positions the printer wraps in the truthiness spelling. Every ...
 function handleCoercionIsTruthinessRead (node) {
     const parent = node.parent;
     if (parent === undefined) { return false; }
@@ -3160,7 +3030,6 @@ function handleCoercionElementWrite (scope, name, skipNode) {
     }
     return undefined;
 }
-// every other use of the local must be a truthiness read: a second write, a compound write, x++/--, typeof, a spread, an argument position or a comparison all decline (a whole-fun...
 function handleCoercionIsSafeToNarrow (printer, scope, declaration, name, elementWrite, isProFile) {
     const uses = identifierIndex (scope).get (name) ?? [];
     for (const use of uses) {
@@ -3201,7 +3070,6 @@ function handleCoercionTargetDeclaration (printer, declaration) {
     const spec = HANDLE_COERCION_KINDS[kind];
     return { type: spec.declaration, wrapper: spec.wrapper };
 }
-// `<name> = ((java.util.List<Object>) <holder>).get(0);` -> `<name> = <F>(<read>)[;]`; the holder line and every other element read stay exactly as printed
 function handleCoercionElementWriteLine (printer, coerced, node, printed) {
     if (!isHandleDestructuringCallee (node.right)) { return printed; }
     const elements = node.left.elements;
@@ -3234,13 +3102,10 @@ function handleCoercionElementWriteLine (printer, coerced, node, printed) {
     }
     return lines.join ('\n');
 }
-// install the coercion on a printer (idempotent): additive wrappers on printVariableDeclarationList (the declaration retype), printCustomBinaryExpressionIfAny (the element-0 write...
 export function patchJavaHandleTupleCoercionTypes (printer) {
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaHandleTupleCoercionPatched) { return; }
-    // declaration node -> {type, wrapper}, filled as declarations are printed; Java statements print in source order, so the element write always finds its declaration classified
     const coerced = new WeakMap ();
-    const original = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (original, node, identation) {
         const printed = original (node, identation);
         const declarations = node?.declarations;
         if (!declarations || declarations.length !== 1) { return printed; }
@@ -3257,30 +3122,26 @@ export function patchJavaHandleTupleCoercionTypes (printer) {
         coerced.set (declaration, info);
         if (HANDLE_COERCION_DEBUG) { console.error (`[java-handle-coercion] ${declaration.name.text} -> ${info.type}`); }
         return printed.slice (0, at) + `${iden}${info.type} ${printedName} = ` + printed.slice (at + marker.length);
-    };
+    });
     if (typeof printer.printCustomBinaryExpressionIfAny === 'function') {
-        const originalCustom = printer.printCustomBinaryExpressionIfAny.bind (printer);
-        printer.printCustomBinaryExpressionIfAny = function (node, identation) {
+        wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (originalCustom, node, identation) {
             const printed = originalCustom (node, identation);
             if (typeof printed !== 'string' || node?.kind !== ts.SyntaxKind.BinaryExpression || node.operatorToken?.kind !== ts.SyntaxKind.EqualsToken || node.left?.kind !== ts.SyntaxKind.ArrayLiteralExpression) return printed;
             return handleCoercionElementWriteLine (printer, coerced, node, printed);
-        };
+        });
     }
-    // the reads: hold the spelling the site already printed (the additional declared-kind entry in the printer's own resolver would switch a `Boolean` local to `Boolean.TRUE.equals (x...
     if (typeof printer.printCondition === 'function') {
-        const originalCondition = printer.printCondition.bind (printer);
-        printer.printCondition = function (node, identation) {
+        wrapPrinter (printer, 'printCondition', function (originalCondition, node, identation) {
             if (node?.kind === ts.SyntaxKind.Identifier) {
                 const info = handleCoercionInfo (printer, coerced, node);
                 if (info !== undefined) { return printer.getIden (identation) + `${info.wrapper}${printer.printNode (node, 0)})`; }
             }
             return originalCondition (node, identation);
-        };
+        });
     }
     printer._javaHandleTupleCoercionPatched = true;
 }
-// ===== install =====
-// Locals initialised by a whole call to a helper whose Java box is always the named collection. omit / clone / omitZero / sort stay Object (omit hands lists back as-is).
+// ==== Local-Type Installers ====
 const JAVA_MAP_TYPE = 'java.util.Map<String, Object>';
 // this.<name>(...) -> proven box; `cast` is true when the resolved Java declaration is still Object
 const JAVA_COLLECTION_CALL_TYPES = {
@@ -3295,10 +3156,8 @@ const JAVA_COLLECTION_CALL_TYPES = {
     'toArray': { type: JAVA_ARRAY_TYPE, cast: () => false },
     'arrayConcat': { type: JAVA_ARRAY_TYPE, cast: () => false },
 };
-// the helper DEFINITIONS the resolved signature must live in, so a same-named method defined by a venue (its own file) or an alias binding never classifies
 const COLLECTION_SOURCE_FILE = /[\\/]base[\\/]functions[\\/](generic|misc)\.ts$/;
 const COLLECTION_DEBUG = process.env.CCXT_JAVA_COLLECTION_LOCAL_DEBUG === '1';
-// the proven Java type of a whole family call: the resolved declaration must live in the audited helper file under the same name
 function collectionCallInfo (printer, node) {
     const call = unwrapParens (node);
     if (call === undefined || !ts.isCallExpression (call) || !isThisOrSuperCall (call)) { return undefined; }
@@ -3314,12 +3173,10 @@ function collectionCallInfo (printer, node) {
     if (declaration === undefined) { if (COLLECTION_DEBUG) { console.error (`[collection] ${method}: no resolved declaration`); } return undefined; }
     const file = declaration.getSourceFile ().fileName;
     if (!COLLECTION_SOURCE_FILE.test (file)) { if (COLLECTION_DEBUG) { console.error (`[collection] ${method}: resolves outside generic/misc.ts (${file})`); } return undefined; }
-    // the resolved declaration is the generic.ts/misc.ts function (`const extend = (...) =>`, a FunctionExpression on its binding, ...) — its name sits on itself or its parent
     const name = declaration.name?.text ?? declaration.parent?.name?.text;
     if (name === undefined || String (name) !== method) { if (COLLECTION_DEBUG) { console.error (`[collection] ${method}: resolved name mismatch (${String (name)})`); } return undefined; }
     return { type: entry.type, cast: entry.cast (call) };
 }
-// literal writes to an already-narrowed local: the printer emits `new java.util.HashMap<String, Object>() {{ ... }}` / `new java.util.ArrayList<Object>(...)`, both assignable to t...
 function collectionLiteralInfo (node) {
     switch (node?.kind) {
         case ts.SyntaxKind.ObjectLiteralExpression: return { type: JAVA_MAP_TYPE };
@@ -3338,7 +3195,6 @@ function collectionWriteIsSameBox (printer, node, javaType) {
     const info = collectionCallInfo (printer, written) ?? collectionLiteralInfo (written);
     return info !== undefined && info.type === javaType;
 }
-// reject the narrowing when any use needs the local to stay `Object` (or a receiver cast the narrowed type cannot satisfy).
 function collectionIsSafeToNarrow (printer, declaration, sourceName, javaType, isProFile, info = undefined) {
     const scope = enclosingFunction (declaration);
     if (scope === undefined) { return false; }
@@ -3399,7 +3255,6 @@ function collectionIsSafeToNarrow (printer, declaration, sourceName, javaType, i
                 } else if (op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment) {
                     return false; // `x += y` prints `x = Helpers.add(x, y)` — an Object write
                 }
-                // `in` / comparisons / `+` operands: Helpers.{inOp,isEqual,add}(...) take Object and there is no Map/List overload to re-bind
                 continue;
             }
             continue; // right operand (`y = x`, `a + x`, `x in y`, `x != null`, ...)
@@ -3408,10 +3263,8 @@ function collectionIsSafeToNarrow (printer, declaration, sourceName, javaType, i
         if (ts.isAwaitExpression (parent)) {
             return false; // prints `(x).join()` — no join() on either type
         }
-        // explicitly fine parents: call/new arguments, returns, property assignments (object literal values), template spans, ternary arms, wrapped reads
         continue;
     }
-    // in pro files a local feeding an inherited `this.<async>()` call as an argument can re-bind to the typed wrapper overload — keep Object (same guard as the families above)
     if (isProFile) {
         for (const n of uses) {
             if (n === declaration.name) { continue; }
@@ -3437,14 +3290,11 @@ function collectionLocalDeclaration (printer, declaration) {
     if (COLLECTION_DEBUG) { console.error (`[collection] ${fileName}: ${declaration.name.text} -> ${info.type}${info.cast ? ' (cast)' : ''}`); }
     return info;
 }
-// the collection slice's own printVariableDeclarationList / printBinaryExpression wrappers. Chained after the ones above; its marker lookup no-ops on a line one of the earlier pat...
 export function patchJavaCollectionLocalTypes (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaCollectionLocalTypesPatched) { return; }
-    // declaration node -> narrowed Java type, filled as declarations are printed. Java statements print in source order, so by the time a reassignment is printed its declaration has a...
     const narrowed = new WeakMap ();
-    const original = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (original, node, identation) {
         const printed = original (node, identation);
         if (node.declarations?.length !== 1) {
             return printed; // multi-declarator lists are left as the printer emitted them
@@ -3458,18 +3308,15 @@ export function patchJavaCollectionLocalTypes (transpiler) {
         const marker = `${iden}${printer.VAR_TOKEN} ${printedName} = `;
         const at = printed.lastIndexOf (marker);
         if (at === -1) { return printed; }
-        // the printed initializer must still be the shape this module proved: a whole `this./super.` family call (a surprising shape is declined)
         const head = printed.slice (at + marker.length);
         if (!head.startsWith ('this.') && !head.startsWith ('super.')) { return printed; }
         // a call family casts only where its Java declaration is still `Object` (arrayConcat, the varargs extend overload)
         const castPrefix = info.cast ? `(${info.type}) ` : '';
         narrowed.set (declaration, info.type);
         return printed.slice (0, at) + `${iden}${info.type} ${printedName} = ${castPrefix}` + head;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => narrowed.get (declaration));
-    // `x = this.arrayConcat(...)` / `x = this.extend(a, b, c)` on a narrowed local: a declared-Object callee needs the declaration's checkcast
-    const originalBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (originalBinary, node, identation) {
         const printed = originalBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         const info = collectionCallInfo (printer, node.right);
@@ -3482,10 +3329,9 @@ export function patchJavaCollectionLocalTypes (transpiler) {
         const at = printed.indexOf (marker);
         if (at === -1) { return printed; }
         return printed.slice (0, at + marker.length) + `(${javaType}) ` + printed.slice (at + marker.length);
-    };
+    });
     printer._javaCollectionLocalTypesPatched = true;
 }
-// `Object x = this.isLinear (...)` -> `boolean x = ...` (Helpers.isTrue kept on boxed callees) and every later condition read prints the primitive; locals without a condition read...
 const JAVA_BOOLEAN_CALL_LOCAL_CALLEES = new Set ([ 'isLinear', 'isInverse', 'inArray', 'checkRequiredCredentials', 'isPostOnly', ]);
 const JAVA_PRIMITIVE_BOOLEAN_CALL_CALLEES = new Set ([ 'inArray' ]);
 function booleanCallLocalDeclaration (printer, declaration) {
@@ -3495,7 +3341,6 @@ function booleanCallLocalDeclaration (printer, declaration) {
     if (!ts.isPropertyAccessExpression (callee) || callee.expression.kind !== ts.SyntaxKind.ThisKeyword) { return undefined; }
     const callName = callee.name?.text;
     if (!JAVA_BOOLEAN_CALL_LOCAL_CALLEES.has (callName)) { return undefined; }
-    // TS models `boolean` as the true|false union and sets the Boolean bit on it; a `boolean | undefined` union does not carry the bit and keeps the box
     const type = printer.getChecker ()?.getTypeAtLocation (initializer);
     if (type === undefined || (type.flags & ts.TypeFlags.Boolean) === 0) { return undefined; }
     const name = declaration.name?.text;
@@ -3509,7 +3354,6 @@ function booleanCallLocalDeclaration (printer, declaration) {
     }
     return { name, wrap };
 }
-// a later write, instanceof/typeof/`as`, or member/element access rejects a primitive local; object-literal values (autobox) and finalVar renames are handled
 function booleanCallLocalUseScan (declaration, name) {
     const scope = enclosingFunction (declaration);
     if (scope === undefined) { return undefined; }
@@ -3523,7 +3367,6 @@ function booleanCallLocalUseScan (declaration, name) {
     for (const n of uses) { if (n === declaration.name) { continue; } if (booleanLocalUseIsUnsafe (n)) { return undefined; } if (booleanUseIsConditionRead (n)) { conditionReads++; } }
     return { conditionReads };
 }
-// the reads the printer wraps in Helpers.isTrue today: an if condition, a `!` operand, an `&&`/`||` operand and a ternary condition all print through printCondition (while/for con...
 function booleanUseIsConditionRead (identifier) {
     let node = identifier;
     for (;;) {
@@ -3566,10 +3409,8 @@ function booleanLocalUseIsUnsafe (identifier) {
 export function patchJavaBooleanLocalTypes (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaBooleanLocalTypesPatched) { return; }
-    // declaration node -> 'boolean', filled as declarations are printed. Java statements print in source order, so a later read always finds its declaration classified.
     const narrowed = new WeakMap ();
-    const original = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (original, node, identation) {
         const printed = original (node, identation);
         if (node.declarations?.length !== 1) { return printed; }
         const declaration = node.declarations[0];
@@ -3590,21 +3431,18 @@ export function patchJavaBooleanLocalTypes (transpiler) {
         narrowed.set (declaration, 'boolean');
         const assigned = info.wrap ? `Helpers.isTrue(${value})` : value;
         return printed.slice (0, at) + `${iden}boolean ${printedName} = ${assigned}`;
-    };
-    // the reads: the local already holds a Java primitive, so the falsy wrapper the printer puts around a condition would only re-test a proven boolean. A read renamed in place by the...
-    const originalCondition = printer.printCondition.bind (printer);
-    printer.printCondition = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printCondition', function (originalCondition, node, identation) {
         if (node?.kind === ts.SyntaxKind.Identifier) {
             const symbol = printer.getChecker ()?.getSymbolAtLocation (node);
             const declaration = symbol?.valueDeclaration?.resolve ();
             if (declaration !== undefined && narrowed.get (declaration) === 'boolean' && declaration.name?.text === node.text) { return printer.getIden (identation) + printer.printNode (node, 0); }
         }
         return originalCondition (node, identation);
-    };
+    });
     printer._javaBooleanLocalTypesPatched = true;
 }
-// ===== install =====
-// Each retyping pass publishes a declaration->type table read through `javaDeclaredLocalTypeResolver`; unknown names fall back to the printed parameter type.
+// ==== Local-Type Installers ====
 const JAVA_DECLARED_LOCAL_TABLES = new WeakMap ();
 export function publishJavaDeclaredLocalTypes (printer, resolve) {
     let tables = JAVA_DECLARED_LOCAL_TABLES.get (printer);
@@ -3615,16 +3453,14 @@ export function publishJavaDeclaredLocalTypes (printer, resolve) {
     }
     tables.push (resolve);
 }
-export function installJavaLocalTypes (transpiler) {
+// ==== Core Local-Type & Dataflow Installers ====
+function installJavaLocalTypes (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printFunctionType !== 'function' || printer._javaLocalTypesPatched) { return; }
-    // (1) string/list method signatures. Wrapped on the printer instance so every declaration — base tier and every venue override — goes through the same table.
     const upstreamFunctionType = printer.printFunctionType.bind (printer);
     printer.printFunctionType = function (node) { const own = upstreamFunctionType (node); const mapped = javaMethodReturnType (printer, node, own); return mapped === undefined ? own : mapped; };
-    // (1b) `Market` / `Currency` (structure | undefined) returns: null prints for undefined, so the structure part decides; javaReturnSitesPrintType still proves every return site
     if (typeof printer.javaNativeReturnTypeTarget === 'function') {
-        const upstreamTarget = printer.javaNativeReturnTypeTarget.bind (printer);
-        printer.javaNativeReturnTypeTarget = function (node) {
+        wrapPrinter (printer, 'javaNativeReturnTypeTarget', function (upstreamTarget, node) {
             const own = upstreamTarget (node);
             if (own !== undefined || node?.type === undefined) { return own; }
             let type;
@@ -3632,11 +3468,10 @@ export function installJavaLocalTypes (transpiler) {
             if (!type?.isUnionType?.()) { return undefined; }
             const defined = ts.typeParts (type).filter ((t) => (t.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null)) === 0);
             return ((defined.length === 1) && printer.isJavaMapStructureType (defined[0])) ? JAVA_STRUCTURE_TYPE : undefined;
-        };
+        });
     }
     // (2) the return sites the signature retype cannot type on its own (see the header)
-    const upstreamReturn = printer.printReturnStatement.bind (printer);
-    printer.printReturnStatement = function (node, identation) {
+    wrapPrinter (printer, 'printReturnStatement', function (upstreamReturn, node, identation) {
         const printed = upstreamReturn (node, identation);
         const method = enclosingMethod (node);
         if (method?.name === undefined) { return printed; }
@@ -3664,7 +3499,6 @@ export function installJavaLocalTypes (transpiler) {
                 const v = tail.slice (0, end).trim ();
                 return printed.slice (0, at + 'return '.length) + '((' + v + ' instanceof java.util.Map) ? ' + venueCast + ' (' + v + ') : null)' + tail.slice (end);
             }
-            // numeric boxes (sum/subtract may hand back Integer or Double) convert, not checkcast a returned one-argument this.extend ({..}) keeps the `((T) call)` form, so its literal argume...
             let returned = unwrapParens (node.expression);
             while (returned !== undefined && (ts.isAsExpression (returned) || ts.isNonNullExpression (returned))) { returned = unwrapParens (returned.expression); }
             const wrapsExtend = isThisCall (returned) && returned.expression.name.text === 'extend' && returned.arguments.length === 1;
@@ -3680,7 +3514,7 @@ export function installJavaLocalTypes (transpiler) {
         }
         if (JAVA_MAP_RETURN_METHODS.has (methodName) && !printer.isAsyncFunction?.(method)) {
             let expression = unwrapNoCastAssertion (unwrapParens (node.expression));
-            // ral-90j7: `{..} as unknown as T` (two no-cast assertions) is still the literal
+            // `{..} as unknown as T` (two no-cast assertions) is still the literal
             while (J90J7_MAP_RETURN_METHODS.includes (methodName) && expression !== undefined && unwrapNoCastAssertion (expression) !== expression) { expression = unwrapNoCastAssertion (expression); }
             const at = printed.lastIndexOf ('return ');
             if (expression === undefined || at === -1 || enclosingFunction (node) !== method
@@ -3704,14 +3538,11 @@ export function installJavaLocalTypes (transpiler) {
         const at = printed.lastIndexOf ('return ');
         if (at === -1) { return printed; }
         return printed.slice (0, at + 'return '.length) + cast + ' ' + printed.slice (at + 'return '.length);
-    };
-    // declaration node -> narrowed Java type, filled as declarations are printed. Java statements print in source order, so by the time a reassignment is printed its declaration has a...
+    });
     const narrowed = new WeakMap ();
-    // declarations this slice narrowed to `Boolean` from a proven safeBool call — the isTrue consumer hook (section 7) turns their truthiness positions into `Boolean.TRUE.equals (x)`....
     const safeBoolLocals = new WeakSet ();
     publishJavaDeclaredLocalTypes (printer, (declaration) => narrowed.get (declaration));
-    const original = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (original, node, identation) {
         const printed = original (node, identation);
         if (node.declarations?.length !== 1) {
             return printed; // multi-declarator lists are left as the printer emitted them
@@ -3727,9 +3558,7 @@ export function installJavaLocalTypes (transpiler) {
         const value = printed.slice (at + marker.length);
         if (info.anyValueShape !== true) {
             const prefixes = info.valuePrefixes !== undefined ? info.valuePrefixes : [ info.valuePrefix === undefined ? 'this.' : info.valuePrefix ];
-            // the guarded native field read (javaTranspiler JAVA_FIELD_TYPES) wraps the accessor in a null test, so it matches no prefix but is still the ws map read
             const nativeFieldRead = /\(\(java\.util\.Map<\?, \?>\)this\.|\(\(Map<\?, \?>\)this\./;
-            // the receiver-method / Math / `x.length` entries carry their printed shape as a prefix LIST or a regex (printedValueMatches) instead of valuePrefix/valuePrefixes, so those entrie...
             const shapeMatches = (info.prefixes !== undefined || info.match !== undefined) ? printedValueMatches (info, value) : prefixes.some ((prefix) => value.startsWith (prefix));
             if (!shapeMatches && !nativeFieldRead.test (value)) {
                 return printed; // unexpected shape — leave it as the printer emitted it
@@ -3739,27 +3568,21 @@ export function installJavaLocalTypes (transpiler) {
         if (info.safeBool === true) {
             safeBoolLocals.add (declaration); // read by the isTrue consumer hook
         }
-        // a ternary value must be wrapped before the cast: `(String) c ? a : b` binds the cast to the condition, not to the conditional expression (javac then rejects it)
         const needsParens = info.cast !== undefined && /^\(.*\)\s*\?/.test (value);
         const castValue = needsParens ? '(' + value + ')' : value;
-        // a shape whose printed value ALREADY carries the declared type (the native list print) takes no checkcast: `(java.util.List<Object>) new java.util.ArrayList<Object>(...)` is lega...
         const castFree = info.castFreePrefixes !== undefined && info.castFreePrefixes.some ((prefix) => value.startsWith (prefix));
         const cast = (info.cast === undefined || castFree) ? '' : info.cast + ' ';
         return printed.slice (0, at) + `${iden}${info.type} ${printer.printNode (declaration.name)} = ${cast}${castValue}`;
-    };
-    // `x = this.safeSymbol(...)` etc. on a narrowed local: an Object-declared accessor (also the bare cast-family form `x = eddsa(...)`) needs the declaration's cast
-    const originalBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printBinaryExpression', function (originalBinary, node, identation) {
         const printed = originalBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         const right = unwrapParens (node.right);
         if (right === undefined) { return printed; }
         const symbol = printer.getChecker ().getSymbolAtLocation (node.left);
         const declaration = symbol?.valueDeclaration?.resolve ();
-        // the tables' decisions live in `narrowed`; a dataflow-typed structure local (a null accumulator fed by market ()/currency ()) is registered in the shared WeakSet
         const javaType = (declaration !== undefined) ? (narrowed.get (declaration) ?? (javaDataflowStructureDeclarations.has (declaration) ? JAVA_STRUCTURE_TYPE : undefined)) : undefined;
         if (javaType === undefined) { return printed; }
-        // ws map reads (`x = this.trades[k]` / `x = this.safeValue(this.trades, k)`) take the same checkcast the declaration got
         if (isWsType (javaType)) {
             if (wsMapReadType (right) !== javaType) { return printed; }
             const marker = `${printer.printNode (node.left, 0)} = `;
@@ -3779,7 +3602,6 @@ export function installJavaLocalTypes (transpiler) {
         }
         if (!isThisCall (right)) { return printed; }
         const call = right.expression.name.text;
-        // calls whose Java DECLARED return is Object need the same checkcast the declaration got; calls to retyped signatures (and the hand-written parse8601/iso8601) need none
         const accessor = LOCAL_THIS_RETURN_TYPES[call];
         const needsCast = (accessor !== undefined && accessor.cast !== undefined && accessor.type === javaType
                 && !JAVA_STRING_RETURN_METHODS_CAST.has (call))
@@ -3797,7 +3619,7 @@ export function installJavaLocalTypes (transpiler) {
         if (at === -1) { return printed; }
         const head = at + leftText.length + ' = '.length;
         return printed.slice (0, head) + cast + ' ' + printed.slice (head);
-    };
+    });
     // (3) handle* tuple destructuring (section 4) and its element-0 truthiness coercion
     patchJavaHandlerLocalTypes (printer);
     patchJavaHandleTupleCoercionTypes (printer);
@@ -3808,7 +3630,6 @@ export function installJavaLocalTypes (transpiler) {
     patchJavaReceiverAccessorTypes (printer, narrowed);
     patchJavaSafeBoolLocals (printer, safeBoolLocals);
     printer._javaLocalTypesPatched = true;
-    // (6) every later slice, in installation order: parameter typing, the redundant-cast recorder (after every declaration hook above), then the additive local-type sections
     for (const patch of [
         patchJavaDataflowTypes, patchJavaParamTypes, patchJavaRedundantStringCasts, patchJavaSafeListLocalTypes, patchJavaAwaitedAccumulatorTypes, patchJavaJoinedAccumulatorTypes, patchJavaTernaryLocalTypes,
         patchJavaConcreteInitLocalTypes, patchJavaConcreteTernaryStringTypes, patchJavaWsReceiveTypes, patchJavaObjectKeysStringLists, patchJavaUrlsDescribeStringLocals, patchJavaBaseFieldLocalTypes,
@@ -3817,7 +3638,6 @@ export function installJavaLocalTypes (transpiler) {
         patch (transpiler);
     }
 }
-// A local is retyped only when EVERY value reaching it already carries the declared Java type (no casts are injected); reads of other locals resolve through their recomputed decis...
 const JAVA_DATAFLOW_STRING = 'String';
 // zero-argument String methods the printer emits natively (printToLowerCaseCall and siblings)
 const JAVA_DATAFLOW_STRING_METHODS = new Set ([ 'toLowerCase', 'toUpperCase', 'trim' ]);
@@ -3830,18 +3650,15 @@ const JAVA_TYPE_TOKENS = [ 'String', 'Object', 'Integer', 'Long', 'Double', 'Flo
 const PRECISE_STRING_STATICS = new Set ([ 'stringAdd', 'stringSub', 'stringMul', 'stringDiv', 'stringMod', 'stringAbs', 'stringNeg', 'stringMax', 'stringMin', 'stringOr', ]);
 // hand-written BaseExchange.java methods declared `public String` (no venue overrides them)
 const DATAFLOW_STRING_BASE_METHODS = new Set ([ 'iso8601', 'numberToString' ]);
-// the single-box accessor families: `this.<name>(...)` calls whose hand-written Java declaration is exactly that box on every path, so an accumulator whose only non-null writes ar...
 const DATAFLOW_SINGLE_BOX_ACCESSORS = new Map ([
     [ 'safeNumber', 'Double' ], [ 'safeNumber2', 'Double' ], [ 'safeNumberN', 'Double' ],
     [ 'safeFloat', 'Double' ], [ 'safeFloat2', 'Double' ],
-    // BaseExchange.java:1562/1566 `public static Double parseNumber (Object[, Object])`; the ts declaration is Exchange.ts:1617, so the base-tier gate below admits it and no venue can...
     [ 'parseNumber', 'Double' ],
     [ 'safeInteger', 'Long' ], [ 'safeInteger2', 'Long' ], [ 'safeIntegerN', 'Long' ],
     [ 'parseToInt', 'Long' ], [ 'parse8601', 'Long' ], [ 'milliseconds', 'Long' ],
     [ 'seconds', 'Long' ],
     [ 'safeCurrencyCode', JAVA_DATAFLOW_STRING ],
 ]);
-// an admitted name must resolve to the base-tier declaration (Exchange, Exchange.nooverloads, functions/{type,time,misc}) or the lib.d.ts `milliseconds = Date.now`; a venue overri...
 function resolvesToSingleBoxBaseAccessor (printer, node) {
     let declaration;
     try { declaration = printer.getChecker ().getResolvedSignature (node)?.declaration?.resolve (); } catch (e) { declaration = undefined; }
@@ -3852,15 +3669,12 @@ function resolvesToSingleBoxBaseAccessor (printer, node) {
 }
 // declarations whose full decision is being computed right now (`let a = a;`)
 const dataflowClassifyInProgress = new Set ();
-// JAVA_STRUCTURE_TYPE declarations typed by the DATAFLOW engine (not by the surviving tables). The write-cast hook in installJavaLocalTypes only knows its own `narrowed` WeakMap, ...
 const javaDataflowStructureDeclarations = new WeakSet ();
-// the pre-mutation name of an identifier. finalVarMutations records (node, previous escapedText) for every in-place rewrite made while a body prints, so the FIRST record for a nod...
 function dataflowCanonicalName (printer, node) {
     const mutations = printer?.finalVarMutations;
     if (Array.isArray (mutations)) { for (const mutation of mutations) { if (mutation.node === node) { return mutation.text; } } }
     return node.text;
 }
-// one walk per query: every Identifier grouped by its CANONICAL name, plus the binding tables. Not cached: the printer renames identifiers in place while a body prints.
 const dataflowIndexCache = new WeakMap ();
 function dataflowIndex (printer, scope) {
     const canCache = scope !== undefined && scope !== null && !(Array.isArray (printer?.finalVarMutations) && printer.finalVarMutations.length > 0);
@@ -3921,7 +3735,6 @@ function dataflowNotAUse (identifier) {
 }
 // would a binding named after one of the type's tokens break the emitted declaration?
 function dataflowTypeTokenCollides (index, javaType) { const tokens = javaType.match (/[A-Za-z_]\w*/g) ?? []; return tokens.some ((token) => JAVA_TYPE_TOKENS.includes (token) && index.bindingNames.has (token)); }
-// a `this.<name>(...)` call whose Java return type is already the named type on every path (retyped signature families, String-returning base methods, safeString accessors).
 function dataflowThisCallType (printer, node) {
     const name = node.expression.name.text;
     if (JAVA_STRING_RETURN_METHODS.has (name)) { return resolvesToMethodNamed (printer, node, name) ? JAVA_DATAFLOW_STRING : undefined; }
@@ -3930,21 +3743,16 @@ function dataflowThisCallType (printer, node) {
         if (J92J7_LIST_RETURN_METHODS.includes (name) && !j92j7ReadAsList (printer, node)) { return undefined; }
         return resolvesToMethodNamed (printer, node, name) ? JAVA_ARRAY_TYPE : undefined;
     }
-    // safeString / safeString2 / safeStringN are declared `String` in BaseExchange.java; a venue override fails isPlainSafeStringBaseCall. The safeStringUpper/Lower family stays Object.
     if (SAFE_STRING_ACCESSORS.has (name) && isPlainSafeStringBaseCall (printer, node)) { return JAVA_DATAFLOW_STRING; }
     if (DATAFLOW_STRING_BASE_METHODS.has (name)) { return resolvesToBaseAccessor (printer, node, name) ? JAVA_DATAFLOW_STRING : undefined; }
-    // a single-box accessor needs no checkcast: every admitted name's Java declaration is that box on every path (see DATAFLOW_SINGLE_BOX_ACCESSORS)
     const singleBox = DATAFLOW_SINGLE_BOX_ACCESSORS.get (name);
     if (singleBox !== undefined && resolvesToSingleBoxBaseAccessor (printer, node)) { return singleBox; }
-    // market () / currency () / safeMarket () / safeCurrency () / safeMarketStructure () / safeCurrencyStructure () / account () / getMarketFromSymbols () print `Object` in the
     const structure = STRUCTURE_THIS_RETURN_TYPES[name];
     if (structure !== undefined && resolvesToMethodNamed (printer, node, name)) { return structure; }
     return undefined;
 }
-// an internal method the printer retyped to one of the boxes this engine already joins (`public Double parseX18 (String)`): the call needs no checkcast, like a single-box accessor
 const DATAFLOW_INTERNAL_RETURN_BOXES = new Set ([ JAVA_DATAFLOW_STRING, 'Double', 'Long', 'Boolean' ]);
 function dataflowInternalReturnType (printer, node) { const native = internalReturnLocalType (printer, node)?.type; return DATAFLOW_INTERNAL_RETURN_BOXES.has (native) ? native : undefined; }
-// omit of a declared Map parameter / base Map field binds the hand-written `Map omit (Map, ..)` overloads (Functions.omitMap: a fresh Map, or null): no checkcast. Other locals are...
 function dataflowOmitMapType (printer, node) {
     const source = unwrapParens (node.arguments[0]);
     let declaration;
@@ -3955,12 +3763,11 @@ function dataflowOmitMapType (printer, node) {
     return handleSlot ? JAVA_STRUCTURE_TYPE : undefined;
 }
 function dataflowIsStructureCall (printer, node) {
-    while (node !== undefined && ts.isParenthesizedExpression (node)) { node = node.expression; }
+    node = unwrapParens (node);
     if (node === undefined || !ts.isCallExpression (node) || !ts.isPropertyAccessExpression (node.expression) || node.expression.expression.kind !== ts.SyntaxKind.ThisKeyword) { return false; }
     const name = node.expression.name.text;
     return STRUCTURE_THIS_RETURN_TYPES[name] !== undefined && resolvesToMethodNamed (printer, node, name);
 }
-// the Java type of a value expression, or undefined when unprovable; 'null' for a literal null/undefined. `context` ({ scope, index, stack, depth }) enables reads of other locals.
 function dataflowValueType (printer, node, context) {
     if (node === undefined) { return undefined; }
     switch (node.kind) {
@@ -3968,7 +3775,6 @@ function dataflowValueType (printer, node, context) {
         case ts.SyntaxKind.NoSubstitutionTemplateLiteral: return JAVA_DATAFLOW_STRING;
         case ts.SyntaxKind.NullKeyword: return 'null';
         case ts.SyntaxKind.ObjectLiteralExpression:
-            // prints `new java.util.HashMap<String, Object>() {{...}}` (or `{{}}`) -- already a java.util.Map<String, Object>, so a local named by it needs NO checkcast
             return JAVA_STRUCTURE_TYPE;
         case ts.SyntaxKind.TrueKeyword:
         case ts.SyntaxKind.FalseKeyword:
@@ -3987,7 +3793,6 @@ function dataflowValueType (printer, node, context) {
             if (dataflowIsStructureCall (printer, node.whenTrue) || dataflowIsStructureCall (printer, node.whenFalse)) { return undefined; }
             return dataflowUnifyArms ( dataflowValueType (printer, node.whenTrue, context), dataflowValueType (printer, node.whenFalse, context));
         case ts.SyntaxKind.BinaryExpression:
-            // `a + b` prints `Helpers.add(a, b)`, or the native `(a + b)` when the printer proved one operand is a String; either print is a String exactly when the printed LEFT is one (print...
             if (node.operatorToken.kind === ts.SyntaxKind.PlusToken && printedJavaIsString (printer, node.left)) { return JAVA_DATAFLOW_STRING; }
             return undefined;
         case ts.SyntaxKind.ArrayLiteralExpression:
@@ -4012,9 +3817,7 @@ function dataflowValueType (printer, node, context) {
     }
     return undefined;
 }
-// the join of two proven types along the box-identical edges, or undefined when they cannot live in one declaration without changing a box. 'null' is neutral at this layer.
 function joinDataflowTypes (a, b) { if (a === undefined || b === undefined) { return undefined; } if (a === b) { return a; } return undefined; }
-// the type of `c ? a : b` from its arms: identical proven types, or T + null for a reference T. Two distinct proven types never unify (see the header).
 function dataflowUnifyArms (a, b) {
     if (a === undefined || b === undefined) { return undefined; }
     if (a === b) { return (a === 'null') ? undefined : a; }
@@ -4022,24 +3825,19 @@ function dataflowUnifyArms (a, b) {
     if (b === 'null') { return a; }
     return undefined;
 }
-// ---- the decision for one declaration -------------------------------------
-// the surviving tables' decision, re-derived as their wrapper rewrites the printed text (only a value printed starting with `this.`; a parenthesised initializer stays Object).
+// ---- the decision for one declaration
 function dataflowSurvivingType (printer, declaration) {
     const info = javaLocalTypeOf (printer, declaration);
     if (info === undefined) { return undefined; }
-    // the table's printed shape is validated at its emit site (printedValueMatches) and this engine holds no printed text, so decline instead of believing a type the wrapper may not h...
     if (info.prefixes !== undefined || info.match !== undefined) { return undefined; }
-    // the surviving wrapper rewrites only when the printed value starts with `this.`; a parenthesised initializer prints `(this.x(...))` and stays Object
     if (declaration.initializer.kind === ts.SyntaxKind.ParenthesizedExpression) { return undefined; }
     return info.type;
 }
-// the Java type the FINAL output declares for this local, or undefined when it stays Object. Used both for the declaration itself and for reads resolving through it.
 function dataflowEmittedType (printer, declaration, context) {
     if (declaration === undefined || declaration.name?.kind !== ts.SyntaxKind.Identifier) return undefined;
     if (declaration.parent?.declarations?.length !== 1) {
         return undefined; // a multi-declarator list the printer never rewrites
     }
-    // the initializer may be missing here (the printer emits `Object x = null;` for it), so only a present NewExpression initializer skips the retype
     if (declaration.initializer !== undefined
         && declaration.initializer.kind === ts.SyntaxKind.NewExpression) {
         return undefined; // the printer emits `var x = ...` for a NewExpression initializer
@@ -4056,7 +3854,6 @@ function dataflowEmittedTypeUnchecked (printer, declaration, context) {
     dataflowClassifyInProgress.add (declaration);
     try { const info = dataflowLocalTypeOf (printer, declaration, context); return info === undefined ? undefined : info.type; } finally { dataflowClassifyInProgress.delete (declaration); }
 }
-// a read of `identifier` resolves only when it provably refers to a single local declared EARLIER in the same function whose own decision this engine proves.
 function dataflowResolveRead (printer, context, identifier) {
     if (context === undefined || context.scope === undefined || context.index === undefined) { return undefined; }
     const name = dataflowCanonicalName (printer, identifier);
@@ -4081,7 +3878,6 @@ function dataflowResolveRead (printer, context, identifier) {
     context.stack.add (declaration);
     try { return dataflowEmittedType (printer, declaration, nested); } finally { context.stack.delete (declaration); }
 }
-// the declared type from the initializer (`initial` — a proven type, or 'null' for a literal null/undefined) joined with every later plain `x = ...` write in the function. An unpr...
 function dataflowTypeFromWrites (printer, context, declaration, varName, initial) {
     let type = (initial === 'null') ? undefined : initial;
     for (const n of (context.index.identifiers.get (varName) ?? [])) {
@@ -4106,12 +3902,10 @@ function dataflowTypeFromWrites (printer, context, declaration, varName, initial
     }
     return type;
 }
-// a whole-statement numeric literal write takes the printed literal's own box (`1` Integer, `1L` Long, `1.5` Double); never inside a ternary, whose other arm may print an `(Object...
 function dataflowPlainWriteType (printer, node, context) {
     const h = h27j02IntProducerWrite (printer, node) ?? dataflowLongSelfSum (printer, node, context); if (h !== undefined) return h;
     return (node?.kind === ts.SyntaxKind.NumericLiteral) ? literalTypeOfNumericLiteral (printer, node) : (dataflowLiteralArmsType (printer, node) ?? dataflowValueType (printer, node, context));
 }
-// `x = this.sum (x, n)` on the local being classified, n a read-only Long parameter: binds the base `Long sum(Long, Long)`
 function dataflowLongSelfSum (printer, node, context) {
     const call = (context?.self === undefined) ? undefined : r87j3BaseSum (printer, node);
     if (call === undefined) { return undefined; }
@@ -4154,9 +3948,7 @@ function unwrapKeyWrappersUp (node) {
     }
     return current;
 }
-// a String local as the left operand of `+` needs a provably non-null String on the right; a List local's `.join()` prints an inconvertible List<String> receiver cast.
 function dataflowReceiverCallIsSafe (method, javaType) { if (javaType === JAVA_ARRAY_TYPE && method === 'join') { return false; } return receiverCallIsSafe (method, javaType); }
-// per-method, per-argument-index type the printer's by-name rewrites cast an ARGUMENT to (`x.startsWith(y)` -> `((String)y)`, `x.padStart(n, c)` -> `((Number)n)`, `(String)c`); a ...
 const DATAFLOW_ARGUMENT_CAST_TYPES = { 'startsWith': [ 'String' ], 'endsWith': [ 'String' ], 'replace': [ 'String', 'String' ], 'replaceAll': [ 'String', 'String' ], 'join': [ 'String' ], 'padStart': [ 'Number', 'String' ], };
 // the type the printer casts this argument to, or undefined when the argument prints as-is
 function dataflowArgumentCastType (argument) {
@@ -4169,7 +3961,6 @@ function dataflowArgumentCastType (argument) {
     const casts = DATAFLOW_ARGUMENT_CAST_TYPES[callee.name.text];
     return casts === undefined ? undefined : casts[index];
 }
-// `x as string` prints `((String)x)`, `x as any[]` prints `(java.util.List<Object>)x` and `x as string[]` prints `(java.util.List<String>)x` — every one of them is inconvertible f...
 function dataflowAsExpressionIsSafe (asNode, javaType) {
     const type = asNode.type;
     if (type === undefined) { return true; }
@@ -4190,7 +3981,6 @@ function dataflowAsExpressionIsSafe (asNode, javaType) {
     }
     return true; // any other `as` prints the operand unchanged
 }
-// is `n` an argument of a `throw new X(<value>)`? that print wraps the argument in a hard `(String)` cast, which only compiles from an Object or String receiver
 function isClassThrowArgument (n) {
     let current = n;
     while (current.parent !== undefined && (ts.isParenthesizedExpression (current.parent) || ts.isSpreadElement (current.parent))) { current = current.parent; }
@@ -4203,7 +3993,6 @@ function dataflowIsSafeToRetype (printer, declaration, varName, javaType, contex
     const scope = context.scope;
     const index = context.index;
     if (scope === undefined || index === undefined) { return false; }
-    // (d) scope safety: exactly one binding of this name in the method, no parameter/catch/destructuring binding of the same name, a unique printed name
     const declarations = index.declarations.get (varName);
     if (declarations === undefined || declarations.length !== 1 || declarations[0] !== declaration || index.parameterNames.has (varName) || index.blockedNames.has (varName)) return false;
     if (dataflowTypeTokenCollides (index, javaType)) { return false; }
@@ -4255,7 +4044,6 @@ function dataflowIsSafeToRetype (printer, declaration, varName, javaType, contex
         const keyHost = unwrapKeyWrappersUp (n);
         if (ts.isElementAccessExpression (keyHost.parent) && keyHost.parent.parent !== undefined
             && ts.isDeleteExpression (keyHost.parent.parent)) {
-            // `delete x[k]` prints `((java.util.Map<String,Object>)x).remove((String)k)`: inconvertible for every type this engine emits, in either operand position
             return false;
         }
         if (ts.isBinaryExpression (parent)) {
@@ -4266,13 +4054,11 @@ function dataflowIsSafeToRetype (printer, declaration, varName, javaType, contex
                     const written = dataflowPlainWriteType (printer, unwrapParens (parent.right), context);
                     if (written === undefined || (written !== 'null' && written !== javaType)) { return false; }
                 } else if (op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment) {
-                    // `x += r` prints `x = Helpers.add (x, r)`, or the native `x = (x + r)` when the printer proved the concat: with x a String both keep the box type, but only for a provably NON-NUL...
                     if (!(isString && op === ts.SyntaxKind.PlusEqualsToken && printedJavaIsNonNullString (printer, parent.right))) { return false; }
                 }
             }
             if (isString && isLeftPlusOperand (unwrapParensUp (n))) {
                 const plus = unwrapParensUp (n).parent;
-                // add(String, ...) diverges from add(Object, Object) on null and on every non-String right operand, so only a provably NON-NULL String admits the write
                 if (!printedJavaIsNonNullString (printer, plus.right)) { return false; }
             }
         }
@@ -4299,9 +4085,8 @@ function dataflowLocalTypeOf (printer, declaration, context) {
     }
     if (index.parameterNames.has (sourceName) || index.blockedNames.has (sourceName)) { dataflowDebug (`decl ${sourceName}: rejected (parameter/catch/destructured binding)`); return undefined; }
     const ctx = { scope, index, stack: context?.stack ?? new Set (), depth: context?.depth ?? 0, self: declaration, };
-    // a declaration with no initializer prints `Object x = null;`: its missing initializer is the neutral null, exactly like an `= undefined` one, so the write join and the use scan b...
     const initializer = unwrapParens (declaration.initializer);
-    // a literal seed counts only on a reassigned `let`; const literals and r87j3 Long counters keep their rules
+    // a literal seed counts only on a reassigned `let`; const literals and Long counters keep their rules
     const longCounter = initializer?.kind === ts.SyntaxKind.NumericLiteral && ((declaration.parent.flags & ts.NodeFlags.Const) !== 0 || dataflowSeedIsLongCounter (printer, declaration));
     let javaType = (initializer === undefined) ? 'null' : (longCounter ? undefined : dataflowPlainWriteType (printer, initializer, ctx));
     if (javaType === undefined) { dataflowDebug (`decl ${sourceName}: rejected (unprovable initializer)`); return undefined; }
@@ -4317,25 +4102,20 @@ function dataflowLocalTypeOf (printer, declaration, context) {
     dataflowDebug (`decl ${sourceName}: RETYPE ${javaType}`);
     return { type: javaType };
 }
-// wrap printVariableDeclarationList on a Transpiler's Java printer. Chained on top of every other patch (the surviving tables' wrapper runs first and its decisions win: its marker...
 export function patchJavaDataflowTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaDataflowPatched) { return; }
-    printer._javaDataflowPatched = true;
+    const printer = guardPrinter (transpiler, '_javaDataflowPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     if (process.env['CCXT_JAVA_DATAFLOW'] === '0') {
         return; // measurement / A-B switch
     }
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         try {
             return dataflowRewriteDeclaration (printer, node, identation, printed);
         } catch (e) {
             return printed; // never break the upstream print on an engine error
         }
-    };
+    });
 }
-// rewrite the printed `Object <name> = <value>` prefix when the engine proves the type; any unexpected shape is returned untouched.
 function dataflowRewriteDeclaration (printer, node, identation, printed) {
     const declarations = node?.declarations;
     if (declarations === undefined || declarations.length !== 1) { return printed; }
@@ -4355,7 +4135,6 @@ function dataflowRewriteDeclaration (printer, node, identation, printed) {
     const value = printed.slice (at + marker.length);
     return printed.slice (0, at) + `${iden}${info.type} ${printedName} = ${value}`;
 }
-// Retypes locals whose initializer already prints a concrete Java value (literals, comparisons, object/array literals) when literalIsSafeToRetype finds no use javac would resolve ...
 const LITERAL_STRING_TYPE = 'String';
 const LITERAL_BOOLEAN_TYPE = 'Boolean';
 const LITERAL_INTEGER_TYPE = 'Integer';
@@ -4365,17 +4144,14 @@ const LITERAL_NUMERIC_TYPES = new Set ([ LITERAL_INTEGER_TYPE, LITERAL_LONG_TYPE
 const LITERAL_MAP_TYPE = 'java.util.Map<String, Object>';
 const LITERAL_LIST_TYPE = 'java.util.List<Object>';
 const LITERAL_TYPED_TYPES = new Set ([ LITERAL_STRING_TYPE, LITERAL_BOOLEAN_TYPE, ...LITERAL_NUMERIC_TYPES, LITERAL_MAP_TYPE, LITERAL_LIST_TYPE ]);
-// printer method name -> the receiver cast the Java print emits. A narrowed local used as the receiver is accepted only for an identity-compatible family.
 const LITERAL_LIST_CAST_RECEIVERS = new Set ([ 'push', 'reverse' ]);
 const LITERAL_STRING_CAST_RECEIVERS = new Set ([ 'search', 'startsWith', 'endsWith', 'trim', 'toUpperCase', 'toLowerCase', 'replace', 'replaceAll', 'padEnd', 'padStart' ]);
-// receiver printed through an Object-taking helper (Helpers.slice/split/concat/ getIndexOf, String.valueOf) — safe for every family
 const LITERAL_OBJECT_RECEIVER_METHODS = new Set ([ 'slice', 'split', 'concat', 'toString', 'indexOf' ]);
 const LITERAL_LIST_ONLY_RECEIVERS = new Set ([ 'includes' ]);
 const LITERAL_REJECTED_RECEIVERS = new Set ([ 'join', 'sort' ]);
 // argument indices the printer hard-casts inside these calls
 const LITERAL_STRING_CAST_ARGUMENTS = { 'startsWith': [ 1 ], 'endsWith': [ 1 ], 'replace': [ 1, 2 ], 'replaceAll': [ 1, 2 ], 'join': [ 0 ], 'padStart': [ 1 ], };
 const LITERAL_NUMBER_CAST_ARGUMENTS = { 'padStart': [ 0 ] };
-// printed through Helpers.isEqual / isGreaterThan / isLessThan / isGreaterThanOrEqual / isLessThanOrEqual / inOp / isInstance — all declared primitive `boolean` in Helpers.java
 const LITERAL_BOOLEAN_BINARY_OPERATORS = new Set ([
     ts.SyntaxKind.EqualsEqualsToken, ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.GreaterThanToken,
     ts.SyntaxKind.GreaterThanEqualsToken, ts.SyntaxKind.LessThanToken, ts.SyntaxKind.LessThanEqualsToken, ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken, ts.SyntaxKind.InKeyword,
@@ -4409,13 +4185,11 @@ function literalIsNotAUse (n) {
         default: return false;
     }
 }
-// climb `(x)` / `x!` wrappers: their print is the expression itself, so the position that consumes the value is the parent of the climbed node (the printer's printCondition / Help...
 function literalClimbIdentityWrappers (node) {
     let current = node;
     while (current.parent !== undefined && (ts.isParenthesizedExpression (current.parent) || current.parent.kind === ts.SyntaxKind.NonNullExpression)) { current = current.parent; }
     return current;
 }
-// the printer renames identifiers captured by an object literal in place: `x` -> `finalX` (`_2`, `_3` ... per reassignment version). Reads of the local may carry any of those name...
 function literalCaptureNames (sourceName, printer) {
     const names = new Set ([ String (sourceName) ]);
     let base = String (sourceName);
@@ -4438,7 +4212,6 @@ function literalCollectUses (scope, sourceName, names) {
     for (const [ name, nodes ] of index) { if (literalMatchesLocalName (name, sourceName, names)) { uses.push (...nodes); } }
     return uses;
 }
-// a local / parameter in the same function declared under a name that would shadow the type token being emitted (`String String = ...` leaves the later `String x = ...` unresolvable)
 function literalTypeTokenShadowed (scope, javaType) {
     const tokens = new Set ();
     if (javaType === LITERAL_MAP_TYPE || javaType === LITERAL_LIST_TYPE) { tokens.add ('java'); } else { tokens.add (javaType); }
@@ -4450,7 +4223,6 @@ function literalTypeTokenShadowed (scope, javaType) {
     }
     return false;
 }
-// the Java print of the literal decides the type: printNumericLiteral appends `L` when the value exceeds Integer.MAX_VALUE (and leaves `1e3`/`1.5` as double literals)
 function literalTypeOfNumericLiteral (printer, node) {
     let text = node.text;
     try {
@@ -4460,7 +4232,6 @@ function literalTypeOfNumericLiteral (printer, node) {
     }
     if (typeof text !== 'string') { return undefined; }
     if (text.endsWith ('L')) { return LITERAL_LONG_TYPE; }
-    // hex / binary literals print as-is and are int literals in Java whatever their digits contain (`0x1e5` is 485) — only the `L` suffix makes them long
     if (text.startsWith ('0x') || text.startsWith ('0X') || text.startsWith ('0b') || text.startsWith ('0B')) { return LITERAL_INTEGER_TYPE; }
     if (text.indexOf ('.') !== -1 || text.indexOf ('e') !== -1 || text.indexOf ('E') !== -1) { return LITERAL_DOUBLE_TYPE; }
     return LITERAL_INTEGER_TYPE;
@@ -4482,12 +4253,10 @@ function literalArrayIsArrayValue (node) {
     return { type: LITERAL_BOOLEAN_TYPE, nonNull: true };
 }
 function literalPrintedStringCallValue (printer, node) {
-    // `this.urlencode/json/numberToString(...)` (BaseExchange.java:795/:956/:1080) and the safeString accessors (:1101) are declared String. A venue override of the same name prints i...
     if (!ts.isCallExpression (node) || !ts.isPropertyAccessExpression (node.expression) || node.expression.expression.kind !== ts.SyntaxKind.ThisKeyword) return undefined;
     if (!LITERAL_PRINTED_STRING_ACCESSORS.has (String (node.expression.name.text))) { return undefined; }
     return isBaseDeclaration (printer, node) ? { type: LITERAL_STRING_TYPE, nonNull: true } : undefined;
 }
-// the printed Java static type of `node` for this slice's families: { type, nonNull }, LITERAL_NULLISH, or undefined (no ternary unify, no `as` casts, no reads of other locals).
 function literalTypeOfValue (printer, node) {
     if (node === undefined) { return undefined; }
     switch (node.kind) {
@@ -4501,9 +4270,7 @@ function literalTypeOfValue (printer, node) {
         case ts.SyntaxKind.ParenthesizedExpression:
         case ts.SyntaxKind.NonNullExpression: return literalTypeOfValue (printer, node.expression);
         case ts.SyntaxKind.BinaryExpression: {
-            // `a < b`, `a === b`, `a && b`, `k in o`, `a instanceof T` all print boolean helpers — except the assignment/arithmetic operators
             if (LITERAL_BOOLEAN_BINARY_OPERATORS.has (node.operatorToken.kind)) { return { type: LITERAL_BOOLEAN_TYPE, nonNull: true }; }
-            // `<read> + "lit"` keeps the native `+` (the printer proves an operand is a String there), and one String operand makes the whole concat statically String — null included, JLS 15....
             const plusRight = node.operatorToken.kind === ts.SyntaxKind.PlusToken ? unwrapParens (node.right) : undefined;
             if (plusRight !== undefined && (ts.isStringLiteral (plusRight) || ts.isNoSubstitutionTemplateLiteral (plusRight)) && printedConcatIsNative (printer, node.left, node.right)) return { type: LITERAL_STRING_TYPE, nonNull: true };
             return undefined;
@@ -4528,7 +4295,6 @@ function literalTypeOfValue (printer, node) {
         default: return undefined;
     }
 }
-// CCXT_JAVA_LOCAL_CENSUS: record every accepted String left-hand `+` operand so a reviewer can check add(String, ...) == add(Object, Object) on the real tree.
 const literalPlusLeftAccepted = [];
 function literalRecordPlusLeftAccepted (declaration, node, right) {
     if (!process.env['CCXT_JAVA_LOCAL_CENSUS']) { return; }
@@ -4548,16 +4314,13 @@ function literalAssignable (targetType, value) {
     }
     return value.type === targetType;
 }
-// is `n` the argument of a Number.isInteger(...) call, whose Java print is `(x instanceof Integer) || (x instanceof Long)` (inconvertible for every family here)
 function literalIsNumberIsIntegerArgument (n) {
     const parent = n.parent;
     if (parent === undefined || !ts.isCallExpression (parent) || parent.arguments.indexOf (n) === -1) return false;
     const callee = parent.expression;
     return ts.isPropertyAccessExpression (callee) && callee.expression.kind === ts.SyntaxKind.Identifier && callee.expression.text === 'Number' && callee.name.text === 'isInteger';
 }
-// `x = this.<collection helper>(...)` whose Java declaration already returns the local's Map/List type (no checkcast): the same box the literal family names
 function literalCollectionWriteIsTyped (printer, node, javaType) { const info = collectionCallInfo (printer, unwrapParens (node)); return info !== undefined && info.cast !== true && info.type === javaType; }
-// the `this.<async>()` call `n` feeds (through the propagating forms) is declared in the local's own file and overrides nothing, so no typed wrapper overload can take the argument
 function literalFeedsVenueOwnAsyncCall (printer, n, scope) {
     let child = n;
     let current = n.parent;
@@ -4568,7 +4331,6 @@ function literalFeedsVenueOwnAsyncCall (printer, n, scope) {
     if (declaration === undefined || !ts.isMethodDeclaration (declaration) || declaration.getSourceFile () !== n.getSourceFile ()) { return false; }
     try { return printer.getMethodOverride (declaration) === undefined; } catch (e) { return false; }
 }
-// `[x, y] = this.handleUntilOption (k, x, ...)`: the base returns its own `request` argument as element 0, so the write hands the local back its own box
 function untilOptionEchoesElement0 (printer, assignment, n) {
     const call = unwrapParens (assignment.right);
     const target = assignment.left.elements?.[0];
@@ -4583,7 +4345,6 @@ function untilOptionEchoesElement0 (printer, assignment, n) {
         return own !== undefined && checker.getSymbolAtLocation (echoed) === own;
     } catch (e) { return false; }
 }
-// the other arm prints Object (Math.min/max -> Helpers.mathMin), is a literal, or is an identifier the condition null-checks so it is selected only when non-null
 function literalOtherArmNeverUnboxesNull (conditional, n) {
     const whenTrue = unwrapParens (conditional.whenTrue);
     const other = (whenTrue === n) ? unwrapParens (conditional.whenFalse) : whenTrue;
@@ -4606,7 +4367,6 @@ function literalOtherArmNeverUnboxesNull (conditional, n) {
     if (!ts.isIdentifier (left) || left.text !== other.text || !nullish (right)) { return false; }
     return (isNe && onTrue) || (isEq && !onTrue);
 }
-// a numeric local read as a ternary ARM whose conditional only initializes / assigns a local: no enclosing call, so no overload can flip; the other arm is evaluated only on its ow...
 function literalArmReadIsInert (conditional, n) {
     let top = conditional;
     while (top.parent !== undefined && ts.isParenthesizedExpression (top.parent)) { top = top.parent; }
@@ -4659,7 +4419,6 @@ function literalIsSafeToRetype (printer, scope, declaration, sourceName, value, 
             case ts.SyntaxKind.TaggedTemplateExpression: return false;
             case ts.SyntaxKind.AwaitExpression: return false; // prints (x).join()
             case ts.SyntaxKind.ConditionalExpression:
-                // `x ? a : b` prints through printCondition (`Helpers.isTrue(x)`) — fine. An ARM read unifies the conditional's static type, which can then flip an enclosing overload, so arm read...
                 if (parent.condition !== n && !(isNumeric && literalArmReadIsInert (parent, n))) { return false; }
                 break;
             case ts.SyntaxKind.AsExpression: {
@@ -4740,7 +4499,6 @@ function literalIsSafeToRetype (printer, scope, declaration, sourceName, value, 
                     if (op === ts.SyntaxKind.EqualsToken) {
                         if (!literalAssignable (javaType, literalTypeOfValue (printer, parent.right)) && !((isMap || isList) && literalCollectionWriteIsTyped (printer, parent.right, javaType))) { return false; }
                     } else if (op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment) {
-                        // LIT-W: `x += <rhs>` on a String local. The printer lowers it to the native concat `x = (x + rhs)` or `x = Helpers.add(x, rhs)`, and with x statically a String Java picks add(Str...
                         if (op === ts.SyntaxKind.PlusEqualsToken && isString && literalIsProvablyStringValue (printer, parent.right)) { literalRecordPlusLeftAccepted (declaration, n, parent.right); break; }
                         return false; // x = Helpers.add(x, y) — Object result / different overload
                     } else if (op === ts.SyntaxKind.PlusToken) {
@@ -4809,7 +4567,6 @@ function literalFamilyOf (declaration) {
         default: return 'other:' + initializer.kind;
     }
 }
-// count of retyped locals per family (printed at process exit when CCXT_JAVA_LOCAL_CENSUS is set; piscina worker realms do not fire the exit hook)
 export const javaLiteralTypeCensus = {};
 function literalBumpCensus (family) { javaLiteralTypeCensus[family] = (javaLiteralTypeCensus[family] ?? 0) + 1; }
 let literalCensusHookInstalled = false;
@@ -4818,17 +4575,14 @@ function literalMaybeInstallCensusHook () {
     literalCensusHookInstalled = true;
     process.on ('exit', () => { try { process.stderr.write ('[java-literal-types census] ' + JSON.stringify (javaLiteralTypeCensus) + '\n'); } catch (e) {} });
 }
-// this slice's patcher; installed next to installJavaLocalTypes at both call sites (build/javaTranspiler.ts#setupTranspiler and build/java-worker.ts)
-export function patchJavaLiteralLocalTypes (transpiler) {
+function patchJavaLiteralLocalTypes (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._localTypesLiteralPatched) { return; }
     literalMaybeInstallCensusHook ();
-    const original = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (original, node, identation) {
         const printed = original (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || declaration.initializer === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
-        // a `for (let i = 0; ...)` initializer: printForStatement already prints `var i = 0`, retyping would pre-empt it and leave a boxed Integer counter
         if (declaration.parent?.parent?.kind === ts.SyntaxKind.ForStatement) { return printed; }
         const value = literalLocalTypeCore (printer, declaration);
         if (value === undefined || !LITERAL_TYPED_TYPES.has (value.type)) { return printed; }
@@ -4841,11 +4595,9 @@ export function patchJavaLiteralLocalTypes (transpiler) {
         }
         literalBumpCensus (literalFamilyOf (declaration));
         return printed.slice (0, at) + `${iden}${value.type} ` + printed.slice (at + marker.length - (printedName.length + 3));
-    };
+    });
     printer._localTypesLiteralPatched = true;
 }
-// Names the box every numeric base helper already returns on the generated locals, and retypes generated parseToInt / safeNumber* returns; nullable-arm conditionals get `(Object)`.
-// helper -> Java type of a LOCAL fed by a whole `this.<helper>(...)` call (the box the callee already returns; only the declaration line moves, no cast).
 export const JAVA_NUMERIC_LOCAL_TYPES = {
     'safeInteger': 'Long',
     'incrementingNonce': 'Long',  // nextCounterAbove (): Long
@@ -4870,9 +4622,7 @@ export const JAVA_NUMERIC_LOCAL_TYPES = {
     'safeTimestamp2': 'Long',
     'safeTimestampN': 'Long',
 };
-// calls whose Java declared return moves Object -> Long/Double: a conditional arm carrying one would become numeric and unbox (NPE on null), so those arms get an `(Object)` cast.
 const JAVA_NUMERIC_RETYPED_CALLS = new Set ([ 'safeInteger', 'safeIntegerProduct2', 'safeNumber', 'safeNumber2', 'parseToInt', 'safeTimestamp', ]);
-// GENERATED methods whose erased `Object` return type installJavaNumericLocalTypes names at print time. Bodies need no edit — every return expression is already statically the nam...
 const JAVA_NUMERIC_METHOD_RETURN_TYPES = {
     'parseToInt': 'Long',
     'incrementingNonce': 'Long',  // nextCounterAbove (): Long, nonce (): Long
@@ -4880,17 +4630,12 @@ const JAVA_NUMERIC_METHOD_RETURN_TYPES = {
     'safeNumber2': 'Double',
     'safeNumberN': 'Double',
 };
-// source files declaring the base-tier numeric helpers (Exchange / its overload-stripped copy, PredictionExchange, functions/{type,time,misc}); anything else stays Object.
 const NUMERIC_BASE_TIER_DECLARATION_FILE = /(^|[\\/])ts[\\/]src[\\/]base[\\/](Exchange(\.nooverloads\.\d+)?\.ts|PredictionExchange(\.nooverloads\.\d+)?\.ts|functions[\\/](type|time|misc)\.ts)$/;
-// `milliseconds = now` where `now = Date.now` (ts/src/base/functions/time.ts), so a `this.milliseconds()` call resolves to the Date.now signature in whichever typescript package t...
 const NUMERIC_LIB_DTS_FILE = /(^|[\\/])node_modules[\\/](?:[^\\/]+[\\/]node_modules[\\/])?(?:typescript6?|@typescript[\\/]typescript-[^\\/]+)[\\/]lib[\\/]lib\.[^\\/]*\.d\.ts$/;
-// methods whose Java print is Object-taking on a narrowed numeric receiver (toString -> String.valueOf(x)); every other special-cased method casts the receiver.
 const NUMERIC_RECEIVER_METHODS = new Set ([ 'toString' ]);
 const JAVA_NUMERIC_DEBUG = process.env.CCXT_JAVA_NUMERIC_DEBUG === '1';
 function numericDebug (message) { if (JAVA_NUMERIC_DEBUG) { console.error ('[java-numeric] ' + message); } }
-// the numeric section reuses section 3's unwrapParens/enclosingFunction/identifierIndex/ isThisOrSuperCall/isAsyncMethodCall/feedsInheritedAsyncCall; only the non-null assertion n...
 function unwrapNumericExpression (node) { while (node !== undefined && (ts.isParenthesizedExpression (node) || node.kind === ts.SyntaxKind.NonNullExpression)) { node = node.expression; } return node; }
-// the Java type a whole call to this accessor family returns, or undefined; the resolved signature must be the base-tier declaration (a venue override stays Object).
 function numericFamilyCallType (printer, node) {
     const call = unwrapNumericExpression (node);
     if (call === undefined || !ts.isCallExpression (call) || !isThisOrSuperCall (call)) { return undefined; }
@@ -4911,7 +4656,6 @@ function numericRetypedCallType (printer, node) {
     if (call === undefined || !ts.isCallExpression (call) || !isThisOrSuperCall (call) || !JAVA_NUMERIC_RETYPED_CALLS.has (String (call.expression.name.text))) { return undefined; }
     return numericFamilyCallType (printer, node);
 }
-// a later write is accepted only when it hands the same box back (the callee is already declared with the narrowed type, so no cast is needed) or writes null/undefined — never for...
 function numericIsSameFamilyWrite (printer, node, javaType) {
     const right = unwrapNumericExpression (node);
     if (right === undefined) { return false; }
@@ -4938,7 +4682,6 @@ function numericReceiverCallIsSafe (method) {
     // an unknown method on the locally-declared number: keep Object
     return NUMERIC_RECEIVER_METHODS.has (method);
 }
-// reject the narrowing when any use needs the local to stay `Object` (or the printer would emit a cast / unboxing the narrowed type can't satisfy).
 function numericIsSafeToNarrow (printer, declaration, sourceName, javaType, isProFile) {
     const scope = enclosingFunction (declaration);
     if (scope === undefined) { return false; }
@@ -5010,7 +4753,6 @@ function numericIsSafeToNarrow (printer, declaration, sourceName, javaType, isPr
         }
         if (ts.isCallExpression (parent) && parent.arguments.indexOf (n) !== -1) {
             const callee = parent.expression;
-            // `Number.isInteger(x)` / `Number.isFinite(x)` print instanceof chains; Number()/String()/Boolean() conversions are unproven
             if (ts.isPropertyAccessExpression (callee)
                 && callee.expression.kind === ts.SyntaxKind.Identifier
                 && String (callee.expression.text) === 'Number') {
@@ -5019,7 +4761,6 @@ function numericIsSafeToNarrow (printer, declaration, sourceName, javaType, isPr
             }
             if (ts.isIdentifier (callee) && ['Number', 'String', 'Boolean'].includes (String (callee.text))) { numericDebug (`reject ${sourceName} (${String (callee.text)} conversion)`); return false; }
         }
-        // a pro core extends the typed wrapper class: a Long/Double argument would pick a typed overload over the `Object...` core, so such a local stays Object.
         if (isProFile && feedsInheritedAsyncCall (printer, n, scope)) { numericDebug (`reject ${sourceName} (feeds inherited async call)`); return false; }
     }
     return true;
@@ -5035,14 +4776,12 @@ function numericLocalTypeForDeclaration (printer, declaration) {
     if (!numericIsSafeToNarrow (printer, declaration, sourceName, javaType, isProFile)) { return undefined; }
     return javaType;
 }
-// `cond ? <numeric literal> : this.<family>(...)`: a Long/Double arm makes the conditional numeric and unboxes it (NPE on null), so the arm needs the `(Object)` cast.
 function numericIsLiteralArm (node) {
     const n = unwrapParens (node);
     if (n === undefined) { return false; }
     if (n.kind === ts.SyntaxKind.NumericLiteral) { return true; }
     return ts.isPrefixUnaryExpression (n) && (n.operator === ts.SyntaxKind.MinusToken || n.operator === ts.SyntaxKind.PlusToken) && n.operand !== undefined && n.operand.kind === ts.SyntaxKind.NumericLiteral;
 }
-// the printer's printConditionalExpression, rebuilt with the arm casts. Only a conditional whose arm is one of the NEWLY retyped calls can change semantics; every other conditiona...
 function numericConditionalWithArmCasts (printer, node) {
     const condition = printer.printCondition (node.condition, 0);
     const whenTrue = printer.printNode (node.whenTrue, 0);
@@ -5058,20 +4797,18 @@ function numericConditionalWithArmCasts (printer, node) {
     if (wrapTrue || wrapFalse) { numericDebug (`conditional arm cast (${wrapTrue ? 'true' : ''}${wrapFalse ? ' false' : ''})`); }
     return `((${condition})) ? ${trueArm} : ${falseArm}`;
 }
-// install the numeric slice: (1) the generated method returns, (2) the conditional-arm restorations, (3) the locals fed by a whole family call. Chains with section 1-3 on the same...
-export function installJavaNumericLocalTypes (transpiler) {
+// ==== Numeric, Boolean, String Cast & Signature Installers ====
+function installJavaNumericLocalTypes (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printFunctionType !== 'function' || printer._javaNumericTypesPatched) { return; }
-    // (1) generated return types: parseToInt -> Long, safeNumber/safeNumber2/safeNumberN -> Double. Wrapping printFunctionType() covers the declaration in BaseExchange.java and any ot...
-    const upstreamFunctionType = printer.printFunctionType.bind (printer);
-    printer.printFunctionType = function (node, ...rest) {
+    wrapPrinter (printer, 'printFunctionType', function (upstreamFunctionType, node, ...rest) {
         const own = upstreamFunctionType (node, ...rest);
         if (own === 'Object' && node !== undefined && ts.isMethodDeclaration (node) && node.name !== undefined) {
             const javaType = JAVA_NUMERIC_METHOD_RETURN_TYPES[String (node.name.text)];
             if (javaType !== undefined && NUMERIC_BASE_TIER_DECLARATION_FILE.test (node.getSourceFile ().fileName)) { return javaType; }
         }
         return own;
-    };
+    });
     // (2) keep the conditional arms on the baseline's reference-conditional shape
     if (typeof printer.printConditionalExpression === 'function') { printer.printConditionalExpression = function (node) { return numericConditionalWithArmCasts (printer, node); }; }
     // (3) the declaration line: `<iden>Object <name> = <value>` -> `<iden><type> <name> = <value>`
@@ -5099,8 +4836,7 @@ export function installJavaNumericLocalTypes (transpiler) {
         return printed.slice (0, at) + `${iden}${javaType} ${printer.printNode (declaration.name)} = ` + value;
     };
     // (5) `x = 0` on a Long local: Java never boxes an int into Long, so print `x = 0L`
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         const literal = node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier (node.left) ? numericLongLiteralText (unwrapNumericExpression (node.right)) : undefined;
         let declaration;
@@ -5111,14 +4847,11 @@ export function installJavaNumericLocalTypes (transpiler) {
         const tail = at === -1 ? '' : printed.slice (at + marker.length);
         const m = tail.match (/^(\(?)(-?\d+)(\)?)$/);
         return m === null || m[2] !== literal ? printed : printed.slice (0, at + marker.length) + m[1] + m[2] + 'L' + m[3];
-    };
+    });
     printer._javaNumericTypesPatched = true;
 }
-// Drops the printer's `((String)x)` receiver cast when the emitted declaration of `x` is `String` (an identity checkcast); the observer below records the final declaration lines.
-// wrap printVariableDeclarationList with an observer of every printed declaration; an observer error never breaks the print
 function observePrintedDeclarations (printer, observe) {
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         try {
             observe (node, identation, printed);
@@ -5126,9 +4859,8 @@ function observePrintedDeclarations (printer, observe) {
             // never break a print on an observer error
         }
         return printed;
-    };
+    });
 }
-// does the nearest statement ancestor of `node` contain a `cond ? a : b`? such a line keeps its cast (a rewrite there would look like an added ternary in diff audits).
 function javaStatementPrintsTernary (node) {
     let statement = node;
     while (statement !== undefined && statement !== null && !ts.isStatement (statement)) { statement = statement.parent; }
@@ -5140,20 +4872,16 @@ function javaStatementPrintsTernary (node) {
 }
 // the AST declaration nodes whose FINAL emitted Java declaration spells `String <name> =`
 const javaEmittedStringLocals = new WeakSet ();
-// install the slice: (1) the declaration observer, (2) the receiver slots on printAsExpression + the ten cast-emitting call methods + the length path. Safe to call more than once ...
-export function patchJavaStringReceiverCasts (transpiler) {
+function patchJavaStringReceiverCasts (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaStringReceiverPatched) { return; }
-    // (1) observe the declaration lines the whole chain emitted. Installed last on purpose (see the header): only the outermost wrapper sees the final text.
     observePrintedDeclarations (printer, (node, identation, printed) => observeJavaStringDeclaration (printer, node, identation, printed));
     // (2) `(x as string)` in a receiver position: drop the printAsExpression cast.
-    const upstreamAs = printer.printAsExpression.bind (printer);
-    printer.printAsExpression = function (node, identation) {
+    wrapPrinter (printer, 'printAsExpression', function (upstreamAs, node, identation) {
         const clean = (node !== undefined && isJavaStringMethodReceiver (node)) ? javaEmittedStringReceiverText (printer, node, undefined) : undefined;
         if (clean !== undefined) { return printer.printNode (node.expression, identation); }
         return upstreamAs (node, identation);
-    };
-    // (3) the cast-emitting call methods: rebuild the receiver slot without the cast. Each rebuild reproduces the upstream text byte-for-byte except for the receiver slot — the argume...
+    });
     patchJavaStringReceiverCall (printer, 'printToUpperCaseCall', (clean) => `${clean}.toUpperCase()`);
     patchJavaStringReceiverCall (printer, 'printToLowerCaseCall', (clean) => `${clean}.toLowerCase()`);
     patchJavaStringReceiverCall (printer, 'printTrimCall', (clean) => `${clean}.trim()`);
@@ -5163,9 +4891,7 @@ export function patchJavaStringReceiverCasts (transpiler) {
     patchJavaStringReceiverCall (printer, 'printReplaceCall', (clean, arg, arg2) => `Helpers.replace(${clean}, (String)${arg}, (String)${arg2})`);
     patchJavaStringReceiverCall (printer, 'printReplaceAllCall', (clean, arg, arg2) => `Helpers.replaceAll(${clean}, (String)${arg}, (String)${arg2})`);
     patchJavaStringReceiverCall (printer, 'printPadEndCall', (clean, arg, arg2) => `Helpers.padEnd(${clean}, ((Number)${arg}).intValue(), ((String)${arg2}).charAt(0))`);
-    // (4) `x.length`: when the printer took its String branch (`((String)x).length()`), a String-declared receiver needs neither the cast nor the helper.
-    const upstreamTransform = printer.transformPropertyAcessExpressionIfNeeded.bind (printer);
-    printer.transformPropertyAcessExpressionIfNeeded = function (node) {
+    wrapPrinter (printer, 'transformPropertyAcessExpressionIfNeeded', function (upstreamTransform, node) {
         const transformed = upstreamTransform (node);
         if (typeof transformed !== 'string' || node?.name?.text !== 'length'
             || !transformed.startsWith ('((String)')) {
@@ -5173,10 +4899,9 @@ export function patchJavaStringReceiverCasts (transpiler) {
         }
         const clean = javaEmittedStringReceiverText (printer, node.expression, undefined);
         return clean === undefined ? transformed : `${clean}.length()`;
-    };
+    });
     printer._javaStringReceiverPatched = true;
 }
-// record `String <name> = ` declarations (see the header); called with the FINAL printed text of the whole printVariableDeclarationList chain
 function observeJavaStringDeclaration (printer, node, identation, printed) {
     const declarations = node?.declarations;
     if (declarations === undefined || declarations.length !== 1) { return; }
@@ -5203,7 +4928,6 @@ function javaDeclaredStringParameter (declaration) {
     const idx = method.parameters?.indexOf (declaration) ?? -1;
     return idx >= 0 && javaStringParamPositions (method.name.text).includes (idx);
 }
-// the printed receiver text with the redundant `(String)` wrapper removed, or undefined when the node is not a String-declared local or parameter worth touching. `node` is the receiver express...
 function javaEmittedStringReceiverText (printer, node, printedName) {
     // a statement that prints a ternary stays byte-identical: its receiver keeps the printer's (redundant but correct) cast
     if (javaStatementPrintsTernary (node)) { return undefined; }
@@ -5230,7 +4954,6 @@ function javaEmittedStringReceiverText (printer, node, printedName) {
     }
     return printed;
 }
-// is `node` (an `x as string` expression) the receiver of a whitelisted string-method call or of a `.length` read? (read through `(x as string)` wrappers; 'join'/'sort' absent)
 function isJavaStringMethodReceiver (node) {
     let current = node;
     let parent = node.parent;
@@ -5244,7 +4967,6 @@ function isJavaStringMethodReceiver (node) {
     const grand = parent.parent;
     return grand !== undefined && ts.isCallExpression (grand) && grand.expression === parent;
 }
-// wrap one cast-emitting printer method: when the receiver is a String-declared local, rebuild the call with the receiver slot cleaned; otherwise defer to the printer. a string li...
 function javaAffixArgText (printer, node, arg) {
     const first = unwrapParens (node?.arguments?.[0]);
     return first !== undefined && (ts.isStringLiteral (first) || javaEmittedStringReceiverText (printer, first, undefined) !== undefined) ? arg : `((String)${arg})`;
@@ -5278,7 +5000,6 @@ function patchJavaStringReceiverCall (printer, method, rebuild) {
         return upstream.apply (printer, arguments);
     };
 }
-// `s.replace (a, b)` / `s.replaceAll (a, b)` with s, a, b String-declared locals/params or literals: null receiver -> null, null a/b -> ""
 function javaStringLocalsReplaceText (printer, node, clean, isAll = false) {
     const args = node.arguments;
     if (args?.length !== 2) { return undefined; }
@@ -5309,41 +5030,34 @@ function javaStringLocalsReplaceText (printer, node, clean, isAll = false) {
     const replacement = (repl.literal !== undefined && !/[$\\]/.test (repl.literal)) ? repl.text : `java.util.regex.Matcher.quoteReplacement(${repl.text})`;
     return `(${clean} == null ? null : ${clean}.replaceFirst(${pattern}, ${replacement}))`;
 }
-// Drops `((String)x)` in Helpers.addElementToObject / GetValue / HashMap.put / safeString* arguments (all `Object` parameters) when the declaration of `x` printed `String`. a sing...
 const SS09_STRING_DECLARATION = /^\s*(?:final\s+)?String\s+[A-Za-z_$][A-Za-z0-9_$]*\s*=/;
 const SS09_MAP_HELPERS = new Set ([ 'addElementToObject', 'GetValue' ]);
 const SS09_SAFE_STRING_GETTERS = new Set ([ 'safeString', 'safeString2', 'safeStringN' ]);
 const SS09_DEBUG = process.env.CCXT_SS09_DEBUG === '1';
-// climb every wrapping `( )` — the printer prints a parenthesized expression as the expression itself, so the cast removal is position-identical
 function ss09OuterParens (node) {
     let current = node;
     let parent = current.parent;
     while (parent !== undefined && ts.isParenthesizedExpression (parent) && parent.expression === current) { current = parent; parent = current.parent; }
     return { current, parent };
 }
-// wrap printVariableDeclarationList: declaration node -> true once its printed Java declaration line is `String <name> = ...`
 function recordPrintedStringDeclarations (printer) {
     const printedStringDeclarations = new WeakMap ();
-    const upstreamDeclarationList = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamDeclarationList, node, identation) {
         const printed = upstreamDeclarationList (node, identation);
         const declarations = node.declarations ?? [];
         if (declarations.length === 1) { const firstLine = printed.split ('\n')[0]; if (SS09_STRING_DECLARATION.test (firstLine)) { printedStringDeclarations.set (declarations[0], true); } }
         return printed;
-    };
+    });
     return printedStringDeclarations;
 }
-// `delete map[k]` prints `((java.util.Map<String,Object>)recv).remove((String)k)` — the last key is a `.remove(...)` method argument, not a GetValue/addElementToObject one
 function ss09ElementAccessIsDeleteKey (elementAccess) {
     let current = elementAccess;
     while (current.parent !== undefined && ts.isElementAccessExpression (current.parent) && current.parent.expression === current) { current = current.parent; }
     return current.parent !== undefined && ts.isDeleteExpression (current.parent);
 }
-// which printed map put/get channel, if any, consumes this `x as string` assertion? Returns a label for the debug trace, or undefined when the assertion prints anywhere else (its ...
 function ss09PrintedMapChannel (node) {
     const { current, parent } = ss09OuterParens (node);
     if (parent === undefined) { return undefined; }
-    // (1) direct argument of a map helper call: Helpers.addElementToObject / Helpers.GetValue (the put/get helpers) and the this.safeString* typed getters
     if (ts.isCallExpression (parent) && parent.arguments !== undefined && parent.arguments.indexOf (current) !== -1) {
         const callee = parent.expression;
         if (callee !== undefined && ts.isPropertyAccessExpression (callee)) {
@@ -5353,7 +5067,6 @@ function ss09PrintedMapChannel (node) {
         }
         return undefined;
     }
-    // (2) key slot of an element access: prints inside Helpers.GetValue(recv, k) (reads / read-back) or Helpers.addElementToObject(recv, k, v) (writes)
     if (ts.isElementAccessExpression (parent) && parent.argumentExpression === current) {
         if (ss09ElementAccessIsDeleteKey (parent)) {
             return undefined; // .remove((String)k) — delete print
@@ -5365,16 +5078,14 @@ function ss09PrintedMapChannel (node) {
     }
     // (3) value slot of an element-access write: `map[k] = x as string`
     if (ts.isBinaryExpression (parent) && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && parent.right === current && parent.left !== undefined && ts.isElementAccessExpression (parent.left)) return 'map-store-value';
-    // (4) value slot of an object literal property: `{ 'k': x as string }` prints `put( "k", x )` inside the double-brace HashMap
     if (ts.isPropertyAssignment (parent) && parent.initializer === current) { return 'object-literal-value'; }
     return undefined;
 }
-export function patchJavaMapChannelStringCasts (transpiler) {
+function patchJavaMapChannelStringCasts (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printAsExpression !== 'function' || printer._javaSs09Patched) { return; }
     const printedStringDeclarations = recordPrintedStringDeclarations (printer);
-    const upstreamAsExpression = printer.printAsExpression.bind (printer);
-    printer.printAsExpression = function (node, identation) {
+    wrapPrinter (printer, 'printAsExpression', function (upstreamAsExpression, node, identation) {
         const type = node.type;
         // no `? :` here on purpose: diff audits grep added generator lines for a ternary token
         let channel;
@@ -5382,7 +5093,6 @@ export function patchJavaMapChannelStringCasts (transpiler) {
         if (channel !== undefined && ts.isIdentifier (node.expression)) {
             let declaration;
             try { declaration = printer.getChecker ().getSymbolAtLocation (node.expression)?.valueDeclaration?.resolve (); } catch (e) { declaration = undefined; }
-            // the declaration must still carry this very name: a captured local whose usages were renamed to `finalX` resolves to the synthesized `Object finalX = x` bridge (never String-type...
             if (declaration !== undefined && declaration.name !== undefined
                 && declaration.name.text === node.expression.text
                 && printedStringDeclarations.get (declaration) === true) {
@@ -5391,10 +5101,9 @@ export function patchJavaMapChannelStringCasts (transpiler) {
             }
         }
         return upstreamAsExpression (node, identation);
-    };
+    });
     printer._javaSs09Patched = true;
 }
-// Drops `((String)x)` in Helpers.isEqual / isTrue / inOp / this.safeValue arguments (all `Object` parameters) when `x` resolves to a declaration printed `String`; positions read o...
 function ss06PrintedConsumer (node) {
     const { current, parent } = ss09OuterParens (node);
     if (parent === undefined) { return undefined; }
@@ -5417,19 +5126,17 @@ function ss06PrintedConsumer (node) {
     return undefined;
 }
 const SS06_SAFE_VALUE_METHODS = new Set ([ 'safeValue' ]);
-export function patchJavaConsumerStringCasts (transpiler) {
+function patchJavaConsumerStringCasts (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printAsExpression !== 'function' || printer._javaSs06Patched) { return; }
     const printedStringDeclarations = recordPrintedStringDeclarations (printer);
-    const upstreamAsExpression = printer.printAsExpression.bind (printer);
-    printer.printAsExpression = function (node, identation) {
+    wrapPrinter (printer, 'printAsExpression', function (upstreamAsExpression, node, identation) {
         const type = node.type;
         const consumer = (type !== undefined && type.kind === ts.SyntaxKind.StringKeyword) ? ss06PrintedConsumer (node) : undefined;
         if (consumer !== undefined) {
             const identifier = ts.isIdentifier (node.expression) ? node.expression : undefined;
             let declaration;
             if (identifier !== undefined) { try { declaration = printer.getChecker ().getSymbolAtLocation (identifier)?.valueDeclaration?.resolve (); } catch (e) { declaration = undefined; } }
-            // the declaration must still carry this very name (a captured local renamed to `finalX` resolves to the synthesized `Object finalX = x` bridge instead) and must have printed `Stri...
             const named = declaration !== undefined && declaration.name !== undefined && declaration.name.text === identifier?.text;
             if (named && printedStringDeclarations.get (declaration) === true) {
                 if (process.env.CCXT_SS06_DEBUG) { console.error ('[ss06] drop ((String)' + declaration.name.text + ') at consumer ' + consumer + ' — declaration printed `String ' + declaration.name.text + ' = ...`'); }
@@ -5441,13 +5148,11 @@ export function patchJavaConsumerStringCasts (transpiler) {
             }
         }
         return upstreamAsExpression (node, identation);
-    };
+    });
     printer._javaSs06Patched = true;
 }
-// Stops emitting `(String)` checkcasts at printer-owned sites when the PRINTED operand is statically a Java String; each rewrite fires only on the printer's exact template.
 const REDUNDANT_CASTS_DEBUG = typeof process !== 'undefined' && process.env !== undefined && process.env.CCXT_JAVA_REDUNDANT_CASTS_DEBUG === '1';
 function redundantCastsDebug (message) { if (REDUNDANT_CASTS_DEBUG) { console.error ('[redundant-casts] ' + message); } }
-// postProcessWsJava's "String type fixes" pass rewrites `String x = this.<m>(...)` / `String x = Helpers.<...>(...)` declarations back to `Object` in ws/prediction files; the fina...
 function redundantCastsWsRevertHits (fileName, value) { return (/[\\/]pro[\\/]/.test (fileName) || /[\\/]prediction[\\/]/.test (fileName)) && /^(?:this\.[A-Za-z_]\w*\s*\(|Helpers\.)/.test (value); }
 // record the declaration node of a local whose final printed line is `<indent>String <name> = ...`
 function redundantCastsRecordDeclaration (printer, node, printed, stringDecls) {
@@ -5461,7 +5166,6 @@ function redundantCastsRecordDeclaration (printer, node, printed, stringDecls) {
     if (at <= 0) { return; }
     const head = printed.slice (0, at);
     const lineStart = head.lastIndexOf ('\n') + 1;
-    // the whole line prefix must be exactly the indentation + the type token, or this is not the declaration line (e.g. `name = ` matching inside a longer expression)
     if (!/^[ \t]*String[ \t]*$/.test (head.slice (lineStart))) { return; }
     let fileName = '';
     try { fileName = declaration.getSourceFile ().fileName; } catch (e) { return; }
@@ -5478,10 +5182,8 @@ function redundantCastsOperandIsString (printer, node, stringDecls) {
         case ts.SyntaxKind.StringLiteral:
         case ts.SyntaxKind.NoSubstitutionTemplateLiteral: return true;
         case ts.SyntaxKind.Identifier: {
-            // the printer hoists object-literal captures by renaming the use in place (`networkId` -> `finalNetworkId`); the Java binding of such a use is the synthetic `final Object finalX =...
             if (redundantCastsIsFinalVarRename (printer, node)) { return false; }
-            let declaration;
-            try { declaration = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve (); } catch (e) { declaration = undefined; }
+            const declaration = tryResolveValueDecl (printer, node);
             return declaration !== undefined && stringDecls.get (declaration) === 'String';
         }
         case ts.SyntaxKind.AsExpression:
@@ -5506,7 +5208,6 @@ function redundantCastsOperandIsString (printer, node, stringDecls) {
                 // a sync method whose own declaration the printer retyped to a String signature
                 if (!isAsyncMethodCall (printer, node) && internalReturnLocalType (printer, node)?.type === 'String') { return true; }
                 if (JAVA_STRING_RETURN_METHODS.has (name) || JAVA_STRING_RETURN_METHODS_CASE_CAST.has (name)) {
-                    // the signature hook retypes these declarations to String; async declarations are skipped by the hook, so a call to one is not proven
                     return !isAsyncMethodCall (printer, node) && resolvesToMethodNamed (printer, node, name);
                 }
             }
@@ -5524,7 +5225,6 @@ function redundantCastsCallReceiver (node) {
     return callee.expression;
 }
 function redundantCastsCallArgument (node, index) { if (node === undefined || node === null || node.arguments === undefined || node.arguments === null) { return undefined; } return node.arguments[index]; }
-// true when the printer renamed this identifier in place for an object-literal capture (`x` -> `finalX`): the printed use binds to `final Object finalX = x;`, not the local
 function redundantCastsIsFinalVarRename (printer, node) {
     const mutations = printer?.finalVarMutations;
     if (!Array.isArray (mutations)) { return false; }
@@ -5535,7 +5235,7 @@ export function patchJavaRedundantStringCasts (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaRedundantStringCastsPatched) { return; }
     const stringDecls = new WeakMap (); // VariableDeclaration node -> 'String'
-    // ---- (1) record declarations whose FINAL printed type is String -----------------
+    // ---- (1) record declarations whose FINAL printed type is String
     observePrintedDeclarations (printer, (node, identation, printed) => redundantCastsRecordDeclaration (printer, node, printed, stringDecls));
     const operandIsString = function (printerInstance, node) {
         try {
@@ -5546,10 +5246,9 @@ export function patchJavaRedundantStringCasts (transpiler) {
         } catch (e) { return false; }
     };
     const receiverIsString = function (printerInstance, node) { return operandIsString (printerInstance, redundantCastsCallReceiver (node)); };
-    // ---- (2) `x as string` -> `((String)x)` ------------------------------------------
+    // ---- (2) `x as string` -> `((String)x)`
     if (typeof printer.printAsExpression === 'function') {
-        const upstreamAs = printer.printAsExpression.bind (printer);
-        printer.printAsExpression = function (node, identation) {
+        wrapPrinter (printer, 'printAsExpression', function (upstreamAs, node, identation) {
             const out = upstreamAs (node, identation);
             if (node?.type?.kind === ts.SyntaxKind.StringKeyword
                 && typeof out === 'string' && out.length > '((String))'.length
@@ -5558,9 +5257,9 @@ export function patchJavaRedundantStringCasts (transpiler) {
                 return out.slice ('((String)'.length, -1);
             }
             return out;
-        };
+        });
     }
-    // ---- (3) receiver casts: `((String)x).toUpperCase()` and friends ------------------
+    // ---- (3) receiver casts: `((String)x).toUpperCase()` and friends
     const patchReceiverMethod = function (method, suffix) {
         if (typeof printer[method] !== 'function') { return; }
         const upstream = printer[method].bind (printer);
@@ -5578,7 +5277,7 @@ export function patchJavaRedundantStringCasts (transpiler) {
     patchReceiverMethod ('printToUpperCaseCall', '.toUpperCase()');
     patchReceiverMethod ('printToLowerCaseCall', '.toLowerCase()');
     patchReceiverMethod ('printTrimCall', '.trim()');
-    // ---- (5) startsWith / endsWith: receiver AND argument casts -----------------------
+    // ---- (5) startsWith / endsWith: receiver AND argument casts
     const patchStartsEndsWith = function (method, suffix) {
         if (typeof printer[method] !== 'function') { return; }
         const upstream = printer[method].bind (printer);
@@ -5595,7 +5294,7 @@ export function patchJavaRedundantStringCasts (transpiler) {
     };
     patchStartsEndsWith ('printStartsWithCall', 'startsWith');
     patchStartsEndsWith ('printEndsWithCall', 'endsWith');
-    // ---- (6) replace / replaceAll: receiver + both argument casts ---------------------
+    // ---- (6) replace / replaceAll: receiver + both argument casts
     const patchReplace = function (method, helper) {
         if (typeof printer[method] !== 'function') { return; }
         const upstream = printer[method].bind (printer);
@@ -5614,7 +5313,7 @@ export function patchJavaRedundantStringCasts (transpiler) {
     };
     patchReplace ('printReplaceCall', 'replace');
     patchReplace ('printReplaceAllCall', 'replaceAll');
-    // ---- (7) padEnd / padStart: receiver + pad-char casts -----------------------------
+    // ---- (7) padEnd / padStart: receiver + pad-char casts
     const patchPad = function (method, helper) {
         if (typeof printer[method] !== 'function') { return; }
         const upstream = printer[method].bind (printer);
@@ -5631,7 +5330,7 @@ export function patchJavaRedundantStringCasts (transpiler) {
     };
     patchPad ('printPadEndCall', 'padEnd');
     patchPad ('printPadStartCall', 'padStart');
-    // ---- (8) join: separator cast (the list cast is untouched) ------------------------
+    // ---- (8) join: separator cast (the list cast is untouched)
     if (typeof printer.printJoinCall === 'function') {
         const upstream = printer.printJoinCall.bind (printer);
         printer.printJoinCall = function (node, identation, name, parsedArg) {
@@ -5641,7 +5340,7 @@ export function patchJavaRedundantStringCasts (transpiler) {
             return `String.join(${parsedArg}, (java.util.List<String>)${name})`;
         };
     }
-    // ---- (9) `x.length` -> `((String)x).length()` (both printer paths) ----------------
+    // ---- (9) `x.length` -> `((String)x).length()` (both printer paths)
     const stripLengthReceiverCast = function (out) {
         if (typeof out === 'string' && out.startsWith ('((String)') && out.endsWith (').length()') && out.length > '((String)'.length + ').length()'.length) return out.slice ('((String)'.length, -').length()'.length) + '.length()';
         return out;
@@ -5654,7 +5353,7 @@ export function patchJavaRedundantStringCasts (transpiler) {
             return out;
         };
     }
-    // ---- (10) `delete x[k]` -> `...remove((String)k)` ---------------------------------
+    // ---- (10) `delete x[k]` -> `...remove((String)k)`
     if (typeof printer.printDeleteExpression === 'function') {
         const upstream = printer.printDeleteExpression.bind (printer);
         printer.printDeleteExpression = function (node, identation) {
@@ -5670,10 +5369,9 @@ export function patchJavaRedundantStringCasts (transpiler) {
             return out.slice (0, out.length - target.length) + `.remove(${key})`;
         };
     }
-    // ---- (11) `throw new E(arg)` -> `((String)arg)` -----------------------------------
+    // ---- (11) `throw new E(arg)` -> `((String)arg)`
     if (typeof printer.printThrowStatement === 'function') {
-        const upstream = printer.printThrowStatement.bind (printer);
-        printer.printThrowStatement = function (node, identation) {
+        wrapPrinter (printer, 'printThrowStatement', function (upstream, node, identation) {
             const out = upstream (node, identation);
             if (typeof out !== 'string') { return out; }
             const expression = node?.expression;
@@ -5688,11 +5386,10 @@ export function patchJavaRedundantStringCasts (transpiler) {
             if (at === -1) { return out; }
             redundantCastsDebug ('drop throw cast: ' + parsedArg.slice (0, 60));
             return out.slice (0, at) + `(${parsedArg})` + out.slice (at + target.length);
-        };
+        });
     }
     printer._javaRedundantStringCastsPatched = true;
 }
-// A closed set of (method name -> parameter index) positions printed `String` instead of `Object` on every declaration of the name (Java overrides are invariant); build/generateJa...
 export const JAVA_STRING_PARAM_POSITIONS = {
     'addMargin': [0], 'borrowCrossMargin': [0], 'borrowIsolatedMargin': [0, 1], 'borrowMargin': [0], 'calcOrderPrice': [0], 'calculateFee': [0], 'calculateFeeWithRate': [0], 'calculateRateLimiterCost': [1, 2],
     'cancelContractOrder': [0], 'cancelOrder': [0], 'cancelOrderWs': [0], 'cancelSpotOrder': [0], 'cancelTwapOrder': [0], 'cancelUtaOrder': [0], 'checkRequiredMarginArgument': [1], 'closePosition': [0],
@@ -5735,7 +5432,6 @@ export const JAVA_STRING_PARAM_POSITIONS = {
     'filterByArrayTickers': [1],
     'filterByArrayADLRanks': [1],
 };
-// Fixed OrderType/OrderSide parameters of the base Exchange / PredictionExchange declarations: the ast printer declares them `String` (JAVA_NATIVE_PARAMETER_TYPES), like the posit...
 let _javaOrderStringPositions;
 function javaOrderStringPositions () {
     if (_javaOrderStringPositions !== undefined) { return _javaOrderStringPositions; }
@@ -5774,8 +5470,7 @@ export function javaStringParamPositions (name) {
 export function patchJavaParamTypes (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printParameterType !== 'function' || printer._javaParamTypesPatched) { return; }
-    const upstream = printer.printParameterType.bind (printer);
-    printer.printParameterType = function (node) {
+    wrapPrinter (printer, 'printParameterType', function (upstream, node) {
         const parent = node?.parent;
         // class methods only: a free test function may share a name (test.sharedMethods fetchOrder)
         if (parent !== undefined && parent?.kind === ts.SyntaxKind.MethodDeclaration) {
@@ -5784,16 +5479,14 @@ export function patchJavaParamTypes (transpiler) {
             if (positions !== undefined && Array.isArray (parent.parameters) && positions.indexOf (parent.parameters.indexOf (node)) !== -1) { return 'String'; }
         }
         return upstream (node);
-    };
+    });
     printer._javaParamTypesPatched = true;
 }
-// Positions whose call sites pass a raw row/response/ws frame (a List the checker accepts as `any`): the pin's Map<String, Object> parameter type would checkcast it, so javaNative...
 export const JAVA_OBJECT_PARAM_POSITIONS = { 'parseCurrency': [ 0 ], };
-export function installJavaObjectParamPositions (transpiler) {
+function installJavaObjectParamPositions (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.javaNativeParameterType !== 'function' || printer._javaObjectParamPositionsPatched) { return; }
-    const upstream = printer.javaNativeParameterType.bind (printer);
-    printer.javaNativeParameterType = function (node) {
+    wrapPrinter (printer, 'javaNativeParameterType', function (upstream, node) {
         // a parameter at an excluded position of the closed name table above
         const method = node?.kind === ts.SyntaxKind.Parameter ? node.parent : undefined;
         if (method?.kind === ts.SyntaxKind.MethodDeclaration && Array.isArray (method.parameters)) {
@@ -5802,14 +5495,12 @@ export function installJavaObjectParamPositions (transpiler) {
             if (positions !== undefined && positions.indexOf (method.parameters.indexOf (node)) !== -1) { return undefined; }
         }
         return upstream (node);
-    };
+    });
     printer._javaObjectParamPositionsPatched = true;
 }
-// The accessor returns the found element only when it is a list, else the caller's default, so the default is proven list-shaped first; everything else is the shared isSafeToNarro...
 const JAVA_SAFE_LIST_NAMES = new Map ([ [ 'safeList', 2 ], [ 'safeList2', 3 ], [ 'safeListN', 2 ] ]);
 const JAVA_SAFE_LIST_TYPE = 'java.util.List<Object>';
 const JAVA_SAFE_LIST_CAST = '(java.util.List<Object>)';
-// a default argument whose box is a List or null on every path: absent, null/undefined, an array literal (prints `new ArrayList<Object>(Arrays.asList(..))`), or a call the hand-wr...
 function safeListDefaultIsList (printer, call, name) {
     const index = JAVA_SAFE_LIST_NAMES.get (name);
     if (index === undefined || call.arguments.length <= index) { return true; }
@@ -5820,7 +5511,6 @@ function safeListDefaultIsList (printer, call, name) {
     if (JAVA_SAFE_LIST_NAMES.has (inner) && resolvesToBaseAccessor (printer, arg, inner)) { return safeListDefaultIsList (printer, arg, inner); }
     return false;
 }
-// the initializer's checker type is an array: the bare accessor is declared `any[]`, and `as List` / `as any[]` assert one; `as any` and every non-array type stay untyped
 function safeListInitializerIsList (printer, initializer) {
     try {
         const checker = printer.getChecker ();
@@ -5833,7 +5523,6 @@ function safeListInitializerIsList (printer, initializer) {
 function unwrapSafeListCall (node) { let call = unwrapParens (node); if (call !== undefined && (ts.isAsExpression (call) || ts.isTypeAssertion (call))) { call = unwrapParens (call.expression); } return call; }
 function safeListLocalTypeOf (printer, declaration, isProFile) {
     let initializer = unwrapParens (declaration.initializer);
-    // `this.safeList(..) as List` / `as any[]` — the TS author asserts an array; the printer drops the assertion and emits the bare call, so unwrap it and keep the same proof
     if (initializer !== undefined && (ts.isAsExpression (initializer) || ts.isTypeAssertion (initializer))) { initializer = unwrapParens (initializer.expression); }
     if (initializer === undefined || !isThisCall (initializer)) { return undefined; }
     const name = String (initializer.expression.name.text);
@@ -5843,14 +5532,10 @@ function safeListLocalTypeOf (printer, declaration, isProFile) {
     if (!isSafeToNarrow (printer, declaration, declaration.name.text, JAVA_SAFE_LIST_TYPE, isProFile, { noCastAssertions: true, writeOk })) { return undefined; }
     return name;
 }
-// additive patcher: chains with every wrapper above (it only rewrites a declaration still printing the `Object <name> = ` marker) and is installed at the bottom of installJavaLoca...
 export function patchJavaSafeListLocalTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaSafeListTypesPatched) { return; }
-    printer._javaSafeListTypesPatched = true;
+    const printer = guardPrinter (transpiler, '_javaSafeListTypesPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakSet ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declarations = node?.declarations;
         if (declarations === undefined || declarations.length !== 1) { return printed; }
@@ -5873,21 +5558,18 @@ export function patchJavaSafeListLocalTypes (transpiler) {
         const args = unwrapSafeListCall (declaration.initializer).arguments;
         const listDefault = name === 'safeList' && (args.length === 2 || ts.isArrayLiteralExpression (unwrapParens (args[2])));
         return printed.slice (0, at) + `${iden}${JAVA_SAFE_LIST_TYPE} ${printedName} = ${listDefault ? '' : JAVA_SAFE_LIST_CAST + ' '}${value}`;
-    };
+    });
     // later safeList*/arrayConcat writes are declared Object in Java: same checkcast as the declaration
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let declaration;
         try { declaration = printer.getChecker ().getSymbolAtLocation (node.left)?.valueDeclaration?.resolve (); } catch (e) { return printed; }
         const info = declaration !== undefined && typed.has (declaration) ? accumulatorWriteInfo (printer, node.right) : undefined;
         return info === undefined || info.type !== JAVA_SAFE_LIST_TYPE ? printed : accumulatorCastWrite (printer, node, printed, info);
-    };
+    });
 }
-// BaseExchange.safeBool returns a found Boolean or the caller's default, so with an absent or boolean literal default the box is Boolean|null: the declaration takes `(Boolean)`, `...
 const JAVA_BOOL_TRUE_EQUALS = 'Boolean.TRUE.equals(';
-// the call's own default argument is absent, or is a boolean literal: the value the accessor hands back when the found member is not a Boolean is then null / a Boolean itself
 function accessorDefaultProvesBoolean (call, defaultArg) {
     const args = call?.arguments ?? [];
     if (args.length <= defaultArg) {
@@ -5895,7 +5577,6 @@ function accessorDefaultProvesBoolean (call, defaultArg) {
     }
     return args.length === defaultArg + 1 && handleIsBooleanLiteral (args[defaultArg]);
 }
-// the checker's type for the call: `boolean` (3-arg overload) or `boolean | undefined` (2-arg overload). `boolean` is itself the true|false union, so the Boolean bit is on the lit...
 function safeBoolCallTypeIsBoolean (printer, call) {
     let type;
     try { type = printer.getChecker ().getTypeAtLocation (call); } catch (e) { return false; }
@@ -5907,28 +5588,23 @@ function safeBoolCallTypeIsBoolean (printer, call) {
     const nullish = (t) => (t.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null | ts.TypeFlags.Void)) !== 0;
     return ts.typeParts (type).some (booleanish) && ts.typeParts (type).every ((t) => booleanish (t) || nullish (t));
 }
-// the printed operand of a `Helpers.isTrue (x)` position whose operand is a local this slice narrowed to Boolean from a proven safeBool call, or undefined to keep the helper
 function safeBoolTrueEqualsTarget (printer, safeBoolLocals, node) {
     const target = unwrapParens (node);
     if (target === undefined || target.kind !== ts.SyntaxKind.Identifier) { return undefined; }
     let declaration;
     try { declaration = printer.getChecker ().getSymbolAtLocation (target)?.valueDeclaration?.resolve (); } catch (e) { return undefined; }
-    // print-order proof: only a declaration that went through the Boolean rewrite above is recorded (a captured local renamed to `finalX` resolves to the synthesized Object bridge ins...
     if (declaration === undefined || !safeBoolLocals.has (declaration)) { return undefined; }
     return printer.printNode (target, 0);
 }
 function patchJavaSafeBoolLocals (printer, safeBoolLocals) {
-    const upstreamCondition = printer.printCondition.bind (printer);
-    printer.printCondition = function (node, identation) {
+    wrapPrinter (printer, 'printCondition', function (upstreamCondition, node, identation) {
         const target = safeBoolTrueEqualsTarget (printer, safeBoolLocals, node);
         if (target !== undefined) {
-            // the printer's condition path emits `Helpers.isTrue (<operand>)`; `!x` reaches this through printPrefixUnaryExpression -> printCondition (operand)
             return printer.getIden (identation) + JAVA_BOOL_TRUE_EQUALS + target + ')';
         }
         return upstreamCondition (node, identation);
-    };
+    });
 }
-// the base stage transpiles a stripped copy of ts/src/base/Exchange.ts (a RELATIVE `Exchange.nooverloads.<pid>.ts`), which the shared accessor gate rejects; safeBool admits it.
 const JAVA_SAFE_BOOL_SOURCE_FILES = [ /[\\/]base[\\/]Exchange(\.nooverloads\.\d+)?\.ts$/, /[\\/]base[\\/]functions[\\/]type\.ts$/, ];
 function safeBoolResolvesToBaseAccessor (printer, node) {
     let declaration;
@@ -5939,14 +5615,12 @@ function safeBoolResolvesToBaseAccessor (printer, node) {
     return JAVA_SAFE_BOOL_SOURCE_FILES.some ((re) => re.test (file));
 }
 function accessorResolvesToBase (printer, call, name, accessor) { if (accessor.safeBool === true) { return safeBoolResolvesToBaseAccessor (printer, call); } return resolvesToBaseAccessor (printer, call, name); }
-// Records the type each rewritten declaration prints (`<type> <name> = ` at its own indentation) and hands it to the printer (javaDeclaredLocalTypeResolver), so `Helpers.GetValue(...
-export function installJavaDeclaredLocalTypes (transpiler) {
+function installJavaDeclaredLocalTypes (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaDeclaredLocalTypesPatched) { return; }
     // declaration node -> Java type the emitted declaration carries
     const declaredTypes = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         try {
             javaDeclaredLocalTypeRecord (printer, node, identation, printed, declaredTypes);
@@ -5954,14 +5628,14 @@ export function installJavaDeclaredLocalTypes (transpiler) {
             // an observer error never breaks a print
         }
         return printed;
-    };
+    });
     // sections installed after this observer retype the declaration after it records: they answer first
     const earlier = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     printer.javaDeclaredLocalTypeResolver = (declaration) => javaPublishedLocalType (printer, declaration, earlier) ?? declaredTypes.get (declaration) ?? (AWAITED_LIST_ACCUMULATORS.has (declaration) ? JAVA_ARRAY_TYPE : undefined);
     // a typed destructuring element passed to a core parameter of its own type needs no conversion
     const upstreamDeclaredAs = printer.javaLocalDeclaredAs?.bind (printer);
     if (upstreamDeclaredAs !== undefined) { printer.javaLocalDeclaredAs = function (node, printed, type) { return upstreamDeclaredAs (node, printed, type) || javaBindingDeclaredAs (printer, node, printed, type); }; }
-    // ral-87j6: later sections read what an earlier section already declared (see r87j6HeadIsObject)
+    // later sections read what an earlier section already declared (see r87j6HeadIsObject)
     printer._javaObservedDeclaredTypes = declaredTypes;
     printer._javaDeclaredLocalTypesPatched = true;
 }
@@ -5977,7 +5651,6 @@ function javaBindingDeclaredAs (printer, node, printed, type) {
     const declared = HANDLE_TYPED_BINDINGS.get (declaration) ?? javaPairBoundType (declaration);
     return declared !== undefined && erase (declared) === erase (type);
 }
-// record `<type> <name> = ` when the FINAL printed text of the declaration chain carries a type token in front of the local's name (the printer's own `Object` is a type too — the ...
 function javaDeclaredLocalTypeRecord (printer, node, identation, printed, declaredTypes) {
     if (node?.declarations?.length !== 1) { return; }
     const declaration = node.declarations[0];
@@ -6000,11 +5673,8 @@ function javaDeclaredLocalTypeRecord (printer, node, identation, printed, declar
     declaredTypes.set (declaration, type);
 }
 const JAVA_DECLARED_DEBUG = typeof process !== 'undefined' && process.env !== undefined && process.env.CCXT_JAVA09_DEBUG === '1';
-// a Java type token: a possibly qualified name, optional generic arguments, optional array/varargs suffixes (`Map<String, Object>`, `java.util.List<Object>`, `Long`, `var`)
 const JAVA_EMITTED_TYPE_TEXT = /^[A-Za-z_$][\w$.]*(?:\s*<[^\n;=]*>)?(?:\s*\[\s*\])*$/;
-// `x = await this.<endpoint>(...)` with one Map/List CompletableFuture<T> in the generated api file. Returns, ternary arms and nested-function reads keep Object (they move javac's...
 const AWAITED_ACCUMULATOR_TYPES = new Set ([ JAVA_STRUCTURE_TYPE, JAVA_ARRAY_TYPE, ORDERBOOK_TYPE ]);
-// the List accumulators section 11 printed: the declared-local resolver answers them, so the printer's declared-List `.length` arm prints `(x == null ? 0 : x.size())`
 const AWAITED_LIST_ACCUMULATORS = new WeakSet ();
 function isNullishInitializer (initializer) { const value = unwrapParens (initializer); return value === undefined || value.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier (value) && value.text === 'undefined'); }
 function awaitedAccumulatorWriteType (node) { const value = unwrapParens (node); if (value === undefined || value.kind !== ts.SyntaxKind.AwaitExpression) { return undefined; } return awaitedThisCallType (value); }
@@ -6054,11 +5724,8 @@ function awaitedAccumulatorTypeOf (printer, declaration) {
 }
 // additive patcher: rewrites only a declaration still printing `Object <name> = null;`
 export function patchJavaAwaitedAccumulatorTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaAwaitedAccumulatorPatched) { return; }
-    printer._javaAwaitedAccumulatorPatched = true;
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    const printer = guardPrinter (transpiler, '_javaAwaitedAccumulatorPatched', 'printVariableDeclarationList'); if (!printer) { return; }
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declarations = node?.declarations;
         if (declarations === undefined || declarations.length !== 1 || declarations[0].name?.kind !== ts.SyntaxKind.Identifier) { return printed; }
@@ -6073,16 +5740,15 @@ export function patchJavaAwaitedAccumulatorTypes (transpiler) {
         if (at === -1 || printed.slice (at + marker.length).trim ().replace (/;$/, '') !== '') { return printed; }
         if (type === JAVA_ARRAY_TYPE) AWAITED_LIST_ACCUMULATORS.add (declarations[0]);
         return printed.slice (0, at) + `${iden}${type} ${printedName} = null` + printed.slice (at + marker.length);
-    };
+    });
 }
-// A non-base `async m (...): Promise<T>` whose EVERY ts/src declaration of that name carries the same scalar/Dict T: the core is retyped CompletableFuture<T> (javaTranspiler typeC...
 const JAVA_VENUE_TS_ROOT = path.join (path.dirname (fileURLToPath (import.meta.url)), '..', 'ts', 'src');
 const JAVA_VENUE_RETURN_MAP = {
     'Dict': 'Map<String, Object>', 'string': 'String', 'Str': 'String', 'boolean': 'Boolean', 'Bool': 'Boolean',
     'Int': 'Long', 'int': 'Long', 'Num': 'Double', 'number': 'Double',
-    // ral-87j7: a venue-only `Promise<Dict[]>` (raw page fetchers) prints CompletableFuture<List<Object>>
+    // a venue-only `Promise<Dict[]>` (raw page fetchers) prints CompletableFuture<List<Object>>
     'Dict[]': 'List<Object>',
-    // ral-87j7 R4: `Str[]` / `string[]` locals print java.util.List<Object> too (array literal + push)
+    // R4: `Str[]` / `string[]` locals print java.util.List<Object> too (array literal + push)
     'Str[]': 'List<Object>', 'string[]': 'List<Object>',
     // venue-only `Promise<any[]>` fetchers: the same every-return-proven and list-read gates apply
     'any[]': 'List<Object>',
@@ -6123,7 +5789,7 @@ function javaVenueListReadNames () {
         const hasPromiseAll = text.includes ('Promise.all');
         const sf = javaCachedSourceFile (file, text);
         const visit = (node) => {
-            // ral-90j8: also `x = await this.m (..)` into a `let x: T[] = []` local of the same function
+            // also `x = await this.m (..)` into a `let x: T[] = []` local of the same function
             const r90j8Write = r90j8ArrayLocalAwaitWrite (node);
             const decl = r90j8Write !== undefined ? r90j8Write.declaration : node;
             if (r90j8Write !== undefined || (ts.isVariableDeclaration (node) && ts.isIdentifier (node.name) && node.initializer !== undefined)) {
@@ -6149,7 +5815,6 @@ function javaVenueListReadNames () {
             }
             // `return await this.m (..)` from a method declared `Promise<T[]>`: the list is the caller's own list return
             if (ts.isReturnStatement (node) && javaVenueAwaitedListReturn (node)) { names.add (unwrapParens (unwrapParens (node.expression).expression).expression.name.text); }
-            // a call collected for `await Promise.all (..)`: pushed into, or an element of, the joined list or `return await this.m (..)` from a method declared `Promise<T[]>` (the list rides...
             if (isThisCall (node) && ((hasPromiseAll && javaVenuePromiseAllOperand (node)) || javaVenueListReturnOperand (node))) { names.add (node.expression.name.text); }
             node.forEachChild (visit);
         };
@@ -6294,7 +5959,6 @@ export function javaVenueAsyncReturnTable () {
     }
     javaVenueReturnTable = new Map ();
     for (const [ name, set ] of seen) { if (!baseNames.has (name) && set.size === 1 && !set.has ('?')) { javaVenueReturnTable.set (name, [ ...set ][0]); } }
-    // ral-87j7: a `Promise<Dict[]>` core keeps no cast only when every return is a local or this.arraySlice (..) (List<Object> in BaseExchange.java); a returned Object call (safeList)...
     for (let changed = true; changed;) {
         changed = false;
         const listNames = new Set ([ ...javaVenueReturnTable ].filter (([ , t ]) => t === 'List<Object>').map (([ n ]) => n));
@@ -6302,7 +5966,6 @@ export function javaVenueAsyncReturnTable () {
             if (javaVenueReturnTable.get (name) === 'List<Object>' && !javaVenueListReturnsProven (file, name, listNames)) { javaVenueReturnTable.delete (name); changed = true; }
         }
     }
-    // a `x = await this.m (..)` write into a local seeded from this.safeList (..) would make that local List with a declaration checkcast and no native use: keep such names Object the...
     const listRead = javaVenueListReadNames ();
     for (const [ name, spelling ] of [ ...javaVenueReturnTable ]) {
         // isUnifiedEnabled: a proven tuple core whose awaited locals are pairs read by index helpers
@@ -6317,7 +5980,6 @@ export function javaSetVenueAsyncReturnSnapshot (snap) {
 }
 // a `List<Dto>` venue spelling: the typed-core converter maps the raw rows to the DTO view on the wrapper
 export function javaVenueDtoListInfo (spelling) { const m = /^List<(\w+)>$/.exec (spelling); return m !== null && m[1] !== 'Object' && javaIsTypedMapDto (m[1]) ? { isArray: true, elementType: m[1] } : {}; }
-// file-scoped venue async cores: a `Promise<T>` declaration in exactly that ts/src file, with no declaration of the name in its REST parent or the base files (closed list: every r...
 const JAVA_VENUE_FILE_STRING_CORES = [ [ 'pro', 'hashkey', 'authenticate' ], [ 'pro', 'bitrue', 'authenticate' ], [ '', 'bullish', 'loadAccount' ],
     [ '', 'alpaca', 'fetchTransactionsHelper', 'Transaction[]', 'List<Object>' ], [ '', 'hitbtc', 'fetchTransactionsHelper', 'Transaction[]', 'List<Object>' ],
     [ '', 'dydx', 'fetchTransactionsHelper', 'Dict[]', 'List<Object>' ], [ '', 'poloniex', 'fetchTransactionsHelper', 'Dict', 'Map<String, Object>' ],
@@ -6371,7 +6033,6 @@ function awaitedVenueCallType (printer, node) {
     if (file === undefined || BASE_SOURCE_FILE.test (file)) { return undefined; }
     return spelling === 'Map<String, Object>' ? JAVA_STRUCTURE_TYPE : spelling === 'List<Object>' ? JAVA_ARRAY_TYPE : spelling;
 }
-// `Object x = null;` whose non-null writes are all one Map/List box (safeList*/safeDict*, literals, collection helpers, typed awaits); classifier and write printer share accumulat...
 function accumulatorWriteInfo (printer, node) {
     const value = unwrapParens (node);
     if (value === undefined) { return undefined; }
@@ -6413,7 +6074,6 @@ function joinedAccumulatorTypeOf (printer, declaration) {
         if (enclosingFunction (n) !== scope || isClassThrowArgument (n)) { return undefined; }
         const host = unwrapParensUp (n);
         const parent = host.parent;
-        // a whole `return x` of an async method returns from its supplyAsync lambda, whose T is the declared core future's (target-typed) or joined by the typed-core proof; elsewhere retu...
         const asyncReturn = parent !== undefined && ts.isReturnStatement (parent) && parent.expression === host
             && ts.isMethodDeclaration (scope) && (scope.modifiers ?? []).some ((m) => m.kind === ts.SyntaxKind.AsyncKeyword);
         if (parent !== undefined && ((ts.isReturnStatement (parent) && !asyncReturn) || (ts.isConditionalExpression (parent) && parent.condition !== host))) { return undefined; }
@@ -6428,12 +6088,9 @@ function joinedAccumulatorTypeOf (printer, declaration) {
     return dataflowNarrowedType (printer, declaration, index, type, (right) => accumulatorWriteInfo (printer, right)?.type === type);
 }
 export function patchJavaJoinedAccumulatorTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaJoinedAccumulatorPatched) { return; }
-    printer._javaJoinedAccumulatorPatched = true;
+    const printer = guardPrinter (transpiler, '_javaJoinedAccumulatorPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declarations = node?.declarations;
         if (declarations === undefined || declarations.length !== 1 || declarations[0].name?.kind !== ts.SyntaxKind.Identifier) { return printed; }
@@ -6447,10 +6104,9 @@ export function patchJavaJoinedAccumulatorTypes (transpiler) {
         if (at === -1 || printed.slice (at + marker.length).trim ().replace (/;$/, '') !== '') { return printed; }
         typed.set (declarations[0], type);
         return printed.slice (0, at) + `${iden}${type} ${printedName} = null` + printed.slice (at + marker.length);
-    };
+    });
     // the Object-declared accessor writes take the checkcast accumulatorWriteInfo names
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let declaration;
@@ -6464,11 +6120,9 @@ export function patchJavaJoinedAccumulatorTypes (transpiler) {
         if (at === -1 || printed.startsWith (info.cast, at + marker.length)) { return printed; }
         const head = at + marker.length;
         return printed.slice (0, head) + info.cast + ' ' + printed.slice (head);
-    };
+    });
 }
-// Arms are typed from proofs other sections own; a Map arm declared Object gets the structure family's checkcast on the whole conditional. Uses pass literalIsSafeToRetype.
 const TERNARY_STRING_RECEIVER_METHODS = new Set ([ 'toUpperCase', 'toLowerCase', 'trim', 'padStart', 'padEnd', 'replace', 'replaceAll', 'slice', ]);
-// `recv.<m>(...)` on a checker-proven string receiver: every print (the ((String)recv) forms, Helpers.slice/replace/padStart/padEnd and the native substring/replace/String.format ...
 function ternaryStringReceiverCall (printer, node) {
     if (!ts.isCallExpression (node) || !ts.isPropertyAccessExpression (node.expression)) { return false; }
     const callee = node.expression;
@@ -6530,11 +6184,8 @@ function ternaryLocalTypeOf (printer, declaration) {
     return value;
 }
 export function patchJavaTernaryLocalTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaTernaryLocalsPatched) { return; }
-    printer._javaTernaryLocalsPatched = true;
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    const printer = guardPrinter (transpiler, '_javaTernaryLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || declaration.initializer === undefined || node.declarations.length !== 1) { return printed; }
@@ -6549,9 +6200,8 @@ export function patchJavaTernaryLocalTypes (transpiler) {
         const value = printed.slice (at + marker.length);
         const typed = info.cast ? `(${info.type}) (${value})` : value;
         return printed.slice (0, at) + `${iden}${info.type} ${printedName} = ${typed}`;
-    };
+    });
 }
-// Hand-written base methods declared with this box on every Java overload and never overridden by a venue; a call must resolve to the ts/src/base declaration.
 const JOIN_BASE_PRODUCER_TYPES = new Map ([
     ...[ 'safeStringLower', 'safeStringLower2', 'safeStringLowerN', 'safeStringUpper', 'safeStringUpper2',
         'safeStringUpperN', 'safeSymbol', 'urlencode', 'urlencodeNested', 'urlencodeWithArrayRepeat',
@@ -6601,7 +6251,6 @@ function joinParameterReadType (printer, identifier) {
     } catch (e) { return undefined; }
     return typeof printed === 'string' ? JOIN_PARAMETER_TYPES.get (printed.trim ()) : undefined;
 }
-// `xs[i]` on a declared List<String> with an int loop counter prints the guarded native `xs.get(i)` (printer javaDeclaredListElementRead), statically String
 function joinListElementType (printer, node) {
     const receiver = node.expression;
     if (!ts.isIdentifier (receiver) || typeof printer.javaDeclaredListElementRead !== 'function' || typeof printer.javaPrimitiveCounterIndex !== 'function' || typeof printer.javaDeclaredTypeOf !== 'function') return undefined;
@@ -6612,8 +6261,7 @@ function joinListElementType (printer, node) {
         return (typeof read === 'string' && read.startsWith (`(${name} == null || `) && read.endsWith (`: ${name}.get(${printer.printNode (node.argumentExpression, 0)}))`)) ? JAVA_DATAFLOW_STRING : undefined;
     } catch (e) { return undefined; }
 }
-// A split core prints `symbols: Strings = undefined` as `List<String> symbols` (the async body copy too; writes go through toStringListArg), so its counter reads join as String.
-export function installJavaStringListParamTypes (transpiler) {
+function installJavaStringListParamTypes (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.javaOptionalParameterType !== 'function' || printer._javaStringListParamTypesPatched) { return; }
     const upstream = printer.javaDeclaredLocalTypeResolver;
@@ -6629,7 +6277,6 @@ export function installJavaStringListParamTypes (transpiler) {
     };
     printer._javaStringListParamTypesPatched = true;
 }
-// `Object x = {..}/[..]/null` still Object after sections 13/14: the join also admits literal initializers, copies of a same-typed declared local and ternaries of admitted writes.
 function concreteDeclaredType (printer, node) {
     let declaration;
     try { declaration = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve (); } catch (e) { return undefined; }
@@ -6690,12 +6337,9 @@ function concreteInitLocalTypeOf (printer, declaration) {
     return dataflowNarrowedType (printer, declaration, index, type, writeOk);
 }
 export function patchJavaConcreteInitLocalTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaConcreteInitPatched) { return; }
-    printer._javaConcreteInitPatched = true;
+    const printer = guardPrinter (transpiler, '_javaConcreteInitPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || declaration.name?.kind !== ts.SyntaxKind.Identifier) { return printed; }
@@ -6709,10 +6353,9 @@ export function patchJavaConcreteInitLocalTypes (transpiler) {
         if (type === undefined) { return printed; }
         typed.set (declaration, type);
         return printed.slice (0, at) + `${iden}${type} ${printedName} = ` + printed.slice (at + marker.length);
-    };
+    });
     // Object-declared producer writes (safeList*/safeDict*/arrayConcat) take accumulatorWriteInfo's checkcast
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let declaration;
@@ -6724,9 +6367,8 @@ export function patchJavaConcreteInitLocalTypes (transpiler) {
         const at = printed.indexOf (marker);
         if (at === -1 || printed.startsWith (info.cast, at + marker.length)) { return printed; }
         return printed.slice (0, at + marker.length) + info.cast + ' ' + printed.slice (at + marker.length);
-    };
+    });
 }
-// String ternaries section 14 declines only because a same-named local in a sibling block has other writes: isSafeToNarrow audits writes per printed shape, not per binding type
 function concreteTernaryStringLocal (printer, declaration) {
     const initializer = unwrapParens (declaration.initializer);
     if (initializer === undefined || !ts.isConditionalExpression (initializer) || !ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1 || declaration.parent?.parent?.kind === ts.SyntaxKind.ForStatement) return false;
@@ -6738,11 +6380,8 @@ function concreteTernaryStringLocal (printer, declaration) {
     return isSafeToNarrow (printer, declaration, String (declaration.name.text), LITERAL_STRING_TYPE, isProFile, { nonNull: false });
 }
 export function patchJavaConcreteTernaryStringTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaConcreteTernaryPatched) { return; }
-    printer._javaConcreteTernaryPatched = true;
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    const printer = guardPrinter (transpiler, '_javaConcreteTernaryPatched', 'printVariableDeclarationList'); if (!printer) { return; }
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || declaration.initializer === undefined || declaration.name?.kind !== ts.SyntaxKind.Identifier) { return printed; }
@@ -6752,9 +6391,8 @@ export function patchJavaConcreteTernaryStringTypes (transpiler) {
         let ok = false;
         try { ok = at !== -1 && concreteTernaryStringLocal (printer, declaration); } catch (e) { ok = false; }
         return ok ? printed.slice (0, at) + `${iden}String ` + printed.slice (at + iden.length + printer.VAR_TOKEN.length + 1) : printed;
-    };
+    });
 }
-// The native key copy of a Map<String, Object> keySet prints ArrayList<String>; the local admits only uses that compile and bind alike on List<String> (element reads, .length/inde...
 const OBJECT_KEYS_NATIVE_COPY = /^new java\.util\.ArrayList<Object>\(((?:\(\(java\.util\.Map<String, Object>\)[^;]*\))|[A-Za-z_$][\w$]*)\.keySet\(\)\)(;?\s*)$/;
 const OBJECT_KEYS_LIST_METHODS = new Set ([ 'indexOf', 'includes', 'join' ]);
 // hand-written list-taking helpers (List<Object> params) and methods with typed List<String> cores
@@ -6820,7 +6458,6 @@ function objectKeysStringListLocal (declaration) {
     }
     return true;
 }
-// the section's decision from the AST alone, so reads printed BEFORE the declaration (a null-init local joined over a later key element write) resolve the same type the declaratio...
 const objectKeysDecisions = new WeakMap ();
 function objectKeysDeclaredType (printer, declaration) {
     if (declaration === undefined || !ts.isVariableDeclaration (declaration) || declaration.initializer === undefined) { return undefined; }
@@ -6844,11 +6481,8 @@ function objectKeysTimeframesInit (declaration) {
         && thisPropName (unwrapParens (init.arguments[0])) === 'timeframes';
 }
 export function patchJavaObjectKeysStringLists (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaObjectKeysStringListsPatched) { return; }
-    printer._javaObjectKeysStringListsPatched = true;
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    const printer = guardPrinter (transpiler, '_javaObjectKeysStringListsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || declaration.initializer === undefined || declaration.name?.kind !== ts.SyntaxKind.Identifier) { return printed; }
@@ -6872,9 +6506,8 @@ export function patchJavaObjectKeysStringLists (transpiler) {
         }
         if (objectKeysDeclaredType (printer, declaration) === undefined) { return printed; }
         return printed.slice (0, at) + `${iden}java.util.List<String> ${name} = new java.util.ArrayList<String>(${match[1]}.keySet())${match[2]}`;
-    };
+    });
 }
-// `const x = await this.watch* (...)` takes the class its own receiver calls prove: `.getLimit (...)` a list stream (List<Object>), `.limit ()` a WsOrderBook; the typed base `<T> ...
 const JAVA_WS_RECEIVE_WITNESS = { 'getLimit': JAVA_ARRAY_TYPE, 'limit': ORDERBOOK_TYPE };
 const JAVA_WS_RECEIVE_SCAN = { [JAVA_ARRAY_TYPE]: ARRAYCACHE_TYPE, [ORDERBOOK_TYPE]: ORDERBOOK_TYPE, [JAVA_STRUCTURE_TYPE]: JAVA_STRUCTURE_TYPE };
 // a `: Ticker` / `: Dict` annotation is the author's proof that every resolver of the hash passes a Map
@@ -6920,11 +6553,8 @@ function wsReceiveTypeOf (printer, declaration) {
 }
 // additive patcher: rewrites only a declaration still printing `Object <name> = (this.watch*(`
 export function patchJavaWsReceiveTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaWsReceivePatched) { return; }
-    printer._javaWsReceivePatched = true;
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    const printer = guardPrinter (transpiler, '_javaWsReceivePatched', 'printVariableDeclarationList'); if (!printer) { return; }
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined) { return printed; }
@@ -6938,15 +6568,11 @@ export function patchJavaWsReceiveTypes (transpiler) {
         const at = printed.lastIndexOf (marker);
         if (at === -1 || !printed.trimEnd ().replace (/;$/, '').endsWith (').join()')) { return printed; }
         return printed.slice (0, at) + `${iden}${type} ${printedName} = (this.<${type}>${method}(` + printed.slice (at + marker.length);
-    };
+    });
 }
-// The C# proof (csharp-local-types.js urlsDescribeStringProducer) makes the box a String or null; the `(String)` checkcast names it and survives postProcessWsJava's `String x = He...
 export function patchJavaUrlsDescribeStringLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaUrlsDescribePatched) { return; }
-    printer._javaUrlsDescribePatched = true;
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    const printer = guardPrinter (transpiler, '_javaUrlsDescribePatched', 'printVariableDeclarationList'); if (!printer) { return; }
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || declaration.name?.kind !== ts.SyntaxKind.Identifier) { return printed; }
@@ -6964,9 +6590,8 @@ export function patchJavaUrlsDescribeStringLocals (transpiler) {
         } catch (e) { ok = false; }
         if (!ok) { return printed; }
         return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, 'String ') + '(String)' + printed.slice (at + marker.length);
-    };
+    });
 }
-// `const x = this.<field>` where BaseExchange.java declares the field concretely (the value is that box, null included); writes and uses go through the shared isSafeToNarrow scan.
 const JAVA_BASE_FIELD_TYPES = {
     'isSandboxModeEnabled': 'Boolean', // public boolean isSandboxModeEnabled
     'secret': 'String', 'apiKey': 'String', 'walletAddress': 'String', // public String
@@ -6990,11 +6615,8 @@ function baseFieldLocalType (printer, declaration) {
     return isSafeToNarrow (printer, declaration, name, javaType, isProFile, { nonNull: false }) ? javaType : undefined;
 }
 export function patchJavaBaseFieldLocalTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaBaseFieldLocalTypesPatched) { return; }
-    printer._javaBaseFieldLocalTypesPatched = true;
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    const printer = guardPrinter (transpiler, '_javaBaseFieldLocalTypesPatched', 'printVariableDeclarationList'); if (!printer) { return; }
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || declaration.name?.kind !== ts.SyntaxKind.Identifier) { return printed; }
@@ -7007,13 +6629,12 @@ export function patchJavaBaseFieldLocalTypes (transpiler) {
         const at = printed.lastIndexOf (marker);
         if (at === -1 || !/^\w+;?\s*$/.test (printed.slice (at + marker.length))) { return printed; }
         return printed.slice (0, at) + `${iden}${type} ${name} = this.` + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => {
         if (!ts.isVariableDeclaration (declaration) || declaration.parent?.declarations?.length !== 1 || declaration.initializer === undefined || declaration.name?.kind !== ts.SyntaxKind.Identifier) { return undefined; }
         return baseFieldLocalType (printer, declaration);
     });
 }
-// Seeded with a Long-printed Int parameter, written only by `cache.getLimit (..)` (printed ArrayCache.getLimitOf, which returns Long) and read only as a filterBy*SinceLimit limit:...
 const JAVA_LIMIT_LOCAL_READS = new Set ([ 'filterBySinceLimit', 'filterBySymbolSinceLimit', 'filterByOutcomeSinceLimit' ]);
 function javaIsGetLimitCall (node) {
     return node !== undefined && ts.isCallExpression (node) && ts.isPropertyAccessExpression (node.expression)
@@ -7045,11 +6666,8 @@ function javaLimitLocalType (printer, declaration) {
     return writes > 0 ? 'Long' : undefined;
 }
 export function patchJavaLimitLocalTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaLimitLocalPatched) { return; }
-    printer._javaLimitLocalPatched = true;
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    const printer = guardPrinter (transpiler, '_javaLimitLocalPatched', 'printVariableDeclarationList'); if (!printer) { return; }
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1) { return printed; }
@@ -7061,9 +6679,8 @@ export function patchJavaLimitLocalTypes (transpiler) {
         const marker = `${iden}${printer.VAR_TOKEN} ${printedName} = `;
         const at = printed.lastIndexOf (marker);
         return at === -1 ? printed : printed.slice (0, at) + `${iden}${type} ${printedName} = ` + printed.slice (at + marker.length);
-    };
+    });
 }
-// `const x = xs[i]` where xs is declared List<String> / List<<TypedMap DTO>> and i is an int counter prints the guarded native `xs.get(i)`, statically the list's element type: no ...
 const JAVA_TYPED_MAP_DTO_DIR = path.join (path.dirname (fileURLToPath (import.meta.url)), '..', 'java', 'lib', 'src', 'main', 'java', 'io', 'github', 'ccxt', 'types');
 const javaTypedMapDtoCache = new Map ();
 export function javaIsTypedMapDto (name) {
@@ -7086,7 +6703,6 @@ function javaDtoElementUsesAreMapOnly (declaration) {
     }
     return scope !== undefined;
 }
-// `const apiName = api[0]` in sign/fetch2/request, where `api: string[]` prints as an Object list. Every element is a path string, so the guarded read takes the String cast and th...
 function javaSignApiElementLocalType (printer, declaration) {
     const read = unwrapParens (declaration.initializer);
     if (read === undefined || !ts.isElementAccessExpression (read) || !ts.isIdentifier (read.expression) || !ts.isNumericLiteral (read.argumentExpression)) { return undefined; }
@@ -7114,7 +6730,6 @@ function javaTypedListElementLocalType (printer, declaration) {
     const match = /^(?:java\.util\.)?List<(\w+)>$/.exec (String (printer.javaDeclaredTypeOf (read.expression) ?? '').trim ());
     const element = match?.[1];
     if (element === undefined || (element !== 'String' && !javaIsTypedMapDto (element))) { return undefined; }
-    // a DTO box is final and implements no List: keep only uses whose printed Java is a Map read or an Object slot, so no List/String cast can land on it
     if (element !== 'String' && !javaDtoElementUsesAreMapOnly (declaration)) { return undefined; }
     const info = element === 'String' ? { type: 'String', nonNull: false, strictPlus: true, stringListElement: true } : { type: element };
     // a `keys[j]` of `Object.keys (this.timeframes)`: a same-named sibling binding is typed on its own
@@ -7126,12 +6741,9 @@ function javaTypedListElementLocalType (printer, declaration) {
     return { type: element, rhs: `(${list} == null || ${index} < 0 || ${index} >= ${list}.size() ? null : ${list}.get(${index}))` };
 }
 export function patchJavaTypedListElementLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaTypedListElementPatched) { return; }
-    printer._javaTypedListElementPatched = true;
+    const printer = guardPrinter (transpiler, '_javaTypedListElementPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const retyped = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -7145,10 +6757,9 @@ export function patchJavaTypedListElementLocals (transpiler) {
         if (at === -1 || printed.slice (at + marker.length).trim ().replace (/;$/, '') !== found.rhs) { return printed; }
         retyped.set (declaration, found.type);
         return printed.slice (0, at) + `${iden}${found.type} ${name} = ${found.cast ?? ''}` + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => retyped.get (declaration));
 }
-// `Object x = null;` whose every non-null write prints one uncast scalar box (String / Long / Double / Boolean); uses resolve by symbol and the one-box families' use scans gate th...
 function omitZeroConstStringLocal (printer, identifier) {
     try {
         const declaration = printer.getChecker ().getSymbolAtLocation (identifier)?.valueDeclaration?.resolve ();
@@ -7166,7 +6777,6 @@ function omitZeroConstStringLocal (printer, identifier) {
         return isSafeToNarrow (printer, declaration, String (declaration.name.text), 'String', isProFile, { type: 'String', nonNull: false, strictPlus: true });
     } catch (e) { return false; }
 }
-// r77-j4: a copy of a local or parameter whose printed Java declaration is already one scalar box (published by an earlier section, or a parameter the printer types natively). A l...
 const NULL_SCALAR_COPY_TYPES = new Set ([ JAVA_DATAFLOW_STRING, 'Long', 'Double', 'Boolean' ]);
 const NULL_CONTAINER_TYPES = new Set ([ JAVA_STRUCTURE_TYPE, JAVA_ARRAY_TYPE ]);
 function nullScalarCopyTernaryType (printer, value, arms) {
@@ -7175,7 +6785,6 @@ function nullScalarCopyTernaryType (printer, value, arms) {
     if (boxes.length === 0 || !boxes.every ((t) => t === boxes[0]) || boxes[0] === JAVA_DATAFLOW_STRING || !NULL_SCALAR_COPY_TYPES.has (boxes[0]) || !operands.every ((arm) => ts.isIdentifier (arm) || isNullishInitializer (arm))) return undefined;
     return boxes[0];
 }
-// the one spelling each container box publishes under (`Map<String,Object>` / `java.util.List<Object>` ...) r90-j4: a sync core printed with a unified structure return (`Trade par...
 const NULL_SEED_TYPED_MAP_CORES = new Set ([ 'Trade', 'Ticker', 'Order', 'OrderBook' ]);
 function nullSeedTypedMapCore (type) {
     const m = typeof type === 'string' ? /^(?:io\.github\.ccxt\.types\.)?(\w+)$/.exec (type.trim ()) : null;
@@ -7199,7 +6808,6 @@ function nullScalarWriteType (printer, node) {
     if (value === undefined) { return undefined; }
     if (isNullishInitializer (value)) { return 'null'; }
     if (ts.isIdentifier (value)) {
-        // an element binding section 4/28 typed, a String-printed local/param, or a later-printed `const x = this.omitZero (<String>)` local that the declaration scan proves String
         const known = handleTypedBindingReadType (printer, value) ?? (isDeclaredStringIdentifier (printer, value) || omitZeroConstStringLocal (printer, value)
             ? JAVA_DATAFLOW_STRING : nullScalarDeclaredIdentifierType (printer, value));
         if (known !== undefined) { return known; }
@@ -7214,7 +6822,6 @@ function nullScalarWriteType (printer, node) {
             NULL_SEED_R84_WRITES.add (node); // r84-j4: an arm typed by an r84 write
         }
         if (arms.every ((t) => t === JAVA_DATAFLOW_STRING || t === 'null') && arms.includes (JAVA_DATAFLOW_STRING)) { return JAVA_DATAFLOW_STRING; }
-        // r77-j4: two identifier arms printed as the same reference box (or null): javac keeps that box for the conditional (JLS 15.25, no unboxing between two equal reference types)
         return nullScalarCopyTernaryType (printer, value, arms);
     }
     const numeric = numericFamilyCallType (printer, value) ?? numericNativeArithmeticWrite (printer, value) ?? (r97j3TypedLongSum (printer, value) && !r90j3NativeSumPrinted (printer, value) ? 'Long' : undefined);
@@ -7223,7 +6830,6 @@ function nullScalarWriteType (printer, node) {
     if (r97j3TypedLongSum (printer, value)) { return 'Long'; }
     if (literalTypeOfValue (printer, value)?.type === LITERAL_BOOLEAN_TYPE) { return 'Boolean'; }
     if (isStaticallyStringExpression (printer, value, undefined)) { return JAVA_DATAFLOW_STRING; }
-    // a `+` the printer emits as the native Java concat `(a + b)` (one operand a proven String, JLS 15.18.1): statically String with no cast, null operands included
     if (value.kind === ts.SyntaxKind.BinaryExpression && value.operatorToken.kind === ts.SyntaxKind.PlusToken && printedConcatIsNative (printer, value.left, value.right)) { return JAVA_DATAFLOW_STRING; }
     if (ts.isCallExpression (value) && ts.isPropertyAccessExpression (value.expression)) {
         const callee = value.expression;
@@ -7238,16 +6844,13 @@ function nullScalarWriteType (printer, node) {
         }
         const container = nullContainerSpelling (core);
         if (container !== undefined || NULL_SCALAR_COPY_TYPES.has (core)) { return container ?? core; }
-        // a VENUE_RETURN_KINDS callee printed `public String` that no arm above proved (its signature follows the same table, so a callee this run retypes is read in the same pass); lands...
         if (isThisCall (value) && venueCallJavaType (printer, value) === JAVA_DATAFLOW_STRING) { NULL_SEED_R84_WRITES.add (node); return JAVA_DATAFLOW_STRING; }
     }
     const literalDefault = nullSeedLiteralDefaultContainer (printer, value);
     if (literalDefault !== undefined) { return literalDefault; }
-    // `parts[N]` of a native-split List<String> const prints `parts.get(N)`: String with no cast, so no native use is needed
     if (nullSeedSplitElementWrite (printer, value)) { return JAVA_DATAFLOW_STRING; }
     const r84 = nullSeedWriteType (printer, value);
     if (r84 !== undefined) { NULL_SEED_R84_WRITES.add (node); return r84; }
-    // `x = market['baseId']` of a structure local whose DTO field is `public String`: the write takes the String-slot conversion the uses printed before (`Objects.toString(v, null)`);...
     if (ts.isElementAccessExpression (value) && (structureKeyReadLocalType (printer, value)?.type === JAVA_DATAFLOW_STRING
         || nullSeedMarketParamKeyRead (printer, value))) {
         NULL_SEED_R84_WRITES.add (node);
@@ -7257,7 +6860,6 @@ function nullScalarWriteType (printer, node) {
     return undefined;
 }
 const NULL_SEED_CAST_WRITES = new WeakSet ();
-// base `safeList (x, k, [])` / `safeDict (x, k, {})`: the literal default binds the hand-written List / Map overload (a container on every path), and a native `s.split (sep)` prin...
 function nullSeedLiteralDefaultContainer (printer, value) {
     if (!ts.isCallExpression (value) || !ts.isPropertyAccessExpression (value.expression)) { return undefined; }
     const name = String (value.expression.name.text);
@@ -7276,7 +6878,6 @@ function nullSeedLiteralDefaultContainer (printer, value) {
     }
     return undefined;
 }
-// `market['baseId']` on a never-written `market: Market` parameter: MarketInterface declares the key `public String` (the write prints Objects.toString, so a non-String raw value ...
 function nullSeedMarketParamKeyRead (printer, value) {
     const receiver = value.expression;
     const key = value.argumentExpression;
@@ -7300,12 +6901,10 @@ function nullSeedMarketParamKeyRead (printer, value) {
         });
     } catch (e) { return false; }
 }
-// r84-j4: null-seed writes typed from the TS AST and checker that section 24's first pass declined. Each answers the box the printed write statically has, so the write needs no cast.
 const NULL_SEED_STRING_RECEIVER_METHODS = new Set ([ 'toLowerCase', 'toUpperCase', 'trim' ]);
 const NULL_SEED_BASE_STRING_PRODUCERS = new Set ([ 'ethChecksumAddress' ]); // public String in BaseExchange.java
 const NULL_SEED_SCALARS = new Set ([ JAVA_DATAFLOW_STRING, 'Long', 'Double', 'Boolean' ]);
 const NULL_SEED_R84_WRITES = new WeakSet ();
-// a seed typed through an r84 write must gain a native use, read off the AST: a String passed to a fixed `String` core parameter (the checkcast drops); a seed only handed to Objec...
 function nullSeedHasNativeUse (printer, declaration, type) {
     const scope = enclosingFunction (declaration);
     const symbol = printer.getChecker ().getSymbolAtLocation (declaration.name);
@@ -7337,7 +6936,6 @@ function nullSeedHasNativeUse (printer, declaration, type) {
             && parent.parent?.kind !== ts.SyntaxKind.DeleteExpression) {
             return true;
         }
-        // r90-j4: a String slot of a printed typed core (defaulted tail): the conversion `java.util.Objects.toString(x, null)` drops once the argument is declared String
         if (type === JAVA_DATAFLOW_STRING && parent !== undefined && ts.isCallExpression (parent) && nullSeedCoreSlotType (printer, parent, parent.arguments.indexOf (host)) === 'String') { return true; }
     }
     return false;
@@ -7364,7 +6962,6 @@ function nullSeedResolvedInBase (printer, call) {
         return declaration !== undefined && BASE_SOURCE_FILE.test (declaration.getSourceFile ().fileName);
     } catch (e) { return false; }
 }
-// a String slice the printer prints natively (substring): asked of the printer's own deciders with the tightest line budget, so the real print (any indentation) takes the native f...
 function nullSeedNativeStringSlice (printer, value) {
     const receiver = value.expression.expression;
     const args = value.arguments;
@@ -7376,7 +6973,6 @@ function nullSeedNativeStringSlice (printer, value) {
         return typeof native === 'string' || nullSeedLaterIntegralBounds (printer, value);
     } catch (e) { return false; }
 }
-// a String slice whose bounds are integer literals or const locals of the same function declared before the call with an integral initializer (`s.length - 3`, base `parseToInt (.....
 function nullSeedLaterIntegralBounds (printer, value) {
     const receiver = value.expression.expression;
     if (!ts.isIdentifier (receiver) || typeof printer.javaPrintsIntegralNumber !== 'function') { return false; }
@@ -7394,12 +6990,10 @@ function nullSeedLaterIntegralBounds (printer, value) {
 }
 function nullSeedWriteType (printer, value, depth = 0) {
     if (nullSeedSplitElementWrite (printer, value)) { return JAVA_DATAFLOW_STRING; }
-    // r87-j4 R2: a copy of a const of the same function that prints after the seed (its declared type is not published yet): decided from the const's own initializer. A `this.` / `Hel...
     if (ts.isIdentifier (value) && depth < 3) {
         const source = nullSeedLaterConst (printer, value);
         const init = source === undefined ? undefined : unwrapParens (source.initializer);
         if (init === undefined || isNullishInitializer (init)) { return undefined; }
-        // a Map from a sync core printed with that return (`Map<String, Object> m = this.market (..)`) is kept by the ws post-pass, which only rewrites String heads; it needs a Map core s...
         if (isThisCall (init) && nullContainerSpelling (syncCoreCallType (printer, init)) === JAVA_STRUCTURE_TYPE) { return JAVA_STRUCTURE_TYPE; }
         const wsFile = /[\\/](pro|prediction)[\\/]/.test (source.getSourceFile ().fileName);
         if (wsFile && ts.isCallExpression (init) && (isThisCall (init) || init.expression.kind === ts.SyntaxKind.ElementAccessExpression)) { return undefined; }
@@ -7429,14 +7023,12 @@ function nullSeedWriteType (printer, value, depth = 0) {
     if (name === 'slice' && nullSeedNativeStringSlice (printer, value)) { return JAVA_DATAFLOW_STRING; }
     return undefined;
 }
-// `s.indexOf (lit)` on a checker-string receiver prints `((String)s).indexOf(..)`, an int (the bound is read through `((Number)b).intValue()` or natively): an integral slice bound
 function nullSeedStringIndexOf (printer, init) {
     return init !== undefined && ts.isCallExpression (init) && ts.isPropertyAccessExpression (init.expression)
         && init.expression.name.text === 'indexOf' && init.arguments.length === 1 && ts.isStringLiteral (init.arguments[0])
         && ts.isIdentifier (init.expression.expression)
         && nullSeedCheckerIs (printer, init.expression.expression, (c, t) => (t.flags & ts.TypeFlags.StringLike) !== 0);
 }
-// r87-j4 R2: the const declaration of `id` in the same function, positioned after the use's own seed declaration (so not printed yet), never written
 function nullSeedLaterConst (printer, id) {
     try {
         const declaration = printer.getChecker ().getSymbolAtLocation (id)?.valueDeclaration?.resolve ();
@@ -7459,7 +7051,6 @@ function nullSeedSourceType (printer, init, depth) {
     if (direct !== undefined || ts.isIdentifier (init)) { return direct; }
     return nullScalarWriteType (printer, init);
 }
-// r87-j4: `x = parts[N]` (numeric literal index) of a const native-split local that section r87-j4 / 84j8 declares List<String>: the element read prints `parts.get(N)` on a List<S...
 function nullSeedSplitElementWrite (printer, value) {
     if (!ts.isElementAccessExpression (value) || !ts.isIdentifier (value.expression) || !ts.isNumericLiteral (value.argumentExpression) || !/^\d+$/.test (value.argumentExpression.text)) { return false; }
     try {
@@ -7468,7 +7059,6 @@ function nullSeedSplitElementWrite (printer, value) {
             && enclosingFunction (declaration) === enclosingFunction (value) && r84j8SplitListLocal (printer, declaration);
     } catch (e) { return false; }
 }
-// a later `let` of the same function that section 36 declares String (non-null literal / concat writes): asked of that section's own AST decision, since its published type does no...
 function nullSeedLaterNonNullString (printer, id) {
     try {
         const declaration = printer.getChecker ().getSymbolAtLocation (id)?.valueDeclaration?.resolve ();
@@ -7476,7 +7066,6 @@ function nullSeedLaterNonNullString (printer, id) {
         return javaNonNullStringLocal (printer, declaration, new WeakMap ()) === true ? JAVA_DATAFLOW_STRING : undefined;
     } catch (e) { return undefined; }
 }
-// a copy of another null seed of the same function (`channel = messageHash; messageHash = channel`): that seed's own decision, with the seed being decided read as a null write whi...
 const NULL_SEED_OPEN = new Set ();
 function nullSeedPeerSeedType (printer, id) {
     let peer;
@@ -7534,14 +7123,11 @@ function nullScalarLocalTypeOpen (printer, declaration) {
     const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
     if (type === 'Long' || type === 'Double') { return numericIsSafeToNarrow (printer, declaration, sourceName, type, isProFile) ? type : undefined; }
     const writeOk = (right) => { const written = nullScalarWriteType (printer, right); return written === 'null' || written === type; };
-    // r77-j4: a Map / List box joined from sync-core / copy writes has no write hook, so its own writeOk decides every write and casts on the local decline it
     const container = NULL_CONTAINER_TYPES.has (type);
     const destructureOk = (assignment, at) => nullSeedPairSlotWrite (printer, assignment.left.elements[at]) === type;
-    // `x as string` on a String seed is the identity checkcast (admitted only where a String core slot / overload is the seed's native use: nullSeedHasNativeUse)
     const stringAsCast = type === JAVA_DATAFLOW_STRING && (r84Write || (venueString && nullSeedHasNativeUse (printer, declaration, type)));
     return isSafeToNarrow (printer, declaration, sourceName, type, isProFile, { nonNull: false, writeOk, noCastAssertions: container, writeOnly: container, destructureOk, stringAsCast }) ? type : undefined;
 }
-// r90-j4: a seed written as element 0 or 1 of `[ a, b ] = <call>` where the printer binds the call's typed Pair (PAIR_ELEMENT_TYPES, signature resolved by the checker) and reads `...
 function nullSeedPairSlotWrite (printer, host) {
     const literal = host?.parent;
     if (literal === undefined || !ts.isArrayLiteralExpression (literal) || !ts.isBinaryExpression (literal.parent) || literal.parent.left !== literal || literal.parent.operatorToken.kind !== ts.SyntaxKind.EqualsToken) return undefined;
@@ -7550,10 +7136,8 @@ function nullSeedPairSlotWrite (printer, host) {
     const slot = types?.[at];
     return slot !== undefined && NULL_SEED_SCALARS.has (slot) ? slot : null;
 }
-export function installJavaNullScalarLocalTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaNullScalarPatched) { return; }
-    printer._javaNullScalarPatched = true;
+function installJavaNullScalarLocalTypes (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaNullScalarPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const retyped = new WeakMap ();
     const upstream = printer.printVariableDeclarationList.bind (printer);
     printer.printVariableDeclarationList = function (node, identation) {
@@ -7571,7 +7155,6 @@ export function installJavaNullScalarLocalTypes (transpiler) {
         retyped.set (declaration, type);
         return printed.slice (0, at) + `${iden}${type} ${printedName} = null` + printed.slice (at + marker.length);
     };
-    // r84-j4: a String-retyped seed reads as a printed String (javaProvableString), the same answer the expression resolver gives every other `String x = ..` declaration, so core-argu...
     const upstreamResolver = printer.javaExpressionTypeResolver;
     printer.javaExpressionTypeResolver = function (node) {
         const target = unwrapParens (node);
@@ -7601,8 +7184,7 @@ export function installJavaNullScalarLocalTypes (transpiler) {
         };
     }
     // a structure-key String write to a String-retyped seed prints the String-slot conversion
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const right = unwrapParens (node?.right);
         if (node?.operatorToken?.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier (node.left) && right !== undefined
             && NULL_SEED_CAST_WRITES.has (right)) {
@@ -7614,10 +7196,9 @@ export function installJavaNullScalarLocalTypes (transpiler) {
             }
         }
         return upstreamBinary (node, identation);
-    };
+    });
     // `x as string` of a String-retyped seed is the identity: print the bare local
-    const upstreamAs = printer.printAsExpression.bind (printer);
-    printer.printAsExpression = function (node, identation) {
+    wrapPrinter (printer, 'printAsExpression', function (upstreamAs, node, identation) {
         const target = node?.type?.kind === ts.SyntaxKind.StringKeyword ? unwrapParens (node.expression) : undefined;
         if (target !== undefined && ts.isIdentifier (target)) {
             try {
@@ -7628,11 +7209,10 @@ export function installJavaNullScalarLocalTypes (transpiler) {
             }
         }
         return upstreamAs (node, identation);
-    };
+    });
     // this section retypes after the declared-local observer: publish so core-argument conversions see it
     publishJavaDeclaredLocalTypes (printer, (declaration) => retyped.get (declaration));
 }
-// `const x = this.omit (m, ...)` with m declared Map<String, Object> in Java binds the hand-written `Map<String, Object> omit (Map<String, Object>, ...)` overloads: a fresh Map (o...
 function javaOmitMapCall (printer, node, depth = 0) {
     const call = unwrapParens (node);
     if (call === undefined || !ts.isCallExpression (call) || !isThisCall (call) || call.expression.name.text !== 'omit' || call.arguments.length < 2 || call.arguments.some ((a) => ts.isSpreadElement (a))) return undefined;
@@ -7652,7 +7232,6 @@ function javaOmitMapTernary (printer, node) {
     const sources = arms.filter ((arm) => javaOmitSourceIsMap (printer, arm, 0)).length;
     return omits > 0 && omits + sources === 2 ? { type: JAVA_STRUCTURE_TYPE, cast: '' } : undefined;
 }
-// the omitted source is a Map in Java: a parameter the printer declares Map<String, Object> (the async snapshot copy may print Object, so every write in the body must be a Map pro...
 function javaOmitSourceIsMap (printer, source, depth) {
     if (javaBaseMapField (printer, source)) { return true; }
     if (source === undefined || !ts.isIdentifier (source) || depth > 3) { return false; }
@@ -7712,13 +7291,10 @@ function javaOmitLocalType (printer, declaration) {
         { noCastAssertions: true, ownBinding: true, writeOk, destructureOk: (assignment, at) => at === 1 && handleElement1Type (printer, unwrapParens (assignment.right)) !== undefined })
         ? info : undefined;
 }
-export function patchJavaOmitLocalTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaOmitLocalTypesPatched) { return; }
-    printer._javaOmitLocalTypesPatched = true;
+function patchJavaOmitLocalTypes (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaOmitLocalTypesPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined) { return printed; }
@@ -7735,11 +7311,10 @@ export function patchJavaOmitLocalTypes (transpiler) {
         OMIT_TUPLE_TARGETS.add (declaration);
         const cast = info.cast === '' ? '' : info.cast + ' ';
         return printed.slice (0, at) + `${iden}${info.type} ${printedName} = ${cast}` + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // later omit/Map-producer writes to a typed local take the checkcast their Object overload needs
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let declaration;
@@ -7747,9 +7322,8 @@ export function patchJavaOmitLocalTypes (transpiler) {
         if (declaration === undefined || !typed.has (declaration)) { return printed; }
         const info = javaOmitMapCall (printer, node.right) ?? javaOmitMapTernary (printer, node.right) ?? accumulatorWriteInfo (printer, node.right);
         return info === undefined || info.type !== JAVA_STRUCTURE_TYPE ? printed : accumulatorCastWrite (printer, node, printed, info);
-    };
+    });
 }
-// An awaited core publishes its qualified `java.util.List<io.github.ccxt.types.X>`; section 23 only reads the short spelling. Same proof: counter index, TypedMap DTO, Map-only uses.
 const QUALIFIED_DTO_LIST = /^(?:java\.util\.)?List<io\.github\.ccxt\.types\.(\w+)>$/;
 function javaQualifiedDtoListElementLocalType (printer, declaration) {
     const read = unwrapParens (declaration.initializer);
@@ -7766,13 +7340,10 @@ function javaQualifiedDtoListElementLocalType (printer, declaration) {
     const index = printer.printNode (read.argumentExpression, 0);
     return { type, rhs: `(${list} == null || ${index} < 0 || ${index} >= ${list}.size() ? null : ${list}.get(${index}))` };
 }
-export function patchJavaQualifiedDtoListElementLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaQualifiedDtoListElementPatched) { return; }
-    printer._javaQualifiedDtoListElementPatched = true;
+function patchJavaQualifiedDtoListElementLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaQualifiedDtoListElementPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const retyped = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -7786,10 +7357,9 @@ export function patchJavaQualifiedDtoListElementLocals (transpiler) {
         if (at === -1 || printed.slice (at + marker.length).trim ().replace (/;$/, '') !== found.rhs) { return printed; }
         retyped.set (declaration, found.type);
         return printed.slice (0, at) + `${iden}${found.type} ${name} = ` + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => retyped.get (declaration));
 }
-// `const xs = []` / `['a', ..]` never reassigned, whose every push is statically String, prints `java.util.List<String>`; other uses pass the section 19 use audit plus the pro asy...
 const STRING_LIST_INIT = /^new java\.util\.ArrayList<Object>\(java\.util\.Arrays\.asList\(((?:"(?:[^"\\]|\\.)*"(?:, )?)*)\)\)(;?\s*)$/;
 const stringAccumulatorDecisions = new WeakMap ();
 function stringAccumulatorPush (n) {
@@ -7854,13 +7424,10 @@ function stringAccumulatorDeclaredType (printer, declaration) {
     if (!stringAccumulatorDecisions.has (declaration)) { let ok = false; try { ok = stringAccumulatorListLocal (printer, declaration); } catch (e) { ok = false; } stringAccumulatorDecisions.set (declaration, ok); }
     return stringAccumulatorDecisions.get (declaration) ? 'java.util.List<String>' : undefined;
 }
-export function patchJavaStringAccumulatorLists (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || typeof printer.printArrayPushCall !== 'function' || printer._javaStringAccumulatorListsPatched) { return; }
-    printer._javaStringAccumulatorListsPatched = true;
+function patchJavaStringAccumulatorLists (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaStringAccumulatorListsPatched', 'printVariableDeclarationList', 'printArrayPushCall'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -7873,17 +7440,15 @@ export function patchJavaStringAccumulatorLists (transpiler) {
         if (match === null || stringAccumulatorDeclaredType (printer, declaration) === undefined) { return printed; }
         typed.set (declaration, true);
         return printed.slice (0, at) + `${iden}java.util.List<String> ${name} = new java.util.ArrayList<String>(java.util.Arrays.asList(${match[1]}))${match[2]}`;
-    };
-    const upstreamPush = printer.printArrayPushCall.bind (printer);
-    printer.printArrayPushCall = function (node, identation, name = undefined, parsedArg = undefined) {
+    });
+    wrapPrinter (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
         const receiver = node?.expression?.expression;
         let declaration;
         try { declaration = receiver !== undefined && ts.isIdentifier (receiver) ? printer.getChecker ().getSymbolAtLocation (receiver)?.valueDeclaration?.resolve () : undefined; } catch (e) { declaration = undefined; }
         return declaration !== undefined && typed.has (declaration) ? `${name}.add(${parsedArg})` : upstreamPush (node, identation, name, parsedArg);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.has (declaration) ? 'java.util.List<String>' : undefined);
 }
-// `const x = holder[k]` / `this.handleX (...)[k]` takes the checkcast of the element box handleElementType proves; `const h = this.handleX (...)` read only as `h[<int>]` is a List.
 function javaTupleElementReadForms (list, k) {
     return [
         `((java.util.List<Object>)${list}).get(${k})`,
@@ -7946,13 +7511,10 @@ function javaTupleHolderElementLocalType (printer, declaration) {
     if (!handleTupleIsSafeToNarrow (printer, scope, declaration.name, declaration.name.text, type, isProFile)) { return undefined; }
     return { type, forms };
 }
-export function patchJavaTupleHolderElementLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaTupleHolderElementPatched) { return; }
-    printer._javaTupleHolderElementPatched = true;
+function patchJavaTupleHolderElementLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaTupleHolderElementPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const retyped = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -7975,10 +7537,9 @@ export function patchJavaTupleHolderElementLocals (transpiler) {
         HANDLE_TYPED_BINDINGS.set (declaration, found.type);
         // every accepted form is a postfix call or a fully parenthesised conditional
         return printed.slice (0, at) + `${iden}${found.type} ${name} = (${found.type}) ` + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => retyped.get (declaration));
 }
-// `this.filterBy (..) as Order[]` prints the bare call, so the collection table's proof holds; filterByArray with a literal `false` indexed argument returns a list (declared Objec...
 function bareAssertionOperand (node) {
     let current = unwrapParens (node);
     while (current !== undefined && (ts.isAsExpression (current) || ts.isTypeAssertion (current))) {
@@ -8014,12 +7575,9 @@ function listHelperLocalInfo (printer, declaration) {
     return collectionIsSafeToNarrow (printer, declaration, declaration.name.text, info.type, isProFile, info) ? info : undefined;
 }
 export function patchJavaListHelperLocalTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaListHelperLocalTypesPatched) { return; }
-    printer._javaListHelperLocalTypesPatched = true;
+    const printer = guardPrinter (transpiler, '_javaListHelperLocalTypesPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1) { return printed; }
@@ -8034,10 +7592,9 @@ export function patchJavaListHelperLocalTypes (transpiler) {
         typed.set (declaration, info.type);
         const cast = info.cast ? `(${info.type}) ` : '';
         return printed.slice (0, at) + `${iden}${info.type} ${printedName} = ${cast}` + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// `const x = orderbook.cache` is rewritten by postProcessWsJava to a read already carrying the List checkcast (WsOrderBook.cache is a List), so the declaration adds none.
 function orderBookCacheLocalInfo (printer, declaration) {
     const read = unwrapParens (declaration.initializer);
     if (read === undefined || !ts.isPropertyAccessExpression (read) || !ts.isIdentifier (read.expression)
@@ -8047,13 +7604,10 @@ function orderBookCacheLocalInfo (printer, declaration) {
     }
     return collectionIsSafeToNarrow (printer, declaration, declaration.name.text, JAVA_ARRAY_TYPE, true) ? JAVA_ARRAY_TYPE : undefined;
 }
-export function patchJavaOrderBookCacheLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaOrderBookCacheLocalsPatched) { return; }
-    printer._javaOrderBookCacheLocalsPatched = true;
+function patchJavaOrderBookCacheLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaOrderBookCacheLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -8068,10 +7622,9 @@ export function patchJavaOrderBookCacheLocals (transpiler) {
         if (at === -1 || printed.slice (at + marker.length).trim ().replace (/;$/, '') !== rhs) { return printed; }
         typed.set (declaration, type);
         return printed.slice (0, at) + `${iden}${type} ${name} = ` + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// Every write is a List<String> producer (base marketIds call, String-element literal, null, another such local, ternaries of those) and every use passes the section 19 use audit ...
 const STRING_LIST_ARRAY_OPEN = 'new java.util.ArrayList<Object>(java.util.Arrays.asList(';
 const stringListJoinDecisions = new WeakMap ();
 function stringListElementOk (printer, element) {
@@ -8117,7 +7670,6 @@ function stringListWriteOk (printer, node, seen, depth = 0) {
     }
     return false;
 }
-// `Object.keys (m)` of a local the printer copies natively (`new ArrayList<Object>(m.keySet())`, m a String-keyed Map): the copy of a Set<String> is retyped ArrayList<String> with...
 function stringListNativeKeysOfLocal (printer, value) {
     if (!ts.isCallExpression (value) || !ts.isPropertyAccessExpression (value.expression) || value.arguments.length !== 1
         || !ts.isIdentifier (value.expression.expression) || value.expression.expression.text !== 'Object'
@@ -8145,7 +7697,6 @@ function stringListParameterRead (printer, value) {
             && /^(java\.util\.)?List<String>$/.test (String (printer.javaDeclaredTypeOf (value) ?? '').trim ());
     } catch (e) { return false; }
 }
-// `a[k] = x` prints a Map put / helper call whose value slot is Object argument of a base method whose parameter at that position is `any` (prints Object)
 function stringListAnyParamArgument (printer, node) {
     const call = node.parent;
     if (call === undefined || !ts.isCallExpression (call) || !isThisCall (call)) { return false; }
@@ -8214,9 +7765,7 @@ function feedsStringListCoreSlot (printer, host) {
     const at = call.arguments.indexOf (host);
     try { return at !== -1 && printer.javaNativeCallParameterTypes (call)[at] === JAVA_STRING_LIST_TYPE; } catch (e) { return false; }
 }
-// ral-84j5: `x as string[]`: printAsExpression prints `(java.util.List<String>)(x)`, an expression whose static type is List<String> whatever x's declaration; on a List<String> lo...
 function stringListStringArrayAssertion (node) { return node !== undefined && ts.isAsExpression (node) && node.type?.kind === ts.SyntaxKind.ArrayType && node.type.elementType?.kind === ts.SyntaxKind.StringKeyword; }
-// linked locals (a = b, b feeds a) are decided together: an in-progress local is assumed List<String>; a failed decision drops the decisions taken under it
 function stringListLocalType (printer, declaration, seen = undefined) {
     if (declaration === undefined || !ts.isVariableDeclaration (declaration) || declaration.initializer === undefined) { return undefined; }
     if (!stringListJoinDecisions.has (declaration)) {
@@ -8241,12 +7790,9 @@ function stringListRetypeValue (text) {
     return text.split (STRING_LIST_ARRAY_OPEN).join ('new java.util.ArrayList<String>(java.util.Arrays.asList(') .replace (/^(\s*)\(java\.util\.List<Object>\)\s*/, '$1');
 }
 export function patchJavaStringListReturnLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaStringListReturnLocalsPatched) { return; }
-    printer._javaStringListReturnLocalsPatched = true;
+    const printer = guardPrinter (transpiler, '_javaStringListReturnLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -8264,48 +7810,39 @@ export function patchJavaStringListReturnLocals (transpiler) {
         }
         typed.set (declaration, JAVA_STRING_LIST_TYPE);
         return printed.slice (0, at) + `${iden}${JAVA_STRING_LIST_TYPE} ${name} = ` + stringListRetypeValue (printed.slice (at + head.length));
-    };
+    });
     const receiverDeclaration = (receiver) => (receiver !== undefined && ts.isIdentifier (receiver) ? stringListLocalDeclaration (printer, receiver) : undefined);
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !typed.has (receiverDeclaration (node.left))) { return printed; }
         const marker = `${printer.printNode (node.left, 0)} = `;
         const at = printed.indexOf (marker);
         return at === -1 ? printed : printed.slice (0, at + marker.length) + stringListRetypeValue (printed.slice (at + marker.length));
-    };
+    });
     if (typeof printer.printArrayPushCall === 'function') {
-        const upstreamPush = printer.printArrayPushCall.bind (printer);
-        printer.printArrayPushCall = function (node, identation, name = undefined, parsedArg = undefined) {
+        wrapPrinter (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
             return typed.has (receiverDeclaration (node?.expression?.expression)) ? `${name}.add(${parsedArg})` : upstreamPush (node, identation, name, parsedArg);
-        };
+        });
     }
-    // ral-84j5: drop the identity `(java.util.List<String>)` assertion on a local this section retyped
-    const upstreamAs = printer.printAsExpression.bind (printer);
-    printer.printAsExpression = function (node, identation) {
+    // drop the identity `(java.util.List<String>)` assertion on a local this section retyped
+    wrapPrinter (printer, 'printAsExpression', function (upstreamAs, node, identation) {
         const operand = node?.expression;
         if (stringListStringArrayAssertion (node) && operand !== undefined && ts.isIdentifier (operand) && typed.has (stringListLocalDeclaration (printer, operand))) { return printer.printNode (operand, identation); }
         return upstreamAs (node, identation);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// `x[k]` prints `((java.util.Map<String, Object>)x).get(k)` when the checker proves a map; when x's own declaration already prints Map<String, Object> / HashMap<String, Object> th...
 const JAVA_MAP_RECEIVER_CAST = '((java.util.Map<String, Object>)';
-export function patchJavaDeclaredMapReceiverCasts (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printCheckerTypedElementAccessRead !== 'function' || typeof printer.javaDeclaredMapReceiver !== 'function' || printer._javaDeclaredMapReceiverCastsPatched) { return; }
-    printer._javaDeclaredMapReceiverCastsPatched = true;
-    const upstreamRead = printer.printCheckerTypedElementAccessRead.bind (printer);
-    printer.printCheckerTypedElementAccessRead = function (node) {
+function patchJavaDeclaredMapReceiverCasts (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaDeclaredMapReceiverCastsPatched', 'printCheckerTypedElementAccessRead', 'javaDeclaredMapReceiver'); if (!printer) { return; }
+    wrapPrinter (printer, 'printCheckerTypedElementAccessRead', function (upstreamRead, node) {
         const printed = upstreamRead (node);
         const receiver = node?.expression;
         if (printed === undefined || receiver === undefined || !ts.isIdentifier (receiver)) { return printed; }
         const head = `${JAVA_MAP_RECEIVER_CAST}${receiver.text}).get(`;
         return printed.startsWith (head) && printer.javaDeclaredMapReceiver (receiver) ? `${receiver.text}.get(` + printed.slice (head.length) : printed;
-    };
-    // `x[N]` (required slot) on a const bound to `await this.m (..)` of a proven venue tuple core: x is declared List<Object>, so List.get binds with no cast (decided from the binding...
-    const tupleRead = printer.printCheckerTypedElementAccessRead.bind (printer);
-    printer.printCheckerTypedElementAccessRead = function (node) {
+    });
+    wrapPrinter (printer, 'printCheckerTypedElementAccessRead', function (tupleRead, node) {
         const receiver = node?.expression;
         const key = node?.argumentExpression;
         if (receiver !== undefined && ts.isIdentifier (receiver) && key !== undefined && ts.isNumericLiteral (key)
@@ -8319,7 +7856,7 @@ export function patchJavaDeclaredMapReceiverCasts (transpiler) {
             }
         }
         return tupleRead (node);
-    };
+    });
 }
 function typedTupleCoreBinding (printer, identifier) {
     let declaration;
@@ -8329,7 +7866,6 @@ function typedTupleCoreBinding (printer, identifier) {
     const call = init?.kind === ts.SyntaxKind.AwaitExpression ? unwrapParens (init.expression) : undefined;
     return isThisCall (call) && javaVenueTupleCoreProven (call.expression.name.text);
 }
-// Field types come from the hand-written header of BaseExchange.java; a field redeclared in a subclass header or resolving outside ts/src/base keeps its cast.
 const JAVA_BASE_HEADER_FILES = [ 'BaseExchange.java', 'Exchange.java', 'PredictionExchange.java' ]
     .map ((f) => path.join (path.dirname (fileURLToPath (import.meta.url)), '..', 'java', 'lib', 'src', 'main', 'java', 'io', 'github', 'ccxt', f));
 let javaBaseMapFieldNames;
@@ -8355,20 +7891,16 @@ function javaBaseMapField (printer, node) {
         return declarations.length > 0 && declarations.every ((d) => d !== undefined && BASE_SOURCE_FILE.test (d.getSourceFile ().fileName) && ts.isPropertyDeclaration (d));
     } catch (e) { return false; }
 }
-export function patchJavaBaseMapFieldReceiverCasts (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printCheckerTypedElementAccessRead !== 'function' || printer._javaBaseMapFieldCastsPatched) { return; }
-    printer._javaBaseMapFieldCastsPatched = true;
-    const upstreamRead = printer.printCheckerTypedElementAccessRead.bind (printer);
-    printer.printCheckerTypedElementAccessRead = function (node) {
+function patchJavaBaseMapFieldReceiverCasts (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaBaseMapFieldCastsPatched', 'printCheckerTypedElementAccessRead'); if (!printer) { return; }
+    wrapPrinter (printer, 'printCheckerTypedElementAccessRead', function (upstreamRead, node) {
         const printed = upstreamRead (node);
         const receiver = unwrapParens (node?.expression);
         if (printed === undefined || !javaBaseMapField (printer, receiver)) { return printed; }
         const head = `${JAVA_MAP_RECEIVER_CAST}this.${receiver.name.text}).get(`;
         return printed.startsWith (head) ? `this.${receiver.name.text}.get(` + printed.slice (head.length) : printed;
-    };
+    });
 }
-// Text pass: `Integer x = 100;` / null-default ternaries become `Long x = ...L` and toLongOrNull(y) on a Long name prints `y`; every other mention must behave the same for an Inte...
 const LONG_LIMIT_MEMBER_START = /^    (?:public|private|protected)\b/;
 const LONG_LIMIT_INT = /^-?\d+$/;
 function longLimitSplitTernary (value) {
@@ -8416,7 +7948,6 @@ function longLimitSplitTernaryMasked (value) {
     const q = masked.indexOf (t.cond) + t.cond.length;
     return { cond: value.slice (0, q).trim (), whenTrue: t.whenTrue, whenFalse: t.whenFalse };
 }
-// the printed initializer with `L` literals, or undefined; `boxChanges` = the old box was Integer (a bare int literal local fed to Long slots is typed by the printer: javaLongLimi...
 function longLimitInitializer (lines, from, to, type, value) {
     // a copy of a Long name (or Math.min/max over one) already holds a Long box
     if (type === 'Object' && longLimitLongArm (lines, from, to, value)) { return { text: value, boxChanges: false }; }
@@ -8433,7 +7964,6 @@ function longLimitInitializer (lines, from, to, type, value) {
         return { text: `${t.cond} ? ${t.whenTrue}L : ${t.whenFalse}L`, boxChanges: true };
     }
     if (type !== 'Object') { return undefined; }
-    // one Long arm: binary numeric promotion already boxed the value as Long (a null arm keeps it boxed); any unboxing of a Long arm happens today already
     const longArm = arms.some ((x) => longLimitLongArm (lines, from, to, x));
     const ok = arms.every ((x) => lit (x) || x === 'null' || longLimitLongArm (lines, from, to, x));
     if (!longArm || !ok) { return undefined; }
@@ -8528,7 +8058,6 @@ function longLimitRetypeMember (lines, from, to) {
     }
     return changed;
 }
-// Integer/Object locals copied into each other whose other writes are Long values; a group reaching toLongOrNull prints Long; a ternary whose arm unboxing changes needs non-null a...
 function longLimitStrip (e) {
     let s = e.trim ();
     while (s.startsWith ('(') && s.endsWith (')')) {
@@ -8568,7 +8097,6 @@ function longLimitCallArgs (e, callee) {
     args.push (inner.slice (last).trim ());
     return depth === 0 ? args : undefined;
 }
-// Java type of a printed expression: { kind: 'Long' | 'long' | 'lit' | 'null' | 'int' | 'Integer' | 'Object', text, atoms, conds } `group` names are typed Long (new) or by their d...
 function longLimitType (ctx, expr, group, old) {
     const e = longLimitStrip (expr);
     const leaf = (kind, text = expr.trim ()) => ({ kind, text, atoms: [], conds: [] });
@@ -8767,7 +8295,6 @@ export function nativeJavaLongLimitLocals (content) {
     }
     return changed ? lines.join ('\n') : content;
 }
-// The helper widens Integer to Long and returns a Long product for integral operands (null -> null), so `a * b` over non-null int/long values with at least one long side is the sa...
 function longMultiplyMemberCtx (lines, from, to) {
     const cache = new Map ();
     const ctx = {
@@ -8907,7 +8434,6 @@ function nativeJavaLongMultiplyMember (lines, from, to) {
     }
     return changed;
 }
-// Helpers.addElementToObject on a Map is `put` under the map's monitor, removing on a null value only for a ConcurrentHashMap. A local declared Map<String, Object> holding only fr...
 const JAVA_FRESH_MAP_TS_ROOT = path.resolve (path.dirname (fileURLToPath (import.meta.url)), '..', 'ts', 'src');
 let javaFreshMapMethodIndex;
 // files a rebuilt index still does not hold (ts/src/test): they never trigger another rebuild
@@ -8987,7 +8513,6 @@ function javaFreshMapPredictionClasses () {
     javaFreshMapPredictionIndex = { base, classes };
     return classes;
 }
-// the declarations a `this.name(..)` call in `file` can dispatch to: the nearest one up the parent chain plus every override in a class extending `file`; undefined when the chain ...
 function javaFreshMapDispatch (file, name, withPredictionAbstract = false) {
     const classes = withPredictionAbstract ? javaFreshMapPredictionClasses () : javaFreshMapMethods ().classes;
     const own = classes.get (path.resolve (file));
@@ -9010,7 +8535,6 @@ function javaFreshMapUnwrap (node) {
     while (node !== undefined && (ts.isParenthesizedExpression (node) || ts.isAsExpression (node) || node.kind === ts.SyntaxKind.NonNullExpression)) { node = node.expression; }
     return node;
 }
-// `this.extend (a, b)` builds a new LinkedHashMap (Generic.extend); extend/deepExtend ending in an object literal hands back a map created inside Generic.deepExtend
 function javaFreshMapExtendCall (call) {
     const callee = call.expression;
     if (!ts.isPropertyAccessExpression (callee) || callee.expression.kind !== ts.SyntaxKind.ThisKeyword) { return false; }
@@ -9024,7 +8548,6 @@ function javaFreshMapExtendCall (call) {
     const declarations = javaFreshMapDispatch (call.getSourceFile ().fileName, name);
     return declarations !== undefined && declarations.every ((d) => BASE_SOURCE_FILE.test (d.getSourceFile ().fileName));
 }
-// every declaration a call from `file` can dispatch to returns a fresh map (object literal, fresh extend, or another such call); hand-written base methods of that name are never p...
 function javaFreshMapMethod (file, name, visiting) {
     const state = javaFreshMapMethods ();
     const scoped = javaFreshMapPredictionScope && JAVA_84J7_MAP_RETURN_METHODS.includes (name);
@@ -9033,7 +8556,7 @@ function javaFreshMapMethod (file, name, visiting) {
     if (visiting.has (key) || visiting.size > 6) { return false; }
     const dispatched = javaFreshMapDispatch (file, name);
     const declarations = (scoped && !(dispatched?.length > 0) ? javaFreshMapPredictionBase (file, name) : dispatched) ?? dispatched ?? [];
-    const declaredByHand = state.handWritten.some ((text) => text === undefined || new RegExp (`\\s${name}\\s*\\(`).test (text));
+    const declaredByHand = isHandWrittenMethod (state.handWritten, name);
     let fresh = declarations.length > 0 && !declaredByHand;
     visiting.add (key);
     for (const declaration of declarations) {
@@ -9066,7 +8589,6 @@ function javaFreshMapValue (expression, visiting) {
     if (target !== ts.SyntaxKind.ThisKeyword) { return false; }
     return javaFreshMapExtendCall (value) || javaFreshMapMethod (value.getSourceFile ().fileName, value.expression.name.text, visiting) || javaFreshMapPassThroughCall (value, visiting);
 }
-// ral-87j7: `return result` where `const result = { .. }` is a single-binding const declared in the same function (safePredictionOrder): a const binding is never rebound, and elem...
 function javaFreshMapConstLiteral (identifier) {
     const scope = enclosingFunction (identifier);
     if (scope === undefined) { return false; }
@@ -9083,7 +8605,6 @@ function javaFreshMapConstLiteral (identifier) {
     const init = javaFreshMapUnwrap (found.initializer);
     return init !== undefined && ts.isObjectLiteralExpression (init);
 }
-// ral-87j7: a prediction venue's chain leaves its file through ../abstract/prediction/<id>.js, which the index does not hold, so dispatch is not closed. For the prediction-order n...
 let javaFreshMapPredictionScope = false;
 function javaFreshMapPredictionBase (file, name) {
     if (!JAVA_84J7_MAP_RETURN_METHODS.includes (name)) { return undefined; }
@@ -9099,7 +8620,6 @@ function javaFreshMapPredictionBase (file, name) {
     const decls = own.methods.get (name) ?? base.methods.get (name);
     return decls === undefined ? undefined : [ ...decls ];
 }
-// `this.m (x, ..)` where every dispatchable m hands back its own never-reassigned parameter (safePosition: `return position as Position`) is exactly as fresh as the argument it gets
 function javaFreshMapPassThroughCall (call, visiting) {
     const state = javaFreshMapMethods ();
     const file = call.getSourceFile ().fileName;
@@ -9109,7 +8629,7 @@ function javaFreshMapPassThroughCall (call, visiting) {
     if (index === undefined) {
         index = -1;
         const declarations = javaFreshMapDispatch (file, name) ?? [];
-        const declaredByHand = state.handWritten.some ((text) => text === undefined || new RegExp (`\\s${name}\\s*\\(`).test (text));
+        const declaredByHand = isHandWrittenMethod (state.handWritten, name);
         const found = declarations.length > 0 && !declaredByHand ? declarations.map (javaFreshMapReturnedParameter) : [ -1 ];
         if (found.every ((i) => i >= 0 && i === found[0])) { index = found[0]; }
         state.verdicts.set (key, index);
@@ -9162,12 +8682,9 @@ function javaFreshMapStable (printer, receiver, declaration) {
     walk (home?.body);
     return ok;
 }
-export function patchJavaFreshMapElementWrites (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printCustomBinaryExpressionIfAny !== 'function' || typeof printer.javaDeclaredMapReceiver !== 'function' || printer._javaFreshMapElementWritesPatched) { return; }
-    printer._javaFreshMapElementWritesPatched = true;
-    const upstream = printer.printCustomBinaryExpressionIfAny.bind (printer);
-    printer.printCustomBinaryExpressionIfAny = function (node, identation) {
+function patchJavaFreshMapElementWrites (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaFreshMapElementWritesPatched', 'printCustomBinaryExpressionIfAny', 'javaDeclaredMapReceiver'); if (!printer) { return; }
+    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         if (typeof printed !== 'string' || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isElementAccessExpression (node.left)) { return printed; }
         const receiver = node.left.expression;
@@ -9189,9 +8706,8 @@ export function patchJavaFreshMapElementWrites (transpiler) {
         try { fresh = init !== undefined && (nullStart || javaFreshMapValue (init, new Set ())) && javaFreshMapStable (printer, receiver, declaration); } finally { javaFreshMapPredictionScope = false; }
         if (!fresh && !printer.javaPrintsNonNullValue (node.right)) { return printed; }
         return `${receiver.text}.put(${printed.slice (head.length)}`;
-    };
+    });
 }
-// In a method declared Promise<T[]>, `const x = await this.<m> (...)` read only as a cache (getLimit, filterBy*, positional safeDict/safeList/safeValue, or returned) holds an Arra...
 const JAVA_WS_LIST_POSITIONAL_READS = new Set ([ 'safeDict', 'safeList', 'safeValue' ]);
 function javaWsListStreamRead (n) {
     const parent = n.parent;
@@ -9219,11 +8735,8 @@ function javaWsListStreamLocal (declaration) {
 }
 // additive patcher: rewrites only a declaration still printing `Object <name> = (this.<m>(...)).join();`
 export function patchJavaWsListStreamLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaWsListStreamPatched) { return; }
-    printer._javaWsListStreamPatched = true;
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    const printer = guardPrinter (transpiler, '_javaWsListStreamPatched', 'printVariableDeclarationList'); if (!printer) { return; }
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || declaration.initializer === undefined) { return printed; }
@@ -9236,9 +8749,8 @@ export function patchJavaWsListStreamLocals (transpiler) {
         const rhs = at === -1 ? '' : printed.slice (at + marker.length);
         if (at === -1 || !rhs.startsWith ('(this.') || !rhs.trimEnd ().replace (/;$/, '').endsWith (').join()')) { return printed; }
         return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, `${JAVA_ARRAY_TYPE} `) + `(${JAVA_ARRAY_TYPE}) ` + rhs;
-    };
+    });
 }
-// `x === 0` on a declared Long/Double/Integer the printer cannot see (defaulted Long param, typed handle* binding): `==` unboxes like Helpers.isEqual; the null guard keeps its fal...
 const JAVA_EQUALITY_BOX_TYPES = new Set ([ 'Long', 'Double', 'Integer' ]);
 // a read-only default-valued parameter printed `Double`, read under its declared name
 function javaEqualityDefaultedDoubleRead (printer, node) {
@@ -9267,12 +8779,9 @@ function javaEqualityLongBox (printer, node) {
     }
     return isThisCall (n) && /^safeInteger(2|N)?$/.test (n.expression.name.text) && resolvesToSingleBoxBaseAccessor (printer, n);
 }
-export function patchJavaDeclaredBoxLiteralEquality (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printNativeEqualityIfProvable !== 'function' || printer._javaBoxLiteralEqualityPatched) { return; }
-    printer._javaBoxLiteralEqualityPatched = true;
-    const upstream = printer.printNativeEqualityIfProvable.bind (printer);
-    printer.printNativeEqualityIfProvable = function (node, leftText, rightText) {
+function patchJavaDeclaredBoxLiteralEquality (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaBoxLiteralEqualityPatched', 'printNativeEqualityIfProvable'); if (!printer) { return; }
+    wrapPrinter (printer, 'printNativeEqualityIfProvable', function (upstream, node, leftText, rightText) {
         const printed = upstream (node, leftText, rightText);
         if (printed !== undefined) { return printed; }
         const op = node.operatorToken.kind;
@@ -9290,36 +8799,28 @@ export function patchJavaDeclaredBoxLiteralEquality (transpiler) {
             if (printer.javaNullGuardAdmitsRead (box)) { return `(${compare})`; }
             return negated ? `(${boxText} == null || ${compare})` : `(${boxText} != null && ${compare})`;
         } catch (e) { return undefined; }
-    };
+    });
 }
-// The List branch of printJavaLength casts the key list; the helper already returns a List<Object>, and a native key copy of a Map has exactly `m.size()` elements.
 const OBJECT_KEYS_NATIVE_COPY_SIZE = /^new java\.util\.ArrayList<Object>\(([\w.]+|\(\((?:java\.util\.)?Map<String, Object>\)[\w.]+\))\.keySet\(\)\)$/;
 function isObjectKeysCallNode (node) {
     return node !== undefined && ts.isCallExpression (node) && ts.isPropertyAccessExpression (node.expression)
         && node.expression.name.text === 'keys' && ts.isIdentifier (node.expression.expression)
         && node.expression.expression.text === 'Object' && node.arguments.length === 1;
 }
-export function patchJavaObjectKeysLength (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printJavaLength !== 'function' || printer._javaObjectKeysLengthPatched) { return; }
-    printer._javaObjectKeysLengthPatched = true;
-    const upstream = printer.printJavaLength.bind (printer);
-    printer.printJavaLength = function (expression, leftSide) {
+function patchJavaObjectKeysLength (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaObjectKeysLengthPatched', 'printJavaLength'); if (!printer) { return; }
+    wrapPrinter (printer, 'printJavaLength', function (upstream, expression, leftSide) {
         const out = upstream (expression, leftSide);
         if (typeof out !== 'string' || typeof leftSide !== 'string' || out !== `((java.util.List<?>)${leftSide}).size()` || !isObjectKeysCallNode (expression)) { return out; }
         const copy = OBJECT_KEYS_NATIVE_COPY_SIZE.exec (leftSide);
         if (copy !== null) { return `${copy[1]}.size()`; }
         // leftSide is the printed Object.keys call itself, so this prefix means the helper call
         return leftSide.startsWith ('Helpers.objectKeys(') ? `${leftSide}.size()` : out;
-    };
+    });
 }
-// Helpers.toMapArg is the identity on a Map: drop it for a 2-arg extend / deepExtend / keysort / indexBy / groupBy resolved in base generic/misc.ts, and for an object literal (a H...
-export function patchJavaMapArgIdentity (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaConvertToCoreType !== 'function' || printer._javaMapArgIdentityPatched) { return; }
-    printer._javaMapArgIdentityPatched = true;
-    const upstream = printer.javaConvertToCoreType.bind (printer);
-    printer.javaConvertToCoreType = function (type, printed, node) {
+function patchJavaMapArgIdentity (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaMapArgIdentityPatched', 'javaConvertToCoreType'); if (!printer) { return; }
+    wrapPrinter (printer, 'javaConvertToCoreType', function (upstream, type, printed, node) {
         const out = upstream (type, printed, node);
         if (type !== JAVA_MAP_TYPE || out !== `Helpers.toMapArg(${printed})` || node === undefined) { return out; }
         const bare = unwrapParens (node);
@@ -9327,16 +8828,14 @@ export function patchJavaMapArgIdentity (transpiler) {
         const info = collectionCallInfo (printer, node);
         if (info !== undefined && info.type === JAVA_MAP_TYPE && !info.cast && new RegExp (`^\\(*this\\.${bare.expression.name.text}\\(`).test (printed)) { return printed; }
         return out;
-    };
+    });
 }
-// An `Object` local whose every write is a non-null String prints `String` so the concat rule anchors on it; its `+` chains take no possibly-Double right operand.
 const JAVA_NON_NULL_STRING_MAX_DEPTH = 32;
 function javaNonNullStringDeclarationOf (printer, node) {
     if (node === undefined || !ts.isIdentifier (node) || printer.printNode (node, 0) !== node.text) { return undefined; }
     const declaration = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve ();
     return (declaration !== undefined && ts.isVariableDeclaration (declaration)) ? declaration : undefined;
 }
-// the printed value is statically String and never null: a literal, a `+` whose printed form is a native concat or add(String, *) (JLS 15.18.1: never null), a conditional over two...
 function javaNonNullStringValue (printer, declaration, retyped, node, depth) {
     const value = unwrapParens (node);
     if (value === undefined || depth > JAVA_NON_NULL_STRING_MAX_DEPTH) { return false; }
@@ -9358,7 +8857,6 @@ function javaNonNullStringValue (printer, declaration, retyped, node, depth) {
     }
     return false;
 }
-// ral-87j3: more non-null String calls, each proven from the hand-written Java it prints to: - `JSON.stringify (x)` prints Helpers.json (Jackson writeValueAsString: "null" for nul...
 const JAVA_NON_NULL_STRING_CASE_METHODS = new Set ([ 'toUpperCase', 'toLowerCase', 'trim' ]);
 const JAVA_NON_NULL_STRING_BASE_METHODS = new Set ([ 'remove0xPrefix', 'intToBase16', 'json' ]);
 function javaNonNullStringCall87 (printer, node, name, declaration, retyped, depth) {
@@ -9373,14 +8871,12 @@ function javaNonNullStringCall87 (printer, node, name, declaration, retyped, dep
     }
     if (JAVA_NON_NULL_STRING_CASE_METHODS.has (name)) { return node.arguments.length === 0 && javaStringLikeReceiver (printer, receiver); }
     if (name === 'replace' || name === 'replaceAll') return node.arguments.length === 2 && javaStringLikeReceiver (printer, receiver) && declaration !== undefined && javaNonNullStringValue (printer, declaration, retyped, receiver, (depth ?? 0) + 1);
-    // `<s>.slice (..)` prints `(s == null ? null : ((String)s).substring (..))`: String, and non-null for a non-null String receiver (substring never answers null)
     if (name === 'slice' && r93j3StringSliceShape (node)) {
         // only the self slice `x = x.slice (..)` of the declaration being classified (its other writes decide x)
         return ts.isIdentifier (receiver) && declaration !== undefined && javaStringLikeReceiver (printer, receiver) && javaNonNullStringDeclarationOf (printer, receiver) === declaration;
     }
     return undefined;
 }
-// base `this.safeString (x, k, '<lit>')`: SafeMethods.coerceOrDefault answers the coerced String or the String default, so a literal default makes it a non-null String (BaseExchan...
 function r93j3SafeStringLiteralDefault (printer, node) {
     if (node.arguments.length !== 3 || !ts.isStringLiteralLike (node.arguments[2]) || r87j6UnderPropertyAssignment (node)) { return false; }
     let member;
@@ -9388,23 +8884,19 @@ function r93j3SafeStringLiteralDefault (printer, node) {
     return member !== undefined && BASE_SOURCE_FILE.test (member.getSourceFile ().fileName);
 }
 function r93j3StringSliceShape (node) { return (node.arguments.length === 1 || node.arguments.length === 2) && node.arguments.every ((a) => a.kind !== ts.SyntaxKind.SpreadElement); }
-// a ral-87j3 call shape as the LEFT of `+`: the printer's concat proof does not see these calls, so the `+` may print Helpers.add (Object); only the older shapes anchor a native c...
 function javaNonNullStringCall87Left (printer, node) {
     const call = unwrapParens (node);
     return call !== undefined && ts.isCallExpression (call) && ts.isPropertyAccessExpression (call.expression)
         && javaNonNullStringCall87 (printer, call, String (call.expression.name.text), undefined, undefined, 0) !== undefined;
 }
-// the checker types the receiver as a string (nullish members dropped): the printer's String-method arms are the ones that print
 function javaStringLikeReceiver (printer, receiver) {
     try { const checker = printer.getChecker (); const type = checker.getNonNullableType (checker.getTypeAtLocation (receiver)); return (type.flags & (ts.TypeFlags.StringLike)) !== 0; } catch (e) { return false; }
 }
-// ral-84j3: base calls whose hand-written Java is declared String and never answers null: Encode.urlencode / urlencodeWithArrayRepeat / rawencode / urlencodeNested cast the argume...
 const JAVA_NON_NULL_STRING_BASE_CALLS = new Set ([ 'urlencode', 'urlencodeWithArrayRepeat', 'rawencode', 'urlencodeNested' ]);
-// a non-null String call: one of the base encoders above, or a zero-argument `.toString ()` whose receiver the printer proves a Java numeric primitive (printToStringCall prints `S...
 function javaNonNullStringCall (printer, node, declaration, retyped, depth) {
     if (!ts.isPropertyAccessExpression (node.expression)) { return false; }
     const name = String (node.expression.name.text);
-    // ral-87j3: shapes decided from the call's own AST, never from printed text
+    // shapes decided from the call's own AST, never from printed text
     const r87 = javaNonNullStringCall87 (printer, node, name, declaration, retyped, depth);
     if (r87 !== undefined) { return r87; }
     if (name === 'toString') {
@@ -9412,31 +8904,25 @@ function javaNonNullStringCall (printer, node, declaration, retyped, depth) {
         try { return printer.javaProvableNumericKind (node.expression.expression) !== undefined; } catch (e) { return false; }
     }
     if (node.expression.expression.kind !== ts.SyntaxKind.ThisKeyword || !JAVA_NON_NULL_STRING_BASE_CALLS.has (name)) { return false; }
-    // the encoders are field aliases (`urlencode = urlencode`) whose signature resolves into base/functions; the member itself must be the base class field (no venue override)
     let member;
     try { member = printer.getChecker ().getSymbolAtLocation (node.expression)?.valueDeclaration?.resolve (); } catch (e) { return false; }
-    // ral-87j6: the call prints `this.<name>(` unless printThisKeyword qualifies the receiver (`<Class>.this`), which it does only under a PropertyAssignment ancestor: decided from th...
     return member !== undefined && BASE_SOURCE_FILE.test (member.getSourceFile ().fileName) && !r87j6UnderPropertyAssignment (node);
 }
 function r87j6UnderPropertyAssignment (node) { for (let current = node?.parent; current !== undefined; current = current.parent) { if (ts.isPropertyAssignment (current)) { return true; } } return false; }
-// a read of a `const` local whose initializer is itself a non-null String value: the copy carries that value (a const is never written again); the source's own print is String or ...
 function javaNonNullStringConstCopy (printer, declaration, retyped, target, depth) {
     if (target.initializer === undefined || !ts.isIdentifier (target.name) || !ts.isVariableDeclarationList (target.parent) || (target.parent.flags & ts.NodeFlags.Const) === 0) { return false; }
     if (depth > 4 || !javaNonNullStringValue (printer, target, retyped, target.initializer, depth + 1)) { return false; }
-    // the source must PRINT String: declared so already, or retyped by this section when its own declaration prints (a later declaration; same proof, run now)
     if (/^(final\s+)?String$/.test (String (printer.javaDeclaredTypeOfDeclaration?.(target) ?? ''))) { return true; }
     try { return javaNonNullStringLocal (printer, target, retyped); } catch (e) { return false; }
 }
-// ral-77j3: `x = <string> + x` where x is the declaration being classified. Once x prints String, the printer's concat rule (javaStringConcatIsProvable: both sides plain string fa...
 function javaNonNullStringSelfAnchoredConcat (printer, declaration, value) {
     const right = unwrapParens (value.right);
     if (right === undefined || !ts.isIdentifier (right) || javaNonNullStringDeclarationOf (printer, right) !== declaration) { return false; }
     try { return printer.javaScalarFamily (value.left) === 'string' && printer.javaScalarFamily (right) === 'string' && javaConcatRightCannotBeDouble (printer, value.left); } catch (e) { return false; }
 }
-// Helpers.add takes its Double branch before the String ones; a right operand that can hold a Double would move the printed result from a number to a concatenation
 function javaConcatRightCannotBeDouble (printer, node) {
     if (!isPossiblyNumericDeep (printer, node)) { return true; }
-    // ral-84j3: `x.toString ()` prints String.valueOf / Helpers.toString (declared String): never a Double box
+    // `x.toString ()` prints String.valueOf / Helpers.toString (declared String): never a Double box
     const bare = unwrapParens (node);
     if (bare !== undefined && ts.isCallExpression (bare) && bare.arguments.length === 0 && ts.isPropertyAccessExpression (bare.expression) && bare.expression.name.text === 'toString') { return true; }
     try { return typeof printer.javaConcatOperandCanBeDouble === 'function' && printer.javaConcatOperandCanBeDouble (unwrapParens (node)) === false; } catch (e) { return false; }
@@ -9462,13 +8948,10 @@ function javaNonNullStringLocal (printer, declaration, retyped) {
     const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
     return isSafeToNarrow (printer, declaration, name, 'String', isProFile, { nonNull: true, writeOk: (rhs) => javaNonNullStringValue (printer, declaration, retyped, rhs, 0), plusEqualsOk: (rhs) => javaConcatRightCannotBeDouble (printer, rhs), });
 }
-export function patchJavaNonNullStringLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaNonNullStringLocalsPatched) { return; }
-    printer._javaNonNullStringLocalsPatched = true;
+function patchJavaNonNullStringLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaNonNullStringLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const retyped = new WeakSet ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -9481,7 +8964,7 @@ export function patchJavaNonNullStringLocals (transpiler) {
         if (!ok) { return printed; }
         retyped.add (declaration);
         return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, 'String ') + printed.slice (at + marker.length);
-    };
+    });
     const upstreamResolver = printer.javaExpressionTypeResolver;
     printer.javaExpressionTypeResolver = function (node) {
         const target = unwrapParens (node);
@@ -9489,7 +8972,6 @@ export function patchJavaNonNullStringLocals (transpiler) {
         return typeof upstreamResolver === 'function' ? upstreamResolver (node) : undefined;
     };
     publishJavaDeclaredLocalTypes (printer, (declaration) => (retyped.has (declaration) ? 'String' : undefined));
-    // ral-87j3: a String-method receiver that is a local this section retyped prints bare (`s.split(..)` instead of `((String)s).split(..)`). Only for a declaration whose initializer ...
     const upstreamReceiverText = printer.javaStringReceiverText?.bind (printer);
     if (typeof upstreamReceiverText === 'function') {
         printer.javaStringReceiverText = function (receiver, name) {
@@ -9502,7 +8984,6 @@ export function patchJavaNonNullStringLocals (transpiler) {
         };
     }
 }
-// Helpers.subtract widens Integer to Long and returns a Long for two integral boxes, so native long `-` (re-boxed Long) is the same value and box once neither operand can be null.
 const JAVA_SUBTRACT_SAFE_INTEGER_DEFAULT_AT = { safeInteger: 2 };
 const JAVA_SUBTRACT_BASE_FILE = /(^|[\\/])ts[\\/]src[\\/]base[\\/](functions[\\/]type|Exchange(\.nooverloads\.\d+)?)\.ts$/;
 function javaSubtractIntegerLiteral (node) { const n = unwrapParens (node); return n !== undefined && ts.isNumericLiteral (n) && /^\d+$/.test (n.text); }
@@ -9572,12 +9053,9 @@ function javaSubtractLongPair (printer, left, right) {
     const r = javaSubtractLongOperand (printer, right);
     return l !== undefined && r !== undefined && (l === 'box' || r === 'box');
 }
-export function patchJavaNonNullLongSubtract (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printInlineHelperArithmetic !== 'function' || printer._javaNonNullLongSubtractPatched) { return; }
-    printer._javaNonNullLongSubtractPatched = true;
-    const upstream = printer.printInlineHelperArithmetic.bind (printer);
-    printer.printInlineHelperArithmetic = function (left, right, leftText, rightText, op) {
+function patchJavaNonNullLongSubtract (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaNonNullLongSubtractPatched', 'printInlineHelperArithmetic'); if (!printer) { return; }
+    wrapPrinter (printer, 'printInlineHelperArithmetic', function (upstream, left, right, leftText, rightText, op) {
         const out = upstream (left, right, leftText, rightText, op);
         if (out !== undefined || op !== ts.SyntaxKind.MinusToken) { return out; }
         try {
@@ -9585,9 +9063,8 @@ export function patchJavaNonNullLongSubtract (transpiler) {
             const text = (node, printed) => (javaSubtractIntegerLiteral (node) && !/L$/.test (printed) ? printed + 'L' : printed);
             return `(${text (left, leftText)} - ${text (right, rightText)})`;
         } catch (e) { return undefined; }
-    };
+    });
 }
-// These (method, position) slots default to a boolean literal, are never written, and receive only literals or other slots: they print `Boolean` and conditions read `requireNonNul...
 const JAVA_BOOLEAN_PARAMS = {
     'checkRequiredCredentials': [ 0 ], 'checkRequiredUid': [ 0 ], 'convertOHLCVToTradingView': [ 7 ], 'convertTradingViewToOHLCV': [ 7 ], 'createPublicRequest': [ 4 ], 'fetchPaginatedCallDynamic': [ 6 ],
     'filterByArray': [ 3 ], 'filterByArrayPositions': [ 3 ], 'filterByArrayTickers': [ 3 ], 'filterByCurrencySinceLimit': [ 4 ], 'filterByOutcomeSinceLimit': [ 4 ],
@@ -9613,14 +9090,11 @@ function javaBooleanParamType (printer, node) {
     }
     return 'Boolean';
 }
-export function installJavaBooleanParams (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaOptionalParameterTypeOf !== 'function' || printer._javaBooleanParamsPatched) { return; }
-    printer._javaBooleanParamsPatched = true;
+function installJavaBooleanParams (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaBooleanParamsPatched', 'javaOptionalParameterTypeOf'); if (!printer) { return; }
     const upstreamType = printer.javaOptionalParameterTypeOf.bind (printer);
     printer.javaOptionalParameterTypeOf = function (node) { return javaBooleanParamType (printer, node) ?? upstreamType (node); };
-    const upstreamConvert = printer.javaConvertToCoreType.bind (printer);
-    printer.javaConvertToCoreType = function (type, printed, node) {
+    wrapPrinter (printer, 'javaConvertToCoreType', function (upstreamConvert, type, printed, node) {
         if (type !== 'Boolean' || isBooleanLiteralNode (node)) { return type === 'Boolean' ? printed : upstreamConvert (type, printed, node); }
         const bare = unwrapParens (node);
         if (bare === undefined || bare.kind === ts.SyntaxKind.NullKeyword || (ts.isIdentifier (bare) && bare.text === 'undefined')) { return upstreamConvert (type, printed, node); }
@@ -9629,9 +9103,8 @@ export function installJavaBooleanParams (transpiler) {
         try { checked = printer.getChecker ().getTypeAtLocation (bare); } catch (e) { checked = undefined; }
         if (checked !== undefined && (checked.flags & ts.TypeFlags.BooleanLike) !== 0) { return printed.startsWith ('(Boolean) ') ? printed : `(Boolean) ${printed}`; }
         throw new Error (`java boolean param: argument ${printed} is not a boolean literal or Boolean slot`);
-    };
-    const upstreamCondition = printer.printCondition.bind (printer);
-    printer.printCondition = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printCondition', function (upstreamCondition, node, identation) {
         const bare = unwrapParens (node);
         if (bare?.kind === ts.SyntaxKind.Identifier) {
             const declaration = printer.javaDeclarationOfIdentifier (bare);
@@ -9639,9 +9112,8 @@ export function installJavaBooleanParams (transpiler) {
             if (declaration?.kind === ts.SyntaxKind.Parameter && javaBooleanParamType (printer, declaration) === 'Boolean' && printed.startsWith ('java.util.Objects.requireNonNullElse(')) return printer.getIden (identation) + printed;
         }
         return upstreamCondition (node, identation);
-    };
+    });
 }
-// Every printed declaration of these (method, position) slots defaults to a string literal, is annotated string/Str (or not at all) and never written: base and overrides print `St...
 const JAVA_STRING_DEFAULT_PARAMS = {
     'buildOHLCVC': [ 1 ], 'fetchContractOHLCV': [ 1 ], 'fetchDerivativesOpenInterestHistory': [ 1 ], 'fetch2': [ 2 ], 'fetchIndexOHLCV': [ 1 ], 'fetchMarkOHLCV': [ 1 ], 'fetchOHLCV': [ 1 ],
     'fetchOHLCVRequest': [ 1 ], 'fetchOHLCVWs': [ 1 ], 'fetchOpenInterestHistory': [ 1 ], 'fetchOptionOHLCV': [ 1 ], 'fetchPremiumIndexOHLCV': [ 1 ], 'fetchSpotOHLCV': [ 1 ], 'fetchUTAOHLCV': [ 1 ],
@@ -9663,14 +9135,11 @@ function javaStringDefaultParamType (printer, node) {
     }
     return 'String';
 }
-export function installJavaStringDefaultParams (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaOptionalParameterTypeOf !== 'function' || printer._javaStringDefaultParamsPatched) { return; }
-    printer._javaStringDefaultParamsPatched = true;
+function installJavaStringDefaultParams (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaStringDefaultParamsPatched', 'javaOptionalParameterTypeOf'); if (!printer) { return; }
     const upstreamType = printer.javaOptionalParameterTypeOf.bind (printer);
     printer.javaOptionalParameterTypeOf = function (node) { return javaStringDefaultParamType (printer, node) ?? upstreamType (node); };
 }
-// The base declares these `Pair<A, B>`: overrides match, `return [a, b]` prints `new Pair<>(a, b)`, and destructurings of a call to them read first()/second() with no cast.
 const PAIR_MAP = 'java.util.Map<String, Object>';
 const PAIR_ELEMENT_TYPES = {
     'handleOptionStringAndParams': [ 'String', PAIR_MAP ], 'handleOptionStringAndParams2': [ 'String', PAIR_MAP ], 'handleOptionBoolAndParams': [ 'Boolean', PAIR_MAP ],
@@ -9711,7 +9180,6 @@ function pairCallTypes (printer, node, awaited = false) {
 }
 const PAIR_BOUND_TYPES = new WeakMap (); // binding element -> Java type its declaration printed
 function pairSameType (a, b) { const norm = (t) => String (t).replace (/\s+/g, '').replace (/java\.util\./g, ''); return norm (a) === norm (b); }
-// rewrite the holder and element lines of one printed destructuring block; `targets[i]` is { node, binding } (binding = the BindingElement of a declaration, undefined for an assig...
 function pairRewriteBlock (printer, printed, holderName, types, targets) {
     const lines = printed.split ('\n');
     const holderRe = new RegExp (`^(\\s*)(?:var|java\\.util\\.List<Object>) ${holderName} = (?:\\(java\\.util\\.List<Object>\\) )?(\\(?(?:this|super|[A-Za-z_$][\\w$]*)\\.\\w+\\(.*|\\(.+\\?.+:.+)$`);
@@ -9731,7 +9199,6 @@ function pairRewriteBlock (printer, printed, holderName, types, targets) {
         if (target === undefined) { continue; }
         const read = `${holderName}.${PAIR_ACCESSORS[index]}()`;
         if (declared === undefined) {
-            // assignment: a matching checkcast proves the target holds the element type; an uncast Object read compiles only into a target that accepts Object, so the element fits too
             if (cast === undefined || pairSameType (cast, element)) { lines[k] = `${indent}${name} = ${read}${tail}`; }
             continue;
         }
@@ -9778,7 +9245,6 @@ function pairReturnElementProven (printer, node, element) {
     }
     return bound !== undefined && bound !== 'Object' && (pairSameType (bound, element) || element === 'Object');
 }
-// a venue method (no base ancestor, not async) declaring `[ Str|Bool|Dict, Dict ]` prints the Pair of those slots when every own `return [a, b]` proves its elements before the bod...
 const PAIR_DECLARED_SLOT_TYPES = { 'Str': 'String', 'string': 'String', 'Bool': 'Boolean', 'boolean': 'Boolean', 'Dict': PAIR_MAP };
 const PAIR_VENUE_DECLARED = new WeakMap ();
 function pairDeclaredSlotType (node) { const text = String (node?.getText?.() ?? '').trim (); return Object.hasOwn (PAIR_DECLARED_SLOT_TYPES, text) ? PAIR_DECLARED_SLOT_TYPES[text] : undefined; }
@@ -9844,19 +9310,15 @@ function pairVenueDeclaredTypes (printer, declaration) {
     PAIR_VENUE_DECLARED.set (declaration, types);
     return types;
 }
-export function installJavaTuplePairReturns (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printFunctionType !== 'function' || printer._javaTuplePairReturnsPatched) { return; }
-    printer._javaTuplePairReturnsPatched = true;
-    const upstreamFunctionType = printer.printFunctionType.bind (printer);
-    printer.printFunctionType = function (node, ...rest) {
+function installJavaTuplePairReturns (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaTuplePairReturnsPatched', 'printFunctionType'); if (!printer) { return; }
+    wrapPrinter (printer, 'printFunctionType', function (upstreamFunctionType, node, ...rest) {
         const own = upstreamFunctionType (node, ...rest);
         const types = pairMethodTypes (printer, node);
         if (types !== undefined && printer.isAsyncFunction (node)) { return `java.util.concurrent.CompletableFuture<${pairJavaType (types)}>`; }
         return types === undefined ? own : pairJavaType (types);
-    };
-    const upstreamReturn = printer.printReturnStatement.bind (printer);
-    printer.printReturnStatement = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printReturnStatement', function (upstreamReturn, node, identation) {
         const method = enclosingFunction (node);
         // base bodies are dropped for the hand-written ones; only venue overrides print here
         const types = (method === undefined || HANDLE_DECLARATION_FILE.test (pairDeclarationFile (method))) ? undefined : pairMethodTypes (printer, method);
@@ -9872,9 +9334,8 @@ export function installJavaTuplePairReturns (transpiler) {
         const close = printed.lastIndexOf ('))');
         if (at === -1 || close < at) { throw new Error (`installJavaTuplePairReturns: unexpected return print in ${method.name.text}`); }
         return printed.slice (0, at) + 'new io.github.ccxt.types.Pair<>(' + printed.slice (at + open.length, close) + ')' + printed.slice (close + 2);
-    };
-    const upstreamDeclarations = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamDeclarations, node, identation) {
         const printed = upstreamDeclarations (node, identation);
         const declaration = node?.declarations?.[0];
         if (node.declarations?.length !== 1 || declaration?.name?.kind !== ts.SyntaxKind.ArrayBindingPattern) { return printed; }
@@ -9884,9 +9345,8 @@ export function installJavaTuplePairReturns (transpiler) {
         const names = elements.map ((e) => ((ts.isOmittedExpression (e) || (e.name === undefined)) ? '' : printer.printNode (e.name, 0)));
         const targets = elements.map ((e) => ((ts.isOmittedExpression (e) || (e.name === undefined)) ? undefined : { binding: e }));
         return pairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets);
-    };
-    const upstreamCustom = printer.printCustomBinaryExpressionIfAny.bind (printer);
-    printer.printCustomBinaryExpressionIfAny = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upstreamCustom, node, identation) {
         const printed = upstreamCustom (node, identation);
         if (typeof printed !== 'string' || node?.operatorToken?.kind !== ts.SyntaxKind.EqualsToken || node.left?.kind !== ts.SyntaxKind.ArrayLiteralExpression) { return printed; }
         const types = pairAwaitedCallTypes (printer, node.right);
@@ -9895,9 +9355,8 @@ export function installJavaTuplePairReturns (transpiler) {
         const names = elements.map ((e) => printer.printNode (e, 0));
         const targets = elements.map ((e) => (ts.isIdentifier (e) ? { binding: undefined } : undefined));
         return pairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets);
-    };
+    });
 }
-// Helpers.toStringListArg only re-labels a List: a `[a, b]` literal of proven String elements prints `new ArrayList<String>(...)` instead, and the base `symbols` field is declared...
 const STRLIST_OBJECT_OPEN = 'new java.util.ArrayList<Object>(';
 const STRLIST_STRING_OPEN = 'new java.util.ArrayList<String>(';
 function strListArgElementIsString (printer, element) {
@@ -9935,29 +9394,24 @@ function strListSymbolsFieldWrite (printer, right, printed) {
     }
     return undefined;
 }
-export function installJavaStringListArgs (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaConvertToCoreType !== 'function' || printer._javaStringListArgsPatched) { return; }
-    printer._javaStringListArgsPatched = true;
-    const upstream = printer.javaConvertToCoreType.bind (printer);
-    printer.javaConvertToCoreType = function (type, printed, node) {
+function installJavaStringListArgs (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaStringListArgsPatched', 'javaConvertToCoreType'); if (!printer) { return; }
+    wrapPrinter (printer, 'javaConvertToCoreType', function (upstream, type, printed, node) {
         const out = upstream (type, printed, node);
         if (type !== JAVA_STRING_LIST_TYPE || node === undefined || out !== `Helpers.toStringListArg(${printed})`) { return out; }
         return strListArgNative (printer, node, printed) ?? out;
-    };
+    });
     if (typeof printer.javaParameterAssignmentCast === 'function') {
-        const upstreamWrite = printer.javaParameterAssignmentCast.bind (printer);
-        printer.javaParameterAssignmentCast = function (left, right, identation) {
+        wrapPrinter (printer, 'javaParameterAssignmentCast', function (upstreamWrite, left, right, identation) {
             const out = upstreamWrite (left, right, identation);
             if (typeof out !== 'string') { return out; }
             const head = `${printer.printNode (left, 0)} = Helpers.toStringListArg(`;
             if (!out.startsWith (head) || !out.endsWith (')')) { return out; }
             const native = strListArgNative (printer, right, out.slice (head.length, -1));
             return native === undefined ? out : head.slice (0, -'Helpers.toStringListArg('.length) + native;
-        };
+        });
     }
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !stringListBaseSymbolsRead (printer, node.left)) { return printed; }
         const head = 'this.symbols = ';
@@ -9965,9 +9419,8 @@ export function installJavaStringListArgs (transpiler) {
         const rhs = at === -1 ? undefined : strListSymbolsFieldWrite (printer, node.right, printed.slice (at + head.length));
         if (rhs === undefined) { throw new Error ('installJavaStringListArgs: unproven List<String> write to this.symbols; type it in ts/src'); }
         return printed.slice (0, at + head.length) + rhs;
-    };
+    });
 }
-// (a) a Long return of native `(a - b)` over long operands drops toLongOrNull; (b) read-only `since` / `limit: Int` params of venue-only methods print `Long` when every call passe...
 const JAVA_LONG_SLOT_PARAM_NAMES = new Set ([ 'since', 'limit' ]);
 const JAVA_LONG_SLOT_VENUE_FILE = /(^|[\\/])ts[\\/]src[\\/](?:pro[\\/]|prediction[\\/])?[a-z0-9_]+\.ts$/;
 function javaLongSlotMinusIsLong (printer, node) {
@@ -10021,17 +9474,12 @@ function javaLongSlotParamType (printer, node) {
     cache.set (node, result);
     return result;
 }
-export function installJavaLongSlots (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaNativeParameterTypeOf !== 'function' || printer._javaLongSlotsPatched) { return; }
-    printer._javaLongSlotsPatched = true;
-    const upstreamType = printer.javaNativeParameterTypeOf.bind (printer);
-    printer.javaNativeParameterTypeOf = function (node) { return upstreamType (node) ?? javaLongSlotParamType (printer, node); };
+function installJavaLongSlots (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaLongSlotsPatched', 'javaNativeParameterTypeOf'); if (!printer) { return; }
+    chainPrinterFallback (printer, 'javaNativeParameterTypeOf', (node) => javaLongSlotParamType (printer, node));
     // a Long-declared identifier (or null) needs no `(Long)` checkcast into a Long slot
-    const upstreamTyped = printer.javaNativeArgumentAlreadyTyped.bind (printer);
-    printer.javaNativeArgumentAlreadyTyped = function (arg, type) { return upstreamTyped (arg, type) || (type === 'Long' && javaLongSlotArgIsLong (printer, arg)); };
-    const upstreamReturn = printer.printReturnStatement.bind (printer);
-    printer.printReturnStatement = function (node, identation) {
+    chainPrinterOr (printer, 'javaNativeArgumentAlreadyTyped', (arg, type) => (type === 'Long' && javaLongSlotArgIsLong (printer, arg)));
+    wrapPrinter (printer, 'printReturnStatement', function (upstreamReturn, node, identation) {
         const printed = upstreamReturn (node, identation);
         const open = 'return Helpers.toLongOrNull((';
         const at = printed.indexOf (open);
@@ -10039,9 +9487,8 @@ export function installJavaLongSlots (transpiler) {
         const inner = printed.slice (at + open.length - 1, printed.lastIndexOf ('));') + 1);
         if (/^\(Helpers\./.test (inner)) { return printed; }
         return printed.slice (0, at) + 'return ' + inner + printed.slice (printed.lastIndexOf ('));') + 2);
-    };
+    });
 }
-// Base handleUntilOption returns its `request` argument as slot 0, and omit of a declared Map binds Functions.omitMap (a fresh LinkedHashMap, or null); slot 0 of the hand-written ...
 function javaMapWriteSlotFresh (printer, receiver) {
     const symbol = printer.getChecker ().getSymbolAtLocation (receiver);
     const declaration = symbol?.declarations?.length === 1 ? (symbol.declarations[0].resolve?.() ?? symbol.declarations[0]) : undefined;
@@ -10069,17 +9516,14 @@ function javaMapWriteSlotFresh (printer, receiver) {
     }
     return false;
 }
-export function patchJavaUntilOmitMapWrites (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printCustomBinaryExpressionIfAny !== 'function' || typeof printer.javaDeclaredMapReceiver !== 'function' || printer._javaUntilOmitMapWritesPatched) { return; }
-    printer._javaUntilOmitMapWritesPatched = true;
+function patchJavaUntilOmitMapWrites (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaUntilOmitMapWritesPatched', 'printCustomBinaryExpressionIfAny', 'javaDeclaredMapReceiver'); if (!printer) { return; }
     // a key identifier declared String (local or parameter) needs no checkcast in the typed put
     if (typeof printer.elementWriteKeyText === 'function') {
         const upstreamKey = printer.elementWriteKeyText.bind (printer);
         printer.elementWriteKeyText = function (key, keyText) { const bare = key !== undefined && ts.isIdentifier (key) && keyText === key.text; return bare && printer.javaDeclaredStringType (key) ? keyText : upstreamKey (key, keyText); };
     }
-    const upstream = printer.printCustomBinaryExpressionIfAny.bind (printer);
-    printer.printCustomBinaryExpressionIfAny = function (node, identation) {
+    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         if (typeof printed !== 'string' || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isElementAccessExpression (node.left)) { return printed; }
         const receiver = node.left.expression;
@@ -10087,9 +9531,8 @@ export function patchJavaUntilOmitMapWrites (transpiler) {
         const head = `Helpers.addElementToObject(${receiver.getText?.() ?? ''}, `;
         if (!ts.isIdentifier (receiver) || !printed.startsWith (head) || !printed.endsWith (')') || !(ts.isStringLiteralLike (key) || printer.javaDeclaredStringType (key)) || !javaMapWriteSlotFresh (printer, receiver)) return printed;
         return `${receiver.text}.put(${printed.slice (head.length)}`;
-    };
+    });
 }
-// `let p = undefined/{}/extend(a, b)/omit(map, k)` whose every write is one of those, a Map copy or a typed Pair slot 1 prints `java.util.Map<String, Object>`; core Map arguments ...
 function mapLocalValueIsMap (printer, node, declaration) {
     const value = unwrapParens (node);
     if (value === undefined) { return false; }
@@ -10115,30 +9558,23 @@ function mapLocalIsMap (printer, declaration) {
         destructureOk: (assignment, index) => mapLocalDestructureOk (printer, assignment, index) || (index === 1 && handleElement1Type (printer, unwrapParens (assignment.right)) !== undefined),
     });
 }
-export function installJavaMapLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaMapLocalsPatched) { return; }
-    printer._javaMapLocalsPatched = true;
+function installJavaMapLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaMapLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
-        const declaration = node?.declarations?.[0];
-        if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
-        const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
-        const at = printed.indexOf (marker);
-        if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { return printed; }
+        const hit = findObjectDeclMarker (printer, node, identation, printed);
+        if (hit === undefined) { return printed; }
+        const { declaration, marker, at } = hit;
         let ok = false;
         try { ok = mapLocalIsMap (printer, declaration); } catch (e) { ok = false; }
         if (!ok) { return printed; }
         typed.set (declaration, JAVA_MAP_TYPE);
         OMIT_TUPLE_TARGETS.add (declaration);
-        const head = marker.replace (/Object (\S+) = $/, `${JAVA_MAP_TYPE} $1 = `);
-        return printed.slice (0, at) + head + printed.slice (at + marker.length);
-    };
+        return replaceObjectDeclHead (printed, hit, JAVA_MAP_TYPE);
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// Every printed declaration of these (method, position) slots is annotated `boolean`, has no default and never writes it, so base and overrides print `Boolean` together.
 const JAVA_BOOLEAN_FIXED_PARAMS = { 'createOrderSettlementData': [ 0 ], 'enableDemoTrading': [ 0 ], 'getListenKey': [ 0 ], 'opinionOrderRawAmounts': [ 0 ], 'parseSxbetV3BookSides': [ 1 ], 'setPositionMode': [ 0 ], 'setSandboxMode': [ 0 ], };
 function javaBooleanFixedParamType (printer, node) {
     const method = node?.parent;
@@ -10151,7 +9587,6 @@ function javaBooleanFixedParamType (printer, node) {
     if (annotation !== 'boolean' || !ts.isIdentifier (node.name) || node.dotDotDotToken !== undefined || printer.javaParameterIsWritten (node)) throw new Error (`java boolean param ${method.name.text}#${index} (${fileName}) is not a read-only boolean`);
     return 'Boolean';
 }
-// the argument prints a Java boolean/Boolean already: a literal, a primitive boolean expression, or a local/parameter declared Boolean/boolean
 function javaBooleanArgumentIsTyped (printer, arg) {
     const bare = unwrapParens (arg);
     if (bare === undefined) { return false; }
@@ -10178,21 +9613,17 @@ function javaBooleanFixedSlotArgument (arg) {
     const positions = JAVA_BOOLEAN_FIXED_PARAMS[call.expression.name.text];
     return positions !== undefined && positions.includes (call.arguments.indexOf (arg));
 }
-export function installJavaBooleanFixedParams (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaNativeParameterType !== 'function' || printer._javaBooleanFixedParamsPatched) { return; }
-    printer._javaBooleanFixedParamsPatched = true;
+function installJavaBooleanFixedParams (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaBooleanFixedParamsPatched', 'javaNativeParameterType'); if (!printer) { return; }
     const upstreamType = printer.javaNativeParameterType.bind (printer);
     printer.javaNativeParameterType = function (node) { return javaBooleanFixedParamType (printer, node) ?? upstreamType (node); };
-    const upstreamTyped = printer.javaNativeArgumentAlreadyTyped.bind (printer);
-    printer.javaNativeArgumentAlreadyTyped = function (arg, type) {
+    wrapPrinter (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
         if (type !== 'Boolean') { return upstreamTyped (arg, type); }
         if (javaBooleanArgumentIsTyped (printer, arg)) { return true; }
         if (!javaBooleanFixedSlotArgument (arg)) { return upstreamTyped (arg, type); }
         throw new Error (`java boolean param: argument ${arg.getText ()} is not a proven boolean`);
-    };
+    });
 }
-// `let x = await this.isUTAEnabled ()` / `let x = undefined`: an Object local whose every write is null, a boolean literal, a primitive-boolean base call, that awaited call or ele...
 function javaAwaitedUtaCall (printer, node) {
     const value = unwrapParens (node);
     if (value === undefined || !ts.isAwaitExpression (value) || !ts.isCallExpression (value.expression)) { return false; }
@@ -10209,16 +9640,12 @@ export function javaBooleanLocalWrite (printer, node) {
 }
 // `Precise.stringLt (..)` and the other relational statics are declared `public static boolean` in Precise.java
 function javaPreciseRelationalWrite (printer, value) { return ts.isCallExpression (value) && typeof printer.javaPreciseBooleanCall === 'function' && printer.javaPreciseBooleanCall (value) === true; }
-export function installJavaBooleanWriteLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaBooleanWriteLocalsPatched) { return; }
-    printer._javaBooleanWriteLocalsPatched = true;
+function installJavaBooleanWriteLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaBooleanWriteLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const retyped = new WeakSet ();
     // only these handlers print `Pair<Boolean, ...>`; handleParamBool* print List<Object> (slot 0 Object)
-    const pairBool = new Set (['handleOptionBoolAndParams', 'handleOptionBoolAndParams2']);
-    const tupleOk = (right, index) => index === 0 && printer.javaBooleanBoxTupleElement (right, 0) && pairBool.has (unwrapParens (right)?.expression?.name?.text);
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    const tupleOk = (right, index) => index === 0 && printer.javaBooleanBoxTupleElement (right, 0) && J_PAIR_BOOL_HANDLERS.has (unwrapParens (right)?.expression?.name?.text);
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || !javaBooleanLocalWrite (printer, declaration.initializer)) { return printed; }
@@ -10233,12 +9660,10 @@ export function installJavaBooleanWriteLocals (transpiler) {
         if (!ok) { return printed; }
         retyped.add (declaration);
         return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, 'Boolean ') + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => (retyped.has (declaration) ? 'Boolean' : undefined));
 }
-// Helpers.replace/replaceAll are literal replaces; on a proven non-null `string` identifier with two string literals (no regex/`$` chars for replaceFirst) the native call is ident...
 const JAVA_REPLACE_REGEX_CHARS = /[\\^$.|?*+()[\]{}]/;
-// a write that is never null in Java: a string literal, a `+` with a literal operand (concat), a safeString-family read with a string-literal default, a base urlencode, or `x.repl...
 const JAVA_REPLACE_DEFAULTED_READS = new Set ([ 'safeString', 'safeString2', 'safeStringLower', 'safeStringUpper', 'safeStringLower2', 'safeStringUpper2' ]);
 function javaReplaceResolvesToBase (printer, call) {
     const declaration = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve ();
@@ -10284,7 +9709,6 @@ function javaReplaceHasUndefinedGuard (scope, name, use) {
     scope.forEachChild (visit);
     return found;
 }
-// the receiver is a non-null Java String: the checker types the use as plain `string`, and either the declaration is nullable and an undefined-test precedes the use (CFA guard), o...
 function javaNativeReplaceReceiver (printer, node) {
     const receiver = node?.expression?.expression;
     if (receiver === undefined || !ts.isIdentifier (receiver) || printer.printNode (receiver, 0) !== receiver.text) { return undefined; }
@@ -10328,10 +9752,8 @@ function javaNativeReplaceText (printer, node, out, helper, name, parsedArg, par
     if (helper === 'replace') { if (JAVA_REPLACE_REGEX_CHARS.test (args[0].text) || /[$\\]/.test (args[1].text)) { return out; } return `${target}.replaceFirst(${parsedArg}, ${parsedArg2})`; }
     return `${target}.replace(${parsedArg}, ${parsedArg2})`;
 }
-export function installJavaNativeReplace (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printReplaceCall !== 'function' || printer._javaNativeReplacePatched) { return; }
-    printer._javaNativeReplacePatched = true;
+function installJavaNativeReplace (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaNativeReplacePatched', 'printReplaceCall'); if (!printer) { return; }
     for (const [ method, helper ] of [ [ 'printReplaceCall', 'replace' ], [ 'printReplaceAllCall', 'replaceAll' ] ]) {
         const upstream = printer[method].bind (printer);
         printer[method] = function (node, identation, name, parsedArg, parsedArg2) {
@@ -10340,13 +9762,9 @@ export function installJavaNativeReplace (transpiler) {
         };
     }
 }
-// Helpers.replace, toLowerCase/toUpperCase/trim, native concat and String-declared identifiers are String, so an annotated `: Str` method prints `String`.
-export function installJavaStringReturnSites (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaExpressionPrintsType !== 'function' || printer._javaStringReturnSitesPatched) { return; }
-    printer._javaStringReturnSitesPatched = true;
-    const upstream = printer.javaExpressionPrintsType.bind (printer);
-    printer.javaExpressionPrintsType = function (expression, target) {
+function installJavaStringReturnSites (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaStringReturnSitesPatched', 'javaExpressionPrintsType'); if (!printer) { return; }
+    wrapPrinter (printer, 'javaExpressionPrintsType', function (upstream, expression, target) {
         if (upstream (expression, target)) { return true; }
         const node = unwrapParens (expression);
         if (target !== 'String' || node === undefined) { return false; }
@@ -10366,9 +9784,8 @@ export function installJavaStringReturnSites (transpiler) {
             return receiver !== undefined && (receiver.flags & ts.TypeFlags.StringLike) !== 0;
         }
         return false;
-    };
+    });
 }
-// The helper returns the smaller original box (null on null). Over non-null Long/long operands Math.min is identical; an int operand turns the result Long, so its consumer must be...
 function mathMinGuardConjuncts (cond) {
     const s = longLimitStrip (cond);
     const out = [];
@@ -10550,7 +9967,6 @@ function mathMinRetypeLiterals (lines, from, to, names) {
     }
     return true;
 }
-// Section 33 needs a Map-declared receiver; a local printed `Object` whose initializer and every write is a fresh HashMap/LinkedHashMap (never null, never concurrent) takes the ca...
 function javaSymbolPublished (checker, home, symbol) {
     let published = false;
     const walk = (node) => {
@@ -10575,7 +9991,6 @@ function javaFreshMapLocal (printer, receiver) {
     const init = javaFreshMapUnwrap (declaration.initializer);
     return init !== undefined && javaFreshMapValue (init, new Set ()) && javaFreshMapSymbolStable (printer, symbol, declaration) && !javaSymbolPublished (checker, enclosingFunction (declaration), symbol);
 }
-// every write is a fresh map, or `x = this.m (.., x, ..)` where every dispatchable m hands x back (mergeBalanceAccount); a destructuring write that binds x rejects
 function javaFreshMapSymbolStable (printer, symbol, declaration) {
     const checker = printer.getChecker ();
     const home = enclosingFunction (declaration);
@@ -10588,7 +10003,7 @@ function javaFreshMapSymbolStable (printer, symbol, declaration) {
         const file = call.getSourceFile ().fileName;
         const name = call.expression.name.text;
         const declarations = javaFreshMapDispatch (file, name) ?? [];
-        const declaredByHand = state.handWritten.some ((text) => text === undefined || new RegExp (`\\s${name}\\s*\\(`).test (text));
+        const declaredByHand = isHandWrittenMethod (state.handWritten, name);
         const found = declarations.length > 0 && !declaredByHand ? declarations.map (javaFreshMapReturnedParameter) : [ -1 ];
         const index = found.every ((i) => i >= 0 && i === found[0]) ? found[0] : -1;
         return index >= 0 && index < call.arguments.length && isSelf (call.arguments[index]);
@@ -10606,12 +10021,9 @@ function javaFreshMapSymbolStable (printer, symbol, declaration) {
     walk (home?.body);
     return ok;
 }
-export function installJavaFreshObjectMapWrites (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printCustomBinaryExpressionIfAny !== 'function' || typeof printer.javaDeclarationOfIdentifier !== 'function' || printer._javaFreshMapWritesPatched) { return; }
-    printer._javaFreshMapWritesPatched = true;
-    const upstream = printer.printCustomBinaryExpressionIfAny.bind (printer);
-    printer.printCustomBinaryExpressionIfAny = function (node, identation) {
+function installJavaFreshObjectMapWrites (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaFreshMapWritesPatched', 'printCustomBinaryExpressionIfAny', 'javaDeclarationOfIdentifier'); if (!printer) { return; }
+    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         if (typeof printed !== 'string' || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isElementAccessExpression (node.left)) { return printed; }
         const receiver = node.left.expression;
@@ -10634,9 +10046,8 @@ export function installJavaFreshObjectMapWrites (transpiler) {
         const declared = String (printer.javaDeclaredTypeOf?.(receiver) ?? '').trim ();
         const target = /^(java\.util\.)?(Map|HashMap)\s*<\s*String\s*,\s*Object\s*>$/.test (declared) ? receiver.text : `((java.util.Map<String, Object>)${receiver.text})`;
         return `${target}.put(${keyText}, ${tail}`;
-    };
+    });
 }
-// The slot already prints `Helpers.toMapArg(x)` (static Map<String, Object>), so a Map-typed x keeps every argument's static type and hence Java overload resolution unchanged.
 export function javaFeedsMapCoreSlot (printer, use, expected) {
     if (expected !== JAVA_MAP_TYPE || use === undefined || !ts.isIdentifier (use)) { return false; }
     const call = use.parent;
@@ -10652,7 +10063,6 @@ export function javaFeedsMapCoreSlot (printer, use, expected) {
 }
 // a destructuring element section 46 printed as a typed Pair read (`Map<String, Object> x = h.second()`)
 export function javaPairBoundType (declaration) { const type = PAIR_BOUND_TYPES.get (declaration); return type !== undefined && pairSameType (type, PAIR_MAP) ? type : undefined; }
-// Text pass over one generated class (runs last). isEqual goes native only when both operands have the same boxed family (Long/long, int/Integer, String, Boolean); isTrue only on ...
 const JAVA_EQUAL_LONG_CALL = /^this\.(safeInteger|safeInteger2|safeIntegerN|safeTimestamp|parseToInt)\(/;
 const JAVA_EQUAL_INT_CALL = /^this\.(precisionFromString)\(/;
 const JAVA_EQUAL_BOOL_FIELD = /^(?:(?:[A-Z]\w*\.)?this)\.(isSandboxModeEnabled|newUpdates)$/;
@@ -10777,7 +10187,6 @@ export function nativeJavaEqualTruthy (content) {
     };
     return javaRewriteMembers (content, content.split ('\n'), javaEqualMember, ctx);
 }
-// Helpers.toStringArg is the identity on a String (and on null): drop it when the argument provably prints a Java String. `const x: Str = undefined` locals print `String x = null`.
 const JAVA_NULL_STRING_LOCALS = new WeakSet (); // declarations this section printed `String x = null`
 const JAVA_NULL_STRING_CONVERTED = new WeakSet (); // structure-field reads written to such a local
 function javaStringAnnotated (declaration) {
@@ -10843,7 +10252,6 @@ function javaNullStringConverts (node) {
     if (ts.isConditionalExpression (value)) { return javaNullStringConverts (value.whenTrue) || javaNullStringConverts (value.whenFalse); }
     return JAVA_NULL_STRING_CONVERTED.has (value);
 }
-// a write the Java side declares String: a literal, a String-declared local, a base safeString* call, or a ternary of those
 function javaNullStringLocalWrite (printer, node) {
     const value = unwrapParens (node);
     if (value !== undefined && ts.isConditionalExpression (value)) { return javaNullStringLocalWrite (printer, value.whenTrue) && javaNullStringLocalWrite (printer, value.whenFalse); }
@@ -10876,13 +10284,10 @@ function javaNullStringLocalWrite (printer, node) {
     return value !== undefined && (isNullishInitializer (value) || ts.isStringLiteralLike (value)
         || (isThisCall (value) && SAFE_STRING_ACCESSORS.has (String (value.expression.name.text)) && isPlainSafeStringBaseCall (printer, value)));
 }
-export function installJavaStringCoreArgs (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaConvertToCoreType !== 'function' || printer._javaStringCoreArgsPatched) { return; }
-    printer._javaStringCoreArgsPatched = true;
+function installJavaStringCoreArgs (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaStringCoreArgsPatched', 'javaConvertToCoreType'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstreamDeclarations = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamDeclarations, node, identation) {
         const printed = upstreamDeclarations (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1) { return printed; }
@@ -10898,10 +10303,9 @@ export function installJavaStringCoreArgs (transpiler) {
         typed.set (declaration, 'String');
         JAVA_NULL_STRING_LOCALS.add (declaration);
         return printed.slice (0, at) + `${iden}String ${name} = null` + printed.slice (at + marker.length);
-    };
+    });
     // a write holding a structure-field read converts the whole right side, as the String-slot uses did
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         if (node?.operatorToken?.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier (node.left) && javaNullStringConverts (node.right)) {
             try {
                 const declaration = printer.getChecker ().getSymbolAtLocation (node.left)?.valueDeclaration?.resolve ();
@@ -10911,34 +10315,29 @@ export function installJavaStringCoreArgs (transpiler) {
             }
         }
         return upstreamBinary (node, identation);
-    };
+    });
     // answer before every table: the same local may be published as List<String>
     const upstreamResolver = printer.javaDeclaredLocalTypeResolver;
     printer.javaDeclaredLocalTypeResolver = function (declaration) { return typed.get (declaration) ?? (typeof upstreamResolver === 'function' ? upstreamResolver (declaration) : undefined); };
-    const upstream = printer.javaConvertToCoreType.bind (printer);
-    printer.javaConvertToCoreType = function (type, printed, node) {
+    wrapPrinter (printer, 'javaConvertToCoreType', function (upstream, type, printed, node) {
         const out = upstream (type, printed, node);
         if (type !== 'String' || node === undefined || out !== `Helpers.toStringArg(${printed})`) { return out; }
         let ok = false;
         try { ok = javaPrintsString (printer, node); } catch (e) { ok = false; }
         return ok ? printed : out;
-    };
+    });
 }
 // prefer printNativePadStart (literal length + one-char pad) over the String-receiver Helpers.padStart rebuild.
-export function installJavaNativePadStartFirst (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printNativePadStart !== 'function' || printer._javaNativePadStartFirst) { return; }
-    printer._javaNativePadStartFirst = true;
+function installJavaNativePadStartFirst (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaNativePadStartFirst', 'printNativePadStart'); if (!printer) { return; }
     // the native print is a non-null String too: keep the `String x = ` local typing on it
     RECEIVER_METHOD_LOCAL_ENTRIES.padStart.match = /^\(\(\(String\)\w+\)\.length\(\) >= \d+ \? /;
-    const upstream = printer.printPadStartCall.bind (printer);
-    printer.printPadStartCall = function (node, identation, name, parsedArg, parsedArg2) {
+    wrapPrinter (printer, 'printPadStartCall', function (upstream, node, identation, name, parsedArg, parsedArg2) {
         let native;
         try { native = printer.printNativePadStart (node, name); } catch (e) { native = undefined; }
         return native ?? upstream (node, identation, name, parsedArg, parsedArg2);
-    };
+    });
 }
-// Over non-null int/long operands `+ - *` keeps the helper's long box, `/ %` its double; opNeg the exact box; a static String left operand binds Helpers.add(String, ..) = `a + b`.
 function javaLineIndent (l) { return /^\s*/.exec (l)[0].length; }
 // top-level ` + ` / ` - ` / ` * ` operands of a printed expression, strings masked; undefined when not a chain
 function javaArithOperands (e) {
@@ -11040,8 +10439,6 @@ function javaArithMemberCtx (lines, from, to) {
         writeCache.set (name, out);
         return out;
     };
-    // the guard at line g holds at line j: for an enclosing `if` block, no write in g..j and no intervening loop can invalidate it;
-    // for early-return guards outside an enclosing block, every write precedes g and a guard inside a loop needs a single-assignment local.
     const guardHolds = (name, g, j, enclosingIf = false) => {
         const ws = writes (name);
         if (ws === undefined || lines.slice (g, j + 1).some ((l) => /->/.test (l))) return false;
@@ -11123,7 +10520,6 @@ function javaTernaryGuarded (mask, line, start) {
     }
     return out;
 }
-// a position where the primitive reads exactly like the helper's box: a call argument, assignment or return value (not a statement, cast, ternary arm, reference compare, receiver)
 function javaPlainValuePosition (mask, start, close) {
     const before = mask.slice (0, start).trimEnd ();
     const after = mask.slice (close + 1);
@@ -11185,7 +10581,6 @@ export function nativeJavaTypedArithmetic (content) {
     if (!/Helpers\.(?:add|subtract|multiply|divide|mod|opNeg)\(/.test (content)) return content;
     return javaRewriteMembers (content, content.split ('\n'), javaArithMember);
 }
-// Helpers.replace(r, "a", "b") with literal args on a string-typed identifier / this.x receiver -> (r == null ? null : ((String)r).replaceFirst(...)); Pattern.quote / quoteReplace...
 function javaReplaceReceiverNode (node) {
     let receiver = node?.expression?.expression;
     while (receiver !== undefined && (ts.isParenthesizedExpression (receiver)
@@ -11238,23 +10633,19 @@ function javaReceiverReplaceText (printer, node, out) {
     const replacement = /[$\\]/.test (args[1].text) ? `java.util.regex.Matcher.quoteReplacement(${m[5]})` : m[5];
     return `(${recv} == null ? null : ((String)${recv}).replaceFirst(${pattern}, ${replacement}))`;
 }
-export function installJavaLiteralReplace (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printReplaceCall !== 'function' || printer._javaReceiverReplaceNativePatched) { return; }
-    printer._javaReceiverReplaceNativePatched = true;
+function installJavaLiteralReplace (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaReceiverReplaceNativePatched', 'printReplaceCall'); if (!printer) { return; }
     // the guarded native print is a String too: keep `String x = ` local typing on it
     const entry = RECEIVER_METHOD_LOCAL_ENTRIES.replace;
     const previous = entry.match;
     const guarded = /^\(([\w$.]+) == null \? null : \(\(String\)\1\)\.replaceFirst\(/;
     const urlencoded = /^this\.urlencode\(.*\)\.replaceFirst\("/;
     entry.match = { test: (text) => previous.test (text) || guarded.test (text) || urlencoded.test (text) };
-    const upstream = printer.printReplaceCall.bind (printer);
-    printer.printReplaceCall = function (node, identation, name, parsedArg, parsedArg2) {
+    wrapPrinter (printer, 'printReplaceCall', function (upstream, node, identation, name, parsedArg, parsedArg2) {
         const out = upstream (node, identation, name, parsedArg, parsedArg2);
         try { return javaReceiverCallReplaceText (this, node, javaReceiverReplaceText (this, node, out)); } catch (e) { return out; }
-    };
+    });
 }
-// Per venue file (method -> positions): every declaration defaults to a boolean literal, is never written, and every call passes a literal, nothing, null or a Boolean/boolean-decl...
 function javaBooleanParamTable () {
     return {
         'extended.ts': { getExtendedStarkAmount: [ 2 ] },
@@ -11287,7 +10678,6 @@ function javaDefaultedBooleanParamType (printer, node) {
     }
     return 'Boolean';
 }
-// `let x = <int>` whose every write is `<int>`, `x ± <int>`, `x ±= <int>` or `x++`/`x--`, and whose every read (ordering compare, arithmetic operand, element index, this.sum argum...
 function javaIntLiteral (node) {
     const n = unwrapParens (node);
     const lit = n !== undefined && ts.isPrefixUnaryExpression (n) && n.operator === ts.SyntaxKind.MinusToken ? n.operand : n;
@@ -11357,20 +10747,16 @@ function javaCounterDeclaration (printer, node, memo) {
     if (!memo.has (declaration)) { let ok = false; try { ok = javaCounterAdmitted (printer, declaration); } catch (e) { ok = false; } memo.set (declaration, ok); }
     return memo.get (declaration) ? declaration : undefined;
 }
-export function installJavaCounterTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaOptionalParameterTypeOf !== 'function' || printer._javaBooleanCounterTypesPatched) { return; }
-    printer._javaBooleanCounterTypesPatched = true;
+function installJavaCounterTypes (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaBooleanCounterTypesPatched', 'javaOptionalParameterTypeOf'); if (!printer) { return; }
     // (A) defaulted boolean params
     const upstreamType = printer.javaOptionalParameterTypeOf.bind (printer);
     printer.javaOptionalParameterTypeOf = function (node) { return javaDefaultedBooleanParamType (printer, node) ?? upstreamType (node); };
-    const upstreamConvert = printer.javaConvertToCoreType.bind (printer);
-    printer.javaConvertToCoreType = function (type, printed, node) {
+    wrapPrinter (printer, 'javaConvertToCoreType', function (upstreamConvert, type, printed, node) {
         if (type === 'Boolean' && node !== undefined && unwrapParens (node)?.kind !== ts.SyntaxKind.NullKeyword && !(ts.isIdentifier (node) && node.text === 'undefined') && javaBooleanArgumentIsTyped (printer, node)) return printed;
         return upstreamConvert (type, printed, node);
-    };
-    const upstreamCondition = printer.printCondition.bind (printer);
-    printer.printCondition = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printCondition', function (upstreamCondition, node, identation) {
         const bare = unwrapParens (node);
         if (bare?.kind === ts.SyntaxKind.Identifier) {
             const declaration = printer.javaDeclarationOfIdentifier (bare);
@@ -11378,21 +10764,19 @@ export function installJavaCounterTypes (transpiler) {
             if (declaration?.kind === ts.SyntaxKind.Parameter && javaDefaultedBooleanParamType (printer, declaration) === 'Boolean' && printed.startsWith ('java.util.Objects.requireNonNullElse(')) return printer.getIden (identation) + printed;
         }
         return upstreamCondition (node, identation);
-    };
+    });
     // (B) counters
     const memo = new WeakMap ();
     publishJavaDeclaredLocalTypes (printer, (declaration) => (declaration !== undefined && ts.isVariableDeclaration (declaration) && javaCounterDeclaration (printer, declaration.name, memo) === declaration ? 'long' : undefined));
-    const upstreamList = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamList, node, identation) {
         const printed = upstreamList (node, identation);
         const declaration = node.declarations?.length === 1 ? node.declarations[0] : undefined;
         if (declaration === undefined || javaCounterDeclaration (printer, declaration.name, memo) !== declaration) { return printed; }
         const m = new RegExp (`(?:${printer.VAR_TOKEN}|Integer|Long|int|long) ${declaration.name.text} = `).exec (printed);
         if (m === null) { throw new Error (`counter ${declaration.name.text} printed without a numeric declaration`); }
         return printed.slice (0, m.index) + `long ${declaration.name.text} = ` + printed.slice (m.index + m[0].length);
-    };
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const op = node.operatorToken.kind;
         if (op >= ts.SyntaxKind.FirstAssignment && op <= ts.SyntaxKind.LastAssignment && ts.isIdentifier (node.left)) {
             const declaration = javaCounterDeclaration (printer, node.left, memo);
@@ -11404,9 +10788,8 @@ export function installJavaCounterTypes (transpiler) {
             }
         }
         return upstreamBinary (node, identation);
-    };
+    });
 }
-// Joins a casted Map producer (base safeDict*, a fresh-map method) with omit-of-self / Map-copy writes. The Map put/get rules then see a declared Map receiver.
 const JAVA_MAP_LOCAL_CAST = '(java.util.Map<String, Object>)';
 // { cast } when the printed value is a Map (or null) on every path, else undefined
 function javaMapLocalValue (printer, node, declaration, depth = 0) {
@@ -11445,7 +10828,6 @@ function javaMapLocalValue (printer, node, declaration, depth = 0) {
         const declared = String (syncCoreCallType (printer, value) ?? '').replace (/\s+/g, '').replace (/^java\.util\./, '');
         return { cast: declared !== 'Map<String,Object>' };
     }
-    // ral-87j7: a prediction-order call (signature printed Map<String, Object>) proven fresh through base/PredictionExchange.ts: the local takes it with no cast and its writes bind th...
     if (JAVA_84J7_MAP_RETURN_METHODS.includes (name) && !isAsyncMethodCall (printer, value)
         && resolvesToMethodNamed (printer, value, name)) {
         javaFreshMapPredictionScope = true;
@@ -11461,7 +10843,6 @@ function javaMapLocalValue (printer, node, declaration, depth = 0) {
     if (String (syncCoreCallType (printer, value) ?? '').replace (/\s+/g, '').replace (/^java\.util\./, '') === 'Map<String,Object>') { return { cast: false }; }
     return venueCallJavaType (printer, value) === JAVA_MAP_TYPE ? { cast: false } : undefined;
 }
-// ral-84j5: `this.urls['api']` (optionally `as Dict`): the base field `urls` is typed `{ api: Dict, .. }` in ts/src/base/Exchange.ts and printed `Map<String, Object> urls`, so the...
 function javaUrlsApiRead (printer, node) {
     let value = node;
     while (value !== undefined && (ts.isParenthesizedExpression (value) || ts.isAsExpression (value))) {
@@ -11511,11 +10892,10 @@ function javaMapLocal (printer, declaration) {
     });
     return ok ? { cast: init.cast } : undefined;
 }
-export function installJavaMapLocalTypes (transpiler) {
+function installJavaMapLocalTypes (transpiler) {
     const printer = transpiler?.javaTranspiler;
     javaInstallObjectLocalType (printer, '_javaObjectMapLocalsPatched', JAVA_MAP_TYPE, JAVA_MAP_LOCAL_CAST, javaMapLocal, javaMapLocalValue);
 }
-// fixed parameters of venue-only methods print their TS type instead of `Object` when the name is declared once in ts/src, only called as `this.name (..)` in its own file with typ...
 const JAVA_VENUE_PARAM_TYPES = {
     'string': 'String',
     'boolean': 'Boolean',
@@ -11556,7 +10936,6 @@ function javaVenueIndexFile (file) {
     if (!index.files.has (key)) { index.files.add (key); javaVenueIndexSource (file, index.declared, index.referenced, index.literals, index.keyLiterals); }
     return index;
 }
-// same-named methods in other venues are unrelated classes when this file declares the name once and no ts/src file imports this one (so no subclass can override it)
 function javaVenueLeafOwnName (file, name) {
     let own = 0;
     const visit = (n) => { if (ts.isMethodDeclaration (n) && n.name !== undefined && ts.isIdentifier (n.name) && n.name.text === name) { own++; } n.forEachChild (visit); };
@@ -11592,7 +10971,6 @@ function javaVenueIndexSource (sf, declared, referenced, literals, keyLiterals =
     };
     visit (sf);
 }
-// the argument already prints the target Java type (no checkcast, so no new ClassCastException): a literal of the family, a local/parameter declared that type, a primitive boolean...
 function javaEmptyMarketListLocal (printer, id) {
     if (!ts.isIdentifier (id) || printer.printNode (id, 0) !== id.text) { return false; }
     let declaration;
@@ -11643,7 +11021,6 @@ function javaLongArgumentIsTyped (printer, arg, depth = 0) {
         && arg.expression.expression.kind === ts.SyntaxKind.ThisKeyword
         && JAVA_LONG_ARGUMENT_BASE_METHODS.has (arg.expression.name.text) && resolvesToBaseAccessor (printer, arg, arg.expression.name.text);
 }
-// a String parameter must not be the left operand of `+` against a non-literal: Helpers.add(String, Object) prints "null.." where add(Object, Object) answers null for a null left ...
 function javaStringPlusHazard (method, name) {
     let hazard = false;
     const visit = (n) => {
@@ -11658,7 +11035,6 @@ function javaStringPlusHazard (method, name) {
     visit (method.body);
     return hazard;
 }
-// (92j1) a `string[]` parameter printed List<Object>: every use is an element read, `.length` or a bare call argument (`.join` prints a `(List<String>)` cast and `as` assertions p...
 function r92j1StringArrayParamUsesOk (method, name) {
     let ok = true;
     const visit = (n) => {
@@ -11726,20 +11102,16 @@ function javaVenueParamType (printer, node) {
     cache.set (node, result);
     return result;
 }
-export function installJavaParamTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaNativeParameterTypeOf !== 'function' || printer._javaVenueParamTypesPatched) { return; }
-    printer._javaVenueParamTypesPatched = true;
-    const upstreamType = printer.javaNativeParameterTypeOf.bind (printer);
-    printer.javaNativeParameterTypeOf = function (node) { return upstreamType (node) ?? javaVenueParamType (printer, node); };
+function installJavaParamTypes (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaVenueParamTypesPatched', 'javaNativeParameterTypeOf'); if (!printer) { return; }
+    chainPrinterFallback (printer, 'javaNativeParameterTypeOf', (node) => javaVenueParamType (printer, node));
     // an identifier already declared the slot's type passes bare into a venue-typed parameter slot
-    const upstreamTyped = printer.javaNativeArgumentAlreadyTyped.bind (printer);
-    printer.javaNativeArgumentAlreadyTyped = function (arg, type) {
+    wrapPrinter (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
         return upstreamTyped (arg, type) || javaSlotArgumentDeclared (printer, arg, type)
             || (type === 'Long' && javaVenueLongSlotCall (printer, arg))
             || (type === 'java.util.List<Object>' && javaVenueListSlotSafeList (printer, arg))
             || (type === 'Double' && ts.isPrefixUnaryExpression (unwrapParens (arg) ?? {}) && javaDoubleParamArgument (printer, unwrapParens (arg)));
-    };
+    });
 }
 // a hand-written `Long` safeInteger/safeTimestamp call passed into a venue-typed Long slot needs no checkcast
 function javaVenueLongSlotCall (printer, arg) {
@@ -11785,14 +11157,10 @@ function javaSlotArgumentDeclared (printer, arg, type) {
         return param !== undefined && javaVenueParamType (printer, param) === type;
     } catch (e) { return false; }
 }
-// The call-argument checkcast `(Map<String, Object>) (x)` is a no-op once the local prints its own Map declaration. Identifier arguments only, exact declared-type match.
 const MAP_SLOT_TYPE = 'Map<String,Object>';
-export function installJavaMapArgAlreadyTyped (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaNativeArgumentAlreadyTyped !== 'function' || printer._javaMapArgTypedPatched) { return; }
-    printer._javaMapArgTypedPatched = true;
-    const upstreamTyped = printer.javaNativeArgumentAlreadyTyped.bind (printer);
-    printer.javaNativeArgumentAlreadyTyped = function (arg, type) {
+function installJavaMapArgAlreadyTyped (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaMapArgTypedPatched', 'javaNativeArgumentAlreadyTyped'); if (!printer) { return; }
+    wrapPrinter (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
         if (upstreamTyped (arg, type)) { return true; }
         // `x as Dict` / `(x)` on such a local prints the bare identifier too
         while (arg !== undefined && (ts.isAsExpression (arg) || ts.isParenthesizedExpression (arg)) && printer.printNode (arg, 0) === printer.printNode (arg.expression, 0)) { arg = arg.expression; }
@@ -11804,9 +11172,8 @@ export function installJavaMapArgAlreadyTyped (transpiler) {
             // a destructured binding printed as a typed Pair Map read (`Map<String, Object> p = h.second()`)
             return declared === MAP_SLOT_TYPE || javaPairBoundType (symbolDeclaration) !== undefined;
         } catch (e) { return false; }
-    };
+    });
 }
-// Init and every write are proven lists (literal, base safeList* with a list default, Object.keys, collection helpers, sync List<Object> cores, fresh-list methods); published so l...
 const JAVA_LIST_LOCAL_TYPE = 'java.util.List<Object>';
 const JAVA_LIST_LOCAL_CAST = '(java.util.List<Object>)';
 const JAVA_SAFE_LIST_DEFAULT_AT = new Map ([ [ 'safeList', 2 ], [ 'safeList2', 3 ], [ 'safeListN', 2 ] ]);
@@ -11845,14 +11212,13 @@ function javaFreshListMethod (call) {
     const name = String (call.expression.name.text);
     const state = javaFreshMapMethods ();
     const declarations = javaFreshMapDispatch (call.getSourceFile ().fileName, name) ?? [];
-    if (declarations.length === 0 || state.handWritten.some ((text) => text === undefined || new RegExp (`\\s${name}\\s*\\(`).test (text))) { return false; }
+    if (declarations.length === 0 || isHandWrittenMethod (state.handWritten, name)) { return false; }
     return declarations.every ((d) => javaFreshListBody (d));
 }
 // { cast } when the printed value is a List<Object> (or null) on every path, else undefined
 function javaListLocalValue (printer, node, declaration, depth = 0) {
     let value = unwrapParens (node);
     if (value !== undefined && ts.isAsExpression (value)) {
-        // printAsExpression: `as any` prints ((Object)v), `as any[]` (List<Object>)(v), `as string[]` an inconvertible (List<String>)(v); every other assertion prints v bare
         const kind = value.type.kind;
         const element = kind === ts.SyntaxKind.ArrayType ? value.type.elementType.kind : undefined;
         if (kind === ts.SyntaxKind.StringKeyword || element === ts.SyntaxKind.StringKeyword) { return undefined; }
@@ -11920,33 +11286,29 @@ function javaListLocal (printer, declaration) {
     // a nullish start needs at least one List write to say anything
     return ok && (listWrites > 0 || !isNullishInitializer (unwrapParens (declaration.initializer))) ? { cast: init.cast } : undefined;
 }
-export function installJavaListLocals (transpiler) {
+// ==== Container, Copy, Element-Access & Null-Seed Installers ====
+function installJavaListLocals (transpiler) {
     const printer = transpiler?.javaTranspiler;
     javaInstallObjectLocalType (printer, '_javaListLocalsPatched', JAVA_LIST_LOCAL_TYPE, JAVA_LIST_LOCAL_CAST, javaListLocal, javaListLocalValue);
 }
-// `Object x = ` locals proven by local (printer, declaration) print `type x = [cast] `; later writes proven by value (printer, right, declaration) take the same checkcast
 function javaInstallObjectLocalType (printer, flag, type, cast, local, value) {
     if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer[flag]) { return; }
     printer[flag] = true;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
-        const declaration = node?.declarations?.[0];
-        if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
-        const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
-        const at = printed.indexOf (marker);
-        if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { return printed; }
+        const hit = findObjectDeclMarker (printer, node, identation, printed);
+        if (hit === undefined) { return printed; }
+        const { declaration, marker, at } = hit;
         let info;
         try { info = local (printer, declaration); } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
         typed.set (declaration, type);
         const head = marker.replace (/Object (\S+) = $/, `${type} $1 = `) + (info.cast ? cast + ' ' : '');
         return printed.slice (0, at) + head + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let info;
@@ -11956,15 +11318,12 @@ function javaInstallObjectLocalType (printer, flag, type, cast, local, value) {
         } catch (e) { info = undefined; }
         if (info === undefined || !info.cast) { return printed; }
         return accumulatorCastWrite (printer, node, printed, { cast });
-    };
+    });
 }
-// Init and every write are the same box (or null): a sync callee whose on-disk Java declaration returns it, a base accessor that returns it on every path (checkcast), a typed loca...
 const JAVA_SCALAR_LOCAL_TYPES = [ 'Long', 'Double', 'String', 'Boolean' ];
-// base accessors declared `Object` in Java whose box is fixed when the default argument is absent/null (safeIntegerOmitZero: Long or null on every path; safeNumberOmitZero hands t...
 const JAVA_SCALAR_CAST_ACCESSORS = {
     'safeIntegerOmitZero': { type: 'Long', defaultAt: -1 },
     'safeNumberOmitZero': { type: 'Double', defaultAt: 2 },
-    // base `: Str` methods printed `public Object` whose Java body returns a String, null or throws on every path (javaResolvesToBase rejects any ts/src venue override)
     'currencyToPrecision': { type: 'String', defaultAt: -1, x21: true },
     'parsePrecision': { type: 'String', defaultAt: -1, x21: true },
     'convertExpireDate': { type: 'String', defaultAt: -1, x21: true },
@@ -11995,7 +11354,7 @@ function javaScalarLocalValue (printer, node, declaration, type, depth = 0) {
         // Helpers.add/subtract/multiply widen Integer to Long: Long|int operands give a Long box or null
         const operand = (o) => javaIntLiteral (o) || javaScalarLocalValue (printer, o, declaration, 'Long', depth + 1)?.cast === '';
         if (operand (value.left) && operand (value.right) && !(javaIntLiteral (value.left) && javaIntLiteral (value.right))) {
-            const fn = String (value.getSourceFile?. ()?.fileName ?? '').replace (/\\/g, '/');
+            const fn = normSourcePath (value);
             if (H131J04_TEST_FILE.test (fn) && !/^Helpers\./.test (printer.printNode (value, 0))) { return { cast: '' }; }
             return { cast: '(Long)' };
         }
@@ -12027,13 +11386,11 @@ function javaScalarLocalValue (printer, node, declaration, type, depth = 0) {
         const fallback = cast.defaultAt < 0 ? undefined : value.arguments[cast.defaultAt];
         return fallback === undefined || isNullishInitializer (fallback) ? { cast: `(${type})` } : undefined;
     }
-    // base `this.sum (a, b)` of two Long operands binds the hand-written `Long sum (Long, Long)`; whole initializer only, and not a sum the native long add already prints
     if (type === 'Long' && depth === 0 && r97j3TypedLongSum (printer, value) && !r90j3NativeSumPrinted (printer, value)) { return { cast: '' }; }
     // a sync callee whose Java declaration (hand-written base or generated core) already returns T
     const declared = syncCoreCallType (printer, value);
     return declared === type ? { cast: '' } : undefined;
 }
-// a ternary arm / unary operand would unbox a Long/Double/Boolean local (NPE on null); equality is value-safe (two declared boxes print Objects.equals / unboxed compare)
 function javaUnboxingUse (n) {
     let child = n;
     let parent = n.parent;
@@ -12074,19 +11431,14 @@ function javaScalarLocal (printer, declaration) {
     }
     return undefined;
 }
-export function installJavaScalarLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaScalarLocalsPatched) { return; }
-    printer._javaScalarLocalsPatched = true;
+function installJavaScalarLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaScalarLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
-        const declaration = node?.declarations?.[0];
-        if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
-        const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
-        const at = printed.indexOf (marker);
-        if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { return printed; }
+        const hit = findObjectDeclMarker (printer, node, identation, printed);
+        if (hit === undefined) { return printed; }
+        const { declaration, marker, at } = hit;
         let info;
         try { info = javaScalarLocal (printer, declaration); } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
@@ -12094,21 +11446,19 @@ export function installJavaScalarLocals (transpiler) {
         const rest = printed.slice (at + marker.length);
         const head = marker.replace (/Object (\S+) = $/, `${info.type} $1 = `) + (info.cast !== '' && !rest.startsWith (info.cast) ? info.cast + ' ' : '');
         return printed.slice (0, at) + head + rest;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // `x as string` on a scalar String local is an identity checkcast: print the bare local
-    const upstreamAsString = printer.printAsExpression.bind (printer);
-    printer.printAsExpression = function (node, identation) {
+    wrapPrinter (printer, 'printAsExpression', function (upstreamAsString, node, identation) {
         if (node?.type?.kind === ts.SyntaxKind.StringKeyword && ts.isIdentifier (node.expression)) {
             let declaration;
             try { declaration = printer.getChecker ().getSymbolAtLocation (node.expression)?.valueDeclaration?.resolve (); } catch (e) { declaration = undefined; }
             if (declaration !== undefined && typed.get (declaration) === 'String') { return printer.printNode (node.expression, identation); }
         }
         return upstreamAsString (node, identation);
-    };
+    });
     // later writes from an Object-declared producer take the same checkcast
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let info;
@@ -12119,9 +11469,8 @@ export function installJavaScalarLocals (transpiler) {
         } catch (e) { info = undefined; }
         if (info === undefined || info.cast === '') { return printed; }
         return accumulatorCastWrite (printer, node, printed, { cast: info.cast });
-    };
+    });
 }
-// A typed venue parameter whose caller passes a local not typed yet (caller prints after callee) marks the file; it is then printed twice so every local table is filled before par...
 function javaUntypedLocalArgument (printer, method, index) {
     const name = method.name.text;
     const file = method.getSourceFile ();
@@ -12137,12 +11486,9 @@ function javaUntypedLocalArgument (printer, method, index) {
     }
     return false;
 }
-export function installJavaParamTypesPreScan (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaNativeParameterTypeOf !== 'function' || printer._javaParamPreScanPatched) { return; }
-    printer._javaParamPreScanPatched = true;
-    const upstreamType = printer.javaNativeParameterTypeOf.bind (printer);
-    printer.javaNativeParameterTypeOf = function (node) {
+function installJavaParamTypesPreScan (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaParamPreScanPatched', 'javaNativeParameterTypeOf'); if (!printer) { return; }
+    wrapPrinter (printer, 'javaNativeParameterTypeOf', function (upstreamType, node) {
         const type = upstreamType (node);
         if (type === undefined && printer._javaParamPreScanFirstPass && node?.kind === ts.SyntaxKind.Parameter && node.type !== undefined
             && JAVA_VENUE_PARAM_TYPES[node.type.getText ().replace (/\s/g, '')] !== undefined && node.parent?.kind === ts.SyntaxKind.MethodDeclaration
@@ -12154,9 +11500,8 @@ export function installJavaParamTypesPreScan (transpiler) {
             }
         }
         return type;
-    };
-    const upstreamPrint = printer.printNode.bind (printer);
-    printer.printNode = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printNode', function (upstreamPrint, node, identation) {
         if (node?.kind !== ts.SyntaxKind.SourceFile || printer._javaParamPreScanFirstPass !== undefined) { return upstreamPrint (node, identation); }
         printer._javaParamPreScanFirstPass = true;
         printer._javaParamPreScanRetry = false;
@@ -12169,9 +11514,8 @@ export function installJavaParamTypesPreScan (transpiler) {
         printer.javaResetParamTypeCaches?. ();
         printer._javaParamPreScanFirstPass = false;
         try { return upstreamPrint (node, identation); } finally { printer._javaParamPreScanFirstPass = undefined; }
-    };
+    });
 }
-// javaNativeReturnType is memoised on first query, so each class body prints its String-candidate methods callee-first (output order unchanged); a candidate redeclared by a descen...
 let javaStringReturnsIndexCache;
 function javaStringReturnsClassIndex () {
     if (javaStringReturnsIndexCache !== undefined) { return javaStringReturnsIndexCache; }
@@ -12188,7 +11532,6 @@ function javaReturnUnboxingUse (n) {
     const other = parent.whenTrue === child ? parent.whenFalse : parent.whenTrue;
     return !isNullishInitializer (other);
 }
-// a Long/Double result here would unbox (ternary arm, unary operand) or meet a reference `==`; a `const|let x = <call>` local is checked through every read of x in its function
 function javaNumericUseHazard (call) {
     if (javaReturnUnboxingUse (call)) { return true; }
     let child = call;
@@ -12201,9 +11544,7 @@ function javaNumericUseHazard (call) {
     const scope = enclosingFunction (call);
     return scope === undefined || (identifierIndex (scope).get (local.text) ?? []).some ((n) => n !== local && javaReturnUnboxingUse (n));
 }
-// a String result on the left of `+` moves Helpers.add to its (String, Object) overload, which prints "null" where add(Object, Object) answers null (omitZero (String) returns Gene...
 function javaStringUseHazard (call) { return !plusUsesAreSafe (call) && !javaPlusRightIsTsString (call) && !plusChainStartsWithStringLiteral (call) && !javaPlusPathIsTsStringJoin (call); }
-// every sibling operand on the call's `+` path is a non-null TS string: each level is a String join (native concat and both Helpers.add overloads give the same text, a null call r...
 function javaPlusPathIsTsStringJoin (call) {
     const scope = enclosingFunction (call);
     let child = call;
@@ -12220,7 +11561,6 @@ function javaPlusPathIsTsStringJoin (call) {
     }
     return levels > 0;
 }
-// `<call> + s` where s is a literal or a local the TS declaration types `string` (an annotation, a literal, or a `+` chain led by one): both Helpers.add overloads and the native c...
 function javaPlusRightIsTsString (call, depth = 0) {
     let child = call;
     while (ts.isParenthesizedExpression (child.parent)) { child = child.parent; }
@@ -12254,7 +11594,6 @@ function javaSameClassStringMethod (call) {
     const members = (cls?.members ?? []).filter ((m) => ts.isMethodDeclaration (m) && m.name !== undefined && ts.isIdentifier (m.name) && m.name.text === name);
     return members.length > 0 && members.every ((m) => m.type?.kind === ts.SyntaxKind.StringKeyword);
 }
-// the call sits inside a `+` chain whose leftmost operand is a string literal: every level is a String concat (JLS 15.18.1)
 function plusChainStartsWithStringLiteral (call) {
     let top = call;
     while (top.parent !== undefined && (ts.isParenthesizedExpression (top.parent) || (ts.isBinaryExpression (top.parent) && top.parent.operatorToken.kind === ts.SyntaxKind.PlusToken))) { top = top.parent; }
@@ -12270,7 +11609,6 @@ function javaRedeclaredByDescendant (method, stringRedeclarationsOk = false) {
     const own = path.resolve (method.getSourceFile ().fileName);
     for (const [ file, entry ] of files) {
         if (file === own || !entry.methods.has (name)) { continue; }
-        // a venue redeclaration annotated `Str` / `string` is bound to String by the printer's override rule (or the build stops)
         if (stringRedeclarationsOk && entry.stringMethods.has (name)) { continue; }
         let ancestor = entry.parent;
         for (let depth = 0; ancestor !== undefined && depth < 12; depth++) { if (ancestor === own) { return true; } ancestor = files.get (ancestor)?.parent; }
@@ -12293,7 +11631,7 @@ function javaIsStringReturnCandidate (printer, member) {
 function javaStringReturnsPrintOrder (printer, node) {
     const members = node.members.filter ((m) => !printer.isOverloadSignature (m));
     const candidates = new Map ();
-    for (const member of members) { if (javaIsStringReturnCandidate (printer, member) && !candidates.has (member.name.text)) { candidates.set (member.name.text, member); } }
+    for (const member of members) { if (javaIsStringReturnCandidate (printer, member) && !J_HASHMAP_FIELD_CANDIDATES.has (member.name.text)) { candidates.set (member.name.text, member); } }
     if (candidates.size === 0) { return undefined; }
     const order = [];
     const seen = new Set ();
@@ -12311,14 +11649,12 @@ function javaStringReturnsPrintOrder (printer, node) {
     for (const member of members) { if (!seen.has (member)) { order.push (member); } }
     return order;
 }
-// BaseExchange.java declares amountToPrecision / priceToPrecision / costToPrecision `public String`; a call that resolves to the Exchange.ts declaration prints that String
 const JAVA_BASE_STRING_PRECISION_METHODS = new Set ([ 'amountToPrecision', 'priceToPrecision', 'costToPrecision' ]);
 function javaBaseStringPrecisionCall (printer, node) {
     try {
         return isThisCall (node) && JAVA_BASE_STRING_PRECISION_METHODS.has (node.expression.name.text) && !node.arguments.some ((a) => ts.isSpreadElement (a)) && javaResolvesToBase (printer, node);
     } catch (e) { return false; }
 }
-// `this.json (..)`: the member is an Exchange.ts property bound to a functions/ arrow, so the resolved signature lives outside Exchange.ts while the Java member is BaseExchange's own
 function javaBaseMemberCall (printer, node) {
     const declarations = printer.getChecker ().getSymbolAtLocation (node.expression)?.declarations ?? [];
     return declarations.length === 1 && JAVA_BASE_SOURCE_FILE.test (String (declarations[0]?.resolve?.()?.getSourceFile?.()?.fileName));
@@ -12336,7 +11672,6 @@ function javaBaseHeaderStringMethod (name) {
     // overloads are fine when every one is declared String (jwt)
     return /^\w+$/.test (name) && all.length >= 1 && all.every ((d) => new RegExp (`^    public (static )?String ${name}\\(`).test (d));
 }
-// a `this.m (..)` call into a base-tier PredictionExchange.ts method whose own printed signature the order-free base proof (installJavaBaseProducerLocals) types String
 function javaProvenBaseStringCall (printer, node) {
     try {
         const member = printer.getChecker ().getResolvedSignature (node)?.declaration?.resolve ();
@@ -12380,7 +11715,6 @@ function javaBaseStringCoreCall (printer, node) {
             && (javaResolvesToBase (printer, node) || javaBaseMemberCall (printer, node)) && syncCoreCallType (printer, node) === 'String';
     } catch (e) { return false; }
 }
-// `xs.join (sep)` prints `String.join(..)`, and `s + t` with a left declared String prints a Helpers.add overload declared String: both are String in Java whatever the operand values
 function javaStaticStringOperation (printer, node) {
     try {
         if (node === undefined) { return false; }
@@ -12395,7 +11729,6 @@ function javaStaticStringOperation (printer, node) {
     } catch (e) { return false; }
     return false;
 }
-// a sync `this.m (..)` whose resolved declaration this generator retypes to a String signature (the string-return tables): every same-name venue method prints that signature, so t...
 function javaRetypedStringCall (printer, node) {
     try {
         if (!isThisCall (node) || node.arguments.some ((a) => ts.isSpreadElement (a)) || isAsyncMethodCall (printer, node)) { return false; }
@@ -12403,7 +11736,6 @@ function javaRetypedStringCall (printer, node) {
         return member !== undefined && ts.isMethodDeclaration (member) && javaMethodReturnType (printer, member, 'Object') === 'String';
     } catch (e) { return false; }
 }
-// a returned `let s = '<literal>'` accumulator whose every write is `s = s + <TS string>` or a string literal: the TS declaration alone proves String, so the proof does not read l...
 function javaStringLocalReturn (printer, node) {
     try {
         if (node === undefined || !ts.isIdentifier (node) || printer.printNode (node, 0) !== node.text) { return false; }
@@ -12427,7 +11759,6 @@ function javaStringLocalReturn (printer, node) {
         return true;
     } catch (e) { return false; }
 }
-// `j.toUpperCase ()` / `j.toLowerCase ()` where `j` is a single const local seeded by `xs.join (<literal>)` on a TS `string[]`: a non-null String (String.join never returns null),...
 function javaStringCaseOfJoinLocal (printer, node) {
     try {
         if (node === undefined || !ts.isCallExpression (node) || node.arguments.length !== 0 || !ts.isPropertyAccessExpression (node.expression)
@@ -12450,12 +11781,9 @@ function javaStringCaseOfJoinLocal (printer, node) {
             && String (printer.printNode (init, 0)).startsWith ('String.join(');
     } catch (e) { return false; }
 }
-export function installJavaStringReturns (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printClassBody !== 'function' || typeof printer.javaNativeReturnType !== 'function' || printer._javaStringReturnsPatched) { return; }
-    printer._javaStringReturnsPatched = true;
-    const upstreamReturnType = printer.javaNativeReturnType.bind (printer);
-    printer.javaNativeReturnType = function (node) {
+function installJavaStringReturns (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaStringReturnsPatched', 'printClassBody', 'javaNativeReturnType'); if (!printer) { return; }
+    wrapPrinter (printer, 'javaNativeReturnType', function (upstreamReturnType, node) {
         const type = upstreamReturnType (node);
         if (type !== 'String' && type !== 'Long' && type !== 'Double') { return type; }
         let redeclared;
@@ -12463,10 +11791,8 @@ export function installJavaStringReturns (transpiler) {
             redeclared = javaRedeclaredByDescendant (node, type === 'String' && !BASE_SOURCE_FILE.test (node.getSourceFile ().fileName)) || javaNumericCallHazard (node, type === 'String' ? 'stringHazards' : 'hazards');
         } catch (e) { console.error ('[java-local-types] string-returns index failed: ' + (e?.stack ?? e)); process.exit (1); }
         return redeclared ? undefined : type;
-    };
-    // `: Int` -> Long, `: Num` -> Double when every return is null, a typed local of that box, or a base-tier call whose hand-written Java declaration returns it (no checkcast at the ...
-    const upstreamTarget = printer.javaNativeReturnTypeTarget.bind (printer);
-    printer.javaNativeReturnTypeTarget = function (node) {
+    });
+    wrapPrinter (printer, 'javaNativeReturnTypeTarget', function (upstreamTarget, node) {
         const own = upstreamTarget (node);
         if (own !== undefined || node?.type === undefined || !ts.isTypeReferenceNode (node.type) || !ts.isIdentifier (node.type.typeName)) { return own; }
         const alias = JAVA_NUMERIC_RETURN_ALIASES[node.type.typeName.text];
@@ -12477,9 +11803,8 @@ export function installJavaStringReturns (transpiler) {
             file = target?.declarations?.[0]?.resolve?.()?.getSourceFile?.()?.fileName;
         } catch (e) { file = undefined; }
         return alias !== undefined && /(^|[\\/])ts[\\/]src[\\/]base[\\/]types\.ts$/.test (String (file)) ? alias : undefined;
-    };
-    const upstreamPrints = printer.javaExpressionPrintsType.bind (printer);
-    printer.javaExpressionPrintsType = function (expression, target) {
+    });
+    wrapPrinter (printer, 'javaExpressionPrintsType', function (upstreamPrints, expression, target) {
         if (target === 'String') {
             const unwrapped = printer.javaUnwrapReturnExpression (expression);
             // the order-free local proof runs first: the upstream identifier proof marks the read of published locals
@@ -12505,9 +11830,8 @@ export function installJavaStringReturns (transpiler) {
             }
         } catch (e) { return false; }
         return false;
-    };
-    const upstreamBody = printer.printClassBody.bind (printer);
-    printer.printClassBody = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printClassBody', function (upstreamBody, node, identation) {
         let order;
         try { order = javaStringReturnsPrintOrder (printer, node); } catch (e) { order = undefined; }
         if (order === undefined) { return upstreamBody (node, identation); }
@@ -12516,10 +11840,9 @@ export function installJavaStringReturns (transpiler) {
         const printed = new Map ();
         for (const member of order) { printed.set (member, printer.printNode (member, identation + 1)); }
         return node.members.filter ((m) => !printer.isOverloadSignature (m)).map ((member, index) => (member.kind === ts.SyntaxKind.PropertyDeclaration || index === 0 ? printed.get (member) : '\n'.repeat (printer.NUM_LINES_BETWEEN_CLASS_MEMBERS) + printed.get (member))).join ('\n');
-    };
+    });
     installJavaBaseProducerLocals (transpiler);
 }
-// `Object x = this.<m> (..)` where <m> resolves to ts/src/base (no venue redeclares it) and its hand-written BaseExchange.java declaration returns the box on every path: byte[] : ...
 const JAVA_BASE_BYTES_PRODUCERS = new Set ([ 'ethEncodeStructuredData', 'ethAbiEncode', 'encode' ]);
 const JAVA_BASE_INT_PRODUCERS = new Set ([ 'randNumber', 'binaryLength', 'precisionFromString' ]);
 const JAVA_BASE_BYTES_EXTRA_CONSUMERS = new Set ([ 'binaryLength', 'hash', ]);
@@ -12570,11 +11893,8 @@ function javaBaseBytesLocalIsSafe (printer, declaration) {
     return true;
 }
 export function installJavaBaseProducerLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaBaseProducerLocalsPatched) { return; }
-    printer._javaBaseProducerLocalsPatched = true;
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    const printer = guardPrinter (transpiler, '_javaBaseProducerLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return printed; }
@@ -12591,8 +11911,7 @@ export function installJavaBaseProducerLocals (transpiler) {
         const at = printed.lastIndexOf (marker);
         if (at === -1) { return printed; }
         return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, `${type} `) + printed.slice (at + marker.length);
-    };
-    // a printed base-tier `: Str` method (below the transpile delimiter of ts/src/base/(Prediction)Exchange.ts) the ast keeps `Object` for every non-Boolean base target; it prints Str...
+    });
     const upstreamReturnType = printer.javaNativeReturnType.bind (printer);
     const baseStringMemo = new Map ();
     printer.javaNativeReturnType = function (node) {
@@ -12613,7 +11932,6 @@ export function installJavaBaseProducerLocals (transpiler) {
                 && !javaRedeclaredByDescendant (node)
                 && (!javaNumericCallHazard (node, 'stringHazards') || printer.javaEveryReturn (node.body, (r) => r.expression !== undefined && javaStringCaseOfJoinLocal (printer, printer.javaUnwrapReturnExpression (r.expression))))
                 && printer.javaReturnSitesPrintType (node, 'String') ? 'String' : undefined;
-            // a proof that read locals published while printing depends on which file the worker printed first: the base printer and the venue workers must agree, so only an order-free proof ...
             if (printer.javaReturnTypeUsedDeclaredLocals && !printer.javaEveryReturn (node.body, (r) => r.expression !== undefined
                 && (javaStringLocalReturn (printer, printer.javaUnwrapReturnExpression (r.expression))
                     || javaStringCaseOfJoinLocal (printer, printer.javaUnwrapReturnExpression (r.expression))))) {
@@ -12626,7 +11944,6 @@ export function installJavaBaseProducerLocals (transpiler) {
         return type;
     };
 }
-// these members keep an int TS parameter as `Object p` (a Number box or null at runtime); a compare / divide / mod of that unwritten parameter against an integer literal prints th...
 const JAVA_INT_PARAM_COMPARE_MEMBER = /^    (?:public|private) \S+(?:<[^>]*>)? (?:(?:parseWsOrderStatus)(?:Core)?\(Object (\w+)[,)]|buildOutcomeSymbol\((?:java\.util\.)?Map<String, Object> \w+, Object (\w+)[,)])/;
 // Opinion.opinionOutcomeByMarketIdSide(marketId, outcomeSide): both callers pass safeInteger (Long/null); 2nd param.
 const JAVA_INT_PARAM_COMPARE_MEMBER_PAIR = /^    public \S+ opinionOutcomeByMarketIdSide\(Object (\w+), Object (\w+)\)/;
@@ -12673,7 +11990,6 @@ export function nativeJavaParamCompare (content) {
     }
     return changed ? lines.join ('\n') : content;
 }
-// Adds operand proofs (parseToInt, Math.*, .size()/.length(), double chains), Double operands, multiply-with-double under value-insensitive consumers and null-guarded ternary arms...
 function javaPrimitiveOperands (e) {
     const mask = longMultiplyMask (e);
     if (mask.includes ('"')) return undefined;
@@ -12790,7 +12106,6 @@ function javaPrimitiveArithMemberCtx (lines, from, to) {
     const nonNullAt = (name, j) => base.nonNullAt (name, j) || (boxes.includes (ctx.declType (name)) && writesNonNull (name, new Set ()));
     return { ctx, nonNullAt };
 }
-// multiply re-boxes an integral double as Long: a double product is only native under a consumer that reads both boxes alike (parseToInt, Double.parseDouble(toString|valueOf))
 function javaBoxInsensitiveConsumer (mask, start, close) {
     const before = mask.slice (0, start);
     const after = mask.slice (close + 1);
@@ -12799,7 +12114,6 @@ function javaBoxInsensitiveConsumer (mask, start, close) {
     const opened = (m[0].match (/\(/g) ?? []).length;
     return after.startsWith (')'.repeat (opened));
 }
-// `x = Objects.equals(G, null) ? <call> : G` (or the negated form) where G is a Long: the arms promote to long and the call's Long box is unchanged; the G arm is read only when it...
 function javaTernaryArmOk (line, mask, start, close, ctx) {
     const head = /^(\s*(?:[\w.<>]+ )?[A-Za-z_]\w* = |\s*return )/.exec (mask);
     if (head === null || !/;\s*(\/\/.*)?$/.test (line)) return false;
@@ -12865,9 +12179,7 @@ export function nativeJavaPrimitiveArithmetic (content) {
     if (!/Helpers\.(?:add|subtract|multiply|divide|mod|opNeg)\(/.test (content)) return content;
     return javaRewriteMembers (content, content.split ('\n'), javaPrimitiveArithMember);
 }
-// An `Object x` local whose every write is null or a proven primitive of one family (long/int, or double) prints `Long x` / `Double x` when each read is box-neutral; the primitive...
 const JAVA_RETYPE_ARITH_TARGETS = /Helpers\.(?:multiply|subtract|divide|mod|opNeg)\(/;
-// the never-null primitive kind of a printed value: the primitive-arithmetic proofs plus String.indexOf and proven ternaries
 function javaRetypeKind (ctx, text, nn) {
     const k = javaPrimitiveKind (ctx, text, nn);
     if (k !== undefined) return k;
@@ -12996,7 +12308,6 @@ export function nativeJavaNumericLocalsRetype (content) {
     }
     return out;
 }
-// Producers: safeInteger*/safeTimestamp*/parseToInt/parseInt (Long), safeNumber*/parseFloat (Double), sum/mathMin/ mathMax over Long-family args, typed locals, proven primitives. ...
 function javaSingleBox (ctx, text) {
     const e = longLimitStrip (text).replace (/^\((?:Long|Double)\) /, '');
     if (e === 'null') return 'null';
@@ -13020,7 +12331,6 @@ function javaSingleBox (ctx, text) {
     if (k === 'double') return 'Double';
     return undefined;
 }
-// `Object x = this.sum(<integral>, <integral>)` locals -> `Long x = (Long) this.sum(..)`. Generic.sum maps null to 0 and answers (long) for any whole sum, so integral args always ...
 function sumLongLocalsMember (lines, from, to) {
     const ctx = javaArithMemberCtx (lines, from, to).ctx;
     const decl = /^(\s*)Object ([A-Za-z_]\w*) = (this\.sum\(.*)\);(\s*\/\/.*)?$/;
@@ -13052,7 +12362,8 @@ function sumLongLocalsMember (lines, from, to) {
         if (boxes.includes (undefined) || boxes.some ((b) => b !== 'Long' && b !== 'null')) continue;
         if (javaSingleBox (ctx, `${d[3]})`) !== 'Long') continue;
         lines[i] = `${iden}Long ${name} = (Long) ${d[3]});${d[4] ?? ''}`;
-        for (const [ j, v ] of writeLines) { if (j === i || !/^this\.sum\(/.test (v)) continue; lines[j] = lines[j].replace (new RegExp (`(?<![\\w$.])${name} = (?=this\\.sum\\()`), `${name} = (Long) `); }
+        const sumAssignRe = new RegExp (`(?<![\\w$.])${name} = (?=this\\.sum\\()`);
+        for (const [ j, v ] of writeLines) { if (j === i || !/^this\.sum\(/.test (v)) continue; lines[j] = lines[j].replace (sumAssignRe, `${name} = (Long) `); }
         changed = true;
     }
     return changed;
@@ -13069,7 +12380,6 @@ export function nativeJavaSumLongLocals (content) {
     for (let s = 0; s < starts.length; s++) { const member = lines.slice (starts[s], s + 1 < starts.length ? starts[s + 1] : lines.length); sumLongLocalsMember (member, 0, member.length); out.push (...member); }
     return out.join ('\n');
 }
-// Adds non-null writes the string-blind splitters reject: ternaries whose condition holds a string literal (`Objects.equals(market.get("spot"), true) ? 500L : 1000L`) and safeInte...
 function javaMaskedText (text) {
     const strs = [];
     const masked = text.replace (/"(?:[^"\\]|\\.)*"/g, (s) => { strs.push (s); return 'j31s' + (strs.length - 1); });
@@ -13228,7 +12538,6 @@ function javaLongArithMember (lines, from, to) {
                     args[x] = `((Number) ${atom (a)}).longValue()`;
                 }
             });
-            // a double operand: subtract keeps toDouble(a) - toDouble(b); multiply would re-box (left to the primitive-arithmetic pass)
             if (kinds.includes (undefined) || (kinds.includes ('double') && (op === '*' || armOk))) continue;
             const show = (a, k) => (k === 'intlit' ? a + 'L' : atom (a));
             let text;
@@ -13246,7 +12555,6 @@ function javaLongArithMember (lines, from, to) {
     return changed;
 }
 export function nativeJavaIntegralMultiplySubtract (content) { if (!/Helpers\.(?:subtract|multiply)\(/.test (content)) return content; return javaRewriteMembers (content, content.split ('\n'), javaLongArithMember); }
-// divide/mod: null for a null operand, else toDouble(a) op toDouble(b); opNeg negates the exact box. Operands: literals, declared Long/Integer names, Number-only Object locals, no...
 const JAVA_NUMERIC_DECL_TYPES = [ 'Long', 'Integer', 'Double', 'long', 'int', 'double' ];
 function javaDivModNegWrites (lines, from, to, name) {
     const decl = new RegExp (`^\\s*(?:final\\s+)?[A-Za-z_][\\w.<>, ]*? ${name} = (.*?);(\\s*//.*)?$`);
@@ -13353,7 +12661,6 @@ export function nativeJavaNumberDivModNeg (content, base = false) {
     if (base) for (const n of [ 'sum', 'parseToInt', 'milliseconds', 'seconds', 'rateLimit' ]) overrides.delete (n);
     return javaRewriteMembers (content, lines, javaDivModNegMember, overrides);
 }
-// Fallback after the typed proofs: the call becomes a typed lambda applied in place (each operand evaluated once, left to right, static type Object) whose body copies Helpers.divi...
 function javaInlineToDouble () {
     return 'java.util.function.ToDoubleFunction<Object> j37d = (j37o) -> { '
         + 'if (j37o instanceof Double j37v) return j37v; '
@@ -13405,7 +12712,6 @@ export function nativeJavaInlineDivModNeg (content) {
     }
     return changed ? lines.join ('\n') : content;
 }
-// a sync `this.m (..)` whose single dispatchable declaration (not hand-written in the Java base) returns a Map on every path: a fresh map, an omit of a const element-1 binding of ...
 function x21MapCallee (printer, call) {
     if (!isThisCall (call) || call.arguments.some ((a) => ts.isSpreadElement (a))) { return false; }
     const state = javaFreshMapMethods ();
@@ -13414,9 +12720,8 @@ function x21MapCallee (printer, call) {
     const key = `${path.resolve (file)}#${name}#x21`;
     if (state.verdicts.has (key)) { return state.verdicts.get (key); }
     state.verdicts.set (key, false); // recursion = unproven
-    // exactly one dispatchable declaration (no override anywhere up or down the chain); read it through the checker so parameter types and omit resolution see the program's nodes, not...
     const dispatch = javaFreshMapDispatch (file, name) ?? [];
-    const byHand = state.handWritten.some ((text) => text === undefined || new RegExp (`\\s${name}\\s*\\(`).test (text));
+    const byHand = isHandWrittenMethod (state.handWritten, name);
     let resolved;
     try { resolved = printer.getChecker ().getResolvedSignature (call)?.declaration?.resolve (); } catch (e) { resolved = undefined; }
     const declarations = resolved !== undefined && dispatch.length === 1 ? [ resolved ] : [];
@@ -13470,7 +12775,6 @@ function x21MapReturn (printer, method, expression, depth) {
     if (ts.isVariableDeclaration (local)) { return local.initializer !== undefined && x21MapReturn (printer, method, local.initializer, depth + 1); }
     return x21HandleParamsBinding (printer, local);
 }
-// the single const declaration (plain or array-binding element) of `name` in the method, never written, or undefined (also when the name is declared twice, so a shadowing block ca...
 function x21ConstLocal (method, name) {
     const found = [];
     let written = false;
@@ -13498,18 +12802,15 @@ function x21HandleParamsBinding (printer, element) {
     if (!isThisCall (call) || !HANDLE_ELEMENT_1_PARAMS.has (String (call.expression.name.text))) { return false; }
     try { return handleElement1Type (printer, call) !== undefined; } catch (e) { return false; }
 }
-// a scalar-local cast accessor for a base `: Str` method is only proven while no venue class reachable by dispatch overrides it
 function x21BaseOnlyDispatch (call) {
     const name = String (call.expression.name.text);
     const declarations = javaFreshMapDispatch (call.getSourceFile ().fileName, name);
     return declarations !== undefined && declarations.length > 0 && declarations.every ((d) => BASE_SOURCE_FILE.test (d.getSourceFile ().fileName));
 }
-// `const x = c ? a : b` (and nested arms) still declared `Object` when an arm is a typed parameter read, a Promise.all join, a native long/double arithmetic node or a Map/List/sca...
 const R77J2_TYPES = [ JAVA_MAP_TYPE, JAVA_LIST_LOCAL_TYPE, 'String', 'Long', 'Double', 'Boolean', 'Integer' ];
 const R77J2_NUMERIC = new Set ([ 'Long', 'Double', 'Integer' ]);
 const R77J2_PROMISE_ALL_FILE = /(^|[\\/])ts[\\/]src[\\/]/;
 const R77J2_TEST_FILE = /(^|[\\/])ts[\\/]src[\\/](pro[\\/])?test[\\/]/;
-// `await Promise.all (xs)` (xs not an array literal) in the exchange / base tiers prints the printer's inline stream (printJavaPromiseAllStream) whose `.join()` is a List<Object>
 function r77j2PromiseAllList (value) {
     if (value === undefined || !ts.isAwaitExpression (value)) { return false; }
     const call = unwrapParens (value.expression);
@@ -13567,7 +12868,6 @@ function r77j2GuardedRead (printer, identifier) {
             && (declaration.parent.flags & ts.NodeFlags.Const) !== 0);
     try { return unwritten && printer.javaNullGuardAdmitsRead (identifier) === true; } catch (e) { return false; }
 }
-// one leaf arm: { kind: 'null' } | { kind: 'int' } (an int literal / Integer read, promotable) | { kind: 'typed', cast } (prints a `type` box, or Object when cast), else undefined
 function r77j2Leaf (printer, node, declaration, type) {
     const value = unwrapParens (node);
     if (value === undefined) { return undefined; }
@@ -13674,19 +12974,14 @@ function r77j2Local (printer, declaration) {
     }
     return undefined;
 }
-export function installJavaR77j2ConditionalLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR77j2Patched) { return; }
-    printer._javaR77j2Patched = true;
+function installJavaR77j2ConditionalLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR77j2Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
-        const declaration = node?.declarations?.[0];
-        if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
-        const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
-        const at = printed.indexOf (marker);
-        if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { return printed; }
+        const hit = findObjectDeclMarker (printer, node, identation, printed);
+        if (hit === undefined) { return printed; }
+        const { declaration, marker, at } = hit;
         let info;
         try { info = r77j2Local (printer, declaration); } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
@@ -13700,11 +12995,10 @@ export function installJavaR77j2ConditionalLocals (transpiler) {
             rest = `(${info.type}) (${body})${tail}`;
         }
         return printed.slice (0, at) + marker.replace (/Object (\S+) = $/, `${info.type} $1 = `) + rest;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // a later write from an Object-printed producer takes the declared checkcast
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let write;
@@ -13716,9 +13010,8 @@ export function installJavaR77j2ConditionalLocals (transpiler) {
         } catch (e) { write = undefined; }
         if (write === undefined || write.cast !== true) { return printed; }
         return accumulatorCastWrite (printer, node, printed, { cast: `(${type})` });
-    };
+    });
 }
-// BaseExchange.safeDict*/safeList* (declared Object) return a Map/List element of the source or the default argument untouched. Section "Object locals that only ever hold a Map/Li...
 const J6_READER_FAMILIES = {
     map: { accessors: SAFE_DICT_ACCESSORS, type: 'java.util.Map<String, Object>', cast: '(java.util.Map<String, Object>)' },
     list: { accessors: new Map ([ [ 'safeList', 2 ], [ 'safeList2', 3 ], [ 'safeListN', 2 ], [ 'safeStringList', 2 ] ]), type: 'java.util.List<Object>', cast: '(java.util.List<Object>)' },
@@ -13779,19 +13072,14 @@ function j6ReaderLocal (printer, declaration) {
     }
     return undefined;
 }
-export function installJ6ReaderLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._j6ReaderLocalsPatched) { return; }
-    printer._j6ReaderLocalsPatched = true;
+function installJ6ReaderLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_j6ReaderLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
-        const declaration = node?.declarations?.[0];
-        if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
-        const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
-        const at = printed.indexOf (marker);
-        if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { return printed; }
+        const hit = findObjectDeclMarker (printer, node, identation, printed);
+        if (hit === undefined) { return printed; }
+        const { declaration, marker, at } = hit;
         let info;
         try { info = j6ReaderLocal (printer, declaration); } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
@@ -13800,11 +13088,10 @@ export function installJ6ReaderLocals (transpiler) {
         const rest = printed.slice (at + marker.length);
         const head = marker.replace (/Object (\S+) = $/, `${info.type} $1 = `) + (rest.startsWith (cast) || info.mapOverload ? '' : cast + ' ');
         return printed.slice (0, at) + head + rest;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration)?.type);
     // later writes from an Object-declared reader take the same checkcast
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let cast;
@@ -13817,9 +13104,8 @@ export function installJ6ReaderLocals (transpiler) {
             }
         } catch (e) { cast = undefined; }
         return cast === undefined ? printed : accumulatorCastWrite (printer, node, printed, { cast });
-    };
+    });
 }
-// (a) `let x: Int = since` copies a default-valued parameter the typed core prints `Long since` (javaOptionalParameterType), or a local already declared Long/Double/String/Boolean...
 let j8EarlyStringSources = 0;
 function j8ScalarSourceType (printer, identifier) {
     if (identifier === undefined || !ts.isIdentifier (identifier) || printer.printNode (identifier, 0) !== identifier.text) { return undefined; }
@@ -13931,19 +13217,14 @@ function j8GuardedListLocal (printer, declaration) {
     });
     return ok && guarded > 0 ? { cast: init.cast } : undefined;
 }
-export function installJavaJ8CopyLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaJ8CopyLocalsPatched) { return; }
-    printer._javaJ8CopyLocalsPatched = true;
+function installJavaJ8CopyLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaJ8CopyLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
-        const declaration = node?.declarations?.[0];
-        if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
-        const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
-        const at = printed.indexOf (marker);
-        if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { return printed; }
+        const hit = findObjectDeclMarker (printer, node, identation, printed);
+        if (hit === undefined) { return printed; }
+        const { declaration, marker, at } = hit;
         let type;
         let cast = '';
         try {
@@ -13954,11 +13235,10 @@ export function installJavaJ8CopyLocals (transpiler) {
         typed.set (declaration, type);
         const head = marker.replace (/Object (\S+) = $/, `${type} $1 = `) + cast;
         return printed.slice (0, at) + head + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // writes into a retyped local: int literals take the L suffix, Object producers their checkcast
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let declaration;
@@ -13978,11 +13258,9 @@ export function installJavaJ8CopyLocals (transpiler) {
             return at !== -1 && /^-?\d+$/.test (literal) ? printed + 'L' : printed;
         }
         return info === undefined || info.cast === '' ? printed : accumulatorCastWrite (printer, node, printed, { cast: info.cast });
-    };
+    });
 }
-// `const k = keys[i]` (counter index) / `const r = sig['r']` where the TS checker types the local a plain `string` and the list's PRINTED Java holds only String instances: `Object...
 const R84J1_KEY_SET_CALLEES = new Set ([ 'findMessageHashes' ]);
-// (r4) hand-written BaseExchange methods declared `List<String>` (marketIds, marketSymbols): every element is a String or null by the Java declaration itself
 const R84J1_STRING_LIST_CALLEES = new Set ([ 'marketIds', 'marketSymbols' ]);
 function r84j1StringOnlyProducer (printer, value) {
     let init = unwrapParens (value);
@@ -13998,12 +13276,10 @@ function r84j1StringOnlyProducer (printer, value) {
     }
     return stringElementsProducer (init);
 }
-// (R1, ral-90j1) a parameter or local whose own annotation is `string[]` (checker: every non-nullish part an array of plain `string`), owned by this function and never re-bound, e...
 function r90j1AnnotatedStringList (printer, receiver, symbol, declaration, scope, depth = 1) {
     if (declaration === undefined || !ts.isIdentifier (declaration.name) || !(ts.isParameterDeclaration (declaration) || ts.isVariableDeclaration (declaration)) || enclosingFunction (declaration) !== scope) return false;
     const checker = printer.getChecker ();
     if (declaration.type === undefined) {
-        // (R4, ral-90j1) `const row = rows[i]` (counter or literal index) of an unwritten `string[][]` parameter / annotated local: the row is itself a String-only list
         const read = declaration.initializer === undefined ? undefined : unwrapParens (declaration.initializer);
         if (read === undefined || !ts.isVariableDeclaration (declaration) || (declaration.parent.flags & ts.NodeFlags.Const) === 0
             || !ts.isElementAccessExpression (read) || !ts.isIdentifier (read.expression)
@@ -14024,7 +13300,6 @@ function r90j1ListNeverWritten (checker, symbol, declaration, scope) {
     for (const n of identifierIndex (scope).get (declaration.name.text) ?? []) {
         if (n === declaration.name || checker.getSymbolAtLocation (n) !== symbol) { continue; }
         const parent = n.parent;
-        // a mutating call may only add values the checker types as plain `string` (an `any` argument could carry another box past the annotation)
         if (ts.isPropertyAccessExpression (parent) && parent.expression === n && LIST_MUTATING_METHODS.has (String (parent.name.text))) {
             const call = parent.parent;
             if (!ts.isCallExpression (call) || call.expression !== parent || String (parent.name.text) !== 'push' || !call.arguments.every ((a) => !ts.isSpreadElement (a) && checker.getTypeAtLocation (a)?.flags === ts.TypeFlags.String)) return false;
@@ -14064,7 +13339,6 @@ function r84j1EcdsaSlot (printer, read, scope) {
     if (declaration === undefined || !ts.isVariableDeclaration (declaration) || (declaration.parent.flags & ts.NodeFlags.Const) === 0 || enclosingFunction (declaration) !== scope) { return false; }
     const init = unwrapParens (declaration.initializer);
     if (init === undefined || !ts.isCallExpression (init) || !ts.isIdentifier (init.expression) || init.expression.text !== 'ecdsa') { return false; }
-    // the base crypto helper (prints the hand-written static BaseExchange.ecdsa -> Crypto.Ecdsa, whose `r` / `s` entries are left-padded hex Strings on every path)
     let target;
     try { target = printer.getChecker ().getResolvedSignature (init)?.declaration?.resolve (); } catch (e) { return false; }
     return target !== undefined && /[\\/]ts[\\/]src[\\/]base[\\/]functions[\\/]crypto\.ts$/.test (target.getSourceFile ().fileName);
@@ -14082,7 +13356,6 @@ function r84j1NativeUse (printer, n) {
         if (method === 'length') { return true; }
         if (!ts.isCallExpression (parent.parent) || parent.parent.expression !== parent) { return false; }
         if (method === 'indexOf') {
-            // the printer's native String.indexOf needs a literal or a plain-string identifier / field argument (javaNativeIndexOfCall); anything else keeps Helpers.getIndexOf
             const arg = parent.parent.arguments[0];
             if (arg === undefined || parent.parent.arguments.length !== 1) { return false; }
             if (ts.isStringLiteralLike (arg)) { return true; }
@@ -14101,12 +13374,10 @@ function r84j1NativeUse (printer, n) {
     }
     return false;
 }
-// (r5, ral-87j1) every binding of the name in the function is a block-scoped `const` declaration with an identifier name: no `let` / `var` re-binding can carry a value across the ...
 function r87j1SiblingConstBindings (index, name) {
     const declarations = index.declarations.get (name) ?? [];
     return declarations.length === (index.bindingCounts.get (name) ?? 0) && declarations.every ((d) => ts.isIdentifier (d.name) && ts.isVariableDeclarationList (d.parent) && (d.parent.flags & ts.NodeFlags.Const) !== 0);
 }
-// (93j1) `o['type']` / `o['side']` of an OrderRequest (ts/src/base/types.ts, `OrderType` / `OrderSide`): the unified createOrders input field is a String or null, as the symbol fi...
 const R93J1_ORDER_REQUEST_KEYS = new Set ([ 'type', 'side' ]);
 function r93j1OrderRequestStringField (printer, node) {
     const key = node.argumentExpression;
@@ -14134,11 +13405,10 @@ function r84j1StringElementLocal (printer, declaration) {
     const scope = enclosingFunction (declaration);
     if (type === undefined || scope === undefined) { return false; }
     if (type.flags !== ts.TypeFlags.String) {
-        // (r3) `x = s['symbol']` of a structure whose base types.ts field is declared `Str` / `string`: the box holds a String or null, so a String declaration (nullable) is exact
         const nullableString = (type.flags & ts.TypeFlags.Union) !== 0 && ts.typeParts (type).every ((t) => t.flags === ts.TypeFlags.String || (t.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Null)) !== 0);
         if (!nullableString || !(structureStringFieldRead (printer, read) || r93j1OrderRequestStringField (printer, read))) { return false; }
     } else {
-        // (r6, ral-87j1) a non-negative integer literal index prints the same bounds-checked List read
+        // a non-negative integer literal index prints the same bounds-checked List read
         const literalIndex = read.argumentExpression !== undefined && ts.isNumericLiteral (read.argumentExpression) && /^[0-9]+$/.test (read.argumentExpression.text);
         const counterRead = ts.isIdentifier (read.expression)
             && (literalIndex || (typeof printer.javaPrimitiveCounterIndex === 'function' && printer.javaPrimitiveCounterIndex (read.argumentExpression)))
@@ -14147,7 +13417,6 @@ function r84j1StringElementLocal (printer, declaration) {
     }
     const name = String (declaration.name.text);
     const index = dataflowIndex (printer, scope);
-    // (r5, ral-87j1) a name bound by several sibling `const` declarations is decided per binding: every use below is matched to THIS binding by checker symbol, and the printer resolve...
     if (index === undefined || index.parameterNames.has (name) || index.blockedNames.has (name) || ((index.bindingCounts.get (name) ?? 0) !== 1 && !r87j1SiblingConstBindings (index, name))) { return false; }
     const symbol = checker.getSymbolAtLocation (declaration.name);
     let native = 0;
@@ -14163,7 +13432,6 @@ function r84j1StringElementLocal (printer, declaration) {
     const info = { type: 'String', nonNull: false, strictPlus: true, stringListElement: true, stringAsCast: true };
     return isSafeToNarrow (printer, declaration, name, 'String', /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName), info);
 }
-// The round-84 declaration sections (84j1, 84j2, 84j6, 84j8) used to test the printed head for `Object <name> = ` and rewrite it with a regex. The answer comes from the declaratio...
 function r87j6PublishedBefore (printer, declaration, upto) {
     const tables = JAVA_DECLARED_LOCAL_TABLES.get (printer);
     if (tables === undefined) { return undefined; }
@@ -14197,14 +13465,11 @@ function r87j6HeadIsObject (printer, declaration, upto) {
     return r87j6PublishedBefore (printer, declaration, upto) === undefined;
 }
 function r87j6Head (printer, declaration, identation, type) { return `${printer.getIden (identation)}${type} ${printer.printNode (declaration.name, 0)} = `; }
-export function installJavaR84j1StringElementLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR84j1StringElementPatched) { return; }
-    printer._javaR84j1StringElementPatched = true;
+function installJavaR84j1StringElementLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR84j1StringElementPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return upstream (node, identation); }
         // decide BEFORE printing the initializer so nothing printed later sees a stale answer
@@ -14218,16 +13483,14 @@ export function installJavaR84j1StringElementLocals (transpiler) {
         if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { typed.delete (declaration); return printed; }
         const head = r87j6Head (printer, declaration, identation, 'String') + '(String) ';
         return printed.slice (0, at) + head + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// `const e = xs[i]` where the checker types xs as `T[]` with T the json box `Dict` (javaJsonBoxType) and i the printed int counter: declared `java.util.Map<String, Object>` with t...
 const R84J1_OBJECT_ARG_READERS = new Set ([
     'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringLower2', 'safeStringLowerN', 'safeStringUpper', 'safeStringUpper2', 'safeStringUpperN', 'safeInteger', 'safeInteger2',
     'safeIntegerN', 'safeIntegerProduct', 'safeIntegerProduct2', 'safeIntegerProductN', 'safeTimestamp', 'safeTimestamp2', 'safeNumber', 'safeNumber2', 'safeNumberN', 'safeBool', 'safeBool2', 'safeBoolN',
     'safeDict', 'safeDict2', 'safeDictN', 'safeList', 'safeList2', 'safeListN', 'safeValue', 'safeValue2', 'safeValueN',
 ]);
-// 'native' | 'same' | undefined (= refuse) a defaulted `Market`/`Dict` slot the printer declares the json box (its argument prints a Map conversion)
 function r84j1OptionalMapSlot (printer, call, at) {
     if (typeof printer.javaOptionalParameterTypeOf !== 'function') { return false; }
     try {
@@ -14260,9 +13523,8 @@ function r84j1BoxUse (printer, n) {
         if (ts.isPropertyAccessExpression (parent.expression)) {
             const method = String (parent.expression.name.text);
             if (method === 'push' && parent.arguments.length === 1 && !isThisOrSuperCall (parent)) { return 'same'; }
-            // (R3, ral-90j1) the ws cache `append (Object item)`: one hand-written overload, takes the box as is
+            // ws cache `append (Object item)`: one hand-written overload, takes the box as is
             if (method === 'append' && parent.arguments.length === 1 && !isThisOrSuperCall (parent)) { return 'same'; }
-            // the message slot of a by-name handler dispatch statement `m.call (this, client, x)`: an Object slot, takes the box as is
             if (method === 'call' && at === 2 && parent.arguments.length === 3 && parent.arguments[0].kind === ts.SyntaxKind.ThisKeyword && ts.isIdentifier (parent.expression.expression) && ts.isExpressionStatement (parent.parent)) { return 'same'; }
             if (isThisCall (parent) && R84J1_OBJECT_ARG_READERS.has (method) && resolvesToBaseOrStrippedAccessor (printer, parent, method)) { return 'same'; }
         }
@@ -14275,7 +13537,6 @@ function r84j1BoxUse (printer, n) {
     }
     return undefined;
 }
-// (R3, ral-90j1) a unified structure interface of ts/src/base/types.ts (Trade, Order, Position, ...): the Java side of every such value is a TypedMap view (a java.util.Map) or nul...
 function r90j1UnifiedStructureType (checker, type) {
     // `Market` is `MarketInterface | undefined`: the nullish member is the Java null
     if (type !== undefined && (type.flags & ts.TypeFlags.Union) !== 0 && Array.isArray (type.types)) {
@@ -14294,7 +13555,7 @@ function r84j1BoxElementLocal (printer, declaration) {
         return false;
     }
     const read = unwrapParens (declaration.initializer);
-    // (R2, ral-90j1) a non-negative integer literal index prints the same bounds-checked List read
+    // a non-negative integer literal index prints the same bounds-checked List read
     if (read === undefined || !ts.isElementAccessExpression (read) || !ts.isIdentifier (read.expression)
         || !(printer.javaPrimitiveCounterIndex (read.argumentExpression)
             || (ts.isNumericLiteral (read.argumentExpression) && /^[0-9]+$/.test (read.argumentExpression.text)))) {
@@ -14308,7 +13569,6 @@ function r84j1BoxElementLocal (printer, declaration) {
     const scope = enclosingFunction (declaration);
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
-    // (R2, ral-90j1) a name bound by several sibling `const` declarations is decided per binding, as 87j1 r5 does for String elements: every use below is matched to THIS binding by ch...
     if (index === undefined || index.parameterNames.has (name)
         || ((index.bindingCounts.get (name) ?? 0) !== 1 && !r87j1SiblingConstBindings (index, name))
         || index.blockedNames.has (name) || dataflowTypeTokenCollides (index, 'java.util.Map<String, Object>')) {
@@ -14327,7 +13587,6 @@ function r84j1BoxElementLocal (printer, declaration) {
     }
     return native > 0 || parsedListElement (printer, read.expression, scope);
 }
-// the list is a never-written const built by a base parse* method whose every return is a List of the parsed structures (Map views): its element is a Map by construction, so the d...
 function parsedListElement (printer, receiver, scope) {
     const checker = printer.getChecker ();
     const symbol = checker.getSymbolAtLocation (receiver);
@@ -14340,14 +13599,11 @@ function parsedListElement (printer, receiver, scope) {
         && r90j1UnifiedStructureType (checker, checker.getTypeArguments (checker.getTypeAtLocation (receiver))?.[0])
         && r90j1ListNeverWritten (checker, symbol, declaration, scope);
 }
-export function installJavaR84j1BoxElementLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR84j1BoxElementPatched) { return; }
-    printer._javaR84j1BoxElementPatched = true;
+function installJavaR84j1BoxElementLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR84j1BoxElementPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return upstream (node, identation); }
         let ok = typed.has (declaration);
@@ -14360,10 +13616,9 @@ export function installJavaR84j1BoxElementLocals (transpiler) {
         if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { typed.delete (declaration); return printed; }
         const head = r87j6Head (printer, declaration, identation, 'java.util.Map<String, Object>') + '(java.util.Map<String, Object>) ';
         return printed.slice (0, at) + head + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// `const x = m[k]` (k not a literal, so the printer prints the guarded map read) whose very next statement is `x.push (v)` or `x[key] = v` in the same block: the Object local was ...
 const R84J2_LIST_CAST = '(java.util.List<Object>)';
 function r84j2ContainerUse (n) {
     // { kind: 'push' | 'write' | 'value' } for one identifier use, else undefined
@@ -14446,20 +13701,15 @@ function r84j2ContainerLocal (printer, declaration) {
     if (array === 'mixed' || (array === true && kind !== JAVA_LIST_LOCAL_TYPE) || (array === false && kind !== JAVA_MAP_TYPE) || dataflowTypeTokenCollides (index, kind)) { return undefined; }
     return { type: kind, cast: kind === JAVA_MAP_TYPE ? JAVA_MAP_LOCAL_CAST : R84J2_LIST_CAST };
 }
-export function installJavaR84j2ContainerLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || typeof printer.printArrayPushCall !== 'function' || printer._javaR84j2ContainerPatched) { return; }
-    printer._javaR84j2ContainerPatched = true;
+function installJavaR84j2ContainerLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR84j2ContainerPatched', 'printVariableDeclarationList', 'printArrayPushCall'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
-        const declaration = node?.declarations?.[0];
-        if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
-        const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
-        const at = printed.indexOf (marker);
-        if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { return printed; }
+        const hit = findObjectDeclMarker (printer, node, identation, printed);
+        if (hit === undefined) { return printed; }
+        const { declaration, marker, at } = hit;
         let info;
         try { info = r87j6HeadIsObject (printer, declaration, upto) ? r84j2ContainerLocal (printer, declaration) : undefined; } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
@@ -14470,17 +13720,15 @@ export function installJavaR84j2ContainerLocals (transpiler) {
         if (body.indexOf ('\n') !== -1 || (tail !== '' && tail.trim () !== ';')) { return printed; }
         typed.set (declaration, info.type);
         return printed.slice (0, at) + r87j6Head (printer, declaration, identation, info.type) + `${info.cast} (${body})${tail}`;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
-    const upstreamPush = printer.printArrayPushCall.bind (printer);
-    printer.printArrayPushCall = function (node, identation, name = undefined, parsedArg = undefined) {
+    wrapPrinter (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
         const receiver = node?.expression?.expression;
         let declaration;
         try { declaration = receiver !== undefined && ts.isIdentifier (receiver) ? printer.getChecker ().getSymbolAtLocation (receiver)?.valueDeclaration?.resolve () : undefined; } catch (e) { declaration = undefined; }
         return declaration !== undefined && typed.get (declaration) === JAVA_LIST_LOCAL_TYPE && name === receiver.text ? `${name}.add(${parsedArg})` : upstreamPush (node, identation, name, parsedArg);
-    };
+    });
 }
-// `c ? r : this.safeList (..)` where c is `Array.isArray (r)` (or a const bound to it) and r is an unwritten binding: the Java test prints `r instanceof List`, so r is a List on t...
 function r84j2UnwrittenBinding (printer, identifier) {
     let declaration;
     try { declaration = printer.getChecker ().getSymbolAtLocation (identifier)?.valueDeclaration?.resolve (); } catch (e) { return undefined; }
@@ -14544,7 +13792,6 @@ function r84j2ListLocal (printer, declaration) {
     const index = scope === undefined ? undefined : dataflowIndex (printer, scope);
     const name = String (declaration.name.text);
     if (index === undefined || (index.bindingCounts.get (name) ?? 0) !== 1 || index.parameterNames.has (name) || index.blockedNames.has (name) || dataflowTypeTokenCollides (index, JAVA_LIST_LOCAL_TYPE)) return undefined;
-    // a lift needs a native use: an element read `x[i]` (the printer's declared-List read drops the casts), or (ral-87j2 R3) a `x.length` read, which prints the declared List's own si...
     const reads = (identifierIndex (scope).get (name) ?? []).some ((n) => n !== declaration.name
         && ((ts.isElementAccessExpression (n.parent) && n.parent.expression === n
         && !(ts.isBinaryExpression (n.parent.parent) && n.parent.parent.left === n.parent
@@ -14563,20 +13810,15 @@ function r84j2ListLocal (printer, declaration) {
     });
     return ok ? { cast: value.cast } : undefined;
 }
-export function installJavaR84j2GuardedListLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR84j2GuardedListPatched) { return; }
-    printer._javaR84j2GuardedListPatched = true;
+function installJavaR84j2GuardedListLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR84j2GuardedListPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
-        const declaration = node?.declarations?.[0];
-        if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
-        const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
-        const at = printed.indexOf (marker);
-        if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { return printed; }
+        const hit = findObjectDeclMarker (printer, node, identation, printed);
+        if (hit === undefined) { return printed; }
+        const { declaration, marker, at } = hit;
         let info;
         try { info = r87j6HeadIsObject (printer, declaration, upto) ? r84j2ListLocal (printer, declaration) : undefined; } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
@@ -14590,10 +13832,9 @@ export function installJavaR84j2GuardedListLocals (transpiler) {
         }
         typed.set (declaration, JAVA_LIST_LOCAL_TYPE);
         return printed.slice (0, at) + r87j6Head (printer, declaration, identation, JAVA_LIST_LOCAL_TYPE) + rest;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// `c ? this.timeframes : timeframes` / `c ? this.outcomes : {}`: a base field the hand-written header declares Map<String, Object> prints that box; an unwritten parameter annotate...
 function r84j2MapArm (printer, node, declaration) {
     const value = unwrapParens (node);
     if (value === undefined) { return undefined; }
@@ -14645,20 +13886,15 @@ function r84j2MapLocal (printer, declaration) {
     const ok = isSafeToNarrow (printer, declaration, name, JAVA_MAP_TYPE, isProFile, { writeOnly: true, noCastAssertions: true, writeOk: (right) => javaMapLocalValue (printer, right, declaration) !== undefined && javaMapLocalValue (printer, right, declaration).cast !== true, });
     return ok ? { cast: a.cast === true || b.cast === true } : undefined;
 }
-export function installJavaR84j2MapConditionalLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR84j2MapCondPatched) { return; }
-    printer._javaR84j2MapCondPatched = true;
+function installJavaR84j2MapConditionalLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR84j2MapCondPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
-        const declaration = node?.declarations?.[0];
-        if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
-        const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
-        const at = printed.indexOf (marker);
-        if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { return printed; }
+        const hit = findObjectDeclMarker (printer, node, identation, printed);
+        if (hit === undefined) { return printed; }
+        const { declaration, marker, at } = hit;
         let info;
         try { info = r87j6HeadIsObject (printer, declaration, upto) ? r84j2MapLocal (printer, declaration) : undefined; } catch (e) { info = undefined; }
         if (info === undefined) { return printed; }
@@ -14672,10 +13908,9 @@ export function installJavaR84j2MapConditionalLocals (transpiler) {
         }
         typed.set (declaration, JAVA_MAP_TYPE);
         return printed.slice (0, at) + r87j6Head (printer, declaration, identation, JAVA_MAP_TYPE) + rest;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// R2: every use is `x === undefined` / `x !== undefined` (or `== null`): the local prints `boolean x = (<init>) != null;` and each test prints `!x` / `x` (Objects.equals (o, null)...
 function j84j6TrueCompare (node) {
     const parent = node.parent;
     if (parent === undefined || !ts.isBinaryExpression (parent)) { return undefined; }
@@ -14688,7 +13923,6 @@ function j84j6TrueCompare (node) {
     // `x === undefined` / `x == null` (either operand order): the local holds `<init> != null`
     return isNullishInitializer (other) ? { negated: !negated, mode: 'defined' } : undefined;
 }
-// R3: a TS annotation (`const x: Bool = this.handleOption (..)`) leaves the printed declaration `Object`; accept boolean / number / string scalar annotations (aliases resolved by ...
 function j84j6AnnotationIsScalar (printer, typeNode) {
     const type = printer.getChecker ().getTypeFromTypeNode (typeNode);
     if (type === undefined) { return false; }
@@ -14728,10 +13962,8 @@ function j84j6TrueOnlyLocal (printer, declaration) {
     }
     return uses > 0 ? mode : undefined;
 }
-export function installJ84j6TrueOnlyLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || typeof printer.printNativeEqualityIfProvable !== 'function' || printer._j84j6TrueOnlyLocalsPatched) { return; }
-    printer._j84j6TrueOnlyLocalsPatched = true;
+function installJ84j6TrueOnlyLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_j84j6TrueOnlyLocalsPatched', 'printVariableDeclarationList', 'printNativeEqualityIfProvable'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakSet ();
     const upstream = printer.printVariableDeclarationList.bind (printer);
@@ -14751,8 +13983,7 @@ export function installJ84j6TrueOnlyLocals (transpiler) {
         const test = mode === 'true' ? `Boolean.TRUE.equals(${value})` : `(${value}) != null`;
         return r87j6Head (printer, declaration, identation, 'boolean') + test + semi;
     };
-    const upstreamEquality = printer.printNativeEqualityIfProvable.bind (printer);
-    printer.printNativeEqualityIfProvable = function (node, leftText, rightText) {
+    wrapPrinter (printer, 'printNativeEqualityIfProvable', function (upstreamEquality, node, leftText, rightText) {
         try {
             for (const [ side, text ] of [ [ node.left, leftText ], [ node.right, rightText ] ]) {
                 if (!ts.isIdentifier (side) || text !== side.text) { continue; }
@@ -14764,9 +13995,8 @@ export function installJ84j6TrueOnlyLocals (transpiler) {
             // fall through to the upstream compare
         }
         return upstreamEquality (node, leftText, rightText);
-    };
+    });
 }
-// R4: `const x: Strings | string[] = this.safeList* (..)` (base reader, no / nullish default, never written) whose every use is a nullish compare or the receiver of `x.join (sep)`...
 const J84J6_STRING_LIST_TYPE = 'java.util.List<String>';
 function j84j6StringListLocal (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
@@ -14805,10 +14035,8 @@ function j84j6JoinReceiver (n) {
         && access.name.text === 'join' && access.parent !== undefined && ts.isCallExpression (access.parent)
         && access.parent.expression === access && access.parent.arguments.length === 1;
 }
-export function installJ84j6StringListLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || typeof printer.printJoinCall !== 'function' || printer._j84j6StringListLocalsPatched) { return; }
-    printer._j84j6StringListLocalsPatched = true;
+function installJ84j6StringListLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_j84j6StringListLocalsPatched', 'printVariableDeclarationList', 'printJoinCall'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakSet ();
     const upstream = printer.printVariableDeclarationList.bind (printer);
@@ -14825,8 +14053,7 @@ export function installJ84j6StringListLocals (transpiler) {
         return r87j6Head (printer, declaration, identation, J84J6_STRING_LIST_TYPE) + (String (unwrapParens (declaration.initializer).expression.name.text) === 'safeStringList' ? `(${J84J6_STRING_LIST_TYPE}) (java.util.List<?>) ` : `(${J84J6_STRING_LIST_TYPE}) `) + printed.slice (marker.length); // safeStringList is declared List<Object>: its checkcast goes through the wildcard list
     };
     publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? J84J6_STRING_LIST_TYPE : undefined));
-    const upstreamJoin = printer.printJoinCall.bind (printer);
-    printer.printJoinCall = function (node, identation, name, parsedArg) {
+    wrapPrinter (printer, 'printJoinCall', function (upstreamJoin, node, identation, name, parsedArg) {
         const out = upstreamJoin (node, identation, name, parsedArg);
         try {
             const receiver = node?.expression?.expression;
@@ -14837,9 +14064,8 @@ export function installJ84j6StringListLocals (transpiler) {
             // keep the upstream print
         }
         return out;
-    };
+    });
 }
-// (a) `let result = { .. }` whose other writes are the base `this.mergeBalanceAccount (result, ..)` (every Java return path hands back its own `result` Map argument; printed Objec...
 const R84J8_MAP_SELF_WRITERS = new Map ([ [ 'mergeBalanceAccount', true ], [ 'safeBalance', false ] ]);
 function r84j8BalanceWrite (printer, right, declaration) {
     const value = unwrapParens (right);
@@ -14912,7 +14138,6 @@ function r84j8KeysListLocal (printer, declaration) {
     }
     return siblings > 0; // section 19 already decides the single-binding case
 }
-// (c) `let xs = [..]` whose other writes copy a const local declared LATER in the source or in a sibling block (so its published type is not known yet when xs prints), proven List...
 function r84j8ConstListSource (printer, right, depth = 0) {
     const value = unwrapParens (right);
     if (value === undefined || !ts.isIdentifier (value) || depth > 2) { return false; }
@@ -14961,7 +14186,6 @@ function r84j8ConstCopyListLocal (printer, declaration) {
     });
     return ok && copies > 0 ? { cast: init.cast } : undefined;
 }
-// (d) a local whose initializer and every write is a native `<string>.split (<string>)` (the printer's `new ArrayList<Object>(Arrays.asList(((String)s).split(..)))`, a String[] co...
 function r84j8NativeSplit (printer, node) {
     const value = unwrapParens (node);
     return value !== undefined && ts.isCallExpression (value) && typeof printer.javaNativeSplitCall === 'function' && printer.javaNativeSplitCall (value, 'r', 's') !== undefined;
@@ -14990,14 +14214,11 @@ function r84j8SplitListLocal (printer, declaration) {
     }
     return true;
 }
-export function installJavaR84j8Locals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR84j8LocalsPatched) { return; }
-    printer._javaR84j8LocalsPatched = true;
+function installJavaR84j8Locals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR84j8LocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -15039,12 +14260,11 @@ export function installJavaR84j8Locals (transpiler) {
         if (!ok) { return printed; }
         typed.set (declaration, JAVA_STRING_LIST_TYPE);
         return printed.slice (0, at) + `${iden}${JAVA_STRING_LIST_TYPE} ${name} = new java.util.ArrayList<String>(${match[1]}.keySet())${match[2]}`;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // `keys.join (sep)` on a List<String> this section declared needs no receiver checkcast
     if (typeof printer.printJoinCall === 'function') {
-        const upstreamJoin = printer.printJoinCall.bind (printer);
-        printer.printJoinCall = function (node, identation, name, parsedArg) {
+        wrapPrinter (printer, 'printJoinCall', function (upstreamJoin, node, identation, name, parsedArg) {
             const out = upstreamJoin (node, identation, name, parsedArg);
             const receiver = node?.expression?.expression;
             const tail = `, (java.util.List<String>)${name})`;
@@ -15052,10 +14272,9 @@ export function installJavaR84j8Locals (transpiler) {
             let declaration;
             try { declaration = printer.getChecker ().getSymbolAtLocation (receiver)?.valueDeclaration?.resolve (); } catch (e) { return out; }
             return declaration !== undefined && typed.get (declaration) === JAVA_STRING_LIST_TYPE ? out.slice (0, out.length - tail.length) + `, ${name})` : out;
-        };
+        });
     }
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         const printed = upstreamBinary (node, identation);
         if (node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let declaration;
@@ -15073,9 +14292,8 @@ export function installJavaR84j8Locals (transpiler) {
         if (declaration === undefined || typed.get (declaration) !== JAVA_MAP_TYPE) { return printed; }
         const info = r84j8BalanceWrite (printer, node.right, declaration);
         return info?.cast ? accumulatorCastWrite (printer, node, printed, { cast: JAVA_MAP_LOCAL_CAST }) : printed;
-    };
+    });
 }
-// `const side = book['bids']` / `c ? book['bids'] : book['asks']` where `book` is a local the declaration layer typed io.github.ccxt.ws.WsOrderBook: WsOrderBook.get answers its `b...
 const R87J2_BOOK_SIDE_KEYS = new Set ([ 'bids', 'asks' ]);
 function r87j2BookSideRead (printer, node) {
     const value = unwrapParens (node);
@@ -15129,16 +14347,12 @@ function r87j2WsLocal (printer, declaration) {
     }
     return undefined;
 }
-export function installJavaR87j2WsLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR87j2WsPatched) { return; }
-    printer._javaR87j2WsPatched = true;
+function installJavaR87j2WsLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR87j2WsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
-        // the sections installed before this one publish what they typed while printing: decide only for a declaration none of them typed (the table, not the printed head, says so)
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)
             || declaration.initializer === undefined
             || (!typed.has (declaration) && ![ undefined, 'Object' ].includes (printer.javaDeclaredTypeOfDeclaration (declaration)))) {
@@ -15152,10 +14366,9 @@ export function installJavaR87j2WsLocals (transpiler) {
         if (!printed.startsWith (head) || printed.indexOf ('\n') !== -1) { return printed; }
         typed.set (declaration, info.type);
         return `${printer.getIden (identation)}${info.type} ${printer.printNode (declaration.name, 0)} = (${info.type}) (${printed.slice (head.length)})`;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// `const url = c ? this.urls['api']['ws']['spot'] : this.urls['api']['ws']['swap']`: each arm prints the Object-typed nested map read, but every describe() layer of the class chai...
 function r87j2UrlArm (printer, node) {
     const value = unwrapParens (node);
     if (value === undefined) { return false; }
@@ -15186,13 +14399,10 @@ function r87j2UrlLocal (printer, declaration) {
     });
     return ok ? { type: 'String' } : undefined;
 }
-export function installJavaR87j2UrlLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR87j2UrlPatched) { return; }
-    printer._javaR87j2UrlPatched = true;
+function installJavaR87j2UrlLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR87j2UrlPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)
@@ -15207,19 +14417,17 @@ export function installJavaR87j2UrlLocals (transpiler) {
         if (!printed.startsWith (head) || printed.indexOf ('\n') !== -1) { return printed; }
         typed.set (declaration, 'String');
         return `${printer.getIden (identation)}String ${printer.printNode (declaration.name, 0)} = (String) (${printed.slice (head.length)})`;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     const upstreamResolver = printer.javaExpressionTypeResolver;
     printer.javaExpressionTypeResolver = function (node) {
         if (node !== undefined && ts.isIdentifier (node)) {
-            let declaration;
-            try { declaration = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve (); } catch (e) { declaration = undefined; }
+            const declaration = tryResolveValueDecl (printer, node);
             if (declaration !== undefined && typed.get (declaration) === 'String' && declaration.name?.text === node.text) { return 'String'; }
         }
         return typeof upstreamResolver === 'function' ? upstreamResolver.call (printer, node) : undefined;
     };
 }
-// `let i = 0; ... i = this.sum (i, 1)` keeps every value a whole number: Generic.sum maps null to 0, adds toDouble of both sides and answers `(long) s` for a whole s, so integral ...
 const R87J3_ARITH_OPS = new Set ([ ts.SyntaxKind.LessThanToken, ts.SyntaxKind.GreaterThanToken, ts.SyntaxKind.LessThanEqualsToken, ts.SyntaxKind.GreaterThanEqualsToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.AsteriskToken ]);
 function r87j3IntLiteral (node) { const n = unwrapParens (node); return n !== undefined && ts.isNumericLiteral (n) && /^\d{1,9}$/.test (n.text); }
 function r87j3BaseSum (printer, node) {
@@ -15244,7 +14452,6 @@ function r87j3IntegralOperand (printer, declaration, node) {
     return false;
 }
 function r87j3SumWrite (printer, declaration, node) { const call = r87j3BaseSum (printer, node); return call !== undefined && call.arguments.every ((a) => r87j3IntegralOperand (printer, declaration, a)); }
-// ral-87j3 R3: a value the printer proves a primitive Java `long` (native long arithmetic such as `5 - s.length` printed `(5L - ((long) s.length()))`): assigning it to a Long box ...
 function r87j3LongValue (printer, node) {
     const n = unwrapParens (node);
     // a base `this.parseToInt (..)`: declared Long, throws or answers a long, never null
@@ -15252,7 +14459,6 @@ function r87j3LongValue (printer, node) {
     if (n === undefined || !ts.isBinaryExpression (n) || typeof printer.javaProvableNumericKind !== 'function') { return false; }
     try { return printer.javaProvableNumericKind (n) === 'long'; } catch (e) { return false; }
 }
-// a read of a `const n = <x>.length` local: printed `Integer n = <int>.size()/.length()`, never null, so `Long.valueOf (n)` (unboxing + widening) is the same whole number in a Lon...
 function r87j3LengthConst (printer, node) {
     const n = unwrapParens (node);
     if (n === undefined || !ts.isIdentifier (n) || printer.printNode (n, 0) !== n.text) { return false; }
@@ -15261,14 +14467,12 @@ function r87j3LengthConst (printer, node) {
         && (target.parent.flags & ts.NodeFlags.Const) !== 0 && target.initializer !== undefined
         && ts.isPropertyAccessExpression (target.initializer) && target.initializer.name.text === 'length';
 }
-// ral-87j3 R4: `x = x + <int literal>` / `x = x - <int literal>` on the counter being classified: once x prints Long (a non-null box, the checker type is the plain `number` of an ...
 function r87j3SelfStep (printer, declaration, node) {
     const n = unwrapParens (node);
     if (n === undefined || !ts.isBinaryExpression (n) || !r87j3IntLiteral (n.right) || (n.operatorToken.kind !== ts.SyntaxKind.PlusToken && n.operatorToken.kind !== ts.SyntaxKind.MinusToken)) { return false; }
     const left = unwrapParens (n.left);
     return left !== undefined && ts.isIdentifier (left) && printer.getChecker ().getSymbolAtLocation (left)?.valueDeclaration?.resolve () === declaration;
 }
-// `Math.min (a, x)` / `Math.max (a, x)` whose other operand the printer proves a long: with x a non-null Long the printer's numeric min/max prints the native Math call instead of ...
 function r93j3MathMinMaxOperand (printer, n) {
     const call = n.parent;
     if (call === undefined || !ts.isCallExpression (call) || call.arguments.length !== 2 || !call.arguments.includes (n)
@@ -15323,7 +14527,6 @@ function r87j3SumCounter (printer, declaration) {
             mapValueRead = true; // an untyped map-literal sink
         }
     }
-    // R4: the self step `x = x + 1` is itself native long arithmetic on the local, unless the value only ends up in a map literal
     if (selfSteps > 0 && !mapValueRead) { nativeUse = true; }
     if (!nativeUse && sumWrites > 0 && h27j02NativeSelfSums (printer, declaration)) nativeUse = true;
     if ((sumWrites === 0 && !r87j3SumWrite (printer, declaration, declaration.initializer)) || !nativeUse) { return false; }
@@ -15334,10 +14537,8 @@ function r87j3SumCounter (printer, declaration) {
         writeOk: (rhs) => r87j3IntLiteral (rhs) || r87j3SumWrite (printer, declaration, rhs) || r87j3LongValue (printer, rhs) || r87j3LengthConst (printer, rhs) || r87j3SelfStep (printer, declaration, rhs),
     });
 }
-export function installJavaR87j3SumCounterLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR87j3SumCounterPatched) { return; }
-    printer._javaR87j3SumCounterPatched = true;
+function installJavaR87j3SumCounterLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR87j3SumCounterPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const memo = r87j3Memo (printer);
     const decide = (declaration) => {
         if (declaration === undefined || !ts.isVariableDeclaration (declaration)) { return false; }
@@ -15349,8 +14550,7 @@ export function installJavaR87j3SumCounterLocals (transpiler) {
         }
         return memo.get (declaration);
     };
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -15365,18 +14565,16 @@ export function installJavaR87j3SumCounterLocals (transpiler) {
         if (!intLiteral) {
             // a native long initializer (R3) autoboxes as printed; a base sum takes the Long checkcast
             if (r87j3LongValue (printer, declaration.initializer)) { return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, 'Long ') + literal; }
-            // stack-87j: an unparenthesized base `this.sum (..)` prints `this.sum(` unless printThisKeyword qualifies the receiver (only under a PropertyAssignment ancestor, r87j6UnderPropert...
             if (r87j3SumWrite (printer, declaration, init) && ts.isCallExpression (init) && !r87j6UnderPropertyAssignment (init)) {
-                // ral-90j3: a sum of two proven non-null longs prints the native long add, no checkcast
+                // a sum of two proven non-null longs prints the native long add, no checkcast
                 const sum = r90j3NativeSum (printer, init);
                 return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, 'Long ') + (sum ?? '(Long) ' + literal);
             }
             return printed;
         }
         return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, 'Long ') + literal + 'L';
-    };
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         if (node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier (node.left)) {
             const declaration = printer.getChecker ().getSymbolAtLocation (node.left)?.valueDeclaration?.resolve ();
             if (declaration !== undefined && ts.isVariableDeclaration (declaration) && memo.get (declaration) === true) {
@@ -15390,10 +14588,9 @@ export function installJavaR87j3SumCounterLocals (transpiler) {
             }
         }
         return upstreamBinary (node, identation);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => (decide (declaration) ? 'Long' : undefined));
 }
-// Generic.sum maps null to 0, adds the doubles and boxes a whole result as Long, so for two non-null whole-number operands it is the long sum (identical below 2^53; native long is...
 const R90J3_MEMOS = new WeakMap ();
 function r87j3Memo (printer) { let memo = R90J3_MEMOS.get (printer); if (memo === undefined) { memo = new WeakMap (); R90J3_MEMOS.set (printer, memo); } return memo; }
 function r90j3IntDefaultSafeInteger (printer, node) {
@@ -15436,7 +14633,6 @@ function r90j3NativeSum (printer, node, depth = 0, constLocals = true) {
     const b = a === undefined ? undefined : r90j3LongOperand (printer, call.arguments[1], depth, constLocals);
     return b === undefined ? undefined : `(${a} + ${b})`;
 }
-// would installJavaR90j3NativeSumLocals print this sum natively? (its R2 shape test; a sum that is not a const declaration initializer keeps the plain r90j3NativeSum answer)
 function r90j3NativeSumPrinted (printer, node) {
     if (r90j3NativeSum (printer, node) === undefined) { return false; }
     const d = unwrapParensUp (node).parent;
@@ -15445,7 +14641,6 @@ function r90j3NativeSumPrinted (printer, node) {
         && d.parent.declarations.length === 1 && !r87j6UnderPropertyAssignment (d)
         && (r90j3NativeSum (printer, d.initializer, 0, false) !== undefined || r90j3NativeUse (printer, d));
 }
-// ral-90j3 R2: a read of the local the printer makes native on a Long: an ordering comparison or `- * + /` operand, or a `<string>.slice (a, b)` bound (native substring on a non-n...
 function r90j3NativeUse (printer, declaration) {
     const scope = enclosingFunction (declaration);
     const checker = printer.getChecker ();
@@ -15458,10 +14653,8 @@ function r90j3NativeUse (printer, declaration) {
     }
     return false;
 }
-export function installJavaR90j3NativeSumLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR90j3NativeSumPatched) { return; }
-    printer._javaR90j3NativeSumPatched = true;
+function installJavaR90j3NativeSumLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR90j3NativeSumPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
     const decide = (declaration) => {
         if (!typed.has (declaration)) {
@@ -15470,7 +14663,6 @@ export function installJavaR90j3NativeSumLocals (transpiler) {
                 ok = ts.isIdentifier (declaration.name) && ts.isVariableDeclarationList (declaration.parent)
                     && (declaration.parent.flags & ts.NodeFlags.Const) !== 0 && declaration.parent.declarations.length === 1
                     && declaration.initializer !== undefined && ts.isCallExpression (unwrapParens (declaration.initializer))
-                    // R2: const-local operands only when the local itself has a native use (gate 15755 freed three declaration-only locals without this)
                     && !r87j6UnderPropertyAssignment (declaration)
                     && (r90j3NativeSum (printer, declaration.initializer, 0, false) !== undefined
                         || (r90j3NativeUse (printer, declaration) && r90j3NativeSum (printer, declaration.initializer) !== undefined))
@@ -15481,8 +14673,7 @@ export function installJavaR90j3NativeSumLocals (transpiler) {
         }
         return typed.get (declaration);
     };
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || !decide (declaration)) { return printed; }
@@ -15494,10 +14685,9 @@ export function installJavaR90j3NativeSumLocals (transpiler) {
             return printed;
         }
         return printed.slice (0, at) + marker.replace (`${printer.VAR_TOKEN} `, 'Long ') + r90j3NativeSum (printer, declaration.initializer);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.get (declaration) === true ? 'Long' : undefined));
 }
-// The loop variable is seeded from a ral-87j3 counter local (non-null Long on every write) and bounded by another one; the body never writes it except the `i++` incrementor. Print...
 function r90j3CounterLoop (printer, node) {
     const list = node.initializer;
     const cond = unwrapParens (node.condition);
@@ -15531,20 +14721,16 @@ function r90j3CounterLoop (printer, node) {
     const name = declaration.name.text;
     return `long ${name} = ${unwrapParens (declaration.initializer).text}; ${name} ${op === ts.SyntaxKind.LessThanToken ? '<' : '<='} ${unwrapParens (cond.right).text}; ${name}++`;
 }
-export function installJavaR90j3CounterLoops (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printForStatement !== 'function' || printer._javaR90j3CounterLoopsPatched) { return; }
-    printer._javaR90j3CounterLoopsPatched = true;
-    const upstream = printer.printForStatement.bind (printer);
-    printer.printForStatement = function (node, identation) {
+function installJavaR90j3CounterLoops (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR90j3CounterLoopsPatched', 'printForStatement'); if (!printer) { return; }
+    wrapPrinter (printer, 'printForStatement', function (upstream, node, identation) {
         let header;
         try { header = r90j3CounterLoop (printer, node); } catch (e) { header = undefined; }
         if (header === undefined) { return upstream (node, identation); }
         const stm = printer.getIden (identation) + printer.FOR_TOKEN + ' ' + printer.CONDITION_OPENING + header + printer.CONDITION_CLOSE + printer.printBlock (node.statement, identation);
         return printer.printNodeCommentsIfAny (node, identation, stm);
-    };
+    });
 }
-// Every printed declaration of these (method, position) slots defaults to an integer literal, is annotated number/Int (or not at all) and never written, so the slot holds a whole ...
 const R92J3_LONG_DEFAULT_PARAMS = { 'buildOHLCVC': [ 2, 3 ], 'waitForTransactionReceipt': [ 2 ], };
 function r92j3LongDefaultParamType (printer, node) {
     const method = node?.parent;
@@ -15561,13 +14747,10 @@ function r92j3LongDefaultParamType (printer, node) {
     }
     return 'Long';
 }
-export function installJavaR92j3LongDefaultParams (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaOptionalParameterTypeOf !== 'function' || printer._javaR92j3LongDefaultParamsPatched) { return; }
-    printer._javaR92j3LongDefaultParamsPatched = true;
+function installJavaR92j3LongDefaultParams (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR92j3LongDefaultParamsPatched', 'javaOptionalParameterTypeOf'); if (!printer) { return; }
     const upstreamType = printer.javaOptionalParameterTypeOf.bind (printer);
     printer.javaOptionalParameterTypeOf = function (node) { return r92j3LongDefaultParamType (printer, node) ?? upstreamType (node); };
-    // a read of such a slot prints `requireNonNullElse(x, NL)`: a non-null Long, so compares, min/max and arithmetic on it take the native long forms
     const isSlotRead = (node) => {
         const bare = unwrapParens (node);
         if (bare === undefined || !ts.isIdentifier (bare)) { return false; }
@@ -15577,13 +14760,11 @@ export function installJavaR92j3LongDefaultParams (transpiler) {
     };
     const upstreamKind = printer.javaProvableNumericKind.bind (printer);
     printer.javaProvableNumericKind = function (node, allowDeclaredLocals = true) { return (allowDeclaredLocals && isSlotRead (node)) ? 'long' : upstreamKind (node, allowDeclaredLocals); };
-    // Math.min/max of a slot read and a non-null int/long operand: Math.min(long, long) is the helper's pick on two whole numbers
-    const upstreamMinMax = printer.printNativeMathMinMax.bind (printer);
-    printer.printNativeMathMinMax = function (node, left, right, leftText, rightText, name) {
+    wrapPrinter (printer, 'printNativeMathMinMax', function (upstreamMinMax, node, left, right, leftText, rightText, name) {
         const integral = (n) => [ 'int', 'long' ].includes (printer.javaProvableNumericKind (unwrapParens (n)));
         if ((isSlotRead (left) || isSlotRead (right)) && integral (left) && integral (right) && printer.javaNativeMathMinMaxResultIsPlainValue (node)) { return `Math.${name}(${leftText}, ${rightText})`; }
         return upstreamMinMax (node, left, right, leftText, rightText, name);
-    };
+    });
     // `const x = Math.min (<slot read>, <int/long>)` holds that native long: declare it `long`
     const minMaxLocals = new WeakMap ();
     const isMinMaxLocal = (declaration) => {
@@ -15604,8 +14785,7 @@ export function installJavaR92j3LongDefaultParams (transpiler) {
         return minMaxLocals.get (declaration);
     };
     publishJavaDeclaredLocalTypes (printer, (declaration) => (declaration !== undefined && ts.isVariableDeclaration (declaration) && isMinMaxLocal (declaration) ? 'long' : undefined));
-    const upstreamList = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamList, node, identation) {
         const printed = upstreamList (node, identation);
         const declaration = node.declarations?.length === 1 ? node.declarations[0] : undefined;
         if (declaration === undefined || !isMinMaxLocal (declaration)) { return printed; }
@@ -15613,11 +14793,10 @@ export function installJavaR92j3LongDefaultParams (transpiler) {
         const at = printed.indexOf (head);
         if (at < 0) { throw new Error (`min/max local ${declaration.name.text} printed without its native Math call`); }
         return printed.slice (0, at) + `long ${declaration.name.text} = Math.` + printed.slice (at + head.length);
-    };
+    });
     const upstreamOperand = printer.javaComparisonOperand.bind (printer);
     printer.javaComparisonOperand = function (node) { return isSlotRead (node) ? { kind: 'long', boxed: false } : upstreamOperand (node); };
 }
-// Venue methods whose (method, position) slot is annotated number/int, has no default, is never written and is handed a whole number at every call site (an int literal, a Long-dec...
 const R92J3_LONG_FIXED_PARAMS = { 'futuresTransfer': [ 2 ], 'insertMissingCandles': [ 1, 3 ], 'unsubscribeChannelsFrom': [ 5 ], 'unsubscribeChannelAt': [ 5 ], 'padHex': [ 1 ], 'ibkrPeriod': [ 0, 1 ], 'ibkrWsPeriod': [ 0, 1 ], };
 // venue-scoped rows (`<file>#<method>`) for names other venues declare with other param types
 const R92J3_LONG_FIXED_VENUE_PARAMS = { 'weex.ts#modifyMarginHelper': [ 2 ], };
@@ -15665,10 +14844,8 @@ function r92j3PrintedIntLocal (printer, arg) {
     const declaration = printer.javaDeclarationOfIdentifier (arg);
     return declaration !== undefined && String (printer.javaDeclaredTypeOfDeclaration?.(declaration) ?? '').replace (/^final\s+/, '').trim () === 'int';
 }
-export function installJavaR92j3LongFixedParams (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaNativeParameterType !== 'function' || printer._javaR92j3LongFixedParamsPatched) { return; }
-    printer._javaR92j3LongFixedParamsPatched = true;
+function installJavaR92j3LongFixedParams (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR92j3LongFixedParamsPatched', 'javaNativeParameterType'); if (!printer) { return; }
     const upstreamType = printer.javaNativeParameterType.bind (printer);
     printer.javaNativeParameterType = function (node) { return r92j3LongFixedParamType (printer, node) ?? upstreamType (node); };
     // an int literal handed to such a slot prints its long form `NL`
@@ -15685,21 +14862,17 @@ export function installJavaR92j3LongFixedParams (transpiler) {
     const upstreamTyped = printer.javaNativeArgumentAlreadyTyped.bind (printer);
     printer.javaNativeArgumentAlreadyTyped = function (arg, type) { if (type === 'Long' && r92j3LongArgumentIsTyped (printer, arg)) { return true; } return upstreamTyped (arg, type); };
     // an int loop counter handed to such a slot widens to long, which boxes to the Long parameter
-    const upstreamCheckcast = printer.javaCheckcastArgument.bind (printer);
-    printer.javaCheckcastArgument = function (arg, printed, type) {
+    wrapPrinter (printer, 'javaCheckcastArgument', function (upstreamCheckcast, arg, printed, type) {
         return type === 'Long' && (printer.javaPrintedIntCounter (unwrapParens (arg)) || r92j3PrintedIntLocal (printer, unwrapParens (arg)))
             && printed === unwrapParens (arg).text ? `((long) ${printed})` : upstreamCheckcast (arg, printed, type);
-    };
-    const upstreamMethod = printer.printMethodDeclaration.bind (printer);
-    printer.printMethodDeclaration = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printMethodDeclaration', function (upstreamMethod, node, identation) {
         const printed = upstreamMethod (node, identation);
         try { return r92j3LongListProducer (printer, node) ? r92j3LongListProducerText (printed) : r92j3LongListCallerText (printer, node, printed); } catch (e) { return printed; }
-    };
-    // `xs[p]` over a checker string[]/array name and such a Long slot p: GetValue's null key, null receiver and off-range answers (its index is p.intValue()) as explicit guards
+    });
     const upstreamRead = printer.printCheckerTypedElementAccessRead.bind (printer);
     printer.printCheckerTypedElementAccessRead = function (node) { const read = r92j3LongSlotIndexRead (printer, node); return read ?? upstreamRead (node); };
 }
-// pro paradex `unsubscribedChannels (..): number[]` pushes only its int loop counter into a fresh `[]`: it prints `List<Long>` (`(long) i` elements), its const result locals `List...
 const R92J3_LONG_LIST_PRODUCERS = [ 'unsubscribedChannels' ];
 function r92j3LongListProducer (printer, method) {
     if (method?.kind !== ts.SyntaxKind.MethodDeclaration || !ts.isIdentifier (method.name ?? {})
@@ -15798,7 +14971,6 @@ function r92j3LongSlotIndexRead (printer, node) {
     const list = `((java.util.List<?>)${r})`;
     return `(${r} == null || ${k} == null || ${k}.intValue() < 0 || ${k}.intValue() >= ${list}.size() ? null : ${list}.get(${k}.intValue()))`;
 }
-// BaseExchange.parseToInt is declared Long and ends in `((Number) Double.parseDouble(..)).longValue()`: it throws on a non-numeric argument and never answers null, so in a compare...
 function r92j3ParseToIntCall (printer, node) {
     const call = unwrapParens (node);
     if (!isThisCall (call) || call.expression.name.text !== 'parseToInt' || call.arguments.length !== 1) { return false; }
@@ -15806,14 +14978,11 @@ function r92j3ParseToIntCall (printer, node) {
     try { member = printer.getChecker ().getSymbolAtLocation (call.expression)?.valueDeclaration?.resolve (); } catch (e) { return false; }
     return member !== undefined && BASE_SOURCE_FILE.test (member.getSourceFile ().fileName);
 }
-export function installJavaR92j3ParseToIntCompare (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaComparisonOperand !== 'function' || printer._javaR92j3ParseToIntComparePatched) { return; }
-    printer._javaR92j3ParseToIntComparePatched = true;
+function installJavaR92j3ParseToIntCompare (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR92j3ParseToIntComparePatched', 'javaComparisonOperand'); if (!printer) { return; }
     const upstream = printer.javaComparisonOperand.bind (printer);
     printer.javaComparisonOperand = function (node) { return r92j3ParseToIntCall (printer, node) ? { kind: 'long', boxed: false } : upstream (node); };
 }
-// Base safeInteger / safeInteger2 / safeIntegerN with an int-literal default answer the converted default on every miss (SafeIntegerN never returns null), and are declared Long: a...
 function r92j3DefaultedSafeIntegerOperand (printer, node, depth = 0) {
     const n = unwrapParens (node);
     if (n === undefined || depth > 2) { return false; }
@@ -15827,13 +14996,9 @@ function r92j3DefaultedSafeIntegerOperand (printer, node, depth = 0) {
         && String (printer.javaDeclaredTypeOfDeclaration?.(target) ?? '').replace (/^final\s+/, '').trim () === 'Long'
         && r92j3DefaultedSafeIntegerOperand (printer, target.initializer, depth + 1);
 }
-export function installJavaR92j3SafeIntegerOperands (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaProvableNumericKind !== 'function' || printer._javaR92j3SafeIntegerOperandsPatched) { return; }
-    printer._javaR92j3SafeIntegerOperandsPatched = true;
-    const upstream = printer.javaProvableNumericKind.bind (printer);
-    printer.javaProvableNumericKind = function (node, allowDeclaredLocals = true) {
-        // a negated whole-number literal `-N` prints `-N`: a primitive operand like N itself; only as the left of a `-` that is itself a compare operand (`i < -1 - n`), so no other sum or...
+function installJavaR92j3SafeIntegerOperands (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR92j3SafeIntegerOperandsPatched', 'javaProvableNumericKind'); if (!printer) { return; }
+    wrapPrinter (printer, 'javaProvableNumericKind', function (upstream, node, allowDeclaredLocals = true) {
         const bare = unwrapParens (node);
         if (bare !== undefined && ts.isPrefixUnaryExpression (bare) && bare.operator === ts.SyntaxKind.MinusToken && r87j3IntLiteral (bare.operand) && r93j3NegatedLiteralInCompare (bare)) { return 'long'; }
         const kind = upstream (node, allowDeclaredLocals);
@@ -15842,7 +15007,7 @@ export function installJavaR92j3SafeIntegerOperands (transpiler) {
         let ok = false;
         try { ok = r92j3DefaultedSafeIntegerOperand (printer, node); } catch (e) { ok = false; }
         return ok ? 'long' : undefined;
-    };
+    });
     // base sum(Long, Long) is declared Long, never null: selected when both printed arguments are long/Long
     const prior = printer.javaProvableNumericKind.bind (printer);
     printer.javaProvableNumericKind = function (node, allowDeclaredLocals = true) { const kind = prior (node, allowDeclaredLocals); return kind === undefined && allowDeclaredLocals && r97j3TypedLongSum (printer, node) ? 'long' : kind; };
@@ -15852,8 +15017,7 @@ export function installJavaR92j3SafeIntegerOperands (transpiler) {
         return sumLocals.get (declaration);
     };
     publishJavaDeclaredLocalTypes (printer, (declaration) => (declaration !== undefined && isSumLocal (declaration) ? 'Long' : undefined));
-    const upstreamList = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamList, node, identation) {
         const printed = upstreamList (node, identation);
         const declaration = node.declarations?.length === 1 ? node.declarations[0] : undefined;
         if (declaration === undefined || !isSumLocal (declaration)) { return printed; }
@@ -15861,16 +15025,15 @@ export function installJavaR92j3SafeIntegerOperands (transpiler) {
         const at = printed.indexOf (head);
         if (at < 0) { return printed; }
         return printed.slice (0, at) + `Long ${declaration.name.text} = (` + printed.slice (at + head.length);
-    };
+    });
     // the `+` rule reads its own operand table
-    const upstreamWidened = printer.javaWidenedNumericKind.bind (printer);
-    printer.javaWidenedNumericKind = function (node) {
+    wrapPrinter (printer, 'javaWidenedNumericKind', function (upstreamWidened, node) {
         const kind = upstreamWidened (node);
         if (kind !== undefined) { return kind; }
         let ok = false;
         try { ok = r92j3DefaultedSafeIntegerOperand (printer, node) || r92j3DefaultedLongParamRead (printer, node); } catch (e) { ok = false; }
         return ok ? 'long' : undefined;
-    };
+    });
 }
 function r97j3TypedLongSum (printer, node) {
     const call = r87j3BaseSum (printer, node);
@@ -15886,7 +15049,6 @@ function r97j3TypedLongSum (printer, node) {
     };
     try { return call !== undefined && typed (call.arguments[0]) && typed (call.arguments[1]); } catch (e) { return false; }
 }
-// `const x = a + b` / `a - b` printed as the native long add over at least one operand proven here: the local holds that long, so it is declared `Long` (its later compares then pr...
 function r92j3NativeSumLocal (printer, declaration) {
     if (!ts.isVariableDeclaration (declaration) || !ts.isIdentifier (declaration.name) || !ts.isVariableDeclarationList (declaration.parent) || (declaration.parent.flags & ts.NodeFlags.Const) === 0 || declaration.parent.declarations.length !== 1) return false;
     const init = unwrapParens (declaration.initializer);
@@ -15914,7 +15076,6 @@ function r92j3DefaultedLongParamRead (printer, node) {
     if (declaration?.kind !== ts.SyntaxKind.Parameter || !ts.isNumericLiteral (unwrapParens (declaration.initializer) ?? declaration) || printer.javaOptionalParameterType (declaration) !== 'Long') { return false; }
     return printer.javaDefaultedLocalName (bare) === `java.util.Objects.requireNonNullElse(${bare.text}, ${unwrapParens (declaration.initializer).text}L)`;
 }
-// Encode.remove0xPrefix casts and calls `startsWith` (a null argument throws, it never answers null) and Encode.intToBase16 ends in Long.toHexString: both are declared String in B...
 function r92j3HexStringCall (printer, node) {
     const call = unwrapParens (node);
     if (!isThisCall (call) || ![ 'remove0xPrefix', 'intToBase16' ].includes (call.expression.name.text) || call.arguments.length !== 1 || r87j6UnderPropertyAssignment (call)) { return false; }
@@ -15922,27 +15083,20 @@ function r92j3HexStringCall (printer, node) {
     try { member = printer.getChecker ().getSymbolAtLocation (call.expression)?.valueDeclaration?.resolve (); } catch (e) { return false; }
     return member !== undefined && BASE_SOURCE_FILE.test (member.getSourceFile ().fileName);
 }
-// pro kraken `this.formatNumber (x)`: printed `public String` (VENUE_RETURN_KINDS) and never null (its one return is a local seeded by a concat of two defaulted safeString reads, ...
 function r93j3FormatNumberCall (printer, node) {
     const call = unwrapParens (node);
     if (!isThisCall (call) || call.expression.name.text !== 'formatNumber' || call.arguments.length !== 1 || r87j6UnderPropertyAssignment (call)) { return false; }
     return venueCallJavaType (printer, call) === 'String';
 }
-export function installJavaR92j3HexStringCalls (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || printer._javaR92j3HexStringCallsPatched) { return; }
-    printer._javaR92j3HexStringCallsPatched = true;
+function installJavaR92j3HexStringCalls (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR92j3HexStringCallsPatched'); if (!printer) { return; }
     const upstream = printer.javaExpressionTypeResolver;
     printer.javaExpressionTypeResolver = function (node) { if (r92j3HexStringCall (printer, node) || r93j3FormatNumberCall (printer, node)) { return 'String'; } return typeof upstream === 'function' ? upstream (node) : undefined; };
 }
-// `const parts = s.split (sep)` that an earlier section declared `java.util.List<Object>` holds only the Strings of `String.split`: when 84j8's split audit accepts every use, decl...
-export function installJavaR87j4SplitLists (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR87j4SplitListsPatched) { return; }
-    printer._javaR87j4SplitListsPatched = true;
+function installJavaR87j4SplitLists (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR87j4SplitListsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || (node.flags & ts.NodeFlags.Const) === 0) { return printed; }
@@ -15956,7 +15110,7 @@ export function installJavaR87j4SplitLists (transpiler) {
         if (!ok) { return printed; }
         typed.set (declaration, JAVA_STRING_LIST_TYPE);
         return printed.slice (0, at) + `${iden}${JAVA_STRING_LIST_TYPE} ${name} = ` + stringListRetypeValue (printed.slice (at + marker.length));
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
 // only lists whose literal-index element is written into a `let x = undefined` seed of the same function
@@ -15975,11 +15129,8 @@ function r87j4FeedsNullSeed (printer, declaration) {
     }
     return false;
 }
-// A local initialised from a `this.<m>(..)` whose venueReturnJavaType is String (section VENUE_RETURN_KINDS) and that the layer declared `String` already holds the static type a S...
-export function installJavaR87j5CalleeStringArgs (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || printer._javaR87j5CalleeStringArgsPatched) { return; }
-    printer._javaR87j5CalleeStringArgsPatched = true;
+function installJavaR87j5CalleeStringArgs (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR87j5CalleeStringArgsPatched'); if (!printer) { return; }
     // `k as IndexType` prints the bare key: a String-declared identifier stays a String key
     const upstreamKey = printer.javaStringProvenKey;
     if (typeof upstreamKey === 'function') {
@@ -16006,14 +15157,12 @@ export function installJavaR87j5CalleeStringArgs (transpiler) {
         } catch (e) { return undefined; }
     };
 }
-// Sections 26 / 31 prove a pushed identifier String only from its PRINTED declaration (javaDeclaredTypeOf), which does not exist yet when the list (declared before the loop) print...
 function r87j8StringElement (printer, node, depth = 0, internalCalls = true) {
     const value = unwrapParens (node);
     if (value === undefined || depth > 4) { return false; }
     if (isStaticallyStringExpression (printer, value, undefined) || stringProducerLocal (printer, value)) { return true; }
     if (ts.isBinaryExpression (value) && value.operatorToken.kind === ts.SyntaxKind.PlusToken) { return r87j8StringElement (printer, value.left, depth + 1, internalCalls); }
     if (r87j8StringListRead (printer, value)) { return true; }
-    // a `this.m (..)` whose declaration the printer itself prints `public String` (javaNativeReturnType); section 26 accumulators only (in section 31 lists it freed only declaration-o...
     if (internalCalls && isThisCall (value) && internalReturnLocalType (printer, value)?.type === 'String') { return true; }
     if (!ts.isIdentifier (value)) { return false; }
     let declaration;
@@ -16025,14 +15174,12 @@ function r87j8StringElement (printer, node, depth = 0, internalCalls = true) {
     if (index === undefined || (index.bindingCounts.get (value.text) ?? 0) !== 1 || index.blockedNames.has (value.text)) { return false; }
     // section 1 also gates on the printed value shape, so only its statically-String initializers are certain
     if (isStaticallyStringExpression (printer, unwrapParens (declaration.initializer), undefined) && javaLocalTypeOf (printer, declaration, new WeakMap ())?.type === 'String') { return true; }
-    // ral-90j8 R4: `const s = x.toString ()` prints `String.valueOf (x)` (printToStringCall), a non-null String, when section 1 declares the local String
     const init90 = unwrapParens (declaration.initializer);
     if (ts.isCallExpression (init90) && init90.arguments.length === 0 && ts.isPropertyAccessExpression (init90.expression)
         && init90.expression.name.text === 'toString' && (declaration.parent.flags & ts.NodeFlags.Const) !== 0
         && javaLocalTypeOf (printer, declaration, new WeakMap ())?.type === 'String') {
         return true;
     }
-    // ral-90j8: `const id = market['id']` on a structure local whose DTO declares the key String (section 1's structure-key arm prints `String id = (String) market.get("id")`)
     if (structureKeyReadLocalType (printer, unwrapParens (declaration.initializer))?.type === 'String' && javaLocalTypeOf (printer, declaration, new WeakMap ())?.type === 'String') { return true; }
     if (r84j1StringElementLocal (printer, declaration) === true || javaNonNullStringLocal (printer, declaration, new WeakMap ()) === true) { return true; }
     // a `const x = <expr> as string` local (92j1 R2) whose push into this list is its native use
@@ -16041,7 +15188,6 @@ function r87j8StringElement (printer, node, depth = 0, internalCalls = true) {
     j8EarlyStringSources++;
     try { return j8ScalarCopyLocal (printer, declaration) === 'String'; } finally { j8EarlyStringSources--; }
 }
-// 87j8 (b): `x = r.slice (<literal>[, <literal>])` where r is the local itself or a String source: the printer's nativeSliceCallIfProvable decides from the checker (string receive...
 function r87j8NativeStringSlice (printer, value, declaration) {
     if (!ts.isCallExpression (value) || !ts.isPropertyAccessExpression (value.expression) || value.expression.name.text !== 'slice' || typeof printer.nativeSliceCallIfProvable !== 'function') { return false; }
     const receiver = unwrapParens (value.expression.expression);
@@ -16058,14 +15204,10 @@ function r87j8NativeStringSlice (printer, value, declaration) {
     } catch (e) { return false; }
     return typeof printed === 'string' && printed.includes ('.substring(');
 }
-// 87j8 (c): a String local section 77j8 declared (its printed head is `String x = `) answers the printer's javaExpressionTypeResolver, as section 36 does for its own locals, so `(...
-export function installJavaR87j8CopyStringResolver (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR87j8CopyStringPatched) { return; }
-    printer._javaR87j8CopyStringPatched = true;
+function installJavaR87j8CopyStringResolver (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR87j8CopyStringPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const strings = new WeakSet ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -16075,23 +15217,21 @@ export function installJavaR87j8CopyStringResolver (transpiler) {
         try { ok = j8ScalarCopyLocal (printer, declaration) === 'String'; } catch (e) { ok = false; }
         if (ok) { strings.add (declaration); }
         return printed;
-    };
+    });
     // a String-method receiver on such a local needs no checkcast (only String writes reach it)
     if (typeof printer.javaDeclaredStringElementLocal === 'function') {
-        const upstreamElement = printer.javaDeclaredStringElementLocal.bind (printer);
-        printer.javaDeclaredStringElementLocal = function (node, name) {
+        wrapPrinter (printer, 'javaDeclaredStringElementLocal', function (upstreamElement, node, name) {
             if (upstreamElement (node, name)) { return true; }
             const target = unwrapParens (node);
             if (target === undefined || !ts.isIdentifier (target) || name !== target.text || !r93j8StringMethodReceiver (target)) { return false; }
             try { const declaration = printer.getChecker ().getSymbolAtLocation (target)?.valueDeclaration?.resolve (); return declaration !== undefined && strings.has (declaration); } catch (e) { return false; }
-        };
+        });
     }
     const upstreamResolver = printer.javaExpressionTypeResolver;
     printer.javaExpressionTypeResolver = function (node) {
         const target = unwrapParens (node);
         if (target !== undefined && ts.isIdentifier (target)) {
-            let declaration;
-            try { declaration = printer.getChecker ().getSymbolAtLocation (target)?.valueDeclaration?.resolve (); } catch (e) { declaration = undefined; }
+            const declaration = tryResolveValueDecl (printer, target);
             if (declaration !== undefined && strings.has (declaration) && printer.printNode (target, 0) === target.text) { return 'String'; }
         }
         return typeof upstreamResolver === 'function' ? upstreamResolver (node) : undefined;
@@ -16104,7 +15244,6 @@ function r93j8StringMethodReceiver (node) {
         && ts.isCallExpression (access.parent) && access.parent.expression === access && access.parent.arguments.length === 0
         && [ 'toUpperCase', 'toLowerCase', 'trim' ].includes (access.name.text);
 }
-// 87j8 (d): `xs[i]` with a number key on a bare identifier the printer already declared List<String> (published type): the printed read is the guarded `xs.get(i)` of that list, st...
 function r87j8StringListRead (printer, value) {
     if (!ts.isElementAccessExpression (value) || !ts.isIdentifier (value.expression) || printer.printNode (value.expression, 0) !== value.expression.text) { return false; }
     const checker = printer.getChecker ();
@@ -16114,7 +15253,6 @@ function r87j8StringListRead (printer, value) {
     try { declared = String (printer.javaDeclaredTypeOf (value.expression) ?? ''); } catch (e) { return false; }
     return numeric && /^(java\.util\.)?List<String>$/.test (declared.trim ());
 }
-// `const g = m[k]` followed at once by `g.push (v)`, or `const g = m[k] as any[]` (the printer already prints the `(List<Object>)` checkcast for the assertion) with a `.length` / ...
 function r90j2BindingUses (printer, declaration) {
     const scope = enclosingFunction (declaration);
     if (scope === undefined) { return undefined; }
@@ -16184,14 +15322,11 @@ function r90j2ElementListLocal (printer, declaration) {
     }
     return { type: JAVA_LIST_LOCAL_TYPE, cast: asserted ? '' : R84J2_LIST_CAST };
 }
-export function installJavaR90j2ElementListLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || typeof printer.printArrayPushCall !== 'function' || printer._javaR90j2ElementListPatched) { return; }
-    printer._javaR90j2ElementListPatched = true;
+function installJavaR90j2ElementListLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR90j2ElementListPatched', 'printVariableDeclarationList', 'printArrayPushCall'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -16207,17 +15342,15 @@ export function installJavaR90j2ElementListLocals (transpiler) {
         if (tail !== '' && tail.trim () !== ';') { return printed; }
         typed.set (declaration, info.type);
         return r87j6Head (printer, declaration, identation, info.type) + (info.cast === '' ? rest : `${info.cast} (${body})${tail}`);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
-    const upstreamPush = printer.printArrayPushCall.bind (printer);
-    printer.printArrayPushCall = function (node, identation, name = undefined, parsedArg = undefined) {
+    wrapPrinter (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
         const receiver = node?.expression?.expression;
         let declaration;
         try { declaration = receiver !== undefined && ts.isIdentifier (receiver) ? printer.getChecker ().getSymbolAtLocation (receiver)?.valueDeclaration?.resolve () : undefined; } catch (e) { declaration = undefined; }
         return declaration !== undefined && typed.get (declaration) === JAVA_LIST_LOCAL_TYPE && name === receiver.text ? `${name}.add(${parsedArg})` : upstreamPush (node, identation, name, parsedArg);
-    };
+    });
 }
-// r77j2 types `const r = await Promise.all (xs)` (the printer's inline stream, statically List<Object>, no cast) only when the name has one binding in the method. Bithumb fetchTic...
 function r90j2PromiseAllLocal (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || !ts.isVariableStatement (declaration.parent.parent)
@@ -16242,14 +15375,11 @@ function r90j2PromiseAllLocal (printer, declaration) {
     }
     return native ? { type: JAVA_LIST_LOCAL_TYPE } : undefined;
 }
-export function installJavaR90j2PromiseAllLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR90j2PromiseAllPatched) { return; }
-    printer._javaR90j2PromiseAllPatched = true;
+function installJavaR90j2PromiseAllLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR90j2PromiseAllPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -16260,10 +15390,9 @@ export function installJavaR90j2PromiseAllLocals (transpiler) {
         if (info === undefined) { return printed; }
         typed.set (declaration, info.type);
         return r87j6Head (printer, declaration, identation, info.type) + printed.slice (marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// `const t = tickers[symbol]` whose checker type the printer proves a Map structure (isJavaMapStructureType: it prints every literal-key read `((Map<String, Object>)t).get("k")`) ...
 function r90j2MapUse (printer, n) {
     const parent = n.parent;
     if (ts.isElementAccessExpression (parent) && parent.expression === n && ts.isStringLiteralLike (parent.argumentExpression)) {
@@ -16271,7 +15400,7 @@ function r90j2MapUse (printer, n) {
         if (grand?.kind === ts.SyntaxKind.DeleteExpression || ts.isPostfixUnaryExpression (grand) || ts.isPrefixUnaryExpression (grand)) { return undefined; }
         if (ts.isBinaryExpression (grand) && grand.left === parent) {
             if (grand.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isExpressionStatement (grand.parent)) { return undefined; }
-            // ral-92j2 R3: a write the printer already prints as a cast Map put binds on the declared Map
+            // R3: a write the printer already prints as a cast Map put binds on the declared Map
             let mapPut = false;
             try { mapPut = printer.elementWriteTargetsMap?.(n, n, [ parent.argumentExpression ], grand.right) === true; } catch (e) { mapPut = false; }
             return printer.javaPrintsNonNullValue?.(grand.right) === true || mapPut ? 'write' : undefined;
@@ -16284,7 +15413,7 @@ function r90j2MapUse (printer, n) {
         return key.aliasSymbol === undefined && (key.flags & ts.TypeFlags.String) !== 0 ? 'read' : undefined; // `return t[k]` with a plain-string key prints the null-guarded Map get
     }
     if (ts.isCallExpression (parent) && parent.arguments.includes (n) && isThisCall (parent)) {
-        // ral-90j2 R4: a slot the printer prints Map<String, Object> takes the declared Map with no cast
+        // R4: a slot the printer prints Map<String, Object> takes the declared Map with no cast
         let types;
         try { types = printer.javaNativeCallParameterTypes?.(parent); } catch (e) { types = undefined; }
         return r77j2Normalize (types?.[parent.arguments.indexOf (n)]) === JAVA_MAP_TYPE ? 'slot' : 'arg';
@@ -16325,14 +15454,11 @@ function r90j2LiteralRow (printer, declaration) {
     const init = unwrapParens (declaration.initializer);
     return init !== undefined && ts.isElementAccessExpression (init) && ts.isNumericLiteral (init.argumentExpression) && printer.annotatedMapRowSource?.(declaration) !== undefined;
 }
-export function installJavaR90j2ElementMapLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR90j2ElementMapPatched) { return; }
-    printer._javaR90j2ElementMapPatched = true;
+function installJavaR90j2ElementMapLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR90j2ElementMapPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -16349,11 +15475,10 @@ export function installJavaR90j2ElementMapLocals (transpiler) {
         typed.set (declaration, info.type);
         if (info.row) { rows.add (declaration); }
         return r87j6Head (printer, declaration, identation, info.type) + `${info.cast} (${body})${tail}`;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     const rows = new WeakSet ();
-    const upstreamElement = printer.printElementAccessExpression.bind (printer);
-    printer.printElementAccessExpression = function (node, identation) {
+    wrapPrinter (printer, 'printElementAccessExpression', function (upstreamElement, node, identation) {
         const receiver = node?.expression;
         let declaration;
         try {
@@ -16363,9 +15488,8 @@ export function installJavaR90j2ElementMapLocals (transpiler) {
         if (declaration === undefined || !rows.has (declaration)) { return upstreamElement (node, identation); }
         const name = printer.printNode (receiver, 0);
         return `(${name} == null ? null : ${name}.get(${printer.printNode (node.argumentExpression, 0)}))`;
-    };
+    });
 }
-// `const x = this.safeList (o, k, [])` (base reader; default absent, nullish or `[]`; never written) whose every reference is `x.length`, the receiver of `x.join (sep)` or `x === ...
 function r90j6LengthRead (n) {
     const access = n.parent;
     return access !== undefined && ts.isPropertyAccessExpression (access) && access.expression === n
@@ -16405,10 +15529,8 @@ function r90j6StringListReader (printer, declaration) {
     }
     return joins > 0;
 }
-export function installJavaR90j6StringListReaders (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || typeof printer.printJoinCall !== 'function' || printer._javaR90j6StringListReadersPatched) { return; }
-    printer._javaR90j6StringListReadersPatched = true;
+function installJavaR90j6StringListReaders (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR90j6StringListReadersPatched', 'printVariableDeclarationList', 'printJoinCall'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakSet ();
     const upstream = printer.printVariableDeclarationList.bind (printer);
@@ -16424,8 +15546,7 @@ export function installJavaR90j6StringListReaders (transpiler) {
         return r87j6Head (printer, declaration, identation, J84J6_STRING_LIST_TYPE) + `(${J84J6_STRING_LIST_TYPE}) ` + printed.slice (marker.length);
     };
     publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? J84J6_STRING_LIST_TYPE : undefined));
-    const upstreamJoin = printer.printJoinCall.bind (printer);
-    printer.printJoinCall = function (node, identation, name, parsedArg) {
+    wrapPrinter (printer, 'printJoinCall', function (upstreamJoin, node, identation, name, parsedArg) {
         const out = upstreamJoin (node, identation, name, parsedArg);
         try {
             const receiver = node?.expression?.expression;
@@ -16436,9 +15557,8 @@ export function installJavaR90j6StringListReaders (transpiler) {
             // keep the upstream print
         }
         return out;
-    };
+    });
 }
-// `const x: string[] = this.safeList (o, k, []) as string[]` prints `Object x = (List<String>)(this.safeList(..))`: the erased checkcast is already on the initializer, so the decl...
 function r90j6AsStringListReader (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || declaration.parent.parent?.kind === ts.SyntaxKind.ForStatement
@@ -16481,14 +15601,11 @@ function r90j6AsStringListReader (printer, declaration) {
     }
     return native > 0;
 }
-export function installJavaR90j6AsStringListReaders (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR90j6AsStringListPatched) { return; }
-    printer._javaR90j6AsStringListPatched = true;
+function installJavaR90j6AsStringListReaders (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR90j6AsStringListPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakSet ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -16499,10 +15616,9 @@ export function installJavaR90j6AsStringListReaders (transpiler) {
         if (!ok || !printed.startsWith (marker) || printed.indexOf ('\n') !== -1 || !printed.slice (marker.length).startsWith (`(${J84J6_STRING_LIST_TYPE})`)) { return printed; }
         typed.add (declaration);
         return r87j6Head (printer, declaration, identation, J84J6_STRING_LIST_TYPE) + printed.slice (marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? J84J6_STRING_LIST_TYPE : undefined));
 }
-// `const r = this.handleMarginModeAndParams (..)` (a section-46 Pair producer, resolved to the base declaration chain) whose every reference is `r[0]` / `r[1]` (a read, never writ...
 function r90j6PairSlotRead (n) {
     const access = n.parent;
     if (access === undefined || !ts.isElementAccessExpression (access) || access.expression !== n) { return undefined; }
@@ -16543,10 +15659,8 @@ function r90j6PairSlotLocalType (printer, declaration, typed) {
     const type = types?.[slot];
     return type === 'String' || type === PAIR_MAP ? type : undefined;
 }
-export function installJavaR90j6PairLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || typeof printer.printElementAccessExpression !== 'function' || printer._javaR90j6PairLocalsPatched) { return; }
-    printer._javaR90j6PairLocalsPatched = true;
+function installJavaR90j6PairLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR90j6PairLocalsPatched', 'printVariableDeclarationList', 'printElementAccessExpression'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
     const upstream = printer.printVariableDeclarationList.bind (printer);
@@ -16558,7 +15672,6 @@ export function installJavaR90j6PairLocals (transpiler) {
         let types = typed.get (declaration);
         try { if (types === undefined && r87j6HeadIsObject (printer, declaration, upto)) { types = r90j6PairLocalTypes (printer, declaration); } } catch (e) { types = undefined; }
         if (types === undefined) {
-            // a const `x = r[k]` of a typed Pair local: section 28 keyed on the old printed List read, so the slot's own static type (`r.first()` is A) is restored here (String / Map slots only)
             const slotType = r90j6PairSlotLocalType (printer, declaration, typed);
             if (slotType !== undefined && printed.startsWith (marker) && printed.indexOf ('\n') === -1) { return r87j6Head (printer, declaration, identation, slotType) + printed.slice (marker.length); }
             return printed;
@@ -16568,8 +15681,7 @@ export function installJavaR90j6PairLocals (transpiler) {
         return r87j6Head (printer, declaration, identation, pairJavaType (types)) + printed.slice (marker.length);
     };
     publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? pairJavaType (typed.get (declaration)) : undefined));
-    const upstreamElement = printer.printElementAccessExpression.bind (printer);
-    printer.printElementAccessExpression = function (node, identation) {
+    wrapPrinter (printer, 'printElementAccessExpression', function (upstreamElement, node, identation) {
         try {
             const receiver = node?.expression;
             if (receiver !== undefined && ts.isIdentifier (receiver)) {
@@ -16581,9 +15693,8 @@ export function installJavaR90j6PairLocals (transpiler) {
             // keep the upstream print
         }
         return upstreamElement (node, identation);
-    };
+    });
 }
-// Section 10's proof (base safeList* reader, list-shaped default, array checker type) plus writes `x = y` where `y` is a local the printer already declared `java.util.List<Object>...
 function r90j6ListCopyWrite (printer, right) {
     const value = unwrapParens (right);
     if (value === undefined || !ts.isIdentifier (value)) { return false; }
@@ -16619,14 +15730,11 @@ function r90j6ListLocal (printer, declaration, isProFile) {
     const writeOk = (right) => accumulatorWriteInfo (printer, right)?.type === JAVA_SAFE_LIST_TYPE || r90j6ListCopyWrite (printer, right);
     return isSafeToNarrow (printer, declaration, local, JAVA_SAFE_LIST_TYPE, isProFile, { noCastAssertions: true, writeOk }) ? name : undefined;
 }
-export function installJavaR90j6ListCopyLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR90j6ListCopyPatched) { return; }
-    printer._javaR90j6ListCopyPatched = true;
+function installJavaR90j6ListCopyLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR90j6ListCopyPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakSet ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -16639,10 +15747,9 @@ export function installJavaR90j6ListCopyLocals (transpiler) {
         if (name === undefined || !printed.startsWith (marker) || printed.indexOf ('\n') !== -1 || !printed.slice (marker.length).startsWith ('this.' + name + '(')) { return printed; }
         typed.add (declaration);
         return r87j6Head (printer, declaration, identation, JAVA_SAFE_LIST_TYPE) + JAVA_SAFE_LIST_CAST + ' ' + printed.slice (marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? JAVA_SAFE_LIST_TYPE : undefined));
 }
-// ral-90j7 R4: a Map-declared local may be rewritten by `x = this.omit (x, keys)`: the hand-written `Map<String, Object> omit (Map<String, Object>, ..)` overload binds on the Map ...
 function r90j7SafeDictInitNoNativeUse (printer, declaration) {
     const init = declaration === undefined || !ts.isVariableDeclaration (declaration) ? undefined : unwrapParens (declaration.initializer);
     if (init === undefined || !isThisCall (init) || !SAFE_DICT_ACCESSORS.has (String (init.expression.name.text)) || !ts.isIdentifier (declaration.name)) { return false; }
@@ -16666,17 +15773,14 @@ function r90j7MapWriteOk (printer, selfName, upstream, declaration) {
         return first !== undefined && ts.isIdentifier (first) && first.text === selfName && isBaseDeclaration (printer, call);
     };
 }
-// isSafeToNarrow refused every Map local with a `delete x[k]` use (the delete prints a receiver cast a String local cannot take). For a Map-declared local the delete is legal; pri...
-export function installJavaR90j7MapDelete (transpiler) {
+function installJavaR90j7MapDelete (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || printer._javaR90j7MapDeletePatched || typeof printer.printDeleteExpression !== 'function' || typeof printer.javaBaseDeclaredMapCacheField !== 'function') { return; }
     printer._javaR90j7MapDeletePatched = true;
-    // the printer's delete arm already prints `<receiver>.remove(..)` with no receiver cast when javaBaseDeclaredMapCacheField(receiver) holds; answer it for the one Map-declared iden...
     let mapReceiver;
     const upstreamField = printer.javaBaseDeclaredMapCacheField.bind (printer);
     printer.javaBaseDeclaredMapCacheField = function (expression) { return (mapReceiver !== undefined && expression === mapReceiver) || upstreamField (expression); };
-    const upstream = printer.printDeleteExpression.bind (printer);
-    printer.printDeleteExpression = function (node, identation) {
+    wrapPrinter (printer, 'printDeleteExpression', function (upstream, node, identation) {
         const receiver = node?.expression?.expression;
         let isMap = false;
         try {
@@ -16689,11 +15793,10 @@ export function installJavaR90j7MapDelete (transpiler) {
         const saved = mapReceiver;
         mapReceiver = isMap ? receiver : undefined;
         try { return upstream (node, identation); } finally { mapReceiver = saved; }
-    };
+    });
 }
 // the declared-type spellings sections publish for a Map<String, Object> local
 const J90J7_MAP_DECLARED = new Set ([ 'java.util.Map<String, Object>', 'Map<String, Object>', 'final java.util.Map<String, Object>', 'final Map<String, Object>' ]);
-// `const query = this.omit (params, ..)` where params prints `Object` (sign / fetch2 overrides): the Object overload hands a List source back untouched, so the local stays Object ...
 function r90j8IsObjectParameterOmit (printer, call) {
     if (call === undefined || !ts.isCallExpression (call) || !isThisCall (call) || call.expression.name.text !== 'omit' || call.arguments.length < 2 || call.arguments.some ((a) => ts.isSpreadElement (a))) return false;
     let resolved;
@@ -16755,14 +15858,11 @@ function r90j8OmitParamMapLocal (printer, declaration) {
     const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
     return isSafeToNarrow (printer, declaration, name, JAVA_MAP_TYPE, isProFile, { noCastAssertions: true, writeOnly: true, writeOk: (right) => javaOmitSelfCall (printer, right, declaration) || javaOmitMapCall (printer, right) !== undefined, });
 }
-export function installJavaR90j8OmitParamLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR90j8OmitParamPatched) { return; }
-    printer._javaR90j8OmitParamPatched = true;
+function installJavaR90j8OmitParamLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR90j8OmitParamPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return printed; }
@@ -16775,10 +15875,10 @@ export function installJavaR90j8OmitParamLocals (transpiler) {
         if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { return printed; }
         typed.set (declaration, JAVA_MAP_TYPE);
         return printed.slice (0, at) + r87j6Head (printer, declaration, identation, JAVA_MAP_TYPE) + '(' + JAVA_MAP_TYPE + ') ' + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// ral-90j8: `x = await this.m (..)` where x is a single `let x: T[] = []` declaration of the same function
+// `x = await this.m (..)` where x is a single `let x: T[] = []` declaration of the same function
 function r90j8ArrayLocalAwaitWrite (node) {
     if (!ts.isBinaryExpression (node) || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return undefined; }
     const right = unwrapParens (node.right);
@@ -16795,7 +15895,6 @@ function r90j8ArrayLocalAwaitWrite (node) {
             || (ts.isTypeReferenceNode (found.type) && ts.isIdentifier (found.type.typeName) && found.type.typeName.text === 'List'))
         ? { right, declaration: found } : undefined;
 }
-// ral-90j8: every declaration of m in the file returns a local declared `[]` (an ArrayList<Object> the printer declares List) or this.arraySlice; a returned awaited response (Obje...
 function r90j8VenueReturnsFreshList (file, name) {
     const text = javaTsSrcTree ().byResolved.get (path.resolve (file))?.text ?? readTsIndexSource (file);
     if (text === undefined) { return false; }
@@ -16828,7 +15927,6 @@ function r90j8VenueReturnsFreshList (file, name) {
     for (const statement of sf.statements) { if (ts.isClassDeclaration (statement)) { statement.members.forEach (visitMethod); } }
     return ok && found > 0;
 }
-// The assertion already prints the `((String)..)` checkcast on the initializer, so declaring the local String moves no failure point and adds no cast; its uses (String methods, pu...
 function r92j1WsClientUrlRead (printer, init) {
     if (!ts.isPropertyAccessExpression (init) || init.name.text !== 'url' || !ts.isIdentifier (init.expression)) { return false; }
     const property = printer.getChecker ().getSymbolAtLocation (init.name);
@@ -16871,7 +15969,6 @@ function r93j8PushIntoStringList (printer, n) {
     if (!ts.isIdentifier (receiver)) { return false; }
     return /^(java\.util\.)?List<String>$/.test (String (printer.javaDeclaredTypeOf (receiver) ?? '').trim ());
 }
-// a put / delete key only loses its cast on a receiver declared a Java Map (a field chain or an Object receiver keeps Helpers.addElementToObject, so the key use is not native there)
 function r92j1KeyUseIsNative (printer, n) {
     let child = n;
     while (ts.isParenthesizedExpression (child.parent)) { child = child.parent; }
@@ -16881,14 +15978,11 @@ function r92j1KeyUseIsNative (printer, n) {
     if (!ts.isIdentifier (receiver) || typeof printer.javaDeclaredTypeOf !== 'function') { return false; }
     return /^(java\.util\.)?(Map|HashMap)<String, ?Object>$/.test (String (printer.javaDeclaredTypeOf (receiver) ?? '').trim ());
 }
-export function installJavaR92j1AssertedStringLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR92j1AssertedStringPatched) { return; }
-    printer._javaR92j1AssertedStringPatched = true;
+function installJavaR92j1AssertedStringLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR92j1AssertedStringPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return upstream (node, identation); }
         let ok = typed.has (declaration);
@@ -16900,22 +15994,19 @@ export function installJavaR92j1AssertedStringLocals (transpiler) {
         const at = printed.indexOf (marker);
         if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { typed.delete (declaration); return printed; }
         return printed.slice (0, at) + r87j6Head (printer, declaration, identation, 'String') + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // the printer's String receiver / `as string` arms read element-read locals only: answer for these too
     if (typeof printer.javaDeclaredStringElementLocal === 'function') {
-        const upstreamElement = printer.javaDeclaredStringElementLocal.bind (printer);
-        printer.javaDeclaredStringElementLocal = function (node, printedName) {
+        wrapPrinter (printer, 'javaDeclaredStringElementLocal', function (upstreamElement, node, printedName) {
             if (node !== undefined && ts.isIdentifier (node) && printedName === node.text) {
-                let declaration;
-                try { declaration = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve (); } catch (e) { declaration = undefined; }
+                const declaration = tryResolveValueDecl (printer, node);
                 if (declaration !== undefined && typed.get (declaration) === 'String') { return true; }
             }
             return upstreamElement (node, printedName);
-        };
+        });
     }
 }
-// `const row = rows[i]` where rows is a never-written parameter / local annotated `string[][]`: every row is a List (or null), so the local takes one `(java.util.List<?>)` checkca...
 const R92J1_ROW_TYPE = 'java.util.List<?>';
 function r92j1StringRowLocal (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
@@ -16954,7 +16045,6 @@ function r92j1StringRowLocal (printer, declaration) {
     }
     return native > 0;
 }
-// (93j1) `const xs = rows[i]` where the checker types the element an array (`Position[]` of an awaited Promise.all): every use is `.length` or a counter-index read, the first in t...
 function r93j1ArrayRowLocal (printer, declaration) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || (declaration.parent.flags & ts.NodeFlags.Const) === 0
@@ -16992,14 +16082,11 @@ function r93j1ArrayRowLocal (printer, declaration) {
     }
     return uses > 0 && early;
 }
-export function installJavaR92j1StringRowLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR92j1StringRowPatched) { return; }
-    printer._javaR92j1StringRowPatched = true;
+function installJavaR92j1StringRowLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR92j1StringRowPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return upstream (node, identation); }
         let ok = typed.has (declaration);
@@ -17011,12 +16098,11 @@ export function installJavaR92j1StringRowLocals (transpiler) {
         const at = printed.indexOf (marker);
         if (at !== 0 && !(at > 0 && printed[at - 1] === '\n')) { typed.delete (declaration); return printed; }
         return printed.slice (0, at) + r87j6Head (printer, declaration, identation, R92J1_ROW_TYPE) + '(' + R92J1_ROW_TYPE + ') ' + printed.slice (at + marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // `row[K]` on a row this section declared List: the same guarded read, bound on the declaration
     if (typeof printer.printCheckerTypedElementAccessRead === 'function') {
-        const upstreamRead = printer.printCheckerTypedElementAccessRead.bind (printer);
-        printer.printCheckerTypedElementAccessRead = function (node) {
+        wrapPrinter (printer, 'printCheckerTypedElementAccessRead', function (upstreamRead, node) {
             if (node !== undefined && ts.isElementAccessExpression (node) && ts.isIdentifier (node.expression)
                 && node.argumentExpression !== undefined && ts.isNumericLiteral (node.argumentExpression)
                 && /^[0-9]+$/.test (node.argumentExpression.text) && Number (node.argumentExpression.text) <= 2147483647
@@ -17031,10 +16117,9 @@ export function installJavaR92j1StringRowLocals (transpiler) {
                 }
             }
             return upstreamRead (node);
-        };
+        });
     }
 }
-// MarketType (ts/src/base/types.ts) is a union of string literals, so a read-only parameter annotated with it (or `MarketType | undefined`) and defaulted to undefined holds a Stri...
 const R92J2_MARKET_TYPE_PARAMS = { 'parseMarginModes': [ 3 ], 'parseLeverages': [ 3 ], 'parseMarginModifications': [ 3 ], };
 function r92j2IsMarketTypeAnnotation (typeNode) {
     if (typeNode === undefined) { return false; }
@@ -17067,17 +16152,13 @@ function r92j2MarketTypeParamType (printer, node) {
     }
     return 'String';
 }
-export function installJavaR92j2MarketTypeParams (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaOptionalParameterTypeOf !== 'function' || printer._javaR92j2MarketTypeParamsPatched) { return; }
-    printer._javaR92j2MarketTypeParamsPatched = true;
+function installJavaR92j2MarketTypeParams (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR92j2MarketTypeParamsPatched', 'javaOptionalParameterTypeOf'); if (!printer) { return; }
     const upstreamType = printer.javaOptionalParameterTypeOf.bind (printer);
     printer.javaOptionalParameterTypeOf = function (node) { return r92j2MarketTypeParamType (printer, node) ?? upstreamType (node); };
-    // an omitted / undefined argument for the slot prints a bare null (it printed `(Object) null`): the String slot of the full-arity core is the only candidate, so no checkcast spell...
     const upstreamDefault = printer.javaCoreDefaultArgument.bind (printer);
     printer.javaCoreDefaultArgument = function (param, type) { let mine; try { mine = type === 'String' && r92j2MarketTypeParamType (printer, param) === 'String'; } catch (e) { mine = false; } return mine ? 'null' : upstreamDefault (param, type); };
 }
-// `const x = <conditional | element read>` whose ONLY use (checker symbol of this binding) is an argument, in the very next statement, of a this-call whose parameter has no defaul...
 function r92j2SlotHandOff (printer, declaration, type) {
     if (!ts.isIdentifier (declaration.name) || declaration.parent?.declarations?.length !== 1
         || !ts.isVariableDeclarationList (declaration.parent) || !ts.isVariableStatement (declaration.parent.parent)
@@ -17116,8 +16197,7 @@ function r92j2InstallSlotHandOff (transpiler, type, flag) {
     printer[flag] = true;
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -17133,21 +16213,19 @@ function r92j2InstallSlotHandOff (transpiler, type, flag) {
         if (tail !== '' && tail.trim () !== ';') { return printed; }
         typed.set (declaration, info.type);
         return r87j6Head (printer, declaration, identation, info.type) + `${info.cast} (${body})${tail}`;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // the slot takes the declared local bare
-    const upstreamTyped = printer.javaNativeArgumentAlreadyTyped.bind (printer);
-    printer.javaNativeArgumentAlreadyTyped = function (arg, slotType) {
+    wrapPrinter (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, slotType) {
         if (upstreamTyped (arg, slotType)) { return true; }
         if (arg === undefined || !ts.isIdentifier (arg) || r77j2Normalize (slotType) !== type) { return false; }
         try {
             const declaration = printer.getChecker ().getSymbolAtLocation (arg)?.valueDeclaration?.resolve ();
             return declaration !== undefined && typed.get (declaration) === type && printer.printNode (arg, 0) === arg.text;
         } catch (e) { return false; }
-    };
+    });
 }
-export function installJavaR92j2MapSlotHandOff (transpiler) { r92j2InstallSlotHandOff (transpiler, JAVA_MAP_TYPE, '_javaR92j2MapSlotHandOffPatched'); }
-// `const code = (currency !== undefined) ? currency['code'] : undefined` (TS `string | undefined`, never written) whose every use (checker symbol of this binding) is an argument o...
+function installJavaR92j2MapSlotHandOff (transpiler) { r92j2InstallSlotHandOff (transpiler, JAVA_MAP_TYPE, '_javaR92j2MapSlotHandOffPatched'); }
 function r92j2StringSlotUse (printer, n) {
     let host = n;
     while (host.parent !== undefined && ts.isParenthesizedExpression (host.parent)) { host = host.parent; }
@@ -17183,14 +16261,11 @@ function r92j2StringSlotLocal (printer, declaration) {
     const kinds = new Set (uses.map ((n) => r92j2StringSlotUse (printer, n)));
     return kinds.size === 1 && !kinds.has (false) ? [ ...kinds ][0] : false;
 }
-export function installJavaR92j2StringSlotLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || typeof printer.javaNativeArgumentAlreadyTyped !== 'function' || printer._javaR92j2StringSlotLocalsPatched) { return; }
-    printer._javaR92j2StringSlotLocalsPatched = true;
+function installJavaR92j2StringSlotLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR92j2StringSlotLocalsPatched', 'printVariableDeclarationList', 'javaNativeArgumentAlreadyTyped'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -17206,17 +16281,16 @@ export function installJavaR92j2StringSlotLocals (transpiler) {
         if (tail !== '' && tail.trim () !== ';') { return printed; }
         typed.set (declaration, 'String');
         return r87j6Head (printer, declaration, identation, 'String') + (ok === 'core' ? `java.util.Objects.toString(${body}, null)${tail}` : `(String) (${body})${tail}`);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
-    const upstreamTyped = printer.javaNativeArgumentAlreadyTyped.bind (printer);
-    printer.javaNativeArgumentAlreadyTyped = function (arg, slotType) {
+    wrapPrinter (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, slotType) {
         if (upstreamTyped (arg, slotType)) { return true; }
         if (arg === undefined || !ts.isIdentifier (arg) || slotType !== 'String') { return false; }
         try {
             const declaration = printer.getChecker ().getSymbolAtLocation (arg)?.valueDeclaration?.resolve ();
             return declaration !== undefined && typed.get (declaration) === 'String' && printer.printNode (arg, 0) === arg.text;
         } catch (e) { return false; }
-    };
+    });
     installJavaIntSeedLongLocals (transpiler);
 }
 // the declaration whose initializer is `call` has a use of its own binding read as a list (`x.length`, `x[i]`)
@@ -17254,7 +16328,6 @@ function j92j7FeedsMapSlot (printer, call) {
     } catch (e) { return false; }
     return false;
 }
-// An absent default of the base safeDict / safeList prints a bare `null` instead of `(Object) null`, so the call binds the hand-written Map / List default overload (the most speci...
 const JAVA_TYPED_DEFAULT_READERS = new Set ([ 'safeDict', 'safeList' ]);
 function javaTypedDefaultReaderSlot (param) {
     const method = param?.parent;
@@ -17262,14 +16335,11 @@ function javaTypedDefaultReaderSlot (param) {
     const fileName = String (method.getSourceFile ().fileName).replace (/\\/g, '/');
     return /(^|\/)ts\/src\/base\/Exchange(\.nooverloads\.\d+)?\.ts$/.test (fileName);
 }
-export function installJavaTypedDefaultReaders (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaCoreDefaultArgument !== 'function' || printer._javaTypedDefaultReadersPatched) { return; }
-    printer._javaTypedDefaultReadersPatched = true;
+function installJavaTypedDefaultReaders (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaTypedDefaultReadersPatched', 'javaCoreDefaultArgument'); if (!printer) { return; }
     const upstreamDefault = printer.javaCoreDefaultArgument.bind (printer);
     printer.javaCoreDefaultArgument = function (param, type) { const printed = upstreamDefault (param, type); return printed === '(Object) null' && javaTypedDefaultReaderSlot (param) ? 'null' : printed; };
 }
-// `const points = (list !== undefined) ? list : []` or `const entry = grouped[id]` whose TS type is an array on every non-nullish member, read only as a list (`.length`, `x[i]`), ...
 const R93J2_LIST_TYPE = 'java.util.List<?>';
 function r93j2ListUse (printer, n) {
     const parent = n.parent;
@@ -17314,14 +16384,11 @@ function r93j2ListLocal (printer, declaration) {
     const kinds = uses.map ((n) => r93j2ListUse (printer, n));
     return !kinds.some ((k) => k === undefined) && kinds.includes ('native');
 }
-export function installJavaR93j2ListLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaR93j2ListLocalsPatched) { return; }
-    printer._javaR93j2ListLocalsPatched = true;
+function installJavaR93j2ListLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaR93j2ListLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return upstream (node, identation); }
         let ok = typed.has (declaration);
@@ -17335,10 +16402,9 @@ export function installJavaR93j2ListLocals (transpiler) {
         if (rest === undefined || (semi !== -1 && rest.slice (semi).trim () !== ';')) { typed.delete (declaration); return printed; }
         const body = semi === -1 ? rest : rest.slice (0, semi);
         return r87j6Head (printer, declaration, identation, R93J2_LIST_TYPE) + `(${R93J2_LIST_TYPE}) (${body})` + (semi === -1 ? '' : rest.slice (semi));
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// Every write (initializer included) is an int literal (printed `NL`), a base Long reader, a Long-declared local or native long arithmetic, and at least one write is not a literal...
 function intSeedLongWrite (printer, node, declaration) {
     const n = unwrapParens (node);
     if (n === undefined) { return undefined; }
@@ -17377,13 +16443,10 @@ function intSeedLongLocal (printer, declaration) {
         /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName), { nonNull: true, writeOnly: true, ownBinding: true, writeOk: (rhs) => intSeedLongWrite (printer, rhs, declaration) !== undefined, });
 }
 export function installJavaIntSeedLongLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaIntSeedLongLocalsPatched) { return; }
-    printer._javaIntSeedLongLocalsPatched = true;
+    const printer = guardPrinter (transpiler, '_javaIntSeedLongLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -17400,11 +16463,10 @@ export function installJavaIntSeedLongLocals (transpiler) {
         const body = literal !== undefined ? `${literal}L` : (semi === -1 ? rest : rest.slice (0, semi));
         typed.set (declaration, 'Long');
         return r87j6Head (printer, declaration, identation, 'Long') + body + tail;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     // an int literal written into such a local prints `NL`; native long arithmetic into any Long local autoboxes
-    const upstreamBinary = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    wrapPrinter (printer, 'printBinaryExpression', function (upstreamBinary, node, identation) {
         if (node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier (node.left)
             && printer.printNode (node.left, 0) === node.left.text) {
             let declaration;
@@ -17420,9 +16482,8 @@ export function installJavaIntSeedLongLocals (transpiler) {
             }
         }
         return upstreamBinary (node, identation);
-    };
+    });
 }
-// The venue -> abstract/prediction -> PredictionExchange chain is resolved here (the shared index stops at the abstract hop), so `const o = this.parsePredictionOrder (..)` types M...
 const JAVA_PREDICTION_VENUE_FILE = /[\\/]ts[\\/]src[\\/]prediction[\\/][a-z0-9]+\.ts$/;
 const JAVA_PREDICTION_ABSTRACT_FILE = /[\\/]ts[\\/]src[\\/]abstract[\\/]prediction[\\/][a-z0-9]+\.ts$/;
 // the venue's parent is an abstract/prediction file that declares no member `name` and extends PredictionExchange
@@ -17442,7 +16503,6 @@ function javaPredictionAbstractClean (abstract, name) {
     const parent = sf.statements.find ((st) => ts.isImportDeclaration (st) && ts.isStringLiteral (st.moduleSpecifier) && /[\\/]base[\\/]PredictionExchange\.js$/.test (st.moduleSpecifier.text));
     return clean && classes === 1 && parent !== undefined;
 }
-// every declaration a `this.name (..)` call from a prediction venue file can reach, or undefined when the chain is not closed
 function javaPredictionDispatch (file, name) {
     if (!JAVA_PREDICTION_VENUE_FILE.test (file)) { return javaFreshMapDispatch (file, name); }
     if (!javaFreshMapMethods ().classes.has (path.resolve (file))) {
@@ -17461,7 +16521,7 @@ function javaPredictionFreshCall (file, call, visiting) {
     if (visiting.has (key)) { return false; }
     if (name === 'extend' || name === 'deepExtend') { return javaFreshMapExtendCall (call); }
     const declarations = javaPredictionDispatch (file, name);
-    if (declarations === undefined || declarations.length === 0 || javaFreshMapMethods ().handWritten.some ((text) => text === undefined || new RegExp (`\\s${name}\\s*\\(`).test (text))) { return false; }
+    if (declarations === undefined || declarations.length === 0 || isHandWrittenMethod (javaFreshMapMethods ().handWritten, name)) { return false; }
     visiting.add (key);
     try {
         return declarations.every ((d) => ts.isMethodDeclaration (d) && d.body !== undefined && !(ts.getModifiers (d) ?? []).some ((m) => m.kind === ts.SyntaxKind.AsyncKeyword) && javaPredictionFreshBody (d, visiting));
@@ -17522,7 +16582,6 @@ function javaPredictionMapLocal (printer, declaration) {
     const ok = written && isSafeToNarrow (printer, declaration, name, JAVA_MAP_TYPE, false, { noCastAssertions: true, writeOnly: true, writeOk: () => false, });
     return ok ? { cast: true } : undefined;
 }
-// a never-written `x: Dict` parameter of a venue-only method whose every call, all in the declaring file, passes a const bound to an object literal: the parameter is that caller-b...
 const JAVA_FRESH_PARAM_FILE = /[\\/]ts[\\/]src[\\/](?:pro[\\/])?[a-z0-9_]+\.ts$/;
 function javaFreshLiteralArgument (checker, arg, call) {
     const value = javaFreshMapUnwrap (arg);
@@ -17584,15 +16643,14 @@ function javaFreshMapParameter (printer, parameter) {
     cache.set (parameter, result);
     return result;
 }
-export function installJavaPredictionMapLocals (transpiler) {
+function installJavaPredictionMapLocals (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || typeof printer.printCustomBinaryExpressionIfAny !== 'function' || printer._javaPredictionMapLocalsPatched) { return; }
     const typed = new WeakSet ();
     javaInstallObjectLocalType (printer, '_javaPredictionMapLocalsTyped', JAVA_MAP_TYPE, JAVA_MAP_LOCAL_CAST, (p, declaration) => { const info = javaPredictionMapLocal (p, declaration); if (info !== undefined) { typed.add (declaration); } return info; }, () => undefined);
     printer._javaPredictionMapLocalsPatched = true;
     // the local holds a plain HashMap/LinkedHashMap, where put is the helper's Map branch for every value
-    const upstream = printer.printCustomBinaryExpressionIfAny.bind (printer);
-    printer.printCustomBinaryExpressionIfAny = function (node, identation) {
+    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         if (typeof printed !== 'string' || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isElementAccessExpression (node.left)) { return printed; }
         const receiver = node.left.expression;
@@ -17605,22 +16663,18 @@ export function installJavaPredictionMapLocals (transpiler) {
         if (!proven && ts.isParameterDeclaration (declaration) && printer.javaDeclaredMapReceiver (receiver)) { try { proven = javaFreshMapParameter (printer, declaration); } catch (e) { proven = false; } }
         if (!proven) { return printed; }
         return `${receiver.text}.put(${printed.slice (head.length)}`;
-    };
+    });
 }
-// Closed (method, position) table. The base declaration, every override and every caller in ts/src were checked: each argument is a TS array (nullish allowed: the declared-List re...
 const JAVA_LIST_PARAM_SLOTS = {
     'parseMarkets': [ 0 ], 'parseOpenInterests': [ 0 ], 'parseDepositAddresses': [ 0 ], 'reduceFeesByCurrency': [ 0 ], 'parseSettlements': [ 0 ], 'parseTransactionsByType': [ 1 ], 'handleBookDeltas': [ 1 ],
     'handleDeltas': [ 1 ], 'parseBorrowRateHistory': [ 0 ], 'filterByKey': [ 0 ], 'filterBySymbol': [ 0 ], 'parseOpenInterestsHistory': [ 0 ], 'handleListMessage': [ 1 ],
 };
-// unified list parameters: the typed surface hands List<Map<String, Object>> rows (OrderRequest[]) and venues hand ArrayList<Object> literals, so the core takes List<?> (string[][...
 const JAVA_WILDCARD_LIST_PARAM_SLOTS = { 'watchOHLCVForSymbols': [ 0 ], 'unWatchOHLCVForSymbols': [ 0 ], };
 const JAVA_WILDCARD_LIST_PARAM_SLOT_TYPE = 'java.util.List<?>';
-// dictionary slots: every caller hands a checker-proven string-indexed object (calculateRateLimiterCost params stays boxed: fetch2 forwards implicit-endpoint list bodies)
 const JAVA_MAP_PARAM_SLOTS = { 'invertFlatStringDictionary': [ 0 ], 'handleErrors': [ 4, 7 ], 'parseFundingRate': [ 0 ], };
 // ws order-book slots: every caller passes a local the printer declares WsOrderBook
 const JAVA_ORDERBOOK_PARAM_SLOTS = { 'handleOrderBookMessage': [ 2 ], };
 const JAVA_ORDERBOOK_PARAM_SLOT_TYPE = 'io.github.ccxt.ws.WsOrderBook';
-// ws order-book side slots (TS `bookside`): callers pass `book['asks'|'bids']` of a WsOrderBook local or forward the slot
 const JAVA_BOOKSIDE_PARAM_SLOTS = { 'handleDelta': [ 0 ], 'handleDeltas': [ 0 ], 'handleBidAsks': [ 0 ], };
 const JAVA_BOOKSIDE_PARAM_SLOT_TYPE = 'io.github.ccxt.ws.OrderBookSide';
 // per-file dictionary slots: the declaration overrides nothing and its only caller hands a Dict local
@@ -17636,7 +16690,6 @@ function javaListParamSlot (printer, node) {
     if (type === undefined || !JAVA_LIST_PARAM_SLOT_FILES.test (node.getSourceFile ().fileName)) { return undefined; }
     return printer.javaParameterIsWritten (node) || printer.javaParameterIsCompoundAssigned (node) ? undefined : type;
 }
-// a fixed `X[]` parameter, X an interface of base/types.ts (OrderRequest, CancellationRequest), of an async method first declared in the (Prediction)Exchange tier: List<?> takes t...
 function javaUnifiedRequestListSlot (printer, node, method) {
     try {
         const annotation = node.type;
@@ -17650,7 +16703,6 @@ function javaUnifiedRequestListSlot (printer, node, method) {
         return /[\\/]ts[\\/]src[\\/]base[\\/](Prediction)?Exchange(\.nooverloads[^\\/]*)?\.ts$/.test (root.getSourceFile ().fileName) ? JAVA_WILDCARD_LIST_PARAM_SLOT_TYPE : undefined;
     } catch (e) { return undefined; }
 }
-// a fixed `string[]` / `X[]` (X a base/types.ts interface) parameter of a venue method nothing overrides or redeclares, never written, whose every ts/src caller (matched by name) ...
 const javaDeclaredListSlotCache = new WeakMap ();
 function javaDeclaredListParameter (printer, node) {
     const method = node?.parent;
@@ -17758,22 +16810,18 @@ function javaBookSideFieldRead (printer, node) {
         && printer.printNode (node.expression, 0) === node.expression.text
         && [ ORDERBOOK_TYPE, 'WsOrderBook' ].includes (r77j2Normalize (printer.javaDeclaredTypeOf (node.expression) ?? ''));
 }
-export function installJavaListParamSlots (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaNativeParameterTypeOf !== 'function' || printer._javaListParamSlotsPatched) { return; }
-    printer._javaListParamSlotsPatched = true;
+function installJavaListParamSlots (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaListParamSlotsPatched', 'javaNativeParameterTypeOf'); if (!printer) { return; }
     const upstreamType = printer.javaNativeParameterTypeOf.bind (printer);
     printer.javaNativeParameterTypeOf = function (node) { const own = javaListParamSlot (printer, node) ?? upstreamType (node); return own !== undefined && own !== 'Object' ? own : javaDeclaredListParameter (printer, node) ?? own; };
-    const upstreamElement = printer.printElementAccessExpression.bind (printer);
-    printer.printElementAccessExpression = function (node, identation) {
+    wrapPrinter (printer, 'printElementAccessExpression', function (upstreamElement, node, identation) {
         if (javaListSlotArgument (node) === JAVA_BOOKSIDE_PARAM_SLOT_TYPE && javaBookSideFieldRead (printer, node)) {
             const name = node.expression.text;
             return `(${name} == null ? null : ${name}.${node.argumentExpression.text})`;
         }
         return upstreamElement (node, identation);
-    };
-    const upstreamTyped = printer.javaNativeArgumentAlreadyTyped.bind (printer);
-    printer.javaNativeArgumentAlreadyTyped = function (arg, type) {
+    });
+    wrapPrinter (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
         const slot = javaListSlotArgument (arg, printer);
         if (slot === JAVA_BOOKSIDE_PARAM_SLOT_TYPE && slot === type) {
             const declaration = ts.isIdentifier (arg) ? printer.javaDeclarationOfIdentifier (arg) : undefined;
@@ -17806,9 +16854,8 @@ export function installJavaListParamSlots (transpiler) {
         // an array literal prints a fresh ArrayList, a List-declared local already is one
         if (slot === JAVA_WILDCARD_LIST_PARAM_SLOT_TYPE && slot === type && (ts.isArrayLiteralExpression (arg) || (ts.isIdentifier (arg) && /^(java\.util\.)?(Array)?List<.*>$/.test (String (printer.javaDeclaredTypeOf (arg) ?? ''))))) return true;
         return upstreamTyped (arg, type);
-    };
+    });
 }
-// BaseExchange.java declares the eight proxy callbacks as the ProxyCallback functional interface (call(url, method, headers, body)) and precisionMode as int. A 4-argument call of ...
 function javaTypedBaseFieldDeclared (printer, nameNode) {
     try {
         const symbol = printer.getChecker ().getSymbolAtLocation (nameNode);
@@ -17816,13 +16863,11 @@ function javaTypedBaseFieldDeclared (printer, nameNode) {
         return decls.length > 0 && decls.every ((d) => d !== undefined && ts.isPropertyDeclaration (d) && /[\\/]ts[\\/]src[\\/]base[\\/]Exchange(\.nooverloads\.\d+)?\.ts$/.test (d.getSourceFile ().fileName));
     } catch (e) { return false; }
 }
-// an int literal, or a counting-mode constant (BaseExchange.java `public static final int`) the checker types as an integer literal (destructured from base/functions in Exchange.ts)
 function javaTypedBaseFieldIntOperand (printer, node) {
     if (printer.javaIntegerLiteralKind (node) === 'int') { return true; }
     if (!ts.isIdentifier (node) || ![ 'DECIMAL_PLACES', 'SIGNIFICANT_DIGITS', 'TICK_SIZE' ].includes (node.text)) { return false; }
     try { const type = printer.getChecker ().getTypeAtLocation (node); return (type.flags & ts.TypeFlags.NumberLiteral) !== 0 && Number.isInteger (type.value); } catch (e) { return false; }
 }
-// a test-tier `exchange: any` parameter: the test writer prints every `Object exchange` parameter as `BaseExchange exchange`, so its fields are the BaseExchange.java declarations
 function javaTestExchangeParam (printer, node) {
     if (!ts.isIdentifier (node) || node.text !== 'exchange') { return false; }
     try {
@@ -17834,33 +16879,29 @@ function javaTestExchangeParam (printer, node) {
             && !printer.javaLocalIsReassigned (node);
     } catch (e) { return false; }
 }
-export function installJavaTypedBaseFields (transpiler) {
+function installJavaTypedBaseFields (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || printer._javaTypedBaseFieldsPatched || typeof printer.printWrappedUnknownThisProperty !== 'function' || typeof printer.printNativeEqualityIfProvable !== 'function' || typeof printer.printObjectValuesCall !== 'function') return;
     printer._javaTypedBaseFieldsPatched = true;
-    const callbacks = new Set ([ 'proxyUrlCallback', 'proxy_url_callback', 'httpProxyCallback', 'http_proxy_callback', 'httpsProxyCallback', 'https_proxy_callback', 'socksProxyCallback', 'socks_proxy_callback' ]);
-    const upstreamCall = printer.printWrappedUnknownThisProperty.bind (printer);
-    printer.printWrappedUnknownThisProperty = function (node) {
+    wrapPrinter (printer, 'printWrappedUnknownThisProperty', function (upstreamCall, node) {
         const callee = node?.expression;
         if (callee !== undefined && ts.isPropertyAccessExpression (callee) && callee.expression.kind === ts.SyntaxKind.ThisKeyword
-            && callbacks.has (callee.name.text) && node.arguments?.length === 4
+            && J_CALLBACK_FIELD_NAMES.has (callee.name.text) && node.arguments?.length === 4
             && !node.arguments.some ((a) => ts.isSpreadElement (a)) && javaTypedBaseFieldDeclared (printer, callee.name)) {
             return `this.${callee.name.text}.call(${node.arguments.map ((a) => printer.printNode (a, 0)).join (', ')})`;
         }
         return upstreamCall (node);
-    };
+    });
     // `Object.values (this.clients)`: the base field is a Map<String, Client> (helper: null -> empty list)
-    const upstreamValues = printer.printObjectValuesCall.bind (printer);
-    printer.printObjectValuesCall = function (node, identation, parsedArg) {
+    wrapPrinter (printer, 'printObjectValuesCall', function (upstreamValues, node, identation, parsedArg) {
         const arg = node?.arguments?.length === 1 ? node.arguments[0] : undefined;
         if (arg !== undefined && ts.isPropertyAccessExpression (arg) && arg.expression.kind === ts.SyntaxKind.ThisKeyword
             && arg.name.text === 'clients' && javaTypedBaseFieldDeclared (printer, arg.name)) {
             return '(this.clients == null ? new java.util.ArrayList<Object>() : new java.util.ArrayList<Object>(this.clients.values()))';
         }
         return upstreamValues (node, identation, parsedArg);
-    };
-    const upstreamEq = printer.printNativeEqualityIfProvable.bind (printer);
-    printer.printNativeEqualityIfProvable = function (node, leftText, rightText) {
+    });
+    wrapPrinter (printer, 'printNativeEqualityIfProvable', function (upstreamEq, node, leftText, rightText) {
         const printed = upstreamEq (node, leftText, rightText);
         if (printed !== undefined) { return printed; }
         const op = node.operatorToken.kind;
@@ -17871,14 +16912,12 @@ export function installJavaTypedBaseFields (transpiler) {
                 : text === 'exchange.precisionMode' && javaTestExchangeParam (printer, n.expression));
         const ok = (isField (node.left, leftText) && javaTypedBaseFieldIntOperand (printer, node.right)) || (isField (node.right, rightText) && javaTypedBaseFieldIntOperand (printer, node.left));
         return ok ? `(${leftText} ${negated ? '!=' : '=='} ${rightText})` : undefined;
-    };
-    // fetchWebEndpoint takes its implicit-API endpoint by reference (BaseExchange.ApiEndpoint): the parameter prints that type,
+    });
     // a literal endpoint name prints `this::<name>` and `this[endpointMethod] (..)` prints `endpointMethod.call(..)`
     if (typeof printer.printParameterType !== 'function' || typeof printer.javaCheckcastArgument !== 'function' || typeof printer.printDynamicCall !== 'function') return;
     const upstreamParamType = printer.printParameterType.bind (printer);
     printer.printParameterType = function (node) { return javaApiEndpointParam (node) ? 'ApiEndpoint' : upstreamParamType (node); };
-    const upstreamCheckcast = printer.javaCheckcastArgument.bind (printer);
-    printer.javaCheckcastArgument = function (arg, printed, type) {
+    wrapPrinter (printer, 'javaCheckcastArgument', function (upstreamCheckcast, arg, printed, type) {
         const call = arg?.parent;
         const callee = call?.kind === ts.SyntaxKind.CallExpression ? call.expression : undefined;
         if (arg?.kind === ts.SyntaxKind.StringLiteral && callee?.kind === ts.SyntaxKind.PropertyAccessExpression && callee.expression.kind === ts.SyntaxKind.ThisKeyword
@@ -17886,36 +16925,30 @@ export function installJavaTypedBaseFields (transpiler) {
             return `this::${arg.text}`;
         }
         return upstreamCheckcast (arg, printed, type);
-    };
-    const upstreamDynamic = printer.printDynamicCall.bind (printer);
-    printer.printDynamicCall = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printDynamicCall', function (upstreamDynamic, node, identation) {
         const access = node?.expression;
         const key = access?.kind === ts.SyntaxKind.ElementAccessExpression && access.expression.kind === ts.SyntaxKind.ThisKeyword ? access.argumentExpression : undefined;
         if (key?.kind === ts.SyntaxKind.Identifier && !(node.arguments ?? []).some ((a) => ts.isSpreadElement (a)) && javaApiEndpointParam (printer.javaDeclarationOfIdentifier (key))) {
             return `${printer.printNode (key, 0)}.call(${(node.arguments ?? []).map ((a) => printer.printNode (a, identation).trimStart ()).join (', ')})`;
         }
         return upstreamDynamic (node, identation);
-    };
-    // the paged helpers take the paginated method by name and by reference (BaseExchange.PagedEndpoint / TimeframeEndpoint): the signature gains
-    // the endpoint parameters, a literal name also prints `this::<name>` and `this[method] (..)` prints `methodEndpoint.call(..)`
+    });
     if (typeof printer.printCoreMethodParameters !== 'function' || typeof printer.javaStashAsyncCore !== 'function' || typeof printer.javaBareNullArguments !== 'function') return;
-    const upstreamCoreParams = printer.printCoreMethodParameters.bind (printer);
-    printer.printCoreMethodParameters = function (node) {
+    wrapPrinter (printer, 'printCoreMethodParameters', function (upstreamCoreParams, node) {
         const printed = upstreamCoreParams (node);
         const kind = javaPagedEndpointParam (node?.parameters?.[0]);
         if (kind === undefined || !printed.startsWith ('Object method, ')) { return printed; }
         if (kind === 'cursor') { return printed.startsWith ('Object method, Object symbol, ') ? `Object method, CursorEndpoint<S> methodEndpoint, CursorTimeframeEndpoint<S> methodTimeframeEndpoint, CursorSymbolEndpoint<S> methodSymbolEndpoint, S symbol, ${printed.slice (30)}` : printed; }
         return `Object method, PagedEndpoint methodEndpoint, ${kind === 'timeframe' ? 'TimeframeEndpoint methodTimeframeEndpoint, ' : ''}${printed.slice (15)}`;
-    };
-    const upstreamStash = printer.javaStashAsyncCore.bind (printer);
-    printer.javaStashAsyncCore = function (node, identation, supplier, executorArg, coreBody, blockClose) {
+    });
+    wrapPrinter (printer, 'javaStashAsyncCore', function (upstreamStash, node, identation, supplier, executorArg, coreBody, blockClose) {
         upstreamStash (node, identation, supplier, executorArg, coreBody, blockClose);
         const core = printer.javaAsyncCores?.get (node);
         const kind = javaPagedEndpointParam (node?.parameters?.[0]);
         if (core !== undefined && kind !== undefined) { core.wrapperBody = core.wrapperBody.replace ('Core(method, ', `Core(method, ${JAVA_PAGED_ENDPOINT_FORWARD[kind].join (', ')}, `); }
-    };
-    const upstreamPagedNulls = printer.javaBareNullArguments.bind (printer);
-    printer.javaBareNullArguments = function (call, args, printed) {
+    });
+    wrapPrinter (printer, 'javaBareNullArguments', function (upstreamPagedNulls, call, args, printed) {
         const callee = call?.expression;
         const arg = args?.[0];
         const kind = callee?.kind === ts.SyntaxKind.PropertyAccessExpression && callee.expression.kind === ts.SyntaxKind.ThisKeyword ? JAVA_PAGED_ENDPOINT_METHODS.get (callee.name.text) : undefined;
@@ -17930,9 +16963,8 @@ export function installJavaTypedBaseFields (transpiler) {
         if (extra === undefined) { return upstreamPagedNulls (call, args, printed); }
         const bare = upstreamPagedNulls (call, args, printed);
         return [ bare[0], ...extra, ...bare.slice (1) ];
-    };
-    const upstreamPagedDynamic = printer.printDynamicCall.bind (printer);
-    printer.printDynamicCall = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printDynamicCall', function (upstreamPagedDynamic, node, identation) {
         const access = node?.expression;
         const key = access?.kind === ts.SyntaxKind.ElementAccessExpression && access.expression.kind === ts.SyntaxKind.ThisKeyword ? access.argumentExpression : undefined;
         const count = node?.arguments?.length;
@@ -17941,20 +16973,18 @@ export function installJavaTypedBaseFields (transpiler) {
             return `${count === 4 ? 'methodEndpoint' : (count === 5 ? 'methodTimeframeEndpoint' : 'methodSymbolEndpoint')}.call(${node.arguments.map ((a) => printer.printNode (a, identation).trimStart ()).join (', ')})`;
         }
         return upstreamPagedDynamic (node, identation);
-    };
+    });
     // fetchPaginatedCallCursor is generic in its symbol slot (a String or a symbol list, handed to the endpoint as is)
     if (typeof printer.printMethodDeclaration !== 'function' || typeof printer.printCallExpression !== 'function') return;
-    const upstreamCursorDeclaration = printer.printMethodDeclaration.bind (printer);
-    printer.printMethodDeclaration = function (node, identation) {
+    wrapPrinter (printer, 'printMethodDeclaration', function (upstreamCursorDeclaration, node, identation) {
         const printed = upstreamCursorDeclaration (node, identation);
         if (javaPagedEndpointParam (node?.parameters?.[0]) !== 'cursor') { return printed; }
         return printed.replace ('public CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> ', 'public <S> CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> ')
             .replace ('public java.util.concurrent.CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> ', 'public <S> java.util.concurrent.CompletableFuture<Object> fetchPaginatedCallCursor(Object method, CursorEndpoint<S> ')
             .replace ('private Object fetchPaginatedCallCursorCore(Object method, CursorEndpoint<S> ', 'private <S> Object fetchPaginatedCallCursorCore(Object method, CursorEndpoint<S> ');
-    };
+    });
     // a null symbol next to a method reference leaves S without a bound: name it
-    const upstreamCursorCall = printer.printCallExpression.bind (printer);
-    printer.printCallExpression = function (node, identation) {
+    wrapPrinter (printer, 'printCallExpression', function (upstreamCursorCall, node, identation) {
         const printed = upstreamCursorCall (node, identation);
         const callee = node?.expression;
         if (typeof printed !== 'string' || callee?.kind !== ts.SyntaxKind.PropertyAccessExpression || callee.expression.kind !== ts.SyntaxKind.ThisKeyword || callee.name.text !== 'fetchPaginatedCallCursor') { return printed; }
@@ -17965,7 +16995,7 @@ export function installJavaTypedBaseFields (transpiler) {
         if (target === undefined || !printed.includes (`this::${name.text}, `)) { return printed; }
         const annotation = target.parameters[0]?.type?.getText () ?? '';
         return printed.replace (/^(\s*)this\.fetchPaginatedCallCursor\(/, `$1this.<${/^(Strings|string\[\])/.test (annotation) ? 'java.util.List<String>' : 'String'}>fetchPaginatedCallCursor(`);
-    };
+    });
 }
 // the method a cursor-paged call names, when the calling class declares it
 function javaCursorTarget (call, name) {
@@ -17973,7 +17003,6 @@ function javaCursorTarget (call, name) {
     while (owner !== undefined && owner.kind !== ts.SyntaxKind.ClassDeclaration) { owner = owner.parent; }
     return (owner?.members ?? []).find ((m) => m.kind === ts.SyntaxKind.MethodDeclaration && m.name?.text === name && m.body !== undefined);
 }
-// [ paged, timeframe, symbol ] endpoint arguments: the slot fetchPaginatedCallCursor reads for that name holds the reference when the target has that slot's parameters
 function javaCursorEndpointArguments (call, name, reference) {
     const slot = (name === 'getLeverageTiersPaginated' || name === 'fetchPositions') ? 2 : (name === 'fetchOpenInterestHistory' ? 1 : 0);
     const parameters = javaCursorTarget (call, name)?.parameters;
@@ -17982,14 +17011,12 @@ function javaCursorEndpointArguments (call, name, reference) {
 }
 const JAVA_PAGED_ENDPOINT_METHODS = new Map ([ [ 'fetchPaginatedCallDynamic', 'paged' ], [ 'fetchPaginatedCallIncremental', 'paged' ], [ 'fetchPaginatedCallDeterministic', 'timeframe' ], [ 'safeDeterministicCall', 'timeframe' ], [ 'fetchPaginatedCallCursor', 'cursor' ] ]);
 const JAVA_PAGED_ENDPOINT_FORWARD = { 'paged': [ 'methodEndpoint' ], 'timeframe': [ 'methodEndpoint', 'methodTimeframeEndpoint' ], 'cursor': [ 'methodEndpoint', 'methodTimeframeEndpoint', 'methodSymbolEndpoint' ] };
-// 'paged' / 'timeframe' for the `method` name parameter of a paged helper (the base declaration, or a venue override of safeDeterministicCall)
 function javaPagedEndpointParam (node) {
     const method = node?.parent;
     if (node?.kind !== ts.SyntaxKind.Parameter || node.name?.kind !== ts.SyntaxKind.Identifier || node.name.text !== 'method' || method?.kind !== ts.SyntaxKind.MethodDeclaration || method.parameters.indexOf (node) !== 0) { return undefined; }
     const name = method.name?.text;
     return name === 'safeDeterministicCall' || JAVA_BASE_EXCHANGE_SOURCE.test (node.getSourceFile ().fileName) ? JAVA_PAGED_ENDPOINT_METHODS.get (name) : undefined;
 }
-// whether the paginated method takes (symbol, timeframe, since, limit, params): read off the calling class when it declares the name
 function javaPagedTargetTakesTimeframe (call, name) {
     let owner = call;
     while (owner !== undefined && owner.kind !== ts.SyntaxKind.ClassDeclaration) { owner = owner.parent; }
@@ -18010,7 +17037,6 @@ function javaApiEndpointCallee (printer, nameNode) {
         return decls.length > 0 && decls.every ((d) => d?.kind === ts.SyntaxKind.MethodDeclaration && JAVA_BASE_EXCHANGE_SOURCE.test (d.getSourceFile ().fileName));
     } catch (e) { return false; }
 }
-// put(k, v) with v != null is the helper's Map branch on every Map (a ConcurrentHashMap included), so a String-keyed write on a Map-declared identifier is native once the value is...
 const J3_PRECISION_CALLS = new Set ([ 'priceToPrecision', 'amountToPrecision', 'costToPrecision' ]);
 // String-or-null accessors that hand back their String default when the value is missing (SafeMethods)
 const J3_STRING_DEFAULT_AT = { safeString: 2, safeString2: 3, safeStringN: 2, safeStringLower: 2, safeStringUpper: 2 };
@@ -18133,7 +17159,7 @@ function j3NonNull (printer, node, env, depth) {
     if (name === 'extend' || name === 'deepExtend') { return javaFreshMapExtendCall (value); }
     if (J3_PRECISION_CALLS.has (name)) {
         // base body: null only for a null amount, else decimalToPrecision's String or a throw
-        return args.length === 2 && j3BaseOnly (value) && !javaFreshMapMethods ().handWritten.some ((t) => t === undefined || new RegExp (`\\s${name}\\s*\\(`).test (t)) && j3NonNull (printer, args[1], env, depth + 1);
+        return args.length === 2 && j3BaseOnly (value) && !isHandWrittenMethod (javaFreshMapMethods ().handWritten, name) && j3NonNull (printer, args[1], env, depth + 1);
     }
     // base safeDict hands back the found dict or its default, so a non-null default makes it non-null
     if (name === 'safeDict') { return args.length === 3 && j3BaseOnly (value) && j3NonNull (printer, args[2], env, depth + 1); }
@@ -18144,7 +17170,7 @@ function j3NonNull (printer, node, env, depth) {
     // a sync venue method with no override whose single return is non-null under the caller's arguments
     if (!javaFreshMapMethods ().classes.has (path.resolve (value.getSourceFile ().fileName))) { javaFreshMapMethodIndex = undefined; }
     const declarations = javaFreshMapDispatch (value.getSourceFile ().fileName, name);
-    if (declarations === undefined || declarations.length !== 1 || javaFreshMapMethods ().handWritten.some ((t) => t === undefined || new RegExp (`\\s${name}\\s*\\(`).test (t))) { return false; }
+    if (declarations === undefined || declarations.length !== 1 || isHandWrittenMethod (javaFreshMapMethods ().handWritten, name)) { return false; }
     const method = declarations[0];
     if (!ts.isMethodDeclaration (method) || method.body === undefined || BASE_SOURCE_FILE.test (method.getSourceFile ().fileName) || (ts.getModifiers (method) ?? []).some ((m) => m.kind === ts.SyntaxKind.AsyncKeyword)) return false;
     // the index parses its own tree: bind the checker's declaration of the same method
@@ -18164,7 +17190,6 @@ function j3NonNull (printer, node, env, depth) {
     return j3NonNull (printer, returns[0].expression, inner, depth + 1);
 }
 const J6_NEW_OBJECT_CALLS = new Set ([ 'orderBook', 'safeTicker' ]);
-// an earlier statement of an enclosing block calls a member on the unwritten ws-typed binding (`ob.reset (x);`): Java throws there on null, so every later read in the same functio...
 function j8DereferencedBefore (printer, checker, node, symbol) {
     for (let current = node; current.parent !== undefined && !ts.isFunctionLike (current); current = current.parent) {
         if (!ts.isBlock (current.parent)) { continue; }
@@ -18189,11 +17214,9 @@ function j7BaseUnoverridden (checker, call) {
 }
 // `market['symbol']` on a structure local whose DTO declares the key String (the put takes the printer's String key)
 function j6StringStructureKey (printer, key) { try { return structureKeyReadLocalType (printer, key)?.type === 'String'; } catch (e) { return false; } }
-// prediction cache fields whose every ts/src write is `{}` or a const initialised `{}`: the field holds a HashMap (or null), where put(k, null) is the helper's write too
 let j6HashMapOnlyFields;
 function j6HashMapOnlyField (name) {
     if (j6HashMapOnlyFields === undefined) {
-        const candidates = new Set ([ 'events', 'events_by_slug', 'outcomes', 'outcomes_by_id' ]);
         const bad = new Set ();
         const walk = (dir) => {
             for (const entry of fs.readdirSync (dir, { withFileTypes: true })) {
@@ -18203,28 +17226,26 @@ function j6HashMapOnlyField (name) {
                 } else if (isTsIndexSource (entry.name)) {
                     const text = readTsIndexSource (full);
                     for (const m of (text ?? '').matchAll (/\bthis\.(\w+)\s*=(?!=)\s*([^;]+);/g)) {
-                        const fresh = m[2].trim () === '{}' || (/^\w+$/.test (m[2].trim ()) && new RegExp (`\\bconst ${m[2].trim ()}(?:: Dict)? = \\{\\};`).test (text));
-                        if (candidates.has (m[1]) && !fresh) { bad.add (m[1]); }
+                        if (!J_HASHMAP_FIELD_CANDIDATES.has (m[1])) { continue; }
+                        const rhs = m[2].trim ();
+                        const fresh = rhs === '{}' || (/^\w+$/.test (rhs) && new RegExp (`\\bconst ${rhs}(?:: Dict)? = \\{\\};`).test (text));
+                        if (!fresh) { bad.add (m[1]); }
                     }
                 }
             }
         };
-        try { walk (JAVA_FRESH_MAP_TS_ROOT); j6HashMapOnlyFields = new Set ([ ...candidates ].filter ((n) => !bad.has (n))); } catch (e) { j6HashMapOnlyFields = new Set (); }
+        try { walk (JAVA_FRESH_MAP_TS_ROOT); j6HashMapOnlyFields = new Set ([ ...J_HASHMAP_FIELD_CANDIDATES ].filter ((n) => !bad.has (n))); } catch (e) { j6HashMapOnlyFields = new Set (); }
     }
     return j6HashMapOnlyFields.has (name);
 }
-export function installJavaNonNullMapPuts (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printCustomBinaryExpressionIfAny !== 'function' || typeof printer.javaTestProvesNonNull !== 'function' || printer._javaNonNullMapPutsPatched) { return; }
-    printer._javaNonNullMapPutsPatched = true;
-    const upstream = printer.printCustomBinaryExpressionIfAny.bind (printer);
-    printer.printCustomBinaryExpressionIfAny = function (node, identation) {
+function installJavaNonNullMapPuts (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaNonNullMapPutsPatched', 'printCustomBinaryExpressionIfAny', 'javaTestProvesNonNull'); if (!printer) { return; }
+    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         if (typeof printed !== 'string' || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isElementAccessExpression (node.left)) { return printed; }
         const receiver = node.left.expression;
         const key = javaFreshMapUnwrap (node.left.argumentExpression);
         if (key === undefined || !(ts.isStringLiteralLike (key) || printer.javaDeclaredStringType (key) || j6StringStructureKey (printer, key) || j22StringOptionalParam (printer, key))) { return printed; }
-        // a base field declared Map<String, Object> (or the WsOrderBook-valued orderbooks): the helper's Map branch is put for a non-null value
         if (javaBaseMapField (printer, receiver) || (thisPropName (receiver) === 'orderbooks' && javaTypedBaseFieldDeclared (printer, receiver.name))) {
             const field = `this.${receiver.name.text}`;
             const keyText = printer.printNode (key, 0);
@@ -18239,7 +17260,7 @@ export function installJavaNonNullMapPuts (transpiler) {
         const head = `Helpers.addElementToObject(${recv}, `;
         if (!/^\w+$/.test (recv) || !printed.startsWith (head) || !printed.endsWith (')') || !printer.javaDeclaredMapReceiver (receiver)) { return printed; }
         return javaNonNullPutValue (printer, node.right) ? `${recv}.put(${printed.slice (head.length)}` : printed;
-    };
+    });
 }
 // an unwritten optional parameter the printed signature declares String (`accountType: Str = undefined`)
 function j22StringOptionalParam (printer, key) {
@@ -18249,7 +17270,6 @@ function j22StringOptionalParam (printer, key) {
     } catch (e) { return false; }
 }
 function javaNonNullPutValue (printer, value) { try { return j3NonNull (printer, value, new Map (), 0); } catch (e) { return false; } }
-// The helper's Map branch is m.put(k, v), except a null value on a null-hostile store (the ConcurrentHashMap fields/clients/caches) turns into remove. Every write of the local is ...
 const J02_HOSTILE_KEYS = new Set ([ 'tickers', 'fundingRates', 'bidsasks', 'balance', 'trades', 'orderbooks', 'ohlcvs', 'positionsByType', 'clients', 'subscriptions', 'futures', 'rejections', 'hashmap' ]);
 const J02_ELEMENT_READERS = new Map ([ [ 'safeDict', 2 ], [ 'safeDict2', 3 ], [ 'safeDictN', 2 ], [ 'safeValue', 2 ], [ 'safeValue2', 3 ], [ 'safeValueN', 2 ], [ 'safeList', 2 ], [ 'safeList2', 3 ], [ 'safeListN', 2 ] ]);
 const J02_COPIES = new Set ([ 'extend', 'deepExtend', 'omit', 'clone', 'account' ]);
@@ -18296,10 +17316,9 @@ function j02Plain (ctx, node, depth) {
     if (javaFreshMapValue (value, new Set ())) { return true; }
     // every dispatchable transpiled body returns plain values
     const state = javaFreshMapMethods ();
-    if (state.handWritten.some ((t) => t === undefined || new RegExp (`\\s${name}\\s*\\(`).test (t))) { return false; }
+    if (isHandWrittenMethod (state.handWritten, name)) { return false; }
     return declarations.every ((d) => ts.isMethodDeclaration (d) && d.body !== undefined && j02BodyReturnsPlain (d, depth + 1));
 }
-// request -> fetch2 -> the hand-written Java fetch: a Jackson body (LinkedHashMap / ArrayList), the raw string or the test mock; never a null-hostile store. Only for callee bodies...
 function j26j05ImplicitEndpointCall (node) {
     const call = javaFreshMapUnwrap (node);
     if (call === undefined || !isThisCall (call) || call.arguments.some ((a) => ts.isSpreadElement (a))) { return false; }
@@ -18311,7 +17330,7 @@ function j26j05ImplicitEndpointCall (node) {
         const ret = statements?.length === 1 && ts.isReturnStatement (statements[0]) ? javaFreshMapUnwrap (statements[0].expression) : undefined;
         return ret !== undefined && isThisCall (ret) && ret.expression.name.text === 'request';
     };
-    return declarations !== undefined && declarations.length > 0 && !state.handWritten.some ((t) => t === undefined || new RegExp (`[.\\s]${name}\\s*\\(`).test (t))
+    return declarations !== undefined && declarations.length > 0 && !isHandWrittenMethod (state.handWritten, name, true)
         && declarations.every ((d) => /[\\/]ts[\\/]src[\\/]abstract[\\/]/.test (d.getSourceFile ().fileName) && viaRequest (d))
         && j26j05RequestUnoverridden (call.getSourceFile ().fileName);
 }
@@ -18397,7 +17416,7 @@ function j02TupleCallSlotPlain (ctx, call, index, depth) {
     if (!javaFreshMapMethods ().classes.has (path.resolve (file))) { javaFreshMapMethodIndex = undefined; }
     const name = value.expression.name.text;
     const declarations = javaFreshMapDispatch (file, name, true);
-    if (declarations === undefined || declarations.length === 0 || javaFreshMapMethods ().handWritten.some ((t) => t === undefined || new RegExp (`\\s${name}\\s*\\(`).test (t))) { return false; }
+    if (declarations === undefined || declarations.length === 0 || isHandWrittenMethod (javaFreshMapMethods ().handWritten, name)) { return false; }
     return declarations.every ((d) => {
         if (!ts.isMethodDeclaration (d) || d.body === undefined || (ts.getModifiers (d) ?? []).some ((m) => m.kind === ts.SyntaxKind.AsyncKeyword)) { return false; }
         const returns = [];
@@ -18407,7 +17426,6 @@ function j02TupleCallSlotPlain (ctx, call, index, depth) {
         return returns.length > 0 && returns.every ((r) => r !== undefined && ts.isArrayLiteralExpression (r) && r.elements[index] !== undefined && !ts.isSpreadElement (r.elements[index]) && j02Plain (inner, r.elements[index], depth + 1));
     });
 }
-// a base-method parameter is plain when every ts/src caller (this./super./exchange.) passes a plain value, no hand-written Java calls the method and no quoted name can dispatch it...
 let j02ParamVerdicts;
 let j02CallerIndex;
 function j02Callers () {
@@ -18452,7 +17470,7 @@ function j02ParamPlain (param, depth) {
     j02ParamVerdicts.set (key, false); // a recursive caller cycle is not a proof
     const { calls, quoted } = j02Callers ();
     const state = javaFreshMapMethods ();
-    let ok = !quoted.has (name) && !state.handWritten.some ((t) => t === undefined || new RegExp (`[.\\s]${name}\\s*\\(`).test (t));
+    let ok = !quoted.has (name) && !isHandWrittenMethod (state.handWritten, name, true);
     for (const call of ok ? (calls.get (name) ?? []) : []) {
         const owner = call.expression.expression;
         const scope = enclosingFunction (call);
@@ -18484,7 +17502,7 @@ function j02PatternSlotPlain (ctx, pattern, right, symbol, depth) {
     const index = pattern.elements.findIndex ((e) => ts.isIdentifier (e) && ctx.checker.getSymbolAtLocation (e) === symbol);
     return index !== -1 && j02TupleCallSlotPlain (ctx, right, index, depth);
 }
-// ----- List.set bounds: idx < X.length at the write -----
+// ----- List.set bounds: idx < X.length at the write
 function j02SameSymbol (checker, node, symbol) { const value = javaFreshMapUnwrap (node); return value !== undefined && ts.isIdentifier (value) && checker.getSymbolAtLocation (value) === symbol; }
 // `X.length`, or a const initialized to it
 function j02IsLength (checker, node, symbol) {
@@ -18508,7 +17526,6 @@ function j02IsLastIndex (checker, node, symbol) {
         && (declaration.parent.flags & ts.NodeFlags.Const) !== 0 && declaration.initializer !== undefined
         && j02IsLastIndex (checker, declaration.initializer, symbol);
 }
-// the list never shrinks or rebinds in its function: no pop/shift/splice/length writes, no reassignment, and calls only hand it to readers
 function j02ListStable (checker, symbol, home) {
     let ok = true;
     const walk = (n) => {
@@ -18588,12 +17605,9 @@ function j02ListIndexProven (checker, receiver, index, write) {
     if (ts.isNumericLiteral (value) && value.text === '0') { return j02NonEmptyGuard (checker, write, symbol); }
     return j02IsLastIndex (checker, value, symbol) || j02LoopCounter (checker, value, symbol, write);
 }
-export function installJavaLocalElementWrites (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printCustomBinaryExpressionIfAny !== 'function' || printer._javaLocalElementWritesPatched) { return; }
-    printer._javaLocalElementWritesPatched = true;
-    const upstream = printer.printCustomBinaryExpressionIfAny.bind (printer);
-    printer.printCustomBinaryExpressionIfAny = function (node, identation) {
+function installJavaLocalElementWrites (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaLocalElementWritesPatched', 'printCustomBinaryExpressionIfAny'); if (!printer) { return; }
+    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         if (typeof printed !== 'string' || node.operatorToken.kind !== ts.SyntaxKind.EqualsToken || !ts.isElementAccessExpression (node.left) || !ts.isExpressionStatement (node.parent)) { return printed; }
         const receiver = node.left.expression;
@@ -18604,7 +17618,7 @@ export function installJavaLocalElementWrites (transpiler) {
         let out;
         try { out = j02Rewrite (printer, node, receiver, key, printed.slice (head.length, -1)); } catch (e) { out = undefined; }
         return out ?? printed;
-    };
+    });
 }
 function j02Rewrite (printer, node, receiver, key, rest) {
     const checker = printer.getChecker ();
@@ -18642,13 +17656,9 @@ function j02Rewrite (printer, node, receiver, key, rest) {
 }
 // class-typed receivers (Client, caches, order books) are not plain Maps in Java
 function j02IsClass (checker, receiver) { try { const symbol = checker.getTypeAtLocation (receiver).getSymbol (); return symbol !== undefined && (symbol.flags & ts.SymbolFlags.Class) !== 0; } catch (e) { return true; } }
-// `s.indexOf (xs[i])`: a String-declared receiver and an identifier-indexed read of a List<String>-declared local. Helpers.getIndexOf answers -1 for a null receiver or a null/miss...
-export function installJavaStringListIndexOf (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printIndexOfCall !== 'function' || printer._javaStringListIndexOfPatched) { return; }
-    printer._javaStringListIndexOfPatched = true;
-    const upstream = printer.printIndexOfCall.bind (printer);
-    printer.printIndexOfCall = function (node, identation, name = undefined, parsedArg = undefined) {
+function installJavaStringListIndexOf (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaStringListIndexOfPatched', 'printIndexOfCall'); if (!printer) { return; }
+    wrapPrinter (printer, 'printIndexOfCall', function (upstream, node, identation, name = undefined, parsedArg = undefined) {
         const printed = upstream (node, identation, name, parsedArg);
         try {
             const receiver = node?.expression?.expression;
@@ -18667,7 +17677,7 @@ export function installJavaStringListIndexOf (transpiler) {
             if (![ r, l ].every ((t) => /^\w+$/.test (t)) || i === undefined) { return printed; }
             return `(${r} == null || ${l} == null || ${i} < 0 || ${i} >= ${l}.size() || ${l}.get(${i}) == null ? -1 : ${r}.indexOf(${l}.get(${i})))`;
         } catch (e) { return printed; }
-    };
+    });
 }
 // the index is a counter or `counter +/- literal`: side-effect free, so the guard may repeat it
 function m17IndexShape (node) {
@@ -18686,7 +17696,6 @@ function m17PrintedIndex (printed, l) {
     }
     return undefined;
 }
-// The source is a Map-declared identifier (a typed param or local); each write is another Map-declared identifier or `this.omit (<Map-declared>, ..)`, which binds the hand-written...
 function j08MapIdentifier (printer, node) {
     const value = unwrapParens (node);
     if (value === undefined || !ts.isIdentifier (value)) { return false; }
@@ -18722,27 +17731,10 @@ function j08MapCopyLocal (printer, declaration) {
     const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
     return isSafeToNarrow (printer, declaration, String (declaration.name.text), JAVA_STRUCTURE_TYPE, isProFile, { writeOnly: true, ownBinding: true, noCastAssertions: true, writeOk: (right) => j08MapCopyWrite (printer, right) });
 }
-export function installJavaMapCopyLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaMapCopyLocalsPatched) { return; }
-    printer._javaMapCopyLocalsPatched = true;
-    const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
-    const typed = new WeakSet ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
-        const printed = upstream (node, identation);
-        const declaration = node?.declarations?.[0];
-        if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
-        const marker = `${printer.getIden (identation)}Object ${printer.printNode (declaration.name, 0)} = `;
-        let ok;
-        try { ok = (typed.has (declaration) || r87j6HeadIsObject (printer, declaration, upto)) && j08MapCopyLocal (printer, declaration); } catch (e) { ok = false; }
-        if (!ok || !printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
-        typed.add (declaration);
-        return r87j6Head (printer, declaration, identation, JAVA_STRUCTURE_TYPE) + printed.slice (marker.length);
-    };
-    publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? JAVA_STRUCTURE_TYPE : undefined));
+function installJavaMapCopyLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaMapCopyLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
+    installHeadTypedLocal (printer, JAVA_STRUCTURE_TYPE, (declaration) => j08MapCopyLocal (printer, declaration));
 }
-// `params: fetchEventsParams = {}` is a dict bag (types.ts index signature). A read-only `{}`-defaulted slot prints the Map type, so its reads/omits bind the Map overloads instead...
 function j09EventsParamsType (printer, node) {
     const method = node?.parent;
     if (node?.kind !== ts.SyntaxKind.Parameter || method?.kind !== ts.SyntaxKind.MethodDeclaration || node.type === undefined
@@ -18765,20 +17757,14 @@ function j09EventsParamsType (printer, node) {
     }
     return JAVA_MAP_TYPE;
 }
-export function installJavaEventsParamsSlots (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaOptionalParameterTypeOf !== 'function' || printer._javaEventsParamsSlotsPatched) { return; }
-    printer._javaEventsParamsSlotsPatched = true;
+function installJavaEventsParamsSlots (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaEventsParamsSlotsPatched', 'javaOptionalParameterTypeOf'); if (!printer) { return; }
     const upstreamType = printer.javaOptionalParameterTypeOf.bind (printer);
     printer.javaOptionalParameterTypeOf = function (node) { return j09EventsParamsType (printer, node) ?? upstreamType (node); };
 }
-// The field is declared Map<String, Object> in BaseExchange.java; GetValue's Map branch with a String key is `get(k)`, and a null receiver or key answers null, so both stay guarded.
-export function installJavaCurrenciesByIdReads (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printCheckerTypedElementAccessRead !== 'function' || printer._javaCurrenciesByIdReadsPatched) { return; }
-    printer._javaCurrenciesByIdReadsPatched = true;
-    const upstreamRead = printer.printCheckerTypedElementAccessRead.bind (printer);
-    printer.printCheckerTypedElementAccessRead = function (node) {
+function installJavaCurrenciesByIdReads (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaCurrenciesByIdReadsPatched', 'printCheckerTypedElementAccessRead'); if (!printer) { return; }
+    wrapPrinter (printer, 'printCheckerTypedElementAccessRead', function (upstreamRead, node) {
         const printed = upstreamRead (node);
         const receiver = unwrapParens (node?.expression);
         const key = node?.argumentExpression;
@@ -18788,9 +17774,8 @@ export function installJavaCurrenciesByIdReads (transpiler) {
         const k = printer.printNode (key, 0);
         const m = printer.printNode (receiver, 0);
         return `(${m} == null || ${k} == null ? null : ${m}.get(${k}))`;
-    };
+    });
 }
-// GetValue on a BaseExchange reflects the public field `id`; on its Map<String, Object> `options` it is get() for a String key and null otherwise; a null receiver answers null in ...
 function j10SourceExchangeParam (printer, node) {
     if (node === undefined || !ts.isIdentifier (node) || node.text !== 'sourceExchange') { return false; }
     const declaration = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve ();
@@ -18799,12 +17784,9 @@ function j10SourceExchangeParam (printer, node) {
         && method.name?.text === 'setMarketsFromExchange' && BASE_SOURCE_FILE.test (method.getSourceFile ().fileName)
         && !printer.javaParameterIsWritten (declaration);
 }
-export function installJavaSourceExchangeReads (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printElementAccessExpression !== 'function' || printer._javaSourceExchangeReadsPatched) { return; }
-    printer._javaSourceExchangeReadsPatched = true;
-    const upstreamRead = printer.printElementAccessExpression.bind (printer);
-    printer.printElementAccessExpression = function (node, identation) {
+function installJavaSourceExchangeReads (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaSourceExchangeReadsPatched', 'printElementAccessExpression'); if (!printer) { return; }
+    wrapPrinter (printer, 'printElementAccessExpression', function (upstreamRead, node, identation) {
         const printed = upstreamRead (node, identation);
         const receiver = unwrapParens (node?.expression);
         const key = node?.argumentExpression;
@@ -18818,9 +17800,8 @@ export function installJavaSourceExchangeReads (transpiler) {
             }
         } catch (e) { return printed; }
         return printed;
-    };
+    });
 }
-// `const xs: T[] = []` with T a fixed tuple of N slots, used only by push of N-element literals, reads, `.length`, `return xs` and `xs[r][c] = v` with c a literal (or const litera...
 const JAVA_ROW_LIST_TYPE = 'java.util.List<java.util.List<Object>>';
 function rowAccumulatorWidth (printer, declaration) {
     if (!ts.isVariableDeclaration (declaration) || !ts.isIdentifier (declaration.name) || declaration.type === undefined || (ts.getCombinedNodeFlags (declaration) & ts.NodeFlags.Const) === 0) { return undefined; }
@@ -18901,23 +17882,18 @@ function rowAccumulatorOf (printer, node) {
     const d = printer.getChecker ().getSymbolAtLocation (n)?.valueDeclaration?.resolve ();
     return rowAccumulatorType (printer, d) !== undefined ? d : undefined;
 }
-export function patchJavaRowAccumulatorLists (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printJavaElementWrite !== 'function' || printer._javaRowAccumulatorListsPatched) { return; }
-    printer._javaRowAccumulatorListsPatched = true;
-    const upstreamDecl = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+function patchJavaRowAccumulatorLists (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaRowAccumulatorListsPatched', 'printJavaElementWrite'); if (!printer) { return; }
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamDecl, node, identation) {
         const printed = upstreamDecl (node, identation);
         const declaration = node?.declarations?.[0];
         if (node.declarations?.length !== 1 || rowAccumulatorType (printer, declaration) === undefined) { return printed; }
         return `${printer.getIden (identation)}${JAVA_ROW_LIST_TYPE} ${declaration.name.text} = new java.util.ArrayList<java.util.List<Object>>()`;
-    };
-    const upstreamPush = printer.printArrayPushCall.bind (printer);
-    printer.printArrayPushCall = function (node, identation, name = undefined, parsedArg = undefined) {
+    });
+    wrapPrinter (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
         return rowAccumulatorOf (printer, node?.expression?.expression) !== undefined ? `${name}.add(${parsedArg})` : upstreamPush (node, identation, name, parsedArg);
-    };
-    const upstreamWrite = printer.printJavaElementWrite.bind (printer);
-    printer.printJavaElementWrite = function (node, left, right) {
+    });
+    wrapPrinter (printer, 'printJavaElementWrite', function (upstreamWrite, node, left, right) {
         const row = ts.isElementAccessExpression (left) ? unwrapParens (left.expression) : undefined;
         if (row !== undefined && ts.isElementAccessExpression (row) && rowAccumulatorOf (printer, row.expression) !== undefined) {
             // the row index must print a declared Long or an int counter; an out-of-range row throws either way
@@ -18928,10 +17904,8 @@ export function patchJavaRowAccumulatorLists (transpiler) {
             if (indexText !== undefined) { return `${row.expression.text}.get(${indexText}).set(${printer.printNode (left.argumentExpression, 0)}, ${printer.printNode (right, 0)})`; }
         }
         return upstreamWrite (node, left, right);
-    };
-    // `acc[r][c]` read: every row is a pushed literal of `width` slots and c < width, so only a null row (GetValue's null answer) needs a guard
-    const upstreamRead = printer.printElementAccessExpression.bind (printer);
-    printer.printElementAccessExpression = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printElementAccessExpression', function (upstreamRead, node, identation) {
         const printed = upstreamRead (node, identation);
         const row = unwrapParens (node?.expression);
         try {
@@ -18946,10 +17920,9 @@ export function patchJavaRowAccumulatorLists (transpiler) {
             }
         } catch (e) { return printed; }
         return printed;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => rowAccumulatorType (printer, declaration));
 }
-// Same box (Long or null) before and after, so only box-neutral uses are required; locals of one member may prove each other. Kept per member only when a multiply/subtract/compare...
 const JAVA_LONG_BOX_TARGETS = /Helpers\.(?:multiply|subtract|isLessThan|isLessThanOrEqual|isGreaterThan|isGreaterThanOrEqual|mathMin|mathMax)\(/g;
 function javaLongBoxMember (lines, from, to) {
     const state = javaPrimitiveArithMemberCtx (lines, from, to);
@@ -18992,7 +17965,6 @@ function javaLongBoxMember (lines, from, to) {
             // a ternary hands back one arm: every arm a Long box or null
             const t = longLimitSplitTernary (javaMaskedText (v).masked);
             if (t !== undefined) { const { unmask } = javaMaskedText (v); return [ t.whenTrue, t.whenFalse ].every ((a) => value (unmask (a).trim ().replace (/^\(Object\) /, ''), line)); }
-            // `this.sum` binds `Long sum(Long, Long)` only when both operands are statically Long (an int literal picks sum(Object, Object)) requireNonNullElse(a, b) hands back a or b unchanged
             const rnn = longLimitCallArgs (v, 'java.util.Objects.requireNonNullElse');
             if (rnn !== undefined) return rnn.length === 2 && rnn.every ((a) => value (a.trim (), line));
             // Helpers.mathMin/mathMax hand back one argument's own box, or null
@@ -19060,12 +18032,12 @@ function javaLongBoxMember (lines, from, to) {
     }
     for (const n of keep) {
         const c = cands.get (n);
-        for (const w of c.writes) if (intLits.has (w.line)) lines[w.line] = lines[w.line].replace (new RegExp (`^(\\s*(?:Object )?${n} = -?\\d+);`), '$1L;');
+        const intWriteRe = new RegExp (`^(\\s*(?:Object )?${n} = -?\\d+);`);
+        for (const w of c.writes) if (intLits.has (w.line)) lines[w.line] = lines[w.line].replace (intWriteRe, '$1L;');
         lines[c.line] = lines[c.line].replace (/^(\s*)Object /, '$1Long ');
     }
     return keep.size > 0;
 }
-// every mention is a write of the local itself, a null test or `this.parseToInt(x)`: an Integer box and a Long box of the same value then give the same answers
 function javaLongBoxIntLitOk (lines, from, to, name) {
     const mention = new RegExp (`(?<![\\w$.])${name}\\b(?!\\s*\\()`, 'g');
     const neutral = new RegExp (`this\\.parseToInt\\(${name}\\)|java\\.util\\.Objects\\.equals\\(${name}, null\\)|(?<![\\w$.])${name} [=!]= null`, 'g');
@@ -19079,7 +18051,6 @@ function javaLongBoxIntLitOk (lines, from, to, name) {
     }
     return true;
 }
-// Helpers.subtract/multiply(a, b) over Long-declared names or never-null longs: the helper answers null when either box is null and the long result otherwise, so `(a == null ? nul...
 function javaGuardedLongArith (lines, from, to) {
     const state = javaLongArithMemberCtx (lines, from, to);
     // mathMin/mathMax hand back one Long box (equal values on a tie), so Math.min/max re-boxes the same Long
@@ -19113,7 +18084,6 @@ function javaGuardedLongArith (lines, from, to) {
     }
     return changed;
 }
-// a Long local still written from an Object-returning helper would not compile: reject the member sum(Long, Long) binds only for Long / long operands: an int or Object operand pic...
 function javaLongSumOperand (state, x, isLongLocal) {
     if (/^-?\d+L$/.test (x)) return true;
     if (/^[A-Za-z_]\w*$/.test (x)) return state.ctx.declType (x) === 'Long' || isLongLocal (x);
@@ -19155,25 +18125,21 @@ export function nativeJavaLongBoxLocals (content, after = (x) => x) {
     }
     return changed ? out.join ('\n') : content;
 }
-// delete / `in` bind on the typed field with no receiver cast; `this.orderbooks[s][lit] = v` with a String s puts into the stored WsOrderBook (the helper's Map branch: put(lit, v)...
-export function installJavaTypedOrderbooksField (transpiler) {
+function installJavaTypedOrderbooksField (transpiler) {
     const printer = transpiler?.javaTranspiler;
     if (!printer || printer._javaTypedOrderbooksFieldPatched || typeof printer.javaBaseDeclaredMapCacheField !== 'function' || typeof printer.printJavaElementWrite !== 'function') { return; }
     printer._javaTypedOrderbooksFieldPatched = true;
     const isField = (e) => e !== undefined && ts.isPropertyAccessExpression (e) && e.expression.kind === ts.SyntaxKind.ThisKeyword && e.name.text === 'orderbooks' && javaTypedBaseFieldDeclared (printer, e.name);
-    const upstreamField = printer.javaBaseDeclaredMapCacheField.bind (printer);
-    printer.javaBaseDeclaredMapCacheField = function (expression) { return upstreamField (expression) || isField (expression); };
-    const upstreamWrite = printer.printJavaElementWrite.bind (printer);
-    printer.printJavaElementWrite = function (node, left, right) {
+    chainPrinterOr (printer, 'javaBaseDeclaredMapCacheField', (expression) => isField (expression));
+    wrapPrinter (printer, 'printJavaElementWrite', function (upstreamWrite, node, left, right) {
         const row = ts.isElementAccessExpression (left) ? unwrapParens (left.expression) : undefined;
         if (row !== undefined && ts.isElementAccessExpression (row) && ts.isStringLiteral (left.argumentExpression)
             && isField (unwrapParens (row.expression)) && this.javaStringProvenKey (row.argumentExpression)) {
             return `this.orderbooks.get(${this.printNode (row.argumentExpression, 0)}).put(${this.printNode (left.argumentExpression, 0)}, ${this.printNode (right, 0)})`;
         }
         return upstreamWrite (node, left, right);
-    };
+    });
 }
-// Every Java declaration of these names returns a TypedMap (Ticker/Order/Trade/OrderBook implement Map<String, Object>), so the local binds with no cast and its puts/reads take th...
 const J13_STRUCTURE_PRODUCERS = new Set ([ 'parseTicker', 'parseWsTicker', 'safeTicker', 'parseOrder', 'parseWsOrder', 'safeOrder', 'parseTrade', 'parseWsTrade', 'safeTrade', 'parseOrderBook' ]);
 function j13StructureWrite (right) { const value = unwrapParens (right); return isThisCall (value) && J13_STRUCTURE_PRODUCERS.has (String (value.expression.name.text)); }
 function j13NullSeedStructureLocal (printer, declaration) {
@@ -19196,20 +18162,17 @@ function j13NullSeedStructureLocal (printer, declaration) {
     const isProFile = /[\\/]pro[\\/]/.test (declaration.getSourceFile ().fileName);
     return writes > 0 && isSafeToNarrow (printer, declaration, String (declaration.name.text), JAVA_STRUCTURE_TYPE, isProFile, { writeOnly: true, ownBinding: true, noCastAssertions: true, writeOk: (right) => j13StructureWrite (right) });
 }
-// r87j6HeadIsObject declines a missing initializer; `let x;` prints `Object x = null` when no table answers
+// HeadIsObject declines a missing initializer; `let x;` prints `Object x = null` when no table answers
 function j13HeadIsObject (printer, declaration, upto) {
     if (declaration.initializer !== undefined) { return r87j6HeadIsObject (printer, declaration, upto); }
     const seen = printer._javaObservedDeclaredTypes?.get (declaration);
     return r87j6PublishedBefore (printer, declaration, upto) === undefined && (seen === undefined || seen === 'Object');
 }
-export function installJavaNullSeedStructureLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaNullSeedStructureLocalsPatched) { return; }
-    printer._javaNullSeedStructureLocalsPatched = true;
+function installJavaNullSeedStructureLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaNullSeedStructureLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const upto = (JAVA_DECLARED_LOCAL_TABLES.get (printer) ?? []).length;
     const typed = new WeakSet ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -19219,10 +18182,9 @@ export function installJavaNullSeedStructureLocals (transpiler) {
         if (!ok || !printed.startsWith (marker) || printed.indexOf ('\n') !== -1) { return printed; }
         typed.add (declaration);
         return r87j6Head (printer, declaration, identation, JAVA_STRUCTURE_TYPE) + printed.slice (marker.length);
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => (typed.has (declaration) ? JAVA_STRUCTURE_TYPE : undefined));
 }
-// `const xs: Dict[] = []` whose every push is a value Java declares a Map (a Map local, a TypedMap DTO, a literal), read only by counter index / `.length` / Object-taking base rea...
 const H26J01_ROW_TYPE = 'java.util.List<java.util.Map<String, Object>>';
 const H26J01_OBJECT_ARG_CALLS = new Set ([ 'indexBy' ]);
 const h26j01Decisions = new WeakMap ();
@@ -19339,13 +18301,10 @@ function h66ToArrayDictRowListType (printer, declaration) {
     }
     return h66ToArrayDictDecisions.get (declaration) ? H26J01_ROW_TYPE : undefined;
 }
-export function installJavaH26j01MapRowLists (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || typeof printer.printArrayPushCall !== 'function' || printer._javaH26j01MapRowListsPatched) { return; }
-    printer._javaH26j01MapRowListsPatched = true;
+function installJavaH26j01MapRowLists (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH26j01MapRowListsPatched', 'printVariableDeclarationList', 'printArrayPushCall'); if (!printer) { return; }
     publishJavaDeclaredLocalTypes (printer, (declaration) => h26j01RowListType (printer, declaration) ?? h66ToArrayDictRowListType (printer, declaration));
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -19360,18 +18319,15 @@ export function installJavaH26j01MapRowLists (transpiler) {
             if (printed.startsWith (head)) { return `${iden}java.util.Map<String, Object> ${name} = ` + printed.slice (head.length); }
         }
         return printed;
-    };
-    const upstreamPush = printer.printArrayPushCall.bind (printer);
-    printer.printArrayPushCall = function (node, identation, name = undefined, parsedArg = undefined) {
+    });
+    wrapPrinter (printer, 'printArrayPushCall', function (upstreamPush, node, identation, name = undefined, parsedArg = undefined) {
         return h26j01RowListOf (printer, node?.expression?.expression) !== undefined ? `${name}.add(${parsedArg})` : upstreamPush (node, identation, name, parsedArg);
-    };
+    });
 }
-// a TS `as` assertion prints nothing in Java; when it names the reader's own family shape the value is still the base reader call, so 77j6 proves it the same way as the bare call
 function j3j6UnwrapShapeAssertion (printer, value, family) {
     if (value === undefined || !ts.isAsExpression (value) || !j6TsShapeIs (printer, value.type, family)) { return value; }
     return unwrapParens (value.expression);
 }
-// `this.safeDict (x, k, m) as Dict` whose default `m` prints a declared Map local binds the hand-written Map-default safeDict overload: the call already returns a Map, no checkcast
 function j3j6MapOverloadCall (printer, node, family) {
     const value = unwrapParens (node);
     if (family !== 'map' || value === undefined || !ts.isAsExpression (value)) { return false; }
@@ -19381,7 +18337,6 @@ function j3j6MapOverloadCall (printer, node, family) {
     const declared = String (printer.javaDeclaredTypeOf (last) ?? '').replace (/\s+/g, '').replace (/^java\.util\./, '');
     return declared === 'Map<String,Object>' && printer.printNode (last, 0) === last.text;
 }
-// a push of `this.parseX (..)` whose generated Java declaration returns Map<String, Object> (printed or native return) is a Map element, so the row list stays typed
 function h27j01PushIsMap (printer, value) {
     if (!isThisCall (value)) { return undefined; }
     try {
@@ -19392,7 +18347,6 @@ function h27j01PushIsMap (printer, value) {
         return printed === 'Map<String,Object>' || (printed === 'Object' && typeof printer.javaNativeReturnType === 'function' && norm (printer.javaNativeReturnType (d)) === 'Map<String,Object>');
     } catch (e) { return false; }
 }
-// a const local bound from such a call is decided from its initializer: the row list prints before the local's own declaration publishes a type; a TypedMap DTO return (parseWSSwap...
 function h42j05ConstMapCall (printer, node) {
     try {
         const d = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve ();
@@ -19427,7 +18381,6 @@ function h27j02NativeSelfSums (printer, declaration) {
     }
     return seen > 0;
 }
-// printNativeObjectKeysCall emits these only for a `Map<String, ?>` receiver, so every key is a String; the null-guarded field form keeps the helper's empty list for a null field.
 const H28J01_FIELD_COPY = /^new java\.util\.ArrayList<Object>\(((?:this|[A-Za-z_$][\w$]*)\.[A-Za-z_$][\w$]*)\.keySet\(\)\)(;?\s*)$/;
 const H28J01_GUARDED_COPY = /^\((this\.[A-Za-z_$][\w$]*) == null \? new java\.util\.ArrayList<Object>\(\) : new java\.util\.ArrayList<Object>\(\1\.keySet\(\)\)\)(;?\s*)$/;
 function h28j01KeysCopy (text) {
@@ -19437,7 +18390,6 @@ function h28j01KeysCopy (text) {
     const guarded = H28J01_GUARDED_COPY.exec (text);
     return guarded === null ? undefined : `(${guarded[1]} == null ? new java.util.ArrayList<String>() : new java.util.ArrayList<String>(${guarded[1]}.keySet()))${guarded[2]}`;
 }
-// `Object.keys (this.currencies | this.events)`: BaseExchange / PredictionExchange declare both `Map<String, Object>`; the null-guarded copy is exactly Helpers.objectKeys (empty l...
 const H29J01_MAP_FIELDS = new Set ([ 'currencies', 'events' ]);
 function h29j01FieldKeysInit (declaration) {
     const init = unwrapParens (declaration.initializer);
@@ -19456,20 +18408,16 @@ function h29j01FieldKeysCopy (declaration, text) {
 }
 // the base printer also emits the unqualified `List<Object>` head for these locals
 function h29j01BareListHead (printed, iden, name) { const head = `${iden}List<Object> ${name} = `; return { at: printed.lastIndexOf (head), head }; }
-// a const Integer local that is never null: an int-literal seed (`Integer n = 100`) or a `.length` const (`Integer n = xs.size()`); widened to the long operand of the native add
 function h28j02IntConstOperand (printer, n, target, constLocals) {
     if (!constLocals || !ts.isVariableDeclarationList (target.parent) || (target.parent.flags & ts.NodeFlags.Const) === 0 || target.initializer === undefined || !(r87j3IntLiteral (target.initializer) || r87j3LengthConst (printer, n))) return undefined;
     let declared;
     try { declared = String (printer.javaDeclaredTypeOfDeclaration?.(target) ?? '').trim (); } catch (e) { declared = ''; }
-    // undecided yet (the counter is classified before the const is printed): a const of an int literal or a `.length` always prints `Integer`
     return (declared === 'Integer' || declared === '') ? `${n.text}.longValue()` : undefined;
 }
-// a const local of an int literal or a `.length`: a whole number, readable before the layer has published its declared type (it may be declared after the counter it feeds)
 function h28j02WholeConst (printer, n, target) {
     return target !== undefined && ts.isVariableDeclaration (target) && ts.isVariableDeclarationList (target.parent)
         && (target.parent.flags & ts.NodeFlags.Const) !== 0 && (r87j3IntLiteral (target.initializer) || r87j3LengthConst (printer, n));
 }
-// `message` of a venue `handleMessage (client, message)`: the hand-written transport hands it the decoded frame only (BaseExchange.routeMessage: Jackson LinkedHashMap from WsClien...
 function h28j03FrameParam (param, depth) {
     const method = param.parent;
     if (method.name.text !== 'handleMessage' || method.parameters.indexOf (param) !== 1 || method.parameters.length !== 2 || !/[\\/]ts[\\/]src[\\/]pro[\\/]\w+\.ts$/.test (method.getSourceFile ().fileName)) return undefined;
@@ -19500,14 +18448,12 @@ function h28j03FrameParam (param, depth) {
     }
     return true;
 }
-// `x = this.safeDict (a, k[, {}])` binds the hand-written Map-default overload (safeDictLocalType's `cast: undefined`), which already returns Map<String, Object>: the write needs ...
 function h28j04SafeDictMapWrite (printer, value, name) {
     if (name === 'safeDict2' && javaSafeDict2MapOverload (printer, value)) { return { type: JAVA_STRUCTURE_TYPE, cast: '' }; }
     if (name !== 'safeDict') { return undefined; }
     const local = safeDictLocalType (printer, value, name);
     return local !== undefined && local.cast === undefined ? { type: JAVA_STRUCTURE_TYPE, cast: '' } : undefined;
 }
-// An arithmetic chain unboxes each operand: a `this.parseToInt (..)` operand (declared `Long`) throws on null in the printed expression itself, so the chain's value is a never-nul...
 function h29j02UnboxedChainKind (ctx, e, nn) {
     const chain = javaPrimitiveOperands (e);
     if (chain === undefined) return undefined;
@@ -19527,7 +18473,6 @@ function h29j02LoopExitGuards (lines, from, j, out, guardHolds) {
         if (scoped) for (const x of javaGuardNames (m[2], true)) if (guardHolds (x, g, j)) out.add (x);
     }
 }
-// `let xs = ..; xs = ..; const n = xs.length; for (let i = 0; i < n; i++) { xs[i] = v; }`: every reassignment sits before the snapshot in the same function, so i < n == xs.size() ...
 function h29j03SnapshotIndex (checker, receiver, index, write) {
     try {
         const symbol = checker.getSymbolAtLocation (receiver);
@@ -19588,7 +18533,6 @@ function h29j03ListSet (checker, node, receiver, key, keyType, declared, printed
     }
     return `${receiver.text}.set((int) (long) (${printedKey}), ${value})`;
 }
-// `this.safeInteger*(.., "key", <int literal>)`: SafeIntegerN answers the converted literal default on every miss, so the Long is never null; the existing proof skips it only beca...
 function h30j02SafeIntegerLiteralDefault (e) {
     const { masked } = javaMaskedText (e);
     const safe = /^this\.(safeInteger|safeInteger2|safeIntegerN)\(/.exec (masked);
@@ -19625,7 +18569,6 @@ function h30j07FeedsObjectListSink (printer, call) {
         return uses > 0;
     } catch (e) { return false; }
 }
-// A sync venue method that overrides nothing and that no subclass redeclares returns Map when every return is null or a this-call of a base Map-return method no class of its chain...
 let javaBaseMapCallReturnsTable;
 export function javaBaseMapCallReturnTable () {
     if (javaBaseMapCallReturnsTable !== undefined) { return javaBaseMapCallReturnsTable; }
@@ -19679,19 +18622,15 @@ export function javaBaseMapCallReturnTable () {
 }
 // workers take the table the main thread built (no whole-tree scan per worker)
 export function javaSetBaseMapCallReturnTable (table) { if (table !== undefined) { javaBaseMapCallReturnsTable = table; } }
-export function installJavaBaseMapCallReturns (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaNativeReturnType !== 'function' || printer._javaBaseMapCallReturnsPatched) { return; }
-    printer._javaBaseMapCallReturnsPatched = true;
-    const upstream = printer.javaNativeReturnType.bind (printer);
-    printer.javaNativeReturnType = function (node) {
+function installJavaBaseMapCallReturns (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaBaseMapCallReturnsPatched', 'javaNativeReturnType'); if (!printer) { return; }
+    wrapPrinter (printer, 'javaNativeReturnType', function (upstream, node) {
         const own = upstream (node);
         if (own !== undefined || node === undefined || node.kind !== ts.SyntaxKind.MethodDeclaration || node.body === undefined || !ts.isIdentifier (node.name)) { return own; }
         const rel = path.relative (JAVA_FRESH_MAP_TS_ROOT, path.resolve (node.getSourceFile ().fileName)).replace (/\\/g, '/').replace (/\.ts$/, '');
         return javaBaseMapCallReturnTable ()[rel]?.includes (node.name.text) ? JAVA_STRUCTURE_TYPE : undefined;
-    };
+    });
 }
-// A return of a base reader whose hand-written Java declaration is Map (safeMarket, a safeDict with no or `{}` default binding the Map-default overload) prints a Map, so a `Market...
 function javaBaseMapReturnSite (printer, node) {
     if (!isThisCall (node) || node.arguments.some ((a) => ts.isSpreadElement (a)) || !javaResolvesToBase (printer, node) || isAsyncMethodCall (printer, node)) { return false; }
     const name = String (node.expression.name.text);
@@ -19699,12 +18638,9 @@ function javaBaseMapReturnSite (printer, node) {
     const type = syncCoreCallType (printer, node);
     return type !== undefined && String (type).replace (/\s+/g, '') === JAVA_STRUCTURE_TYPE.replace (/\s+/g, '');
 }
-export function installJavaBaseMapReturnSites (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.javaExpressionPrintsType !== 'function' || printer._javaBaseMapReturnSitesPatched) { return; }
-    printer._javaBaseMapReturnSitesPatched = true;
-    const upstream = printer.javaExpressionPrintsType.bind (printer);
-    printer.javaExpressionPrintsType = function (expression, target) {
+function installJavaBaseMapReturnSites (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaBaseMapReturnSitesPatched', 'javaExpressionPrintsType'); if (!printer) { return; }
+    wrapPrinter (printer, 'javaExpressionPrintsType', function (upstream, expression, target) {
         if (upstream (expression, target)) { return true; }
         if (target !== JAVA_STRUCTURE_TYPE) { return false; }
         const node = printer.javaUnwrapReturnExpression (expression);
@@ -19715,7 +18651,7 @@ export function installJavaBaseMapReturnSites (transpiler) {
             const uses = typeof printer.javaRepoMethodUses === 'function' ? printer.javaRepoMethodUses (String (method.name.text), method.getSourceFile ().fileName) : undefined;
             return uses !== undefined && !uses.handWritten && javaBaseMapReturnSite (printer, node);
         } catch (e) { return false; }
-    };
+    });
 }
 // base sinks whose Java parameter 0 is `Object` (indexBy is a field alias, so it never resolves to a method)
 const H50J36_OBJECT_SINKS = new Set ([ 'indexBy', 'filterByArrayTickers' ]);
@@ -19743,7 +18679,6 @@ function h50j36FeedsBaseObjectSink (printer, call) {
         return uses > 0;
     } catch (e) { return false; }
 }
-// ---- H131-J03: Java test-tier concrete String/Double/Long typing ----
 const H131J03_TEST_FILE = /(?:^|[\\/])ts[\\/]src[\\/](?:pro[\\/])?test[\\/].*\.ts$/;
 const H131J03_PARAM_TYPES = {
     'tests.ts': { init: { methodArgv: 'String' }, initInner: { methodArgv: 'String' }, checkIfSpecificTestIsChosen: { methodArgv: 'String' } },
@@ -19899,7 +18834,6 @@ function h131j03LocalType (printer, declaration, typed) {
     if (initKind === 'Double' && writes.every ((w) => { const k = h131j03ExprKind (printer, w, typed, new Set ([ declaration ]), declaration, 'Double'); return k === 'Double' || k === 'null'; })) {
         return { type: 'Double' };
     }
-    // `let priceDiff = 0;` or `let entryMargin = undefined;` / `let bestBid = undefined;` where every write is Double/String
     if ((initKind === 'null' || initKind === 'intlit') && writes.length > 0) {
         const kinds = writes.map ((w) => h131j03ExprKind (printer, w, typed, new Set ([ declaration ])));
         if (kinds.every ((k) => k === 'Double' || k === 'null') && kinds.includes ('Double')) {
@@ -19911,10 +18845,8 @@ function h131j03LocalType (printer, declaration, typed) {
     }
     return undefined;
 }
-export function installJavaH131J03TestTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || printer._javaH131J03Patched) { return; }
-    printer._javaH131J03Patched = true;
+function installJavaH131J03TestTypes (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH131J03Patched'); if (!printer) { return; }
     const typed = new WeakMap ();
     const paramTypeFor = (node) => {
         const base = h131j03FileBase (node);
@@ -19923,25 +18855,21 @@ export function installJavaH131J03TestTypes (transpiler) {
         const fnName = (fn && (ts.isFunctionDeclaration (fn) || ts.isMethodDeclaration (fn)) && ts.isIdentifier (fn.name)) ? fn.name.text : undefined;
         return fnName === undefined ? undefined : H131J03_PARAM_TYPES[base]?.[fnName]?.[node.name.text];
     };
-    const prevParamType = printer.printParameterType.bind (printer);
-    printer.printParameterType = function (node) {
+    wrapPrinter (printer, 'printParameterType', function (prevParamType, node) {
         const t = paramTypeFor (node);
         return t !== undefined ? t : prevParamType (node);
-    };
-    const prevOptParamType = printer.javaOptionalParameterType.bind (printer);
-    printer.javaOptionalParameterType = function (node) {
+    });
+    wrapPrinter (printer, 'javaOptionalParameterType', function (prevOptParamType, node) {
         const t = paramTypeFor (node);
         return t !== undefined ? t : prevOptParamType (node);
-    };
-    const prevFnType = printer.printFunctionType.bind (printer);
-    printer.printFunctionType = function (node) {
+    });
+    wrapPrinter (printer, 'printFunctionType', function (prevFnType, node) {
         const base = h131j03FileBase (node);
         const fnName = (base !== undefined && node !== undefined && (ts.isFunctionDeclaration (node) || ts.isMethodDeclaration (node)) && ts.isIdentifier (node.name)) ? node.name.text : undefined;
         const t = fnName === undefined ? undefined : H131J03_RETURN_TYPES[base]?.[fnName];
         return t !== undefined ? t : prevFnType (node);
-    };
-    const prevArrayLit = printer.printArrayLiteralExpression.bind (printer);
-    printer.printArrayLiteralExpression = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printArrayLiteralExpression', function (prevArrayLit, node, identation) {
         const base = h131j03FileBase (node);
         if (base === 'test.sharedMethods.ts' && node.elements.length === 2 && node.elements.every ((e) => ts.isIdentifier (e))) {
             const fn = enclosingFunction (node);
@@ -19959,9 +18887,8 @@ export function installJavaH131J03TestTypes (transpiler) {
             return `${printer.getIden (identation)}new java.util.ArrayList<Long>(java.util.Arrays.asList(${els}))`;
         }
         return prevArrayLit (node, identation);
-    };
-    const prevElemAccess = printer.printElementAccessExpression.bind (printer);
-    printer.printElementAccessExpression = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printElementAccessExpression', function (prevElemAccess, node, identation) {
         if (h131j03FileBase (node) !== undefined && ts.isIdentifier (node.expression)) {
             try {
                 const listDecl = printer.getChecker ().getSymbolAtLocation (node.expression)?.valueDeclaration?.resolve?.();
@@ -19972,9 +18899,8 @@ export function installJavaH131J03TestTypes (transpiler) {
             } catch (e) { /* ignore */ }
         }
         return prevElemAccess (node, identation);
-    };
-    const prevVarList = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printVariableDeclarationList', function (prevVarList, node, identation) {
         const printed = prevVarList (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)) { return printed; }
@@ -20001,10 +18927,9 @@ export function installJavaH131J03TestTypes (transpiler) {
         }
         const head = `${ind}${info.type} ${varName} = `;
         return printed.slice (0, at) + head + rest;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// ---- H131-J04: concrete static typing for Java test-tier locals, params, and returns
 const H131J04_TEST_FILE = /(^|[\\/])ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
 const H131J04_EXCHANGE_MAP_FIELDS = new Set ([ 'markets', 'has', 'timeframes', 'features', 'options', 'currencies', 'urls' ]);
 const H131J04_RETURN_TYPES = {
@@ -20160,23 +19085,19 @@ function h131j04ChooseLocalType (printer, declaration, typed) {
     if (zeroSeed && resolved !== 'Double') { return undefined; }
     return { type: resolved, zeroSeed };
 }
-export function installJavaH131J04TestTyping (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || printer._javaH131J04TestTypingPatched) { return; }
-    printer._javaH131J04TestTypingPatched = true;
+function installJavaH131J04TestTyping (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH131J04TestTypingPatched'); if (!printer) { return; }
     printer.javaTestTierTypedPromises = true;
     const typed = new WeakMap ();
-    const upRet = printer.javaNativeReturnType.bind (printer);
-    printer.javaNativeReturnType = function (node) {
+    wrapPrinter (printer, 'javaNativeReturnType', function (upRet, node) {
         const rel = h131j04RelPath (node);
         const table = H131J04_RETURN_TYPES[rel];
         if (table !== undefined && node?.name && ts.isIdentifier (node.name) && Object.prototype.hasOwnProperty.call (table, node.name.text)) {
             return table[node.name.text];
         }
         return upRet (node);
-    };
-    const upReturnStmt = printer.printReturnStatement.bind (printer);
-    printer.printReturnStatement = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printReturnStatement', function (upReturnStmt, node, identation) {
         const out = upReturnStmt (node, identation);
         if (node?.expression !== undefined && ts.isNumericLiteral (node.expression) && node.expression.text === '0') {
             const fn = enclosingFunction (node);
@@ -20185,9 +19106,8 @@ export function installJavaH131J04TestTyping (transpiler) {
             }
         }
         return out;
-    };
-    const upParam = printer.javaNativeParameterType.bind (printer);
-    printer.javaNativeParameterType = function (node) {
+    });
+    wrapPrinter (printer, 'javaNativeParameterType', function (upParam, node) {
         const rel = h131j04RelPath (node);
         const table = H131J04_PARAM_TYPES[rel];
         if (table !== undefined && node?.name && ts.isIdentifier (node.name)) {
@@ -20197,9 +19117,8 @@ export function installJavaH131J04TestTyping (transpiler) {
             if (Object.prototype.hasOwnProperty.call (table, key)) { return table[key]; }
         }
         return upParam (node);
-    };
-    const upVarList = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
         const printed = upVarList (node, identation);
         const fileName = String (node?.getSourceFile?. ()?.fileName ?? '').replace (/\\/g, '/');
         if (!H131J04_TEST_FILE.test (fileName) || node?.declarations?.length !== 1) { return printed; }
@@ -20217,22 +19136,20 @@ export function installJavaH131J04TestTyping (transpiler) {
         let rhs = printed.slice (at + marker.length);
         if (pick.zeroSeed && rhs === '0') { rhs = '0.0'; }
         return printed.slice (0, at) + `${iden}${pick.type} ${name} = ${rhs}`;
-    };
-    const upLength = printer.printJavaLength.bind (printer);
-    printer.printJavaLength = function (expression, leftSide) {
+    });
+    wrapPrinter (printer, 'printJavaLength', function (upLength, expression, leftSide) {
         const out = upLength (expression, leftSide);
         if (typeof out === 'string' && typeof leftSide === 'string' && out === `((java.util.List<?>)${leftSide}).size()` && isObjectKeysCallNode (expression)) {
             const m = /^\(([A-Za-z_$][\w$.]*) == null \? new (?:java\.util\.)?ArrayList<Object>\(\) : new (?:java\.util\.)?ArrayList<Object>\(\1\.keySet\(\)\)\)$/.exec (leftSide);
             if (m !== null) { return `(${m[1]} == null ? 0 : ${m[1]}.size())`; }
         }
         return out;
-    };
+    });
     const upResolver = printer.javaDeclaredLocalTypeResolver;
     printer.javaDeclaredLocalTypeResolver = function (declaration) {
         return typed.get (declaration) ?? (typeof upResolver === 'function' ? upResolver (declaration) : undefined);
     };
 }
-// ---- H140-J01: Java test-tier concrete typing for map/list/numeric helpers ----
 const H140J01_TEST_FILE = /(^|[\\/])ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
 const H140J01_RETURN_TYPES = {
     'ts/src/test/tests.ts': { getMarketsFromExchange: 'java.util.Map<String, Object>' },
@@ -20313,22 +19230,18 @@ function h140j01ChooseLocalType (printer, declaration, typed) {
     if (bad || resolved === undefined || resolved === 'int') { return undefined; }
     return resolved;
 }
-export function installJavaH140J01TestTypes (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || printer._javaH140J01TestTypesPatched) { return; }
-    printer._javaH140J01TestTypesPatched = true;
+function installJavaH140J01TestTypes (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH140J01TestTypesPatched'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upRet = printer.javaNativeReturnType.bind (printer);
-    printer.javaNativeReturnType = function (node) {
+    wrapPrinter (printer, 'javaNativeReturnType', function (upRet, node) {
         const rel = h131j04RelPath (node);
         const table = H140J01_RETURN_TYPES[rel];
         if (table !== undefined && node?.name && ts.isIdentifier (node.name) && Object.prototype.hasOwnProperty.call (table, node.name.text)) {
             return table[node.name.text];
         }
         return upRet (node);
-    };
-    const upParam = printer.javaNativeParameterType.bind (printer);
-    printer.javaNativeParameterType = function (node) {
+    });
+    wrapPrinter (printer, 'javaNativeParameterType', function (upParam, node) {
         const rel = h131j04RelPath (node);
         const table = H140J01_PARAM_TYPES[rel];
         if (table !== undefined && node?.name && ts.isIdentifier (node.name)) {
@@ -20338,9 +19251,8 @@ export function installJavaH140J01TestTypes (transpiler) {
             if (Object.prototype.hasOwnProperty.call (table, key)) { return table[key]; }
         }
         return upParam (node);
-    };
-    const upVarList = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
         const printed = upVarList (node, identation);
         const fileName = String (node?.getSourceFile?. ()?.fileName ?? '').replace (/\\/g, '/');
         if (!H140J01_TEST_FILE.test (fileName) || node?.declarations?.length !== 1) { return printed; }
@@ -20357,13 +19269,12 @@ export function installJavaH140J01TestTypes (transpiler) {
         typed.set (declaration, pick);
         const rhs = printed.slice (at + marker.length);
         return printed.slice (0, at) + `${iden}${pick} ${name} = ${rhs}`;
-    };
+    });
     const upResolver = printer.javaDeclaredLocalTypeResolver;
     printer.javaDeclaredLocalTypeResolver = function (declaration) {
         return typed.get (declaration) ?? (typeof upResolver === 'function' ? upResolver (declaration) : undefined);
     };
 }
-// ---- H140-J02: typed Java test-tier exchange dispatch
 const H140J02_RETURN_TYPES = {
     'ts/src/test/Exchange/test.createOrder.ts': {
         tcoCreateOrderSafe: 'java.util.concurrent.CompletableFuture<io.github.ccxt.types.Order>',
@@ -20465,22 +19376,18 @@ function h140j02ChooseLocalType (printer, declaration, typed) {
     scope.forEachChild (visit);
     return (bad || resolved === undefined) ? undefined : resolved;
 }
-export function installJavaH140J02TestDispatch (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || printer._javaH140J02TestDispatchPatched) { return; }
-    printer._javaH140J02TestDispatchPatched = true;
+function installJavaH140J02TestDispatch (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH140J02TestDispatchPatched'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upRet = printer.javaNativeReturnType.bind (printer);
-    printer.javaNativeReturnType = function (node) {
+    wrapPrinter (printer, 'javaNativeReturnType', function (upRet, node) {
         const rel = h131j04RelPath (node);
         const table = H140J02_RETURN_TYPES[rel];
         if (table !== undefined && node?.name && ts.isIdentifier (node.name) && Object.prototype.hasOwnProperty.call (table, node.name.text)) {
             return table[node.name.text];
         }
         return upRet (node);
-    };
-    const upParam = printer.javaNativeParameterType.bind (printer);
-    printer.javaNativeParameterType = function (node) {
+    });
+    wrapPrinter (printer, 'javaNativeParameterType', function (upParam, node) {
         const rel = h131j04RelPath (node);
         const table = H140J02_PARAM_TYPES[rel];
         if (table !== undefined && node?.name && ts.isIdentifier (node.name)) {
@@ -20490,9 +19397,8 @@ export function installJavaH140J02TestDispatch (transpiler) {
             if (Object.prototype.hasOwnProperty.call (table, key)) { return table[key]; }
         }
         return upParam (node);
-    };
-    const upVarList = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
         const printed = upVarList (node, identation);
         const fileName = String (node?.getSourceFile?. ()?.fileName ?? '').replace (/\\/g, '/');
         if (!H131J04_TEST_FILE.test (fileName) || node?.declarations?.length !== 1) { return printed; }
@@ -20513,13 +19419,12 @@ export function installJavaH140J02TestDispatch (transpiler) {
         typed.set (declaration, pick);
         const rhs = printed.slice (at + marker.length);
         return printed.slice (0, at) + `${iden}${pick} ${name} = ${rhs}`;
-    };
+    });
     const upResolver = printer.javaDeclaredLocalTypeResolver;
     printer.javaDeclaredLocalTypeResolver = function (declaration) {
         return typed.get (declaration) ?? (typeof upResolver === 'function' ? upResolver (declaration) : undefined);
     };
 }
-// ---- H143-J04: typed Java container, omit, safeDict and safeList locals
 const H143J04_PAIR_METHODS = {
     'ts/src/derive.ts': {
         handleDeriveSubaccountId: [ 'Long', PAIR_MAP ],
@@ -20603,8 +19508,7 @@ function h143j04PairRewriteBlock (printer, printed, holderName, types, targets, 
 }
 function h143j04IdentDeclaredType (printer, id, typed) {
     if (id === undefined || !ts.isIdentifier (id)) { return undefined; }
-    let decl;
-    try { decl = printer.getChecker ().getSymbolAtLocation (id)?.valueDeclaration?.resolve (); } catch (e) { decl = undefined; }
+    const decl = tryResolveValueDecl (printer, id);
     if (decl !== undefined) {
         const own = typed.get (decl) ?? PAIR_BOUND_TYPES.get (decl) ?? HANDLE_TYPED_BINDINGS.get (decl) ?? printer.javaDeclaredLocalType?.(decl);
         if (own !== undefined) { return own; }
@@ -20634,8 +19538,7 @@ function h143j04MapExpr (printer, node, declaration, typed, depth = 0) {
     if (ts.isIdentifier (v)) {
         if (v.text === declaration.name.text) { return true; }
         if (h143j04NormType (h143j04IdentDeclaredType (printer, v, typed)) !== 'Map<String,Object>') { return false; }
-        let decl;
-        try { decl = printer.getChecker ().getSymbolAtLocation (v)?.valueDeclaration?.resolve (); } catch (e) { decl = undefined; }
+        const decl = tryResolveValueDecl (printer, v);
         return decl === undefined || !ts.isParameterDeclaration (decl) || javaOmitSourceIsMap (printer, v, 0);
     }
     if (ts.isConditionalExpression (v)) {
@@ -20859,34 +19762,28 @@ function h143j04FitsLineLimit (before, after, at) {
     const newLine = after.slice (start, newEnd === -1 ? after.length : newEnd);
     return !(shortenJavaReferences (oldLine).source.length <= 400 && shortenJavaReferences (newLine).source.length > 400);
 }
-export function installJavaH143J04ContainerLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaH143J04ContainerLocalsPatched) { return; }
-    printer._javaH143J04ContainerLocalsPatched = true;
+function installJavaH143J04ContainerLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH143J04ContainerLocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
     const stringLists = new WeakSet ();
-    const upRet = printer.javaNativeReturnType.bind (printer);
-    printer.javaNativeReturnType = function (node) {
+    wrapPrinter (printer, 'javaNativeReturnType', function (upRet, node) {
         const set = H143J04_MAP_RETURN_METHODS[h143j04RelPath (node)];
         if (set !== undefined && node?.name && ts.isIdentifier (node.name) && set.has (node.name.text)) { return JAVA_STRUCTURE_TYPE; }
         return upRet (node);
-    };
-    const upOptParam = printer.javaOptionalParameterTypeOf.bind (printer);
-    printer.javaOptionalParameterTypeOf = function (node) {
+    });
+    wrapPrinter (printer, 'javaOptionalParameterTypeOf', function (upOptParam, node) {
         if (node?.kind === ts.SyntaxKind.Parameter && node.parent?.kind === ts.SyntaxKind.MethodDeclaration && ts.isIdentifier (node.parent.name ?? {}) && ts.isIdentifier (node.name)) {
             const set = H143J04_OPTIONAL_MAP_PARAMS[h143j04RelPath (node)];
             if (set !== undefined && set.has (`${node.parent.name.text}:${node.name.text}`)) { return JAVA_STRUCTURE_TYPE; }
         }
         return upOptParam (node);
-    };
-    const upFnType = printer.printFunctionType.bind (printer);
-    printer.printFunctionType = function (node, ...rest) {
+    });
+    wrapPrinter (printer, 'printFunctionType', function (upFnType, node, ...rest) {
         const types = h143j04PairMethodTypes (node);
         if (types !== undefined) { return pairJavaType (types); }
         return upFnType (node, ...rest);
-    };
-    const upReturn = printer.printReturnStatement.bind (printer);
-    printer.printReturnStatement = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printReturnStatement', function (upReturn, node, identation) {
         const method = enclosingFunction (node);
         const types = h143j04PairMethodTypes (method);
         const value = unwrapParens (node?.expression);
@@ -20899,9 +19796,8 @@ export function installJavaH143J04ContainerLocals (transpiler) {
         const close = printed.lastIndexOf ('))');
         if (at === -1 || close < at) { return printed; }
         return printed.slice (0, at) + 'new io.github.ccxt.types.Pair<>(' + printed.slice (at + open.length, close) + ')' + printed.slice (close + 2);
-    };
-    const upVarList = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
         const printed = upVarList (node, identation);
         if (node?.declarations?.length !== 1) { return printed; }
         const declaration = node.declarations[0];
@@ -20914,7 +19810,7 @@ export function installJavaH143J04ContainerLocals (transpiler) {
             return h143j04PairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets, typed);
         }
         if (!ts.isIdentifier (declaration.name)) { return printed; }
-        const fileName = String (declaration.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/');
+        const fileName = normSourcePath (declaration);
         if (fileName.includes ('/ts/src/test/')) { return printed; }
         const iden = printer.getIden (identation);
         const printedName = printer.printNode (declaration.name, 0);
@@ -20952,10 +19848,9 @@ export function installJavaH143J04ContainerLocals (transpiler) {
             return candidate;
         }
         return printed;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
-    const upCustom = printer.printCustomBinaryExpressionIfAny.bind (printer);
-    printer.printCustomBinaryExpressionIfAny = function (node, identation) {
+    wrapPrinter (printer, 'printCustomBinaryExpressionIfAny', function (upCustom, node, identation) {
         const printed = upCustom (node, identation);
         if (typeof printed !== 'string' || node?.operatorToken?.kind !== ts.SyntaxKind.EqualsToken || node.left?.kind !== ts.SyntaxKind.ArrayLiteralExpression) { return printed; }
         const types = h143j04PairCallTypes (printer, node.right);
@@ -20964,17 +19859,15 @@ export function installJavaH143J04ContainerLocals (transpiler) {
         const names = elements.map ((e) => printer.printNode (e, 0));
         const targets = elements.map ((e) => (ts.isIdentifier (e) ? { binding: undefined } : undefined));
         return h143j04PairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets, typed);
-    };
-    const upPush = printer.printArrayPushCall.bind (printer);
-    printer.printArrayPushCall = function (node, identation, name = undefined, parsedArg = undefined) {
+    });
+    wrapPrinter (printer, 'printArrayPushCall', function (upPush, node, identation, name = undefined, parsedArg = undefined) {
         const receiver = node?.expression?.expression;
         let decl;
         try { decl = receiver !== undefined && ts.isIdentifier (receiver) ? printer.getChecker ().getSymbolAtLocation (receiver)?.valueDeclaration?.resolve () : undefined; } catch (e) { decl = undefined; }
         if (decl !== undefined && stringLists.has (decl) && name === receiver.text) { return `${name}.add(${parsedArg})`; }
         return upPush (node, identation, name, parsedArg);
-    };
-    const upJoin = printer.printJoinCall.bind (printer);
-    printer.printJoinCall = function (node, identation, name, parsedArg) {
+    });
+    wrapPrinter (printer, 'printJoinCall', function (upJoin, node, identation, name, parsedArg) {
         const out = upJoin (node, identation, name, parsedArg);
         try {
             const receiver = node?.expression?.expression;
@@ -20986,9 +19879,8 @@ export function installJavaH143J04ContainerLocals (transpiler) {
             }
         } catch (e) { /* keep upstream */ }
         return out;
-    };
-    const upBin = printer.printBinaryExpression.bind (printer);
-    printer.printBinaryExpression = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printBinaryExpression', function (upBin, node, identation) {
         const printed = upBin (node, identation);
         if (node?.operatorToken?.kind !== ts.SyntaxKind.EqualsToken || !ts.isIdentifier (node.left)) { return printed; }
         let decl;
@@ -20997,9 +19889,8 @@ export function installJavaH143J04ContainerLocals (transpiler) {
             return printed.replace (/= new (java\.util\.)?ArrayList<Object>\(/, '= new $1ArrayList<String>(');
         }
         return printed;
-    };
+    });
 }
-// ---- H143-J05: untyped hash / convertToBigInt / sum / handleOption / client.future locals ----
 const H143J05_STRING_BASE_CALLS = new Set ([
     'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringUpper',
     'extendedStarknetGetSelectorFromName', 'extendedStarknetComputePoseidonHashOnElements',
@@ -21182,14 +20073,11 @@ function h143j05FutureResolvedType (printer, declaration, hashArg) {
     }
     return undefined;
 }
-export function installJavaH143J05Locals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaH143J05LocalsPatched) { return; }
-    printer._javaH143J05LocalsPatched = true;
+function installJavaH143J05Locals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH143J05LocalsPatched', 'printVariableDeclarationList'); if (!printer) { return; }
     const h143j05Typed = new WeakMap ();
     const h143j05BoolLocals = new WeakSet ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || declaration.initializer === undefined) { return printed; }
@@ -21284,10 +20172,9 @@ export function installJavaH143J05Locals (transpiler) {
             return printed;
         }
         return printed;
-    };
+    });
     if (typeof printer.printNativeEqualityIfProvable === 'function') {
-        const upstreamEq = printer.printNativeEqualityIfProvable.bind (printer);
-        printer.printNativeEqualityIfProvable = function (node, leftText, rightText) {
+        wrapPrinter (printer, 'printNativeEqualityIfProvable', function (upstreamEq, node, leftText, rightText) {
             try {
                 for (const [ side, text ] of [ [ node.left, leftText ], [ node.right, rightText ] ]) {
                     if (!ts.isIdentifier (side) || text !== side.text) { continue; }
@@ -21297,7 +20184,7 @@ export function installJavaH143J05Locals (transpiler) {
                 }
             } catch (e) { /* fall through */ }
             return upstreamEq (node, leftText, rightText);
-        };
+        });
     }
     const upResolver2 = printer.javaDeclaredLocalTypeResolver;
     printer.javaDeclaredLocalTypeResolver = function (declaration) {
@@ -21356,7 +20243,6 @@ export function nativeJavaH143J05SumNumberLocals (content) {
     }
     return out.join ('\n');
 }
-// ---- H143-J06: paren-expr and null-init concrete Java locals
 const H143J06_BASE_STRING_FIELDS = new Set ([ 'apiKey', 'secret', 'privateKey', 'walletAddress', 'uid', 'login', 'password', 'twofa', 'accountId' ]);
 const H143J06_BASE_MAP_FIELDS = new Set ([ 'tokenBucket', 'markets', 'currencies', 'options', 'has', 'urls', 'exceptions' ]);
 const H143J06_BASE_STRING_CALLS = new Set ([
@@ -21376,6 +20262,8 @@ const H143J06_BASE_LONG_CALLS = new Set ([
 const H143J06_BASE_INT_CALLS = new Set ([ 'precisionFromString', 'parseTimeframe' ]);
 const H143J06_BASE_DOUBLE_CALLS = new Set ([ 'safeNumber', 'safeNumber2', 'safeNumberN', 'safeFloat', 'safeFloat2', 'safeFloatN', 'parseNumber' ]);
 const H143J06_BASE_BOOL_CALLS = new Set ([ 'safeBool', 'safeBool2', 'safeBoolN' ]);
+const H143J06_BASE_CALL_TYPE_ENTRIES = [ [ H143J06_BASE_STRING_CALLS, 'String' ], [ H143J06_BASE_LONG_CALLS, 'Long' ], [ H143J06_BASE_INT_CALLS, 'int' ], [ H143J06_BASE_DOUBLE_CALLS, 'Double' ], [ H143J06_BASE_BOOL_CALLS, 'Boolean' ] ];
+function lookupBaseCallType (name) { for (const [ set, type ] of H143J06_BASE_CALL_TYPE_ENTRIES) { if (set.has (name)) { return type; } } return undefined; }
 const H143J06_NUMERIC_BOX = new Set ([ 'Long', 'Double', 'Integer', 'Number' ]);
 const H143J06_ALL_NUMERIC = new Set ([ 'int', 'Integer', 'long', 'Long', 'double', 'Double', 'Number' ]);
 const H143J06_TEST_PATH = /[\\/]ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
@@ -21474,14 +20362,9 @@ function h143j06VenueSyncReturnType (printer, call) {
     try { rt = printer.javaNativeReturnType (decl); } catch (e) { return undefined; }
     return h143j06NormalizeType (rt);
 }
-function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
-    if (depth > 8) { return undefined; }
-    const node = unwrapParens (expr);
-    if (node === undefined) { return undefined; }
+function javaExprLiteralType (printer, node) {
     if (isNullishInitializer (node)) { return 'NULL'; }
-    if (node.kind === ts.SyntaxKind.StringLiteral || node.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral || ts.isTemplateExpression (node)) {
-        return 'String';
-    }
+    if (node.kind === ts.SyntaxKind.StringLiteral || node.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral || ts.isTemplateExpression (node)) { return 'String'; }
     if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword) { return 'boolean'; }
     if (node.kind === ts.SyntaxKind.NumericLiteral
         || (ts.isPrefixUnaryExpression (node) && (node.operator === ts.SyntaxKind.MinusToken || node.operator === ts.SyntaxKind.PlusToken)
@@ -21497,14 +20380,25 @@ function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
     }
     if (ts.isObjectLiteralExpression (node)) { return JAVA_MAP_TYPE; }
     if (ts.isArrayLiteralExpression (node)) { return JAVA_LIST_LOCAL_TYPE; }
-    if (ts.isPropertyAccessExpression (node) && node.expression.kind === ts.SyntaxKind.ThisKeyword) {
-        const prop = String (node.name.text);
-        if (H143J06_BASE_STRING_FIELDS.has (prop)) { return 'String'; }
-        if (H143J06_BASE_MAP_FIELDS.has (prop)) { return JAVA_MAP_TYPE; }
-        if (prop === 'symbols') { return 'java.util.List<String>'; }
-        if (prop === 'ids') { return JAVA_LIST_LOCAL_TYPE; }
-        return undefined;
-    }
+    return undefined;
+}
+function javaBaseThisFieldType (node, stringFields, stringListType) {
+    if (!ts.isPropertyAccessExpression (node) || node.expression.kind !== ts.SyntaxKind.ThisKeyword) { return undefined; }
+    const prop = String (node.name.text);
+    if (stringFields.has (prop)) { return 'String'; }
+    if (H143J06_BASE_MAP_FIELDS.has (prop)) { return JAVA_MAP_TYPE; }
+    if (prop === 'symbols') { return stringListType; }
+    if (prop === 'ids') { return JAVA_LIST_LOCAL_TYPE; }
+    return null;
+}
+function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
+    if (depth > 8) { return undefined; }
+    const node = unwrapParens (expr);
+    if (node === undefined) { return undefined; }
+    const litType = javaExprLiteralType (printer, node);
+    if (litType !== undefined) { return litType; }
+    const fieldType = javaBaseThisFieldType (node, H143J06_BASE_STRING_FIELDS, 'java.util.List<String>');
+    if (fieldType !== undefined) { return fieldType ?? undefined; }
     if (ts.isPropertyAccessExpression (node) && node.name.text === 'length') {
         const recv = h143j06ExprJavaType (printer, node.expression, scope, typed, depth + 1);
         if (recv === 'String' || recv === JAVA_LIST_LOCAL_TYPE || recv === 'java.util.List<String>') { return 'int'; }
@@ -21512,8 +20406,7 @@ function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
     }
     if (ts.isIdentifier (node)) {
         if (node.text === 'undefined') { return 'NULL'; }
-        let decl;
-        try { decl = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve (); } catch (e) { decl = undefined; }
+        const decl = tryResolveValueDecl (printer, node);
         if (decl !== undefined && typed.has (decl)) {
             return typed.get (decl);
         }
@@ -21538,7 +20431,7 @@ function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         const inner = unwrapParens (node.expression);
         if (inner !== undefined && isThisCall (inner)) {
             const name = String (inner.expression.name.text);
-            const file = String (node.getSourceFile?. ()?.fileName ?? '').replace (/\\/g, '/');
+            const file = normSourcePath (node);
             const isPred = /prediction/i.test (file);
             if (name === 'loadOutcome' && isPred) { return JAVA_MAP_TYPE; }
             if (name === 'fetchEvents' && isPred) { return 'java.util.List<io.github.ccxt.types.PredictionEvent>'; }
@@ -21552,11 +20445,7 @@ function h143j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         if (isThisCall (node)) {
             const name = String (node.expression.name.text);
             if (h143j06IsBaseThisCall (printer, node)) {
-                if (H143J06_BASE_STRING_CALLS.has (name)) { return 'String'; }
-                if (H143J06_BASE_LONG_CALLS.has (name)) { return 'Long'; }
-                if (H143J06_BASE_INT_CALLS.has (name)) { return 'int'; }
-                if (H143J06_BASE_DOUBLE_CALLS.has (name)) { return 'Double'; }
-                if (H143J06_BASE_BOOL_CALLS.has (name)) { return 'Boolean'; }
+                const baseCallType = lookupBaseCallType (name); if (baseCallType !== undefined) { return baseCallType; }
                 if (name === 'parseToNumeric') { return 'Number'; }
                 if (name === 'base64ToBinary') { return 'byte[]'; }
                 if (name === 'sort') { return 'java.util.List<String>'; }
@@ -21761,7 +20650,6 @@ function h143j06StringPlusSafe (printer, declaration, scope, sourceName, typed) 
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
     if (own === undefined) { return false; }
-    const numeric = new Set ([ 'int', 'Integer', 'long', 'Long', 'double', 'Double', 'Number' ]);
     for (const n of identifierIndex (scope).get (sourceName) ?? []) {
         if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
         let child = unwrapParensUp (n);
@@ -21772,7 +20660,7 @@ function h143j06StringPlusSafe (printer, declaration, scope, sourceName, typed) 
             if (p.includes ('Helpers.') || p.includes ('switch (')) { return false; }
             if (cur.left === child) {
                 const rt = h143j06ExprJavaType (printer, cur.right, scope, typed);
-                if (rt !== undefined && numeric.has (rt)) { return false; }
+                if (rt !== undefined && J_NUMERIC_TYPE_NAMES.has (rt)) { return false; }
             }
             child = unwrapParensUp (cur);
             cur = child.parent;
@@ -21870,7 +20758,6 @@ function h143j06ChooseParenExprType (printer, declaration, scope, rhsText, typed
     const init = unwrapParens (declaration.initializer);
     if (init === undefined) { return undefined; }
     let candidate;
-    // already-cast paren expression: `((String)expr)` or `(java.util.List<Object>)(expr)` (never `((List<Object>)x).get(0)`)
     if (/^\(\(String\)/.test (trimmed) && trimmed.endsWith (')') && !/^\(\(String\)[^)]+\)\./.test (trimmed)
         && (ts.isAsExpression (init) || ts.isTypeAssertionExpression (init) || ts.isCallExpression (init))) {
         candidate = 'String';
@@ -21905,13 +20792,10 @@ function h143j06ChooseParenExprType (printer, declaration, scope, rhsText, typed
     const destructureOk = (assignment, at) => h143j06PairSlotType (printer, assignment.left.elements[at]) === candidate;
     return h143j06SafeToNarrow (printer, declaration, scope, String (declaration.name.text), candidate, isProFile, writeOk, destructureOk, typed) ? candidate : undefined;
 }
-export function installJavaH143J06ParenAndNullLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaH143J06Patched) { return; }
-    printer._javaH143J06Patched = true;
+function installJavaH143J06ParenAndNullLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH143J06Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || node.parent?.kind === ts.SyntaxKind.ForStatement) { return printed; }
@@ -21947,10 +20831,9 @@ export function installJavaH143J06ParenAndNullLocals (transpiler) {
         if (lineLen <= 400 && (lineLen - 6 + shortPick.length) > 400) { return printed; }
         typed.set (declaration, pick);
         return printed.slice (0, at) + `${iden}${pick} ${printedName} = ${rhs}`;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// ---- H144-J03: Java blob elimination typing hooks
 const H144J03_LONG_TIME_METHODS = new Set ([ 'seconds', 'milliseconds', 'safeInteger', 'safeInteger2', 'safeTimestamp', 'safeTimestamp2' ]);
 function h144j03StrListElementIsString (printer, element) {
     if (strListArgElementIsString (printer, element)) { return true; }
@@ -22178,14 +21061,11 @@ function h144j03ChooseNullLongSumLocal (printer, declaration, scope, typed) {
     }
     return ok ? 'Long' : undefined;
 }
-export function installJavaH144J03BlobTyping (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || printer._javaH144J03Patched) { return; }
-    printer._javaH144J03Patched = true;
+function installJavaH144J03BlobTyping (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH144J03Patched'); if (!printer) { return; }
     const typed = new WeakMap ();
     if (typeof printer.javaConvertToCoreType === 'function') {
-        const upstreamConvert = printer.javaConvertToCoreType.bind (printer);
-        printer.javaConvertToCoreType = function (type, printed, node) {
+        wrapPrinter (printer, 'javaConvertToCoreType', function (upstreamConvert, type, printed, node) {
             const out = upstreamConvert (type, printed, node);
             if (type !== JAVA_STRING_LIST_TYPE || node === undefined || out !== `Helpers.toStringListArg(${printed})`) { return out; }
             const value = unwrapParens (node);
@@ -22195,11 +21075,10 @@ export function installJavaH144J03BlobTyping (transpiler) {
                 return out;
             }
             return STRLIST_STRING_OPEN + printed.slice (STRLIST_OBJECT_OPEN.length);
-        };
+        });
     }
     if (typeof printer.javaNativeReturnType === 'function') {
-        const upstreamReturn = printer.javaNativeReturnType.bind (printer);
-        printer.javaNativeReturnType = function (node) {
+        wrapPrinter (printer, 'javaNativeReturnType', function (upstreamReturn, node) {
             const own = upstreamReturn (node);
             if (own !== undefined) { return own; }
             if (node?.kind === ts.SyntaxKind.MethodDeclaration && ts.isIdentifier (node.name ?? {})
@@ -22211,17 +21090,15 @@ export function installJavaH144J03BlobTyping (transpiler) {
                 } catch (e) { /* keep boxed */ }
             }
             return undefined;
-        };
+        });
     }
     if (typeof printer.javaNativeParameterTypeOf === 'function') {
-        const upstreamParamType = printer.javaNativeParameterTypeOf.bind (printer);
-        printer.javaNativeParameterTypeOf = function (node) {
+        wrapPrinter (printer, 'javaNativeParameterTypeOf', function (upstreamParamType, node) {
             return upstreamParamType (node) ?? h144j03LeafParamType (printer, node);
-        };
+        });
     }
     if (typeof printer.javaNativeArgumentAlreadyTyped === 'function') {
-        const upstreamTyped = printer.javaNativeArgumentAlreadyTyped.bind (printer);
-        printer.javaNativeArgumentAlreadyTyped = function (arg, type) {
+        wrapPrinter (printer, 'javaNativeArgumentAlreadyTyped', function (upstreamTyped, arg, type) {
             if (upstreamTyped (arg, type)) { return true; }
             const bare = unwrapParens (arg);
             if (bare === undefined) { return false; }
@@ -22251,11 +21128,10 @@ export function installJavaH144J03BlobTyping (transpiler) {
                 }
             }
             return false;
-        };
+        });
     }
     if (typeof printer.printVariableDeclarationList === 'function') {
-        const upstreamDecl = printer.printVariableDeclarationList.bind (printer);
-        printer.printVariableDeclarationList = function (node, identation) {
+        wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamDecl, node, identation) {
             const printed = upstreamDecl (node, identation);
             const declaration = node?.declarations?.[0];
             if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || node.parent?.kind === ts.SyntaxKind.ForStatement) { return printed; }
@@ -22302,11 +21178,10 @@ export function installJavaH144J03BlobTyping (transpiler) {
             if (lineLen <= 400 && (lineLen - 6 + shortPick.length) > 400) { return printed; }
             typed.set (declaration, pick);
             return printed.slice (0, at) + `${iden}${pick} ${printedName} = ${rhs}`;
-        };
+        });
         publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
     }
 }
-// ---- H144-J04: parenthesized await (watch/watchMultiple) and indexed-element container Java locals
 const H144J04_TEST_PATH = /[\\/]ts[\\/]src[\\/]test[\\/]/;
 const H144J04_MAP_LIST_TYPE = 'java.util.List<java.util.Map<String, Object>>';
 const H144J04_LIST_LIST_TYPE = 'java.util.List<java.util.List<Object>>';
@@ -22524,10 +21399,7 @@ function h144j04ChooseWsReceiveType (printer, declaration, scope, rhs) {
             if (ts.isArrayLiteralExpression (p) && p.elements.length === 1 && p.parent !== undefined && ts.isCallExpression (p.parent) && isThisCall (p.parent) && p.parent.expression.name.text === 'parseOrders') {
                 return true;
             }
-            if (ts.isPropertyAssignment (p) && p.initializer === h && ts.isStringLiteral (p.name) && p.name.text === 'info') {
-                return true;
-            }
-            return false;
+            return ts.isPropertyAssignment (p) && p.initializer === h && ts.isStringLiteral (p.name) && p.name.text === 'info';
         });
         if (dictOrderUse) { candidate = JAVA_MAP_TYPE; }
     }
@@ -22751,14 +21623,11 @@ function h144j04ChooseIndexedContainer (printer, declaration, scope, rhs) {
     if (safeElems.length === 0) { return undefined; }
     return { listType, elemType, safeElems };
 }
-export function installJavaH144J04ParenAwaitAndIndexLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaH144J04Patched) { return; }
-    printer._javaH144J04Patched = true;
+function installJavaH144J04ParenAwaitAndIndexLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH144J04Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
     const allowedElemDecls = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)
@@ -22834,10 +21703,9 @@ export function installJavaH144J04ParenAwaitAndIndexLocals (transpiler) {
             }
         }
         return printed;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// ---- H144-J05: typed Java safeValue, omit, safeDict, safeList & container locals
 const H144J05_DICT_SIGN_FILES = new Set ([
     'ts/src/bigone.ts',
     'ts/src/bit2me.ts',
@@ -22904,8 +21772,7 @@ function h144j05IsClientsField (printer, expr) {
 }
 function h144j05IdentDeclaredType (printer, id, typed) {
     if (id === undefined || !ts.isIdentifier (id)) { return undefined; }
-    let decl;
-    try { decl = printer.getChecker ().getSymbolAtLocation (id)?.valueDeclaration?.resolve (); } catch (e) { decl = undefined; }
+    const decl = tryResolveValueDecl (printer, id);
     if (decl !== undefined) {
         const own = typed.get (decl) ?? PAIR_BOUND_TYPES.get (decl) ?? HANDLE_TYPED_BINDINGS.get (decl)
             ?? printer.javaDeclaredLocalTypeResolver?.(decl) ?? printer.javaDeclaredLocalType?.(decl)
@@ -22957,8 +21824,7 @@ function h144j05MapExpr (printer, node, declaration, typed, depth = 0) {
     if (ts.isIdentifier (v)) {
         if (v.text === declaration.name.text) { return true; }
         if (h143j04NormType (h144j05IdentDeclaredType (printer, v, typed)) !== 'Map<String,Object>') { return false; }
-        let decl;
-        try { decl = printer.getChecker ().getSymbolAtLocation (v)?.valueDeclaration?.resolve (); } catch (e) { decl = undefined; }
+        const decl = tryResolveValueDecl (printer, v);
         return decl === undefined || !ts.isParameterDeclaration (decl) || h144j05ParamHasNoBadWrites (printer, decl) || javaOmitSourceIsMap (printer, v, 0);
     }
     if (ts.isCallExpression (v) && isThisCall (v) && !v.arguments.some ((a) => ts.isSpreadElement (a))) {
@@ -23085,10 +21951,8 @@ function h144j05ChooseLocalType (printer, declaration, typed) {
     }
     return undefined;
 }
-export function installJavaH144J05SafeAndContainerLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaH144J05Patched) { return; }
-    printer._javaH144J05Patched = true;
+function installJavaH144J05SafeAndContainerLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH144J05Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
     const upOptParamOf = printer.javaOptionalParameterTypeOf?.bind (printer);
     if (upOptParamOf !== undefined) {
@@ -23143,13 +22007,12 @@ export function installJavaH144J05SafeAndContainerLocals (transpiler) {
             return printed;
         };
     }
-    const upVarList = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
         const printed = upVarList (node, identation);
         if (node?.declarations?.length !== 1) { return printed; }
         const declaration = node.declarations[0];
         if (!ts.isIdentifier (declaration.name)) { return printed; }
-        const fileName = String (declaration.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/');
+        const fileName = normSourcePath (declaration);
         if (fileName.includes ('/ts/src/test/')) { return printed; }
         const iden = printer.getIden (identation);
         const printedName = printer.printNode (declaration.name, 0);
@@ -23163,10 +22026,9 @@ export function installJavaH144J05SafeAndContainerLocals (transpiler) {
         if (!h143j04FitsLineLimit (printed, candidate, at)) { return printed; }
         typed.set (declaration, pick);
         return candidate;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// ---- H144-J06: null-init, 0-init, Objects.equals-ternary and promise concrete locals
 function h144j06IsBaseThisCall (printer, call) {
     const sigFile = resolvedSignatureFile (printer, call) ?? '';
     if (HELPER_SOURCE_FILE.test (sigFile)) { return true; }
@@ -23219,21 +22081,8 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
     if (depth > 8) { return undefined; }
     const node = unwrapParens (expr);
     if (node === undefined) { return undefined; }
-    if (isNullishInitializer (node)) { return 'NULL'; }
-    if (node.kind === ts.SyntaxKind.StringLiteral || node.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral || ts.isTemplateExpression (node)) { return 'String'; }
-    if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword) { return 'boolean'; }
-    if (node.kind === ts.SyntaxKind.NumericLiteral
-        || (ts.isPrefixUnaryExpression (node) && (node.operator === ts.SyntaxKind.MinusToken || node.operator === ts.SyntaxKind.PlusToken)
-            && node.operand?.kind === ts.SyntaxKind.NumericLiteral)) {
-        const txt = ts.isPrefixUnaryExpression (node) ? node.operand.text : node.text;
-        if (/[.eE]/.test (txt)) { return 'double'; }
-        try {
-            const p = String (printer.printNode (node, 0)).trim ();
-            if (/^-?\d+L$/.test (p)) { return 'long'; }
-            if (/^-?\d+$/.test (p)) { return 'int'; }
-        } catch (e) { /* fall through */ }
-        return 'int';
-    }
+    const litType = javaExprLiteralType (printer, node);
+    if (litType !== undefined) { return litType; }
     if (ts.isPrefixUnaryExpression (node) && node.operator === ts.SyntaxKind.MinusToken) {
         try {
             const p = String (printer.printNode (node, 0)).trim ();
@@ -23242,16 +22091,8 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         } catch (e) { /* fall through */ }
         return undefined;
     }
-    if (ts.isObjectLiteralExpression (node)) { return JAVA_MAP_TYPE; }
-    if (ts.isArrayLiteralExpression (node)) { return JAVA_LIST_LOCAL_TYPE; }
-    if (ts.isPropertyAccessExpression (node) && node.expression.kind === ts.SyntaxKind.ThisKeyword) {
-        const prop = String (node.name.text);
-        if (H143J06_BASE_STRING_FIELDS.has (prop)) { return 'String'; }
-        if (H143J06_BASE_MAP_FIELDS.has (prop)) { return JAVA_MAP_TYPE; }
-        if (prop === 'symbols') { return 'java.util.List<String>'; }
-        if (prop === 'ids') { return JAVA_LIST_LOCAL_TYPE; }
-        return undefined;
-    }
+    const fieldType = javaBaseThisFieldType (node, H143J06_BASE_STRING_FIELDS, 'java.util.List<String>');
+    if (fieldType !== undefined) { return fieldType ?? undefined; }
     if (ts.isPropertyAccessExpression (node) && node.name.text === 'length') {
         const recv = h144j06ExprJavaType (printer, node.expression, scope, typed, depth + 1);
         if (recv === 'String' || recv === JAVA_LIST_LOCAL_TYPE || recv === 'java.util.List<String>') { return 'int'; }
@@ -23259,8 +22100,7 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
     }
     if (ts.isIdentifier (node)) {
         if (node.text === 'undefined') { return 'NULL'; }
-        let decl;
-        try { decl = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve (); } catch (e) { decl = undefined; }
+        const decl = tryResolveValueDecl (printer, node);
         if (decl !== undefined && typed.has (decl)) { return typed.get (decl); }
         const r77 = r77j2IdentifierType (printer, node);
         if (r77 !== undefined) { return h143j06NormalizeType (r77); }
@@ -23298,11 +22138,7 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         if (isThisCall (node)) {
             const name = String (node.expression.name.text);
             if (h144j06IsBaseThisCall (printer, node)) {
-                if (H143J06_BASE_STRING_CALLS.has (name)) { return 'String'; }
-                if (H143J06_BASE_LONG_CALLS.has (name)) { return 'Long'; }
-                if (H143J06_BASE_INT_CALLS.has (name)) { return 'int'; }
-                if (H143J06_BASE_DOUBLE_CALLS.has (name)) { return 'Double'; }
-                if (H143J06_BASE_BOOL_CALLS.has (name)) { return 'Boolean'; }
+                const baseCallType = lookupBaseCallType (name); if (baseCallType !== undefined) { return baseCallType; }
                 if (name === 'parseToNumeric') { return 'Number'; }
                 if (name === 'base64ToBinary') { return 'byte[]'; }
                 if (name === 'sort') { return 'java.util.List<String>'; }
@@ -23389,7 +22225,6 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
         return undefined;
     }
     if (ts.isConditionalExpression (node)) {
-        // Check only value branches for helper/upcast fallbacks; condition may still print Helpers.isEqual before nativeJavaEqualTruthy
         if (!h144j06BranchPrintsClean (printer, node.whenTrue) || !h144j06BranchPrintsClean (printer, node.whenFalse)) { return undefined; }
         const t1 = h144j06ExprJavaType (printer, node.whenTrue, scope, typed, depth + 1);
         const t2 = h144j06ExprJavaType (printer, node.whenFalse, scope, typed, depth + 1);
@@ -23410,13 +22245,18 @@ function h144j06ExprJavaType (printer, expr, scope, typed, depth = 0) {
     }
     return undefined;
 }
-function h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed) {
+function javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed, opts) {
     const checker = printer.getChecker ();
     const own = checker.getSymbolAtLocation (declaration.name);
     if (own === undefined) { return false; }
+    if (opts.checkIndex) {
+        const index = dataflowIndex (printer, scope);
+        if (index === undefined || index.parameterNames.has (sourceName) || index.blockedNames.has (sourceName) || dataflowTypeTokenCollides (index, javaType) || literalTypeTokenShadowed (scope, javaType)) { return false; }
+    }
     const printedName = printer.printNode (declaration.name, 0);
     const badBoxPrefix = javaType === 'Integer' ? 'Long|Double|' : (javaType === 'Long' ? 'Integer|Double|' : (javaType === 'Double' ? 'Integer|Long|' : ''));
     const badCastRe = new RegExp (`\\((?:${badBoxPrefix}String|Boolean|(?:java\\.util\\.)?(?:List|Map)[^)]*)\\)\\s*\\(?${printedName}\\b`);
+    const widenedNumRe = opts.skipWidenedNumCmp ? new RegExp (`\\(\\(Number\\)\\s*${printedName}\\)\\.(?:long|double|int)Value\\(\\)`) : undefined;
     for (const n of identifierIndex (scope).get (sourceName) ?? []) {
         if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
         if (enclosingFunction (n) !== scope || isClassThrowArgument (n)) { return false; }
@@ -23439,22 +22279,24 @@ function h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
         }
         if (ts.isPostfixUnaryExpression (parent) || ts.isPrefixUnaryExpression (parent) || ts.isSpreadElement (parent) || ts.isTypeOfExpression (parent)) { return false; }
         if (ts.isAsExpression (parent) || ts.isTypeAssertion (parent)) { return false; }
-        if (ts.isConditionalExpression (parent) && parent.condition !== host) {
-            const other = parent.whenTrue === host ? parent.whenFalse : parent.whenTrue;
-            const ot = h144j06ExprJavaType (printer, other, scope, typed);
-            if (ot !== 'NULL' && ot !== javaType && !(javaType === 'Number' && H143J06_ALL_NUMERIC.has (ot))) { return false; }
-        }
         if (ts.isArrayLiteralExpression (parent) && ts.isBinaryExpression (parent.parent)
             && parent.parent.left === parent && parent.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-            if (h143j06PairSlotType (printer, host) !== javaType) { return false; }
+            if (!opts.allowPairDestructure || h143j06PairSlotType (printer, host) !== javaType) { return false; }
             continue;
+        }
+        if (ts.isConditionalExpression (parent) && parent.condition !== host) {
+            const other = parent.whenTrue === host ? parent.whenFalse : parent.whenTrue;
+            const ot = opts.exprType (other);
+            const outerCond = opts.allowStrObjectTernary ? unwrapParensUp (parent) : undefined;
+            const okStrObj = ot === 'String' && outerCond?.parent !== undefined && ts.isVariableDeclaration (outerCond.parent) && outerCond.parent.initializer === outerCond;
+            if (!okStrObj && ot !== 'NULL' && ot !== javaType && !(javaType === 'Number' && H143J06_ALL_NUMERIC.has (ot))) { return false; }
         }
         if (ts.isBinaryExpression (parent)) {
             const op = parent.operatorToken.kind;
             if (parent.left === host && op === ts.SyntaxKind.EqualsToken) {
                 if (!writeOk (parent.right)) { return false; }
             } else if (parent.right === host && op === ts.SyntaxKind.EqualsToken) {
-                const lt = h144j06ExprJavaType (printer, parent.left, scope, typed);
+                const lt = opts.exprType (parent.left);
                 if (lt !== undefined && !h143j06AssignCompatible (h143j06BoxType (lt), javaType)) { return false; }
             } else if (parent.left === host && op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment) {
                 return false;
@@ -23463,7 +22305,8 @@ function h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
                 if (!isNullishInitializer (other)) {
                     let cmp = '';
                     try { cmp = String (printer.printNode (parent, 0)); } catch (e) { return false; }
-                    const ot = h144j06ExprJavaType (printer, other, scope, typed);
+                    if (widenedNumRe !== undefined && widenedNumRe.test (cmp)) { continue; }
+                    const ot = opts.exprType (other);
                     if (javaType === 'Number') {
                         if (!cmp.includes ('Objects.equals(') && !cmp.includes ('Helpers.isEqual(')) { return false; }
                         if (other?.kind === ts.SyntaxKind.NumericLiteral || (ot !== undefined && H143J06_ALL_NUMERIC.has (ot))) { return false; }
@@ -23479,7 +22322,7 @@ function h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
                 try { p = String (printer.printNode (parent, 0)); } catch (e) { return false; }
                 if (p.includes ('Helpers.') || p.includes ('switch (')) { return false; }
                 const other = parent.left === host ? parent.right : parent.left;
-                const ot = h144j06ExprJavaType (printer, other, scope, typed);
+                const ot = opts.exprType (other);
                 if (ot !== 'String' && !H143J06_ALL_NUMERIC.has (ot)) { return false; }
             } else if (op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken || op === ts.SyntaxKind.SlashToken || op === ts.SyntaxKind.PercentToken
                 || op === ts.SyntaxKind.LessThanToken || op === ts.SyntaxKind.LessThanEqualsToken || op === ts.SyntaxKind.GreaterThanToken || op === ts.SyntaxKind.GreaterThanEqualsToken
@@ -23495,7 +22338,7 @@ function h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
             if (javaType === 'Number' && ts.isPropertyAccessExpression (callee) && ts.isIdentifier (callee.expression) && callee.expression.text === 'Math') { return false; }
             if (ts.isIdentifier (callee) && [ 'Number', 'Boolean' ].includes (String (callee.text))) { return false; }
             if (ts.isPropertyAccessExpression (callee) && !argumentCastIsSafe (String (callee.name.text), argIdx, javaType)) { return false; }
-            if (isThisOrSuperCall (parent)) {
+            if (isThisOrSuperCall (parent) && !(opts.skipBaseCall && opts.skipBaseCall (parent, callee, argIdx))) {
                 try {
                     const calleeDecl = printer.javaCalleeDeclaration?. (parent);
                     const param = calleeDecl?.parameters?.[argIdx];
@@ -23513,6 +22356,9 @@ function h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaTy
         if (isProFile && feedsInheritedAsyncCall (printer, host, scope)) { return false; }
     }
     return true;
+}
+function h144j06NumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed) {
+    return javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed, { allowPairDestructure: true, exprType: (e) => h144j06ExprJavaType (printer, e, scope, typed) });
 }
 function h144j06StringPlusSafe (printer, declaration, scope, sourceName, typed) {
     const checker = printer.getChecker ();
@@ -23726,14 +22572,11 @@ function h144j06ChooseParenOrNumericType (printer, declaration, scope, trimmedRh
     const destructureOk = (assignment, at) => h143j06PairSlotType (printer, assignment.left.elements[at]) === candidate;
     return h144j06SafeToNarrow (printer, declaration, scope, String (declaration.name.text), candidate, isProFile, writeOk, destructureOk, typed) ? candidate : undefined;
 }
-export function installJavaH144J06NullZeroAndTernaryLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaH144J06Patched) { return; }
-    printer._javaH144J06Patched = true;
+function installJavaH144J06NullZeroAndTernaryLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH144J06Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
     if (typeof printer.printPrefixUnaryExpression === 'function') {
-        const upstreamPrefix = printer.printPrefixUnaryExpression.bind (printer);
-        printer.printPrefixUnaryExpression = function (node, identation) {
+        wrapPrinter (printer, 'printPrefixUnaryExpression', function (upstreamPrefix, node, identation) {
             const out = upstreamPrefix (node, identation);
             if (node?.operator !== ts.SyntaxKind.MinusToken || typeof out !== 'string' || !out.startsWith ('Helpers.opNeg(') || !out.endsWith (')')) { return out; }
             const leftSide = out.slice ('Helpers.opNeg('.length, -1);
@@ -23760,11 +22603,10 @@ export function installJavaH144J06NullZeroAndTernaryLocals (transpiler) {
                 }
             } catch (e) { /* fall through */ }
             return out;
-        };
+        });
     }
     if (typeof printer.printNativePromiseAllCall === 'function') {
-        const upstreamPromiseAll = printer.printNativePromiseAllCall.bind (printer);
-        printer.printNativePromiseAllCall = function (node) {
+        wrapPrinter (printer, 'printNativePromiseAllCall', function (upstreamPromiseAll, node) {
             const out = upstreamPromiseAll (node);
             if (typeof out !== 'string') { return out; }
             const elements = node?.arguments?.[0]?.elements;
@@ -23781,10 +22623,9 @@ export function installJavaH144J06NullZeroAndTernaryLocals (transpiler) {
                 } catch (e) { /* ignore */ }
             }
             return res;
-        };
+        });
     }
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || node.parent?.kind === ts.SyntaxKind.ForStatement) { return printed; }
@@ -23827,10 +22668,9 @@ export function installJavaH144J06NullZeroAndTernaryLocals (transpiler) {
         if (lineLen <= 400 && (lineLen - 6 + shortPick.length) > 400) { return printed; }
         typed.set (declaration, pick);
         return printed.slice (0, at) + `${iden}${pick} ${printedName} = ${rhs}`;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// ---- H145-J02: Java remaining blob elimination typing hooks
 const H145J02_DICT_SIGN_FILES = new Set ([
     'ts/src/coinbaseinternational.ts',
     'ts/src/lighter.ts',
@@ -23954,10 +22794,8 @@ function h145j02ChoosePairTargetLocal (printer, declaration, typed) {
     }
     return undefined;
 }
-export function installJavaH145J02BlobTyping (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || printer._javaH145J02Patched) { return; }
-    printer._javaH145J02Patched = true;
+function installJavaH145J02BlobTyping (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH145J02Patched'); if (!printer) { return; }
     const typed = new WeakMap ();
     const upOptParamOf = printer.javaOptionalParameterTypeOf?.bind (printer);
     if (upOptParamOf !== undefined) {
@@ -24050,7 +22888,7 @@ export function installJavaH145J02BlobTyping (transpiler) {
                 return h143j04PairRewriteBlock (printer, printed, names.join ('') + 'Variable', types, targets, typed);
             }
             if (!ts.isIdentifier (declaration.name)) { return printed; }
-            const fileName = String (declaration.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/');
+            const fileName = normSourcePath (declaration);
             if (fileName.includes ('/ts/src/test/') || !H145J02_ASYNC_PAIR_METHODS[h143j04RelPath (declaration)]) { return printed; }
             const iden = printer.getIden (identation);
             const printedName = printer.printNode (declaration.name, 0);
@@ -24081,7 +22919,6 @@ export function installJavaH145J02BlobTyping (transpiler) {
     }
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// ---- H145-J03: Java untyped ternary & guarded-index concrete locals
 const H145J03_TEST_PATH = /[\\/]ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
 const H145J03_STR_LIST_TYPE = 'java.util.List<String>';
 const H145J03_MAP_LIST_TYPE = 'java.util.List<java.util.Map<String, Object>>';
@@ -24154,8 +22991,7 @@ function h145j03IsGuardedGetRhs (trimmedRhs) {
 }
 function h145j03KnownConcreteListType (printer, expr, scope, narrowedContainers) {
     if (expr === undefined || !ts.isIdentifier (expr)) { return undefined; }
-    let decl;
-    try { decl = printer.getChecker ().getSymbolAtLocation (expr)?.valueDeclaration?.resolve (); } catch (e) { decl = undefined; }
+    const decl = tryResolveValueDecl (printer, expr);
     if (decl !== undefined) {
         if (narrowedContainers.has (decl)) { return narrowedContainers.get (decl); }
         if (ts.isVariableDeclaration (decl)) {
@@ -24176,8 +23012,7 @@ function h145j03ExprJavaType (printer, expr, scope, typed, narrowedContainers, d
     const node = unwrapParens (expr);
     if (node === undefined) { return undefined; }
     if (ts.isIdentifier (node)) {
-        let decl;
-        try { decl = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve (); } catch (e) { decl = undefined; }
+        const decl = tryResolveValueDecl (printer, node);
         if (decl !== undefined) {
             if (typed.has (decl)) { return typed.get (decl); }
             if (narrowedContainers.has (decl)) { return narrowedContainers.get (decl); }
@@ -24314,113 +23149,7 @@ function h145j03StringUsesSafe (printer, declaration, scope, sourceName, isProFi
     return true;
 }
 function h145j03NumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed, narrowedContainers) {
-    const checker = printer.getChecker ();
-    const own = checker.getSymbolAtLocation (declaration.name);
-    if (own === undefined) { return false; }
-    const index = dataflowIndex (printer, scope);
-    if (index === undefined || index.parameterNames.has (sourceName) || index.blockedNames.has (sourceName)
-        || dataflowTypeTokenCollides (index, javaType) || literalTypeTokenShadowed (scope, javaType)) { return false; }
-    const printedName = printer.printNode (declaration.name, 0);
-    const badBoxPrefix = javaType === 'Integer' ? 'Long|Double|' : (javaType === 'Long' ? 'Integer|Double|' : (javaType === 'Double' ? 'Integer|Long|' : ''));
-    const badCastRe = new RegExp (`\\((?:${badBoxPrefix}String|Boolean|(?:java\\.util\\.)?(?:List|Map)[^)]*)\\)\\s*\\(?${printedName}\\b`);
-    for (const n of identifierIndex (scope).get (sourceName) ?? []) {
-        if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
-        if (enclosingFunction (n) !== scope || isClassThrowArgument (n)) { return false; }
-        const host = unwrapParensUp (n);
-        const parent = host.parent;
-        if (parent === undefined) { continue; }
-        if (ts.isVariableDeclaration (parent) && parent.name === host) { continue; }
-        if (ts.isElementAccessExpression (parent) && parent.expression === host) { return false; }
-        if (ts.isReturnStatement (parent)) {
-            const rt = typeof printer.javaNativeReturnType === 'function' ? h143j06NormalizeType (printer.javaNativeReturnType (scope)) : undefined;
-            if (rt !== undefined && rt !== javaType) { return false; }
-        }
-        if (ts.isPropertyAccessExpression (parent)) {
-            if (parent.name === host) { continue; }
-            if (parent.expression === host && ts.isCallExpression (parent.parent) && parent.parent.expression === parent && numericReceiverCallIsSafe (String (parent.name.text))) { continue; }
-            return false;
-        }
-        if (ts.isPostfixUnaryExpression (parent) || ts.isPrefixUnaryExpression (parent) || ts.isSpreadElement (parent) || ts.isTypeOfExpression (parent)) { return false; }
-        if (ts.isAsExpression (parent) || ts.isTypeAssertion (parent)) { return false; }
-        if (ts.isArrayLiteralExpression (parent) && ts.isBinaryExpression (parent.parent)
-            && parent.parent.left === parent && parent.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) { return false; }
-        if (ts.isConditionalExpression (parent) && parent.condition !== host) {
-            const other = parent.whenTrue === host ? parent.whenFalse : parent.whenTrue;
-            const ot = h145j03ExprJavaType (printer, other, scope, typed, narrowedContainers);
-            // Boxed numeric paired with String in an Object-typed ternary is reference lub(Box, String) -> Object (no unboxing)
-            const outerCond = unwrapParensUp (parent);
-            const okStrObjectTernary = ot === 'String' && outerCond.parent !== undefined && ts.isVariableDeclaration (outerCond.parent) && outerCond.parent.initializer === outerCond;
-            if (!okStrObjectTernary && ot !== 'NULL' && ot !== javaType && !(javaType === 'Number' && H143J06_ALL_NUMERIC.has (ot))) { return false; }
-        }
-        if (ts.isBinaryExpression (parent)) {
-            const op = parent.operatorToken.kind;
-            if (parent.left === host && op === ts.SyntaxKind.EqualsToken) {
-                if (!writeOk (parent.right)) { return false; }
-            } else if (parent.right === host && op === ts.SyntaxKind.EqualsToken) {
-                const lt = h145j03ExprJavaType (printer, parent.left, scope, typed, narrowedContainers);
-                if (lt !== undefined && !h143j06AssignCompatible (h143j06BoxType (lt), javaType)) { return false; }
-            } else if (parent.left === host && op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment) {
-                return false;
-            } else if (op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken) {
-                const other = unwrapParens (parent.left === host ? parent.right : parent.left);
-                if (!isNullishInitializer (other)) {
-                    let cmp = '';
-                    try { cmp = String (printer.printNode (parent, 0)); } catch (e) { return false; }
-                    const ot = h145j03ExprJavaType (printer, other, scope, typed, narrowedContainers);
-                    if (javaType === 'Number') {
-                        if (!cmp.includes ('Objects.equals(') && !cmp.includes ('Helpers.isEqual(')) { return false; }
-                        if (other?.kind === ts.SyntaxKind.NumericLiteral || (ot !== undefined && H143J06_ALL_NUMERIC.has (ot))) { return false; }
-                    } else if (ot !== undefined && H143J06_ALL_NUMERIC.has (ot)) {
-                        if (h143j06BoxType (ot) !== javaType) { return false; }
-                    } else if (!cmp.includes ('Helpers.isEqual(') && !cmp.includes ('Objects.equals(')) {
-                        return false;
-                    }
-                }
-            } else if (op === ts.SyntaxKind.PlusToken) {
-                if (javaType === 'Number') { return false; }
-                let p = '';
-                try { p = String (printer.printNode (parent, 0)); } catch (e) { return false; }
-                if (p.includes ('Helpers.') || p.includes ('switch (')) { return false; }
-                const other = parent.left === host ? parent.right : parent.left;
-                const ot = h145j03ExprJavaType (printer, other, scope, typed, narrowedContainers);
-                if (ot !== 'String' && !H143J06_ALL_NUMERIC.has (ot)) { return false; }
-            } else if (op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken || op === ts.SyntaxKind.SlashToken || op === ts.SyntaxKind.PercentToken
-                || op === ts.SyntaxKind.LessThanToken || op === ts.SyntaxKind.LessThanEqualsToken || op === ts.SyntaxKind.GreaterThanToken || op === ts.SyntaxKind.GreaterThanEqualsToken
-                || op === ts.SyntaxKind.AmpersandToken || op === ts.SyntaxKind.BarToken || op === ts.SyntaxKind.CaretToken
-                || op === ts.SyntaxKind.LessThanLessThanToken || op === ts.SyntaxKind.GreaterThanGreaterThanToken || op === ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken) {
-                if (javaType === 'Number') { return false; }
-            }
-        }
-        if (ts.isCallExpression (parent) && parent.arguments.indexOf (host) !== -1) {
-            const argIdx = parent.arguments.indexOf (host);
-            const callee = parent.expression;
-            if (ts.isPropertyAccessExpression (callee) && ts.isIdentifier (callee.expression) && callee.expression.text === 'Number') { return false; }
-            if (javaType === 'Number' && ts.isPropertyAccessExpression (callee) && ts.isIdentifier (callee.expression) && callee.expression.text === 'Math') { return false; }
-            if (ts.isIdentifier (callee) && [ 'Number', 'Boolean' ].includes (String (callee.text))) { return false; }
-            if (ts.isPropertyAccessExpression (callee) && !argumentCastIsSafe (String (callee.name.text), argIdx, javaType)) { return false; }
-            if (isThisOrSuperCall (parent)) {
-                const fnName = String (callee.name.text);
-                const isBaseObjectSlot = (h144j04IsBaseCall (printer, parent) || h144j06IsBaseThisCall (printer, parent))
-                    && (H145J03_BASE_OBJECT_ALL_ARGS.has (fnName) || (argIdx === 0 && H145J03_BASE_OBJECT_NUMERIC_ARG0.has (fnName)));
-                if (!isBaseObjectSlot) {
-                    try {
-                        const calleeDecl = printer.javaCalleeDeclaration?. (parent);
-                        const param = calleeDecl?.parameters?.[argIdx];
-                        if (param !== undefined && param.dotDotDotToken === undefined) {
-                            const pt = h143j06NormalizeType (printer.javaFixedParameterPrintedType?. (param) ?? printer.javaOptionalParameterType?. (param));
-                            if (pt !== undefined && !h143j06AssignCompatible (h143j06BoxType (pt), javaType)) { return false; }
-                        }
-                    } catch (e) { /* fall through */ }
-                }
-            }
-            try {
-                const cp = String (printer.printNode (parent, 0));
-                if (badCastRe.test (cp)) { return false; }
-            } catch (e) { /* fall through */ }
-        }
-        if (isProFile && feedsInheritedAsyncCall (printer, host, scope)) { return false; }
-    }
-    return true;
+    return javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed, { checkIndex: true, allowStrObjectTernary: true, exprType: (e) => h145j03ExprJavaType (printer, e, scope, typed, narrowedContainers), skipBaseCall: (parent, callee, argIdx) => (h144j04IsBaseCall (printer, parent) || h144j06IsBaseThisCall (printer, parent)) && (H145J03_BASE_OBJECT_ALL_ARGS.has (String (callee.name.text)) || (argIdx === 0 && H145J03_BASE_OBJECT_NUMERIC_ARG0.has (String (callee.name.text)))) });
 }
 function h145j03ElemUsesSafe (printer, declaration, scope, elemType, isProFile, typed, narrowedContainers) {
     const sourceName = String (declaration.name.text);
@@ -24845,16 +23574,13 @@ function h145j03ChooseTernaryOrGuardedBinary (printer, declaration, scope, trimm
     }
     return undefined;
 }
-export function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaH145J03Patched) { return; }
-    printer._javaH145J03Patched = true;
+function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH145J03Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
     const narrowedContainers = new WeakMap ();
     const allowedElemDecls = new WeakMap ();
     if (typeof printer.printCallExpression === 'function') {
-        const upstreamCall = printer.printCallExpression.bind (printer);
-        printer.printCallExpression = function (node, identation) {
+        wrapPrinter (printer, 'printCallExpression', function (upstreamCall, node, identation) {
             const out = upstreamCall (node, identation);
             if (typeof out !== 'string' || !node?.expression || !ts.isPropertyAccessExpression (node.expression)
                 || node.expression.name.text !== 'push' || !ts.isIdentifier (node.expression.expression)) {
@@ -24870,11 +23596,10 @@ export function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
                     .split (`((List<Object>)${recv}).add(`).join (`${recv}.add(`)
                     .split (`((List<Object>) ${recv}).add(`).join (`${recv}.add(`);
             } catch (e) { return out; }
-        };
+        });
     }
     if (typeof printer.printElementAccessExpression === 'function') {
-        const upstreamElem = printer.printElementAccessExpression.bind (printer);
-        printer.printElementAccessExpression = function (node, identation) {
+        wrapPrinter (printer, 'printElementAccessExpression', function (upstreamElem, node, identation) {
             const out = upstreamElem (node, identation);
             if (typeof out !== 'string' || !node?.expression || !ts.isIdentifier (node.expression) || !h145j03HasWildcardCast (out)) {
                 return out;
@@ -24893,10 +23618,9 @@ export function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
                     .split (`((List<?>)${recv})`).join (recv)
                     .split (`((List<?>) ${recv})`).join (recv);
             } catch (e) { return out; }
-        };
+        });
     }
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)
@@ -24959,10 +23683,9 @@ export function installJavaH145J03TernaryAndGuardedIndexLocals (transpiler) {
         if (!h144j04FitsLineLimit (printed, candidate, at)) { return printed; }
         typed.set (declaration, pick);
         return candidate;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration) ?? narrowedContainers.get (declaration));
 }
-// ---- H145-J04: concrete typing for awaited publicPostInfo, requestWs, watch*, requestPrivate, subscribe, ethRpc & venue helpers
 const H145J04_AWAIT_LOCALS = {
     'ts/src/hyperliquid.ts': {
         'fetchStatus': { 'response': { callee: 'publicPostInfo', kind: 'callAsync', type: JAVA_MAP_TYPE } },
@@ -25307,13 +24030,10 @@ function h145j04FitsFirstLine (before, after, at) {
     const newLine = (newEnd === -1 ? after.slice (at) : after.slice (at, newEnd)).replace (/java\.util\.concurrent\./g, '').replace (/java\.util\./g, '');
     return oldLine.length > 400 || newLine.length <= 400;
 }
-export function installJavaH145J04AwaitLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || typeof printer.printMethodDeclaration !== 'function' || printer._javaH145J04Patched) { return; }
-    printer._javaH145J04Patched = true;
+function installJavaH145J04AwaitLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH145J04Patched', 'printVariableDeclarationList', 'printMethodDeclaration'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstreamMethod = printer.printMethodDeclaration.bind (printer);
-    printer.printMethodDeclaration = function (node, identation) {
+    wrapPrinter (printer, 'printMethodDeclaration', function (upstreamMethod, node, identation) {
         let printed = upstreamMethod (node, identation);
         if (typeof printed !== 'string' || node?.kind !== ts.SyntaxKind.MethodDeclaration || !ts.isIdentifier (node.name)) { return printed; }
         const file = h145j04NormalizedFile (node);
@@ -25343,9 +24063,8 @@ export function installJavaH145J04AwaitLocals (transpiler) {
             }
         }
         return printed;
-    };
-    const upstreamDecl = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    });
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstreamDecl, node, identation) {
         const printed = upstreamDecl (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name)
@@ -25391,10 +24110,9 @@ export function installJavaH145J04AwaitLocals (transpiler) {
         if (!h145j04FitsFirstLine (printed, candidate, at)) { return printed; }
         typed.set (declaration, spec.type);
         return candidate;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// ---- H145-J05: typed Java safeValue, handleOption, parseJson, safeString, safeNumber & container locals
 const H145J05_STRING_KEYED_SAFE = new Set ([
     'safeString', 'safeString2', 'safeStringN', 'safeStringLower', 'safeStringLower2', 'safeStringUpper', 'safeStringUpper2',
     'safeInteger', 'safeInteger2', 'safeIntegerN', 'safeIntegerProduct', 'safeIntegerProduct2',
@@ -25464,10 +24182,7 @@ function h145j05IsStringKeyedSafeUse (use) {
     const key = unwrapParens (p.arguments?.[1]);
     if (key === undefined) { return false; }
     if (ts.isStringLiteral (key)) { return true; }
-    if (callee === 'safeStringList' && ts.isArrayLiteralExpression (key) && key.elements.length > 0 && key.elements.every ((el) => ts.isStringLiteral (unwrapParens (el)))) {
-        return true;
-    }
-    return false;
+    return callee === 'safeStringList' && ts.isArrayLiteralExpression (key) && key.elements.length > 0 && key.elements.every ((el) => ts.isStringLiteral (unwrapParens (el)));
 }
 function h145j05IsCleanCacheOrExtendUse (use) {
     const host = unwrapParensUp (use);
@@ -25816,10 +24531,8 @@ function h145j05NumberCycleDecls (printer, scope) {
     }
     return candidates;
 }
-export function installJavaH145J05SafeOptionJsonLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaH145J05Patched) { return; }
-    printer._javaH145J05Patched = true;
+function installJavaH145J05SafeOptionJsonLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH145J05Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
     const presenceFlagged = new WeakSet ();
     const reassignedSafeCalls = new WeakMap ();
@@ -25834,8 +24547,7 @@ export function installJavaH145J05SafeOptionJsonLocals (transpiler) {
         return numberCycleCache.get (scope);
     };
     if (typeof printer.printBinaryExpression === 'function') {
-        const upBin = printer.printBinaryExpression.bind (printer);
-        printer.printBinaryExpression = function (node, identation) {
+        wrapPrinter (printer, 'printBinaryExpression', function (upBin, node, identation) {
             try {
                 for (const side of [ node?.left, node?.right ]) {
                     const inner = unwrapParens (side);
@@ -25850,11 +24562,10 @@ export function installJavaH145J05SafeOptionJsonLocals (transpiler) {
                 }
             } catch (e) { /* fall through */ }
             return upBin (node, identation);
-        };
+        });
     }
     if (typeof printer.printCallExpression === 'function') {
-        const upCall = printer.printCallExpression.bind (printer);
-        printer.printCallExpression = function (node, identation) {
+        wrapPrinter (printer, 'printCallExpression', function (upCall, node, identation) {
             const out = upCall (node, identation);
             if (typeof out !== 'string' || !out.startsWith ('this.safeValue(') || !isThisCall (node) || node.expression.name.text !== 'safeValue') { return out; }
             try {
@@ -25869,15 +24580,14 @@ export function installJavaH145J05SafeOptionJsonLocals (transpiler) {
                 }
             } catch (e) { /* fall through */ }
             return out;
-        };
+        });
     }
-    const upVarList = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upVarList, node, identation) {
         const printed = upVarList (node, identation);
         if (node?.declarations?.length !== 1 || typeof printed !== 'string') { return printed; }
         const decl = node.declarations[0];
         if (!ts.isIdentifier (decl.name) || decl.initializer === undefined || node.parent?.kind === ts.SyntaxKind.ForStatement) { return printed; }
-        const fileName = String (decl.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/');
+        const fileName = normSourcePath (decl);
         if (fileName.includes ('/ts/src/test/')) { return printed; }
         const iden = printer.getIden (identation);
         const printedName = printer.printNode (decl.name, 0);
@@ -25985,10 +24695,9 @@ export function installJavaH145J05SafeOptionJsonLocals (transpiler) {
         if (isPresence) { presenceFlagged.add (decl); }
         if (reassignSpec !== undefined) { reassignedSafeCalls.set (decl, reassignSpec); }
         return candidate;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
 }
-// ---- H145-J06: null-init, 0/empty-init, ident copy & split-string concrete locals
 const H145J06_BASE_STRING_FIELDS = new Set ([ ...H143J06_BASE_STRING_FIELDS, 'id', 'version' ]);
 const H145J06_BASE_STRING_CALLS = new Set ([ ...H143J06_BASE_STRING_CALLS, 'rsa' ]);
 const H145J06_OBJECT_PARAM_BASE_METHODS = new Set ([
@@ -26098,8 +24807,7 @@ function h145j06ForwardLocalType (printer, decl, scope, typed, visiting, depth) 
                 && (init.argumentExpression.text === '0' || init.argumentExpression.text === '1')
                 && ts.isIdentifier (unwrapParens (init.expression))) {
                 const holderIdent = unwrapParens (init.expression);
-                let holderDecl;
-                try { holderDecl = printer.getChecker ().getSymbolAtLocation (holderIdent)?.valueDeclaration?.resolve (); } catch (e) { holderDecl = undefined; }
+                const holderDecl = tryResolveValueDecl (printer, holderIdent);
                 if (holderDecl !== undefined && ts.isVariableDeclaration (holderDecl) && holderDecl.initializer !== undefined
                     && (holderDecl.parent?.flags & ts.NodeFlags.Const) !== 0) {
                     const pTypes = pairCallTypes (printer, holderDecl.initializer);
@@ -26145,21 +24853,8 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
     if (depth > 8) { return undefined; }
     const node = unwrapParens (expr);
     if (node === undefined) { return undefined; }
-    if (isNullishInitializer (node)) { return 'NULL'; }
-    if (node.kind === ts.SyntaxKind.StringLiteral || node.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral || ts.isTemplateExpression (node)) { return 'String'; }
-    if (node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword) { return 'boolean'; }
-    if (node.kind === ts.SyntaxKind.NumericLiteral
-        || (ts.isPrefixUnaryExpression (node) && (node.operator === ts.SyntaxKind.MinusToken || node.operator === ts.SyntaxKind.PlusToken)
-            && node.operand?.kind === ts.SyntaxKind.NumericLiteral)) {
-        const txt = ts.isPrefixUnaryExpression (node) ? node.operand.text : node.text;
-        if (/[.eE]/.test (txt)) { return 'double'; }
-        try {
-            const p = String (printer.printNode (node, 0)).trim ();
-            if (/^-?\d+L$/.test (p)) { return 'long'; }
-            if (/^-?\d+$/.test (p)) { return 'int'; }
-        } catch (e) { /* fall through */ }
-        return 'int';
-    }
+    const litType = javaExprLiteralType (printer, node);
+    if (litType !== undefined) { return litType; }
     if (ts.isPrefixUnaryExpression (node) && node.operator === ts.SyntaxKind.MinusToken) {
         try {
             const p = String (printer.printNode (node, 0)).trim ();
@@ -26178,16 +24873,8 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
     if (ts.isNewExpression (node) && ts.isIdentifier (node.expression) && /(?:Error|Exception)$/.test (node.expression.text)) {
         return 'Exception';
     }
-    if (ts.isObjectLiteralExpression (node)) { return JAVA_MAP_TYPE; }
-    if (ts.isArrayLiteralExpression (node)) { return JAVA_LIST_LOCAL_TYPE; }
-    if (ts.isPropertyAccessExpression (node) && node.expression.kind === ts.SyntaxKind.ThisKeyword) {
-        const prop = String (node.name.text);
-        if (H145J06_BASE_STRING_FIELDS.has (prop)) { return 'String'; }
-        if (H143J06_BASE_MAP_FIELDS.has (prop)) { return JAVA_MAP_TYPE; }
-        if (prop === 'symbols') { return JAVA_STRING_LIST_TYPE; }
-        if (prop === 'ids') { return JAVA_LIST_LOCAL_TYPE; }
-        return undefined;
-    }
+    const fieldType = javaBaseThisFieldType (node, H145J06_BASE_STRING_FIELDS, JAVA_STRING_LIST_TYPE);
+    if (fieldType !== undefined) { return fieldType ?? undefined; }
     if (ts.isPropertyAccessExpression (node) && node.name.text === 'length') {
         const recv = h145j06ExprJavaType (printer, node.expression, scope, typed, visiting, depth + 1);
         if (recv === 'String' || recv === JAVA_LIST_LOCAL_TYPE || recv === JAVA_STRING_LIST_TYPE || recv === H145J06_WILDCARD_LIST_TYPE) { return 'int'; }
@@ -26195,8 +24882,7 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
     }
     if (ts.isIdentifier (node)) {
         if (node.text === 'undefined') { return 'NULL'; }
-        let decl;
-        try { decl = printer.getChecker ().getSymbolAtLocation (node)?.valueDeclaration?.resolve (); } catch (e) { decl = undefined; }
+        const decl = tryResolveValueDecl (printer, node);
         if (decl !== undefined && typed.has (decl)) { return typed.get (decl); }
         if (decl !== undefined && ts.isVariableDeclaration (decl) && decl.parent?.kind === ts.SyntaxKind.CatchClause) { return 'Exception'; }
         const r77 = r77j2IdentifierType (printer, node);
@@ -26403,8 +25089,7 @@ function h145j06ExprJavaType (printer, expr, scope, typed, visiting = new Set ()
         if (lt === JAVA_STRING_LIST_TYPE) {
             const recv = unwrapParens (node.expression);
             if (recv !== undefined && ts.isIdentifier (recv)) {
-                let rdecl;
-                try { rdecl = printer.getChecker ().getSymbolAtLocation (recv)?.valueDeclaration?.resolve (); } catch (e) { rdecl = undefined; }
+                const rdecl = tryResolveValueDecl (printer, recv);
                 if (rdecl !== undefined && ts.isVariableDeclaration (rdecl) && r84j8SplitListLocal (printer, rdecl)) { return 'String'; }
             }
             return undefined;
@@ -26430,113 +25115,7 @@ function h145j06UnifyCandidate (candidate, rhsType) {
     return undefined;
 }
 function h145j06NumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed) {
-    const checker = printer.getChecker ();
-    const own = checker.getSymbolAtLocation (declaration.name);
-    if (own === undefined) { return false; }
-    const printedName = printer.printNode (declaration.name, 0);
-    const badBoxPrefix = javaType === 'Integer' ? 'Long|Double|' : (javaType === 'Long' ? 'Integer|Double|' : (javaType === 'Double' ? 'Integer|Long|' : ''));
-    const badCastRe = new RegExp (`\\((?:${badBoxPrefix}String|Boolean|(?:java\\.util\\.)?(?:List|Map)[^)]*)\\)\\s*\\(?${printedName}\\b`);
-    const widenedNumRe = new RegExp (`\\(\\(Number\\)\\s*${printedName}\\)\\.(?:long|double|int)Value\\(\\)`);
-    for (const n of identifierIndex (scope).get (sourceName) ?? []) {
-        if (n === declaration.name || dataflowNotAUse (n) || checker.getSymbolAtLocation (n) !== own) { continue; }
-        if (enclosingFunction (n) !== scope || isClassThrowArgument (n)) { return false; }
-        const host = unwrapParensUp (n);
-        const parent = host.parent;
-        if (parent === undefined) { continue; }
-        if (ts.isVariableDeclaration (parent) && parent.name === host) { continue; }
-        if (ts.isElementAccessExpression (parent) && parent.expression === host) { return false; }
-        if (ts.isReturnStatement (parent)) {
-            const rt = typeof printer.javaNativeReturnType === 'function' ? h143j06NormalizeType (printer.javaNativeReturnType (scope)) : undefined;
-            if (rt !== undefined && rt !== javaType) { return false; }
-        }
-        if (ts.isPropertyAccessExpression (parent)) {
-            if (parent.name === host) { continue; }
-            if (parent.expression === host && ts.isCallExpression (parent.parent) && parent.parent.expression === parent) {
-                if (!numericReceiverCallIsSafe (String (parent.name.text))) { return false; }
-                continue;
-            }
-            return false;
-        }
-        if (ts.isPostfixUnaryExpression (parent) || ts.isPrefixUnaryExpression (parent) || ts.isSpreadElement (parent) || ts.isTypeOfExpression (parent)) { return false; }
-        if (ts.isAsExpression (parent) || ts.isTypeAssertion (parent)) { return false; }
-        if (ts.isConditionalExpression (parent) && parent.condition !== host) {
-            const other = parent.whenTrue === host ? parent.whenFalse : parent.whenTrue;
-            const ot = h145j06ExprJavaType (printer, other, scope, typed);
-            if (ot !== 'NULL' && ot !== javaType && !(javaType === 'Number' && H143J06_ALL_NUMERIC.has (ot))) { return false; }
-        }
-        if (ts.isArrayLiteralExpression (parent) && ts.isBinaryExpression (parent.parent)
-            && parent.parent.left === parent && parent.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
-            if (h143j06PairSlotType (printer, host) !== javaType) { return false; }
-            continue;
-        }
-        if (ts.isBinaryExpression (parent)) {
-            const op = parent.operatorToken.kind;
-            if (parent.left === host && op === ts.SyntaxKind.EqualsToken) {
-                if (!writeOk (parent.right)) { return false; }
-            } else if (parent.right === host && op === ts.SyntaxKind.EqualsToken) {
-                const lt = h145j06ExprJavaType (printer, parent.left, scope, typed);
-                if (lt !== undefined && !h145j06AssignCompatible (h143j06BoxType (lt), javaType)) { return false; }
-            } else if (parent.left === host && op >= ts.SyntaxKind.FirstCompoundAssignment && op <= ts.SyntaxKind.LastCompoundAssignment) {
-                return false;
-            } else if (op === ts.SyntaxKind.EqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken || op === ts.SyntaxKind.ExclamationEqualsEqualsToken) {
-                const other = unwrapParens (parent.left === host ? parent.right : parent.left);
-                if (!isNullishInitializer (other)) {
-                    let cmp = '';
-                    try { cmp = String (printer.printNode (parent, 0)); } catch (e) { return false; }
-                    if (widenedNumRe.test (cmp)) { continue; }
-                    const ot = h145j06ExprJavaType (printer, other, scope, typed);
-                    if (javaType === 'Number') {
-                        if (!cmp.includes ('Objects.equals(') && !cmp.includes ('Helpers.isEqual(')) { return false; }
-                        if (other?.kind === ts.SyntaxKind.NumericLiteral || (ot !== undefined && H143J06_ALL_NUMERIC.has (ot))) { return false; }
-                    } else if (ot !== undefined && H143J06_ALL_NUMERIC.has (ot)) {
-                        if (h143j06BoxType (ot) !== javaType) { return false; }
-                    } else if (!cmp.includes ('Helpers.isEqual(') && !cmp.includes ('Objects.equals(')) {
-                        return false;
-                    }
-                }
-            } else if (op === ts.SyntaxKind.PlusToken) {
-                if (javaType === 'Number') { return false; }
-                let p = '';
-                try { p = String (printer.printNode (parent, 0)); } catch (e) { return false; }
-                if (p.includes ('Helpers.') || p.includes ('switch (')) { return false; }
-                const other = parent.left === host ? parent.right : parent.left;
-                const ot = h145j06ExprJavaType (printer, other, scope, typed);
-                if (ot !== 'String' && !H143J06_ALL_NUMERIC.has (ot)) { return false; }
-            } else if (op === ts.SyntaxKind.MinusToken || op === ts.SyntaxKind.AsteriskToken || op === ts.SyntaxKind.SlashToken || op === ts.SyntaxKind.PercentToken
-                || op === ts.SyntaxKind.LessThanToken || op === ts.SyntaxKind.LessThanEqualsToken || op === ts.SyntaxKind.GreaterThanToken || op === ts.SyntaxKind.GreaterThanEqualsToken
-                || op === ts.SyntaxKind.AmpersandToken || op === ts.SyntaxKind.BarToken || op === ts.SyntaxKind.CaretToken
-                || op === ts.SyntaxKind.LessThanLessThanToken || op === ts.SyntaxKind.GreaterThanGreaterThanToken || op === ts.SyntaxKind.GreaterThanGreaterThanGreaterThanToken) {
-                if (javaType === 'Number') { return false; }
-            }
-        }
-        if (ts.isCallExpression (parent) && parent.arguments.indexOf (host) !== -1) {
-            const argIdx = parent.arguments.indexOf (host);
-            const callee = parent.expression;
-            if (ts.isPropertyAccessExpression (callee) && ts.isIdentifier (callee.expression) && callee.expression.text === 'Number') { return false; }
-            if (javaType === 'Number' && ts.isPropertyAccessExpression (callee) && ts.isIdentifier (callee.expression) && callee.expression.text === 'Math') { return false; }
-            if (ts.isIdentifier (callee) && [ 'Number', 'Boolean' ].includes (String (callee.text))) { return false; }
-            if (ts.isPropertyAccessExpression (callee) && !argumentCastIsSafe (String (callee.name.text), argIdx, javaType)) { return false; }
-            if (isThisOrSuperCall (parent)) {
-                const calleeName = String (callee.name.text);
-                if (!(H145J06_OBJECT_PARAM_BASE_METHODS.has (calleeName) && h145j06IsBaseOrPredictionCall (printer, parent))) {
-                    try {
-                        const calleeDecl = printer.javaCalleeDeclaration?. (parent);
-                        const param = calleeDecl?.parameters?.[argIdx];
-                        if (param !== undefined && param.dotDotDotToken === undefined) {
-                            const pt = h143j06NormalizeType (printer.javaFixedParameterPrintedType?. (param) ?? printer.javaOptionalParameterType?. (param));
-                            if (pt !== undefined && !h145j06AssignCompatible (h143j06BoxType (pt), javaType)) { return false; }
-                        }
-                    } catch (e) { /* fall through */ }
-                }
-            }
-            try {
-                const cp = String (printer.printNode (parent, 0));
-                if (badCastRe.test (cp)) { return false; }
-            } catch (e) { /* fall through */ }
-        }
-        if (isProFile && feedsInheritedAsyncCall (printer, host, scope)) { return false; }
-    }
-    return true;
+    return javaNumericUsesSafe (printer, declaration, scope, sourceName, javaType, isProFile, writeOk, typed, { allowPairDestructure: true, skipWidenedNumCmp: true, exprType: (e) => h145j06ExprJavaType (printer, e, scope, typed), skipBaseCall: (parent, callee) => H145J06_OBJECT_PARAM_BASE_METHODS.has (String (callee.name.text)) && h145j06IsBaseOrPredictionCall (printer, parent) });
 }
 function h145j06StringPlusSafe (printer, declaration, scope, sourceName, typed) {
     const checker = printer.getChecker ();
@@ -26822,13 +25401,10 @@ function h145j06ChooseLocalType (printer, declaration, scope, kind, typed) {
     const destructureOk = (assignment, at) => h143j06PairSlotType (printer, assignment.left.elements[at]) === candidate;
     return h145j06SafeToNarrow (printer, declaration, scope, sourceName, candidate, isProFile, writeOk, plusEqualsOk, destructureOk, typed) ? candidate : undefined;
 }
-export function installJavaH145J06NullIdentOptLocals (transpiler) {
-    const printer = transpiler?.javaTranspiler;
-    if (!printer || typeof printer.printVariableDeclarationList !== 'function' || printer._javaH145J06Patched) { return; }
-    printer._javaH145J06Patched = true;
+function installJavaH145J06NullIdentOptLocals (transpiler) {
+    const printer = guardPrinter (transpiler, '_javaH145J06Patched', 'printVariableDeclarationList'); if (!printer) { return; }
     const typed = new WeakMap ();
-    const upstream = printer.printVariableDeclarationList.bind (printer);
-    printer.printVariableDeclarationList = function (node, identation) {
+    wrapPrinter (printer, 'printVariableDeclarationList', function (upstream, node, identation) {
         const printed = upstream (node, identation);
         const declaration = node?.declarations?.[0];
         if (declaration === undefined || node.declarations.length !== 1 || !ts.isIdentifier (declaration.name) || node.parent?.kind === ts.SyntaxKind.ForStatement) { return printed; }
@@ -26880,6 +25456,18 @@ export function installJavaH145J06NullIdentOptLocals (transpiler) {
         if (lineLen <= 400 && (lineLen - 6 + shortPick.length) > 400) { return printed; }
         typed.set (declaration, pick);
         return printed.slice (0, at) + `${iden}${pick} ${printedName} = ${rhs}`;
-    };
+    });
     publishJavaDeclaredLocalTypes (printer, (declaration) => typed.get (declaration));
+}
+// ==== Unified Installer Stage Pipeline ====
+const JAVA_LOCAL_TYPE_STAGES = [
+    [ installJavaLocalTypes, patchJavaLiteralLocalTypes, installJavaNumericLocalTypes, patchJavaConsumerStringCasts, patchJavaMapChannelStringCasts, patchJavaStringReceiverCasts, installJavaDeclaredLocalTypes, installJavaObjectParamPositions ],
+    [ installJavaStringListParamTypes, installJavaNullScalarLocalTypes, patchJavaOmitLocalTypes, patchJavaQualifiedDtoListElementLocals, patchJavaStringAccumulatorLists, patchJavaRowAccumulatorLists, patchJavaTupleHolderElementLocals, patchJavaOrderBookCacheLocals, patchJavaDeclaredMapReceiverCasts, patchJavaBaseMapFieldReceiverCasts, patchJavaFreshMapElementWrites, patchJavaDeclaredBoxLiteralEquality, patchJavaObjectKeysLength, patchJavaMapArgIdentity, patchJavaNonNullStringLocals, patchJavaNonNullLongSubtract, installJavaBooleanParams, installJavaStringDefaultParams, installJavaTuplePairReturns, installJavaStringListArgs, installJavaLongSlots, installJavaMapLocals, patchJavaUntilOmitMapWrites, installJavaBooleanFixedParams, installJavaBooleanWriteLocals, installJavaNativeReplace, installJavaStringReturnSites, installJavaFreshObjectMapWrites, installJavaStringCoreArgs, installJavaNativePadStartFirst, installJavaLiteralReplace, installJavaCounterTypes, installJavaMapLocalTypes, installJavaParamTypes, installJavaMapArgAlreadyTyped ],
+    [ installJavaListLocals, installJavaScalarLocals, installJavaParamTypesPreScan, installJavaStringReturns, installJavaPredictionMapLocals, installJavaListParamSlots, installJavaTypedBaseFields, installJavaNonNullMapPuts, installJavaLocalElementWrites, installJavaStringListIndexOf, installJavaR77j2ConditionalLocals, installJ6ReaderLocals, installJavaJ8CopyLocals, installJavaR84j1StringElementLocals, installJavaR84j1BoxElementLocals, installJavaH26j01MapRowLists, installJavaR84j2ContainerLocals, installJavaR84j2GuardedListLocals, installJavaR84j2MapConditionalLocals, installJ84j6TrueOnlyLocals, installJ84j6StringListLocals, installJavaR84j8Locals, installJavaR87j2WsLocals, installJavaR87j2UrlLocals, installJavaR87j3SumCounterLocals, installJavaR87j4SplitLists, installJavaR87j5CalleeStringArgs, installJavaR87j8CopyStringResolver, installJavaR90j2ElementListLocals, installJavaR90j2PromiseAllLocals, installJavaR90j2ElementMapLocals, installJavaR90j3NativeSumLocals, installJavaR90j3CounterLoops, installJavaR90j6StringListReaders, installJavaR90j6AsStringListReaders, installJavaR90j6PairLocals, installJavaR90j6ListCopyLocals, installJavaR90j7MapDelete, installJavaR92j3LongDefaultParams, installJavaR92j3LongFixedParams, installJavaR92j3ParseToIntCompare, installJavaR92j3SafeIntegerOperands, installJavaR92j3HexStringCalls, installJavaR90j8OmitParamLocals, installJavaR92j1AssertedStringLocals, installJavaR92j1StringRowLocals, installJavaR92j2MarketTypeParams, installJavaTypedDefaultReaders, installJavaR92j2MapSlotHandOff, installJavaR92j2StringSlotLocals, installJavaR93j2ListLocals, installJavaBaseMapCallReturns, installJavaBaseMapReturnSites, installJavaMapCopyLocals, installJavaEventsParamsSlots, installJavaCurrenciesByIdReads, installJavaSourceExchangeReads, installJavaTypedOrderbooksField, installJavaNullSeedStructureLocals, installJavaH131J03TestTypes, installJavaH131J04TestTyping, installJavaH140J01TestTypes, installJavaH140J02TestDispatch, installJavaH143J04ContainerLocals, installJavaH143J05Locals, installJavaH143J06ParenAndNullLocals, installJavaH144J03BlobTyping, installJavaH144J04ParenAwaitAndIndexLocals, installJavaH144J05SafeAndContainerLocals, installJavaH144J06NullZeroAndTernaryLocals, installJavaH145J02BlobTyping, installJavaH145J03TernaryAndGuardedIndexLocals, installJavaH145J04AwaitLocals, installJavaH145J05SafeOptionJsonLocals, installJavaH145J06NullIdentOptLocals ],
+];
+export function installJavaLocalTypeStages (transpiler, hooks = []) {
+    for (let i = 0; i < JAVA_LOCAL_TYPE_STAGES.length; i++) {
+        if (hooks[i]) { hooks[i] (transpiler); }
+        for (const install of JAVA_LOCAL_TYPE_STAGES[i]) { install (transpiler); }
+    }
 }

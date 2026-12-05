@@ -1,9 +1,6 @@
 #!/usr/bin/env tsx
-/**
- * Retypes every transpiled `CompletableFuture<Object> <unified>(...)` core to `CompletableFuture<T>`
- * (types from generateJavaWrappers.ts) on every tier at once (Java generics are invariant); the
- * unified types are views over the raw dict, so transpiled consumers need no change.
- */
+// ==== Base & Tier Return Tables ====
+// Retypes transpiled `CompletableFuture<Object> <unified>(...)` cores to `CompletableFuture<T>` across all tiers.
 
 import * as fs from 'fs';
 import {
@@ -103,32 +100,18 @@ export function typedReturnTable(tier: JavaTier): Map<string, MethodInfo> {
     return table;
 }
 
-// isUTAEnabled (): Promise<boolean> (base stub + kucoin), not a unified wrapper
+const simpleMethodInfo = (name: string, javaReturnType: string): MethodInfo => ({ name, javaReturnType, isArray: false, elementType: null, requiredParams: [], optionalParams: [], isWatch: false });
 const BASE_ASYNC_HELPERS: MethodInfo[] = [
-    { name: 'isUTAEnabled', javaReturnType: 'Boolean', isArray: false, elementType: null, requiredParams: [], optionalParams: [], isWatch: false },
-    // ral-84j7: Promise<DepositAddresses> on the base stub and all 10 venue bodies; every body
-    // returns this.indexBy (x, k) (hand-written Map<String, Object>) or a Map-declared local
-    { name: 'fetchDepositAddressesByNetwork', javaReturnType: 'Map<String, Object>', isArray: false, elementType: null, requiredParams: [], optionalParams: [], isWatch: false },
-    // Promise<{}> on the base stub: every venue body returns a response dict, a parse* dict or { 'info': .. }
-    ...[ 'setLeverage', 'setMarginMode', 'setPositionMode', 'cancelAllOrdersAfter' ].map(name => ({ name, javaReturnType: 'Map<String, Object>', isArray: false, elementType: null, requiredParams: [], optionalParams: [], isWatch: false })),
-    // Promise<{}> / Promise<Dict> declarations: every body returns a fee / limit / response dict
-    ...[ 'fetchTransactionFees', 'fetchTradingLimits', 'createSubAccount' ].map(name => ({ name, javaReturnType: 'Map<String, Object>', isArray: false, elementType: null, requiredParams: [], optionalParams: [], isWatch: false })),
-    // Promise<Dict[]> on every declaration: bodies return filterBy*SinceLimit, sortBy or parseBorrowRateHistory rows
-    ...[ 'fetchSettlementHistory', 'fetchMySettlementHistory', 'fetchBorrowRateHistory' ].map(name => ({ name, javaReturnType: 'List<Object>', isArray: false, elementType: null, requiredParams: [], optionalParams: [], isWatch: false })),    // Promise<Dictionary<Dictionary<OHLCV[]>>>: the base stub throws, every venue body returns createOHLCVObject (Map)
-    { name: 'watchOHLCVForSymbols', javaReturnType: 'Map<String, Object>', isArray: false, elementType: null, requiredParams: [], optionalParams: [], isWatch: false },
-    // Promise<AllGreeks> on the base stub and every venue (parseAllGreeks index): the AllGreeks map view
-    { name: 'fetchAllGreeks', javaReturnType: 'AllGreeks', isArray: false, elementType: null, requiredParams: [], optionalParams: [], isWatch: false },
+    simpleMethodInfo('isUTAEnabled', 'Boolean'),
+    simpleMethodInfo('fetchAllGreeks', 'AllGreeks'),
+    ...[ 'fetchDepositAddressesByNetwork', 'setLeverage', 'setMarginMode', 'setPositionMode', 'cancelAllOrdersAfter', 'fetchTransactionFees', 'fetchTradingLimits', 'createSubAccount', 'watchOHLCVForSymbols' ].map(n => simpleMethodInfo(n, 'Map<String, Object>')),
+    ...[ 'fetchSettlementHistory', 'fetchMySettlementHistory', 'fetchBorrowRateHistory' ].map(n => simpleMethodInfo(n, 'List<Object>')),
 ];
-// Promise<Market[]> / Promise<Currencies> on every tier: the raw rows setMarkets reads; TypedSurface wraps them
 const LOAD_SOURCE_CORES: Record<string, string> = { fetchMarkets: 'List<Object>', fetchCurrencies: 'Map<String, Object>' };
-// ral-84j7: base stubs of these typed cores take a type witness on failedFuture (no cast lambda)
 const WITNESS_FAILED_FUTURE = new Set([ 'fetchDepositAddressesByNetwork', 'setLeverage', 'setMarginMode', 'setPositionMode', 'cancelAllOrdersAfter', 'fetchTransactionFees', 'fetchTradingLimits', 'createSubAccount', 'watchOHLCVForSymbols' ]);
-// loadOutcome (): Promise<PredictionOutcomeMarket> sends the outcome dict on every path
 const PREDICTION_BASE_ASYNC_HELPERS: MethodInfo[] = [
-    { name: 'loadOutcome', javaReturnType: 'Map<String, Object>', isArray: false, elementType: null, requiredParams: [], optionalParams: [], isWatch: false },
-    // ral-90j5: sendEvmTransaction (): Promise<string>, one declaration (no venue override); its one
-    // return is the eth_sendRawTransaction tx-hash string
-    { name: 'sendEvmTransaction', javaReturnType: 'String', isArray: false, elementType: null, requiredParams: [], optionalParams: [], isWatch: false },
+    simpleMethodInfo('loadOutcome', 'Map<String, Object>'),
+    simpleMethodInfo('sendEvmTransaction', 'String'),
 ];
 
 const JAVA_BUILTINS = new Set([ 'List', 'Map', 'String', 'Object', 'Long', 'Double', 'Boolean' ]);
@@ -141,16 +124,19 @@ export function qualifyJavaType(javaType: string): string {
         .replace(/\bMap</g, 'java.util.Map<');
 }
 
+const CORE_CONVERTER_BY_TYPE: Record<string, string> = {
+    Long: 'res -> (res instanceof Number n) ? n.longValue() : null',
+    Double: 'res -> (res instanceof Number n) ? n.doubleValue() : null',
+    String: 'res -> (String) res',
+    Boolean: 'res -> (Boolean) res',
+    'Map<String, Object>': 'res -> (java.util.Map<String, Object>) res',
+    'List<Object>': 'res -> (java.util.List<Object>) res',
+};
+
 /** Lambda / constructor reference converting the raw supplyAsync result into the typed value. */
 export function coreConverter(m: MethodInfo): string {
     if (m.isArray && m.elementType) return `res -> ${nativeTypedList('io.github.ccxt.types.' + m.elementType)}`;
-    if (m.javaReturnType === 'Long') return 'res -> (res instanceof Number n) ? n.longValue() : null';
-    if (m.javaReturnType === 'Double') return 'res -> (res instanceof Number n) ? n.doubleValue() : null';
-    if (m.javaReturnType === 'String') return 'res -> (String) res';
-    if (m.javaReturnType === 'Boolean') return 'res -> (Boolean) res';
-    if (m.javaReturnType === 'Map<String, Object>') return 'res -> (java.util.Map<String, Object>) res';
-    if (m.javaReturnType === 'List<Object>') return 'res -> (java.util.List<Object>) res'; // ral-87j7 venue Promise<Dict[]>
-    return `io.github.ccxt.types.${m.javaReturnType}::new`;
+    return CORE_CONVERTER_BY_TYPE[m.javaReturnType] ?? `io.github.ccxt.types.${m.javaReturnType}::new`;
 }
 
 /** Static helper every generated async lambda is passed to (ast-transpiler java `asyncSupplier`); it defaults to VIRTUAL_EXECUTOR. */
@@ -198,52 +184,52 @@ const TYPED_BASE_READERS: Record<string, string> = {
 };
 // BaseExchange.java `java.util.Map<String, Object> extend(Object aa, Object bb)`: only the two-argument
 // overload is typed (`Object extend(Object... objs)` is not)
-const TYPED_BASE_TWO_ARG_READERS: Record<string, string> = { extend: 'Map<String, Object>', indexBy: 'Map<String, Object>' }; // indexBy: BaseExchange.java `java.util.Map<String, Object> indexBy(Object, Object)` (ral-84j7)
+const TYPED_BASE_TWO_ARG_READERS: Record<string, string> = { extend: 'Map<String, Object>', indexBy: 'Map<String, Object>' }; // indexBy: BaseExchange.java `java.util.Map<String, Object> indexBy(Object, Object)`
 // BaseExchange.java credential fields declared `public String <name>;`
 const TYPED_BASE_STRING_FIELDS = new Set([ 'apiKey', 'secret', 'password', 'uid', 'accountId', 'twofa', 'privateKey', 'walletAddress', 'login' ]);
 
-/** Top-level `,`-separated argument count of `this.m(<args>)` (expr already proven a whole call). */
-function topLevelArgCount(expr: string): number {
-    const args = expr.slice(expr.indexOf('(') + 1, -1);
-    if (args.trim() === '') return 0;
-    let depth = 0, quote = '', count = 1;
-    for (let k = 0; k < args.length; k++) {
-        const ch = args[k];
+/** Walk unquoted characters of `s` from `from`; return false from `visit` to abort early. */
+function scanUnquoted(s: string, from: number, visit: (ch: string, idx: number) => boolean | void): boolean {
+    let quote = '';
+    for (let k = from; k < s.length; k++) {
+        const ch = s[k];
         if (quote !== '') {
             if (ch === '\\') k++;
             else if (ch === quote) quote = '';
             continue;
         }
         if (ch === '"' || ch === '\'') quote = ch;
-        else if (ch === '(' || ch === '{' || ch === '[') depth++;
+        else if (visit(ch, k) === false) return false;
+    }
+    return true;
+}
+
+/** Top-level `,`-separated argument count of `this.m(<args>)` (expr already proven a whole call). */
+function topLevelArgCount(expr: string): number {
+    const args = expr.slice(expr.indexOf('(') + 1, -1);
+    if (args.trim() === '') return 0;
+    let depth = 0, count = 1;
+    scanUnquoted(args, 0, (ch, k) => {
+        if (ch === '(' || ch === '{' || ch === '[') depth++;
         else if (ch === ')' || ch === '}' || ch === ']') depth--;
-        else if (ch === '<' && /\w$/.test(args.slice(0, k))) depth++; // generic args `new HashMap<String, Object>`
+        else if (ch === '<' && /\w$/.test(args.slice(0, k))) depth++;
         else if (ch === '>' && depth > 0 && /\w$/.test(args.slice(0, k))) depth--;
         else if (ch === ',' && depth === 0) count++;
-    }
+    });
     return count;
 }
 
 /** Split `expr` on top-level `+`; undefined when another top-level operator would bind looser. */
 function topLevelPlusParts(expr: string): string[] | undefined {
     const parts: string[] = [];
-    let depth = 0, quote = '', start = 0;
-    for (let k = 0; k < expr.length; k++) {
-        const ch = expr[k];
-        if (quote !== '') {
-            if (ch === '\\') k++;
-            else if (ch === quote) quote = '';
-            continue;
-        }
-        if (ch === '"' || ch === '\'') quote = ch;
-        else if (ch === '(') depth++;
+    let depth = 0, start = 0;
+    const ok = scanUnquoted(expr, 0, (ch, k) => {
+        if (ch === '(') depth++;
         else if (ch === ')') depth--;
-        else if (depth === 0 && /[=!<>?:&|]/.test(ch)) return undefined;
-        else if (depth === 0 && ch === '+') {
-            parts.push(expr.slice(start, k).trim());
-            start = k + 1;
-        }
-    }
+        else if (depth === 0 && /[=!<>?:&|]/.test(ch)) return false;
+        else if (depth === 0 && ch === '+') { parts.push(expr.slice(start, k).trim()); start = k + 1; }
+    });
+    if (!ok) return undefined;
     parts.push(expr.slice(start).trim());
     return parts.length > 1 && parts.every(p => p !== '') ? parts : undefined;
 }
@@ -253,24 +239,16 @@ function isStringConcat(expr: string): boolean {
     let e = expr.trim();
     while (e.startsWith('(') && e.endsWith(')') && wholeParens(e)) e = e.slice(1, -1).trim();
     const parts = topLevelPlusParts(e);
-    if (parts === undefined) return false;
-    return parts.some(p => /^"(?:[^"\\]|\\.)*"$/.test(p) || (p.startsWith('(') && isStringConcat(p)));
+    return parts !== undefined && parts.some(p => /^"(?:[^"\\]|\\.)*"$/.test(p) || (p.startsWith('(') && isStringConcat(p)));
 }
 
-function wholeParens(e: string): boolean {
-    let depth = 0, quote = '';
-    for (let k = 0; k < e.length; k++) {
-        const ch = e[k];
-        if (quote !== '') {
-            if (ch === '\\') k++;
-            else if (ch === quote) quote = '';
-            continue;
-        }
-        if (ch === '"' || ch === '\'') quote = ch;
-        else if (ch === '(') depth++;
+function wholeParens(e: string, from = 0): boolean {
+    let depth = 0;
+    const ok = scanUnquoted(e, from, (ch, k) => {
+        if (ch === '(') depth++;
         else if (ch === ')' && --depth === 0 && k !== e.length - 1) return false;
-    }
-    return depth === 0;
+    });
+    return ok && depth === 0;
 }
 
 /** Return types of the methods declared in `source` (`public [static] T name(`), one entry per name with a single spelling. */
@@ -341,21 +319,7 @@ export function supplyReturnContext(source: string, table: Map<string, MethodInf
 /** `this.m(..)` whose parentheses close at the end of `expr`: the receiver method name, else undefined. */
 function wholeThisCall(expr: string): string | undefined {
     const m = /^this\.(\w+)\(/.exec(expr);
-    if (m === null || !expr.endsWith(')')) return undefined;
-    let depth = 0;
-    let quote = '';
-    for (let k = m[0].length - 1; k < expr.length; k++) {
-        const ch = expr[k];
-        if (quote !== '') {
-            if (ch === '\\') k++;
-            else if (ch === quote) quote = '';
-            continue;
-        }
-        if (ch === '"' || ch === '\'') quote = ch;
-        else if (ch === '(') depth++;
-        else if (ch === ')' && --depth === 0 && k !== expr.length - 1) return undefined;
-    }
-    return depth === 0 ? m[1] : undefined;
+    return m !== null && expr.endsWith(')') && wholeParens(expr, m[0].length - 1) ? m[1] : undefined;
 }
 
 /**
@@ -428,7 +392,7 @@ function returnExprHasType(e: string, want: string, ctx?: SupplyReturnContext): 
     // BaseExchange.java `Map safeDict(Object, Object, Map)` / raw `List safeList(Object, Object, List<Object>)`: a typed default picks them
     if (want === 'Map<String, Object>' && call === 'safeDict' && /, new (?:java\.util\.)?HashMap<String, Object>\(\)(?: \{\{\}\})?\)$/.test(e)) return true;
     if (want === 'List<Object>' && call === 'safeList' && /, new (?:java\.util\.)?ArrayList<Object>\((?:Arrays\.asList\(\))?\)\)$/.test(e)) return true;
-    // BaseExchange.java `List<Object> arraySlice(Object, Object[, Object])` (ral-87j7)
+    // BaseExchange.java `List<Object> arraySlice(Object, Object[, Object])`
     if (want === 'List<Object>' && call === 'arraySlice') return true;
     if (want === 'String') {
         const field = /^this\.(\w+)$/.exec(e);
@@ -623,7 +587,6 @@ export function javaTypedCoreDirectReturnSelfTest(): string[] {
         [ 'trailing call keeps cast', 'String', [ 'return this.safeString(a, "k").trim();' ], true ],
         [ 'nested lambda keeps cast', 'String', [ 'String r = null;', 'Object f = (x) -> { return x; };', 'return r;' ], true ],
         [ 'no-cast row keeps typed declaration', 'String', [ 'return this.safeString(parameters, "k");' ], false ],
-        // ral-40c: hand-written / declared return types
         [ 'boolean literal with trailing comment', 'Boolean', [ 'return false;  // stub' ], false ],
         [ 'base safeNumber is Double', 'Double', [ 'return this.safeNumber(parameters, "n", (Object) null);' ], false ],
         [ 'base parseToInt is Long', 'Long', [ 'return this.parseToInt(this.safeInteger(parameters, "n"));' ], false ],
