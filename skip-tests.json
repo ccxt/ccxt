@@ -1387,6 +1387,9 @@
     },
     "foxbit": {
         "skipMethods": {
+            "watchOrderBook": {
+                "timestamp": "the orderbook snapshot frame carries no timestamp, only the updates do"
+            },
             "ticker": {
                 "lastBetweenBidAsk": "low liquidity, stale last price outside the current bid-ask range"
             },

@@ -25,7 +25,7 @@ export default class foxbit extends Exchange {
             'version': '1',
             'comment': 'Foxbit Exchange',
             'certified': false,
-            'pro': false,
+            'pro': true,
             'has': {
                 'CORS': true,
                 'spot': true,
