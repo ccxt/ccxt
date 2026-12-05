@@ -3454,6 +3454,10 @@ class binance extends binance$1["default"] {
         const sandboxMode = this.safeBool(this.options, 'sandboxMode', false);
         const demoMode = this.safeBool(this.options, 'enableDemoTrading', false);
         const isDemoEnv = (demoMode) || (sandboxMode);
+        const canFetchStockMarkets = (!isDemoEnv) && (this.apiKey !== undefined && this.apiKey !== '');
+        if (canFetchStockMarkets && this.inArray('spot', rawFetchMarkets) && this.inArray('stock', rawFetchMarkets)) {
+            throw new errors.ExchangeError(this.id + ' fetchMarkets() cannot load spot and stock markets together because they share the same symbol namespace');
+        }
         const fetchMarkets = [];
         for (let i = 0; i < rawFetchMarkets.length; i++) {
             const type = this.safeString(rawFetchMarkets, i);
@@ -3485,7 +3489,7 @@ class binance extends binance$1["default"] {
                 promisesRaw.push(this.eapiPublicGetExchangeInfo(params));
             }
             else if (marketType === 'stock') {
-                if ((!isDemoEnv) && (this.apiKey !== undefined && this.apiKey !== '')) {
+                if (canFetchStockMarkets) {
                     promisesRaw.push(this.sapiGetEquityMarketExchangeInfo(params));
                 }
             }

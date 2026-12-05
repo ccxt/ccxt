@@ -179459,7 +179459,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                         //               |
                         //               V
                         client.throttle(cost).then(()=>{
-                            client.send(message);
+                            return client.send(message);
                         }).catch((e)=>{
                             for(let i = 0; i < missingSubscriptions.length; i++){
                                 const subscribeHash = missingSubscriptions[i];
@@ -179538,7 +179538,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
                         //               |
                         //               V
                         client.throttle(cost).then(()=>{
-                            client.send(message);
+                            return client.send(message);
                         }).catch((e)=>{
                             client.onError(e);
                         });
@@ -207448,6 +207448,10 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
         const sandboxMode = this.safeBool(this.options, 'sandboxMode', false);
         const demoMode = this.safeBool(this.options, 'enableDemoTrading', false);
         const isDemoEnv = demoMode || sandboxMode;
+        const canFetchStockMarkets = !isDemoEnv && this.apiKey !== undefined && this.apiKey !== '';
+        if (canFetchStockMarkets && this.inArray('spot', rawFetchMarkets) && this.inArray('stock', rawFetchMarkets)) {
+            throw new _base_errors_js__rspack_import_2.ExchangeError(this.id + ' fetchMarkets() cannot load spot and stock markets together because they share the same symbol namespace');
+        }
         const fetchMarkets = [];
         for(let i = 0; i < rawFetchMarkets.length; i++){
             const type = this.safeString(rawFetchMarkets, i);
@@ -207475,7 +207479,7 @@ class binance extends _abstract_binance_js__rspack_import_0/* ["default"] */.A {
             } else if (marketType === 'option') {
                 promisesRaw.push(this.eapiPublicGetExchangeInfo(params));
             } else if (marketType === 'stock') {
-                if (!isDemoEnv && this.apiKey !== undefined && this.apiKey !== '') {
+                if (canFetchStockMarkets) {
                     promisesRaw.push(this.sapiGetEquityMarketExchangeInfo(params));
                 }
             } else {
@@ -228058,7 +228062,7 @@ class bingx extends _abstract_bingx_js__rspack_import_0/* ["default"] */.A {
      * @param {string} [params.positionSide] *contract only* position direction, required for single position as BOTH, for both long and short positions only LONG or SHORT can be chosen, defaults to LONG if empty
      * @param {string} [params.reduceOnly] *contract only* true or false, default=false for single position mode. this parameter is not accepted for both long and short positions mode
      * @param {float} [params.priceRate] *contract only* for type TRAILING_STOP_Market or TRAILING_TP_SL, Max = 1
-     * @param {string} [params.workingType] *contract only* StopPrice trigger price types, MARK_PRICE (default), CONTRACT_PRICE, or INDEX_PRICE
+     * @param {string} [params.workingType] *contract only* StopPrice trigger price types, MARK_PRICE (default) or CONTRACT_PRICE
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */ async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -373749,12 +373753,12 @@ class gemini extends _abstract_gemini_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name gemini#fetchOHLCV
-     * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://docs.gemini.com/rest-api/#candles
+     * @description fetches OHLCV candles from Gemini's latest window; older windows cannot be requested or paginated
+     * @see https://developer.gemini.com/trading/rest-api/market-data/list-candles
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
+     * @param {int} [since] inclusive timestamp in ms for local filtering; a date before the window does not retrieve older candles
+     * @param {int} [limit] maximum number of candles to return; the first matching candles if since is set, otherwise the most recent ones
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */ async fetchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
@@ -444388,7 +444392,7 @@ class lighter extends _abstract_lighter_js__rspack_import_0/* ["default"] */.A {
         if (cachedDeadline !== undefined && minimumRemaining !== undefined && cachedDeadline - minimumRemaining >= this.seconds()) {
             return this.safeString(cachedAuth, 'token');
         }
-        const deadline = this.seconds() + this.safeInteger(this.options, 'authDeadlineExpiry', 28800);
+        const deadline = this.sum(this.seconds(), this.safeInteger(this.options, 'authDeadlineExpiry', 28800));
         const request = {
             'deadline': deadline,
             'api_key_index': this.parseToInt(apiKeyIndex),
@@ -470698,8 +470702,10 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
                     '50026': _base_errors_js__rspack_import_1.ExchangeNotAvailable,
                     '50027': _base_errors_js__rspack_import_1.PermissionDenied,
                     '50028': _base_errors_js__rspack_import_1.ExchangeError,
+                    '50030': _base_errors_js__rspack_import_1.PermissionDenied,
+                    '50040': _base_errors_js__rspack_import_1.RateLimitExceeded,
                     '50044': _base_errors_js__rspack_import_1.BadRequest,
-                    '50061': _base_errors_js__rspack_import_1.ExchangeError,
+                    '50061': _base_errors_js__rspack_import_1.RateLimitExceeded,
                     '50062': _base_errors_js__rspack_import_1.ExchangeError,
                     // API Class
                     '50100': _base_errors_js__rspack_import_1.ExchangeError,
@@ -470718,6 +470724,8 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
                     '50113': _base_errors_js__rspack_import_1.AuthenticationError,
                     '50114': _base_errors_js__rspack_import_1.AuthenticationError,
                     '50115': _base_errors_js__rspack_import_1.BadRequest,
+                    '50120': _base_errors_js__rspack_import_1.PermissionDenied,
+                    '50123': _base_errors_js__rspack_import_1.PermissionDenied,
                     // Trade Class
                     '51000': _base_errors_js__rspack_import_1.BadRequest,
                     '51001': _base_errors_js__rspack_import_1.BadSymbol,
@@ -470809,6 +470817,8 @@ class okx extends _abstract_okx_js__rspack_import_0/* ["default"] */.A {
                     '51162': _base_errors_js__rspack_import_1.InvalidOrder,
                     '51163': _base_errors_js__rspack_import_1.InvalidOrder,
                     '51166': _base_errors_js__rspack_import_1.InvalidOrder,
+                    '51169': _base_errors_js__rspack_import_1.InvalidOrder,
+                    '51170': _base_errors_js__rspack_import_1.InvalidOrder,
                     '51174': _base_errors_js__rspack_import_1.InvalidOrder,
                     '51185': _base_errors_js__rspack_import_1.InvalidOrder,
                     '51201': _base_errors_js__rspack_import_1.InvalidOrder,
@@ -545452,7 +545462,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
         this.setPositionsCache(client, type, symbolsNormalized, isPortfolioMargin);
         const fetchPositionsSnapshot = this.handleOption('watchPositions', 'fetchPositionsSnapshot', true);
         const awaitPositionsSnapshot = this.handleOption('watchPositions', 'awaitPositionsSnapshot', true);
-        const cache = this.positionsByType[type];
+        const cache = this.safeValue(this.positionsByType, type);
         if (fetchPositionsSnapshot === true && awaitPositionsSnapshot === true && cache === undefined) {
             const snapshot = await client.future(type + ':fetchPositionsSnapshot');
             return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
@@ -569713,8 +569723,8 @@ class coinbaseexchange extends _coinbaseexchange_js__rspack_import_0/* ["default
                         let totalAmount = '0';
                         for(let i = 0; i < previousTrades.length; i++){
                             const tradeEntry = this.safeDict(previousTrades, i);
-                            totalCost = this.safeString(tradeEntry, 'cost', '0');
-                            totalAmount = this.safeString(tradeEntry, 'amount', '0');
+                            totalCost = _base_Precise_js__rspack_import_4/* ["default"].stringAdd */.A.stringAdd(totalCost, this.safeString(tradeEntry, 'cost', '0'));
+                            totalAmount = _base_Precise_js__rspack_import_4/* ["default"].stringAdd */.A.stringAdd(totalAmount, this.safeString(tradeEntry, 'amount', '0'));
                         }
                         if (!_base_Precise_js__rspack_import_4/* ["default"].stringEq */.A.stringEq(totalAmount, '0')) {
                             previousOrder['average'] = this.parseNumber(_base_Precise_js__rspack_import_4/* ["default"].stringDiv */.A.stringDiv(totalCost, totalAmount));
@@ -596812,9 +596822,8 @@ class krakenfutures extends _krakenfutures_js__rspack_import_0/* ["default"] */.
                     previousOrder['average'] = _base_Precise_js__rspack_import_2/* .Precise.stringDiv */.Y.stringDiv(totalCost, totalAmount);
                 }
                 previousOrder['cost'] = totalCost;
-                const filledString = this.numberToString(trade['amount']);
                 const stringOrderFilled = this.safeString(previousOrder, 'filled', '0');
-                const totalFilled = _base_Precise_js__rspack_import_2/* .Precise.stringAdd */.Y.stringAdd(stringOrderFilled, filledString);
+                const totalFilled = this.safeString(order, 'filled', stringOrderFilled);
                 previousOrder['filled'] = totalFilled;
                 const prevAmountString = this.safeString(previousOrder, 'amount');
                 const remaining = _base_Precise_js__rspack_import_2/* .Precise.stringSub */.Y.stringSub(prevAmountString, totalFilled);
@@ -622337,7 +622346,7 @@ class phemex extends _phemex_js__rspack_import_0/* ["default"] */.A {
         let future = this.safeValue(client.subscriptions, messageHash);
         if (future === undefined) {
             const expiryDelta = this.safeInteger(this.options, 'expires', 120);
-            const expiration = this.seconds() + expiryDelta;
+            const expiration = this.sum(this.seconds(), expiryDelta);
             const payload = this.apiKey + expiration.toString();
             const signature = this.hmac(this.encode(payload), this.encode(this.secret), _noble_hashes_sha2_js__rspack_import_4/* .sha256 */.sc);
             const method = 'user.auth';
