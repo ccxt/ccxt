@@ -1,11 +1,11 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -14,19 +14,19 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchFundingRateHistory extends BaseTest {
-    public CompletableFuture<Object> testFetchFundingRateHistory(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchFundingRateHistory(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchFundingRateHistory";
-        Object fundingRatesHistory = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchFundingRateHistory", new Object[]{symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+        Object fundingRatesHistory = (exchange.fetchFundingRateHistory(symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, fundingRatesHistory, symbol);
         for (var i = 0; i < ((List<?>)fundingRatesHistory).size(); i++)
         {
-            TestFundingRateHistory.testFundingRateHistory(exchange, skippedProperties, method, (fundingRatesHistory == null || i < 0 || i >= ((List<?>)fundingRatesHistory).size() ? null : ((List<?>)fundingRatesHistory).get(i)), (String) (symbol));
+            TestFundingRateHistory.testFundingRateHistory(exchange, skippedProperties, method, (fundingRatesHistory == null || i < 0 || i >= ((List<?>)fundingRatesHistory).size() ? null : ((List<?>)fundingRatesHistory).get(i)), symbol);
         }
-        TestSharedMethods.AssertTimestampOrder(exchange, method, (String) (symbol), fundingRatesHistory);
+        TestSharedMethods.AssertTimestampOrder(exchange, method, symbol, fundingRatesHistory);
         return true;
         });
 

@@ -36,12 +36,16 @@ async function testCreateOrder (exchange: any, skippedProperties: any, symbol: s
     assert (hasFetchBalance, logPrefix + ' does not have fetchBalance() method, which is needed to make tests for `createOrder` method. Skipping the test...');
 
     const balance = await exchange.fetchBalance ();
-    const initialBaseBalance = balance[market['base']]['free'];
-    const initialQuoteBalance = balance[market['quote']]['free'];
+    const baseBalance = exchange.safeDict (balance, market['base'], {});
+    const quoteBalance = exchange.safeDict (balance, market['quote'], {});
+    const initialBaseBalance = baseBalance['free'];
+    const initialQuoteBalance = quoteBalance['free'];
     assert (initialQuoteBalance !== undefined, logPrefix + ' - testing account not have balance of' + market['quote'] + ' in fetchBalance() which is required to test');
     tcoDebug (exchange, symbol, 'fetched balance for ' + symbol + ' : ' +  initialBaseBalance.toString () + ' ' + market['base'] + '/' + initialQuoteBalance  + ' ' + market['quote']);
 
-    const [ bestBid, bestAsk ] = await testSharedMethods.fetchBestBidAsk (exchange, 'createOrder', symbol);
+    const bestBidAsk = await testSharedMethods.fetchBestBidAsk (exchange, 'createOrder', symbol);
+    const bestBid = exchange.safeNumber (bestBidAsk, 0, 0);
+    const bestAsk = exchange.safeNumber (bestBidAsk, 1, 0);
 
     // **************** [Scenario 1 - START] **************** //
     tcoDebug (exchange, symbol, '### SCENARIO 1 ###');
@@ -78,8 +82,8 @@ async function tcoCreateUnfillableOrder (exchange: any, market: Dict, logPrefix:
     try {
         const symbol = market['symbol'];
         const minimunPrices = exchange.safeDict (market['limits'], 'price', {});
-        const minimumPrice = minimunPrices['min'];
-        const maximumPrice = minimunPrices['max'];
+        const minimumPrice = exchange.safeNumber (minimunPrices, 'min');
+        const maximumPrice = exchange.safeNumber (minimunPrices, 'max');
         // below we set limit price, where the order will not be completed.
         // We do not use the extreme "limits" values for that market, because, even though min purchase amount for BTC/USDT can be 0.01 BTC, it means with 10$ you can buy 1000 BTC, which leads to unrealistic outcome. So, we just use around 5%-10% far price from the current price.
         let limitBuyPrice_nonFillable = bestBid / limitPriceSafetyMultiplierFromMedian;
@@ -133,12 +137,13 @@ async function tcoCreateFillableOrder (exchange: any, market: Dict, logPrefix: s
         // just for case, cancel any possible unfilled amount (though it is not be expected because the order was fillable)
         await tcoTryCancelOrder (exchange, symbol, entryorderFilled, skippedProperties);
         // now, as order is closed/canceled, we can reliably fetch the order information
-        const entryorderFetched = await testSharedMethods.fetchOrder (exchange, symbol, entryorderFilled['id'], skippedProperties);
+        const entryorderId = exchange.safeString (entryorderFilled, 'id');
+        const entryorderFetched = await testSharedMethods.fetchOrder (exchange, symbol, entryorderId, skippedProperties);
         tcoAssertFilledOrder (exchange, market, logPrefix, skippedProperties, entryorderFilled, entryorderFetched, entrySide, entryAmount);
         //
         // ### close the traded position ###
         //
-        const amountToClose = exchange.parseToNumeric (exchange.safeString (entryorderFetched, 'filled'));
+        const amountToClose = exchange.safeNumber (entryorderFetched, 'filled');
         const params: Dict = {};
         // as we want to close position, we should use 'reduceOnly' to ensure we don't open a margined position accidentally, because some exchanges might have automatically enabled margin-mode (on spot) or hedge-mode (on contracts)
         if (isSwapFuture) {
@@ -146,7 +151,8 @@ async function tcoCreateFillableOrder (exchange: any, market: Dict, logPrefix: s
         }
         const exitorderPriceArg = (market['spot'] === true) ? undefined : exitorderPrice;
         const exitorderFilled = await tcoCreateOrderSafe (exchange, symbol, 'market', exitSide, amountToClose, exitorderPriceArg, params, skippedProperties);
-        const exitorderFetched = await testSharedMethods.fetchOrder (exchange, symbol, exitorderFilled['id'], skippedProperties);
+        const exitorderId = exchange.safeString (exitorderFilled, 'id');
+        const exitorderFetched = await testSharedMethods.fetchOrder (exchange, symbol, exitorderId, skippedProperties);
         tcoAssertFilledOrder (exchange, market, logPrefix, skippedProperties, exitorderFilled, exitorderFetched, exitSide, amountToClose);
     } catch (e) {
         throw new Error ('failed for Scenario 2: ' + (e as Error).toString ());
@@ -209,7 +215,7 @@ async function tcoCancelOrder (exchange: any, symbol: Str, orderId: Str = undefi
 
 // ----------------------------------------------------------------------------
 
-async function tcoCreateOrderSafe (exchange: any, symbol: string, orderType: string, side: string, amount: number, price: Num = undefined, params = {}, skippedProperties = {}) {
+async function tcoCreateOrderSafe (exchange: any, symbol: string, orderType: string, side: string, amount: number, price: Num, params: Dict, skippedProperties: object) {
     tcoDebug (exchange, symbol, 'Executing createOrder ' + orderType + ' ' + side + ' ' + amount + ' ' + price + ' ' + exchange.json (params));
     const order = await exchange.createOrder (symbol, orderType, side, amount, price, params);
     try {
@@ -247,7 +253,7 @@ function tcoGetMinimumAmountForLimitPrice (exchange: any, market: Dict, price: n
     const minimumCost = tcoMininumCost (exchange, market);
     let finalAmount = minimumAmount;
     if (minimumCost !== undefined) {
-        if (finalAmount * price < minimumCost) {
+        if (minimumAmount * price < minimumCost) {
             finalAmount = minimumCost / price;
         }
     }
@@ -267,12 +273,13 @@ function tcoGetMinimumAmountForLimitPrice (exchange: any, market: Dict, price: n
     }
     finalAmount = finalAmount + amountPrecision;
     finalAmount = finalAmount * 1.10; // add around 10% to ensure "cost" is enough
-    finalAmount = parseFloat (exchange.decimalToPrecision (finalAmount, 2, market['precision']['amount'], exchange.precisionMode) as string); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
+    finalAmount = parseFloat (exchange.decimalToPrecision (finalAmount, 2, exchange.safeValue (market['precision'], 'amount'), exchange.precisionMode) as string); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
     return finalAmount;
 }
 
 async function tcoTryCancelOrder (exchange: any, symbol: Str, order: any, skippedProperties: any) {
-    const orderFetched = await testSharedMethods.fetchOrder (exchange, symbol, order['id'], skippedProperties);
+    const orderId = exchange.safeString (order, 'id');
+    const orderFetched = await testSharedMethods.fetchOrder (exchange, symbol, orderId, skippedProperties);
     if (orderFetched === undefined) {
         return true;
     }
@@ -281,7 +288,7 @@ async function tcoTryCancelOrder (exchange: any, symbol: Str, order: any, skippe
     if (needsCancel === true) {
         tcoDebug (exchange, symbol, 'trying to cancel the remaining amount of partially filled order...');
         try {
-            await tcoCancelOrder (exchange, symbol, order['id']);
+            await tcoCancelOrder (exchange, symbol, orderId);
         } catch (e) {
             // order might have been closed/filled already, before 'cancelOrder' call reaches server, so it is tolerable, we don't throw exception
             tcoDebug (exchange, symbol, ' a moment ago order was reported as pending, but could not be cancelled at this moment. Exception message: ' + (e as Error).toString ());

@@ -1,9 +1,9 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
+import io.github.ccxt.types.LedgerEntry;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,24 +15,24 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchLedgerEntry extends BaseTest {
-    public CompletableFuture<Object> testFetchLedgerEntry(BaseExchange exchange, Object skippedProperties, String code)
+    public CompletableFuture<Object> testFetchLedgerEntry(BaseExchange exchange, Map<String, Object> skippedProperties, String code)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchLedgerEntry";
-        Object items = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchLedger", new Object[]{code, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
-        Integer length = ((List<?>)items).size();
+        List<LedgerEntry> items = (exchange.fetchLedger(code, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
+        Integer length = items.size();
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, items, code);
         if ((length != null && length > 0))
         {
-            Map<String, Object> firstItem = (Map<String, Object>) (items == null || 0 >= ((List<?>)items).size() ? null : ((List<?>)items).get(0));
-            Object id = firstItem.get("id");
+            LedgerEntry firstItem = (items == null || 0 >= items.size() ? null : items.get(0));
+            String id = (firstItem == null ? null : firstItem.id);
             if (!java.util.Objects.equals(id, null))
             {
-                Object item = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchLedgerEntry", new Object[]{id, (String) null, new HashMap<String, Object>() {{}}})).join();
-                Object now = exchange.milliseconds();
-                TestLedgerEntry.testLedgerEntry(exchange, skippedProperties, method, item, (String) (code), now);
+                Object item = (exchange.fetchLedgerEntry(id, (String) null, new HashMap<String, Object>() {{}})).join();
+                Long now = exchange.milliseconds();
+                TestLedgerEntry.testLedgerEntry(exchange, skippedProperties, method, item, code, now);
             }
         }
         return true;

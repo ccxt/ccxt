@@ -209,7 +209,7 @@ public partial class opinion : PredictionExchange
         List<object> eventsList = new List<object>() {};
         // every raw (unflattened) row fetched so far, so its length is the raw fetched count
         List<object> fetchedRawRows = new List<object>() {};
-        for (int page = 1; (page <= maxPages); page++)
+        for (int page = 1; page <= maxPages.GetValueOrDefault(); page++)
         {
             Dictionary<string, object> request = new Dictionary<string, object>() {
                 { "marketType", 2 },
@@ -226,12 +226,12 @@ public partial class opinion : PredictionExchange
             Int64? total = this.safeInteger(result, "total");
             for (int i = 0; i < rawMarketsLength; i++)
             {
-                object raw = (rawMarkets != null && i < rawMarkets.Count ? rawMarkets[i] : null);
+                IDictionary<string, object> raw = this.safeDict(rawMarkets, i);
                 fetchedRawRows.Add(raw);
                 Int64? marketType = this.safeInteger(raw, "marketType");
                 if ((marketType == 1))
                 {
-                    Dictionary<string, object> eventVar = this.parseEvent(raw);
+                    Dictionary<string, object> eventVar = this.parseEvent(this.extend(new Dictionary<string, object>() {}, (rawMarkets != null && i < rawMarkets.Count ? rawMarkets[i] : null)));
                     List<object> childMarkets = this.safeList(eventVar, "markets", new List<object>() {});
                     int childMarketsLength = childMarkets.Count;
                     for (int ci = 0; ci < childMarketsLength; ci++)
@@ -251,14 +251,14 @@ public partial class opinion : PredictionExchange
             }
             int collectedLength = (flatMarkets?.Count ?? 0);
             int fetchedRawCount = (fetchedRawRows?.Count ?? 0);
-            if (((rawMarketsLength < pageLimit)) || ((maxPages == null || page >= maxPages)) || (((total != null)) && ((total == null || fetchedRawCount >= total))) || (((userLimit != null)) && ((userLimit == null || collectedLength >= userLimit))))
+            if ((rawMarketsLength < pageLimit.GetValueOrDefault()) || (page >= maxPages.GetValueOrDefault()) || (((total != null)) && (fetchedRawCount >= total.Value)) || (((userLimit != null)) && (collectedLength >= userLimit.Value)))
             {
                 break;
             }
         }
         this.setEvents(eventsList);
         int flatMarketsLength = (flatMarkets?.Count ?? 0);
-        if (((userLimit != null)) && (((userLimit == null || flatMarketsLength > userLimit))))
+        if (((userLimit != null)) && (flatMarketsLength > userLimit.Value))
         {
             return ccxt.BaseExchange.ToMarketInterfaceList(this.arraySlice(flatMarkets, 0, userLimit));
         }
@@ -275,14 +275,14 @@ public partial class opinion : PredictionExchange
      * @param {string} outcomeSymbol the outcome handle or token id
      * @returns {object} the outcome cache
      */
-    public async override Task<Dictionary<string, object>> FetchOutcome(object outcomeSymbol)
+    public async override Task<IDictionary<string, object>> FetchOutcome(string? outcomeSymbol)
     {
         if ((this.outcomeSearchQuery(outcomeSymbol) == null))
         {
             await this.loadOutcomes();
             if (this.hasOutcome(outcomeSymbol))
             {
-                return ccxt.BaseExchange.ToDict(this.safeOutcome(outcomeSymbol));
+                return this.safeOutcome(outcomeSymbol);
             }
         }
         return await base.FetchOutcome(outcomeSymbol);
@@ -297,7 +297,7 @@ public partial class opinion : PredictionExchange
      * @param {string} [eventSlug] the slug of the parent event
      * @returns {object} a [market structure](https://docs.ccxt.com/#/?id=market-structure)
      */
-    public virtual object parseOpinionMarket(object raw, string? eventSlug = null)
+    public virtual Dictionary<string, object> parseOpinionMarket(object raw, string? eventSlug = null)
     {
         // {
         //     "chainId": "56",
@@ -476,7 +476,7 @@ public partial class opinion : PredictionExchange
             IDictionary<string, object> singleData = this.safeDict(singleResult, "data", new Dictionary<string, object>() {});
             Dictionary<string, object> single = this.parseEvent(singleData);
             this.indexEventOutcomes(single);
-            return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(new List<object>() {single}, parameters, queries));
+            return this.applyEventFetchParams(new List<object>() {single}, parameters, queries);
         }
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"query", "queries", "tags", "status", "sort", "searchIn", "limit"});
         Int64? pageLimit = this.parseToInt(this.safeInteger(this.options, "defaultFetchEventsLimit", 20));
@@ -486,7 +486,7 @@ public partial class opinion : PredictionExchange
         Int64? fetchCap = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "maxFetchEventsResults", 100));
         Int64? maxPages = this.safeInteger(this.options, "maxEventsPages", 50);
         List<object> rawEvents = new List<object>() {};
-        for (int page = 1; (page <= maxPages); page++)
+        for (int page = 1; page <= maxPages.GetValueOrDefault(); page++)
         {
             int fetchedSoFar = (rawEvents?.Count ?? 0);
             Int64? remaining = this.parseToInt((fetchCap - fetchedSoFar));
@@ -511,7 +511,7 @@ public partial class opinion : PredictionExchange
             // rawEvents holds every row fetched so far, so its length is the raw fetched count
             int fetchedRawCount = (rawEvents?.Count ?? 0);
             Int64? total = this.safeInteger(result, "total");
-            if (((pageEventsLength < reqLimit)) || ((maxPages == null || page >= maxPages)) || (((total != null)) && ((total == null || fetchedRawCount >= total))) || ((fetchCap == null || fetchedRawCount >= fetchCap)))
+            if ((pageEventsLength < reqLimit) || (page >= maxPages.GetValueOrDefault()) || (((total != null)) && (fetchedRawCount >= total.Value)) || ((fetchCap == null || fetchedRawCount >= fetchCap)))
             {
                 break;
             }
@@ -524,19 +524,23 @@ public partial class opinion : PredictionExchange
         }
         for (int i = 0; i < rawEventsLength; i++)
         {
-            Dictionary<string, object> eventVar = this.parseEvent((rawEvents != null && i < rawEvents.Count ? rawEvents[i] : null));
+            Dictionary<string, object> eventVar = this.parseEvent(this.extend(new Dictionary<string, object>() {}, (rawEvents != null && i < rawEvents.Count ? rawEvents[i] : null)));
             parsedEvents.Add(eventVar);
             // register the parsed markets so populateOutcomes can index their outcomes
             List<object> eventMarkets = this.safeList(eventVar, "markets", new List<object>() {});
             int eventMarketsLength = eventMarkets.Count;
             for (int mi = 0; mi < eventMarketsLength; mi++)
             {
-                object m = (eventMarkets != null && mi < eventMarkets.Count ? eventMarkets[mi] : null);
-                this.markets[(string)getValue(m, "market")] = m;
+                IDictionary<string, object> m = this.safeDict(eventMarkets, mi);
+                string? marketKey = this.safeString(m, "market");
+                if ((marketKey != null))
+                {
+                    this.markets[(string)marketKey] = m;
+                }
             }
         }
         this.populateOutcomes();
-        return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(parsedEvents, parameters, queries));
+        return this.applyEventFetchParams(parsedEvents, parameters, queries);
     }
 
     /**
@@ -568,7 +572,7 @@ public partial class opinion : PredictionExchange
         IDictionary<string, object> data = this.safeDict(result, "data", new Dictionary<string, object>() {});
         Dictionary<string, object> eventVar = this.parseEvent(data);
         this.indexEventOutcomes(eventVar);
-        return ccxt.BaseExchange.ToPredictionEvent(eventVar);
+        return new ccxt.PredictionEvent(eventVar);
     }
 
     /**
@@ -579,7 +583,7 @@ public partial class opinion : PredictionExchange
      * @param {object} rawEvent the raw opinion categorical market object
      * @returns {object} an event structure
      */
-    public virtual Dictionary<string, object> parseEvent(object rawEvent)
+    public virtual Dictionary<string, object> parseEvent(IDictionary<string, object> rawEvent)
     {
         // {
         //     "chainId": "56",
@@ -737,14 +741,14 @@ public partial class opinion : PredictionExchange
 }, parameters)), this.opinionPublicGetTokenOrderbook(this.extend(new Dictionary<string, object>() {
     { "token_id", tokenId },
 }, parameters))};
-        var priceResponsebookResponseVariable = new List<object>(await Task.WhenAll(promises));
+        Dictionary<string, object>[] priceResponsebookResponseVariable = await Task.WhenAll(promises);
         var priceResponse = priceResponsebookResponseVariable[0];
         var bookResponse = priceResponsebookResponseVariable[1];
         Dictionary<string, object> response = new Dictionary<string, object>() {
             { "price", priceResponse },
             { "book", bookResponse },
         };
-        return ccxt.BaseExchange.ToPredictionTicker(this.parsePredictionTicker(response, ((object)outcomeObj)));
+        return new ccxt.PredictionTicker(this.parsePredictionTicker(response, outcomeObj));
     }
 
     /**
@@ -756,7 +760,7 @@ public partial class opinion : PredictionExchange
      * @param {object} [market] the outcome object the ticker belongs to
      * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
-    public override Dictionary<string, object> parsePredictionTicker(object ticker, object market = null)
+    public override Dictionary<string, object> parsePredictionTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -772,7 +776,7 @@ public partial class opinion : PredictionExchange
         //         }
         //     }
         //
-        object marketAny = market;
+        IDictionary<string, object> marketAny = market;
         IDictionary<string, object> priceResponse = this.safeDict(ticker, "price", new Dictionary<string, object>() {});
         IDictionary<string, object> priceResult = this.safeDict(priceResponse, "result", new Dictionary<string, object>() {});
         IDictionary<string, object> bookResponse = this.safeDict(ticker, "book", new Dictionary<string, object>() {});
@@ -828,7 +832,7 @@ public partial class opinion : PredictionExchange
         {
             throw new ArgumentsRequired ((this.id + " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles or token ids to fetch (discover them via fetchEvents ())")) ;
         }
-        await this.loadOutcomes(this.toArray(outcomes));
+        await this.loadOutcomes(outcomes);
         int outcomesLength = outcomes?.Count ?? 0;
         List<Task<Dictionary<string, object>>> promises = new List<Task<Dictionary<string, object>>>() {};
         for (int i = 0; i < outcomesLength; i++)
@@ -854,14 +858,14 @@ public partial class opinion : PredictionExchange
                 { "price", priceResponse },
                 { "book", bookResponse },
             };
-            Dictionary<string, object> ticker = this.parsePredictionTicker(response, ((object)outcomeObj));
+            Dictionary<string, object> ticker = this.parsePredictionTicker(response, outcomeObj);
             string? symbolKey = this.safeString(ticker, "outcome");
             if ((symbolKey != null))
             {
                 result[(string)symbolKey] = ticker;
             }
         }
-        return ccxt.BaseExchange.ToPredictionTickers(result);
+        return new ccxt.PredictionTickers(result);
     }
 
     /**
@@ -901,7 +905,7 @@ public partial class opinion : PredictionExchange
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         Int64? timestamp = this.safeInteger(result, "timestamp");
         ccxt.OrderBook orderbook = this.parseOrderBook(result, this.safeOutcomeSymbol(outcome, outcomeObj), timestamp, "bids", "asks", "price", "size");
-        return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(ccxt.BaseExchange.FromOrderBook(orderbook), outcomeObj));
+        return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(ccxt.BaseExchange.FromOrderBook(orderbook), outcomeObj));
     }
 
     /**
@@ -970,7 +974,7 @@ public partial class opinion : PredictionExchange
      * @param {object} [market] the outcome object the candle belongs to
      * @returns {int[]} a candle ordered as timestamp, open, high, low, close, volume
      */
-    public override IList<object> parseOHLCV(object ohlcv, object market = null)
+    public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
         // Unused: fetchOHLCV maps { p, t } points directly.
         //
@@ -1008,7 +1012,7 @@ public partial class opinion : PredictionExchange
         Dictionary<string, object> quoteTokens = new Dictionary<string, object>() {};
         for (int i = 0; i < listLength; i++)
         {
-            object entry = (list != null && i < list.Count ? list[i] : null);
+            IDictionary<string, object> entry = ((IDictionary<string, object>)(list != null && i < list.Count ? list[i] : null));
             string? address = this.safeStringLower(entry, "quoteTokenAddress");
             if ((address != null))
             {
@@ -1098,13 +1102,13 @@ public partial class opinion : PredictionExchange
         return ((("0x" + this.remove0xPrefix(this.safeString(sig, "r"))) + this.remove0xPrefix(this.safeString(sig, "s"))) + this.intToBase16(this.safeInteger(sig, "v")));
     }
 
-    public virtual Dictionary<string, object> opinionOrderRawAmounts(bool isMarket, string side, double? amount, double? price, object decimals)
+    public virtual Dictionary<string, object> opinionOrderRawAmounts(bool isMarket, string side, double? amount, double? price, Int64? decimals)
     {
         string decimalsStr = "1";
         if (!(decimals == null))
         {
             Int64? decimalsCount = this.parseToInt(decimals);
-            for (int i = 0; (i < decimalsCount); i++)
+            for (int i = 0; i < decimalsCount; i++)
             {
                 decimalsStr = (decimalsStr + "0");
             }
@@ -1254,7 +1258,7 @@ public partial class opinion : PredictionExchange
         Dictionary<string, object> response = await this.opinionPrivatePostOrder(orderBody);
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         IDictionary<string, object> orderData = this.safeDict(result, "orderData", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPredictionOrder(this.parsePredictionOrder(orderData, ((object)outcomeObj)));
+        return new ccxt.PredictionOrder(this.parsePredictionOrder(orderData, outcomeObj));
     }
 
     /**
@@ -1281,7 +1285,7 @@ public partial class opinion : PredictionExchange
         // already cancelled, or unknown; don't invent a status the venue didn't report.
         // error responses with an errno never reach this line, handleErrors throws on them
         string? status = canceled == true ? "canceled" : null;
-        return ccxt.BaseExchange.ToPredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", id },             { "status", status },             { "info", response },         }));
+        return new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", id },             { "status", status },             { "info", response },         }));
     }
 
     /**
@@ -1312,7 +1316,7 @@ public partial class opinion : PredictionExchange
      * @param {object} [market] the outcome object the order belongs to
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public override Dictionary<string, object> parsePredictionOrder(object order, object market = null)
+    public override Dictionary<string, object> parsePredictionOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1336,7 +1340,7 @@ public partial class opinion : PredictionExchange
         //     }
         //
         string? id = this.safeString(order, "orderId");
-        object marketAny = market;
+        IDictionary<string, object> marketAny = market;
         string? statusEnum = this.safeString(order, "statusEnum");
         string? status = this.parseOrderStatus(statusEnum);
         string? sideEnum = this.safeStringLower(order, "sideEnum");
@@ -1362,7 +1366,7 @@ public partial class opinion : PredictionExchange
             { "filled", this.safeNumber(order, "filledShares") },
             { "fee", null },
             { "trades", new List<object>() {} },
-        }, ((object)market));
+        }, market);
     }
 
     /**
@@ -1391,7 +1395,7 @@ public partial class opinion : PredictionExchange
         Dictionary<string, object> response = await this.opinionPrivateGetOrder(this.extend(request, parameters));
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> orders = this.safeList(result, "list", new List<object>() {});
-        return ccxt.BaseExchange.ToPredictionOrderList(this.parsePredictionOrders(orders, outcomeObj, since, limit));
+        return this.parsePredictionOrders(orders, outcomeObj, since, limit);
     }
 
     /**
@@ -1418,7 +1422,7 @@ public partial class opinion : PredictionExchange
         }, parameters));
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         IDictionary<string, object> orderData = this.safeDict(result, "orderData", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPredictionOrder(this.parsePredictionOrder(orderData, outcomeObj));
+        return new ccxt.PredictionOrder(this.parsePredictionOrder(orderData, outcomeObj));
     }
 
     /**
@@ -1496,20 +1500,31 @@ public partial class opinion : PredictionExchange
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> trades = this.safeList(result, "list", new List<object>() {});
         int tradesLength = trades.Count;
+        List<object> filled = new List<object>() {};
         for (int i = 0; i < tradesLength; i++)
         {
-            IDictionary<string, object> trade = ((IDictionary<string, object>)(trades != null && i < trades.Count ? trades[i] : null));
-            string? tokenId = this.safeString(trade, "tokenId");
-            Int64? marketId = this.safeInteger(trade, "marketId");
+            string? tokenId = this.safeString((trades != null && i < trades.Count ? trades[i] : null), "tokenId");
+            Int64? marketId = this.safeInteger((trades != null && i < trades.Count ? trades[i] : null), "marketId");
             if (((tokenId == null)) && ((marketId != null)))
             {
-                object tradeMarket = await this.loadTradeMarket(marketId);
+                IDictionary<string, object> tradeMarket = await this.loadTradeMarket(marketId);
                 IDictionary<string, object> info = this.safeDict(tradeMarket, "info", new Dictionary<string, object>() {});
-                bool isYes = ((this.safeStringLower(trade, "outcomeSideEnum") == "yes"));
-                trade["tokenId"] = isYes ? this.safeString(info, "yesTokenId") : this.safeString(info, "noTokenId");
+                bool isYes = ((this.safeStringLower((trades != null && i < trades.Count ? trades[i] : null), "outcomeSideEnum") == "yes"));
+                Dictionary<string, object> extra = new Dictionary<string, object>() {};
+                if (isYes)
+                {
+                    extra["tokenId"] = this.safeString(info, "yesTokenId");
+                } else
+                {
+                    extra["tokenId"] = this.safeString(info, "noTokenId");
+                }
+                filled.Add(this.extend((trades != null && i < trades.Count ? trades[i] : null), extra));
+            } else
+            {
+                filled.Add((trades != null && i < trades.Count ? trades[i] : null));
             }
         }
-        return ccxt.BaseExchange.ToPredictionTradeList(this.parsePredictionTrades(trades, outcomeObj, since, limit));
+        return this.parsePredictionTrades(filled, outcomeObj, since, limit);
     }
 
     /**
@@ -1520,11 +1535,11 @@ public partial class opinion : PredictionExchange
      * @param {int} marketId the numeric market id
      * @returns {object} the parsed market
      */
-    public async virtual Task<object> loadTradeMarket(object marketId)
+    public async virtual Task<IDictionary<string, object>> loadTradeMarket(Int64? marketId)
     {
         string cacheKey = "tradeMarketsById";
         IDictionary<string, object> cached = this.safeDict(this.options, cacheKey, new Dictionary<string, object>() {});
-        string idStr = marketId.ToString();
+        string idStr = ((object)marketId).ToString();
         IDictionary<string, object> existing = this.safeDict(cached, idStr);
         if ((existing != null))
         {
@@ -1535,7 +1550,7 @@ public partial class opinion : PredictionExchange
         });
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         IDictionary<string, object> data = this.safeDict(result, "data", new Dictionary<string, object>() {});
-        object market = this.parseOpinionMarket(data);
+        Dictionary<string, object> market = this.parseOpinionMarket(data);
         if ((market == null))
         {
             throw new ExchangeError (((this.id + " loadTradeMarket() could not parse market ") + idStr)) ;
@@ -1561,7 +1576,7 @@ public partial class opinion : PredictionExchange
      * @param {object} [market] the outcome object the trade belongs to
      * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public override Dictionary<string, object> parsePredictionTrade(object trade, object market = null)
+    public override Dictionary<string, object> parsePredictionTrade(IDictionary<string, object> trade, IDictionary<string, object> market = null)
     {
         string? tokenId = this.safeString(trade, "tokenId");
         IDictionary<string, object> outcomeObj = this.safeOutcome(tokenId, market);
@@ -1603,15 +1618,20 @@ public partial class opinion : PredictionExchange
         Dictionary<string, object> response = await this.opinionPrivateGetUserBalance(this.extend(request, parameters));
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
         List<object> rawBalances = this.safeList(result, "balances", new List<object>() {});
+        List<object> enrichedBalances = new List<object>() {};
         int rawBalancesLength = rawBalances.Count;
         for (int i = 0; i < rawBalancesLength; i++)
         {
-            IDictionary<string, object> rawBalance = ((IDictionary<string, object>)(rawBalances != null && i < rawBalances.Count ? rawBalances[i] : null));
+            Dictionary<string, object> rawBalance = this.extend(new Dictionary<string, object>() {}, (rawBalances != null && i < rawBalances.Count ? rawBalances[i] : null));
             string? quoteTokenAddress = this.safeString(rawBalance, "quoteToken");
             IDictionary<string, object> quoteToken = await this.loadQuoteToken(quoteTokenAddress);
             rawBalance["symbol"] = this.safeString(quoteToken, "symbol", "USDT");
+            enrichedBalances.Add(rawBalance);
         }
-        return ccxt.BaseExchange.ToBalances(this.parseBalance(response));
+        Dictionary<string, object> enrichedResult = this.extend(result, new Dictionary<string, object>() {
+            { "balances", enrichedBalances },
+        });
+        return ccxt.BaseExchange.ToBalances(this.parseBalance(this.extend(response, new Dictionary<string, object>() {     { "result", enrichedResult }, })));
     }
 
     /**
@@ -1622,7 +1642,7 @@ public partial class opinion : PredictionExchange
      * @param {object} response the raw user-balance response
      * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    public override Dictionary<string, object> parseBalance(object response)
+    public override Dictionary<string, object> parseBalance(IDictionary<string, object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() {
             { "info", response },
@@ -1664,7 +1684,7 @@ public partial class opinion : PredictionExchange
         if ((outcomes != null))
         {
             outcomesLength = outcomes?.Count ?? 0;
-            await this.loadOutcomes(this.toArray(outcomes));
+            await this.loadOutcomes(outcomes);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "walletAddress", this.walletAddress },
@@ -1674,33 +1694,34 @@ public partial class opinion : PredictionExchange
         List<object> positions = this.safeList(result, "list", new List<object>() {});
         if ((outcomesLength == 0))
         {
-            return ccxt.BaseExchange.ToPredictionPositionList(this.parsePredictionPositions(positions));
+            return this.parsePredictionPositions(positions);
         }
-        List<object> parsed = this.parsePredictionPositions(positions);
+        List<ccxt.PredictionPosition> parsed = this.parsePredictionPositions(positions);
         Dictionary<string, object> wantedTokenIds = new Dictionary<string, object>() {};
-        // copy to a plain list so the strict null checks see one shape
-        IList<object> outcomesList = ((outcomes == null)) ? new List<object>() {} : outcomes;
-        for (int i = 0; i < (outcomesList?.Count ?? 0); i++)
+        if ((outcomes != null))
         {
-            IDictionary<string, object> outcomeObj = this.outcome(outcomesList[i]);
-            string? tokenId = this.safeString(outcomeObj, "outcomeId");
-            if ((tokenId != null))
+            for (int i = 0; i < (outcomes?.Count ?? 0); i++)
             {
-                wantedTokenIds[(string)tokenId] = true;
+                IDictionary<string, object> outcomeObj = this.outcome((outcomes != null && i < outcomes.Count ? outcomes[i] : null));
+                string? tokenId = this.safeString(outcomeObj, "outcomeId");
+                if ((tokenId != null))
+                {
+                    wantedTokenIds[(string)tokenId] = true;
+                }
             }
         }
-        List<object> filtered = new List<object>() {};
+        List<ccxt.PredictionPosition> filtered = new List<ccxt.PredictionPosition>() {};
         for (int i = 0; i < (parsed?.Count ?? 0); i++)
         {
-            IDictionary<string, object> position = ((IDictionary<string, object>)parsed[i]);
-            IDictionary<string, object> info = this.safeDict(position, "info", new Dictionary<string, object>() {});
+            ccxt.PredictionPosition position = parsed[i];
+            IDictionary<string, object> info = (position.info ?? new Dictionary<string, object>() {});
             string? tokenId = this.safeString(info, "tokenId");
             if (((tokenId != null)) && (((tokenId != null) && wantedTokenIds.ContainsKey(tokenId))))
             {
                 filtered.Add(position);
             }
         }
-        return ccxt.BaseExchange.ToPredictionPositionList(filtered);
+        return filtered;
     }
 
     /**
@@ -1712,7 +1733,7 @@ public partial class opinion : PredictionExchange
      * @param {object} [market] the outcome object the position belongs to
      * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    public override Dictionary<string, object> parsePredictionPosition(object position, object market = null)
+    public override Dictionary<string, object> parsePredictionPosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
     {
         string? tokenId = this.safeString(position, "tokenId");
         IDictionary<string, object> outcomeObj = this.safeOutcome(tokenId, market);
@@ -1750,9 +1771,9 @@ public partial class opinion : PredictionExchange
         };
     }
 
-    public virtual Dictionary<string, object> signMessage(object message, object privateKey)
+    public virtual Dictionary<string, object> signMessage(object message, string privateKey)
     {
-        return this.signHash(this.hashMessage(message), ((privateKey == null) ? null : ((string)privateKey).Substring(Math.Max(((string)privateKey).Length - 64, 0))));
+        return this.signHash(this.hashMessage(message), ((privateKey == null) ? null : privateKey.Substring(Math.Max(privateKey.Length - 64, 0))));
     }
 
     public virtual string? signApiKeyAuth(string walletAddress, string? action, string? timestamp)
@@ -1827,7 +1848,7 @@ public partial class opinion : PredictionExchange
      * @param {object} [params] extra parameters
      * @returns {object} raw response, result.deleted confirms revocation
      */
-    public async virtual Task<object> deleteApiKey(IDictionary<string, object>? parameters = null)
+    public async virtual Task<Dictionary<string, object>> deleteApiKey(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> response = await this.opinionPrivateDeleteAuthApiKey(parameters);
@@ -1849,12 +1870,12 @@ public partial class opinion : PredictionExchange
      * the wallet has no key yet; freshly created keys can take ~15 seconds to activate venue-side
      * @returns {string} the apiKey
      */
-    public async virtual Task<object> loadApiKey()
+    public async virtual Task<string?> loadApiKey()
     {
         bool hasDirectApiKey = !this.isEmptyString(this.apiKey);
         if (hasDirectApiKey)
         {
-            return this.apiKey;
+            return ((string?)((object)(this.apiKey)));
         }
         string? optionsKey = this.safeString(this.options, "apiKey");
         if ((optionsKey != null))
@@ -1865,7 +1886,7 @@ public partial class opinion : PredictionExchange
         {
             throw new AuthenticationError ((this.id + " private endpoints require an apiKey, or a walletAddress and privateKey to self-issue one")) ;
         }
-        object creds = null;
+        Dictionary<string, object> creds = null;
         try
         {
             creds = await this.FetchApiKey();
@@ -1932,7 +1953,7 @@ public partial class opinion : PredictionExchange
      * @param {int} marketId the numeric binary market id
      * @returns {any} the first resolved payload
      */
-    public async virtual Task<object> subscribeOpinionChannel(string? messageHash, string channel, object marketId)
+    public async virtual Task<T> subscribeOpinionChannel<T>(string? messageHash, string channel, Int64? marketId)
     {
         await this.loadApiKey();
         string? url = this.opinionWsUrl();
@@ -1942,10 +1963,10 @@ public partial class opinion : PredictionExchange
             { "marketId", marketId },
         };
         string subscriptionKey = ((channel + ":") + this.safeString(subscribeMsg, "marketId", ""));
-        return await this.watch(url, messageHash, subscribeMsg, subscriptionKey);
+        return await this.watch<T>(url, messageHash, subscribeMsg, subscriptionKey);
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         // every data payload carries its channel name in msgType; frames without one -
         // subscribe acks and heartbeat echoes - carry nothing to route
@@ -1981,7 +2002,7 @@ public partial class opinion : PredictionExchange
      * @param {int} outcomeSide 1 for the yes token, 2 for the no token
      * @returns {object} the outcome object, or undefined
      */
-    public virtual IDictionary<string, object> opinionOutcomeByMarketIdSide(object marketId, object outcomeSide)
+    public virtual IDictionary<string, object> opinionOutcomeByMarketIdSide(Int64? marketId, Int64? outcomeSide)
     {
         if (((marketId == null)) || ((this.markets == null)))
         {
@@ -1993,10 +2014,10 @@ public partial class opinion : PredictionExchange
         {
             IDictionary<string, object> market = this.safeDict(this.markets, (marketKeys != null && i < marketKeys.Count ? marketKeys[i] : null));
             IDictionary<string, object> info = this.safeDict(market, "info", new Dictionary<string, object>() {});
-            if (isEqual(this.safeInteger(info, "marketId"), marketId))
+            if ((this.safeInteger(info, "marketId") == marketId))
             {
                 List<object> outcomes = this.safeList(market, "outcomes", new List<object>() {});
-                int index = (isEqual(outcomeSide, 2)) ? 1 : 0;
+                int index = ((outcomeSide == 2)) ? 1 : 0;
                 return this.safeDict(outcomes, index);
             }
         }
@@ -2036,20 +2057,20 @@ public partial class opinion : PredictionExchange
         {
             await this.seedOrderBook(outcome, sym, limit);
         }
-        var future = this.watch(url, messageHash, subscribeMsg, subscriptionKey);
+        var future = this.watch<ccxt.pro.IOrderBook>(url, messageHash, subscribeMsg, subscriptionKey);
         if (isNewSubscription)
         {
             // return the freshly-seeded book immediately instead of blocking until the next delta
             client.resolve(this.safeOrderBook(this.orderbooks, sym), messageHash);
         }
-        object orderbook = await future;
-        return ccxt.BaseExchange.ToPredictionOrderBookSnapshot((orderbook as IOrderBook).limit());
+        ccxt.pro.IOrderBook orderbook = await future;
+        return new ccxt.PredictionOrderBook(orderbook.limit().Copy());
     }
 
     public async virtual Task seedOrderBook(string? outcome, string? sym, Int64? limit = null)
     {
         // the depth channel streams single-level deltas only, so seed the live book from the REST snapshot
-        Dictionary<string, object> snapshot = ccxt.BaseExchange.FromPredictionOrderBook(await this.FetchOrderBook(outcome,ccxt.BaseExchange.ToInt64Arg(limit)));
+        ccxt.PredictionOrderBook snapshot = await this.FetchOrderBook(outcome, limit);
         ccxt.pro.OrderBook orderbook = this.orderBook(new Dictionary<string, object>() {});
         (orderbook as IOrderBook).reset(snapshot);
         ((IDictionary<string,object>)this.orderbooks)[(string)sym] = orderbook;
@@ -2082,7 +2103,7 @@ public partial class opinion : PredictionExchange
         }
         ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, sym);
         string? sideStr = this.safeString(message, "side");
-        object bookSide = (sideStr == "bids") ? (orderbook != null && orderbook.ContainsKey("bids") ? orderbook["bids"] : null) : (orderbook != null && orderbook.ContainsKey("asks") ? orderbook["asks"] : null);
+        ccxt.pro.IOrderBookSide bookSide = (sideStr == "bids") ? this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, "bids") : this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, "asks");
         double? price = this.safeNumber(message, "price");
         double? size = this.safeNumber(message, "size");
         (bookSide as IOrderBookSide).storeArray(new List<object>() {price, size});
@@ -2108,7 +2129,7 @@ public partial class opinion : PredictionExchange
         Int64? marketId = this.safeInteger(info, "marketId");
         string? sym = this.safeOutcomeSymbol(outcome, outcomeObj);
         string messageHash = ("ticker::" + sym);
-        return ccxt.BaseExchange.ToTicker(await this.subscribeOpinionChannel(messageHash, "market.last.price", marketId));
+        return ccxt.BaseExchange.ToTicker(await this.subscribeOpinionChannel<object>(messageHash, "market.last.price", marketId));
     }
 
     public virtual void handleTicker(WebSocketClient client, Dictionary<string, object> message)
@@ -2166,8 +2187,8 @@ public partial class opinion : PredictionExchange
         Int64? marketId = this.safeInteger(info, "marketId");
         string? sym = this.safeOutcomeSymbol(outcome, outcomeObj);
         string messageHash = ("trades::" + sym);
-        object trades = await this.subscribeOpinionChannel(messageHash, "market.last.trade", marketId);
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(this.toArray(trades), since, limit, "timestamp", true));
+        ccxt.pro.ArrayCache trades = await this.subscribeOpinionChannel<ccxt.pro.ArrayCache>(messageHash, "market.last.trade", marketId);
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limit, "timestamp", true));
     }
 
     public virtual void handleTrades(WebSocketClient client, Dictionary<string, object> message)
@@ -2245,9 +2266,9 @@ public partial class opinion : PredictionExchange
         IDictionary<string, object> info = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
         Int64? marketId = this.safeInteger(info, "marketId");
         string messageHash = "orders";
-        object orders = await this.subscribeOpinionChannel(messageHash, "trade.order.update", marketId);
-        string? sym = this.safeOutcomeSymbol(outcome, outcomeObj);
-        return ccxt.BaseExchange.ToOrderList(this.filterByValueSinceLimit(this.toArray(orders), "outcome", sym, since, limit, "timestamp", true));
+        ccxt.pro.ArrayCache orders = await this.subscribeOpinionChannel<ccxt.pro.ArrayCache>(messageHash, "trade.order.update", marketId);
+        string? sym = this.safeString(outcomeObj, "outcome");
+        return ccxt.BaseExchange.ToOrderList(this.filterByValueSinceLimit(orders, "outcome", sym, since, limit, "timestamp", true));
     }
 
     /**
@@ -2258,26 +2279,26 @@ public partial class opinion : PredictionExchange
      * @param {int} status the numeric order status
      * @returns {string} a unified order status, or undefined
      */
-    public virtual string? parseWsOrderStatus(object status)
+    public virtual string? parseWsOrderStatus(Int64? status)
     {
         // per the venue docs: 1 pending, 2 finished, 3 canceled, 4 expired, 5 failed
-        if (isEqual(status, 1))
+        if ((status == 1))
         {
             return "open";
         }
-        if (isEqual(status, 2))
+        if ((status == 2))
         {
             return "closed";
         }
-        if (isEqual(status, 3))
+        if ((status == 3))
         {
             return "canceled";
         }
-        if (isEqual(status, 4))
+        if ((status == 4))
         {
             return "expired";
         }
-        if (isEqual(status, 5))
+        if ((status == 5))
         {
             return "rejected";
         }
@@ -2379,9 +2400,9 @@ public partial class opinion : PredictionExchange
         IDictionary<string, object> info = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
         Int64? marketId = this.safeInteger(info, "marketId");
         string messageHash = "myTrades";
-        object trades = await this.subscribeOpinionChannel(messageHash, "trade.record.new", marketId);
-        string? sym = this.safeOutcomeSymbol(outcome, outcomeObj);
-        return ccxt.BaseExchange.ToTradeList(this.filterByValueSinceLimit(this.toArray(trades), "outcome", sym, since, limit, "timestamp", true));
+        ccxt.pro.ArrayCache trades = await this.subscribeOpinionChannel<ccxt.pro.ArrayCache>(messageHash, "trade.record.new", marketId);
+        string? sym = this.safeString(outcomeObj, "outcome");
+        return ccxt.BaseExchange.ToTradeList(this.filterByValueSinceLimit(trades, "outcome", sym, since, limit, "timestamp", true));
     }
 
     public virtual void handleMyTrade(WebSocketClient client, Dictionary<string, object> message)
@@ -2443,22 +2464,23 @@ public partial class opinion : PredictionExchange
         client.resolve(stored, "myTrades");
     }
 
-    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
-            return null;
+            return ((bool?)((object)(null)));
         }
         Int64? errno = this.safeInteger(response, "errno");
         if (((errno != null)) && ((errno != 0)))
         {
             string? errmsg = this.safeString(response, "errmsg", "");
-            string feedback = ((this.id + " ") + (body));
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), this.numberToString(errno), feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errmsg, feedback);
+            string feedback = ((this.id + " ") + body);
+            string? errnoStr = this.numberToString(errno);
+            this.throwExactlyMatchedException(this.exceptionsExact, errnoStr, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errmsg, feedback);
             throw new ExchangeError (feedback) ;
         }
-        return null;
+        return ((bool?)((object)(null)));
     }
 
     /**
@@ -2472,17 +2494,17 @@ public partial class opinion : PredictionExchange
      * @param {object} params the request parameters
      * @returns {object} a dict with url, method, body and headers
      */
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         string? apiGroup = ((string)(api != null && 0 < api.Count ? api[0] : null));
         string? access = ((string)(api != null && 1 < api.Count ? api[1] : null));
-        object baseUrls = (this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null);
-        string baseUrl = this.safeString(baseUrls, apiGroup, ((string)getValue(baseUrls, "opinion")));
+        IDictionary<string, object> baseUrls = this.urlsApi;
+        string baseUrl = this.safeString(baseUrls, apiGroup, ((string)(baseUrls != null && baseUrls.ContainsKey("opinion") ? baseUrls["opinion"] : null)));
         string url = ((baseUrl + "/") + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         Dictionary<string, object> existingHeaders = new Dictionary<string, object>() {};
         Dictionary<string, object> headersExtended = this.extend(new Dictionary<string, object>() {
             { "Accept", "application/json" },
@@ -2522,7 +2544,7 @@ public partial class opinion : PredictionExchange
         string? bodyValue = null;
         if ((method == "GET"))
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 url = url + ("?" + this.urlencode(query));
             }

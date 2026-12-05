@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchMarginMode(BaseExchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchMarginMode(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "fetchMarginMode";
         object marginMode = await invokeExchangeDynamically(exchange, "fetchMarginMode", symbol);

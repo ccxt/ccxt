@@ -437,14 +437,20 @@ class bittrade extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbolsResolved = ($symbols === null) ? $this->symbols : $symbols;
+        $symbolsResolved = $this->market_symbols($symbols);
+        if ($symbolsResolved === null) {
+            $symbolsResolved = $this->market_symbols($this->symbols);
+        }
         if ($symbolsResolved === null) {
             throw new ExchangeError($this->id . ' markets not loaded');
         }
         $result = array();
         for ($i = 0; $i < count($symbolsResolved); $i++) {
-            $symbol = $symbolsResolved[$i];
-            $result[$symbol] = $this->fetch_trading_limits_by_id($this->market_id($symbol), $params);
+            $symbol = $this->safe_string($symbolsResolved, $i);
+            $limits = $this->fetch_trading_limits_by_id($this->market_id($symbol), $params);
+            if ($symbol !== null) {
+                $result[$symbol] = $limits;
+            }
         }
         return $result;
     }
@@ -833,8 +839,8 @@ class bittrade extends Exchange {
         for ($i = 0; $i < count($tickers); $i++) {
             $marketId = $this->safe_string($tickers[$i], 'symbol');
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
-            $ticker = $this->parse_ticker($tickers[$i], $market);
+            $symbol = $this->safe_string($market, 'symbol', '');
+            $ticker = $this->parse_ticker($this->safe_dict($tickers, $i, array()), $market);
             $ticker['timestamp'] = $timestamp;
             $ticker['datetime'] = $this->iso8601($timestamp);
             $result[$symbol] = $ticker;
@@ -1026,7 +1032,7 @@ class bittrade extends Exchange {
         for ($i = 0; $i < count($data); $i++) {
             $trades = $this->safe_list($data[$i], 'data', array());
             for ($j = 0; $j < count($trades); $j++) {
-                $trade = $this->parse_trade($trades[$j], $market);
+                $trade = $this->parse_trade($this->safe_dict($trades, $j, array()), $market);
                 $result[] = $trade;
             }
         }
@@ -1478,9 +1484,9 @@ class bittrade extends Exchange {
         if ($feeCost !== null) {
             $feeCurrency = null;
             if ($side === 'sell') {
-                $feeCurrency = $marketResolved['quote'];
+                $feeCurrency = $this->safe_string($marketResolved, 'quote');
             } else {
-                $feeCurrency = $marketResolved['base'];
+                $feeCurrency = $this->safe_string($marketResolved, 'base');
             }
             $fee = array(
                 'cost' => $feeCost,
@@ -1729,11 +1735,14 @@ class bittrade extends Exchange {
         //    }
         //
         $successes = $this->safe_string($orders, 'successes');
-        $success = null;
+        $success = array();
         if ($successes !== null) {
             $success = explode(',', $successes);
         } else {
-            $success = $this->safe_list($orders, 'success', array());
+            $successList = $this->safe_string_list($orders, array( 'success' ));
+            if ($successList !== null) {
+                $success = $successList;
+            }
         }
         $failed = $this->safe_list_2($orders, 'errors', 'failed', array());
         $result = array();
@@ -2026,7 +2035,8 @@ class bittrade extends Exchange {
         if ($network !== null) {
             // possible chains - usdterc20, trc20usdt, hrc20usdt, usdt, algousdt
             if ($network === 'erc20') {
-                $request['chain'] = $currency['id'] . $network;
+                $currencyId = $this->safe_string($currency, 'id', '');
+                $request['chain'] = $currencyId . $network;
             } else {
                 $request['chain'] = $network . $currency['id'];
             }
@@ -2058,7 +2068,8 @@ class bittrade extends Exchange {
         $query = $this->omit($params, $this->extract_params($path));
         if ($apiName === 'private' || $apiName === 'v2Private') {
             $this->check_required_credentials();
-            $timestamp = $this->ymdhms($this->milliseconds(), 'T');
+            $signMs = $this->milliseconds();
+            $timestamp = $this->ymdhms($signMs, 'T');
             $request = array(
                 'SignatureMethod' => 'HmacSHA256',
                 'SignatureVersion' => '2',
@@ -2102,7 +2113,7 @@ class bittrade extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersResult );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

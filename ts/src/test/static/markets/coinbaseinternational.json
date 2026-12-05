@@ -97,7 +97,7 @@
         "expiry": 32503708800000,
         "expiryDatetime": "3000-01-01T08:00:00.000Z",
         "precision": {
-            "amount": 0.0001,
+            "amount": 1,
             "price": 0.1
         },
         "limits": {
@@ -105,7 +105,7 @@
                 "max": 50
             },
             "amount": {
-                "min": 0.0001
+                "min": 1
             },
             "price": {},
             "cost": {}
@@ -174,7 +174,7 @@
         "expiry": 1813910400000,
         "expiryDatetime": "2027-06-25T08:00:00.000Z",
         "precision": {
-            "amount": 10,
+            "amount": 1,
             "price": 2.5
         },
         "limits": {
@@ -182,7 +182,7 @@
                 "max": 25
             },
             "amount": {
-                "min": 10
+                "min": 1
             },
             "price": {},
             "cost": {}
@@ -331,7 +331,7 @@
         "expiry": 32503708800000,
         "expiryDatetime": "3000-01-01T08:00:00.000Z",
         "precision": {
-            "amount": 10,
+            "amount": 1,
             "price": 0.5
         },
         "limits": {
@@ -339,7 +339,7 @@
                 "max": 50
             },
             "amount": {
-                "min": 10
+                "min": 1
             },
             "price": {},
             "cost": {}

@@ -9,8 +9,8 @@ pub trait ToErrorMessage { fn to_error_message(self) -> String; }
 impl ToErrorMessage for String  { fn to_error_message(self) -> String { self } }
 impl ToErrorMessage for &str    { fn to_error_message(self) -> String { self.to_string() } }
 impl ToErrorMessage for &String { fn to_error_message(self) -> String { self.clone() } }
-impl ToErrorMessage for Value   { fn to_error_message(self) -> String { crate::runtime::stringify_param(&self) } }
-impl ToErrorMessage for &Value  { fn to_error_message(self) -> String { crate::runtime::stringify_param(self) } }
+impl ToErrorMessage for Value   { fn to_error_message(self) -> String { self.to_string() } }
+impl ToErrorMessage for &Value  { fn to_error_message(self) -> String { (*self).to_string() } }
 
 /// Creates a `ExchangeError` exchange error.
 pub fn exchange_error(msg: impl ToErrorMessage) -> ExchangeError {

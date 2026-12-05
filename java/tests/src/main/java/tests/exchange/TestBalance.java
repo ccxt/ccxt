@@ -1,10 +1,10 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import io.github.ccxt.base.Precise;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,7 +15,7 @@ import java.util.Map;
 
 
 public class TestBalance extends BaseTest {
-    public static void testBalance(BaseExchange exchange, Object skippedProperties, String method, Object entry)
+    public static void testBalance(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "free", new HashMap<String, Object>() {{}} );
@@ -23,28 +23,31 @@ public class TestBalance extends BaseTest {
             put( "total", new HashMap<String, Object>() {{}} );
             put( "info", new HashMap<String, Object>() {{}} );
         }};
-        TestSharedMethods.AssertStructure(exchange, skippedProperties, (String) (method), entry, format);
-        Object logText = TestSharedMethods.logTemplate(exchange, (String) (method), entry);
+        TestSharedMethods.AssertStructure(exchange, skippedProperties, method, entry, format);
+        Object logText = TestSharedMethods.logTemplate(exchange, method, entry);
         //
-        List<Object> codesTotal = Helpers.objectKeys(((Map<String, Object>)entry).get("total"));
-        List<Object> codesFree = Helpers.objectKeys(((Map<String, Object>)entry).get("free"));
-        List<Object> codesUsed = Helpers.objectKeys(((Map<String, Object>)entry).get("used"));
-        TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, (String) (method), codesTotal, "total");
-        TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, (String) (method), codesFree, "free");
-        TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, (String) (method), codesUsed, "used");
+        Map<String, Object> totalDict = exchange.safeDict(entry, "total", new HashMap<String, Object>() {{}});
+        Map<String, Object> freeDict = exchange.safeDict(entry, "free", new HashMap<String, Object>() {{}});
+        Map<String, Object> usedDict = exchange.safeDict(entry, "used", new HashMap<String, Object>() {{}});
+        List<Object> codesTotal = (totalDict == null ? new ArrayList<Object>() : new ArrayList<Object>(totalDict.keySet()));
+        List<Object> codesFree = (freeDict == null ? new ArrayList<Object>() : new ArrayList<Object>(freeDict.keySet()));
+        List<Object> codesUsed = (usedDict == null ? new ArrayList<Object>() : new ArrayList<Object>(usedDict.keySet()));
+        TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, codesTotal, "total");
+        TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, codesFree, "free");
+        TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, codesUsed, "used");
         Object allCodes = exchange.arrayConcat(codesTotal, codesFree);
         allCodes = exchange.arrayConcat(allCodes, codesUsed);
-        Object codesLength = codesTotal.size();
-        Object freeLength = codesFree.size();
-        Object usedLength = codesUsed.size();
+        Integer codesLength = codesTotal.size();
+        Integer freeLength = codesFree.size();
+        Integer usedLength = codesUsed.size();
         Assert((java.util.Objects.equals(codesLength, freeLength)) || (java.util.Objects.equals(codesLength, usedLength)), ("free and total and used codes have different lengths" + logText));
         for (var i = 0; i < ((List<?>)allCodes).size(); i++)
         {
             Object code = (allCodes == null || i < 0 || i >= ((List<?>)allCodes).size() ? null : ((List<?>)allCodes).get(i));
             // TestSharedMethods.AssertCurrencyCode (exchange, skippedProperties, method, entry, code);
-            Assert(Helpers.inOp(((Map<String, Object>)entry).get("total"), code), ((("code " + code) + " not in total") + logText));
-            Assert(Helpers.inOp(((Map<String, Object>)entry).get("free"), code), ((("code " + code) + " not in free") + logText));
-            Assert(Helpers.inOp(((Map<String, Object>)entry).get("used"), code), ((("code " + code) + " not in used") + logText));
+            Assert((totalDict != null && code != null && totalDict.containsKey(code)), ((("code " + code) + " not in total") + logText));
+            Assert((freeDict != null && code != null && freeDict.containsKey(code)), ((("code " + code) + " not in free") + logText));
+            Assert((usedDict != null && code != null && usedDict.containsKey(code)), ((("code " + code) + " not in used") + logText));
             String total = exchange.safeString(((Map<String, Object>)entry).get("total"), code);
             String free = exchange.safeString(((Map<String, Object>)entry).get("free"), code);
             String used = exchange.safeString(((Map<String, Object>)entry).get("used"), code);

@@ -9,14 +9,21 @@ public partial class BaseExchange
 {
     public List<object> sortBy(object array, object value1, object desc2 = null, object defaultValue2 = null)
     {
+        return sortBy<object>((IList<object>)array, value1, desc2, defaultValue2);
+    }
+
+    // typed rows (List<Dictionary<string, object>>) keep their element type through the sort
+    public List<T> sortBy<T>(IList<T> array, object value1, object desc2 = null, object defaultValue2 = null)
+    {
         desc2 ??= false;
         var defaultValue = defaultValue2 ?? 0; // ts parity: generic.ts defaults the sort fallback to 0, not the empty string
         var desc = (bool)desc2;
-        var list = (IList<object>)array;
+        var list = array;
 
         if (value1.GetType() == typeof(string))
         {
-            var sortedList2 = list.OrderBy(x => ((dict)x)[(string)value1], sortKeyComparer).ToList();
+            var key = (string)value1;
+            var sortedList2 = list.OrderBy(x => x is IDictionary<string, object> d ? d[key] : SafeValue(x, key), sortKeyComparer).ToList();
             if (desc)
                 sortedList2.Reverse();
             return sortedList2;
@@ -28,7 +35,7 @@ public partial class BaseExchange
             {
                 if (x.GetType() == typeof(list))
                 {
-                    return ((list)x)[value];
+                    return ((list)(object)x)[value];
                 }
                 return defaultValue;
             }, sortKeyComparer).ToList();
@@ -38,6 +45,24 @@ public partial class BaseExchange
 
             return sortedList;
         }
+    }
+
+    public List<LongShortRatio> sortBy(IList<LongShortRatio> array, object value1, object desc2 = null, object defaultValue2 = null)
+    {
+        desc2 ??= false;
+        var defaultValue = defaultValue2 ?? 0;
+        var desc = (bool)desc2;
+        var key = value1 as string;
+        var sorted = array.OrderBy<LongShortRatio, object>(x =>
+            (key == "timestamp" ? (object)x.timestamp
+            : key == "symbol" ? (object)x.symbol
+            : key == "datetime" ? (object)x.datetime
+            : key == "timeframe" ? (object)x.timeframe
+            : key == "longShortRatio" ? (object)x.longShortRatio
+            : defaultValue)!, sortKeyComparer).ToList();
+        if (desc)
+            sorted.Reverse();
+        return sorted;
     }
 
     // a TOTAL comparator for sort keys, matching go's compareSortValues and
@@ -89,6 +114,23 @@ public partial class BaseExchange
         return null;
     }
 
+    public List<T> sortBy2<T>(IList<T> array, object key1, object key2, object desc2 = null)
+    {
+        desc2 ??= false;
+        var desc = (bool)desc2;
+        if (key1 is string k1 && key2 is string k2)
+        {
+            var orderByResult = array
+                .OrderBy<T, object>(s => (s is IDictionary<string, object> d1 ? (d1.TryGetValue(k1, out var v1) ? v1 : null) : SafeValue(s, k1))!, sortKeyComparer)
+                .ThenBy<T, object>(s => (s is IDictionary<string, object> d2 ? (d2.TryGetValue(k2, out var v2) ? v2 : null) : SafeValue(s, k2))!, sortKeyComparer)
+                .ToList();
+            if (desc)
+                orderByResult.Reverse();
+            return orderByResult;
+        }
+        return null;
+    }
+
     public List<object> filterBy(object aa, object key, object value)
     {
         // var targetA = (List<object>)aa;
@@ -124,9 +166,95 @@ public partial class BaseExchange
         return outList;
     }
 
+    public List<T> filterBy<T>(IList<T> aa, object key, object value) where T : struct
+    {
+        var outList = new List<T>();
+        if (aa == null)
+            return outList;
+        foreach (T elem in aa)
+        {
+            object cell = SafeValue(elem, key);
+            if (cell?.ToString() == value?.ToString())
+                outList.Add(elem);
+        }
+        return outList;
+    }
+
+    public List<T> filterByArrayPositions<T>(IList<T> objects, string key, object values = null) where T : struct
+    {
+        if (objects == null)
+            return new List<T>();
+        if (values == null || values is false || values is "")
+            return objects is List<T> typed ? typed : new List<T>(objects);
+        var results = new List<T>();
+        for (int i = 0; i < objects.Count; i++)
+        {
+            if (this.inArray(SafeValue(objects[i], key), values))
+                results.Add(objects[i]);
+        }
+        return results;
+    }
+
+    public List<T> filterBySymbolsSinceLimit<T>(IList<T> array, IList<object> symbols = null, Int64? since = null, Int64? limit = null, bool? tail = null) where T : struct
+    {
+        tail ??= false;
+        IList<T> snapshot = (array is ccxt.pro.SlimConcurrentList<T> live) ? live.ToArray() : array;
+        List<T> result = this.filterByArrayPositions(snapshot, "symbol", symbols);
+        return this.filterBySinceLimit(result, since, limit, "timestamp", tail);
+    }
+
+    public List<T> filterBySymbol<T>(IList<T> objects, string? symbol = null) where T : struct
+    {
+        if (objects == null)
+            return new List<T>();
+        if (symbol == null)
+            return objects is List<T> typed ? typed : new List<T>(objects);
+        return this.filterBy(objects, "symbol", symbol);
+    }
+
+    public List<object> getListFromObjectValues<T>(IList<T> objects, string key) where T : struct
+    {
+        var results = new List<object>();
+        if (objects == null)
+            return results;
+        for (int i = 0; i < objects.Count; i++)
+        {
+            results.Add(SafeValue(objects[i], key));
+        }
+        return results;
+    }
+
+    public string? selectNetworkKeyFromNetworks<T>(object currencyCode, string? networkCode, IDictionary<string, T> indexedNetworkEntries, bool? isIndexedByUnifiedNetworkCode = null) where T : struct
+    {
+        var keysOnly = new Dictionary<string, object>();
+        if (indexedNetworkEntries != null)
+        {
+            foreach (var key in indexedNetworkEntries.Keys)
+                keysOnly[key] = null;
+        }
+        return this.selectNetworkKeyFromNetworks(currencyCode, networkCode, keysOnly, isIndexedByUnifiedNetworkCode);
+    }
+
     public Dictionary<string, object> extend(object aa, object bb = null)
     {
         return Extend(aa, bb);
+    }
+
+    public TransferEntry extend(TransferEntry entry, IDictionary<string, object> updates)
+    {
+        if (updates != null)
+        {
+            if (updates.ContainsKey("info")) entry.info = Helper.GetInfo(updates);
+            if (updates.ContainsKey("id")) entry.id = SafeString(updates, "id");
+            if (updates.ContainsKey("timestamp")) entry.timestamp = SafeInteger(updates, "timestamp");
+            if (updates.ContainsKey("datetime")) entry.datetime = SafeString(updates, "datetime");
+            if (updates.ContainsKey("currency")) entry.currency = SafeString(updates, "currency");
+            if (updates.ContainsKey("amount")) entry.amount = SafeFloat(updates, "amount");
+            if (updates.ContainsKey("fromAccount")) entry.fromAccount = SafeString(updates, "fromAccount");
+            if (updates.ContainsKey("toAccount")) entry.toAccount = SafeString(updates, "toAccount");
+            if (updates.ContainsKey("status")) entry.status = SafeString(updates, "status");
+        }
+        return entry;
     }
 
     public static Dictionary<string, object> Extend(object aa, object bb = null)
@@ -203,11 +331,6 @@ public partial class BaseExchange
             return list.Contains(Convert.ToInt64(elem)) || list.Contains(Convert.ToInt32(elem));
         }
         return list.Contains(elem);
-    }
-
-    public Dictionary<string, object> indexBySafe(object a, object key2)
-    {
-        return indexBy(a, key2); // this is needed for go
     }
 
     public Dictionary<string, object> indexBy(object a, object key2)
@@ -299,6 +422,76 @@ public partial class BaseExchange
         return outDict;
     }
 
+    public Dictionary<string, DepositAddress> indexBy(IList<DepositAddress> list, string key)
+    {
+        var outDict = new Dictionary<string, DepositAddress>();
+        if (list == null)
+            return outDict;
+        foreach (var item in list)
+        {
+            string value = key == "currency" ? item.currency
+                : key == "network" ? item.network
+                : key == "address" ? item.address
+                : key == "tag" ? item.tag
+                : key == "note" ? item.note
+                : null;
+            if (value != null)
+                outDict[value] = item;
+        }
+        return outDict;
+    }
+
+    public Dictionary<string, Account> indexBy(IList<Account> list, string key)
+    {
+        var outDict = new Dictionary<string, Account>();
+        if (list == null)
+            return outDict;
+        foreach (var item in list)
+        {
+            string value = key == "id" ? item.id
+                : key == "code" ? item.code
+                : key == "type" ? item.type
+                : key == "name" ? item.name
+                : null;
+            if (value != null)
+                outDict[value] = item;
+        }
+        return outDict;
+    }
+
+    public List<Transaction> filterBy(IList<Transaction> aa, object key, object value)
+    {
+        var outList = new List<Transaction>();
+        if (aa == null)
+            return outList;
+        foreach (var elem in aa)
+        {
+            object cell = SafeValue(elem, key);
+            if (cell?.ToString() == value?.ToString())
+            {
+                outList.Add(elem);
+            }
+        }
+        return outList;
+    }
+
+    public List<Transaction> filterByArray(IList<Transaction> objects, string key, object values, bool indexed)
+    {
+        if (objects == null)
+            return new List<Transaction>();
+        if (values == null || values is false || values is "")
+            return objects as List<Transaction> ?? new List<Transaction>(objects);
+        var results = new List<Transaction>();
+        for (int i = 0; i < objects.Count; i++)
+        {
+            if (this.inArray(SafeValue(objects[i], key), values))
+            {
+                results.Add(objects[i]);
+            }
+        }
+        return results;
+    }
+
     public Dictionary<string, object> groupBy(object trades, object key2)
     {
         var key = (string)key2;
@@ -378,7 +571,7 @@ public partial class BaseExchange
 
     public virtual bool isDictionary(object value)
     {
-        return isTrue(isTrue((!isEqual(value, null))) && isTrue(((value is IDictionary<string, object>)))) && !isTrue(((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))));
+        return value != null && (value is IDictionary<string, object>) && !(value is IList<object> || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
     }
 
     public virtual object sum(params object[] args)
@@ -398,7 +591,8 @@ public partial class BaseExchange
         if (b == null)
             b = 0;
         var sum = Convert.ToDouble(a) + Convert.ToDouble(b);
-        if (IsInteger(sum))
+        decimal decimalSum = Convert.ToDecimal(sum);
+        if (decimalSum == Math.Floor(decimalSum))
         {
             return Convert.ToInt64(sum);
         }
@@ -417,6 +611,72 @@ public partial class BaseExchange
     public virtual Int64 sum(Int64? a, Int64? b)
     {
         return Convert.ToInt64(sum((object)a, (object)b));
+    }
+
+    // typed twin for double accumulators summed with nullable safeNumber results
+    public virtual double sum(double a, double? b)
+    {
+        return a + (b ?? 0.0);
+    }
+
+    // typed twin of requireValue so proven non-object locals (e.g. ws caches) keep their concrete type
+    public virtual T requireValue<T>(T value, string? message = null)
+    {
+        if (value == null)
+        {
+            string errorMessage = (message != null) ? message : "value is required";
+            throw new ArgumentsRequired(((this.id + " ") + errorMessage));
+        }
+        return value;
+    }
+
+    // typed overloads for Task.WhenAll results over List<T> market/entity lists
+    public List<T> arraysConcat<T>(IList<List<T>> arraysOfArrays)
+    {
+        var result = new List<T>();
+        if (arraysOfArrays != null)
+        {
+            for (int i = 0; i < arraysOfArrays.Count; i++)
+            {
+                if (arraysOfArrays[i] != null)
+                {
+                    result.AddRange(arraysOfArrays[i]);
+                }
+            }
+        }
+        return result;
+    }
+
+    public List<object> safeList<T>(IList<List<T>> list, int key, List<object> defaultValue = null)
+    {
+        if (list == null || key < 0 || key >= list.Count || list[key] == null)
+        {
+            return defaultValue;
+        }
+        if (list[key] is List<object> direct)
+        {
+            return direct;
+        }
+        var result = new List<object>(list[key].Count);
+        foreach (var item in list[key])
+        {
+            result.Add(item);
+        }
+        return result;
+    }
+
+    public List<object> getListFromObjectValues(IList<TransferEntry> objects, string key)
+    {
+        var results = new List<object>();
+        if (objects == null)
+        {
+            return results;
+        }
+        for (int i = 0; i < objects.Count; i++)
+        {
+            results.Add(key == "info" ? (object)objects[i].info : SafeValue(objects[i], key));
+        }
+        return results;
     }
 
 }
