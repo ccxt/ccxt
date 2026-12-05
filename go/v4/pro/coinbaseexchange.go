@@ -1033,12 +1033,14 @@ func (this *Coinbaseexchange) HandleOrder(client ccxt.ClientInterface, message m
 							previousOrder["lastTradeTimestamp"] = nil
 						}
 					}
-					var totalCost string = "0"
-					var totalAmount string = "0"
+					totalCostLit135 := "0"
+					var totalCost *string = &totalCostLit135
+					totalAmountLit136 := "0"
+					var totalAmount *string = &totalAmountLit136
 					for i := 0; i < len(previousTrades); i++ {
 						var tradeEntry, _ = previousTrades[i].(map[string]any)
-						totalCost = *this.SafeString(tradeEntry, "cost", "0")
-						totalAmount = *this.SafeString(tradeEntry, "amount", "0")
+						totalCost = ccxt.Precise.StringAdd(totalCost, this.SafeString(tradeEntry, "cost", "0"))
+						totalAmount = ccxt.Precise.StringAdd(totalAmount, this.SafeString(tradeEntry, "amount", "0"))
 					}
 					if !ccxt.Precise.StringEq(totalAmount, "0") {
 						if previousOrder != nil {
