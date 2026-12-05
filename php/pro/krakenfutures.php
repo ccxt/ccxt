@@ -873,9 +873,8 @@ class krakenfutures extends \ccxt\async\krakenfutures {
                     $previousOrder['average'] = Precise::string_div($totalCost, $totalAmount);
                 }
                 $previousOrder['cost'] = $totalCost;
-                $filledString = $this->number_to_string($trade['amount']);
                 $stringOrderFilled = $this->safe_string($previousOrder, 'filled', '0');
-                $totalFilled = Precise::string_add($stringOrderFilled, $filledString);
+                $totalFilled = $this->safe_string($order, 'filled', $stringOrderFilled);
                 $previousOrder['filled'] = $totalFilled;
                 $prevAmountString = $this->safe_string($previousOrder, 'amount');
                 $remaining = Precise::string_sub($prevAmountString, $totalFilled);

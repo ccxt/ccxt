@@ -733,8 +733,8 @@ class coinbaseexchange extends \ccxt\async\coinbaseexchange {
                         $totalAmount = '0';
                         for ($i = 0; $i < count($previousTrades); $i++) {
                             $tradeEntry = $this->safe_dict($previousTrades, $i);
-                            $totalCost = $this->safe_string($tradeEntry, 'cost', '0');
-                            $totalAmount = $this->safe_string($tradeEntry, 'amount', '0');
+                            $totalCost = Precise::string_add($totalCost, $this->safe_string($tradeEntry, 'cost', '0'));
+                            $totalAmount = Precise::string_add($totalAmount, $this->safe_string($tradeEntry, 'amount', '0'));
                         }
                         if (!Precise::string_eq($totalAmount, '0')) {
                             $previousOrder['average'] = $this->parse_number(Precise::string_div($totalCost, $totalAmount));
