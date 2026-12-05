@@ -60,25 +60,40 @@ const RUST_SYNC_PRO_METHODS = new Set(['future', 'send', 'reusable_future', 'dec
 const RUST_SKIP_OBJ_IDENTS = new Set(['self', 'crate', 'std', 'Value', 'Self', 'Some', 'None', 'Ok', 'Err', 'Box', 'true', 'false', 'let', 'mut', 'if', 'else', 'for', 'while', 'return', 'match', 'in', 'as', 'ref', 'move', 'async', 'await', 'vec']);
 const PRO_BALANCE_LIST_STRUCTS = new Set(['Binance', 'Bit2me', 'Bitvavo', 'Bullish', 'Coinbaseinternational', 'Hitbtc']);
 const RUST_MASK_CACHES = Array.from({ length: 6 }, () => new Map<string, string>());
-const RUST_MASK_NL = (m: string): string => (m.charCodeAt(0) === 47 && m.charCodeAt(1) === 47) || !m.includes('\n') ? ' '.repeat(m.length) : m.replace(/\\[\s\S]|[^\n]/g, s => ' '.repeat(s.length));
+const RUST_SPACES_BUF = ' '.repeat(1024);
+function rustSpaces(n: number): string { return n <= 1024 ? RUST_SPACES_BUF.slice(0, n) : ' '.repeat(n); }
+const RUST_MASK_NL = (m: string): string => (m.charCodeAt(0) === 47 && m.charCodeAt(1) === 47) || !m.includes('\n') ? rustSpaces(m.length) : m.replace(/\\[\s\S]|[^\n]/g, s => rustSpaces(s.length));
 const RUST_MASK_RES = [
     /\/\/[^\n]*|"(?:\\[\s\S]|[^"\\])*(?:"|$)/g,
     /\/\/[^\n]*|"(?:\\[\s\S]|[^"\\])*(?:"|$)/g,
     /\/\/[^\n]*|'[\s\S]'|"(?:\\[\s\S]|[^"\\])*(?:"|$)/g,
-    /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\])*(?:"|$)/g,
-    /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|'(?:\\.|[^\\'])'|"(?:\\[\s\S]|[^"\\])*(?:"|$)/g,
-    /\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$)|"(?:\\[\s\S]|[^"\\])*(?:"|$)/g,
+    /\/(?:\/[^\n]*|\*[\s\S]*?(?:\*\/|$))|"(?:\\[\s\S]|[^"\\])*(?:"|$)/g,
+    /\/(?:\/[^\n]*|\*[\s\S]*?(?:\*\/|$))|'(?:\\.|[^\\'])'|"(?:\\[\s\S]|[^"\\])*(?:"|$)/g,
+    /\/(?:\/[^\n]*|\*[\s\S]*?(?:\*\/|$))|"(?:\\[\s\S]|[^"\\])*(?:"|$)/g,
 ];
+const RUST_MASK_RE4_NOBLK = /\/\/[^\n]*|'(?:\\.|[^\\'])'|"(?:\\[\s\S]|[^"\\])*(?:"|$)/g;
 function rustMaskCode(src: string, mode: 0 | 1 | 2 | 3 | 4 | 5): string {
     const cache = RUST_MASK_CACHES[mode];
     const hit = cache.get(src);
     if (hit !== undefined) return hit;
     let out: string;
-    if (mode === 1) out = src.replace(RUST_MASK_RES[1], m => ' '.repeat(m.length));
-    else if (mode === 4) out = src.replace(RUST_MASK_RES[4], m => m.charCodeAt(0) === 39 ? m : (m.includes('\n') ? m.replace(/[^\n]/g, ' ') : ' '.repeat(m.length)));
-    else if (mode === 5) out = src.replace(RUST_MASK_RES[5], m => m.charCodeAt(0) === 34 ? '"' + ' '.repeat(Math.max(0, m.length - 2)) + '"' : (m.includes('\n') ? m.replace(/[^\n]/g, ' ') : ' '.repeat(m.length)));
-    else if (mode === 2) out = src.replace(RUST_MASK_RES[2], m => m.charCodeAt(0) === 39 ? '   ' : RUST_MASK_NL(m));
-    else out = src.replace(RUST_MASK_RES[mode], RUST_MASK_NL);
+    if (mode === 1) {
+        out = src.replace(RUST_MASK_RES[1], m => rustSpaces(m.length));
+    } else if (mode === 4) {
+        const re = src.includes('/*') ? RUST_MASK_RES[4] : RUST_MASK_RE4_NOBLK;
+        out = src.replace(re, m => m.charCodeAt(0) === 39 ? m : (!m.includes('\n') ? rustSpaces(m.length) : m.replace(/[^\n]/g, ' ')));
+    } else if (mode === 5) {
+        const re = src.includes('/*') ? RUST_MASK_RES[5] : RUST_MASK_RES[0];
+        out = src.replace(re, m => m.charCodeAt(0) === 34 ? '"' + rustSpaces(m.length > 2 ? m.length - 2 : 0) + '"' : (!m.includes('\n') ? rustSpaces(m.length) : m.replace(/[^\n]/g, ' ')));
+    } else if (mode === 2) {
+        const re = src.includes("'") ? RUST_MASK_RES[2] : RUST_MASK_RES[0];
+        out = src.replace(re, m => m.charCodeAt(0) === 39 ? '   ' : RUST_MASK_NL(m));
+    } else if (mode === 3) {
+        const re = src.includes('/*') ? RUST_MASK_RES[3] : RUST_MASK_RES[0];
+        out = src.replace(re, RUST_MASK_NL);
+    } else {
+        out = src.replace(RUST_MASK_RES[0], RUST_MASK_NL);
+    }
     if (cache.size >= 16) cache.delete(cache.keys().next().value!);
     cache.set(src, out);
     return out;
@@ -157,11 +172,22 @@ function rustFnStarts(src: string): number[] {
     let starts = RUST_FN_STARTS_CACHE.get(src);
     if (starts !== undefined) return starts;
     starts = [];
+    const n = src.length;
     for (let at = src.indexOf('fn '); at >= 0; at = src.indexOf('fn ', at + 3)) {
         const ls = src.lastIndexOf('\n', at - 1) + 1;
         if (starts.length > 0 && starts[starts.length - 1] === ls) continue;
-        const le = src.indexOf('\n', at);
-        if (RUST_FN_HEAD_LINE_RE.test(src.slice(ls, le < 0 ? src.length : le))) starts.push(ls);
+        let p = ls;
+        while (p < at) { const ch = src.charCodeAt(p); if (ch === 32 || ch === 9) p++; else break; }
+        if (p + 4 <= at && src.charCodeAt(p) === 112 && src.charCodeAt(p + 1) === 117 && src.charCodeAt(p + 2) === 98) {
+            const c3 = src.charCodeAt(p + 3);
+            if (c3 === 32) { p += 4; }
+            else if (c3 === 40) { const cl = src.indexOf(')', p + 4); if (cl >= 0 && cl + 1 < at && src.charCodeAt(cl + 1) === 32) p = cl + 2; else continue; }
+        }
+        if (p + 6 <= at && src.charCodeAt(p) === 97 && src.startsWith('async ', p)) p += 6;
+        if (p === at && at + 3 < n) {
+            const w = src.charCodeAt(at + 3);
+            if ((w >= 65 && w <= 90) || (w >= 97 && w <= 122) || (w >= 48 && w <= 57) || w === 95) starts.push(ls);
+        }
     }
     if (RUST_FN_STARTS_CACHE.size >= 8) RUST_FN_STARTS_CACHE.delete(RUST_FN_STARTS_CACHE.keys().next().value!);
     RUST_FN_STARTS_CACHE.set(src, starts);
@@ -191,17 +217,23 @@ const INSERT_CHAIN_IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 interface Region { start: number, end: number }
 function isWordChar (c: string): boolean { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c === '_'; }
 function balancedCloseIndex(content: string, from: number, escapeAnywhere = false): number {
-    let depth = 1, inStr = false, escape = false;
-    for (let j = from; j < content.length; j++) {
-        const c = content[j];
-        if (escape) { escape = false; continue; }
-        if (c === '\\' && (inStr || escapeAnywhere)) { escape = true; continue; }
-        if (c === '"') { inStr = !inStr; continue; }
-        if (inStr) continue;
-        if (c === '(' || c === '[' || c === '{') depth++; else if (c === ')' || c === ']' || c === '}') depth--;
-        if (depth === 0) return j;
+    const n = content.length;
+    let depth = 1;
+    for (let j = from; j < n; j++) {
+        const c = content.charCodeAt(j);
+        if (c === 34) {
+            for (j++; j < n; j++) {
+                const sc = content.charCodeAt(j);
+                if (sc === 92) { j++; continue; }
+                if (sc === 34) break;
+            }
+            continue;
+        }
+        if (escapeAnywhere && c === 92) { j++; continue; }
+        if (c === 40 || c === 91 || c === 123) depth++;
+        else if (c === 41 || c === 93 || c === 125) { if (--depth === 0) return j; }
     }
-    return content.length;
+    return n;
 }
 function fnRegions (content: string): Region[] {
     const headers: number[] = [];
@@ -977,22 +1009,24 @@ class ContainerOpProver {
         const fm = /fn ([a-z_][A-Za-z0-9_]*)\(&(?:mut )?self, ([^]*)\)/.exec (header);
         if (fm === null) return false;
         const slot = splitRustArgs(fm[2]).findIndex (p => new RegExp (`^\\s*(?:mut )?${param}\\s*:`).test (p));
-        if (slot >= 0 && containerOpCrateLenSafe?.has (`${fm[1]}#${slot}`)) return true;
-        if (!containerOpFnIsPrivate (fm[1]) || slot < 0) return false;
+        if (slot < 0) return false;
+        if (containerOpCrateLenSafe?.has (`${fm[1]}#${slot}`)) return true;
+        const needle = `self.${fm[1]}(`;
+        if (!this.masked.includes (needle)) return false;
         let calls = 0;
-        for (const m of this.masked.matchAll (new RegExp (`self\\.${fm[1]}\\(`, 'g'))) {
-            const lineStart = this.masked.lastIndexOf ('\n', m.index as number) + 1;
-            if (/=>\s*$/.test (this.masked.slice (lineStart, m.index as number))) continue;
-            const open = (m.index as number) + m[0].length - 1;
+        for (let at = this.masked.indexOf (needle); at >= 0; at = this.masked.indexOf (needle, at + needle.length)) {
+            const lineStart = this.masked.lastIndexOf ('\n', at) + 1;
+            if (/=>\s*$/.test (this.masked.slice (lineStart, at))) continue;
+            const open = at + needle.length - 1;
             const close = containerOpClose (this.content, open);
             if (close < 0) return false;
             const arg = containerOpParens (splitRustArgs(this.content.slice (open + 1, close))[slot] ?? '');
             const ident = /^&?([a-z_][A-Za-z0-9_]*)(?:\.clone\(\))?$/.exec (arg);
-            const ok = ident !== null ? this.nativeList (ident[1], m.index as number) || this.facts (ident[1], m.index as number)?.lenSafe === true : CONTAINER_OP_JSON_SOURCE.test (arg) && !CONTAINER_OP_SIDE_WORD.test (arg);
+            const ok = ident !== null ? this.nativeList (ident[1], at) || this.facts (ident[1], at)?.lenSafe === true : CONTAINER_OP_JSON_SOURCE.test (arg) && !CONTAINER_OP_SIDE_WORD.test (arg);
             if (!ok) return false;
             calls++;
         }
-        return calls > 0;
+        return calls > 0 && containerOpFnIsPrivate (fm[1]);
     }
     private groupRead (raw: string, pos: number): boolean {
         const g = /^crate::value::KeyRead::read\(&&([a-z_][A-Za-z0-9_]*), /.exec (raw);
@@ -1063,25 +1097,45 @@ class ContainerOpProver {
     }
 }
 let containerOpPrivateFns: Set<string> | undefined;
+let containerOpTsFiles: string[] | undefined;
+const containerOpPrivateCache = new Map<string, boolean> ();
 function containerOpFnIsPrivate (fn: string): boolean {
-    if (containerOpPrivateFns === undefined) {
-        const seen = new Map<string, number> ();
+    if (containerOpPrivateFns !== undefined) return containerOpPrivateFns.has (fn);
+    const cached = containerOpPrivateCache.get (fn);
+    if (cached !== undefined) return cached;
+    if (containerOpTsFiles === undefined) {
+        containerOpTsFiles = [];
         const walk = (d: string) => {
             if (!fs.existsSync (d)) return;
             for (const e of fs.readdirSync (d, { withFileTypes: true })) {
                 const full = `${d}/${e.name}`;
                 if (e.isDirectory ()) walk (full);
-                else if (e.name.endsWith ('.ts')) {
-                    const text = fs.readFileSync (full, 'utf8');
-                    for (const w of new Set (text.match (/[A-Za-z_][A-Za-z0-9_]*/g) ?? [])) seen.set (w, (seen.get (w) ?? 0) + 1);
-                    for (const q of text.matchAll (/['"`]([A-Za-z_][A-Za-z0-9_]*)['"`]/g)) seen.set (q[1], 2);
-                }
+                else if (e.name.endsWith ('.ts')) containerOpTsFiles!.push (fs.readFileSync (full, 'utf8'));
             }
         };
         walk ('./ts/src');
-        containerOpPrivateFns = new Set ([ ...seen ].filter (([ , n ]) => n === 1).map (([ w ]) => toSnakeCase (w)));
     }
-    return containerOpPrivateFns.has (fn);
+    const pat = fn.replace (/[.*+?^${}()|[\]\\]/g, '\\$&').replace (/_/g, '_?');
+    const re = new RegExp (`(?<![A-Za-z0-9_])${pat}(?![A-Za-z0-9_])`, 'gi');
+    const counts = new Map<string, number> ();
+    const isQuote = (c: number) => c === 39 || c === 34 || c === 96;
+    for (let fi = 0; fi < containerOpTsFiles.length; fi++) {
+        const text = containerOpTsFiles[fi];
+        re.lastIndex = 0;
+        let m: RegExpExecArray | null;
+        let seenInFile: Set<string> | undefined;
+        while ((m = re.exec (text)) !== null) {
+            const w = m[0];
+            if (toSnakeCase (w) !== fn) continue;
+            if (seenInFile === undefined) seenInFile = new Set ();
+            if (!seenInFile.has (w)) { seenInFile.add (w); counts.set (w, (counts.get (w) ?? 0) + 1); }
+            if (m.index > 0 && m.index + w.length < text.length && isQuote (text.charCodeAt (m.index - 1)) && isQuote (text.charCodeAt (m.index + w.length))) counts.set (w, 2);
+        }
+    }
+    let res = false;
+    for (const c of counts.values ()) { if (c === 1) { res = true; break; } }
+    containerOpPrivateCache.set (fn, res);
+    return res;
 }
 let containerOpCrateLenSafe: Set<string> | undefined;
 function containerOpCrateIndex (files: Map<string, string>): Set<string> {
@@ -2761,19 +2815,28 @@ function typedBaseDictFields(content: string): string {
     }
     const make = 'std::sync::Arc::make_mut(';
     for (const rule of TYPED_BASE_DICT_FIELD_RULES) {
-        if (!content.includes(rule.tok)) continue;
+        const tok = rule.tok;
+        if (!content.includes(tok)) continue;
         const f = rule.f;
-        content = content
-            .replace(rule.r0, '(if let Some(__k) = $1 { self.' + f + '.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null })')
-            .replace(rule.r1, 'matches!($1, $2 if self.' + f + '.contains_key($3))')
-            .replace(rule.r2, 'self.' + f + '.get($1).cloned().unwrap_or(Value::Null)')
-            .replace(rule.r3, 'self.' + f + '.get($1).cloned().unwrap_or(Value::Null)')
-            .replace(rule.r4, 'self.' + f + '.contains_key($1)')
-            .replace(rule.r5, '{ let $1 = $2;')
-            .replace(rule.r6, make + '$1).entry($2.to_string()).or_insert(Value::Null)')
-            .replace(rule.r7, '$1(&self.' + f)
-            .replace(rule.r8, (m0, pre, at, all) => pre === 'Value::Dict(' || all.slice(at - 4, at + 1) === '&mut ' ? m0 : pre + 'Value::Dict(self.' + f + '.clone())')
-            .replace(rule.r9, 'unsafe { crate::runtime::coerce_value_to_mut(&self.' + f + ') }');
+        if (content.includes(tok + '.as_map()')) {
+            content = content
+                .replace(rule.r0, '(if let Some(__k) = $1 { self.' + f + '.get(__k).cloned().unwrap_or(Value::Null) } else { Value::Null })')
+                .replace(rule.r2, 'self.' + f + '.get($1).cloned().unwrap_or(Value::Null)');
+        }
+        if (content.includes('matches!((&' + tok + ', ')) content = content.replace(rule.r1, 'matches!($1, $2 if self.' + f + '.contains_key($3))');
+        if (content.includes('get_value_k(&' + tok + ', ')) content = content.replace(rule.r3, 'self.' + f + '.get($1).cloned().unwrap_or(Value::Null)');
+        if (content.includes('matches!(&' + tok + ', ')) content = content.replace(rule.r4, 'self.' + f + '.contains_key($1)');
+        const hasMut = content.includes('&mut ' + tok) || content.includes('coerce_value_to_mut(&' + tok);
+        if (hasMut) {
+            content = content.replace(rule.r5, '{ let $1 = $2;');
+            if (content.includes('get_value_mut(')) content = content.replace(rule.r6, make + '$1).entry($2.to_string()).or_insert(Value::Null)');
+        }
+        if (content.includes(tok + '.clone()')) {
+            content = content
+                .replace(rule.r7, '$1(&self.' + f)
+                .replace(rule.r8, (m0, pre, at, all) => pre === 'Value::Dict(' || all.slice(at - 4, at + 1) === '&mut ' ? m0 : pre + 'Value::Dict(self.' + f + '.clone())')
+                .replace(rule.r9, 'unsafe { crate::runtime::coerce_value_to_mut(&self.' + f + ') }');
+        }
     }
     return content;
 }
@@ -3426,23 +3489,56 @@ function rustTypedParseFamily (content: string, fam: 'order' | 'ticker' | 'posit
     const starts: number[] = [];
     let m: RegExpExecArray | null;
     while ((m = call.exec (content)) !== null) starts.push (m.index);
-    const copy = '.as_map().cloned().unwrap_or_default()';
-    for (const s of starts.reverse ()) {
-        const close = balancedCloseIndex (content, content.indexOf ('(', content.indexOf ('parse_', s)) + 1);
-        if (close >= content.length) continue;
-        const pre = content.slice (s, close + 1), after = content.slice (close + 1);
-        const line = content.slice (content.lastIndexOf ('\n', s), s);
-        if (/\breturn Some\($/.test (line) || /\bfn \w*$/.test (line)) continue;
-        if (fam === 'my_trade' && pre.startsWith ('self.')) continue;
-        if (pre.startsWith ('<Self as crate::exchange::DerivedExchange>::') || optFns.has (pre.slice (pre.indexOf ('parse_'), pre.indexOf ('(')))) {
-            if (/: Option<crate::value::Dict> = $/.test (line)) continue;
-            if (after.startsWith ('.into_dict()')) content = content.slice (0, close + 1) + '.unwrap_or_default()' + after.slice ('.into_dict()'.length);
-            else if (after.startsWith (copy)) content = content.slice (0, close + 1) + '.map(std::sync::Arc::unwrap_or_clone).unwrap_or_default()' + after.slice (copy.length);
-            else content = content.slice (0, close + 1) + '.map_or(Value::Null, Value::Dict)' + after;
-        } else if (after.startsWith ('.into_dict()')) content = content.slice (0, close + 1) + after.slice ('.into_dict()'.length);
-        else if (after.startsWith (copy)) content = content.slice (0, s) + 'std::sync::Arc::unwrap_or_clone(' + pre + ')' + after.slice (copy.length); else content = content.slice (0, s) + 'Value::Dict(' + pre + ')' + after;
+    if (starts.length > 0) {
+        const copy = '.as_map().cloned().unwrap_or_default()';
+        let overlap = false;
+        const closes: number[] = new Array (starts.length);
+        for (let i = 0; i < starts.length; i++) {
+            const s = starts[i];
+            const c = balancedCloseIndex (content, content.indexOf ('(', content.indexOf ('parse_', s)) + 1);
+            closes[i] = c;
+            if (i + 1 < starts.length && starts[i + 1] <= c) { overlap = true; break; }
+        }
+        if (!overlap) {
+            const parts: string[] = [];
+            let last = 0;
+            for (let i = 0; i < starts.length; i++) {
+                const s = starts[i], close = closes[i];
+                if (close >= content.length) continue;
+                const line = content.slice (content.lastIndexOf ('\n', s), s);
+                if (/\breturn Some\($/.test (line) || /\bfn \w*$/.test (line)) continue;
+                if (fam === 'my_trade' && content.startsWith ('self.', s)) continue;
+                const pAt = content.indexOf ('parse_', s);
+                const isOpt = content.startsWith ('<Self as crate::exchange::DerivedExchange>::', s) || (optFns.size > 0 && optFns.has (content.slice (pAt, content.indexOf ('(', pAt))));
+                if (isOpt) {
+                    if (/: Option<crate::value::Dict> = $/.test (line)) continue;
+                    if (content.startsWith ('.into_dict()', close + 1)) { parts.push (content.slice (last, close + 1), '.unwrap_or_default()'); last = close + 1 + '.into_dict()'.length; }
+                    else if (content.startsWith (copy, close + 1)) { parts.push (content.slice (last, close + 1), '.map(std::sync::Arc::unwrap_or_clone).unwrap_or_default()'); last = close + 1 + copy.length; }
+                    else { parts.push (content.slice (last, close + 1), '.map_or(Value::Null, Value::Dict)'); last = close + 1; }
+                } else if (content.startsWith ('.into_dict()', close + 1)) { parts.push (content.slice (last, close + 1)); last = close + 1 + '.into_dict()'.length; }
+                else if (content.startsWith (copy, close + 1)) { parts.push (content.slice (last, s), 'std::sync::Arc::unwrap_or_clone(', content.slice (s, close + 1), ')'); last = close + 1 + copy.length; }
+                else { parts.push (content.slice (last, s), 'Value::Dict(', content.slice (s, close + 1), ')'); last = close + 1; }
+            }
+            if (parts.length > 0) { parts.push (content.slice (last)); content = parts.join (''); }
+        } else {
+            for (const s of starts.reverse ()) {
+                const close = balancedCloseIndex (content, content.indexOf ('(', content.indexOf ('parse_', s)) + 1);
+                if (close >= content.length) continue;
+                const pre = content.slice (s, close + 1), after = content.slice (close + 1);
+                const line = content.slice (content.lastIndexOf ('\n', s), s);
+                if (/\breturn Some\($/.test (line) || /\bfn \w*$/.test (line)) continue;
+                if (fam === 'my_trade' && pre.startsWith ('self.')) continue;
+                if (pre.startsWith ('<Self as crate::exchange::DerivedExchange>::') || optFns.has (pre.slice (pre.indexOf ('parse_'), pre.indexOf ('(')))) {
+                    if (/: Option<crate::value::Dict> = $/.test (line)) continue;
+                    if (after.startsWith ('.into_dict()')) content = content.slice (0, close + 1) + '.unwrap_or_default()' + after.slice ('.into_dict()'.length);
+                    else if (after.startsWith (copy)) content = content.slice (0, close + 1) + '.map(std::sync::Arc::unwrap_or_clone).unwrap_or_default()' + after.slice (copy.length);
+                    else content = content.slice (0, close + 1) + '.map_or(Value::Null, Value::Dict)' + after;
+                } else if (after.startsWith ('.into_dict()')) content = content.slice (0, close + 1) + after.slice ('.into_dict()'.length);
+                else if (after.startsWith (copy)) content = content.slice (0, s) + 'std::sync::Arc::unwrap_or_clone(' + pre + ')' + after.slice (copy.length); else content = content.slice (0, s) + 'Value::Dict(' + pre + ')' + after;
+            }
+        }
     }
-    return content.replace (/\u0001/g, '');
+    return optFns.size > 0 && content.includes ('\u0001') ? content.replace (/\u0001/g, '') : content;
 }
 function rustTypedOrderBodies (content: string): string {
     const sig = /\n    pub async fn (?:fetch|create|edit|cancel)_order\(.*-> crate::Result<crate::types::Order> \{\n/g;
@@ -7333,13 +7429,18 @@ function rustTypedDictEndpointsCrate (): Map<string, string> {
     walk ('./rust');
     const wrapper = /pub async fn ([a-z0-9_]+)\(&mut self, optional_args: &\[&Value\]\) -> Value \{\n(\s*)self\.call_method\(Value::Str\("\1"\.into\(\)\), optional_args\)\.await\n/g;
     const names = new Set<string> ();
-    for (const [ f, c ] of files) if (f.endsWith ('_api.rs')) for (const m of c.matchAll (wrapper)) names.add (m[1]);
+    for (const [ f, c ] of files) if (f.endsWith ('_api.rs') && c.includes ('self.call_method(Value::Str(')) for (const m of c.matchAll (wrapper)) names.add (m[1]);
     const blocked = new Set<string> ();
     const dict = new Set<string> ();
     if (names.size > 0) {
+        let allUnder = true;
+        for (const n of names) { if (!n.includes ('_')) { allUnder = false; break; } }
+        const scanRe = allUnder ? /\b(?:fn |\.)([a-z0-9]+_[a-z0-9_]+)\(|"([a-z0-9]+_[a-z0-9_]+)"/g : /\b(?:fn |\.)([a-z0-9_]+)\(|"([a-z0-9_]+)"/g;
         for (const [ f, c ] of files) {
             if (f.endsWith ('_api.rs')) continue;
-            for (const m of c.matchAll (/\b(?:fn |\.)([a-z0-9_]+)\(|"([a-z0-9_]+)"/g)) {
+            scanRe.lastIndex = 0;
+            let m: RegExpExecArray | null;
+            while ((m = scanRe.exec (c)) !== null) {
                 const n = m[1] ?? m[2];
                 if (!names.has (n)) continue;
                 const before = c.slice (Math.max (0, m.index - 30), m.index);
@@ -7351,40 +7452,47 @@ function rustTypedDictEndpointsCrate (): Map<string, string> {
         }
     }
     const typed = new Set ([ ...dict ].filter ((n) => !blocked.has (n)));
-    for (const [ f, c ] of files) if (f.endsWith ('_api.rs')) for (const m of c.matchAll (/pub async fn ([a-z0-9_]+)\(&mut self, optional_args: &\[&Value\]\) -> Option<crate::value::Dict> \{/g)) typed.add (m[1]);
+    for (const [ f, c ] of files) if (f.endsWith ('_api.rs') && c.includes ('-> Option<crate::value::Dict> {')) for (const m of c.matchAll (/pub async fn ([a-z0-9_]+)\(&mut self, optional_args: &\[&Value\]\) -> Option<crate::value::Dict> \{/g)) typed.add (m[1]);
     if (typed.size === 0) return out;
     for (const [ f, c ] of files) {
-        let n2: string;
+        let n2 = c;
         if (f.endsWith ('_api.rs')) {
-            n2 = c.replace (wrapper, (s, n: string, ind: string) => (!typed.has (n) ? s : `pub async fn ${n}(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {\n${ind}self.call_method_as("${n}", optional_args).await\n`));
+            if (c.includes ('self.call_method(Value::Str(')) n2 = c.replace (wrapper, (s, n: string, ind: string) => (!typed.has (n) ? s : `pub async fn ${n}(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {\n${ind}self.call_method_as("${n}", optional_args).await\n`));
         } else {
-            if (f.includes ('/ccxt-pro/')) n2 = c.replace (/\bself\.parent\.call_method_([to])\("([a-z0-9_]+)", /g, (s, k: string, n: string) => (typed.has (n) ? `self.parent.${n}(${k}` : s));
-            else n2 = c.replace (/\bself(\.parent)?\.call_method_([to])\("([a-z0-9_]+)", /g, (s, p: string | undefined, k: string, n: string) => (typed.has (n) ? `self${p ?? ''}.${n}(${k}` : s));
-            let res = '', last = 0;
-            const head = /\.([a-z0-9_]+)\(([to])/g;
-            let m: RegExpExecArray | null;
-            while ((m = head.exec (n2)) !== null) {
-                if (!typed.has (m[1]) || !n2.startsWith ('&[', m.index + m[0].length)) continue;
-                const open = m.index + m[0].length - 1;
-                const close = balancedCloseIndex (n2, open);
-                if (close >= n2.length || !n2.startsWith ('.await', close + 1)) continue;
-                res += n2.slice (last, open) + n2.slice (open + 1, close + 1) + '.await' + (m[2] === 't' ? '.unwrap_or_default()' : '');
-                last = close + 1 + '.await'.length;
-                head.lastIndex = last;
+            if (n2.includes ('call_method_')) {
+                if (f.includes ('/ccxt-pro/')) n2 = n2.replace (/\bself\.parent\.call_method_([to])\("([a-z0-9_]+)", /g, (s, k: string, n: string) => (typed.has (n) ? `self.parent.${n}(${k}` : s));
+                else n2 = n2.replace (/\bself(\.parent)?\.call_method_([to])\("([a-z0-9_]+)", /g, (s, p: string | undefined, k: string, n: string) => (typed.has (n) ? `self${p ?? ''}.${n}(${k}` : s));
             }
-            n2 = res + n2.slice (last);
-            res = ''; last = 0;
-            const call = /\bself(?:\.parent)*\.([a-z0-9_]+)\(/g;
-            while ((m = call.exec (n2)) !== null) {
-                if (!typed.has (m[1])) continue;
-                const close = balancedCloseIndex (n2, m.index + m[0].length);
-                const conv = n2.slice (close + 1, close + 40).match (/^\.await\.into_(opt_)?dict\(\)/);
-                if (close >= n2.length || conv === null) continue;
-                res += n2.slice (last, close + 1) + '.await' + (conv[1] ? '' : '.unwrap_or_default()');
-                last = close + 1 + conv[0].length;
-                call.lastIndex = last;
+            if (n2.includes ('(t&[') || n2.includes ('(o&[')) {
+                const parts: string[] = []; let last = 0;
+                const head = /\.([a-z0-9_]+)\(([to])/g;
+                let m: RegExpExecArray | null;
+                while ((m = head.exec (n2)) !== null) {
+                    if (!typed.has (m[1]) || !n2.startsWith ('&[', m.index + m[0].length)) continue;
+                    const open = m.index + m[0].length - 1;
+                    const close = balancedCloseIndex (n2, open);
+                    if (close >= n2.length || !n2.startsWith ('.await', close + 1)) continue;
+                    parts.push (n2.slice (last, open), n2.slice (open + 1, close + 1), '.await', m[2] === 't' ? '.unwrap_or_default()' : '');
+                    last = close + 1 + '.await'.length;
+                    head.lastIndex = last;
+                }
+                if (parts.length > 0) { parts.push (n2.slice (last)); n2 = parts.join (''); }
             }
-            n2 = res + n2.slice (last);
+            if (n2.includes ('.await.into_dict()') || n2.includes ('.await.into_opt_dict()')) {
+                const parts: string[] = []; let last = 0;
+                const call = /\bself(?:\.parent)*\.([a-z0-9_]+)\(/g;
+                let m: RegExpExecArray | null;
+                while ((m = call.exec (n2)) !== null) {
+                    if (!typed.has (m[1])) continue;
+                    const close = balancedCloseIndex (n2, m.index + m[0].length);
+                    const conv = n2.slice (close + 1, close + 40).match (/^\.await\.into_(opt_)?dict\(\)/);
+                    if (close >= n2.length || conv === null) continue;
+                    parts.push (n2.slice (last, close + 1), '.await', conv[1] ? '' : '.unwrap_or_default()');
+                    last = close + 1 + conv[0].length;
+                    call.lastIndex = last;
+                }
+                if (parts.length > 0) { parts.push (n2.slice (last)); n2 = parts.join (''); }
+            }
         }
         if (n2 !== c) out.set (f, n2);
     }
@@ -10741,12 +10849,15 @@ function h144r05EnclosingBlockOpen(code: string, pos: number, fnOpen: number): n
 }
 function h144r05ScalarLocalClones(content: string): string {
     if (!content.includes('.clone()')) return content;
-    content = content.replace(/\b([A-Za-z_]\w*)\.clone\(\)\.as_deref\(\)/g, '$1.as_deref()');
-    content = content.replace(/\bself\.in_array\((type_var|symbol|limit|timeframe|quote|base)\.clone\(\),/g, 'self.in_array(&$1,');
-    content = content.replace(
-        /^([ \t]*)let mut finalLimit: Value = limit\.clone\(\);\n([ \t]*)if self\.newUpdates\.as_bool\(\) == Some\(true\) \{\n([ \t]*)finalLimit = Value::from\(([^\n;]+\.get_limit\([^\n;]+\))\);\n([ \t]*)\}\n([ \t]*)return Value::Arr\(self\.(filter_by_(?:symbol_)?since_limit)\(([^\n;]+), finalLimit\.as_i64\(\),/gm,
-        '$1let mut finalLimit: Option<i64> = limit.as_i64();\n$2if self.newUpdates.as_bool() == Some(true) {\n$3finalLimit = $4;\n$5}\n$6return Value::Arr(self.$7($8, finalLimit,');
-    const code = rustMaskCode(content, 0).replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' '));
+    if (content.includes('.clone().as_deref()')) content = content.replace(/\b([A-Za-z_]\w*)\.clone\(\)\.as_deref\(\)/g, '$1.as_deref()');
+    if (content.includes('self.in_array(')) content = content.replace(/\bself\.in_array\((type_var|symbol|limit|timeframe|quote|base)\.clone\(\),/g, 'self.in_array(&$1,');
+    if (content.includes('let mut finalLimit: Value = limit.clone();')) {
+        content = content.replace(
+            /^([ \t]*)let mut finalLimit: Value = limit\.clone\(\);\n([ \t]*)if self\.newUpdates\.as_bool\(\) == Some\(true\) \{\n([ \t]*)finalLimit = Value::from\(([^\n;]+\.get_limit\([^\n;]+\))\);\n([ \t]*)\}\n([ \t]*)return Value::Arr\(self\.(filter_by_(?:symbol_)?since_limit)\(([^\n;]+), finalLimit\.as_i64\(\),/gm,
+            '$1let mut finalLimit: Option<i64> = limit.as_i64();\n$2if self.newUpdates.as_bool() == Some(true) {\n$3finalLimit = $4;\n$5}\n$6return Value::Arr(self.$7($8, finalLimit,');
+    }
+    const code0 = rustMaskCode(content, 0);
+    const code = code0.includes('/*') ? code0.replace(/\/\*[\s\S]*?\*\//g, c => c.replace(/[^\n]/g, ' ')) : code0;
     const fnStarts = rustFnStarts(code);
     const fnBounds = (pos: number): [number, number, number] | undefined => {
         let lo = 0, hi = fnStarts.length;
@@ -10758,7 +10869,7 @@ function h144r05ScalarLocalClones(content: string): string {
         return fnClose > pos ? [fnStart, fnOpen, fnClose] : undefined;
     };
     const edits: Array<[number, number, string]> = [];
-    for (const fm of content.matchAll(/^([ \t]*)pub async fn (load_(?:balance|positions)_snapshot)\(&mut self, ([^,\n]+), ([^,\n]+), mut type_var: Value(, [^\n)]*)?\) \{/gm)) {
+    if (content.includes('load_balance_snapshot') || content.includes('load_positions_snapshot')) for (const fm of content.matchAll(/^([ \t]*)pub async fn (load_(?:balance|positions)_snapshot)\(&mut self, ([^,\n]+), ([^,\n]+), mut type_var: Value(, [^\n)]*)?\) \{/gm)) {
         const fnPos = fm.index as number, fnName = fm[2], p0 = fm[3], p1 = fm[4], tailParams = fm[5] ?? '';
         const open = fnPos + fm[0].length - 1;
         const close = balancedCloseIndex(code, open + 1);
@@ -10802,7 +10913,7 @@ function h144r05ScalarLocalClones(content: string): string {
         edits.push([fnPos, open + 1, `${fm[1]}pub async fn ${fnName}(&mut self, ${p0}, ${p1}, type_var: Option<&str>${tailParams}) {`]);
         edits.push(...local);
     }
-    for (const m of code.matchAll(/^([ \t]*)([A-Za-z_]\w*)\.insert\(symbol\.clone\(\), Value::Map\(\{/gm)) {
+    if (content.includes('symbol.clone(), Value::Map({')) for (const m of code.matchAll(/^([ \t]*)([A-Za-z_]\w*)\.insert\(symbol\.clone\(\), Value::Map\(\{/gm)) {
         const pos = m.index as number, ind = m[1], mapVar = m[2];
         const mapOpen = pos + m[0].length - 1;
         const mapClose = balancedCloseIndex(code, mapOpen + 1);
@@ -10899,7 +11010,7 @@ function h144r05ScalarLocalClones(content: string): string {
         }
         if (ok && hasClone) edits.push([pos, stmtEnd, `${ind}let symbol: &str = &(${mkt}).symbol;`], ...local);
     }
-    for (const m of content.matchAll(/^([ \t]*)let symbol: Value = (self\.get_stock_unified_symbol\([^\n;]+\))\.map\(Value::from\)\.unwrap_or\(Value::Null\);$/gm)) {
+    if (content.includes('get_stock_unified_symbol(')) for (const m of content.matchAll(/^([ \t]*)let symbol: Value = (self\.get_stock_unified_symbol\([^\n;]+\))\.map\(Value::from\)\.unwrap_or\(Value::Null\);$/gm)) {
         const pos = m.index as number, ind = m[1], rhs = m[2], stmtEnd = pos + m[0].length;
         const b = fnBounds(pos);
         if (b === undefined) continue;
@@ -10924,7 +11035,7 @@ function h144r05ScalarLocalClones(content: string): string {
         }
         if (ok && hasClone) edits.push([pos, stmtEnd, `${ind}let symbol: Option<String> = ${rhs};`], ...local);
     }
-    for (const m of content.matchAll(/^([ \t]*)let (mut )?(urlType|typeResolved): Option<String> = type_var\.clone\(\);(.*)$/gm)) {
+    if (content.includes('type_var.clone()')) for (const m of content.matchAll(/^([ \t]*)let (mut )?(urlType|typeResolved): Option<String> = type_var\.clone\(\);(.*)$/gm)) {
         const pos = m.index as number, ind = m[1], mutKw = m[2] ?? '', dst = m[3], tail = m[4], stmtEnd = pos + m[0].length;
         const b = fnBounds(pos);
         if (b === undefined) continue;
@@ -11189,9 +11300,11 @@ function h144r06OwnedDeclOk(code: string, fnStart: number, open: number, pos: nu
 }
 function h144r06DeferInfoAndMoves(content: string): string {
     const keyReadSafe = /\bself\.(?:safe_(?:bool(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|dict(?:2|2_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_or|_or_o)?|float(?:2|_k|_n)?|integer(?:_k|_n|_omit_zero)?|list(?:2|2_o|2_or|2_or_o|2_t|_k|_k_o|_k_or|_k_or_o|_k_t|_n|_o|_or|_or_o|_t)?|number(?:2|_k|_n|_omit_zero)?|string(?:2|2_opt|_k|_k_opt|_list|_lower(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?|_n|_n_opt|_opt|_upper(?:2|2_opt|_k|_k_opt|_n|_n_opt|_opt)?)?|timestamp(?:_k|_n)?|value(?:2|_k|_n)?))\($/;
-    content = content.replace(
-        /^([ \t]*)let mut paramsOmitted: Value = params\.clone\(\);\n([ \t]*)if \(([^\n]+)\) \{\n([ \t]*)paramsOmitted = self\.omit\(params, ([^\n]+), &\[\]\);\n[ \t]*\}\n([ \t]*)return \(([^\n]+), if let Value::Dict\(__d\) = paramsOmitted \{ __d \} else \{ Default::default\(\) \}\);$/gm,
-        '$1let paramsOmitted: crate::value::Dict = if ($3) {\n$4self.omit_t(&params, $5, &[])\n$2} else {\n$4if let Value::Dict(__d) = params { __d } else { Default::default() }\n$2};\n$6return ($7, paramsOmitted);');
+    if (content.includes('let mut paramsOmitted: Value = params.clone();')) {
+        content = content.replace(
+            /^([ \t]*)let mut paramsOmitted: Value = params\.clone\(\);\n([ \t]*)if \(([^\n]+)\) \{\n([ \t]*)paramsOmitted = self\.omit\(params, ([^\n]+), &\[\]\);\n[ \t]*\}\n([ \t]*)return \(([^\n]+), if let Value::Dict\(__d\) = paramsOmitted \{ __d \} else \{ Default::default\(\) \}\);$/gm,
+            '$1let paramsOmitted: crate::value::Dict = if ($3) {\n$4self.omit_t(&params, $5, &[])\n$2} else {\n$4if let Value::Dict(__d) = params { __d } else { Default::default() }\n$2};\n$6return ($7, paramsOmitted);');
+    }
     if (!/(?:response|params|message|trade)\.clone\(\)/.test(content)) return content;
     const masked = rustMaskCode(content, 5);
     const fnStarts = rustFnStarts(masked);
@@ -11257,75 +11370,106 @@ function h144r06DeferInfoAndMoves(content: string): string {
         }
         edits.push([valStart, valEnd, 'Value::Null'], ...borrowEdits, [insertPos, insertPos, `\n${ind}${insertLine}`]);
     };
-    const outerMapRe = /^([ \t]*)let mut ([A-Za-z_]\w*): indexmap::IndexMap<String, Value> = \(\{\n[ \t]*let mut m = indexmap::IndexMap::new\(\);\n(?:[ \t]*m\.insert\([^\n;]+\);\n)*?[ \t]*m\.insert\("info"\.to_string\(\), (response|message|trade)\.clone\(\)\);\n(?:[ \t]*m\.insert\([^\n;]+\);\n)*?[ \t]*m\n[ \t]*\}\);$/gm;
-    for (const m of content.matchAll(outerMapRe)) {
-        const pos = m.index as number, ind = m[1], mapVar = m[2], name = m[3];
-        const stmtEnd = pos + m[0].length;
-        const needle = `m.insert("info".to_string(), ${name}.clone());`;
-        const inIdx = m[0].indexOf(needle);
-        if (inIdx < 0) continue;
-        const withoutInfo = m[0].slice(0, inIdx) + m[0].slice(inIdx + needle.length);
-        if (new RegExp(`(?<![\\w.])${name}\\b`).test(withoutInfo)) continue;
-        const valStart = pos + inIdx + 'm.insert("info".to_string(), '.length;
-        tryDeferInsert(pos, stmtEnd, valStart, valStart + name.length + 8, ind, name, mapVar, `${mapVar}.insert("info".into(), ${name});`);
-    }
-    const bareInfoRe = /^([ \t]*)([A-Za-z_]\w*)\.insert\("info"\.into\(\), (response|message|trade)\.clone\(\)\);$/gm;
-    for (const m of content.matchAll(bareInfoRe)) {
-        const pos = m.index as number, ind = m[1], mapVar = m[2], name = m[3];
-        if (mapVar === 'm') continue;
-        const valStart = pos + ind.length + `${mapVar}.insert("info".into(), `.length;
-        tryDeferInsert(pos, pos + m[0].length, valStart, valStart + name.length + 8, ind, name, mapVar, `${mapVar}.insert("info".into(), ${name});`);
-    }
-    const selfBalInfoRe = /^([ \t]*)\{ let __d = &mut self\.balance; std::sync::Arc::make_mut\(__d\)\.insert\("info"\.into\(\), (response|message|trade)\.clone\(\)\); \}$/gm;
-    for (const m of content.matchAll(selfBalInfoRe)) {
-        const pos = m.index as number, ind = m[1], name = m[2];
-        const valStart = pos + m[0].indexOf(`${name}.clone()`);
-        tryDeferInsert(pos, pos + m[0].length, valStart, valStart + name.length + 8, ind, name, null, `{ let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("info".into(), ${name}); }`);
-    }
-    const arcInfoRe = /^([ \t]*)if let Value::Dict\(__d\) = &mut ([A-Za-z_]\w*) \{ std::sync::Arc::make_mut\(__d\)\.insert\("info"\.into\(\), (response|message|trade)\.clone\(\)\); \}$/gm;
-    for (const m of content.matchAll(arcInfoRe)) {
-        const pos = m.index as number, ind = m[1], mapVar = m[2], name = m[3];
-        const valStart = pos + m[0].indexOf(`${name}.clone()`);
-        tryDeferInsert(pos, pos + m[0].length, valStart, valStart + name.length + 8, ind, name, mapVar, `if let Value::Dict(__d) = &mut ${mapVar} { std::sync::Arc::make_mut(__d).insert("info".into(), ${name}); }`);
-    }
-    for (const m of content.matchAll(/^([ \t]*)m\.insert\("info"\.to_string\(\), (response|message|trade)\.clone\(\)\);$/gm)) {
-        const pos = m.index as number, ind = m[1], name = m[2], rowEnd = pos + m[0].length;
-        const f = fnAt(pos);
-        if (f === undefined) continue;
-        const [fs, open, fnClose] = f;
-        const litOpen = masked.lastIndexOf('{', pos);
-        if (litOpen <= open) continue;
-        const litHead = masked.slice(litOpen, pos);
-        if (!/^\{\s*let mut m = indexmap::IndexMap::new\(\);\s*(?:m\.insert\([^\n]*\);\s*)*$/.test(litHead)) continue;
-        const litClose = balancedCloseIndex(masked, litOpen + 1);
-        if (litClose < rowEnd || litClose >= fnClose) continue;
-        if (name === 'message' && /\b__pro_message\b/.test(masked.slice(litClose, fnClose))) continue;
-        const stmtStart = Math.max(masked.lastIndexOf(';', litOpen), masked.lastIndexOf('{', litOpen - 1), masked.lastIndexOf('}', litOpen - 1));
-        const stmtHead = masked.slice(stmtStart + 1, litOpen);
-        if (!/^\s*return\b/.test(stmtHead)) continue;
-        if (new RegExp(`(?<![\\w.])${name}\\b`).test(stmtHead)) continue;
-        if (!h144r06OwnedDeclOk(masked, fs, open, litOpen, name)) continue;
-        const tailCode = masked.slice(rowEnd, litClose);
-        if (/\breturn\b/.test(tailCode)) continue;
-        const endM = /\n([ \t]*)m\s*$/.exec(content.slice(rowEnd, litClose));
-        if (endM === null) continue;
-        if (content.slice(rowEnd, litClose).includes('m.insert("info".to_string(),')) continue;
-        const borrowEdits: Array<[number, number, string]> = [];
-        let ok = true;
-        for (const u of tailCode.matchAll(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))) {
-            const uPos = rowEnd + (u.index as number);
-            const pre = masked.slice(Math.max(rowEnd, uPos - 56), uPos);
-            const post = masked.slice(uPos + name.length, uPos + name.length + 12);
-            if (pre.endsWith('&') || /^\.(?:as_|get\(|is_|len\()/.test(post)) continue;
-            if (keyReadSafe.test(pre)) {
-                if (post.startsWith(',')) { borrowEdits.push([uPos, uPos + name.length, `&${name}`]); continue; }
-                if (post.startsWith('.clone(),')) { borrowEdits.push([uPos, uPos + name.length + 8, `&${name}`]); continue; }
+    if (content.includes('"info"')) {
+        if (content.includes('m.insert("info".to_string(), ')) {
+            const outerMapRe = /^([ \t]*)let mut ([A-Za-z_]\w*): indexmap::IndexMap<String, Value> = \(\{\n[ \t]*let mut m = indexmap::IndexMap::new\(\);\n(?:[ \t]*m\.insert\([^\n;]+\);\n)*?[ \t]*m\.insert\("info"\.to_string\(\), (response|message|trade)\.clone\(\)\);\n(?:[ \t]*m\.insert\([^\n;]+\);\n)*?[ \t]*m\n[ \t]*\}\);$/gm;
+            for (const m of content.matchAll(outerMapRe)) {
+                const pos = m.index as number, ind = m[1], mapVar = m[2], name = m[3];
+                const stmtEnd = pos + m[0].length;
+                const needle = `m.insert("info".to_string(), ${name}.clone());`;
+                const inIdx = m[0].indexOf(needle);
+                if (inIdx < 0) continue;
+                const withoutInfo = m[0].slice(0, inIdx) + m[0].slice(inIdx + needle.length);
+                if (new RegExp(`(?<![\\w.])${name}\\b`).test(withoutInfo)) continue;
+                const valStart = pos + inIdx + 'm.insert("info".to_string(), '.length;
+                tryDeferInsert(pos, stmtEnd, valStart, valStart + name.length + 8, ind, name, mapVar, `${mapVar}.insert("info".into(), ${name});`);
             }
-            ok = false; break;
         }
-        if (!ok) continue;
-        const valAt = pos + ind.length + 'm.insert("info".to_string(), '.length;
-        edits.push([valAt, valAt + name.length + 8, 'Value::Null'], ...borrowEdits, [rowEnd + (endM.index as number), rowEnd + (endM.index as number), `\n${ind}m.insert("info".to_string(), ${name});`]);
+        const bareNeedle = '.insert("info".into(), ';
+        if (content.includes(bareNeedle)) {
+            const bareLineRe = /^([ \t]*)([A-Za-z_]\w*)\.insert\("info"\.into\(\), (response|message|trade)\.clone\(\)\);$/;
+            const selfBalLineRe = /^([ \t]*)\{ let __d = &mut self\.balance; std::sync::Arc::make_mut\(__d\)\.insert\("info"\.into\(\), (response|message|trade)\.clone\(\)\); \}$/;
+            const arcLineRe = /^([ \t]*)if let Value::Dict\(__d\) = &mut ([A-Za-z_]\w*) \{ std::sync::Arc::make_mut\(__d\)\.insert\("info"\.into\(\), (response|message|trade)\.clone\(\)\); \}$/;
+            let prevLs = -1;
+            for (let at = content.indexOf(bareNeedle); at >= 0; at = content.indexOf(bareNeedle, at + bareNeedle.length)) {
+                const pos = content.lastIndexOf('\n', at) + 1;
+                if (pos === prevLs) continue;
+                prevLs = pos;
+                const nl = content.indexOf('\n', at);
+                const lineEnd = nl < 0 ? content.length : nl;
+                const line = content.slice(pos, lineEnd);
+                if (!line.includes('.clone()')) continue;
+                let lm = bareLineRe.exec(line);
+                if (lm !== null) {
+                    const ind = lm[1], mapVar = lm[2], name = lm[3];
+                    if (mapVar === 'm') continue;
+                    const valStart = pos + ind.length + `${mapVar}.insert("info".into(), `.length;
+                    tryDeferInsert(pos, lineEnd, valStart, valStart + name.length + 8, ind, name, mapVar, `${mapVar}.insert("info".into(), ${name});`);
+                    continue;
+                }
+                lm = selfBalLineRe.exec(line);
+                if (lm !== null) {
+                    const ind = lm[1], name = lm[2];
+                    const valStart = pos + line.indexOf(`${name}.clone()`);
+                    tryDeferInsert(pos, lineEnd, valStart, valStart + name.length + 8, ind, name, null, `{ let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("info".into(), ${name}); }`);
+                    continue;
+                }
+                lm = arcLineRe.exec(line);
+                if (lm !== null) {
+                    const ind = lm[1], mapVar = lm[2], name = lm[3];
+                    const valStart = pos + line.indexOf(`${name}.clone()`);
+                    tryDeferInsert(pos, lineEnd, valStart, valStart + name.length + 8, ind, name, mapVar, `if let Value::Dict(__d) = &mut ${mapVar} { std::sync::Arc::make_mut(__d).insert("info".into(), ${name}); }`);
+                }
+            }
+        }
+        const mInsNeedle = 'm.insert("info".to_string(), ';
+        if (content.includes(mInsNeedle)) {
+            const mInsLineRe = /^([ \t]*)m\.insert\("info"\.to_string\(\), (response|message|trade)\.clone\(\)\);$/;
+            for (let at = content.indexOf(mInsNeedle); at >= 0; at = content.indexOf(mInsNeedle, at + mInsNeedle.length)) {
+                const pos = content.lastIndexOf('\n', at) + 1;
+                const nl = content.indexOf('\n', at);
+                const rowEnd = nl < 0 ? content.length : nl;
+                const m = mInsLineRe.exec(content.slice(pos, rowEnd));
+                if (m === null) continue;
+                const ind = m[1], name = m[2];
+                const f = fnAt(pos);
+                if (f === undefined) continue;
+                const [fs, open, fnClose] = f;
+                const litOpen = masked.lastIndexOf('{', pos);
+                if (litOpen <= open) continue;
+                const litHead = masked.slice(litOpen, pos);
+                if (!/^\{\s*let mut m = indexmap::IndexMap::new\(\);\s*(?:m\.insert\([^\n]*\);\s*)*$/.test(litHead)) continue;
+                const litClose = balancedCloseIndex(masked, litOpen + 1);
+                if (litClose < rowEnd || litClose >= fnClose) continue;
+                if (name === 'message' && /\b__pro_message\b/.test(masked.slice(litClose, fnClose))) continue;
+                const stmtStart = Math.max(masked.lastIndexOf(';', litOpen), masked.lastIndexOf('{', litOpen - 1), masked.lastIndexOf('}', litOpen - 1));
+                const stmtHead = masked.slice(stmtStart + 1, litOpen);
+                if (!/^\s*return\b/.test(stmtHead)) continue;
+                if (new RegExp(`(?<![\\w.])${name}\\b`).test(stmtHead)) continue;
+                if (!h144r06OwnedDeclOk(masked, fs, open, litOpen, name)) continue;
+                const tailCode = masked.slice(rowEnd, litClose);
+                if (/\breturn\b/.test(tailCode)) continue;
+                const endM = /\n([ \t]*)m\s*$/.exec(content.slice(rowEnd, litClose));
+                if (endM === null) continue;
+                if (content.slice(rowEnd, litClose).includes('m.insert("info".to_string(),')) continue;
+                const borrowEdits: Array<[number, number, string]> = [];
+                let ok = true;
+                for (const u of tailCode.matchAll(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))) {
+                    const uPos = rowEnd + (u.index as number);
+                    const pre = masked.slice(Math.max(rowEnd, uPos - 56), uPos);
+                    const post = masked.slice(uPos + name.length, uPos + name.length + 12);
+                    if (pre.endsWith('&') || /^\.(?:as_|get\(|is_|len\()/.test(post)) continue;
+                    if (keyReadSafe.test(pre)) {
+                        if (post.startsWith(',')) { borrowEdits.push([uPos, uPos + name.length, `&${name}`]); continue; }
+                        if (post.startsWith('.clone(),')) { borrowEdits.push([uPos, uPos + name.length + 8, `&${name}`]); continue; }
+                    }
+                    ok = false; break;
+                }
+                if (!ok) continue;
+                const valAt = pos + ind.length + 'm.insert("info".to_string(), '.length;
+                edits.push([valAt, valAt + name.length + 8, 'Value::Null'], ...borrowEdits, [rowEnd + (endM.index as number), rowEnd + (endM.index as number), `\n${ind}m.insert("info".to_string(), ${name});`]);
+            }
+        }
     }
     content = applySpanEdits(content, edits, true);
     const m2 = rustMaskCode(content, 5);
@@ -11340,28 +11484,52 @@ function h144r06DeferInfoAndMoves(content: string): string {
         return pos < close ? [fs, open, close] : undefined;
     };
     const e2: Array<[number, number, string]> = [];
-    for (const m of content.matchAll(/^([ \t]*return [^\n;]*?)(?<![\w.)\]])(response|params|message|trade)\.clone\(\)([^\n;]*;)$/gm)) {
-        const pos = m.index as number, name = m[2];
-        const line = m2.slice(pos, pos + m[0].length);
+    const retCloneLineRe = /^([ \t]*return [^\n;]*?)(?<![\w.)\]])(response|params|message|trade)\.clone\(\)([^\n;]*;)$/;
+    for (let at = content.indexOf('return '); at >= 0; at = content.indexOf('return ', at + 7)) {
+        const pos = content.lastIndexOf('\n', at) + 1;
+        if (pos < at) {
+            let wsOnly = true;
+            for (let k = pos; k < at; k++) { const ch = content.charCodeAt(k); if (ch !== 32 && ch !== 9) { wsOnly = false; break; } }
+            if (!wsOnly) continue;
+        }
+        const nl = content.indexOf('\n', at);
+        const end = nl < 0 ? content.length : nl;
+        const rawLine = content.slice(pos, end);
+        if (!rawLine.includes('.clone()')) continue;
+        const m = retCloneLineRe.exec(rawLine);
+        if (m === null) continue;
+        const name = m[2];
+        const line = m2.slice(pos, end);
         if (line.includes('|') || line.includes('__pro_message')) continue;
         if (line.match(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))?.length !== 1) continue;
         const f = fn2At(pos);
         if (f === undefined || !h144r06OwnedDeclOk(m2, f[0], f[1], pos, name)) continue;
         if (name === 'message' && m2.slice(f[0], f[1]).includes('fn handle_subject(')) continue;
-        const at = pos + m[1].length;
-        e2.push([at, at + name.length + 8, name]);
+        const at2 = pos + m[1].length;
+        e2.push([at2, at2 + name.length + 8, name]);
     }
-    for (const m of content.matchAll(/^([ \t]*[^\n;]*?)(?<![\w.)\]])(response|params|message|trade)\.clone\(\)([^\n;]*;\n[ \t]*return;)$/gm)) {
-        const pos = m.index as number, name = m[2];
-        const stmtLen = m[0].indexOf('\n');
-        const stmtM = m2.slice(pos, pos + stmtLen);
+    const preRetLineRe = /^([ \t]*[^\n;]*?)(?<![\w.)\]])(response|params|message|trade)\.clone\(\)([^\n;]*;)$/;
+    for (let rAt = content.indexOf('return;'); rAt >= 0; rAt = content.indexOf('return;', rAt + 7)) {
+        if (rAt + 7 < content.length && content.charCodeAt(rAt + 7) !== 10) continue;
+        const rLs = content.lastIndexOf('\n', rAt - 1);
+        if (rLs < 0) continue;
+        let wsOnly = true;
+        for (let k = rLs + 1; k < rAt; k++) { const ch = content.charCodeAt(k); if (ch !== 32 && ch !== 9) { wsOnly = false; break; } }
+        if (!wsOnly) continue;
+        const pos = content.lastIndexOf('\n', rLs - 1) + 1;
+        const rawLine = content.slice(pos, rLs);
+        if (!rawLine.includes('.clone()')) continue;
+        const m = preRetLineRe.exec(rawLine);
+        if (m === null) continue;
+        const name = m[2];
+        const stmtM = m2.slice(pos, rLs);
         if (stmtM.includes('|') || stmtM.includes('__pro_message')) continue;
         if (stmtM.match(new RegExp(`(?<![\\w.])${name}\\b`, 'g'))?.length !== 1) continue;
         const f = fn2At(pos);
         if (f === undefined || !h144r06OwnedDeclOk(m2, f[0], f[1], pos, name)) continue;
         if (name === 'message' && m2.slice(f[0], f[1]).includes('fn handle_subject(')) continue;
-        const at = pos + m[1].length;
-        e2.push([at, at + name.length + 8, name]);
+        const at2 = pos + m[1].length;
+        e2.push([at2, at2 + name.length + 8, name]);
     }
     for (const m of content.matchAll(/\(if \((response|params|message|trade)\.is_some\(\)\) \{ \1\.clone\(\)\.unwrap_or_default\(\) \} else \{/g)) {
         const pos = m.index as number, name = m[1];
@@ -14687,29 +14855,30 @@ function h145r05MarketAndClientFieldClones(content: string): string {
 }
 function h145r05SimpleScalarBorrowsAndHoists(content: string): string {
     if (!content.includes('.clone()')) return content;
-    const code0 = rustMaskCode(content, 5);
-    const edits0: Array<[number, number, string]> = [];
-    const selfAssignRe = /^([ \t]*)(code|amount|url|symbol|method|id|triggerPrice|quoteId|baseId|messageHash|marketType|since|timestamp) = \(if ([^\n;]+) \{ ([^\n;]+) \} else \{ \2\.clone\(\) \}\);$/gm;
-    for (const m of code0.matchAll(selfAssignRe)) {
-        const pos = m.index as number, ind = m[1], v = m[2];
-        const raw = content.slice(pos, pos + m[0].length);
-        const rawM = /^([ \t]*)([A-Za-z_]\w*) = \(if ([^\n;]+) \{ ([^\n;]+) \} else \{ \2\.clone\(\) \}\);$/.exec(raw);
-        if (rawM === null) continue;
-        if (!vecPushBalanced(m[3]) || !vecPushBalanced(m[4])) continue;
-        edits0.push([pos, pos + m[0].length, `${ind}if ${rawM[3]} { ${v} = ${rawM[4]}; }`]);
+    if (content.includes(' = (if ')) {
+        const code0 = rustMaskCode(content, 5);
+        const edits0: Array<[number, number, string]> = [];
+        const selfAssignRe = /^([ \t]*)(code|amount|url|symbol|method|id|triggerPrice|quoteId|baseId|messageHash|marketType|since|timestamp) = \(if ([^\n;]+) \{ ([^\n;]+) \} else \{ \2\.clone\(\) \}\);$/gm;
+        for (const m of code0.matchAll(selfAssignRe)) {
+            const pos = m.index as number, ind = m[1], v = m[2];
+            const raw = content.slice(pos, pos + m[0].length);
+            const rawM = /^([ \t]*)([A-Za-z_]\w*) = \(if ([^\n;]+) \{ ([^\n;]+) \} else \{ \2\.clone\(\) \}\);$/.exec(raw);
+            if (rawM === null) continue;
+            if (!vecPushBalanced(m[3]) || !vecPushBalanced(m[4])) continue;
+            edits0.push([pos, pos + m[0].length, `${ind}if ${rawM[3]} { ${v} = ${rawM[4]}; }`]);
+        }
+        content = applySpanEdits(content, edits0, true);
     }
-    content = applySpanEdits(content, edits0, true);
-    content = content
-        .replace(/(?<![\w.])(messageHash|url|symbol|method|code|id|quoteId|baseId|marketType|triggerPrice|amount)\.clone\(\)\.as_str\(\)/g, '$1.as_str()')
-        .replace(/\bself\.in_array\(code\.clone\(\),/g, 'self.in_array(&code,')
-        .replace(/\bself\.safe_dict_or_o\(self\.features\.clone\(\), marketType\.clone\(\), &Value::Null\)/g, 'self.safe_dict_or_o(self.features.clone(), &marketType, &Value::Null)');
-    content = content.replace(
+    if (content.includes('.clone().as_str()')) content = content.replace(/(?<![\w.])(messageHash|url|symbol|method|code|id|quoteId|baseId|marketType|triggerPrice|amount)\.clone\(\)\.as_str\(\)/g, '$1.as_str()');
+    if (content.includes('self.in_array(code.clone(),')) content = content.replace(/\bself\.in_array\(code\.clone\(\),/g, 'self.in_array(&code,');
+    if (content.includes('self.safe_dict_or_o(self.features.clone(), marketType.clone(), &Value::Null)')) content = content.replace(/\bself\.safe_dict_or_o\(self\.features\.clone\(\), marketType\.clone\(\), &Value::Null\)/g, 'self.safe_dict_or_o(self.features.clone(), &marketType, &Value::Null)');
+    if (content.includes('unifiedMarketTypes.get(i as usize)')) content = content.replace(
         /^([ \t]*)let marketType: Value = unifiedMarketTypes\.get\(i as usize\)\.cloned\(\)\.unwrap_or\(Value::Null\);\n([ \t]*)\/\/ if marketType is not filled for this exchange, don't add that in `features`\n([ \t]*)if !\(matches!\(\(&initialFeatures, &marketType\), \(Value::Dict\(__d\), Value::Str\(__k\)\) if __d\.contains_key\(__k\.as_ref\(\)\)\)\) \{\n([ \t]*)if let Value::Dict\(__d\) = &mut self\.features \{ std::sync::Arc::make_mut\(__d\)\.insert\(marketType\.to_string\(\), Value::Null\); \}\n([ \t]*)\}  else \{\n([ \t]*)if \(marketType\.as_str\(\) == Some\("spot"\)\) \{\n([ \t]*)\{ let __be_tmp = self\.features_mapper\(initialFeatures\.clone\(\), marketType\.clone\(\), &\[\]\); if let Value::Dict\(__d\) = &mut self\.features \{ std::sync::Arc::make_mut\(__d\)\.insert\(marketType\.to_string\(\), __be_tmp\); \} \}\n([ \t]*)\}  else \{\n([\s\S]*?)subTypeFeatures\.insert\(subType\.as_deref\(\)\.unwrap_or\("null"\)\.to_string\(\), self\.features_mapper\(initialFeatures\.clone\(\), marketType\.clone\(\), &\[Value::from\(subType\.as_deref\(\)\)\]\)\);\n([\s\S]*?)if let Value::Dict\(__d\) = &mut self\.features \{ std::sync::Arc::make_mut\(__d\)\.insert\(marketType\.to_string\(\), Value::Map\(subTypeFeatures\)\); \}/m,
         '$1let marketType: Option<&str> = unifiedMarketTypes.get(i as usize).and_then(Value::as_str);\n$2// if marketType is not filled for this exchange, don\'t add that in `features`\n$3if !(matches!((&initialFeatures, marketType), (Value::Dict(__d), Some(__k)) if __d.contains_key(__k))) {\n$4if let Value::Dict(__d) = &mut self.features { std::sync::Arc::make_mut(__d).insert(marketType.unwrap_or("null").to_string(), Value::Null); }\n$5}  else {\n$6if (marketType == Some("spot")) {\n$7{ let __be_tmp = self.features_mapper(initialFeatures.clone(), Value::from(marketType), &[]); if let Value::Dict(__d) = &mut self.features { std::sync::Arc::make_mut(__d).insert(marketType.unwrap_or("null").to_string(), __be_tmp); } }\n$8}  else {\n$9subTypeFeatures.insert(subType.as_deref().unwrap_or("null").to_string(), self.features_mapper(initialFeatures.clone(), Value::from(marketType), &[Value::from(subType.as_deref())]));\n$10if let Value::Dict(__d) = &mut self.features { std::sync::Arc::make_mut(__d).insert(marketType.unwrap_or("null").to_string(), Value::Map(subTypeFeatures)); }');
     const code = rustMaskCode(content, 5);
     const fnStarts = rustFnStarts(code);
     const edits: Array<[number, number, string]> = [];
-    for (const fm of content.matchAll(/^([ \t]*)pub async fn load_balance_snapshot\(&mut self, ([^,\n]+), ([^,\n]+), mut marketType: Value(, [^\n)]*)?\) \{/gm)) {
+    if (content.includes('load_balance_snapshot')) for (const fm of content.matchAll(/^([ \t]*)pub async fn load_balance_snapshot\(&mut self, ([^,\n]+), ([^,\n]+), mut marketType: Value(, [^\n)]*)?\) \{/gm)) {
         const fnPos = fm.index as number, p0 = fm[2], p1 = fm[3], tailParams = fm[4] ?? '';
         const open = fnPos + fm[0].length - 1;
         const close = balancedCloseIndex(code, open + 1);
@@ -14739,7 +14908,7 @@ function h145r05SimpleScalarBorrowsAndHoists(content: string): string {
         edits.push([fnPos, open + 1, `${fm[1]}pub async fn load_balance_snapshot(&mut self, ${p0}, ${p1}, marketType: Option<&str>${tailParams}) {`]);
         edits.push(...local);
     }
-    for (const m of code.matchAll(/\bself\.safe_dict\(&initialFeatures, marketType\.clone\(\), &\[\]\)/g)) {
+    if (content.includes('&initialFeatures, marketType.clone()')) for (const m of code.matchAll(/\bself\.safe_dict\(&initialFeatures, marketType\.clone\(\), &\[\]\)/g)) {
         const pos = m.index as number, end = pos + m[0].length;
         const b = rustFnBoundsAt(code, fnStarts, pos);
         if (b === undefined) continue;
@@ -14764,7 +14933,7 @@ function h145r05SimpleScalarBorrowsAndHoists(content: string): string {
             build: m => `${m[1]}let __dt = self.iso8601(&timestamp);\n${m[1]}{ let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("timestamp".into(), Value::from(timestamp)); }\n${m[2]}{ let __d = &mut self.balance; std::sync::Arc::make_mut(__d).insert("datetime".into(), __dt); }`,
         },
     ];
-    for (const { re, build } of tsPairPatterns) {
+    if (content.includes('timestamp.clone()')) for (const { re, build } of tsPairPatterns) {
         for (const m of content.matchAll(re)) {
             const pos = m.index as number, end = pos + m[0].length;
             if (!code.slice(pos, end).includes('timestamp.clone()')) continue;
@@ -14774,7 +14943,7 @@ function h145r05SimpleScalarBorrowsAndHoists(content: string): string {
             edits.push([pos, end, build(m)]);
         }
     }
-    for (const m of code.matchAll(/^([ \t]*)let mut timestamp: Value = Value::Null;$/gm)) {
+    if (content.includes('let mut timestamp: Value = Value::Null;')) for (const m of code.matchAll(/^([ \t]*)let mut timestamp: Value = Value::Null;$/gm)) {
         const pos = m.index as number, ind = m[1], stmtEnd = pos + m[0].length;
         const b = rustFnBoundsAt(code, fnStarts, pos);
         if (b === undefined) continue;
@@ -14826,7 +14995,7 @@ function h145r05SimpleScalarBorrowsAndHoists(content: string): string {
         if (ty !== 'String') continue;
         edits.push([pos, stmtEnd, `${ind}let ${mutKw}${dst}: String = ${src};`]);
     }
-    for (const fm of content.matchAll(/^([ \t]*)pub fn handle_trades_for_multidata\(&mut self, ([^,\n]+), ([^,\n]+), mut timestamp: Value\) \{/gm)) {
+    if (content.includes('handle_trades_for_multidata')) for (const fm of content.matchAll(/^([ \t]*)pub fn handle_trades_for_multidata\(&mut self, ([^,\n]+), ([^,\n]+), mut timestamp: Value\) \{/gm)) {
         const fnPos = fm.index as number, p0 = fm[2], p1 = fm[3], open = fnPos + fm[0].length - 1;
         const close = balancedCloseIndex(code, open + 1);
         if (close <= open) continue;
@@ -14855,7 +15024,7 @@ function h145r05SimpleScalarBorrowsAndHoists(content: string): string {
         edits.push([fnPos, open + 1, `${fm[1]}pub fn handle_trades_for_multidata(&mut self, ${p0}, ${p1}, timestamp: Option<i64>) {`]);
         edits.push(...local);
     }
-    for (const m of content.matchAll(/^([ \t]*)let mut url: Value = \(if ([^\n]+) \{ (crate::value::KeyRead::key_read\([^\n]+\)) \} else \{ (crate::value::KeyRead::key_read\([^\n]+\)) \}\);$/gm)) {
+    if (content.includes('let mut url: Value = (if ')) for (const m of content.matchAll(/^([ \t]*)let mut url: Value = \(if ([^\n]+) \{ (crate::value::KeyRead::key_read\([^\n]+\)) \} else \{ (crate::value::KeyRead::key_read\([^\n]+\)) \}\);$/gm)) {
         const pos = m.index as number, ind = m[1], cond = m[2], lhs = m[3], rhs = m[4], stmtEnd = pos + m[0].length;
         const b = rustFnBoundsAt(code, fnStarts, pos);
         if (b === undefined) continue;
@@ -16647,21 +16816,21 @@ export class RustTranspilerBuilder {
         return out.replace( /get_value\(&(\w+),\s*&(?:crate::)?Value::Str\("await"\.to_string\(\)\)\)/g, 'crate::exchange_stubs::ws_await_flight(&$1).await', );
     }
     findMatchingBrace(content: string, openIdx: number): number {
+        const n = content.length;
         let depth = 1;
         let j = openIdx + 1;
-        let inStr = false;
-        let escape = false;
-        while (j < content.length && depth > 0) {
-            const c = content[j];
-            const c2 = content[j + 1];
-            if (escape) { escape = false; j++; continue; }
-            if (inStr) { if (c === '\\') { escape = true; j++; continue; } if (c === '"')  { inStr = false; j++; continue; } j++; continue; }
-            if (c === '/' && c2 === '/') { const nl = content.indexOf('\n', j + 2); j = nl < 0 ? content.length : nl + 1; continue; }
-            if (c === '/' && c2 === '*') { const end = content.indexOf('*/', j + 2); j = end < 0 ? content.length : end + 2; continue; }
-            if (c === '"') { inStr = true; j++; continue; }
-            if (c === '{') depth++; else if (c === '}') depth--;
-            if (depth === 0) break;
-            j++;
+        while (j < n) {
+            const c = content.charCodeAt(j);
+            if (c === 123) { depth++; j++; }
+            else if (c === 125) { if (--depth === 0) return j; j++; }
+            else if (c === 34) {
+                for (j++; j < n; j++) { const sc = content.charCodeAt(j); if (sc === 92) { j++; continue; } if (sc === 34) { j++; break; } }
+            } else if (c === 47 && j + 1 < n) {
+                const c2 = content.charCodeAt(j + 1);
+                if (c2 === 47) { const nl = content.indexOf('\n', j + 2); j = nl < 0 ? n : nl + 1; }
+                else if (c2 === 42) { const end = content.indexOf('*/', j + 2); j = end < 0 ? n : end + 2; }
+                else j++;
+            } else { j++; }
         }
         return j;
     }
@@ -17067,8 +17236,9 @@ export class RustTranspilerBuilder {
         const mutMethods = /\b(watch|watch_list|watch_dict|watch_multiple|watch_multiple_list|watch_multiple_dict|watch_multiple_as|fetch_order_book_snapshot|un_watch|client|spawn|delay|fetch_tickers|extend|fetch|send_evm_transaction)\b/;
         for (let li = 0; li < lines.length; li++) {
             const line = lines[li];
+            if (!mutMethods.test(line)) { out.push(line); continue; }
             const m = line.match(/^(\s*)(.*?)(self\.\w+\(|<Self as crate::exchange::DerivedExchange>::\w+\(self, )/);
-            if (!m || !mutMethods.test(line)) { out.push(line); continue; }
+            if (!m) { out.push(line); continue; }
             const start = m[1].length + m[2].length;
             const openIdx = line.indexOf('(', start);
             if (openIdx < 0) { out.push(line); continue; }
@@ -17197,41 +17367,61 @@ export class RustTranspilerBuilder {
         const directMutRe = /\bself\.[a-zA-Z_][a-zA-Z0-9_]*\s*=[^=]/;
         const refMutRe = /&mut\s+self\.[a-zA-Z_]/;
         const dispatchRe = /\.call\(&\[/;
-        for (const f of fns) {
+        const lostWriteRe = /&mut self\.(?:options|fees|userAgents|has|httpExceptions)\.clone\(\)/;
+        const selfCallRe = /\bself\.(?:parent\.)?([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/g;
+        const anyCallRe = /(?:\bself\.(?:parent\.)?|<Self as crate::exchange::DerivedExchange>::)([a-zA-Z_][a-zA-Z0-9_]*)\s*\(/g;
+        const fnsExt = fns.map(f => {
             const body = content.slice(f.bodyStart, f.bodyEnd);
             const seeded = directMutRe.test(body) || (wsSeeds && (refMutRe.test(body) || dispatchRe.test(body)));
             if (seeded) mutSet.add(f.name);
-        }
+            return { f, body, hasLostWrite: lostWriteRe.test(body), selfCallees: null as Set<string> | null, anyCallees: null as Set<string> | null };
+        });
+        const getSelfCallees = (e: typeof fnsExt[number]): Set<string> => {
+            if (e.selfCallees === null) {
+                const s = new Set<string>();
+                selfCallRe.lastIndex = 0;
+                let cm: RegExpExecArray | null;
+                while ((cm = selfCallRe.exec(e.body)) !== null) s.add(cm[1]);
+                e.selfCallees = s;
+            }
+            return e.selfCallees;
+        };
+        const getAnyCallees = (e: typeof fnsExt[number]): Set<string> => {
+            if (e.anyCallees === null) {
+                const s = new Set<string>();
+                anyCallRe.lastIndex = 0;
+                let cm: RegExpExecArray | null;
+                while ((cm = anyCallRe.exec(e.body)) !== null) s.add(cm[1]);
+                e.anyCallees = s;
+            }
+            return e.anyCallees;
+        };
         const virtuals = new Set(Object.keys(this.traitMethodSignatures()).filter(n => !this.mutReceiverTraitMethods().has(n)));
-        const lostWriteRe = /&mut self\.(?:options|fees|userAgents|has|httpExceptions)\.clone\(\)/;
         const callersOf = (name: string): Set<string> => {
             const seen = new Set<string>([ name ]);
             for (let grew = true; grew;) {
                 grew = false;
-                for (const f of fns) {
-                    if (seen.has(f.name) || mutSet.has(f.name)) continue;
-                    const body = content.slice(f.bodyStart, f.bodyEnd);
-                    if ([...seen].some(n => new RegExp(`\\bself\\.(?:parent\\.)?${n}\\s*\\(`).test(body))) { seen.add(f.name); grew = true; }
+                for (const e of fnsExt) {
+                    if (seen.has(e.f.name) || mutSet.has(e.f.name)) continue;
+                    const callees = getSelfCallees(e);
+                    for (const n of seen) { if (callees.has(n)) { seen.add(e.f.name); grew = true; break; } }
                 }
             }
             return seen;
         };
-        for (const f of fns) { if (mutSet.has(f.name) || !lostWriteRe.test(content.slice(f.bodyStart, f.bodyEnd))) continue; if (![...callersOf(f.name)].some(n => virtuals.has(n))) mutSet.add(f.name); }
+        for (const e of fnsExt) { if (mutSet.has(e.f.name) || !e.hasLostWrite) continue; if (![...callersOf(e.f.name)].some(n => virtuals.has(n))) mutSet.add(e.f.name); }
         let changed = true;
         while (changed) {
             changed = false;
-            for (const f of fns) {
-                if (mutSet.has(f.name)) continue;
-                const body = content.slice(f.bodyStart, f.bodyEnd);
-                for (const mutName of mutSet) {
-                    if (new RegExp(`(?:\\bself\\.(?:parent\\.)?|<Self as crate::exchange::DerivedExchange>::)${mutName}\\s*\\(`).test(body)) { mutSet.add(f.name); changed = true; break; }
-                }
+            for (const e of fnsExt) {
+                if (mutSet.has(e.f.name)) continue;
+                const callees = getAnyCallees(e);
+                for (const c of callees) { if (mutSet.has(c)) { mutSet.add(e.f.name); changed = true; break; } }
             }
         }
-        const sorted = [...fns].sort((a, b) => b.selfStart - a.selfStart);
-        let out = content;
-        for (const f of sorted) { if (!mutSet.has(f.name)) continue; out = out.slice(0, f.selfStart) + '&mut self' + out.slice(f.selfStart + '&self'.length); }
-        return out;
+        const edits: Array<[number, number, string]> = [];
+        for (const f of fns) { if (mutSet.has(f.name)) edits.push([f.selfStart, f.selfStart + 5, '&mut self']); }
+        return applySpanEdits(content, edits);
     }
     hoistExtendExchangeOptionsArg(content: string): string {
         const marker = '.extend_exchange_options(';
@@ -19375,9 +19565,11 @@ ${arms.join('\n')}
         content = this.nativeMutSelfCoerceMutSites(content);
         content = this.appendTailValueNull(content);
         content = this.hoistSelfArgFromMutCall(content);
-        content = content.replace( /((?:client|__ch)\.reject\(&\[)error\.clone\(\)/g, '$1Value::from(error.clone())', );
-        content = content.replace( /(\w+\.call\(&\[)self,\s*/g, '$1', );
-        content = content.replace( /\b([a-zA-Z_][a-zA-Z0-9_]*)\.call\(&\[/g, 'self.dispatch_ws_handler(&$1, &[', );
+        if (content.includes('.reject(&[')) content = content.replace( /((?:client|__ch)\.reject\(&\[)error\.clone\(\)/g, '$1Value::from(error.clone())', );
+        if (content.includes('.call(&[')) {
+            content = content.replace( /(\w+\.call\(&\[)self,\s*/g, '$1', );
+            content = content.replace( /\b([a-zA-Z_][a-zA-Z0-9_]*)\.call\(&\[/g, 'self.dispatch_ws_handler(&$1, &[', );
+        }
         content = this.stripAwaitFromMethods(content, RUST_SYNC_PRO_METHODS);
         content = this.appendValueNullToVoidEnds(content);
         content = this.boxRecursiveAsyncCalls(content);
