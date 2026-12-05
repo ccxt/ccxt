@@ -205,6 +205,16 @@
                     ]
                 ]
             }
+        ],
+        "fetchTradingFee": [
+            {
+                "description": "fetchTradingFee reads the market fee schedule from gamma",
+                "method": "fetchTradingFee",
+                "url": "https://gamma-api.polymarket.com/markets?clob_token_ids=16040015440196279900485035793550429453516625694844857319147506590755961451627",
+                "input": [
+                    "JD_VANCE_WIN_2028_US_PRESIDENTIAL_ELECTION:YES"
+                ]
+            }
         ]
     }
 }
