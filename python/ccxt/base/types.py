@@ -480,9 +480,9 @@ class MarketInterface(TypedDict):
     future: bool
     option: bool
     index: Bool
-    stock: Bool
-    tokenized: Bool
     cfd: Bool
+    tokenized: Bool
+    stock: Bool
     prediction: Bool
     contract: bool
     settle: Str
