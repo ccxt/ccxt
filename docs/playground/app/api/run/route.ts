@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { isLanguageId, isRunnable } from "@/lib/languages";
 import { runCode } from "@/lib/runners";
 import { clientIp, logEvent, truncate } from "@/lib/log";
+import { captureServerEvent, captureServerException, serverAnalyticsEnabled, serverLog } from "@/lib/posthog-server";
+import { classifyRun, describeRun } from "@/lib/run-telemetry";
+import type { RunResult } from "@/lib/runners";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -65,10 +68,12 @@ export async function POST(request: Request) {
           durationMs: result.durationMs, exitCode: result.exitCode,
           timedOut: result.timedOut, truncated: result.truncated,
         });
+        reportRun(lang, code, codeBytes, result);
       } catch (err) {
         const message = err instanceof Error ? err.message : "unknown error";
         send({ type: "error", message: `execution failed: ${message}` });
         logEvent({ kind: "run", ip, language: lang, code: truncate(code), error: message });
+        reportRunFailure(lang, err);
       } finally {
         controller.close();
       }
@@ -82,4 +87,39 @@ export async function POST(request: Request) {
       "X-Accel-Buffering": "no", // ask nginx not to buffer the stream
     },
   });
+}
+
+// PostHog product event for a finished run (lib/posthog-server.ts): the language, the ccxt
+// exchange ids and unified method names the snippet uses, how it ended and how long it took.
+// Never the code, its output, the IP or the user agent.
+function reportRun(language: string, code: string, codeBytes: number, result: RunResult): void {
+  if (!serverAnalyticsEnabled) return;
+  void Promise.all([describeRun(code), classifyRun(result)])
+    .then(([described, { outcome, errorClass }]) => {
+      captureServerEvent("playground_code_run", {
+        language,
+        exchange: described.exchange,
+        exchanges: described.exchanges,
+        method: described.method,
+        methods: described.methods,
+        outcome,
+        error_class: errorClass,
+        exit_code: result.exitCode,
+        duration_ms: result.durationMs,
+        timed_out: result.timedOut,
+        output_truncated: result.truncated,
+        code_bytes: codeBytes,
+      });
+    })
+    .catch((err) => captureServerException(err, { source: "run_telemetry" }));
+}
+
+// The runner itself threw (not the user's code): an operational error for Error tracking and
+// Logs, plus the run event so these failures show up next to the ordinary runs.
+function reportRunFailure(language: string, err: unknown): void {
+  if (!serverAnalyticsEnabled) return;
+  const errorClass = err instanceof Error ? err.name : "unknown";
+  captureServerException(err, { source: "run_route", language });
+  serverLog("error", "code run failed in the runner", { language, error_class: errorClass });
+  captureServerEvent("playground_code_run", { language, outcome: "runner_error", error_class: errorClass });
 }
