@@ -1,10 +1,141 @@
 // ==== Hook Registration Toolkit & Shared AST Helpers ====
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { ts, urlsDescribeStringProducer, isTsIndexSource, readTsIndexSource } from './csharp-local-types.js';
+import * as astTranspilerUtils from 'ast-transpiler/tsUtils';
 import { typedReturnTable, qualifyJavaType } from './javaTypedCore.js';
 import { shortenJavaReferences } from './javaUtilImports.js';
+export function isTsIndexSource (name) {
+    const temp = /\.nooverloads\.(\d+)\.ts$/.exec (name);
+    return name.endsWith ('.ts') && !name.endsWith ('.d.ts') && !name.startsWith ('.') && (temp === null || temp[1] === String (process.pid));
+}
+const tsIndexSourceCache = new Map ();
+export function readTsIndexSource (file) {
+    if (tsIndexSourceCache.has (file)) { return tsIndexSourceCache.get (file); }
+    try {
+        const text = fs.readFileSync (file, 'utf8');
+        tsIndexSourceCache.set (file, text);
+        return text;
+    } catch (e) { if (e?.code === 'ENOENT') { tsIndexSourceCache.set (file, undefined); return undefined; } console.error ('[local-types] ts/src index scan failed on ' + file + ': ' + (e?.stack ?? e)); process.exit (1); }
+}
+const javaGeneratorRequire = createRequire (createRequire (import.meta.url).resolve ('ast-transpiler'));
+const javaTsAst = javaGeneratorRequire ('typescript/ast');
+const javaTsIs = javaGeneratorRequire ('typescript/ast/is');
+const javaTsSync = javaGeneratorRequire ('typescript/sync');
+let javaTsApi;
+export const ts = {
+    ...javaTsAst, ...javaTsIs, ...javaTsSync, ...astTranspilerUtils,
+    createSourceFile: (fileName, text) => { const res = (javaTsApi ??= new javaTsSync.API ({ cwd: process.cwd () })).createSourceFile (fileName, text); const sf = res?.sourceFile ?? res; res?.dispose?. (); return sf; },
+};
+function stripParensLocal (node) { let current = node; while (current?.kind === ts.SyntaxKind.ParenthesizedExpression) { current = current.expression; } return current; }
+const javaDescribeOwnLiterals = new WeakMap ();
+function javaDescribeOwnLiteralMethodCall (sourceFile, expression) {
+    if (expression?.kind !== ts.SyntaxKind.CallExpression
+        || expression.expression?.kind !== ts.SyntaxKind.PropertyAccessExpression
+        || expression.expression.expression?.kind !== ts.SyntaxKind.ThisKeyword
+        || (expression.arguments?.length ?? 0) !== 0) {
+        return undefined;
+    }
+    const name = expression.expression.name?.text;
+    if (name === undefined) { return undefined; }
+    const definitions = [];
+    const collect = (node) => { if (node.kind === ts.SyntaxKind.MethodDeclaration && node.name?.text === name) { definitions.push (node); } node?.forEachChild (collect); };
+    collect (sourceFile);
+    if (definitions.length !== 1) { return undefined; }
+    const statements = definitions[0].body?.statements ?? [];
+    if (statements.length !== 1 || statements[0].kind !== ts.SyntaxKind.ReturnStatement) { return undefined; }
+    const node = stripParensLocal (statements[0].expression);
+    return (node?.kind === ts.SyntaxKind.ObjectLiteralExpression) ? node : undefined;
+}
+function javaOwnDescribeLiteral (sourceFile) {
+    if (javaDescribeOwnLiterals.has (sourceFile)) { return javaDescribeOwnLiterals.get (sourceFile); }
+    let literal;
+    const visit = (node) => {
+        if (node.kind === ts.SyntaxKind.MethodDeclaration && node.name?.text === 'describe') {
+            const returned = node.body?.statements?.find ((statement) => statement.kind === ts.SyntaxKind.ReturnStatement);
+            let expression = stripParensLocal (returned?.expression);
+            if (expression?.kind === ts.SyntaxKind.CallExpression
+                && expression.expression?.kind === ts.SyntaxKind.PropertyAccessExpression
+                && expression.expression.name?.text === 'deepExtend' && expression.arguments?.length >= 2) {
+                expression = stripParensLocal (expression.arguments[expression.arguments.length - 1]);
+            }
+            if (expression?.kind === ts.SyntaxKind.ObjectLiteralExpression) {
+                literal = expression;
+            } else {
+                literal = javaDescribeOwnLiteralMethodCall (sourceFile, expression);
+            }
+        }
+        node?.forEachChild (visit);
+    };
+    visit (sourceFile);
+    javaDescribeOwnLiterals.set (sourceFile, literal);
+    return literal;
+}
+function javaDescribeLiteralKey (property) {
+    const name = property.name;
+    if (name?.kind === ts.SyntaxKind.StringLiteral || name?.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral) { return name.text; }
+    return name?.kind === ts.SyntaxKind.Identifier ? name.text : undefined;
+}
+function javaDescribeLiteralProperty (literal, key) {
+    if (literal?.kind !== ts.SyntaxKind.ObjectLiteralExpression) { return undefined; }
+    for (const property of literal.properties) { if (property.kind === ts.SyntaxKind.PropertyAssignment && javaDescribeLiteralKey (property) === key) { return property.initializer; } }
+    return undefined;
+}
+function javaDescribeLiteralKind (value) {
+    const node = stripParensLocal (value);
+    switch (node?.kind) {
+    case ts.SyntaxKind.StringLiteral:
+    case ts.SyntaxKind.NoSubstitutionTemplateLiteral: return 'string';
+    case ts.SyntaxKind.ObjectLiteralExpression: return 'dictionary';
+    case ts.SyntaxKind.ArrayLiteralExpression: return 'list';
+    }
+    return undefined;
+}
+function javaDescribeLiteralPathKind (literal, keys) {
+    let node = literal;
+    for (const key of keys) { node = javaDescribeLiteralProperty (node, key); if (node === undefined) { return 'absent'; } }
+    return javaDescribeLiteralKind (node);
+}
+function javaAsExpressionPrintsBare (node) {
+    const type = node.type;
+    if (type === undefined || type.kind === ts.SyntaxKind.AnyKeyword || type.kind === ts.SyntaxKind.StringKeyword) return false;
+    return !(type.kind === ts.SyntaxKind.ArrayType && type.elementType?.kind === ts.SyntaxKind.AnyKeyword);
+}
+function javaUrlsLiteralChain (initializer) {
+    let node = initializer;
+    const keys = [];
+    while (node?.kind === ts.SyntaxKind.ParenthesizedExpression || node?.kind === ts.SyntaxKind.ElementAccessExpression
+            || node?.kind === ts.SyntaxKind.AsExpression) {
+        if (node.kind === ts.SyntaxKind.ParenthesizedExpression) { node = node.expression; continue; }
+        if (node.kind === ts.SyntaxKind.AsExpression) { if (!javaAsExpressionPrintsBare (node)) { return undefined; } node = node.expression; continue; }
+        const key = node.argumentExpression;
+        if (key?.kind !== ts.SyntaxKind.StringLiteral && key?.kind !== ts.SyntaxKind.NoSubstitutionTemplateLiteral || /^[0-9]+$/.test (key.text)) return undefined;
+        keys.unshift (key.text);
+        node = node.expression;
+    }
+    if (keys.length < 2 || node?.kind !== ts.SyntaxKind.PropertyAccessExpression || node.expression?.kind !== ts.SyntaxKind.ThisKeyword || node.name?.text !== 'urls') return undefined;
+    return keys;
+}
+function urlsDescribeStringProducer (initializer) {
+    const keys = javaUrlsLiteralChain (initializer);
+    if (keys === undefined) { return false; }
+    const urls = javaDescribeLiteralProperty (javaOwnDescribeLiteral (initializer.getSourceFile ()), 'urls');
+    if (urls?.kind !== ts.SyntaxKind.ObjectLiteralExpression || javaDescribeLiteralPathKind (urls, keys) !== 'string') return false;
+    const suffix = keys.slice (1);
+    for (const property of urls.properties) {
+        if (property.kind !== ts.SyntaxKind.PropertyAssignment || javaDescribeLiteralKey (property) === keys[0]) { continue; }
+        const value = property.initializer;
+        if (value?.kind === ts.SyntaxKind.ObjectLiteralExpression) {
+            const kind = javaDescribeLiteralPathKind (value, suffix);
+            if (kind !== 'string' && kind !== 'null' && kind !== 'absent') { return false; }
+        } else {
+            const kind = javaDescribeLiteralKind (value);
+            if (kind !== 'string' && kind !== 'null' && kind !== 'number' && kind !== 'bool') { return false; }
+        }
+    }
+    return true;
+}
 // Shared printer-hook registration helpers used across local-type installers.
 function guardPrinter (transpiler, flag, ...requiredMethods) {
     const printer = transpiler?.javaTranspiler;
@@ -13,16 +144,49 @@ function guardPrinter (transpiler, flag, ...requiredMethods) {
     return printer;
 }
 function wrapPrinter (printer, method, wrapper) {
-    const prev = printer[method].bind (printer);
-    printer[method] = function (...args) { return wrapper.call (this, prev, ...args); };
+    const prevFn = printer[method];
+    const prev = function (a, b, c, d) {
+        const n = arguments.length;
+        if (n === 2) { return prevFn.call (printer, a, b); }
+        if (n === 1) { return prevFn.call (printer, a); }
+        if (n === 3) { return prevFn.call (printer, a, b, c); }
+        if (n === 0) { return prevFn.call (printer); }
+        if (n === 4) { return prevFn.call (printer, a, b, c, d); }
+        return prevFn.apply (printer, arguments);
+    };
+    printer[method] = function (a, b, c, d) {
+        const n = arguments.length;
+        if (n === 2) { return wrapper.call (this, prev, a, b); }
+        if (n === 1) { return wrapper.call (this, prev, a); }
+        if (n === 3) { return wrapper.call (this, prev, a, b, c); }
+        if (n === 0) { return wrapper.call (this, prev); }
+        if (n === 4) { return wrapper.call (this, prev, a, b, c, d); }
+        return wrapper.call (this, prev, ...arguments);
+    };
 }
 function chainPrinterFallback (printer, method, fallback) {
-    const prev = printer[method].bind (printer);
-    printer[method] = function (...args) { return prev (...args) ?? fallback (...args); };
+    const prevFn = printer[method];
+    printer[method] = function (a, b, c, d) {
+        const n = arguments.length;
+        if (n === 2) { return prevFn.call (printer, a, b) ?? fallback (a, b); }
+        if (n === 1) { return prevFn.call (printer, a) ?? fallback (a); }
+        if (n === 3) { return prevFn.call (printer, a, b, c) ?? fallback (a, b, c); }
+        if (n === 0) { return prevFn.call (printer) ?? fallback (); }
+        if (n === 4) { return prevFn.call (printer, a, b, c, d) ?? fallback (a, b, c, d); }
+        return prevFn.apply (printer, arguments) ?? fallback.apply (undefined, arguments);
+    };
 }
 function chainPrinterOr (printer, method, predicate) {
-    const prev = printer[method].bind (printer);
-    printer[method] = function (...args) { return prev (...args) || predicate (...args); };
+    const prevFn = printer[method];
+    printer[method] = function (a, b, c, d) {
+        const n = arguments.length;
+        if (n === 2) { return prevFn.call (printer, a, b) || predicate (a, b); }
+        if (n === 1) { return prevFn.call (printer, a) || predicate (a); }
+        if (n === 3) { return prevFn.call (printer, a, b, c) || predicate (a, b, c); }
+        if (n === 0) { return prevFn.call (printer) || predicate (); }
+        if (n === 4) { return prevFn.call (printer, a, b, c, d) || predicate (a, b, c, d); }
+        return prevFn.apply (printer, arguments) || predicate.apply (undefined, arguments);
+    };
 }
 function findObjectDeclMarker (printer, node, identation, printed) {
     const declaration = node?.declarations?.[0];
@@ -57,12 +221,42 @@ const J_PAIR_BOOL_HANDLERS = new Set ([ 'handleOptionBoolAndParams', 'handleOpti
 const J_CALLBACK_FIELD_NAMES = new Set ([ 'proxyUrlCallback', 'proxy_url_callback', 'httpProxyCallback', 'http_proxy_callback', 'httpsProxyCallback', 'https_proxy_callback', 'socksProxyCallback', 'socks_proxy_callback' ]);
 const J_HASHMAP_FIELD_CANDIDATES = new Set ([ 'events', 'events_by_slug', 'outcomes', 'outcomes_by_id' ]);
 const J_NUMERIC_TYPE_NAMES = new Set ([ 'int', 'Integer', 'long', 'Long', 'double', 'Double', 'Number' ]);
+const handWrittenMethodIndexCache = new WeakMap ();
 function isHandWrittenMethod (handWritten, name, allowDot = false) {
+    let entry = handWrittenMethodIndexCache.get (handWritten);
+    if (entry === undefined) {
+        const hasUndefined = handWritten.some ((text) => text === undefined);
+        const wsNames = new Set ();
+        const dotNames = new Set ();
+        if (!hasUndefined) {
+            const re = /([.\s])([A-Za-z_$][\w$]*)\s*\(/g;
+            for (const text of handWritten) {
+                re.lastIndex = 0;
+                let m;
+                while ((m = re.exec (text)) !== null) {
+                    dotNames.add (m[2]);
+                    if (m[1] !== '.') { wsNames.add (m[2]); }
+                }
+            }
+        }
+        entry = { hasUndefined, wsNames, dotNames };
+        handWrittenMethodIndexCache.set (handWritten, entry);
+    }
+    if (entry.hasUndefined) { return true; }
+    if (/^[A-Za-z_$][\w$]*$/.test (name)) { return (allowDot ? entry.dotNames : entry.wsNames).has (name); }
     const re = new RegExp (`${allowDot ? '[.\\s]' : '\\s'}${name}\\s*\\(`);
-    return handWritten.some ((text) => text === undefined || re.test (text));
+    return handWritten.some ((text) => re.test (text));
 }
+const normSourcePathSfCache = new WeakMap ();
 function normSourcePath (node) {
-    return String (node?.getSourceFile?. ()?.fileName ?? '').replace (/\\/g, '/');
+    const sf = node?.getSourceFile?. ();
+    if (sf === undefined) { return ''; }
+    let norm = normSourcePathSfCache.get (sf);
+    if (norm === undefined) {
+        norm = String (sf.fileName ?? '').replace (/\\/g, '/');
+        normSourcePathSfCache.set (sf, norm);
+    }
+    return norm;
 }
 // Shared ts/src text, parsed-AST, and reverse-import cache reused across all whole-tree indexes.
 const JAVA_TS_ROOT = path.resolve (path.dirname (fileURLToPath (import.meta.url)), '..', 'ts', 'src');
@@ -140,12 +334,421 @@ function javaPropCallsByName (file, name) {
     return byName.get (name) ?? [];
 }
 let javaRepoAstBundleCache;
+const javaHazardLazyCache = new Map ();
 function javaIsAsyncVoidMethodNode (n) {
     if (!ts.isMethodDeclaration (n) || n.body === undefined || n.type !== undefined || !(n.modifiers ?? []).some ((m) => m.kind === ts.SyntaxKind.AsyncKeyword)) { return false; }
     let valued = false;
     const visit = (c) => { if (valued || ts.isFunctionLike (c)) { return; } if (ts.isReturnStatement (c) && c.expression !== undefined) { valued = true; return; } c.forEachChild (visit); };
     n.body.forEachChild (visit);
     return !valued;
+}
+const JAVA_FAST_HANDLE_RE = /^handle\w*AndParams$/;
+const JAVA_FAST_IMPORT_DEF_RE = /^import\s+([A-Za-z_$]\w*)\s+from\s+['"]([^'"]+)['"]/gm;
+const JAVA_FAST_IMPORT_ANY_RE = /^import\s+(?:([A-Za-z_$]\w*)(?:\s*,\s*\{([^}]*)\})?|\{([^}]*)\})\s+from\s+['"]([^'"]+)['"]/gm;
+const JAVA_FAST_CLASS_HEADER_RE = /^(?:export\s+(?:default\s+)?)?(?:abstract\s+)?class\s+([A-Za-z_$]\w*)(?:\s+extends\s+([A-Za-z_$]\w*))?/;
+const JAVA_FAST_MEMBER_RE = /^    ((?:(?:public|private|protected|static|override|async|readonly|abstract|declare)\s+)*)([A-Za-z_$]\w*)\s*([(<:?=;])/;
+const JAVA_FAST_METHOD_SIG_RE = /^    ((?:(?:public|private|protected|static|override|async|readonly|abstract)\s+)*)([A-Za-z_$]\w*)\s*(?:<[^>]*>)?\s*\(([^)]*)\)\s*(?::\s*([^{;]+?))?\s*(\{|;)?\s*(?:\/\/.*)?$/;
+function javaFastIsIdStart (c) { return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 36; }
+function javaFastIsIdPart (c) { return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || (c >= 48 && c <= 57) || c === 95 || c === 36; }
+function javaFastIsWs (c) { return c === 32 || c === 9 || c === 10 || c === 13 || c === 12 || c === 11; }
+function javaFastIsRegexPrevKw (src, s, e) {
+    const n = e - s;
+    if (n < 2 || n > 10) { return false; }
+    const c0 = src.charCodeAt (s);
+    if (n === 2) { return (c0 === 105 && src.charCodeAt (s + 1) === 110) || (c0 === 111 && src.charCodeAt (s + 1) === 102) || (c0 === 100 && src.charCodeAt (s + 1) === 111); }
+    if (n === 3) { return c0 === 110 && src.charCodeAt (s + 1) === 101 && src.charCodeAt (s + 2) === 119; }
+    if (n === 4) { const w = src.slice (s, e); return w === 'case' || w === 'else' || w === 'void'; }
+    if (n === 5) { const w = src.slice (s, e); return w === 'throw' || w === 'yield' || w === 'await'; }
+    if (n === 6) { const w = src.slice (s, e); return w === 'return' || w === 'typeof' || w === 'delete'; }
+    if (n === 10) { return src.slice (s, e) === 'instanceof'; }
+    return false;
+}
+function javaFastUnescapeStr (src, start, end, quote) {
+    let hasEsc = false;
+    for (let i = start; i < end; i++) { const c = src.charCodeAt (i); if (c === 92 || c === 13) { hasEsc = true; break; } }
+    if (!hasEsc) { return src.slice (start, end); }
+    let out = ''; let seg = start;
+    for (let i = start; i < end; i++) {
+        const c = src.charCodeAt (i);
+        if (c === 13) {
+            out += src.slice (seg, i);
+            if (quote === 96) { out += '\n'; if (i + 1 < end && src.charCodeAt (i + 1) === 10) { i++; } } else { out += '\r'; }
+            seg = i + 1; continue;
+        }
+        if (c === 92 && i + 1 < end) {
+            out += src.slice (seg, i);
+            const n = src.charCodeAt (++i);
+            if (n === 110) { out += '\n'; }
+            else if (n === 114) { out += '\r'; }
+            else if (n === 116) { out += '\t'; }
+            else if (n === 98) { out += '\b'; }
+            else if (n === 102) { out += '\f'; }
+            else if (n === 118) { out += '\v'; }
+            else if (n === 48 && !(i + 1 < end && src.charCodeAt (i + 1) >= 48 && src.charCodeAt (i + 1) <= 55)) { out += '\0'; }
+            else if (n === 10) {}
+            else if (n === 13) { if (i + 1 < end && src.charCodeAt (i + 1) === 10) { i++; } }
+            else if (n === 120 && i + 2 < end) { out += String.fromCharCode (parseInt (src.slice (i + 1, i + 3), 16)); i += 2; }
+            else if (n === 117) {
+                if (src.charCodeAt (i + 1) === 123) { const cl = src.indexOf ('}', i + 2); out += String.fromCodePoint (parseInt (src.slice (i + 2, cl), 16)); i = cl; }
+                else if (i + 4 < end) { out += String.fromCharCode (parseInt (src.slice (i + 1, i + 5), 16)); i += 4; }
+            } else { out += src[i]; }
+            seg = i + 1;
+        }
+    }
+    if (seg < end) { out += src.slice (seg, end); }
+    return out;
+}
+function javaFastSplitParams (raw) {
+    const out = []; let d = 0; let a = 0; let start = 0; let inStr = 0;
+    for (let i = 0; i < raw.length; i++) {
+        const c = raw.charCodeAt (i);
+        if (inStr) { if (c === 92) { i++; } else if (c === inStr) { inStr = 0; } continue; }
+        if (c === 39 || c === 34 || c === 96) { inStr = c; continue; }
+        if (c === 40 || c === 91 || c === 123) { d++; }
+        else if (c === 41 || c === 93 || c === 125) { d--; }
+        else if (c === 60) { a++; }
+        else if (c === 62 && a > 0) { a--; }
+        else if (c === 44 && d === 0 && a === 0) { out.push (raw.slice (start, i)); start = i + 1; }
+    }
+    if (start < raw.length) { out.push (raw.slice (start)); }
+    return out.map ((s) => s.trim ()).filter (Boolean);
+}
+function javaFastParseParamType (param) {
+    if (param.includes ('//') || param.includes ('/*')) { return null; }
+    if (param.startsWith ('...')) { return '__REST__'; }
+    let d = 0; let a = 0; let inStr = 0; let colon = -1; let eq = -1;
+    for (let i = 0; i < param.length; i++) {
+        const c = param.charCodeAt (i);
+        if (inStr) { if (c === 92) { i++; } else if (c === inStr) { inStr = 0; } continue; }
+        if (c === 39 || c === 34 || c === 96) { inStr = c; continue; }
+        if (c === 40 || c === 91 || c === 123) { d++; }
+        else if (c === 41 || c === 93 || c === 125) { d--; }
+        else if (c === 60) { a++; }
+        else if (c === 62 && a > 0) { a--; }
+        else if (d === 0 && a === 0) {
+            if (c === 58 && colon === -1) { colon = i; }
+            else if (c === 61 && param.charCodeAt (i + 1) !== 62 && eq === -1) { eq = i; break; }
+        }
+    }
+    if (colon === -1) { return 'any'; }
+    return (eq === -1 ? param.slice (colon + 1) : param.slice (colon + 1, eq)).trim ().replace (/\s+/g, '');
+}
+// Fast top-level class method signature extractor for javaAddPrintedDeclarations; returns null to fall back to AST.
+export function javaFastScanClassMethods (src) {
+    if (!src.includes ('class ')) { return []; }
+    const results = [];
+    const lines = src.split ('\n');
+    let inClass = false;
+    for (let li = 0; li < lines.length; li++) {
+        const line = lines[li];
+        if (!inClass) {
+            if (line.includes ('class ') && JAVA_FAST_CLASS_HEADER_RE.test (line)) {
+                if (!line.includes ('{')) { return null; }
+                inClass = true;
+            }
+            continue;
+        }
+        if (line.startsWith ('}')) { inClass = false; continue; }
+        if (line.length < 6 || line.charCodeAt (0) !== 32 || line.charCodeAt (1) !== 32 || line.charCodeAt (2) !== 32 || line.charCodeAt (3) !== 32 || line.charCodeAt (4) === 32) { continue; }
+        const c4 = line.charCodeAt (4);
+        if (c4 === 47 || c4 === 42 || c4 === 125 || c4 === 64 || c4 === 91 || c4 === 39 || c4 === 34) { continue; }
+        if (!line.includes ('(')) { continue; }
+        const m = JAVA_FAST_METHOD_SIG_RE.exec (line);
+        if (!m) {
+            if (/^    (?:(?:public|private|protected|static|override|async|readonly|abstract)\s+)*[A-Za-z_$]\w*\s*(?:<[^>]*>)?\s*\(/.test (line)) { return null; }
+            continue;
+        }
+        const mods = m[1]; const name = m[2]; const paramsRaw = m[3]; const endTok = m[5];
+        if (name === 'constructor') { continue; }
+        if (endTok !== '{') { if (endTok === ';') { continue; } return null; }
+        const isOverride = mods.includes ('override');
+        const params = javaFastSplitParams (paramsRaw);
+        let hasRest = false;
+        const rawTypes = [];
+        for (const p of params) {
+            const pt = javaFastParseParamType (p);
+            if (pt === null) { return null; }
+            if (pt === '__REST__') { hasRest = true; break; }
+            rawTypes.push (pt);
+        }
+        results.push ({ name, isOverride, hasRest, rawTypes });
+    }
+    return results;
+}
+// Fast scan of a standard venue/abstract TS file (no Identifier PropertyAssignments); returns false to fall back to AST.
+function javaFastScanVenueBundleFile (item, state) {
+    const src = item.text;
+    const len = src.length;
+    const resolved = item.resolved;
+    const needSr = !item.inTest;
+    const needRepo = !item.noOverloads;
+    const resolvedKey = needRepo ? state.keyFn (item.full) : '';
+    let srParent;
+    const srMethods = needSr ? new Set () : undefined;
+    const srStringMethods = needSr ? new Set () : undefined;
+    const freshMemberNames = new Set ();
+    let freshParent;
+    let hasClass = false;
+    const dir = path.dirname (resolved);
+    if (needSr) {
+        const classPos = src.indexOf ('class ');
+        const importSlice = classPos > 0 ? src.slice (0, classPos) : src;
+        const srImports = new Map ();
+        JAVA_FAST_IMPORT_DEF_RE.lastIndex = 0;
+        let m;
+        while ((m = JAVA_FAST_IMPORT_DEF_RE.exec (importSlice)) !== null) {
+            srImports.set (m[1], path.resolve (dir, m[2].replace (/\.js$/, '.ts')));
+        }
+        const allImports = new Map ();
+        JAVA_FAST_IMPORT_ANY_RE.lastIndex = 0;
+        while ((m = JAVA_FAST_IMPORT_ANY_RE.exec (importSlice)) !== null) {
+            const target = path.resolve (dir, m[4].replace (/\.js$/, '.ts'));
+            if (m[1]) { allImports.set (m[1], target); }
+            const named = m[2] ?? m[3];
+            if (named) {
+                for (const part of named.split (',')) {
+                    const trimmed = part.trim ();
+                    if (!trimmed) { continue; }
+                    const asIdx = trimmed.indexOf (' as ');
+                    const localName = (asIdx >= 0 ? trimmed.slice (asIdx + 4) : trimmed).trim ();
+                    if (localName) { allImports.set (localName, target); }
+                }
+            }
+        }
+        const lines = src.split ('\n');
+        const localClasses = new Set ();
+        for (let li = 0; li < lines.length; li++) {
+            const line = lines[li];
+            if (line.includes ('class ')) {
+                const cm = JAVA_FAST_CLASS_HEADER_RE.exec (line);
+                if (cm) { localClasses.add (cm[1]); }
+            }
+        }
+        const localDecls = [];
+        const localAsyncVoid = [];
+        let inClass = false;
+        let curAsyncMethod = null;
+        let curHasValuedReturn = false;
+        for (let li = 0; li < lines.length; li++) {
+            const line = lines[li];
+            if (!inClass) {
+                if (line.includes ('class ')) {
+                    const cm = JAVA_FAST_CLASS_HEADER_RE.exec (line);
+                    if (cm) {
+                        if (!line.includes ('{')) { return false; }
+                        inClass = true; hasClass = true;
+                        const base = cm[2];
+                        if (base !== undefined) {
+                            if (srImports.has (base)) { srParent = srImports.get (base); }
+                            if (!localClasses.has (base)) { freshParent = allImports.get (base) ?? null; }
+                        }
+                    }
+                }
+                continue;
+            }
+            if (line.startsWith ('}')) {
+                if (curAsyncMethod !== null) {
+                    localAsyncVoid.push ([ curAsyncMethod, !curHasValuedReturn ]);
+                    curAsyncMethod = null;
+                }
+                inClass = false; continue;
+            }
+            if (line.length >= 5 && line.charCodeAt (0) === 32 && line.charCodeAt (1) === 32 && line.charCodeAt (2) === 32 && line.charCodeAt (3) === 32 && line.charCodeAt (4) !== 32) {
+                const c4 = line.charCodeAt (4);
+                if (c4 === 125) {
+                    if (curAsyncMethod !== null) {
+                        localAsyncVoid.push ([ curAsyncMethod, !curHasValuedReturn ]);
+                        curAsyncMethod = null;
+                    }
+                    continue;
+                }
+                if (c4 === 47 || c4 === 42 || c4 === 64 || c4 === 91 || c4 === 39 || c4 === 34) { continue; }
+                const mm = JAVA_FAST_MEMBER_RE.exec (line);
+                if (mm && mm[2] !== 'constructor') {
+                    if (curAsyncMethod !== null) { return false; }
+                    const mods = mm[1]; const nm = mm[2]; const delim = mm[3];
+                    freshMemberNames.add (nm);
+                    localDecls.push (nm);
+                    if (delim === '(' || delim === '<') {
+                        srMethods.add (nm);
+                        let sigLine = line;
+                        const cmtIdx = line.indexOf ('//');
+                        if (cmtIdx >= 0) {
+                            if (line.indexOf ("'") >= 0 || line.indexOf ('"') >= 0) { return false; }
+                            sigLine = line.slice (0, cmtIdx);
+                        }
+                        const lastParen = sigLine.lastIndexOf (')');
+                        if (lastParen >= 0) {
+                            const afterParen = sigLine.slice (lastParen + 1);
+                            if (/^\s*:\s*(?:string|Str)\s*(?:\{|;|$)/.test (afterParen)) { srStringMethods.add (nm); }
+                            if (needRepo) {
+                                const trimmedEnd = afterParen.trimEnd ();
+                                const hasBody = trimmedEnd.endsWith ('{') || !trimmedEnd.endsWith (';');
+                                const isAsync = mods.includes ('async');
+                                const hasRetType = /^\s*:/.test (afterParen);
+                                if (isAsync && !hasRetType && hasBody) {
+                                    if (trimmedEnd.endsWith ('}')) { return false; }
+                                    curAsyncMethod = nm; curHasValuedReturn = false;
+                                } else { localAsyncVoid.push ([ nm, false ]); }
+                            }
+                        } else { return false; }
+                    }
+                }
+            } else if (curAsyncMethod !== null) {
+                if (line.includes ('/*') || line.includes ('=>') || line.includes ('function')) { return false; }
+                if (line.includes ('return')) {
+                    const trimmed = line.trimStart ();
+                    if (!trimmed.startsWith ('//') && /\breturn\b/.test (trimmed)) {
+                        if (!/^return\s*;\s*(?:\/\/.*)?$/.test (trimmed)) { curHasValuedReturn = true; }
+                    }
+                }
+            }
+        }
+        for (let k = 0; k < localDecls.length; k++) {
+            const nm = localDecls[k];
+            state.declared.set (nm, (state.declared.get (nm) ?? 0) + 1);
+            if (needRepo) {
+                state.repoDeclared.set (nm, (state.repoDeclared.get (nm) ?? 0) + 1);
+                let dset = state.repoDeclaredIn.get (nm);
+                if (dset === undefined) { state.repoDeclaredIn.set (nm, dset = new Set ()); }
+                dset.add (resolvedKey);
+            }
+        }
+        for (let k = 0; k < localAsyncVoid.length; k++) {
+            const [ nm, val ] = localAsyncVoid[k];
+            state.repoAsyncVoid.set (nm, (state.repoAsyncVoid.get (nm) ?? true) && val);
+        }
+    }
+    // Single-pass token scan for string literals, keyLiterals, and property accesses
+    const tmplStack = [];
+    let i = 0; let regexOk = true;
+    let t3k = 0; let t2k = 0; let t1k = 0; let t1s = ''; let t0k = 0; let t0s = '';
+    const pushTok = (k, s) => { t3k = t2k; t2k = t1k; t1k = t0k; t1s = t0s; t0k = k; t0s = s; };
+    while (i < len) {
+        const c = src.charCodeAt (i);
+        if (c === 32 || c === 9 || c === 10 || c === 13) { i++; continue; }
+        if (c === 47) {
+            const n = src.charCodeAt (i + 1);
+            if (n === 47) { const nl = src.indexOf ('\n', i + 2); i = nl < 0 ? len : nl + 1; continue; }
+            if (n === 42) { const cl = src.indexOf ('*/', i + 2); i = cl < 0 ? len : cl + 2; continue; }
+            if (regexOk) {
+                i++; let inClass = false;
+                while (i < len) {
+                    const cc = src.charCodeAt (i++);
+                    if (cc === 92) { i++; }
+                    else if (cc === 91) { inClass = true; }
+                    else if (cc === 93) { inClass = false; }
+                    else if (cc === 47 && !inClass) { break; }
+                    else if (cc === 10) { break; }
+                }
+                while (i < len && javaFastIsIdPart (src.charCodeAt (i))) { i++; }
+                regexOk = false; pushTok (0, ''); continue;
+            }
+            i++; regexOk = true; pushTok (0, ''); continue;
+        }
+        if (c === 39 || c === 34) {
+            const q = c; const s = ++i; let hasEsc = false;
+            while (i < len) { const cc = src.charCodeAt (i); if (cc === q) { break; } if (cc === 92) { hasEsc = true; i += 2; } else { if (cc === 13) { hasEsc = true; } i++; } }
+            const txt = hasEsc ? javaFastUnescapeStr (src, s, i, q) : src.slice (s, i);
+            if (i < len) { i++; }
+            let counts = state.keyLiterals.get (txt);
+            if (counts === undefined) { state.keyLiterals.set (txt, counts = [ 1, 0 ]); state.literals.add (txt); } else { counts[0]++; }
+            if (t0k === 3 && t1k === 1 && t2k === 2 && t3k === 4 && JAVA_FAST_HANDLE_RE.test (t1s)) { counts[1]++; }
+            if (needRepo) { state.repoMentioned.add (txt); state.j02Quoted.add (txt); }
+            regexOk = false; pushTok (0, ''); continue;
+        }
+        if (c === 96) {
+            const s = ++i; let hasSub = false; let hasEsc = false;
+            while (i < len) {
+                const cc = src.charCodeAt (i);
+                if (cc === 92) { hasEsc = true; i += 2; continue; }
+                if (cc === 96) { break; }
+                if (cc === 13) { hasEsc = true; }
+                if (cc === 36 && src.charCodeAt (i + 1) === 123) { hasSub = true; i += 2; tmplStack.push (1); break; }
+                i++;
+            }
+            if (!hasSub) {
+                const txt = hasEsc ? javaFastUnescapeStr (src, s, i, 96) : src.slice (s, i);
+                if (i < len) { i++; }
+                let counts = state.keyLiterals.get (txt);
+                if (counts === undefined) { state.keyLiterals.set (txt, counts = [ 1, 0 ]); state.literals.add (txt); } else { counts[0]++; }
+                if (t0k === 3 && t1k === 1 && t2k === 2 && t3k === 4 && JAVA_FAST_HANDLE_RE.test (t1s)) { counts[1]++; }
+                if (needRepo) { state.repoMentioned.add (txt); state.j02Quoted.add (txt); }
+                regexOk = false; pushTok (0, '');
+            } else { regexOk = true; pushTok (0, ''); }
+            continue;
+        }
+        if (c >= 48 && c <= 57) {
+            i++;
+            while (i < len && (javaFastIsIdPart (src.charCodeAt (i)) || src.charCodeAt (i) === 46)) { i++; }
+            regexOk = false; pushTok (0, ''); continue;
+        }
+        if (javaFastIsIdStart (c)) {
+            const s = i++;
+            while (i < len && javaFastIsIdPart (src.charCodeAt (i))) { i++; }
+            const idLen = i - s;
+            if (t0k === 2) {
+                const w = src.slice (s, i);
+                if (!(t1k === 5 && w === 'meta')) {
+                    let j = i;
+                    while (j < len && javaFastIsWs (src.charCodeAt (j))) { j++; }
+                    const nextCh = src.charCodeAt (j);
+                    const isCall = nextCh === 40 || nextCh === 60;
+                    const isThisCallNode = (t1k === 4 && nextCh === 40);
+                    if (isCall) {
+                        let plist = state.propCallFiles.get (w);
+                        if (plist === undefined) { state.propCallFiles.set (w, plist = new Set ()); }
+                        plist.add (item);
+                        if (t1k === 4 && needRepo) {
+                            let tlist = state.thisCallFiles.get (w);
+                            if (tlist === undefined) { state.thisCallFiles.set (w, tlist = new Set ()); }
+                            tlist.add (item);
+                        }
+                    }
+                    if (t1k === 4 && nextCh === 61 && src.charCodeAt (j + 1) !== 61 && J_HASHMAP_FIELD_CANDIDATES.has (w)) {
+                        state.j6CandidateFiles.add (item);
+                    }
+                    if (!isThisCallNode) {
+                        state.referenced.add (w);
+                        if (needRepo) { state.repoMentioned.add (w); }
+                    }
+                }
+                regexOk = javaFastIsRegexPrevKw (src, s, i);
+                pushTok (1, w); continue;
+            }
+            if (idLen === 4 && c === 116 && src.charCodeAt (s + 1) === 104 && src.charCodeAt (s + 2) === 105 && src.charCodeAt (s + 3) === 115) {
+                regexOk = false; pushTok (4, 'this'); continue;
+            }
+            if (idLen === 6 && c === 105 && src.charCodeAt (s + 1) === 109 && src.slice (s, i) === 'import') {
+                regexOk = false; pushTok (5, 'import'); continue;
+            }
+            regexOk = javaFastIsRegexPrevKw (src, s, i);
+            pushTok (1, ''); continue;
+        }
+        if (c === 46) {
+            if (src.charCodeAt (i + 1) === 46 && src.charCodeAt (i + 2) === 46) { i += 3; regexOk = true; pushTok (0, ''); continue; }
+            i++; regexOk = false; pushTok (2, ''); continue;
+        }
+        if (c === 40) { i++; regexOk = true; pushTok (3, ''); continue; }
+        if (c === 41 || c === 93) { i++; regexOk = false; pushTok (0, ''); continue; }
+        if (c === 125 && tmplStack.length > 0) {
+            tmplStack.pop (); i++;
+            while (i < len) {
+                const cc = src.charCodeAt (i);
+                if (cc === 92) { i += 2; continue; }
+                if (cc === 96) { i++; break; }
+                if (cc === 36 && src.charCodeAt (i + 1) === 123) { i += 2; tmplStack.push (1); break; }
+                i++;
+            }
+            regexOk = false; pushTok (0, ''); continue;
+        }
+        i++; regexOk = true; pushTok (0, '');
+    }
+    if (needSr) {
+        state.srFiles.set (resolved, { parent: srParent, methods: srMethods, stringMethods: srStringMethods });
+        if (hasClass) { state.freshMeta.set (resolved, { parent: freshParent, memberNames: freshMemberNames }); }
+    }
+    return true;
 }
 export function javaRepoAstBundle () {
     if (javaRepoAstBundleCache !== undefined) { return javaRepoAstBundleCache; }
@@ -155,27 +758,34 @@ export function javaRepoAstBundle () {
     const keyLiterals = new Map ();
     const files = new Set ();
     const srFiles = new Map ();
+    const freshMeta = new Map ();
     const repoDeclared = new Map ();
     const repoMentioned = new Set ();
+    const j02Quoted = new Set ();
     const repoAsyncVoid = new Map ();
-    const repoCalls = new Map ();
+    const repoCallsCache = new Map ();
     const repoDeclaredIn = new Map ();
+    const propCallFiles = new Map ();
+    const thisCallFiles = new Map ();
+    const j6CandidateFiles = new Set ();
     const keyFn = (file) => path.resolve (file).replace (/\.nooverloads\.\d+(\.ts)$/, '$1');
-    for (const item of javaTsSrcTree ().entries) {
+    const fastState = { declared, referenced, literals, keyLiterals, srFiles, freshMeta, repoDeclared, repoMentioned, j02Quoted, repoAsyncVoid, repoDeclaredIn, propCallFiles, thisCallFiles, j6CandidateFiles, keyFn };
+    const entries = javaTsSrcTree ().entries;
+    for (const item of entries) {
         const full = item.full;
         const resolved = item.resolved;
-        const sf = javaCachedSourceFile (full, item.text);
         files.add (resolved);
         const needSr = !item.inTest;
         const needRepo = !item.noOverloads;
-        const inBase = needRepo && /[\\/]ts[\\/]src[\\/]base[\\/]/.test (full);
+        const inBase = /[\\/]ts[\\/]src[\\/]base[\\/]/.test (full);
+        const useFast = !inBase && !item.inTest && javaFastScanVenueBundleFile (item, fastState);
+        if (useFast) { continue; }
+        const sf = javaCachedSourceFile (full, item.text);
         const resolvedKey = needRepo ? keyFn (full) : '';
-        let srImports, srParent, srMethods, srHazards, srStringHazards, srStringMethods;
+        let srImports, srParent, srMethods, srStringMethods;
         if (needSr) {
             srImports = new Map ();
             srMethods = new Set ();
-            srHazards = new Set ();
-            srStringHazards = new Set ();
             srStringMethods = new Set ();
             for (const statement of sf.statements) {
                 if (ts.isImportDeclaration (statement) && statement.importClause?.name !== undefined && ts.isStringLiteral (statement.moduleSpecifier)) {
@@ -211,12 +821,23 @@ export function javaRepoAstBundle () {
                 }
             }
             if (k === ts.SyntaxKind.PropertyAccessExpression) {
-                const isThisCallNode = n.expression.kind === ts.SyntaxKind.ThisKeyword && n.parent?.kind === ts.SyntaxKind.CallExpression && n.parent.expression === n;
+                const isCallNode = n.parent?.kind === ts.SyntaxKind.CallExpression && n.parent.expression === n;
+                const isThisCallNode = isCallNode && n.expression.kind === ts.SyntaxKind.ThisKeyword;
                 const nm = n.name.text;
+                if (isCallNode) {
+                    let plist = propCallFiles.get (nm);
+                    if (plist === undefined) { propCallFiles.set (nm, plist = new Set ()); }
+                    plist.add (item);
+                    if (isThisCallNode && needRepo) {
+                        let tlist = thisCallFiles.get (nm);
+                        if (tlist === undefined) { thisCallFiles.set (nm, tlist = new Set ()); }
+                        tlist.add (item);
+                    }
+                }
                 if (!isThisCallNode) {
                     referenced.add (nm);
                     if (needRepo) { repoMentioned.add (nm); }
-                } else if (needRepo) { let list = repoCalls.get (nm); if (list === undefined) { repoCalls.set (nm, list = []); } list.push ({ file: resolvedKey, args: [ ...n.parent.arguments ] }); }
+                }
             } else if (k === ts.SyntaxKind.StringLiteral || k === ts.SyntaxKind.NoSubstitutionTemplateLiteral) {
                 const txt = n.text;
                 literals.add (txt);
@@ -225,17 +846,36 @@ export function javaRepoAstBundle () {
                 counts[0]++;
                 const call = n.parent;
                 if (call?.kind === ts.SyntaxKind.CallExpression && call.arguments[0] === n && isThisCall (call) && /^handle\w*AndParams$/.test (call.expression.name.text)) { counts[1]++; }
-                if (needRepo) { repoMentioned.add (txt); }
-            } else if (needSr && k === ts.SyntaxKind.CallExpression && n.expression.kind === ts.SyntaxKind.PropertyAccessExpression) {
-                if (javaNumericUseHazard (n)) { srHazards.add (n.expression.name.text); }
-                if (javaStringUseHazard (n)) { srStringHazards.add (n.expression.name.text); }
+                if (needRepo) { repoMentioned.add (txt); j02Quoted.add (txt); }
             }
             n.forEachChild (visit);
         };
         visit (sf);
-        if (needSr) { srFiles.set (resolved, { parent: srParent, methods: srMethods, hazards: srHazards, stringHazards: srStringHazards, stringMethods: srStringMethods }); }
+        if (!item.inTest && (item.text.includes ('this.events') || item.text.includes ('this.outcomes'))) { j6CandidateFiles.add (item); }
+        if (needSr) { srFiles.set (resolved, { parent: srParent, methods: srMethods, stringMethods: srStringMethods }); }
     }
-    javaRepoAstBundleCache = { declared, referenced, literals, keyLiterals, files, srFiles, repo: { declared: repoDeclared, mentioned: repoMentioned, asyncVoid: repoAsyncVoid, calls: repoCalls, declaredIn: repoDeclaredIn, key: keyFn }, };
+    const repoCalls = {
+        get (nm) {
+            let list = repoCallsCache.get (nm);
+            if (list !== undefined) { return list; }
+            list = [];
+            const candFiles = thisCallFiles.get (nm);
+            if (candFiles !== undefined) {
+                for (const item of candFiles) {
+                    const sf = javaCachedSourceFile (item.full, item.text);
+                    const resolvedKey = keyFn (item.full);
+                    for (const call of javaPropCallsByName (sf, nm)) {
+                        if (call.expression.expression.kind === ts.SyntaxKind.ThisKeyword) {
+                            list.push ({ file: resolvedKey, args: [ ...call.arguments ] });
+                        }
+                    }
+                }
+            }
+            repoCallsCache.set (nm, list);
+            return list;
+        },
+    };
+    javaRepoAstBundleCache = { declared, referenced, literals, keyLiterals, files, srFiles, freshMeta, j02Quoted, propCallFiles, thisCallFiles, j6CandidateFiles, repo: { declared: repoDeclared, mentioned: repoMentioned, asyncVoid: repoAsyncVoid, calls: repoCalls, thisCallFiles, propCallsByName: javaPropCallsByName, declaredIn: repoDeclaredIn, key: keyFn }, };
     return javaRepoAstBundleCache;
 }
 // ==== Base Return & Type Tables ====
@@ -5777,17 +6417,118 @@ export function resetJavaVenueIndexes () {
     javaFreshMapUnindexedFiles.clear ();
     javaTsTreeCache = undefined;
     javaRepoAstBundleCache = undefined;
+    javaHazardLazyCache.clear ();
+    j02CallerIndex = undefined;
+    javaBaseMapCallReturnsByRel.clear ();
     javaDeclaredListCallsByName.clear ();
+    javaVenueListMethodSfCache.clear ();
+}
+function javaExtractVenueMethodsForNames (text, names, declOnly) {
+    const firstClass = text.indexOf ('\nclass ');
+    const exportClass = text.indexOf ('\nexport default class ');
+    if ((firstClass >= 0 ? 1 : 0) + (exportClass >= 0 ? 1 : 0) > 1) { return undefined; }
+    const len = text.length;
+    const ranges = new Map (); // methodStart -> methodEnd
+    for (let ni = 0; ni < names.length; ni++) {
+        const name = names[ni];
+        const nlen = name.length;
+        let pos = 0;
+        while (pos < len) {
+            const idx = text.indexOf (name, pos);
+            if (idx < 0) { break; }
+            pos = idx + nlen;
+            if (idx > 0 && javaFastIsIdPart (text.charCodeAt (idx - 1))) { continue; }
+            if (pos < len && javaFastIsIdPart (text.charCodeAt (pos))) { continue; }
+            if (declOnly) {
+                const ls = text.lastIndexOf ('\n', idx) + 1;
+                if (idx - ls < 4 || text.charCodeAt (ls) !== 32 || text.charCodeAt (ls + 1) !== 32 || text.charCodeAt (ls + 2) !== 32 || text.charCodeAt (ls + 3) !== 32 || text.charCodeAt (ls + 4) === 32) { continue; }
+                let a = pos;
+                while (a < len && text.charCodeAt (a) === 32) { a++; }
+                if (text.charCodeAt (a) !== 40) { continue; }
+                const headerEnd = text.indexOf ('\n', ls);
+                if (headerEnd < 0 || !text.slice (ls, headerEnd).trimEnd ().endsWith ('{')) { return undefined; }
+                const endIdx = text.indexOf ('\n    }', headerEnd);
+                if (endIdx < 0) { return undefined; }
+                ranges.set (ls, endIdx + 6);
+            } else {
+                // Match `.name(` or `.name (` (property call)
+                let b = idx - 1;
+                while (b >= 0 && text.charCodeAt (b) === 32) { b--; }
+                if (b < 0 || text.charCodeAt (b) !== 46) { continue; }
+                let a = pos;
+                while (a < len && text.charCodeAt (a) === 32) { a++; }
+                if (text.charCodeAt (a) !== 40 && text.charCodeAt (a) !== 60) { continue; }
+                // Walk back to enclosing 4-space-indented method header
+                let ls = text.lastIndexOf ('\n', idx);
+                let mStart = -1;
+                while (ls >= 0) {
+                    const s = ls + 1;
+                    if (s + 5 < len && text.charCodeAt (s) === 32 && text.charCodeAt (s + 1) === 32 && text.charCodeAt (s + 2) === 32 && text.charCodeAt (s + 3) === 32) {
+                        const c4 = text.charCodeAt (s + 4);
+                        if (c4 !== 32 && c4 !== 125 && c4 !== 47 && c4 !== 42) {
+                            mStart = s; break;
+                        }
+                        if (c4 === 125) { return undefined; }
+                    } else if (s < len && text.charCodeAt (s) === 125) { return undefined; }
+                    if (ls === 0) { break; }
+                    ls = text.lastIndexOf ('\n', ls - 1);
+                }
+                if (mStart < 0) { return undefined; }
+                if (!ranges.has (mStart)) {
+                    const headerEnd = text.indexOf ('\n', mStart);
+                    if (headerEnd < 0 || !text.slice (mStart, headerEnd).trimEnd ().endsWith ('{')) { return undefined; }
+                    const endIdx = text.indexOf ('\n    }', headerEnd);
+                    if (endIdx < 0 || endIdx + 6 < idx) { return undefined; }
+                    ranges.set (mStart, endIdx + 6);
+                }
+            }
+        }
+    }
+    if (ranges.size === 0) { return ''; }
+    const parts = [];
+    for (const [ s, e ] of ranges) { parts.push (text.slice (s, e)); }
+    return 'class _ {\n' + parts.join ('\n') + '\n}';
 }
 // names m with some `const x = await this.m (..)` in a defining file whose x is read by .length or x[..]
-function javaVenueListReadNames () {
+function javaVenueListReadNames (needed) {
     const names = new Set ();
+    if (needed !== undefined && needed.length === 0) { return names; }
     const tree = javaTsSrcTree ();
-    for (const file of new Set (javaVenueListFiles.map (([ , f ]) => f))) {
-        const text = tree.byResolved.get (path.resolve (file))?.text ?? readTsIndexSource (file);
+    const venueFileSet = new Set (javaVenueListFiles.map (([ , f ]) => path.resolve (f)));
+    let targetFiles;
+    if (needed !== undefined) {
+        const bundle = javaRepoAstBundle ();
+        targetFiles = new Map (); // resolved -> [name, ...]
+        for (let i = 0; i < needed.length; i++) {
+            const nm = needed[i];
+            const cands = bundle.thisCallFiles.get (nm);
+            if (cands === undefined) { continue; }
+            for (const item of cands) {
+                if (!venueFileSet.has (item.resolved)) { continue; }
+                let arr = targetFiles.get (item.resolved);
+                if (arr === undefined) { targetFiles.set (item.resolved, arr = []); }
+                arr.push (nm);
+            }
+        }
+    }
+    const iterFiles = targetFiles !== undefined ? targetFiles.keys () : venueFileSet;
+    for (const resolved of iterFiles) {
+        const entry = tree.byResolved.get (resolved);
+        const file = entry?.full ?? resolved;
+        const text = entry?.text ?? readTsIndexSource (file);
         if (text === undefined) { continue; }
         const hasPromiseAll = text.includes ('Promise.all');
-        const sf = javaCachedSourceFile (file, text);
+        let sf;
+        const cached = javaParsedSfCache.get (resolved);
+        if (cached !== undefined && cached.text === text) {
+            sf = cached.sf;
+        } else if (targetFiles !== undefined) {
+            const snippet = javaExtractVenueMethodsForNames (text, targetFiles.get (resolved), false);
+            if (snippet === '') { continue; }
+            sf = snippet !== undefined ? ts.createSourceFile (file, snippet, ts.ScriptTarget.Latest, true) : javaCachedSourceFile (file, text);
+        } else {
+            sf = javaCachedSourceFile (file, text);
+        }
         const visit = (node) => {
             // also `x = await this.m (..)` into a `let x: T[] = []` local of the same function
             const r90j8Write = r90j8ArrayLocalAwaitWrite (node);
@@ -5867,38 +6608,92 @@ function javaVenuePromiseAllOperand (call) {
     }
     return false;
 }
-function javaVenueSafeListSeededWrites () {
+function javaVenueSafeListSeededWrites (needed) {
     const names = new Set ();
+    if (needed !== undefined && needed.length === 0) { return names; }
     const tree = javaTsSrcTree ();
-    for (const file of new Set (javaVenueListFiles.map (([ , f ]) => f))) {
-        const text = tree.byResolved.get (path.resolve (file))?.text ?? readTsIndexSource (file);
-        if (text === undefined) { continue; }
-        const sf = javaCachedSourceFile (file, text);
+    const venueFileSet = new Set (javaVenueListFiles.map (([ , f ]) => path.resolve (f)));
+    let targetFiles;
+    if (needed !== undefined) {
+        const bundle = javaRepoAstBundle ();
+        targetFiles = new Map ();
+        for (let i = 0; i < needed.length; i++) {
+            const nm = needed[i];
+            const cands = bundle.thisCallFiles.get (nm);
+            if (cands === undefined) { continue; }
+            for (const item of cands) {
+                if (!venueFileSet.has (item.resolved)) { continue; }
+                let arr = targetFiles.get (item.resolved);
+                if (arr === undefined) { targetFiles.set (item.resolved, arr = []); }
+                arr.push (nm);
+            }
+        }
+    }
+    const iterFiles = targetFiles !== undefined ? targetFiles.keys () : venueFileSet;
+    for (const resolved of iterFiles) {
+        const entry = tree.byResolved.get (resolved);
+        const file = entry?.full ?? resolved;
+        const text = entry?.text ?? readTsIndexSource (file);
+        if (text === undefined || !text.includes ('safeList')) { continue; }
+        let sf;
+        const cached = javaParsedSfCache.get (resolved);
+        if (cached !== undefined && cached.text === text) {
+            sf = cached.sf;
+        } else if (targetFiles !== undefined) {
+            const snippet = javaExtractVenueMethodsForNames (text, targetFiles.get (resolved), false);
+            if (snippet === '') { continue; }
+            if (snippet !== undefined && !snippet.includes ('safeList')) { continue; }
+            sf = snippet !== undefined ? ts.createSourceFile (file, snippet, ts.ScriptTarget.Latest, true) : javaCachedSourceFile (file, text);
+        } else {
+            sf = javaCachedSourceFile (file, text);
+        }
         // seeded names are kept per enclosing function: a same-named local of another method is a different binding
         const seeded = new Set ();
-        const key = (node, name) => { const scope = enclosingFunction (node); return (scope === undefined ? -1 : scope.pos) + ':' + name; };
-        const collect = (node) => {
-            if (ts.isVariableDeclaration (node) && ts.isIdentifier (node.name) && isThisCall (unwrapParens (node.initializer)) && unwrapParens (node.initializer).expression.name.text === 'safeList') seeded.add (key (node, node.name.text));
-            node.forEachChild (collect);
-        };
-        collect (sf);
-        const writes = (node) => {
-            if (ts.isBinaryExpression (node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isIdentifier (node.left)
-                && seeded.has (key (node, node.left.text))) {
+        const writeNodes = [];
+        const walk = (node, scopePos) => {
+            const k = node.kind;
+            if (k === ts.SyntaxKind.VariableDeclaration && node.name?.kind === ts.SyntaxKind.Identifier && node.initializer !== undefined) {
+                const init = unwrapParens (node.initializer);
+                if (isThisCall (init) && init.expression.name.text === 'safeList') { seeded.add (scopePos + ':' + node.name.text); }
+            } else if (k === ts.SyntaxKind.BinaryExpression && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && node.left?.kind === ts.SyntaxKind.Identifier) {
                 const right = unwrapParens (node.right);
-                const call = right !== undefined && right.kind === ts.SyntaxKind.AwaitExpression ? unwrapParens (right.expression) : undefined;
-                if (isThisCall (call)) { names.add (call.expression.name.text); }
+                if (right !== undefined && right.kind === ts.SyntaxKind.AwaitExpression) {
+                    const call = unwrapParens (right.expression);
+                    if (isThisCall (call)) { writeNodes.push ([ scopePos + ':' + node.left.text, call.expression.name.text ]); }
+                }
             }
-            node.forEachChild (writes);
+            const nextScope = ts.isFunctionLike (node) ? node.pos : scopePos;
+            node.forEachChild ((c) => walk (c, nextScope));
         };
-        writes (sf);
+        sf.forEachChild ((c) => walk (c, -1));
+        if (seeded.size > 0) {
+            for (let i = 0; i < writeNodes.length; i++) {
+                if (seeded.has (writeNodes[i][0])) { names.add (writeNodes[i][1]); }
+            }
+        }
     }
     return names;
 }
+const javaVenueListMethodSfCache = new Map ();
 function javaVenueListReturnsProven (file, name, listNames = new Set ()) {
-    const text = javaTsSrcTree ().byResolved.get (path.resolve (file))?.text ?? readTsIndexSource (file);
+    const resolved = path.resolve (file);
+    const text = javaTsSrcTree ().byResolved.get (resolved)?.text ?? readTsIndexSource (file);
     if (text === undefined) { return false; }
-    const sf = javaCachedSourceFile (file, text);
+    const cachedFull = javaParsedSfCache.get (resolved);
+    let sf;
+    if (cachedFull !== undefined && cachedFull.text === text) {
+        sf = cachedFull.sf;
+    } else {
+        const mkey = resolved + '\0' + name;
+        const hit = javaVenueListMethodSfCache.get (mkey);
+        if (hit !== undefined && hit.text === text) {
+            sf = hit.sf;
+        } else {
+            const snippet = javaExtractVenueMethodsForNames (text, [ name ], true);
+            sf = snippet !== undefined && snippet !== '' ? ts.createSourceFile (file, snippet, ts.ScriptTarget.Latest, true) : javaCachedSourceFile (file, text);
+            javaVenueListMethodSfCache.set (mkey, { text, sf });
+        }
+    }
     let ok = true;
     let found = 0;
     const visitMethod = (member) => {
@@ -5928,10 +6723,25 @@ function javaVenueListReturnsProven (file, name, listNames = new Set ()) {
     for (const statement of sf.statements) { if (ts.isClassDeclaration (statement)) { statement.members.forEach (visitMethod); } }
     return ok && found > 0;
 }
+const javaVenueScanReCache = new Map ();
 function javaVenueScan (file, re, onMatch) {
     const content = javaTsSrcTree ().byResolved.get (path.resolve (file))?.text ?? readTsIndexSource (file);
     if (content === undefined) { return; }
-    for (const line of content.split ('\n')) { const m = re.exec (line); if (m !== null) { onMatch (m, line); } }
+    const key = re.source + '\0' + re.flags;
+    let lineRe = javaVenueScanReCache.get (key);
+    if (lineRe === undefined) {
+        const flags = re.flags.includes ('g') ? (re.flags.includes ('m') ? re.flags : re.flags + 'm') : (re.flags.includes ('m') ? re.flags + 'g' : re.flags + 'gm');
+        lineRe = new RegExp (re.source, flags);
+        javaVenueScanReCache.set (key, lineRe);
+    }
+    lineRe.lastIndex = 0;
+    let m;
+    while ((m = lineRe.exec (content)) !== null) {
+        const lineStart = content.lastIndexOf ('\n', m.index) + 1;
+        const nl = content.indexOf ('\n', m.index);
+        const line = nl < 0 ? content.slice (lineStart) : content.slice (lineStart, nl);
+        onMatch (m, line);
+    }
 }
 // name -> Java return spelling as the core prints it (`Map<String, Object>`, `Long`, ...)
 export function javaVenueAsyncReturnTable () {
@@ -5966,12 +6776,14 @@ export function javaVenueAsyncReturnTable () {
             if (javaVenueReturnTable.get (name) === 'List<Object>' && !javaVenueListReturnsProven (file, name, listNames)) { javaVenueReturnTable.delete (name); changed = true; }
         }
     }
-    const listRead = javaVenueListReadNames ();
+    const listCandidates = [ ...javaVenueReturnTable ].filter (([ , s ]) => s === 'List<Object>').map (([ n ]) => n);
+    const listRead = javaVenueListReadNames (listCandidates);
     for (const [ name, spelling ] of [ ...javaVenueReturnTable ]) {
         // isUnifiedEnabled: a proven tuple core whose awaited locals are pairs read by index helpers
         if (spelling === 'List<Object>' && !listRead.has (name) && !(name === 'isUnifiedEnabled' && javaVenueTupleNames.has (name))) { javaVenueReturnTable.delete (name); }
     }
-    for (const name of javaVenueSafeListSeededWrites ()) { if (javaVenueReturnTable.get (name) === 'List<Object>') { javaVenueReturnTable.delete (name); } }
+    const listRemaining = [ ...javaVenueReturnTable ].filter (([ , s ]) => s === 'List<Object>').map (([ n ]) => n);
+    for (const name of javaVenueSafeListSeededWrites (listRemaining)) { if (javaVenueReturnTable.get (name) === 'List<Object>') { javaVenueReturnTable.delete (name); } }
     return javaVenueReturnTable;
 }
 export function javaVenueAsyncReturnSnapshot () { const table = javaVenueAsyncReturnTable (); return { entries: [ ...table ], tuples: [ ...javaVenueTupleNames ] }; }
@@ -8442,13 +9254,43 @@ const javaFreshMapUnindexedFiles = new Set ();
 function javaFreshMapMethods () {
     if (javaFreshMapMethodIndex !== undefined) { return javaFreshMapMethodIndex; }
     const classes = new Map ();
+    const tree = javaTsSrcTree ();
+    const freshMeta = javaRepoAstBundle ().freshMeta;
+    const materializeMethods = (file, text) => {
+        const sf = javaCachedSourceFile (file, text);
+        const methods = new Map ();
+        for (const statement of sf.statements) {
+            if (ts.isClassDeclaration (statement)) {
+                for (const member of statement.members) {
+                    if (member.name !== undefined && ts.isIdentifier (member.name)) { methods.set (member.name.text, [ ...(methods.get (member.name.text) ?? []), member ]); }
+                }
+            }
+        }
+        return methods;
+    };
     for (const dir of [ '', 'pro', 'prediction', 'base', 'abstract', 'prediction/abstract' ]) {
         const full = path.join (JAVA_FRESH_MAP_TS_ROOT, dir);
         const names = fs.existsSync (full) ? fs.readdirSync (full).filter ((f) => isTsIndexSource (f)) : [];
         for (const name of names) {
             const file = path.join (full, name);
-            const text = javaTsSrcTree ().byResolved.get (path.resolve (file))?.text ?? readTsIndexSource (file);
+            const resolved = path.resolve (file);
+            const text = tree.byResolved.get (resolved)?.text ?? readTsIndexSource (file);
             if (text === undefined) { continue; }
+            const meta = freshMeta.get (resolved);
+            if (meta !== undefined && dir !== 'base') {
+                let materialized;
+                const memberNames = meta.memberNames;
+                const lazyMethods = {
+                    has (k) { return memberNames.has (k); },
+                    get (k) {
+                        if (!memberNames.has (k)) { return undefined; }
+                        if (materialized === undefined) { materialized = materializeMethods (file, text); }
+                        return materialized.get (k);
+                    },
+                };
+                classes.set (resolved, { methods: lazyMethods, parent: meta.parent });
+                continue;
+            }
             const sf = javaCachedSourceFile (file, text);
             const imports = new Map ();
             const local = new Set (sf.statements.filter ((st) => ts.isClassDeclaration (st) && st.name !== undefined).map ((st) => st.name.text));
@@ -8472,7 +9314,7 @@ function javaFreshMapMethods () {
                     if (heritage !== undefined && !(ts.isIdentifier (heritage) && local.has (heritage.text))) { entry.parent = ts.isIdentifier (heritage) ? (imports.get (heritage.text) ?? null) : null; }
                 }
             }
-            if (entry !== undefined) { classes.set (path.resolve (file), entry); }
+            if (entry !== undefined) { classes.set (resolved, entry); }
         }
     }
     const handWritten = JAVA_BASE_HEADER_FILES.map ((f) => { try { return fs.readFileSync (f, 'utf8').split ('// METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT')[0]; } catch (e) { return undefined; } });
@@ -11616,12 +12458,101 @@ function javaRedeclaredByDescendant (method, stringRedeclarationsOk = false) {
     return false;
 }
 const JAVA_NUMERIC_RETURN_ALIASES = { 'Int': 'Long', 'Num': 'Double' };
+// Sound text pre-filter for javaStringUseHazard: plusUsesAreSafe(call) can only return false if `call` is the left
+// operand of a `+` chain (i.e. the token immediately after the call's matching `)` is `+`, not `++`).
+function javaFileMayHaveStringCallHazard (src, name) {
+    if (src.indexOf ('+') === -1) { return false; }
+    const len = src.length;
+    const nlen = name.length;
+    let pos = 0;
+    while (pos < len) {
+        const idx = src.indexOf (name, pos);
+        if (idx === -1) { return false; }
+        pos = idx + nlen;
+        if (idx > 0 && javaFastIsIdPart (src.charCodeAt (idx - 1))) { continue; }
+        if (pos < len && javaFastIsIdPart (src.charCodeAt (pos))) { continue; }
+        // Must be preceded by `.` (possibly after whitespace)
+        let b = idx - 1;
+        while (b >= 0 && javaFastIsWs (src.charCodeAt (b))) { b--; }
+        if (b < 0 || src.charCodeAt (b) !== 46) { continue; }
+        // Must be followed by optional `<...>` and `(...)`
+        let j = pos;
+        while (j < len && javaFastIsWs (src.charCodeAt (j))) { j++; }
+        if (j < len && src.charCodeAt (j) === 60) {
+            let ad = 1;
+            j++;
+            while (j < len && ad > 0) {
+                const cc = src.charCodeAt (j++);
+                if (cc === 60) { ad++; }
+                else if (cc === 62) { ad--; }
+                else if (cc === 123 || cc === 59) { return true; }
+            }
+            if (ad !== 0) { return true; }
+            while (j < len && javaFastIsWs (src.charCodeAt (j))) { j++; }
+        }
+        if (j >= len || src.charCodeAt (j) !== 40) { continue; }
+        // Match call argument `(...)`
+        let d = 1;
+        j++;
+        while (j < len && d > 0) {
+            const cc = src.charCodeAt (j);
+            if (cc === 40) { d++; j++; }
+            else if (cc === 41) { d--; j++; }
+            else if (cc === 39 || cc === 34) {
+                j++;
+                while (j < len) {
+                    const sc = src.charCodeAt (j++);
+                    if (sc === 92) { j++; }
+                    else if (sc === cc) { break; }
+                }
+            } else if (cc === 47) {
+                const nx = src.charCodeAt (j + 1);
+                if (nx === 47) { const nl = src.indexOf ('\n', j + 2); j = nl < 0 ? len : nl + 1; }
+                else if (nx === 42) { const cl = src.indexOf ('*/', j + 2); j = cl < 0 ? len : cl + 2; }
+                else { return true; } // possible regex literal containing `)` — fall back to AST
+            } else if (cc === 96) {
+                return true; // template literal inside args — fall back to AST
+            } else { j++; }
+        }
+        if (d !== 0) { return true; }
+        // Skip whitespace & comments after matching `)`
+        while (j < len) {
+            const cc = src.charCodeAt (j);
+            if (javaFastIsWs (cc)) { j++; continue; }
+            if (cc === 47) {
+                const nx = src.charCodeAt (j + 1);
+                if (nx === 47) { const nl = src.indexOf ('\n', j + 2); j = nl < 0 ? len : nl + 1; continue; }
+                if (nx === 42) { const cl = src.indexOf ('*/', j + 2); j = cl < 0 ? len : cl + 2; continue; }
+            }
+            break;
+        }
+        if (j < len && src.charCodeAt (j) === 43 && src.charCodeAt (j + 1) !== 43) { return true; }
+    }
+    return false;
+}
 // any ts/src file calls this method name in a hazardous position for the box (over-approximated by name)
 function javaNumericCallHazard (method, table) {
     const name = method.name.text;
-    const files = javaStringReturnsClassIndex ();
-    for (const entry of files.values ()) { if (entry[table].has (name)) { return true; } }
-    return false;
+    const key = table + '\0' + name;
+    const cached = javaHazardLazyCache.get (key);
+    if (cached !== undefined) { return cached; }
+    const isString = table === 'stringHazards';
+    const check = isString ? javaStringUseHazard : javaNumericUseHazard;
+    const candFiles = javaRepoAstBundle ().propCallFiles.get (name);
+    let hazardous = false;
+    if (candFiles !== undefined) {
+        for (const item of candFiles) {
+            if (item.inTest) { continue; }
+            if (isString && !javaFileMayHaveStringCallHazard (item.text, name)) { continue; }
+            const sf = javaCachedSourceFile (item.full, item.text);
+            for (const call of javaPropCallsByName (sf, name)) {
+                if (check (call)) { hazardous = true; break; }
+            }
+            if (hazardous) { break; }
+        }
+    }
+    javaHazardLazyCache.set (key, hazardous);
+    return hazardous;
 }
 function javaIsStringReturnCandidate (printer, member) {
     if (!ts.isMethodDeclaration (member) || member.body === undefined || member.type === undefined || member.name === undefined || !ts.isIdentifier (member.name)) { return false; }
@@ -11930,8 +12861,8 @@ export function installJavaBaseProducerLocals (transpiler) {
                 && printer.javaNativeReturnTypeTarget (node) === 'String'
                 && printer.getMethodOverride (node) === undefined
                 && !javaRedeclaredByDescendant (node)
-                && (!javaNumericCallHazard (node, 'stringHazards') || printer.javaEveryReturn (node.body, (r) => r.expression !== undefined && javaStringCaseOfJoinLocal (printer, printer.javaUnwrapReturnExpression (r.expression))))
-                && printer.javaReturnSitesPrintType (node, 'String') ? 'String' : undefined;
+                && printer.javaReturnSitesPrintType (node, 'String')
+                && (!javaNumericCallHazard (node, 'stringHazards') || printer.javaEveryReturn (node.body, (r) => r.expression !== undefined && javaStringCaseOfJoinLocal (printer, printer.javaUnwrapReturnExpression (r.expression)))) ? 'String' : undefined;
             if (printer.javaReturnTypeUsedDeclaredLocals && !printer.javaEveryReturn (node.body, (r) => r.expression !== undefined
                 && (javaStringLocalReturn (printer, printer.javaUnwrapReturnExpression (r.expression))
                     || javaStringCaseOfJoinLocal (printer, printer.javaUnwrapReturnExpression (r.expression))))) {
@@ -16778,8 +17709,20 @@ function javaDeclaredListSlotUncached (printer, node, method) {
         const index = method.parameters.indexOf (node);
         // a `this.m (..)` call reaches this `m` only from this class, a subclass or an ancestor
         const own = path.resolve (node.getSourceFile ().fileName);
-        const reaches = (call) => !call.self || javaDeclaredListFileInSubtree (call.file, own) || javaDeclaredListFileInSubtree (own, call.file);
-        return ok && javaDeclaredListCallsForName (name.text).every ((call) => !reaches (call) || javaDeclaredListArgIsList (call.node.arguments[index])) ? JAVA_WILDCARD_LIST_PARAM_SLOT_TYPE : undefined;
+        if (!ok) { return undefined; }
+        const candFiles = javaRepoAstBundle ().propCallFiles.get (name.text);
+        if (candFiles !== undefined) {
+            for (const item of candFiles) {
+                if (item.inTest) { continue; }
+                const fileInHierarchy = javaDeclaredListFileInSubtree (item.resolved, own) || javaDeclaredListFileInSubtree (own, item.resolved);
+                const sf = javaCachedSourceFile (item.full, item.text);
+                for (const callNode of javaPropCallsByName (sf, name.text)) {
+                    const self = callNode.expression.expression.kind === ts.SyntaxKind.ThisKeyword;
+                    if ((!self || fileInHierarchy) && !javaDeclaredListArgIsList (callNode.arguments[index])) { return undefined; }
+                }
+            }
+        }
+        return JAVA_WILDCARD_LIST_PARAM_SLOT_TYPE;
     } catch (e) { return undefined; }
 }
 function javaParamSlotTypeAt (name, index, fileName) {
@@ -17215,26 +18158,24 @@ function j7BaseUnoverridden (checker, call) {
 // `market['symbol']` on a structure local whose DTO declares the key String (the put takes the printer's String key)
 function j6StringStructureKey (printer, key) { try { return structureKeyReadLocalType (printer, key)?.type === 'String'; } catch (e) { return false; } }
 let j6HashMapOnlyFields;
+const J6_HASHMAP_FIELD_ASSIGN_RE = /\bthis\.(events|events_by_slug|outcomes|outcomes_by_id)\s*=(?!=)\s*([^;]+);/g;
 function j6HashMapOnlyField (name) {
     if (j6HashMapOnlyFields === undefined) {
         const bad = new Set ();
-        const walk = (dir) => {
-            for (const entry of fs.readdirSync (dir, { withFileTypes: true })) {
-                const full = path.join (dir, entry.name);
-                if (entry.isDirectory ()) {
-                    if (entry.name !== 'test') { walk (full); }
-                } else if (isTsIndexSource (entry.name)) {
-                    const text = readTsIndexSource (full);
-                    for (const m of (text ?? '').matchAll (/\bthis\.(\w+)\s*=(?!=)\s*([^;]+);/g)) {
-                        if (!J_HASHMAP_FIELD_CANDIDATES.has (m[1])) { continue; }
-                        const rhs = m[2].trim ();
-                        const fresh = rhs === '{}' || (/^\w+$/.test (rhs) && new RegExp (`\\bconst ${rhs}(?:: Dict)? = \\{\\};`).test (text));
-                        if (!fresh) { bad.add (m[1]); }
-                    }
+        try {
+            for (const item of javaRepoAstBundle ().j6CandidateFiles) {
+                if (item.inTest) { continue; }
+                const text = item.text;
+                J6_HASHMAP_FIELD_ASSIGN_RE.lastIndex = 0;
+                let m;
+                while ((m = J6_HASHMAP_FIELD_ASSIGN_RE.exec (text)) !== null) {
+                    const rhs = m[2].trim ();
+                    const fresh = rhs === '{}' || (/^\w+$/.test (rhs) && new RegExp (`\\bconst ${rhs}(?:: Dict)? = \\{\\};`).test (text));
+                    if (!fresh) { bad.add (m[1]); }
                 }
             }
-        };
-        try { walk (JAVA_FRESH_MAP_TS_ROOT); j6HashMapOnlyFields = new Set ([ ...J_HASHMAP_FIELD_CANDIDATES ].filter ((n) => !bad.has (n))); } catch (e) { j6HashMapOnlyFields = new Set (); }
+            j6HashMapOnlyFields = new Set ([ ...J_HASHMAP_FIELD_CANDIDATES ].filter ((n) => !bad.has (n)));
+        } catch (e) { j6HashMapOnlyFields = new Set (); }
     }
     return j6HashMapOnlyFields.has (name);
 }
@@ -17430,28 +18371,27 @@ let j02ParamVerdicts;
 let j02CallerIndex;
 function j02Callers () {
     if (j02CallerIndex !== undefined) { return j02CallerIndex; }
-    const index = { calls: new Map (), quoted: new Set () };
-    const files = [];
-    const collect = (dir) => {
-        for (const e of fs.existsSync (dir) ? fs.readdirSync (dir, { withFileTypes: true }) : []) {
-            const full = path.join (dir, e.name);
-            if (e.isDirectory ()) { collect (full); } else if (isTsIndexSource (e.name) && !/\.nooverloads\./.test (e.name)) { files.push (full); }
-        }
+    const bundle = javaRepoAstBundle ();
+    const callsCache = new Map ();
+    const calls = {
+        get (name) {
+            let list = callsCache.get (name);
+            if (list !== undefined) { return list; }
+            list = [];
+            const candFiles = bundle.propCallFiles.get (name);
+            if (candFiles !== undefined) {
+                for (const item of candFiles) {
+                    if (item.noOverloads) { continue; }
+                    const sf = javaCachedSourceFile (item.full, item.text);
+                    for (const call of javaPropCallsByName (sf, name)) { list.push (call); }
+                }
+            }
+            callsCache.set (name, list);
+            return list;
+        },
     };
-    collect (JAVA_FRESH_MAP_TS_ROOT);
-    for (const file of files) {
-        const text = readTsIndexSource (file);
-        if (text === undefined) { continue; }
-        const visit = (n) => {
-            if (ts.isStringLiteralLike (n)) {
-                index.quoted.add (n.text);
-            } else if (ts.isCallExpression (n) && ts.isPropertyAccessExpression (n.expression)) { const name = n.expression.name.text; const list = index.calls.get (name) ?? []; list.push (n); index.calls.set (name, list); }
-            n.forEachChild (visit);
-        };
-        javaCachedSourceFile (file, text).forEachChild (visit);
-    }
-    j02CallerIndex = index;
-    return index;
+    j02CallerIndex = { calls, quoted: bundle.j02Quoted };
+    return j02CallerIndex;
 }
 // base and venue (rest / pro) methods: callers are indexed by name across ts/src, so overrides are covered
 const J02_PARAM_SOURCE_FILE = /[\\/]ts[\\/]src[\\/](base[\\/]|pro[\\/])?\w+(\.nooverloads\.\d+)?\.ts$/;
@@ -17468,18 +18408,27 @@ function j02ParamPlain (param, depth) {
     j02ParamVerdicts ??= new Map ();
     if (j02ParamVerdicts.has (key)) { return j02ParamVerdicts.get (key) === true; }
     j02ParamVerdicts.set (key, false); // a recursive caller cycle is not a proof
-    const { calls, quoted } = j02Callers ();
+    const bundle = javaRepoAstBundle ();
     const state = javaFreshMapMethods ();
-    let ok = !quoted.has (name) && !isHandWrittenMethod (state.handWritten, name, true);
-    for (const call of ok ? (calls.get (name) ?? []) : []) {
-        const owner = call.expression.expression;
-        const scope = enclosingFunction (call);
-        const arg = call.arguments[position];
-        if (!(owner.kind === ts.SyntaxKind.ThisKeyword || owner.kind === ts.SyntaxKind.SuperKeyword || (ts.isIdentifier (owner) && owner.text === 'exchange'))
-            || call.arguments.some ((a) => ts.isSpreadElement (a)) || arg === undefined || scope === undefined || !ts.isFunctionLike (scope)
-            || !j02Plain ({ checker: undefined, scope }, arg, depth + 1)) {
-            ok = false;
-            break;
+    let ok = !bundle.j02Quoted.has (name) && !isHandWrittenMethod (state.handWritten, name, true);
+    if (ok) {
+        const candFiles = bundle.propCallFiles.get (name);
+        if (candFiles !== undefined) {
+            outer: for (const item of candFiles) {
+                if (item.noOverloads) { continue; }
+                const sf = javaCachedSourceFile (item.full, item.text);
+                for (const call of javaPropCallsByName (sf, name)) {
+                    const owner = call.expression.expression;
+                    const scope = enclosingFunction (call);
+                    const arg = call.arguments[position];
+                    if (!(owner.kind === ts.SyntaxKind.ThisKeyword || owner.kind === ts.SyntaxKind.SuperKeyword || (ts.isIdentifier (owner) && owner.text === 'exchange'))
+                        || call.arguments.some ((a) => ts.isSpreadElement (a)) || arg === undefined || scope === undefined || !ts.isFunctionLike (scope)
+                        || !j02Plain ({ checker: undefined, scope }, arg, depth + 1)) {
+                        ok = false;
+                        break outer;
+                    }
+                }
+            }
         }
     }
     j02ParamVerdicts.set (key, ok);
@@ -18570,51 +19519,76 @@ function h30j07FeedsObjectListSink (printer, call) {
     } catch (e) { return false; }
 }
 let javaBaseMapCallReturnsTable;
-export function javaBaseMapCallReturnTable () {
-    if (javaBaseMapCallReturnsTable !== undefined) { return javaBaseMapCallReturnsTable; }
+const javaBaseMapCallReturnsByRel = new Map ();
+let javaBaseMapCallHierarchyCache;
+function javaBaseMapCallHierarchy () {
     const files = javaStringReturnsClassIndex ();
+    if (javaBaseMapCallHierarchyCache?.files === files) { return javaBaseMapCallHierarchyCache; }
     const chain = (file) => { const out = []; for (let f = files.get (file)?.parent, depth = 0; f !== undefined && depth < 12; f = files.get (f)?.parent, depth++) { out.push (f); } return out; };
     const below = new Map (); // file -> names some descendant declares
     for (const [ file, entry ] of files) {
         for (const ancestor of chain (file)) { let set = below.get (ancestor); if (set === undefined) { below.set (ancestor, set = new Set ()); } for (const m of entry.methods) { set.add (m); } }
     }
-    const redeclaredBelow = (own, name) => below.get (own)?.has (name) === true;
+    javaBaseMapCallHierarchyCache = { files, chain, below };
+    return javaBaseMapCallHierarchyCache;
+}
+function javaBaseMapCallReturnsComputeFile (file, files, chain, below, tree, base) {
+    const ancestors = chain (file);
+    const text = tree.byResolved.get (file)?.text ?? readTsIndexSource (file) ?? '';
+    const sf = javaCachedSourceFile (file, text);
+    const toBase = (name) => files.get (base)?.methods.has (name) === true && !files.get (file).methods.has (name) && ancestors.every ((f) => f === base || !files.get (f).methods.has (name));
+    const belowSet = below.get (file);
+    const names = [];
+    for (const cls of sf.statements) {
+        if (!ts.isClassDeclaration (cls)) { continue; }
+        for (const m of cls.members) {
+            if (!ts.isMethodDeclaration (m) || m.body === undefined || !ts.isIdentifier (m.name) || (m.modifiers ?? []).some ((mod) => mod.kind === ts.SyntaxKind.AsyncKeyword)) { continue; }
+            const name = m.name.text;
+            if (ancestors.some ((f) => files.get (f).methods.has (name)) || belowSet?.has (name) === true) { continue; }
+            let ok = true;
+            let some = false;
+            const visit = (n) => {
+                if (!ok || ts.isFunctionLike (n)) { return; }
+                if (ts.isReturnStatement (n)) {
+                    const e = unwrapParens (n.expression);
+                    if (e === undefined) {
+                        ok = false;
+                    } else if (isThisCall (e) && !e.arguments.some ((a) => ts.isSpreadElement (a))
+                        && JAVA_MAP_RETURN_METHODS.has (e.expression.name.text) && toBase (e.expression.name.text)) {
+                        some = true;
+                    } else if (!isNullishInitializer (e)) { ok = false; }
+                }
+                n.forEachChild (visit);
+            };
+            m.body.forEachChild (visit);
+            if (ok && some) { names.push (name); }
+        }
+    }
+    return names;
+}
+function javaBaseMapCallReturnsForRel (rel) {
+    if (javaBaseMapCallReturnsTable !== undefined) { return javaBaseMapCallReturnsTable[rel]; }
+    if (javaBaseMapCallReturnsByRel.has (rel)) { return javaBaseMapCallReturnsByRel.get (rel); }
+    if (!/^(?:pro\/)?[a-z0-9_]+$/.test (rel)) { javaBaseMapCallReturnsByRel.set (rel, undefined); return undefined; }
+    const { files, chain, below } = javaBaseMapCallHierarchy ();
+    const file = path.resolve (JAVA_FRESH_MAP_TS_ROOT, rel + '.ts');
+    if (!files.has (file)) { javaBaseMapCallReturnsByRel.set (rel, undefined); return undefined; }
+    const base = path.join (JAVA_FRESH_MAP_TS_ROOT, 'base', 'Exchange.ts');
+    const names = javaBaseMapCallReturnsComputeFile (file, files, chain, below, javaTsSrcTree (), base);
+    const res = names.length > 0 ? names : undefined;
+    javaBaseMapCallReturnsByRel.set (rel, res);
+    return res;
+}
+export function javaBaseMapCallReturnTable () {
+    if (javaBaseMapCallReturnsTable !== undefined) { return javaBaseMapCallReturnsTable; }
+    const { files, chain, below } = javaBaseMapCallHierarchy ();
     const out = {};
     const tree = javaTsSrcTree ();
+    const base = path.join (JAVA_FRESH_MAP_TS_ROOT, 'base', 'Exchange.ts');
     for (const file of files.keys ()) {
         const rel = path.relative (JAVA_FRESH_MAP_TS_ROOT, file).replace (/\\/g, '/').replace (/\.ts$/, '');
         if (!/^(?:pro\/)?[a-z0-9_]+$/.test (rel)) { continue; }
-        const ancestors = chain (file);
-        // the abstract class imports the base by name, so the index chain stops above it
-        const base = path.join (JAVA_FRESH_MAP_TS_ROOT, 'base', 'Exchange.ts');
-        const text = tree.byResolved.get (file)?.text ?? readTsIndexSource (file) ?? '';
-        const sf = javaCachedSourceFile (file, text);
-        const toBase = (name) => files.get (base)?.methods.has (name) === true && !files.get (file).methods.has (name) && ancestors.every ((f) => f === base || !files.get (f).methods.has (name));
-        const names = [];
-        for (const cls of sf.statements.filter ((n) => ts.isClassDeclaration (n))) {
-            for (const m of cls.members) {
-                if (!ts.isMethodDeclaration (m) || m.body === undefined || !ts.isIdentifier (m.name) || (m.modifiers ?? []).some ((mod) => mod.kind === ts.SyntaxKind.AsyncKeyword)) { continue; }
-                const name = m.name.text;
-                if (ancestors.some ((f) => files.get (f).methods.has (name)) || redeclaredBelow (file, name)) { continue; }
-                let ok = true;
-                let some = false;
-                const visit = (n) => {
-                    if (!ok || ts.isFunctionLike (n)) { return; }
-                    if (ts.isReturnStatement (n)) {
-                        const e = unwrapParens (n.expression);
-                        if (e === undefined) {
-                            ok = false;
-                        } else if (isThisCall (e) && !e.arguments.some ((a) => ts.isSpreadElement (a))
-                            && JAVA_MAP_RETURN_METHODS.has (e.expression.name.text) && toBase (e.expression.name.text)) {
-                            some = true;
-                        } else if (!isNullishInitializer (e)) { ok = false; }
-                    }
-                    n.forEachChild (visit);
-                };
-                m.body.forEachChild (visit);
-                if (ok && some) { names.push (name); }
-            }
-        }
+        const names = javaBaseMapCallReturnsByRel.has (rel) ? (javaBaseMapCallReturnsByRel.get (rel) ?? []) : javaBaseMapCallReturnsComputeFile (file, files, chain, below, tree, base);
         if (names.length > 0) { out[rel] = names; }
     }
     javaBaseMapCallReturnsTable = out;
@@ -18628,7 +19602,7 @@ function installJavaBaseMapCallReturns (transpiler) {
         const own = upstream (node);
         if (own !== undefined || node === undefined || node.kind !== ts.SyntaxKind.MethodDeclaration || node.body === undefined || !ts.isIdentifier (node.name)) { return own; }
         const rel = path.relative (JAVA_FRESH_MAP_TS_ROOT, path.resolve (node.getSourceFile ().fileName)).replace (/\\/g, '/').replace (/\.ts$/, '');
-        return javaBaseMapCallReturnTable ()[rel]?.includes (node.name.text) ? JAVA_STRUCTURE_TYPE : undefined;
+        return javaBaseMapCallReturnsForRel (rel)?.includes (node.name.text) ? JAVA_STRUCTURE_TYPE : undefined;
     });
 }
 function javaBaseMapReturnSite (printer, node) {
