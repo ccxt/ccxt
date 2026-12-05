@@ -130,7 +130,7 @@ export default class coincheck extends coincheckRest {
         const trades: ArrayCache = await this.watch (url, messageHash, message, messageHash);
         const cacheRead = this.getCacheRead (trades, market['symbol'], limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     handleTrades (client: Client, message: any[]) {

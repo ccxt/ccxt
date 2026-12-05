@@ -76,9 +76,7 @@ public class WsClient {
             Math.max(2, Runtime.getRuntime().availableProcessors()));
 
     static {
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            SHARED_EVENT_LOOP.shutdownGracefully();
-        }, "ccxt-ws-shutdown"));
+        Runtime.getRuntime().addShutdownHook(new Thread(SHARED_EVENT_LOOP::shutdownGracefully, "ccxt-ws-shutdown"));
     }
 
     // State — typed as Object for compatibility with transpiled code that casts these
@@ -177,7 +175,7 @@ public class WsClient {
     }
 
 
-    public static String getFormattedDate() {
+    private static String getFormattedDate() {
         DateTimeFormatter formatter =
                 DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
@@ -204,6 +202,38 @@ public class WsClient {
         return f;
     }
 
+    // settles made while this thread runs a frame handler wait until the handler returns
+    // (js resolves on a microtask): a waiter woken by the first of several hashes must not
+    // re-watch and pick up a sibling future the same frame is about to settle
+    private static final ThreadLocal<java.util.ArrayList<Runnable>> deferredSettles = new ThreadLocal<>();
+
+    private static void settle(Runnable r) {
+        var q = deferredSettles.get();
+        if (q != null) {
+            q.add(r);
+        } else {
+            r.run();
+        }
+    }
+
+    /** Runs the frame handler; futures it settles complete after it returns. */
+    public void dispatchMessage(Object message) {
+        if (deferredSettles.get() != null) {
+            this.handleMessageCallback.accept(this, message);
+            return;
+        }
+        var q = new java.util.ArrayList<Runnable>();
+        deferredSettles.set(q);
+        try {
+            this.handleMessageCallback.accept(this, message);
+        } finally {
+            deferredSettles.remove();
+            for (Runnable r : q) {
+                r.run();
+            }
+        }
+    }
+
     public Future reusableFuture(String messageHash) {
         return this.future(messageHash);
     }
@@ -227,7 +257,8 @@ public class WsClient {
             rejectionsMap().remove(messageHash); // clear any stale rejection for this hash
         }
         if (f != null) {
-            f.resolve(content);
+            final Future done = f;
+            settle(() -> done.resolve(content));
         }
     }
 
@@ -245,7 +276,8 @@ public class WsClient {
                 }
             }
             if (f != null) {
-                f.reject(error);
+                final Future done = f;
+                settle(() -> done.reject(error));
             }
         } else {
             // Drain under the monitor; settle outside so continuations cannot re-enter.
@@ -258,9 +290,13 @@ public class WsClient {
                     }
                 }
             }
-            for (Future f : settled) {
-                f.reject(error);
-            }
+            settle(() -> rejectEach(settled, error));
+        }
+    }
+
+    private static void rejectEach(java.util.List<Future> settled, Object error) {
+        for (Future f : settled) {
+            f.reject(error);
         }
     }
 
@@ -423,7 +459,7 @@ public class WsClient {
         }
     }
 
-    void onOpen() {
+    private void onOpen() {
         if (this.verbose) {
             System.out.println(getFormattedDate() + "WsClient connected: " + this.url);
         }
@@ -449,19 +485,7 @@ public class WsClient {
             // on shared exchange state (orderbook cache, balance sub-maps, etc.) are
             // eliminated for same-client traffic.
             try {
-                messageExecutor.execute(() -> {
-                    try {
-                        if (this.verbose) {
-                            System.out.println(getFormattedDate() + "OnMessage:" + message);
-                        }
-                        this.handleMessageCallback.accept(this, message);
-                    } catch (Exception e) {
-                        if (this.verbose) {
-                            System.err.println("handleMessage error: " + e.getMessage());
-                        }
-                        this.reject(e);
-                    }
-                });
+                messageExecutor.execute(() -> this.processQueuedMessage(message));
             } catch (java.util.concurrent.RejectedExecutionException e) {
                 // Client already discarded — drop late frames instead of propagating.
                 if (this.verbose) {
@@ -658,13 +682,7 @@ public class WsClient {
 
         if (this.channel != null && this.channel.isActive()) {
             CompletableFuture<Void> result = new CompletableFuture<>();
-            this.channel.writeAndFlush(new TextWebSocketFrame(json)).addListener(future -> {
-                if (future.isSuccess()) {
-                    result.complete(null);
-                } else {
-                    result.completeExceptionally(future.cause());
-                }
-            });
+            this.channel.writeAndFlush(new TextWebSocketFrame(json)).addListener(future -> completeWriteFuture(future, result));
             return result;
         }
         return CompletableFuture.failedFuture(
@@ -725,16 +743,40 @@ public class WsClient {
         if (executorShutdownScheduled.compareAndSet(false, true)) {
             CompletableFuture.delayedExecutor(executorShutdownDelayMs,
                     java.util.concurrent.TimeUnit.MILLISECONDS, Exchange.VIRTUAL_EXECUTOR)
-                    .execute(() -> {
-                        // Serialize with connect()'s CAS on startedConnecting.
-                        synchronized (connectedLock) {
-                            if (this.isConnected || this.startedConnecting) {
-                                executorShutdownScheduled.set(false);
-                                return;
-                            }
-                            messageExecutor.shutdown();
-                        }
-                    });
+                    .execute(this::shutdownExecutorIfDisconnected);
+        }
+    }
+
+    private void processQueuedMessage(Object message) {
+        try {
+            if (this.verbose) {
+                System.out.println(getFormattedDate() + "OnMessage:" + message);
+            }
+            this.dispatchMessage(message);
+        } catch (Exception e) {
+            if (this.verbose) {
+                System.err.println("handleMessage error: " + e.getMessage());
+            }
+            this.reject(e);
+        }
+    }
+
+    private static void completeWriteFuture(io.netty.util.concurrent.Future<? super Void> future, CompletableFuture<Void> result) {
+        if (future.isSuccess()) {
+            result.complete(null);
+        } else {
+            result.completeExceptionally(future.cause());
+        }
+    }
+
+    private void shutdownExecutorIfDisconnected() {
+        // Serialize with connect()'s CAS on startedConnecting.
+        synchronized (connectedLock) {
+            if (this.isConnected || this.startedConnecting) {
+                executorShutdownScheduled.set(false);
+                return;
+            }
+            messageExecutor.shutdown();
         }
     }
 
@@ -747,7 +789,7 @@ public class WsClient {
     // Note: Netty handles WebSocket frame aggregation before our handler sees frames,
     // so multi-frame deflate messages are already reassembled at this point.
 
-    static String decompressGzip(byte[] data) {
+    private static String decompressGzip(byte[] data) {
         try (ByteArrayInputStream bais = new ByteArrayInputStream(data);
              GZIPInputStream gis = new GZIPInputStream(bais)) {
             return new String(gis.readAllBytes(), StandardCharsets.UTF_8);
@@ -756,7 +798,7 @@ public class WsClient {
         }
     }
 
-    static String decompressDeflate(byte[] data) {
+    private static String decompressDeflate(byte[] data) {
         Inflater inflater = new Inflater(true); // raw deflate (no header)
         try {
             inflater.setInput(data);
@@ -775,11 +817,11 @@ public class WsClient {
         }
     }
 
-    static boolean looksLikeGzip(byte[] data) {
+    private static boolean looksLikeGzip(byte[] data) {
         return data.length >= 2 && (data[0] & 0xFF) == 0x1f && (data[1] & 0xFF) == 0x8b;
     }
 
-    static boolean looksLikeRawDeflate(byte[] data) {
+    private static boolean looksLikeRawDeflate(byte[] data) {
         if (data.length < 1) return false;
         int btype = (data[0] >> 1) & 0b11;
         return btype == 0b01 || btype == 0b10;
@@ -801,7 +843,7 @@ public class WsClient {
             this.wsClient = wsClient;
         }
 
-        ChannelFuture handshakeFuture() {
+        private ChannelFuture handshakeFuture() {
             return handshakePromise;
         }
 

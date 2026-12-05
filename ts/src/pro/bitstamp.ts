@@ -4,10 +4,11 @@
 import bitstampRest from '../bitstamp.js';
 import { ArgumentsRequired, AuthenticationError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Order, Trade, Dict, NullableDict, Market, Bool, FundingRate } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Dict, NullableDict, Market, FundingRate } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { Precise } from '../base/Precise.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -199,7 +200,7 @@ export default class bitstamp extends bitstampRest {
         this.handleBidAsks (orderbook['asks'], asks);
     }
 
-    handleBidAsks (bookSide: any, bidAsks: any[]) {
+    handleBidAsks (bookSide: OrderBookSide, bidAsks: any[]) {
         for (let i = 0; i < bidAsks.length; i++) {
             const bidAsk = this.parseOrderBookBidAsk (bidAsks[i]);
             bookSide.storeArray (bidAsk);
@@ -255,7 +256,7 @@ export default class bitstamp extends bitstampRest {
         const trades: ArrayCache = await this.watch (url, messageHash, message, messageHash);
         const cacheRead = this.getCacheRead (trades, symbolValue, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -449,7 +450,7 @@ export default class bitstamp extends bitstampRest {
         const orders = await this.subscribePrivate (subscription, channel + '_' + this.safeString (market, 'id', ''), params);
         const cacheRead = this.getCacheRead (orders, symbolValue, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -510,7 +511,7 @@ export default class bitstamp extends bitstampRest {
         const trades = await this.subscribePrivate (subscription, messageHash, params);
         const cacheRead = this.getCacheRead (trades, symbolValue, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySymbolSinceLimit (cacheRead['data'], symbolValue, since, limitResolved, true);
+        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolValue, since, limitResolved, true);
     }
 
     /**
@@ -927,7 +928,7 @@ export default class bitstamp extends bitstampRest {
         }
     }
 
-    handleErrorMessage (client: Client, message: Dict): Bool {
+    handleErrorMessage (client: Client, message: Dict): boolean {
         // {
         //     "event": "bts:error",
         //     "channel": '',

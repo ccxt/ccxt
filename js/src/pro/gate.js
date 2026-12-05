@@ -13,8 +13,7 @@ import { Precise } from '../base/Precise.js';
 //  ---------------------------------------------------------------------------
 export default class gate extends gateRest {
     describe() {
-        const superDescribe = super.describe();
-        return this.deepExtend(superDescribe, this.describeData());
+        return this.deepExtend(super.describe(), this.describeData());
     }
     describeData() {
         return {
@@ -56,8 +55,9 @@ export default class gate extends gateRest {
                 'watchMyLiquidations': true,
                 'watchMyLiquidationsForSymbols': true,
                 'watchPositions': true,
-                'unWatchTicker': false,
-                'unWatchTickers': false,
+                'unWatchTicker': true,
+                'unWatchTickers': true,
+                'unWatchBidsAsks': true,
                 'unWatchOHLCV': true,
                 'unWatchOHLCVForSymbols': false,
                 'unWatchOrderBook': true,
@@ -180,7 +180,7 @@ export default class gate extends gateRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const messageType = this.getTypeByMarket(market);
         const channel = messageType + '.order_place';
         const url = this.getUrlByMarket(market);
@@ -188,7 +188,7 @@ export default class gate extends gateRest {
         const request = this.createOrderRequest(symbolValue, type, side, amount, price, params);
         await this.authenticate(url, messageType);
         const rawOrder = await this.requestPrivate(url, request, channel);
-        const order = this.parseOrder(rawOrder, market);
+        const order = this.parseOrder(this.extend({}, rawOrder), market);
         return order;
     }
     /**
@@ -205,8 +205,13 @@ export default class gate extends gateRest {
             await this.loadMarkets();
         }
         const request = this.createOrdersRequest(orders, params);
-        const firstOrder = orders[0];
-        const market = this.market(firstOrder['symbol']);
+        let symbol = undefined;
+        for (let i = 0; i < orders.length; i++) {
+            if (i === 0) {
+                symbol = this.safeString(orders[i], 'symbol');
+            }
+        }
+        const market = this.market(symbol);
         if (!this.safeBool(market, 'swap', false)) {
             throw new NotSupported(this.id + ' createOrdersWs is not supported for swap markets');
         }
@@ -236,13 +241,7 @@ export default class gate extends gateRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let market = undefined;
-        if (symbol === undefined) {
-            market = undefined;
-        }
-        else {
-            market = this.market(symbol);
-        }
+        const market = this.market(symbol);
         const trigger = this.safeBool2(params, 'stop', 'trigger');
         const messageType = this.getTypeByMarket(market);
         const channel = messageType + '.order_cancel_cp';
@@ -286,9 +285,9 @@ export default class gate extends gateRest {
         const channel = messageType + '.order_cancel';
         const url = this.getUrlByMarket(market);
         await this.authenticate(url, messageType);
-        request['order_id'] = id.toString();
-        const res = await this.requestPrivate(url, this.extend(request, requestParams), channel);
-        return this.parseOrder(res, market);
+        const orderRequest = this.extend(request, { 'order_id': id.toString() });
+        const res = await this.requestPrivate(url, this.extend(orderRequest, requestParams), channel);
+        return this.parseOrder(this.extend({}, res), market);
     }
     /**
      * @method
@@ -316,7 +315,7 @@ export default class gate extends gateRest {
         const url = this.getUrlByMarket(market);
         await this.authenticate(url, messageType);
         const rawOrder = await this.requestPrivate(url, extendedRequest, channel);
-        return this.parseOrder(rawOrder, market);
+        return this.parseOrder(this.extend({}, rawOrder), market);
     }
     /**
      * @method
@@ -350,7 +349,7 @@ export default class gate extends gateRest {
         const url = this.getUrlByMarket(market);
         await this.authenticate(url, messageType);
         const rawOrder = await this.requestPrivate(url, this.extend(request, requestParams), channel);
-        return this.parseOrder(rawOrder, market);
+        return this.parseOrder(this.extend({}, rawOrder), market);
     }
     /**
      * @method
@@ -450,15 +449,17 @@ export default class gate extends gateRest {
         const messageType = this.getTypeByMarket(market);
         const messageHash = 'orderbook' + ':' + symbolValue;
         // max 100 atm, max 50 for options
-        let defaultLimit = 100;
+        let limitResolved = this.parseToInt(100);
         if ((this.safeBool(market, 'spot', false)) || (messageType === 'options')) {
-            defaultLimit = 50;
+            limitResolved = this.parseToInt(50);
         }
-        let limitResolved = (limit === undefined) ? defaultLimit : limit;
+        if (limit !== undefined) {
+            limitResolved = this.parseToInt(limit);
+        }
         if (this.safeBool(market, 'spot', false)) {
             // the subscription limit seeds the rest snapshot, gateeu returns an empty book above 100
             const maxSpotLimit = this.parseToInt(this.handleOption('fetchOrderBook', 'maxSpotLimit', 1000));
-            limitResolved = Math.min(limitResolved, maxSpotLimit);
+            limitResolved = this.parseToInt(Math.min(limitResolved, maxSpotLimit));
         }
         let payload = [];
         let channel = '';
@@ -512,12 +513,13 @@ export default class gate extends gateRest {
         const interval = intervalDefault;
         const [intervalOption, paramsInterval] = this.handleOptionStringAndParams(params, 'watchOrderBook', 'interval', interval);
         const messageType = this.getTypeByMarket(market);
-        let limit = this.safeInteger(paramsInterval, 'limit');
-        if (limit === undefined) {
-            limit = (this.safeBool(market, 'spot', false)) ? 50 : 100; // max 100 atm
-            if (messageType === 'options') {
-                limit = 50; // max 50 for options
-            }
+        const limitParam = this.safeInteger(paramsInterval, 'limit');
+        let limit = this.parseToInt((this.safeBool(market, 'spot', false)) ? 50 : 100); // max 100 atm
+        if (messageType === 'options') {
+            limit = this.parseToInt(50); // max 50 for options
+        }
+        if (limitParam !== undefined) {
+            limit = this.parseToInt(limitParam);
         }
         let payload = [];
         let channel = '';
@@ -799,6 +801,34 @@ export default class gate extends gateRest {
     watchTickers(symbols = undefined, params = {}) {
         return this.subscribeWatchTickersAndBidsAsks(symbols, 'watchTickers', this.extend({ 'method': 'tickers' }, params));
     }
+    /**
+     * @method
+     * @name gate#unWatchTicker
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+     * @description unWatches a price ticker
+     * @param {string} symbol unified symbol of the market to unwatch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    async unWatchTicker(symbol, params = {}) {
+        return await this.unWatchTickers([symbol], params);
+    }
+    /**
+     * @method
+     * @name gate#unWatchTickers
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+     * @description unWatches the price tickers of a list of markets
+     * @param {string[]} symbols unified symbols of the markets to unwatch the tickers for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    async unWatchTickers(symbols = undefined, params = {}) {
+        return await this.unSubscribeTickersAndBidsAsks(symbols, 'watchTickers', 'ticker', 'ticker', this.extend({ 'method': 'tickers' }, params));
+    }
     handleTicker(client, message) {
         //
         //    {
@@ -833,6 +863,19 @@ export default class gate extends gateRest {
      */
     async watchBidsAsks(symbols = undefined, params = {}) {
         return await this.subscribeWatchTickersAndBidsAsks(symbols, 'watchBidsAsks', this.extend({ 'method': 'book_ticker' }, params));
+    }
+    /**
+     * @method
+     * @name gate#unWatchBidsAsks
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
+     * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
+     * @description unWatches best bid & ask for symbols
+     * @param {string[]} symbols unified symbols of the markets to unwatch the best bid & ask for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    async unWatchBidsAsks(symbols = undefined, params = {}) {
+        return await this.unSubscribeTickersAndBidsAsks(symbols, 'watchBidsAsks', 'bidask', 'bidsasks', this.extend({ 'method': 'book_ticker' }, params));
     }
     handleBidAsk(client, message) {
         //
@@ -893,6 +936,39 @@ export default class gate extends gateRest {
         }
         return this.filterByArray(this.bidsasks, 'symbol', symbolsNormalized, true);
     }
+    /**
+     * @ignore
+     * @method
+     * @name gate#unSubscribeTickersAndBidsAsks
+     * @description unsubscribes from the tickers or book_ticker channel of a list of markets, the cache of each symbol is cleared when gate acknowledges it
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {string} callerMethodName the watch method whose options hold the channel name
+     * @param {string} prefix the message hash prefix of the subscription, 'ticker' or 'bidask'
+     * @param {string} topic the cache to clear, 'ticker' or 'bidsasks'
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.method] the channel name, 'tickers' or 'book_ticker'
+     * @returns {any} status of the unwatch request
+     */
+    async unSubscribeTickersAndBidsAsks(symbols, callerMethodName, prefix, topic, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
+        const market = this.market(symbolsNormalized[0]);
+        const messageType = this.getTypeByMarket(market);
+        const marketIds = this.marketIds(symbolsNormalized);
+        const [channelName, paramsMethod] = this.handleOptionStringAndParams(params, callerMethodName, 'method', '');
+        const url = this.getUrlByMarket(market);
+        const channel = messageType + '.' + channelName;
+        const subMessageHashes = [];
+        const messageHashes = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
+            subMessageHashes.push(prefix + ':' + symbol);
+            messageHashes.push('unsubscribe:' + prefix + ':' + symbol);
+        }
+        return await this.unSubscribePublicMultiple(url, topic, symbolsNormalized, messageHashes, subMessageHashes, marketIds, channel, paramsMethod);
+    }
     handleTickerAndBidAsk(objectName, client, message) {
         const channel = this.safeString(message, 'channel');
         const parts = channel.split('.');
@@ -901,10 +977,10 @@ export default class gate extends gateRest {
         if (rawMarketType === 'futures') {
             marketType = 'contract';
         }
-        const result = this.safeValue(message, 'result');
+        const resultList = this.safeList(message, 'result');
         let results = [];
-        if (Array.isArray(result)) {
-            results = this.safeList(message, 'result', []);
+        if (resultList !== undefined) {
+            results = resultList;
         }
         else {
             const rawTicker = this.safeDict(message, 'result', {});
@@ -912,10 +988,9 @@ export default class gate extends gateRest {
         }
         const isTicker = (objectName === 'ticker'); // whether ticker or bid-ask
         for (let i = 0; i < results.length; i++) {
-            const rawTicker = results[i];
-            const marketId = this.safeString(rawTicker, 's');
+            const marketId = this.safeString(results[i], 's');
             const market = this.safeMarket(marketId, undefined, '_', marketType);
-            const parsedItem = this.parseTicker(rawTicker, market);
+            const parsedItem = this.parseTicker(this.safeDict(results, i, {}), market);
             const symbol = parsedItem['symbol'];
             if (isTicker) {
                 if (symbol !== undefined) {
@@ -1042,9 +1117,10 @@ export default class gate extends gateRest {
         // }
         //
         const rawResult = this.safeValue(message, 'result');
+        const tradeRows = this.safeList(message, 'result');
         let result = [];
-        if (Array.isArray(rawResult)) {
-            result = this.safeList(message, 'result', []);
+        if (tradeRows !== undefined) {
+            result = tradeRows;
         }
         else {
             result = [rawResult];
@@ -1052,12 +1128,12 @@ export default class gate extends gateRest {
         const parsedTrades = this.parseTrades(result);
         for (let i = 0; i < parsedTrades.length; i++) {
             const trade = parsedTrades[i];
-            const symbol = trade['symbol'];
+            const symbol = this.safeString(trade, 'symbol', '');
             let cachedTrades = this.safeValue(this.trades, symbol);
             if (cachedTrades === undefined) {
                 const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
                 cachedTrades = new ArrayCache(limit);
-                if (symbol !== undefined) {
+                if (symbol !== '') {
                     this.trades[symbol] = cachedTrades;
                 }
             }
@@ -1087,7 +1163,7 @@ export default class gate extends gateRest {
         // todo add options support
         const market = this.market(symbol);
         const symbolValue = this.safeString(market, 'symbol', '');
-        const marketId = market['id'];
+        const marketId = this.safeString(market, 'id', '');
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
         const messageType = this.getTypeByMarket(market);
         const channel = messageType + '.candlesticks';
@@ -1118,8 +1194,8 @@ export default class gate extends gateRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
-        const marketId = market['id'];
+        const symbolValue = this.safeString(market, 'symbol', '');
+        const marketId = this.safeString(market, 'id', '');
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
         const messageType = this.getTypeByMarket(market);
         const channel = messageType + '.candlesticks';
@@ -1181,13 +1257,13 @@ export default class gate extends gateRest {
         if (rawMarketType === 'spot') {
             marketType = 'spot';
         }
-        const rawResult = this.safeValue(message, 'result');
+        const resultList = this.safeList(message, 'result');
         let result = [];
-        if (Array.isArray(rawResult)) {
+        if (resultList !== undefined) {
             result = this.safeList(message, 'result', []);
         }
         else {
-            result = [rawResult];
+            result = [this.safeValue(message, 'result')];
         }
         const marketIds = {};
         for (let i = 0; i < result.length; i++) {
@@ -1196,7 +1272,10 @@ export default class gate extends gateRest {
             const parts = subscription.split('_');
             const timeframeId = this.safeString(parts, 0);
             const timeframe = this.findTimeframe(timeframeId);
-            const prefix = timeframe + '_';
+            let prefix = '';
+            if (timeframe !== undefined) {
+                prefix = timeframe + '_';
+            }
             const marketId = subscription.replace(prefix, '');
             const symbol = this.safeSymbol(marketId, undefined, '_', marketType);
             let parsed = this.parseOHLCV(ohlcv);
@@ -1211,7 +1290,7 @@ export default class gate extends gateRest {
                     this.safeNumber(ohlcv, 'a'),
                 ];
             }
-            this.ohlcvs[symbol] = this.safeValue(this.ohlcvs, symbol, {});
+            this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
             let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
             if (stored === undefined) {
                 const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
@@ -1226,7 +1305,7 @@ export default class gate extends gateRest {
         const keys = Object.keys(marketIds);
         for (let i = 0; i < keys.length; i++) {
             const symbol = keys[i];
-            const timeframe = marketIds[symbol];
+            const timeframe = this.safeString(marketIds, symbol);
             const interval = this.findTimeframe(timeframe);
             const hash = 'candles' + ':' + interval + ':' + symbol;
             const symbolOhlcv = this.safeValue(this.safeDict(this.ohlcvs, symbol), interval);
@@ -1255,7 +1334,7 @@ export default class gate extends gateRest {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            marketId = this.safeString(market, 'id');
+            marketId = this.safeString(market, 'id', '');
         }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('watchMyTrades', market, params);
         const [subType, paramsSubType] = this.handleSubTypeAndParams('watchMyTrades', market, paramsMarketType);
@@ -1320,7 +1399,7 @@ export default class gate extends gateRest {
         for (let i = 0; i < parsed.length; i++) {
             const trade = parsed[i];
             cachedTrades.append(trade);
-            const symbol = trade['symbol'];
+            const symbol = this.safeString(trade, 'symbol');
             if (symbol !== undefined) {
                 marketIds[symbol] = true;
             }
@@ -1432,8 +1511,10 @@ export default class gate extends gateRest {
         //
         const result = this.safeList(message, 'result', []);
         this.balance['info'] = result;
-        for (let i = 0; i < result.length; i++) {
-            const rawBalance = this.safeDict(result, i);
+        const rows = this.safeList(message, 'result', []);
+        const rowsLength = rows.length;
+        for (let i = 0; i < rowsLength; i++) {
+            const rawBalance = this.safeDict(rows, i);
             const account = this.account();
             const currencyId = this.safeString(rawBalance, 'currency', 'USDT'); // when not present it is USDT
             const code = this.safeCurrencyCode(currencyId);
@@ -1482,10 +1563,14 @@ export default class gate extends gateRest {
         if (!this.isEmpty(symbolsNormalized)) {
             market = this.getMarketFromSymbols(symbolsNormalized);
         }
-        let type = undefined;
-        let query = undefined;
-        [type, query] = this.handleMarketTypeAndParams('watchPositions', market, params);
-        if (type === 'spot') {
+        const [marketType, marketQuery] = this.handleMarketTypeAndParams('watchPositions', market, params);
+        let query = marketQuery;
+        let type = marketType;
+        let messageHash = 'swap:positions';
+        if ((marketType !== undefined) && (marketType !== 'spot')) {
+            messageHash = marketType + ':positions';
+        }
+        if (marketType === 'spot') {
             type = 'swap';
         }
         const typeId = this.getSupportedMapping(type, {
@@ -1493,7 +1578,6 @@ export default class gate extends gateRest {
             'swap': 'futures',
             'option': 'options',
         });
-        let messageHash = type + ':positions';
         if (!this.isEmpty(symbolsNormalized)) {
             if (symbolsNormalized === undefined) {
                 throw new ArgumentsRequired(this.id + ' watchPositions() symbols is required');
@@ -1662,7 +1746,7 @@ export default class gate extends gateRest {
         if (symbol !== undefined) {
             const marketResolved = this.market(symbol);
             market = marketResolved;
-            symbolResolved = market['symbol'];
+            symbolResolved = this.safeString(market, 'symbol');
         }
         let type = undefined;
         let query = undefined;
@@ -1692,9 +1776,9 @@ export default class gate extends gateRest {
         }
         let payload = ['!' + 'all'];
         if (market !== undefined) {
-            messageHash += ':' + market['id'];
-            const mid = market['id'];
+            const mid = this.safeString(market, 'id');
             if (mid !== undefined) {
+                messageHash += ':' + mid;
                 payload = [mid];
             }
         }
@@ -1770,25 +1854,27 @@ export default class gate extends gateRest {
         const marketIds = {};
         const parsedOrders = this.parseOrders(orders);
         for (let i = 0; i < parsedOrders.length; i++) {
-            const parsed = parsedOrders[i];
             // inject order status
-            const info = this.safeDict(parsed, 'info');
+            const info = this.safeDict(parsedOrders[i], 'info');
             const event = this.safeString(info, 'event');
+            const statusUpdate = {};
             if (event === 'put' || event === 'update') {
-                parsed['status'] = 'open';
+                statusUpdate['status'] = 'open';
             }
             else if (event === 'finish') {
-                const status = this.safeString(parsed, 'status');
+                const status = this.safeString(parsedOrders[i], 'status');
                 if (status === undefined) {
                     const left = this.safeString(info, 'left');
-                    parsed['status'] = Precise.stringEquals(left, '0') ? 'closed' : 'canceled';
+                    statusUpdate['status'] = Precise.stringEquals(left, '0') ? 'closed' : 'canceled';
                 }
             }
+            const parsed = this.extend(parsedOrders[i], statusUpdate);
             stored.append(parsed);
-            const symbol = parsed['symbol'];
+            const symbol = this.safeString(parsed, 'symbol');
             const market = this.market(symbol);
-            if (market['id'] !== undefined) {
-                marketIds[market['id']] = true;
+            const marketId = this.safeString(market, 'id');
+            if (marketId !== undefined) {
+                marketIds[marketId] = true;
             }
         }
         const keys = Object.keys(marketIds);
@@ -1928,10 +2014,7 @@ export default class gate extends gateRest {
             newLiquidations.push(liquidation);
             const symbol = this.safeString(liquidation, 'symbol');
             if (symbol !== undefined) {
-                let symbolLiquidations = this.safeList(liquidationsBySymbol, symbol);
-                if (symbolLiquidations === undefined) {
-                    symbolLiquidations = [];
-                }
+                const symbolLiquidations = this.safeList(liquidationsBySymbol, symbol, []);
                 symbolLiquidations.push(liquidation);
                 liquidationsBySymbol[symbol] = symbolLiquidations;
             }
@@ -2079,7 +2162,8 @@ export default class gate extends gateRest {
                             marketType = parsedChannel[0];
                         }
                         const symbol = this.safeSymbol(payload[i], undefined, '_', marketType);
-                        const messageHashSymbol = parsedChannel[1] + ':' + symbol;
+                        const channelName = this.safeString(parsedChannel, 1, '');
+                        const messageHashSymbol = channelName + ':' + symbol;
                         if ((messageHashSymbol !== undefined) && (messageHashSymbol in client.subscriptions)) {
                             delete client.subscriptions[messageHashSymbol];
                         }
@@ -2153,12 +2237,14 @@ export default class gate extends gateRest {
                 if (id !== subId) {
                     continue;
                 }
-                const messageHashes = this.safeList(subscription, 'messageHashes', []);
+                const messageHashes = this.safeStringList(subscription, ['messageHashes']);
                 const subMessageHashes = this.safeList(subscription, 'subMessageHashes', []);
-                for (let j = 0; j < messageHashes.length; j++) {
-                    const unsubHash = messageHashes[j];
-                    const subHash = subMessageHashes[j];
-                    this.cleanUnsubscription(client, subHash, unsubHash);
+                if (messageHashes !== undefined) {
+                    for (let j = 0; j < messageHashes.length; j++) {
+                        const unsubHash = messageHashes[j];
+                        const subHash = subMessageHashes[j];
+                        this.cleanUnsubscription(client, subHash, unsubHash);
+                    }
                 }
                 this.cleanCache(subscription);
             }
@@ -2310,16 +2396,13 @@ export default class gate extends gateRest {
     getUrlByMarket(market) {
         if (this.safeBool(market, 'contract', false)) {
             const settleKey = (this.safeBool(market, 'linear', false)) ? 'usdt' : 'btc';
-            return this.safeString(this.urls['api'][market['type']], settleKey, '');
+            const contractUrl = this.safeString(this.safeDict(this.urls['api'], market['type']), settleKey, '');
+            return contractUrl;
         }
-        else {
-            return this.safeString(this.urls['api'], market['type'], '');
-        }
+        const spotUrl = this.safeString(this.urls['api'], market['type'], '');
+        return spotUrl;
     }
     getTypeByMarket(market) {
-        if (market === undefined) {
-            return undefined;
-        }
         if (this.safeBool(market, 'spot', false)) {
             return 'spot';
         }
@@ -2340,20 +2423,21 @@ export default class gate extends gateRest {
         }
     }
     getMarketTypeByUrl(url) {
-        const findBy = {
-            'op-': 'option',
-            '/ws/options/': 'option',
-            'delivery': 'future',
-            'fx': 'swap',
-            '/ws/futures/': 'swap',
-        };
-        const keys = Object.keys(findBy);
-        for (let i = 0; i < keys.length; i++) {
-            const key = keys[i];
-            const value = findBy[key];
-            if (url.indexOf(key) >= 0) {
-                return value;
-            }
+        // same order as the url table: delivery urls also contain 'fx'
+        if (url.indexOf('op-') >= 0) {
+            return 'option';
+        }
+        if (url.indexOf('/ws/options/') >= 0) {
+            return 'option';
+        }
+        if (url.indexOf('delivery') >= 0) {
+            return 'future';
+        }
+        if (url.indexOf('fx') >= 0) {
+            return 'swap';
+        }
+        if (url.indexOf('/ws/futures/') >= 0) {
+            return 'swap';
         }
         return 'spot';
     }
@@ -2443,7 +2527,9 @@ export default class gate extends gateRest {
         const messageHash = requestIdResolved;
         const time = this.seconds();
         // unfortunately, PHP demands double quotes for the escaped newline symbol
-        const signatureString = [event, channel, this.json(reqParams), time.toString()].join("\n"); // eslint-disable-line quotes
+        const channelString = this.safeString([channel], 0, '');
+        const signatureParts = [event, channelString, this.json(reqParams), time.toString()];
+        const signatureString = signatureParts.join("\n"); // eslint-disable-line quotes
         const signature = this.hmac(this.encode(signatureString), this.encode(this.secret), sha512, 'hex');
         const payload = {
             'req_id': requestIdResolved,
@@ -2475,11 +2561,8 @@ export default class gate extends gateRest {
             }
         }
         const idArray = [this.uid];
-        const payloadWithUid = (payload === undefined) ? idArray : this.arrayConcat(idArray, payload);
-        let payloadValue = payload;
-        if (requiresUid) {
-            payloadValue = payloadWithUid;
-        }
+        const noPayload = (payload === undefined);
+        const payloadWithUid = noPayload ? idArray : this.arrayConcat(idArray, payload);
         const time = this.seconds();
         const event = 'subscribe';
         const signaturePayload = 'channel=' + channel + '&' + 'event=' + event + '&' + 'time=' + time.toString();
@@ -2497,8 +2580,11 @@ export default class gate extends gateRest {
             'event': event,
             'auth': auth,
         };
-        if (payloadValue !== undefined) {
-            request['payload'] = payloadValue;
+        if (requiresUid) {
+            request['payload'] = payloadWithUid;
+        }
+        else if (!noPayload) {
+            request['payload'] = payload;
         }
         const client = this.client(url);
         if (!(messageHash in client.subscriptions)) {

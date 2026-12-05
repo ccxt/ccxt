@@ -3,7 +3,7 @@
 
 import grvtRest from '../grvt.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Dict, List, Market, Position, Bool, Tickers, int } from '../base/types.js';
+import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Dict, List, Market, Position, Tickers, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -123,7 +123,7 @@ export default class grvt extends grvtRest {
         if (publicOrPrivate) {
             apiPart = 'publicMarket';
         }
-        return await this.watchMultiple (this.urls['api']['ws'][apiPart], messageHashes, payload, rawHashes);
+        return await this.watchMultiple (this.safeString (this.urls['api']['ws'], apiPart), messageHashes, payload, rawHashes);
     }
 
     override requestId (): int {
@@ -338,7 +338,7 @@ export default class grvt extends grvtRest {
         const tradeSymbol = this.safeString (first, 'symbol');
         const cacheRead = this.getCacheRead (trades, tradeSymbol, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     handleTrades (client: Client, message: Dict) {
@@ -382,7 +382,7 @@ export default class grvt extends grvtRest {
 
     override parseWsTrade (trade: Dict, market: Market = undefined): Trade {
         // same as REST api
-        return this.parseTrade (trade, market);
+        return this.parseTrade (this.extend ({}, trade), market);
     }
 
     /**
@@ -404,7 +404,8 @@ export default class grvt extends grvtRest {
         const symbolValue: string = this.symbol (symbol);
         params['callerMethodName'] = 'watchOHLCV';
         const result = await this.watchOHLCVForSymbols ([ [ symbolValue, timeframe ] ], since, limit, params);
-        return result[symbolValue][timeframe];
+        const bySymbol: Dict = result[symbolValue];
+        return bySymbol[timeframe];
     }
 
     /**
@@ -440,7 +441,7 @@ export default class grvt extends grvtRest {
         const [ symbol, timeframe, stored ] = await this.subscribeMultiple (messageHashes, this.extend (params, request), rawHashes);
         const cacheRead = this.getCacheRead (stored, symbol, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        const filtered = this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 0, true);
+        const filtered = this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 0, true);
         return this.createOHLCVObject (symbol, timeframe, filtered);
     }
 
@@ -536,17 +537,17 @@ export default class grvt extends grvtRest {
             throw new ArgumentsRequired (this.id + ' watchOrderBookForSymbols() requires a non-empty array of symbols');
         }
         const [ limitOption, paramsLimitOption ] = this.handleOptionIntegerAndParams (paramsChannel, 'watchOrderBook', 'limit', 100);
-        let limitResolved = limitOption;
+        let limitString: string = limitOption.toString ();
         let paramsLimit: Dict = paramsLimitOption;
         if (limit !== undefined) {
-            limitResolved = limit;
+            limitString = limit.toString ();
             paramsLimit = paramsChannel;
         }
         const [ interval, paramsInterval ] = this.handleOptionIntegerAndParams (paramsLimit, 'watchOrderBook', 'interval', 500);
         const symbolsNormalized: string[] = this.marketSymbols (symbols);
         let extraPart: Str = undefined;
         if (isSnapshot) {
-            extraPart = interval.toString () + '-' + limitResolved.toString ();
+            extraPart = interval.toString () + '-' + limitString;
         } else {
             extraPart = interval.toString ();
         }
@@ -655,7 +656,7 @@ export default class grvt extends grvtRest {
                 },
             };
             this.extendExchangeOptions (defaultOptions);
-            this.client (this.urls['api']['ws']['privateTrading']);
+            this.client (this.safeString (this.urls['api']['ws'], 'privateTrading'));
         }
     }
 
@@ -681,7 +682,7 @@ export default class grvt extends grvtRest {
         const rawHashes: string[] = [];
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            rawHashes.push (subAccountId + '-' + market['id']);
+            rawHashes.push (subAccountId + '-' + this.safeString (market, 'id', ''));
             messageHashes.push ('myTrades::' + market['symbol']);
         } else {
             messageHashes.push ('myTrades');
@@ -694,7 +695,7 @@ export default class grvt extends grvtRest {
         const trades = await this.subscribeMultiple (messageHashes, this.extend (request, params), messageHashes, false);
         const cacheRead = this.getCacheRead (trades, symbol, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     handleMyTrade (client: Client, message: Dict) {
@@ -772,7 +773,7 @@ export default class grvt extends grvtRest {
             for (let i = 0; i < symbolsNormalized.length; i++) {
                 const symbol = symbolsNormalized[i];
                 const market = this.market (symbol);
-                rawHashes.push (subAccountId + '-' + market['id']);
+                rawHashes.push (subAccountId + '-' + this.safeString (market, 'id', ''));
                 messageHashes.push ('positions::' + market['symbol']);
             }
         } else {
@@ -822,18 +823,13 @@ export default class grvt extends grvtRest {
         if (this.positions === undefined) {
             this.positions = new ArrayCacheBySymbolBySide ();
         }
-        const data = this.safeDict (message, 'feed');
-        const position = this.parseWsPosition (data);
+        const data = this.safeDict (message, 'feed', {});
+        const position = this.parsePosition (data);
         this.positions.append (position);
         const newPositions: List = [];
         newPositions.push (position);
         client.resolve (newPositions, 'positions::' + this.safeString (position, 'symbol', ''));
         client.resolve (newPositions, 'positions');
-    }
-
-    parseWsPosition (position: any, market: Market = undefined): Position {
-        // same as REST api
-        return this.parsePosition (position, market);
     }
 
     /**
@@ -861,7 +857,7 @@ export default class grvt extends grvtRest {
         } else {
             const market = this.market (symbol);
             messageHashes.push ('order::' + market['symbol']);
-            rawHashes.push (subAccountId + '-' + market['id']);
+            rawHashes.push (subAccountId + '-' + this.safeString (market, 'id', ''));
         }
         const request: Dict = {
             'stream': 'v1.order',
@@ -870,7 +866,7 @@ export default class grvt extends grvtRest {
         const orders = await this.subscribeMultiple (messageHashes, this.extend (request, params), rawHashes, false);
         const cacheRead = this.getCacheRead (orders, symbol, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySymbolSinceLimit (cacheRead['data'], symbol, since, limitResolved, true);
+        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbol, since, limitResolved, true);
     }
 
     handleOrder (client: Client, message: Dict) {
@@ -938,7 +934,7 @@ export default class grvt extends grvtRest {
         //        "prev_sequence_number": "16"
         //    }
         //
-        const data = this.safeDict (message, 'feed');
+        const data = this.safeDict (message, 'feed', {});
         if (this.orders === undefined) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
             this.orders = new ArrayCacheBySymbolById (limit);
@@ -949,12 +945,12 @@ export default class grvt extends grvtRest {
         client.resolve (this.orders, 'order::' + this.safeString (order, 'symbol', ''));
     }
 
-    override parseWsOrder (order: any, market: Market = undefined): Order {
+    override parseWsOrder (order: Dict, market: Market = undefined): Order {
         // same as REST api
-        return this.parseOrder (order, market);
+        return this.parseOrder (this.extend ({}, order), market);
     }
 
-    handleErrorMessage (client: Client, response: Dict): Bool {
+    handleErrorMessage (client: Client, response: Dict): boolean {
         //
         //    {
         //        "jsonrpc": "2.0",

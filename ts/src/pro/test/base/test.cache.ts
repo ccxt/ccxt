@@ -416,12 +416,17 @@ function testWsCache () {
     cacheSymbolSide4.append ({ 'symbol': symbol, 'side': 'long', 'contracts': 1 }); // create first position
     cacheSymbolSide4.append ({ 'symbol': symbol2, 'side': 'long', 'contracts': 2 }); // create second position
     cacheSymbolSide4.append ({ 'symbol': symbol3, 'side': 'long', 'contracts': 3 }); // create short position
-    assert (cacheSymbolSide4[0]['symbol'] === symbol);
-    assert (cacheSymbolSide4[1]['symbol'] === symbol2);
+    assert (equals (cacheSymbolSide4, [
+        { 'symbol': symbol, 'side': 'long', 'contracts': 1 },
+        { 'symbol': symbol2, 'side': 'long', 'contracts': 2 },
+        { 'symbol': symbol3, 'side': 'long', 'contracts': 3 },
+    ]));
     cacheSymbolSide4.append ({ 'symbol': symbol2, 'side': 'long', 'contracts': 4 }); // update first position
-    assert (cacheSymbolSide4[0]['contracts'] === 1 && cacheSymbolSide4[0]['symbol'] === symbol);
-    assert (cacheSymbolSide4[1]['contracts'] === 3 && cacheSymbolSide4[1]['symbol'] === symbol3);
-    assert (cacheSymbolSide4[2]['contracts'] === 4 && cacheSymbolSide4[2]['symbol'] === symbol2);
+    assert (equals (cacheSymbolSide4, [
+        { 'symbol': symbol, 'side': 'long', 'contracts': 1 },
+        { 'symbol': symbol3, 'side': 'long', 'contracts': 3 },
+        { 'symbol': symbol2, 'side': 'long', 'contracts': 4 },
+    ]));
     const arrayLength = cacheSymbolSide4.length;
     assert (arrayLength === 3);
 
@@ -479,8 +484,10 @@ function testWsCache () {
 
     const reappendedBySideLength = cacheClearBySide.length;
     assert (reappendedBySideLength === 2);
-    assert (cacheClearBySide[0]['contracts'] === 3);
-    assert (cacheClearBySide[1]['contracts'] === 4);
+    assert (equals (cacheClearBySide, [
+        { 'symbol': 'BTC/USDT', 'side': 'long', 'contracts': 3 },
+        { 'symbol': 'ETH/USDT', 'side': 'long', 'contracts': 4 },
+    ]));
 
     // ----------------------------------------------------------------------------
     // test a falsy maxSize means unbounded, it must not swallow rows
@@ -501,9 +508,9 @@ function testWsCache () {
     cachePartial.append ({ 'symbol': 'BTC/USDT', 'id': 'a1', 'status': 'closed' });
 
     assert (cachePartial.length === 1);
-    assert (cachePartial[0]['status'] === 'closed');
-    assert (cachePartial[0]['amount'] === 5);
-    assert (cachePartial[0]['fee'] === 7);
+    assert (equals (cachePartial, [
+        { 'symbol': 'BTC/USDT', 'id': 'a1', 'status': 'closed', 'amount': 5, 'fee': 7 },
+    ]));
 
     // ----------------------------------------------------------------------------
     // test the symbol and the id are matched as two separate fields - concatenating
@@ -514,8 +521,10 @@ function testWsCache () {
     cacheColliding.append ({ 'symbol': 'BTC/USDT', 'id': '12', 'i': 2 });
 
     assert (cacheColliding.length === 2);
-    assert (cacheColliding[0]['i'] === 1);
-    assert (cacheColliding[1]['i'] === 2);
+    assert (equals (cacheColliding, [
+        { 'symbol': 'BTC/USDT1', 'id': '2', 'i': 1 },
+        { 'symbol': 'BTC/USDT', 'id': '12', 'i': 2 },
+    ]));
 
     // ----------------------------------------------------------------------------
     // test two symbols may share one order id - matching on the id alone splices
@@ -593,8 +602,9 @@ function testWsCache () {
     cacheNumericId.append ({ 'symbol': 'BTC/USDT', 'id': 1, 'status': 'closed' });
 
     assert (cacheNumericId.length === 1);
-    assert (cacheNumericId[0]['status'] === 'closed');
-    assert (cacheNumericId[0]['amount'] === 5);
+    assert (equals (cacheNumericId, [
+        { 'symbol': 'BTC/USDT', 'id': 1, 'status': 'closed', 'amount': 5 },
+    ]));
 
     // ----------------------------------------------------------------------------
     // test eviction removes the emptied outer bucket too - a stream of short-lived

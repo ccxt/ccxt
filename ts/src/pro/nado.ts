@@ -5,7 +5,7 @@ import { ArgumentsRequired, ExchangeError, InvalidNonce, NotSupported } from '..
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import { Precise } from '../base/Precise.js';
 import { keccak_256 as keccak } from '@noble/hashes/sha3.js';
-import type { Bool, Dict, Fee, Int, Market, Num, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
+import type { Dict, Fee, Int, Market, Num, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -97,10 +97,10 @@ export default class nado extends nadoRest {
         await this.loadMarkets ();
         const market = this.market (symbol);
         const messageHash = 'trade:' + market['symbol'];
-        const trades = await this.watchPublic ('trade', market, messageHash, params);
+        const trades: ArrayCache = await this.watchPublic ('trade', market, messageHash, params);
         const cacheRead = this.getCacheRead (trades, market['symbol'], limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -142,12 +142,12 @@ export default class nado extends nadoRest {
             markets.push (market);
             messageHashes.push ('trade:' + market['symbol']);
         }
-        const trades = await this.watchPublicMultiple ('trade', markets, messageHashes, params);
+        const trades: ArrayCache = await this.watchPublicMultiple ('trade', markets, messageHashes, undefined, params);
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         const cacheRead = this.getCacheRead (trades, tradeSymbol, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -173,7 +173,7 @@ export default class nado extends nadoRest {
             markets.push (market);
             messageHashes.push ('trade:' + market['symbol']);
         }
-        return await this.unWatchPublicMultiple ('trade', markets, messageHashes, params);
+        return await this.unWatchPublicMultiple ('trade', markets, messageHashes, undefined, params);
     }
 
     /**
@@ -242,7 +242,7 @@ export default class nado extends nadoRest {
                 this.orderbooks[market['symbol']] = this.orderBook (snapshot, limit);
             }
         }
-        const orderbook: WsOrderBook = await this.watchPublicMultiple ('book_depth', markets, messageHashes, params);
+        const orderbook: WsOrderBook = await this.watchPublicMultiple ('book_depth', markets, messageHashes, undefined, params);
         return orderbook.limit ();
     }
 
@@ -269,7 +269,7 @@ export default class nado extends nadoRest {
             markets.push (market);
             messageHashes.push ('orderbook:' + market['symbol']);
         }
-        return await this.unWatchPublicMultiple ('book_depth', markets, messageHashes, params);
+        return await this.unWatchPublicMultiple ('book_depth', markets, messageHashes, undefined, params);
     }
 
     /**
@@ -291,11 +291,11 @@ export default class nado extends nadoRest {
         const request: Dict = {
             'granularity': this.safeInteger (this.timeframes, timeframe, this.parseTimeframe (timeframe)),
         };
-        const result = await this.watchPublic ('latest_candlestick', market, messageHash, this.extend (request, params));
+        const result: List = await this.watchPublic ('latest_candlestick', market, messageHash, this.extend (request, params));
         const stored = result[2];
         const cacheRead = this.getCacheRead (stored, market['symbol'], limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 0, true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 0, true);
     }
 
     /**
@@ -329,10 +329,10 @@ export default class nado extends nadoRest {
                 'granularity': this.safeInteger (this.timeframes, timeframe, this.parseTimeframe (timeframe)),
             }, params));
         }
-        const [ resultSymbol, resultTimeframe, stored ] = await this.watchPublicMultiple ('latest_candlestick', markets, messageHashes, params, subscriptionParams);
+        const [ resultSymbol, resultTimeframe, stored ] = await this.watchPublicMultiple ('latest_candlestick', markets, messageHashes, subscriptionParams, params);
         const cacheRead = this.getCacheRead (stored, resultSymbol, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        const filtered = this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 0, true);
+        const filtered = this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 0, true);
         return this.createOHLCVObject (resultSymbol, resultTimeframe, filtered);
     }
 
@@ -380,7 +380,7 @@ export default class nado extends nadoRest {
                 'granularity': this.safeInteger (this.timeframes, timeframe, this.parseTimeframe (timeframe)),
             }, params));
         }
-        return await this.unWatchPublicMultiple ('latest_candlestick', markets, messageHashes, params, subscriptionParams);
+        return await this.unWatchPublicMultiple ('latest_candlestick', markets, messageHashes, subscriptionParams, params);
     }
 
     /**
@@ -582,10 +582,10 @@ export default class nado extends nadoRest {
             'subaccount': sender,
             'product_id': productId,
         };
-        const orders = await this.watchPrivate ('order_update', stream, messageHash, paramsSubaccount);
+        const orders: ArrayCacheBySymbolById = await this.watchPrivate ('order_update', stream, messageHash, paramsSubaccount);
         const cacheRead = this.getCacheRead (orders, symbolResolved, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySymbolSinceLimit (cacheRead['data'], symbolResolved, since, limitResolved, true);
+        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
     }
 
     /**
@@ -660,10 +660,10 @@ export default class nado extends nadoRest {
             'subaccount': sender,
             'product_id': productId,
         };
-        const trades = await this.watchPrivate ('fill', stream, messageHash, paramsSubaccount);
+        const trades: ArrayCacheBySymbolById = await this.watchPrivate ('fill', stream, messageHash, paramsSubaccount);
         const cacheRead = this.getCacheRead (trades, symbolResolved, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySymbolSinceLimit (cacheRead['data'], symbolResolved, since, limitResolved, true);
+        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
     }
 
     /**
@@ -1012,7 +1012,7 @@ export default class nado extends nadoRest {
         const stream: Dict = {
             'type': streamType,
         };
-        if (market !== undefined) {
+        if (this.safeString (market, 'id') !== undefined) {
             stream['product_id'] = this.parseToInt (this.safeString (market, 'id'));
         }
         const request: Dict = {
@@ -1151,7 +1151,7 @@ export default class nado extends nadoRest {
         };
     }
 
-    async watchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], params: Dict = {}, subscriptionParams: Dict[] | undefined = undefined) {
+    async watchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], subscriptionParams: Dict[] | undefined, params: Dict = {}) {
         const url = this.safeString (this.urls['api']['ws'], 'subscriptions');
         const client = this.client (url);
         for (let i = 0; i < messageHashes.length; i++) {
@@ -1196,7 +1196,7 @@ export default class nado extends nadoRest {
         return await this.watch (url, unsubscribeHash, request, unsubscribeHash, subscription);
     }
 
-    async unWatchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], params: Dict = {}, subscriptionParams: Dict[] | undefined = undefined): Promise<boolean> {
+    async unWatchPublicMultiple (streamType: Str, markets: Market[], messageHashes: string[], subscriptionParams: Dict[] | undefined, params: Dict = {}): Promise<boolean> {
         const url = this.safeString (this.urls['api']['ws'], 'subscriptions');
         const client = this.client (url);
         for (let i = 0; i < messageHashes.length; i++) {
@@ -1374,7 +1374,7 @@ export default class nado extends nadoRest {
         const marketId = this.safeString (message, 'product_id');
         const market = this.safeMarket (marketId);
         const symbol = this.safeString (market, 'symbol', '');
-        const granularity = this.safeInteger (message, 'granularity');
+        const granularity = this.safeString (message, 'granularity');
         const timeframe = this.findTimeframe (granularity);
         if (timeframe === undefined) {
             return;
@@ -1418,7 +1418,7 @@ export default class nado extends nadoRest {
             remaining = this.parseX18 (amountString);
         }
         const filled = this.parseX18 (this.safeString (order, 'filled_qty'));
-        const average = this.parseX18 (this.safeString (order, 'filled_price'));
+        const average: Num = this.parseX18 (this.safeString (order, 'filled_price'));
         const reason = this.safeString (order, 'reason');
         let status: Str = undefined;
         if (reason === 'placed') {
@@ -1630,7 +1630,7 @@ export default class nado extends nadoRest {
                     'bid': this.parseX18 (bid),
                     'info': bbo,
                 }, market);
-                const symbol = market['symbol'];
+                const symbol: string = this.safeString (market, 'symbol', '');
                 result[symbol] = ticker;
             }
         }
@@ -1781,12 +1781,11 @@ export default class nado extends nadoRest {
         const subscriptions = Object.keys (client.subscriptions);
         for (let i = 0; i < subscriptions.length; i++) {
             const unsubscribeHash = subscriptions[i];
-            const subscription = this.safeDict (client.subscriptions, unsubscribeHash);
-            const subscriptionId = this.safeString (subscription, 'id');
+            const subscriptionId = this.safeString (this.safeDict (client.subscriptions, unsubscribeHash), 'id');
             if (subscriptionId !== id) {
                 continue;
             }
-            const messageHash = this.safeString (subscription, 'messageHash');
+            const messageHash = this.safeString (this.safeDict (client.subscriptions, unsubscribeHash), 'messageHash');
             if (messageHash !== undefined) {
                 this.cleanUnsubscription (client, messageHash, unsubscribeHash);
                 this.handleUnsubscriptionCache (messageHash);
@@ -1811,8 +1810,12 @@ export default class nado extends nadoRest {
             const parts = messageHash.split (':');
             const timeframe = this.safeString (parts, 1);
             const symbol = this.safeString (parts, 2);
-            if ((symbol !== undefined) && (timeframe !== undefined) && (symbol in this.ohlcvs) && (timeframe in this.ohlcvs[symbol])) {
-                delete this.ohlcvs[symbol][timeframe];
+            if ((symbol !== undefined) && (timeframe !== undefined)) {
+                if (symbol in this.ohlcvs) {
+                    if (timeframe in this.ohlcvs[symbol]) {
+                        delete this.ohlcvs[symbol][timeframe];
+                    }
+                }
             }
         } else if (messageHash.indexOf ('ticker:') === 0) {
             const symbol = messageHash.replace ('ticker:', '');
@@ -1875,7 +1878,7 @@ export default class nado extends nadoRest {
         return message;
     }
 
-    handleErrorMessage (client: Client, message: Dict): Bool {
+    handleErrorMessage (client: Client, message: Dict): boolean {
         const error = this.safeValue (message, 'error');
         const status = this.safeString (message, 'status');
         if ((error === undefined) && (status !== 'failure')) {

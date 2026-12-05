@@ -158,7 +158,7 @@ export default class mudrex extends mudrexRest {
         const ohlcv: ArrayCacheByTimestamp = await this.watch (url, messageHash, request, messageHash);
         const cacheRead = this.getCacheRead (ohlcv, symbolValue, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 0, true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 0, true);
     }
 
     override handleMessage (client: Client, message: Dict) {

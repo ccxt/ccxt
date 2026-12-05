@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.blofin import ImplicitAPI
 import hashlib
-from ccxt.base.types import ADL, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LedgerEntry, Leverage, Leverages, LeverageTier, MarginMode, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import ADL, Balances, Bool, Currencies, Currency, DepositAddress, Int, LedgerEntry, Leverage, Leverages, LeverageTier, MarginMode, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -661,9 +661,6 @@ class blofin(Exchange, ImplicitAPI):
         symbol = base + '/' + quote
         if swap:
             symbol = base + '/' + quote + ':' + settle
-        expiry = None
-        strikePrice = None
-        optionType = None
         tickSize = self.safe_string(market, 'tickSize')
         fees = self.safe_dict_2(self.fees, type, 'trading', {})
         taker = self.safe_number(fees, 'taker')
@@ -674,6 +671,12 @@ class blofin(Exchange, ImplicitAPI):
         contractType = self.safe_string(market, 'contractType')
         maxLimitAmount = self.safe_number(market, 'maxLimitSize')
         maxSpotCost = self.safe_number(market, 'maxMarketSize')  # for spot, market-buy size is denominated in the quote currency, i.e. cost
+        costLimits = {
+            'min': None,
+            'max': maxSpotCost,
+        }
+        if contract:
+            costLimits['max'] = None
         return self.safe_market_structure({
             'id': id,
             'symbol': symbol,
@@ -696,10 +699,10 @@ class blofin(Exchange, ImplicitAPI):
             'linear': (contractType == 'linear') if contract else None,
             'inverse': (contractType == 'inverse') if contract else None,
             'contractSize': self.safe_number(market, 'contractValue') if contract else None,
-            'expiry': expiry,
-            'expiryDatetime': expiry,
-            'strike': strikePrice,
-            'optionType': optionType,
+            'expiry': None,
+            'expiryDatetime': None,
+            'strike': None,
+            'optionType': None,
             'created': self.safe_integer(market, 'listTime'),
             'precision': {
                 'amount': self.safe_number(market, 'lotSize'),
@@ -718,10 +721,7 @@ class blofin(Exchange, ImplicitAPI):
                     'min': None,
                     'max': None,
                 },
-                'cost': {
-                    'min': None,
-                    'max': None if contract else maxSpotCost,
-                },
+                'cost': costLimits,
             },
             'info': market,
         })
@@ -795,12 +795,14 @@ class blofin(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(ticker, 'ts')
         marketId = self.safe_string(ticker, 'instId')
         marketResolved = self.safe_market(marketId, market, '-')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         last = self.safe_string(ticker, 'last')
         open = self.safe_string(ticker, 'open24h')
         spot = self.safe_bool(marketResolved, 'spot', False)
+        linear = self.safe_bool(marketResolved, 'linear', False)
         quoteVolume = self.safe_string(ticker, 'volCurrency24h') if (spot) else None
-        baseVolume = self.safe_string(ticker, 'vol24h')
+        # vol24h is in contracts for swaps, volCurrency24h is in base currency
+        baseVolume = self.safe_string(ticker, 'volCurrency24h') if (linear) else self.safe_string(ticker, 'vol24h')
         high = self.safe_string(ticker, 'high24h')
         low = self.safe_string(ticker, 'low24h')
         return self.safe_ticker({
@@ -934,7 +936,7 @@ class blofin(Exchange, ImplicitAPI):
         id = self.safe_string(trade, 'tradeId')
         marketId = self.safe_string(trade, 'instId')
         marketResolved = self.safe_market(marketId, market, '-')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(trade, 'ts')
         price = self.safe_string_2(trade, 'price', 'fillPrice')
         amount = self.safe_string_2(trade, 'size', 'fillSize')
@@ -1594,10 +1596,10 @@ class blofin(Exchange, ImplicitAPI):
             response = self.privatePostTradeOrder(request)
         if isCombinedSlTp or isSlOrTp or isTriggerOrder:
             dataDict = self.safe_dict(response, 'data', {})
-            return self.parse_order(dataDict, market)
+            return self.parse_order(self.extend({}, dataDict), market)
         data = self.safe_list(response, 'data', [])
         first = self.safe_dict(data, 0)
-        order = self.parse_order(first, market)
+        order = self.parse_order(self.extend({}, first), market)
         order['type'] = type
         order['side'] = side
         return order
@@ -1691,11 +1693,11 @@ class blofin(Exchange, ImplicitAPI):
         elif isTrigger:
             triggerResponse = self.privatePostTradeCancelAlgo(self.extend(request, query))
             triggerData = self.safe_dict(triggerResponse, 'data')
-            return self.parse_order(triggerData, market)
+            return self.parse_order(self.extend({}, triggerData), market)
         response = self.privatePostTradeCancelOrder(self.extend(request, query))
         data = self.safe_list(response, 'data', [])
         order = self.safe_dict(data, 0)
-        return self.parse_order(order, market)
+        return self.parse_order(self.extend({}, order), market)
 
     def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
@@ -1770,7 +1772,20 @@ class blofin(Exchange, ImplicitAPI):
         if amount is not None:
             request['newSize'] = self.amount_to_precision(symbol, amount)
         query = self.omit(params, ['clientOrderId', 'trigger', 'tpsl', 'TPSL', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopLossLimitPrice', 'takeProfitLimitPrice'])
-        response = None
+        #
+        #     {
+        #         "code": "0",
+        #         "msg": "Order modified",
+        #         "data": {
+        #             "orderId": "6000004088576",
+        #             "clientOrderId": "",
+        #             "requestId": "",
+        #             "msg": "Order modified",
+        #             "code": "0",
+        #             "ts": "1795184228537"
+        #         }
+        #     }
+        #
         if isTpsl:
             stopLossPrice = self.safe_string(params, 'stopLossPrice')
             if stopLossPrice is not None:
@@ -1788,7 +1803,8 @@ class blofin(Exchange, ImplicitAPI):
                     request['newTpOrderPrice'] = '-1'
                 elif tpLimitPrice is not None:
                     request['newTpOrderPrice'] = self.price_to_precision(symbol, tpLimitPrice)
-            response = self.privatePostTradeAmendTpsl(self.extend(request, query))
+            tpslResponse = self.privatePostTradeAmendTpsl(self.extend(request, query))
+            return self.parse_order(self.safe_dict(tpslResponse, 'data', {}), market)
         elif isTrigger:
             triggerPrice = self.safe_string(params, 'triggerPrice')
             if triggerPrice is not None:
@@ -1797,27 +1813,13 @@ class blofin(Exchange, ImplicitAPI):
                 request['newOrderPrice'] = '-1'
             elif price is not None:
                 request['newOrderPrice'] = self.price_to_precision(symbol, price)
-            response = self.privatePostTradeAmendAlgo(self.extend(request, query))
+            algoResponse = self.privatePostTradeAmendAlgo(self.extend(request, query))
+            return self.parse_order(self.safe_dict(algoResponse, 'data', {}), market)
         else:
             if price is not None:
                 request['newPrice'] = self.price_to_precision(symbol, price)
             response = self.privatePostTradeAmendOrder(self.extend(request, query))
-        #
-        #     {
-        #         "code": "0",
-        #         "msg": "Order modified",
-        #         "data": {
-        #             "orderId": "6000004088576",
-        #             "clientOrderId": "",
-        #             "requestId": "",
-        #             "msg": "Order modified",
-        #             "code": "0",
-        #             "ts": "1795184228537"
-        #         }
-        #     }
-        #
-        data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+            return self.parse_order(self.safe_dict(response, 'data', {}), market)
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -2131,60 +2133,63 @@ class blofin(Exchange, ImplicitAPI):
         # one row per currency + chain pair, group them per currency
         data = self.safe_list(response, 'data', [])
         dataByCurrencyId = self.group_by(data, 'currency')
-        currencies = list(dataByCurrencyId.values())
-        return self.parse_currencies(currencies)
-
-    def parse_currency(self, chains: dict) -> CurrencyInterface:
-        firstChain = self.safe_dict(chains, 0, {})
-        currencyId = self.safe_string(firstChain, 'currency')
-        code = self.safe_currency_code(currencyId)
-        networks = {}
-        chainsLength = len(chains)
-        for i in range(0, chainsLength):
-            chain = self.safe_dict(chains, i)
-            networkId = self.safe_string(chain, 'chain')
-            networkCode = self.chain_id_to_network_code(networkId)
-            if networkCode is None:
-                continue
-            networks[networkCode] = {
-                'id': networkId,
-                'network': networkCode,
-                'active': None,
-                'deposit': self.safe_integer(chain, 'isDepositAvailable') == 1,
-                'withdraw': self.safe_integer(chain, 'isWithdrawAvailable') == 1,
-                'fee': self.safe_number(chain, 'withdrawFee'),
-                'precision': self.parse_number(self.parse_precision(self.safe_string(chain, 'withdrawPrecision'))),
-                'limits': {
-                    'deposit': {
-                        'min': self.safe_number(chain, 'depositMinAmount'),
-                        'max': None,
+        keys = list(dataByCurrencyId.keys())
+        result = {}
+        for i in range(0, len(keys)):
+            key = keys[i]
+            chains = dataByCurrencyId[key]
+            firstChain = self.safe_dict(chains, 0, {})
+            currencyId = self.safe_string(firstChain, 'currency')
+            code = self.safe_currency_code(currencyId)
+            networks = {}
+            chainsLength = len(chains)
+            for j in range(0, chainsLength):
+                chain = self.safe_dict(chains, j)
+                networkId = self.safe_string(chain, 'chain')
+                networkCode = self.chain_id_to_network_code(networkId)
+                if networkCode is None:
+                    continue
+                networks[networkCode] = {
+                    'id': networkId,
+                    'network': networkCode,
+                    'active': None,
+                    'deposit': self.safe_integer(chain, 'isDepositAvailable') == 1,
+                    'withdraw': self.safe_integer(chain, 'isWithdrawAvailable') == 1,
+                    'fee': self.safe_number(chain, 'withdrawFee'),
+                    'precision': self.parse_number(self.parse_precision(self.safe_string(chain, 'withdrawPrecision'))),
+                    'limits': {
+                        'deposit': {
+                            'min': self.safe_number(chain, 'depositMinAmount'),
+                            'max': None,
+                        },
+                        'withdraw': {
+                            'min': self.safe_number(chain, 'withdrawMinAmount'),
+                            'max': None,
+                        },
                     },
-                    'withdraw': {
-                        'min': self.safe_number(chain, 'withdrawMinAmount'),
-                        'max': None,
+                    'info': chain,
+                }
+            if code is not None:
+                result[code] = self.safe_currency_structure({
+                    'info': chains,
+                    'code': code,
+                    'id': currencyId,
+                    'name': None,
+                    'active': None,
+                    'deposit': None,
+                    'withdraw': None,
+                    'fee': None,
+                    'precision': None,
+                    'limits': {
+                        'amount': {
+                            'min': None,
+                            'max': None,
+                        },
                     },
-                },
-                'info': chain,
-            }
-        return self.safe_currency_structure({
-            'info': chains,
-            'code': code,
-            'id': currencyId,
-            'name': None,
-            'active': None,
-            'deposit': None,
-            'withdraw': None,
-            'fee': None,
-            'precision': None,
-            'limits': {
-                'amount': {
-                    'min': None,
-                    'max': None,
-                },
-            },
-            'type': 'crypto',
-            'networks': networks,
-        })
+                    'type': 'crypto',
+                    'networks': networks,
+                })
+        return result
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
@@ -2236,8 +2241,9 @@ class blofin(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        first = self.safe_dict(data, 0)
-        if first is None:
+        first = self.safe_dict(data, 0, {})
+        numAddresses = len(data)
+        if numAddresses == 0:
             raise InvalidAddress(self.id + ' fetchDepositAddress() returned no address for ' + code + ' on ' + self.safe_string(request, 'chain', chain))
         return self.parse_deposit_address(first, currency)
 
@@ -2271,38 +2277,44 @@ class blofin(Exchange, ImplicitAPI):
         response = self.privateGetAssetCurrencies(params)
         data = self.safe_list(response, 'data', [])
         dataByCurrencyId = self.group_by(data, 'currency')
-        return self.parse_deposit_withdraw_fees(dataByCurrencyId, codes)
-
-    def parse_deposit_withdraw_fee(self, fee: object, currency: Currency = None) -> object:
-        #
-        # a list of GET /asset/currencies rows for one currency, see fetchCurrencies
-        #
-        result = self.deposit_withdraw_fee(fee)
-        chainsLength = len(fee)
-        for i in range(0, chainsLength):
-            chain = self.safe_dict(fee, i)
-            networkCode = self.chain_id_to_network_code(self.safe_string(chain, 'chain'))
-            if networkCode is None:
-                continue
-            result['networks'][networkCode] = {
-                'withdraw': {
-                    'fee': self.safe_number(chain, 'withdrawFee'),
-                    'percentage': False,
-                },
-                'deposit': {
-                    'fee': None,
-                    'percentage': None,
-                },
-            }
-        if chainsLength == 1:
-            # a single network means the currency-level fee is unambiguous
-            networks = self.safe_dict(result, 'networks', {})
-            networkKeys = list(networks.keys())
-            onlyNetwork = self.safe_string(networkKeys, 0)
-            if onlyNetwork is not None:
-                networkResolved = self.safe_dict(networks, onlyNetwork, {})
-                result['withdraw'] = networkResolved['withdraw']
-        return result
+        codesValue = self.market_codes(codes)
+        keys = list(dataByCurrencyId.keys())
+        depositWithdrawFees = {}
+        for i in range(0, len(keys)):
+            currencyId = keys[i]
+            currency = self.safe_currency(currencyId)
+            code = self.safe_string(currency, 'code')
+            if (codesValue is None) or (self.in_array(code, codesValue)):
+                chains = dataByCurrencyId[currencyId]
+                chainsLength = len(chains)
+                networkFees = {}
+                for j in range(0, chainsLength):
+                    chain = self.safe_dict(chains, j)
+                    networkCode = self.chain_id_to_network_code(self.safe_string(chain, 'chain'))
+                    if networkCode is None:
+                        continue
+                    networkFees[networkCode] = {
+                        'withdraw': {
+                            'fee': self.safe_number(chain, 'withdrawFee'),
+                            'percentage': False,
+                        },
+                        'deposit': {
+                            'fee': None,
+                            'percentage': None,
+                        },
+                    }
+                feeResult = self.deposit_withdraw_fee(chains)
+                feeResult['networks'] = networkFees
+                if chainsLength == 1:
+                    # a single network means the currency-level fee is unambiguous
+                    networks = self.safe_dict(feeResult, 'networks', {})
+                    networkKeys = list(networks.keys())
+                    onlyNetwork = self.safe_string(networkKeys, 0)
+                    if onlyNetwork is not None:
+                        networkResolved = self.safe_dict(networks, onlyNetwork, {})
+                        feeResult['withdraw'] = networkResolved['withdraw']
+                depositWithdrawFees[code] = feeResult
+        return depositWithdrawFees
 
     def fetch_deposit(self, id: str, code: Str = None, params: dict = {}) -> Transaction:
         """
@@ -2323,6 +2335,7 @@ class blofin(Exchange, ImplicitAPI):
         if code is not None:
             currency = self.currency(code)
             request['currency'] = currency['id']
+        depositId = self.safe_string(request, 'depositId', '')
         response = self.privateGetAssetDepositHistory(self.extend(request, params))
         data = self.safe_list(response, 'data', [])
         # only accept a row that matches the requested id, in case the
@@ -2330,11 +2343,11 @@ class blofin(Exchange, ImplicitAPI):
         dataLength = len(data)
         for i in range(0, dataLength):
             entry = self.safe_dict(data, i, {})
-            if self.safe_string(entry, 'depositId') == id:
+            if self.safe_string(entry, 'depositId') == depositId:
                 return self.parse_transaction(entry, currency)
-        raise ExchangeError(self.id + ' fetchDeposit() could not find deposit ' + id)
+        raise ExchangeError(self.id + ' fetchDeposit() could not find deposit ' + depositId)
 
-    def fetch_withdrawal(self, id: Str, code: Str = None, params: dict = {}) -> Transaction:
+    def fetch_withdrawal(self, id: str, code: Str = None, params: dict = {}) -> Transaction:
         """
         fetch data on a currency withdrawal via the withdrawal id
 
@@ -2343,20 +2356,25 @@ class blofin(Exchange, ImplicitAPI):
         :param str id: withdrawal id
         :param str [code]: unified currency code
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.clientId]: look up by the client-supplied id instead, with id set to None
+        :param str [params.clientId]: look up by the client-supplied id instead, with id set to None or ''
         :returns dict: a `transaction structure <https://docs.ccxt.com/#/?id=transaction-structure>`
         """
         clientId = self.safe_string(params, 'clientId')
-        if (id is None) and (clientId is None):
+        # an undefined or empty id looks the withdrawal up by params['clientId']
+        hasId = (id is not None) and (id != '')
+        if not hasId and (clientId is None):
             raise ArgumentsRequired(self.id + ' fetchWithdrawal() requires an id argument or a params["clientId"]')
         self.load_markets()
         request = {}
-        if id is not None:
-            request['withdrawId'] = id
+        if hasId:
+            request = {
+                'withdrawId': id,
+            }
         currency = None
         if code is not None:
             currency = self.currency(code)
             request['currency'] = currency['id']
+        withdrawId = self.safe_string(request, 'withdrawId', '')
         response = self.privateGetAssetWithdrawalHistory(self.extend(request, params))
         data = self.safe_list(response, 'data', [])
         # only accept a row that matches the requested id (or clientId), in
@@ -2365,13 +2383,15 @@ class blofin(Exchange, ImplicitAPI):
         for i in range(0, dataLength):
             entry = self.safe_dict(data, i, {})
             matches = False
-            if id is not None:
-                matches = (self.safe_string(entry, 'withdrawId') == id)
+            if hasId:
+                matches = (self.safe_string(entry, 'withdrawId') == withdrawId)
             else:
                 matches = (self.safe_string(entry, 'clientId') == clientId)
             if matches:
                 return self.parse_transaction(entry, currency)
-        reference = id if (id is not None) else clientId
+        reference = withdrawId
+        if not hasId:
+            reference = self.safe_string(params, 'clientId', '')
         raise ExchangeError(self.id + ' fetchWithdrawal() could not find withdrawal ' + reference)
 
     def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
@@ -2651,7 +2671,7 @@ class blofin(Exchange, ImplicitAPI):
         if isinstance(ids, str):
             return ids.split(',')
         else:
-            return ids
+            return self.safe_string_list([ids], [0])
 
     def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -2679,22 +2699,21 @@ class blofin(Exchange, ImplicitAPI):
         if trigger is True:
             method = 'privatePostTradeCancelTpsl'
         if clientOrderIds is None:
-            orderIds = self.parse_ids(ids)
             if tpslIds is not None:
                 for i in range(0, len(tpslIds)):
                     request.append({
                         'tpslId': self.safe_string(tpslIds, i),
                         'instId': market['id'],
                     })
-            for i in range(0, len(orderIds)):
+            for i in range(0, len(ids)):
                 if trigger is True:
                     request.append({
-                        'tpslId': self.safe_string(orderIds, i),
+                        'tpslId': self.safe_string(ids, i),
                         'instId': market['id'],
                     })
                 else:
                     request.append({
-                        'orderId': self.safe_string(orderIds, i),
+                        'orderId': self.safe_string(ids, i),
                         'instId': market['id'],
                     })
         else:
@@ -2772,8 +2791,9 @@ class blofin(Exchange, ImplicitAPI):
         }
         response = self.privateGetAccountPositions(self.extend(request, params))
         data = self.safe_list(response, 'data', [])
-        position = self.safe_dict(data, 0)
-        if position is None:
+        position = self.safe_dict(data, 0, {})
+        numPositions = len(data)
+        if numPositions == 0:
             raise NullResponse(self.id + ' fetchPosition() returned empty position')
         return self.parse_position(position, market)
 
@@ -2817,7 +2837,7 @@ class blofin(Exchange, ImplicitAPI):
         market = None
         if symbols is not None:
             symbolsLength = len(symbols)
-            if symbolsLength == 0:
+            if symbolsLength > 0:
                 market = self.market(symbols[0])
                 request['instId'] = market['id']
         if limit is not None:
@@ -2909,7 +2929,7 @@ class blofin(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(position, 'instId')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         pos = self.safe_string(position, 'positions')
         contractsAbs = Precise.string_abs(pos)
         side = self.safe_string(position, 'positionSide')
@@ -3086,8 +3106,9 @@ class blofin(Exchange, ImplicitAPI):
         if (marginMode != 'cross') and (marginMode != 'isolated'):
             raise BadRequest(self.id + ' fetchLeverages() requires a marginMode parameter that must be either cross or isolated')
         symbolsNormalized = self.market_symbols(symbols)
+        marketIds = self.market_ids(symbolsNormalized)
         request = {
-            'instId': ','.join(self.market_ids(symbolsNormalized)),
+            'instId': ','.join(marketIds),
             'marginMode': marginMode,
         }
         response = self.privateGetAccountBatchLeverageInfo(self.extend(request, query))
@@ -3358,7 +3379,7 @@ class blofin(Exchange, ImplicitAPI):
             'hedged': positionMode == 'long_short_mode',
         }
 
-    def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         set hedged to True or False for a market
 
@@ -3467,7 +3488,7 @@ class blofin(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
         }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #

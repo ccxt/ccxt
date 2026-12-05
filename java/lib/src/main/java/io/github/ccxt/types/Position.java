@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class Position extends TypedMap {
@@ -41,37 +42,41 @@ public final class Position extends TypedMap {
     @SuppressWarnings("unchecked")
     public Position(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.id = TypeHelper.safeString(data, "id");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.contracts = TypeHelper.safeFloat(data, "contracts");
-        this.contractSize = TypeHelper.safeFloat(data, "contractSize");
-        this.side = TypeHelper.safeString(data, "side");
-        this.notional = TypeHelper.safeFloat(data, "notional");
-        this.leverage = TypeHelper.safeFloat(data, "leverage");
-        this.unrealizedPnl = TypeHelper.safeFloat(data, "unrealizedPnl");
-        this.realizedPnl = TypeHelper.safeFloat(data, "realizedPnl");
-        this.positionMargin = TypeHelper.safeFloat(data, "positionMargin");
-        this.collateral = TypeHelper.safeFloat(data, "collateral");
-        this.entryPrice = TypeHelper.safeFloat(data, "entryPrice");
-        this.markPrice = TypeHelper.safeFloat(data, "markPrice");
-        this.liquidationPrice = TypeHelper.safeFloat(data, "liquidationPrice");
-        this.marginMode = TypeHelper.safeString(data, "marginMode");
-        this.hedged = TypeHelper.safeBool(data, "hedged");
-        this.maintenanceMargin = TypeHelper.safeFloat(data, "maintenanceMargin");
-        this.maintenanceMarginPercentage = TypeHelper.safeFloat(data, "maintenanceMarginPercentage");
-        this.initialMargin = TypeHelper.safeFloat(data, "initialMargin");
-        this.initialMarginPercentage = TypeHelper.safeFloat(data, "initialMarginPercentage");
-        this.marginRatio = TypeHelper.safeFloat(data, "marginRatio");
-        this.lastUpdateTimestamp = TypeHelper.safeInteger(data, "lastUpdateTimestamp");
-        this.lastPrice = TypeHelper.safeFloat(data, "lastPrice");
-        this.stopLossPrice = TypeHelper.safeFloat(data, "stopLossPrice");
-        this.takeProfitPrice = TypeHelper.safeFloat(data, "takeProfitPrice");
-        this.percentage = TypeHelper.safeFloat(data, "percentage");
-        this.isolated = TypeHelper.safeBool(data, "isolated");
-        this.exitPrice = TypeHelper.safeFloat(data, "exitPrice");
-        this.info = TypeHelper.getInfo(data);
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.contracts = TypeHelper.safeFloat(this.raw, "contracts");
+        this.contractSize = TypeHelper.safeFloat(this.raw, "contractSize");
+        this.side = this.raw.get("side") instanceof String s && !s.isEmpty() ? s : null;
+        this.notional = TypeHelper.safeFloat(this.raw, "notional");
+        this.leverage = TypeHelper.safeFloat(this.raw, "leverage");
+        this.unrealizedPnl = TypeHelper.safeFloat(this.raw, "unrealizedPnl");
+        this.realizedPnl = TypeHelper.safeFloat(this.raw, "realizedPnl");
+        this.positionMargin = TypeHelper.safeFloat(this.raw, "positionMargin");
+        this.collateral = TypeHelper.safeFloat(this.raw, "collateral");
+        this.entryPrice = TypeHelper.safeFloat(this.raw, "entryPrice");
+        this.markPrice = TypeHelper.safeFloat(this.raw, "markPrice");
+        this.liquidationPrice = TypeHelper.safeFloat(this.raw, "liquidationPrice");
+        this.marginMode = this.raw.get("marginMode") instanceof String s && !s.isEmpty() ? s : null;
+        this.hedged = this.raw.get("hedged") instanceof Boolean b ? b : null;
+        this.maintenanceMargin = TypeHelper.safeFloat(this.raw, "maintenanceMargin");
+        this.maintenanceMarginPercentage = TypeHelper.safeFloat(this.raw, "maintenanceMarginPercentage");
+        this.initialMargin = TypeHelper.safeFloat(this.raw, "initialMargin");
+        this.initialMarginPercentage = TypeHelper.safeFloat(this.raw, "initialMarginPercentage");
+        this.marginRatio = TypeHelper.safeFloat(this.raw, "marginRatio");
+        this.lastUpdateTimestamp = TypeHelper.safeInteger(this.raw, "lastUpdateTimestamp");
+        this.lastPrice = TypeHelper.safeFloat(this.raw, "lastPrice");
+        this.stopLossPrice = TypeHelper.safeFloat(this.raw, "stopLossPrice");
+        this.takeProfitPrice = TypeHelper.safeFloat(this.raw, "takeProfitPrice");
+        this.percentage = TypeHelper.safeFloat(this.raw, "percentage");
+        this.isolated = this.raw.get("isolated") instanceof Boolean b ? b : null;
+        this.exitPrice = TypeHelper.safeFloat(this.raw, "exitPrice");
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

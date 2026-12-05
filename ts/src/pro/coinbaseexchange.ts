@@ -5,7 +5,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import coinbaseexchangeRest from '../coinbaseexchange.js';
 import { AuthenticationError, ExchangeError, BadSymbol, BadRequest, ArgumentsRequired } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Tickers, Int, Ticker, Str, Strings, OrderBook, Trade, Order, Dict, Bool, Market, List } from '../base/types.js';
+import type { Tickers, Int, Ticker, Str, Strings, OrderBook, Trade, Order, Dict, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import Precise from '../base/Precise.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -69,14 +69,15 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
             await this.loadMarkets ();
         }
         let market: Market = undefined;
-        let messageHash = messageHashStart;
+        let messageHashEnd = '';
         const productIds: Str[] = [];
         if (symbol !== undefined) {
             market = this.market (symbol);
             const marketId = this.safeString (market, 'id', '');
-            messageHash += ':' + marketId;
+            messageHashEnd = ':' + marketId;
             productIds.push (marketId);
         }
+        const messageHash = messageHashStart + messageHashEnd;
         let url = this.safeString (this.urls['api'], 'ws');
         if (url === undefined) {
             throw new ExchangeError (this.id + ' urls.api.ws is not set');
@@ -199,7 +200,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         const trades = await this.subscribe (name, symbolValue, name, params);
         const cacheRead = this.getCacheRead (trades, symbolValue, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -227,7 +228,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         const tradeSymbol = this.safeString (first, 'symbol');
         const cacheRead = this.getCacheRead (trades, tradeSymbol, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -250,11 +251,10 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         const symbolValue: Str = this.symbol (symbol);
         const name = 'user';
         const messageHash = 'myTrades';
-        const authentication = this.authenticate ();
-        const trades = await this.subscribe (name, symbolValue, messageHash, this.extend (params, authentication));
+        const trades = await this.subscribe (name, symbolValue, messageHash, this.extend (params, this.authenticate ()));
         const cacheRead = this.getCacheRead (trades, symbolValue, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -274,13 +274,12 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         }
         const name = 'user';
         const messageHash = 'myTrades';
-        const authentication = this.authenticate ();
-        const trades = await this.subscribeMultiple (name, symbolsNormalized, messageHash, this.extend (params, authentication));
+        const trades = await this.subscribeMultiple (name, symbolsNormalized, messageHash, this.extend (params, this.authenticate ()));
         const first = this.safeDict (trades, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         const cacheRead = this.getCacheRead (trades, tradeSymbol, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -300,13 +299,12 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false);
         const name = 'user';
         const messageHash = 'orders';
-        const authentication = this.authenticate ();
-        const orders = await this.subscribeMultiple (name, symbolsNormalized, messageHash, this.extend (params, authentication));
+        const orders = await this.subscribeMultiple (name, symbolsNormalized, messageHash, this.extend (params, this.authenticate ()));
         const first = this.safeDict (orders, 0);
         const tradeSymbol = this.safeString (first, 'symbol');
         const cacheRead = this.getCacheRead (orders, tradeSymbol, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -329,11 +327,10 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         const symbolValue: Str = this.symbol (symbol);
         const name = 'user';
         const messageHash = 'orders';
-        const authentication = this.authenticate ();
-        const orders = await this.subscribe (name, symbolValue, messageHash, this.extend (params, authentication));
+        const orders = await this.subscribe (name, symbolValue, messageHash, this.extend (params, this.authenticate ()));
         const cacheRead = this.getCacheRead (orders, symbolValue, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -375,8 +372,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
             'marketIds': marketIds,
             'limit': limit,
         };
-        const authentication = this.authenticate ();
-        const orderbook: WsOrderBook = await this.watchMultiple (url, messageHashes, this.extend (request, authentication), messageHashes, subscription);
+        const orderbook: WsOrderBook = await this.watchMultiple (url, messageHashes, this.extend (request, this.authenticate ()), messageHashes, subscription);
         return orderbook.limit ();
     }
 
@@ -395,7 +391,6 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = market['symbol'];
         const messageHash = name + ':' + this.safeString (market, 'id', '');
         const url = this.urls['api']['ws'];
         const subscribe: Dict = {
@@ -410,12 +405,11 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         const request = this.extend (subscribe, params);
         const subscription: Dict = {
             'messageHash': messageHash,
-            'symbol': symbolValue,
+            'symbol': this.safeString (market, 'symbol'),
             'marketId': market['id'],
             'limit': limit,
         };
-        const authentication = this.authenticate ();
-        const orderbook: WsOrderBook = await this.watch (url, messageHash, this.extend (request, authentication), messageHash, subscription);
+        const orderbook: WsOrderBook = await this.watch (url, messageHash, this.extend (request, this.authenticate ()), messageHash, subscription);
         return orderbook.limit ();
     }
 
@@ -437,7 +431,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         const marketId = this.safeString (message, 'product_id');
         if (marketId !== undefined) {
             const trade = this.parseWsTrade (message);
-            const symbol = trade['symbol'];
+            const symbol = this.safeString (trade, 'symbol');
             // the exchange sends type = 'match'
             // but requires 'matches' upon subscribing
             // therefore we resolve 'matches' here instead of 'match'
@@ -549,7 +543,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
             idKey = 'maker_order_id';
         }
         parsed['order'] = this.safeString (trade, idKey);
-        const parsedSymbol: Str = parsed['symbol'];
+        const parsedSymbol = this.safeString (parsed, 'symbol', '');
         const marketResolved: Market = this.market (parsedSymbol);
         const feeCurrency = marketResolved['quote'];
         let feeCost: Str = undefined;
@@ -687,16 +681,15 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
                 if ((previousSequence === undefined) || (sequence > previousSequence)) {
                     if (type === 'match') {
                         const trade = this.parseWsTrade (message);
-                        const previousTrades = this.safeList (previousOrder, 'trades', []);
-                        previousTrades.push (trade);
+                        const previousTrades = this.arrayConcat (this.safeList (previousOrder, 'trades', []), [ trade ]);
                         previousOrder['trades'] = previousTrades;
-                        previousOrder['lastTradeTimestamp'] = trade['timestamp'];
-                        let totalCost = '0';
-                        let totalAmount = '0';
+                        previousOrder['lastTradeTimestamp'] = this.safeInteger (trade, 'timestamp');
+                        let totalCost: Str = '0';
+                        let totalAmount: Str = '0';
                         for (let i = 0; i < previousTrades.length; i++) {
                             const tradeEntry = this.safeDict (previousTrades, i);
-                            totalCost = this.safeString (tradeEntry, 'cost', '0');
-                            totalAmount = this.safeString (tradeEntry, 'amount', '0');
+                            totalCost = Precise.stringAdd (totalCost, this.safeString (tradeEntry, 'cost', '0'));
+                            totalAmount = Precise.stringAdd (totalAmount, this.safeString (tradeEntry, 'amount', '0'));
                         }
                         if (!Precise.stringEq (totalAmount, '0')) {
                             previousOrder['average'] = this.parseNumber (Precise.stringDiv (totalCost, totalAmount));
@@ -710,14 +703,16 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
                             }
                         }
                         if (this.safeDict (previousOrder, 'fee') === undefined) {
-                            previousOrder['fee'] = {
+                            const newFee: Dict = {
                                 'cost': 0,
                                 'currency': this.safeString (trade['fee'], 'currency'),
                             };
+                            previousOrder['fee'] = newFee;
                         }
                         const previousOrderFee = this.safeDict (previousOrder, 'fee', {});
                         if ((this.safeNumber (previousOrderFee, 'cost') !== undefined) && (this.safeNumber (trade['fee'], 'cost') !== undefined)) {
-                            previousOrder['fee']['cost'] = this.parseNumber (Precise.stringAdd (this.safeString (previousOrderFee, 'cost'), this.safeString (trade['fee'], 'cost')));
+                            previousOrderFee['cost'] = this.parseNumber (Precise.stringAdd (this.safeString (previousOrderFee, 'cost'), this.safeString (trade['fee'], 'cost')));
+                            previousOrder['fee'] = previousOrderFee;
                         }
                         // update the newUpdates count
                         orders.append (previousOrder);
@@ -727,17 +722,19 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
                         const order: Dict = this.parseWsOrder (info);
                         const keys = Object.keys (order);
                         // update the reference
+                        const orderUpdates: Dict = {};
                         for (let i = 0; i < keys.length; i++) {
                             const key = keys[i];
                             if (order[key] !== undefined) {
-                                previousOrder[key] = order[key];
+                                orderUpdates[key] = order[key];
                             }
                         }
                         // update the newUpdates count
                         if (this.orders === undefined) {
                             return;
                         }
-                        orders.append (previousOrder);
+                        const updatedOrder = this.extend (previousOrder, orderUpdates);
+                        orders.append (updatedOrder);
                         client.resolve (orders, messageHash);
                     }
                 }
@@ -818,7 +815,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         const marketId = this.safeString (message, 'product_id');
         if (marketId !== undefined) {
             const ticker = this.parseTicker (message);
-            const symbol = ticker['symbol'];
+            const symbol = this.safeString (ticker, 'symbol');
             if (symbol !== undefined) {
                 this.tickers[symbol] = ticker;
             }
@@ -830,7 +827,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         return message;
     }
 
-    override parseTicker (ticker: Dict | List, market: Market = undefined): Ticker {
+    override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
         //
         //     {
         //         "type": "ticker",
@@ -925,7 +922,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         const type = this.safeString (message, 'type');
         const marketId = this.safeString (message, 'product_id');
         const market = this.safeMarket (marketId, undefined, '-');
-        const symbol = market['symbol'];
+        const symbol = this.safeString (market, 'symbol', '');
         const name = 'level2';
         const messageHash = name + ':' + this.safeString (market, 'id', '');
         const subscription = this.safeDict (client.subscriptions, messageHash, {});
@@ -976,7 +973,7 @@ export default class coinbaseexchange extends coinbaseexchangeRest {
         return message;
     }
 
-    handleErrorMessage (client: Client, message: Dict): Bool {
+    handleErrorMessage (client: Client, message: Dict): boolean {
         //
         //     {
         //         "type": "error",

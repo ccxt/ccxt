@@ -103,7 +103,6 @@ export default class deepcoin extends deepcoinRest {
 
     handlePong (client: Client, message: string) {
         client.lastPong = this.milliseconds ();
-        return message;
     }
 
     requestId (): int {
@@ -170,7 +169,8 @@ export default class deepcoin extends deepcoinRest {
     }
 
     async watchPrivate (messageHash: string, params: Dict = {}): Promise<any> {
-        const listenKey = await this.authenticate ();
+        await this.authenticate ();
+        const listenKey: string = this.safeString (this.options, 'listenKey', '');
         return await this.watch (this.safeString (this.urls['api']['ws'], 'private', '') + '?listenKey=' + listenKey, messageHash, undefined, 'private', params);
     }
 
@@ -405,7 +405,7 @@ export default class deepcoin extends deepcoinRest {
         const trades = await this.watchPublic (market, messageHash, '2', params);
         const cacheRead = this.getCacheRead (trades, symbol, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -572,7 +572,7 @@ export default class deepcoin extends deepcoinRest {
         const ohlcv = await this.watchPublic (market, messageHash, '11', params, suffix);
         const cacheRead = this.getCacheRead (ohlcv, symbolValue, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 0, true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 0, true);
     }
 
     /**
@@ -774,7 +774,7 @@ export default class deepcoin extends deepcoinRest {
         }
         const orderbook = this.orderbooks[symbol];
         const type = this.safeString (message, 't');
-        if (orderbook['timestamp'] === undefined) {
+        if (this.safeInteger (orderbook, 'timestamp') === undefined) {
             if (type === 'f') {
                 // snapshot
                 this.handleOrderBookSnapshot (client, message);
@@ -822,7 +822,7 @@ export default class deepcoin extends deepcoinRest {
         orderbook.reset (snapshot);
         const cachedMessages = orderbook.cache;
         for (let j = 0; j < cachedMessages.length; j++) {
-            const cachedMessage = cachedMessages[j];
+            const cachedMessage = this.safeDict (cachedMessages, j, {});
             this.handleOrderBookMessage (client, cachedMessage, orderbook);
         }
         orderbook.cache = [];
@@ -896,7 +896,7 @@ export default class deepcoin extends deepcoinRest {
         const trades = await this.watchPrivate (messageHash, params);
         const cacheRead = this.getCacheRead (trades, symbolResolved, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySymbolSinceLimit (cacheRead['data'], symbolResolved, since, limitResolved, true);
+        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
     }
 
     handleMyTrade (client: Client, message: Dict) {
@@ -975,7 +975,7 @@ export default class deepcoin extends deepcoinRest {
         const orders = await this.watchPrivate (messageHash, params);
         const cacheRead = this.getCacheRead (orders, symbolResolved, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySymbolSinceLimit (cacheRead['data'], symbolResolved, since, limitResolved, true);
+        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
     }
 
     handleOrder (client: Client, message: Dict) {
@@ -1108,7 +1108,8 @@ export default class deepcoin extends deepcoinRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const listenKey = await this.authenticate ();
+        await this.authenticate ();
+        const listenKey: string = this.safeString (this.options, 'listenKey', '');
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const messageHash = 'positions';
         const messageHashes: string[] = [];
@@ -1316,7 +1317,7 @@ export default class deepcoin extends deepcoinRest {
         this.cleanCache (subscription);
     }
 
-    handleErrorMessage (client: Client, message: Dict) {
+    handleErrorMessage (client: Client, message: Dict): boolean {
         //
         //     {
         //         "a": "RecvTopicAction",
@@ -1350,5 +1351,6 @@ export default class deepcoin extends deepcoinRest {
         } catch (e) {
             client.reject (e, messageHash);
         }
+        return false;
     }
 }

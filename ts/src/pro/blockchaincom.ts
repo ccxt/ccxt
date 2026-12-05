@@ -163,7 +163,7 @@ export default class blockchaincom extends blockchaincomRest {
         const ohlcv: ArrayCacheByTimestamp = await this.watch (url, messageHash, request, messageHash, request);
         const cacheRead = this.getCacheRead (ohlcv, symbolValue, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 0, true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 0, true);
     }
 
     handleOHLCV (client: Client, message: Dict) {
@@ -456,7 +456,7 @@ export default class blockchaincom extends blockchaincomRest {
         const orders: ArrayCache = await this.watch (url, messageHash, request, messageHash);
         const cacheRead = this.getCacheRead (orders, symbolResolved, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySymbolSinceLimit (cacheRead['data'], symbolResolved, since, limitResolved, true);
+        return this.filterBySymbolSinceLimit (this.getCacheReadRows (cacheRead), symbolResolved, since, limitResolved, true);
     }
 
     handleOrders (client: Client, message: Dict) {

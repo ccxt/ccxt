@@ -256,12 +256,13 @@ function testMarket (exchange: Exchange, skippedProperties: object, method: stri
     }
 
     // check limits
-    const limitsKeys = Object.keys (market['limits']);
+    const limits = exchange.safeDict (market, 'limits', {});
+    const limitsKeys = Object.keys (limits);
     const limitsKeysLength = limitsKeys.length;
     assert (limitsKeysLength >= 3, 'limits should have "amount", "price" and "cost" keys at least' + logText);
     for (let i = 0; i < limitsKeys.length; i++) {
         const key = limitsKeys[i];
-        const limitEntry = (market['limits'] as Dict)[key];
+        const limitEntry = limits[key];
         if (isInactiveMarket) {
             // for inactive markets, there might be `0` for min & max values, so we skip
             continue;

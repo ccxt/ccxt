@@ -62,7 +62,7 @@ export default class dydx extends dydxRest {
         const trades: ArrayCache = await this.watch (url, messageHash, this.extend (request, params), messageHash);
         const cacheRead = this.getCacheRead (trades, symbol, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 'timestamp', true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -293,7 +293,7 @@ export default class dydx extends dydxRest {
         const ohlcv: ArrayCacheByTimestamp = await this.watch (url, messageHash, this.extend (request, params), messageHash);
         const cacheRead = this.getCacheRead (ohlcv, symbol, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 0, true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 0, true);
     }
 
     /**

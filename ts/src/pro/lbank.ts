@@ -100,7 +100,8 @@ export default class lbank extends lbankRest {
         // lbank does not acknowledge an unsubscribe, it just stops streaming the channel,
         // so the subscription is cleaned up as soon as the request is sent
         this.cleanCache (subscription);
-        this.cleanUnsubscription (client, subHash, 'unsubscribe:' + subHash);
+        const unsubHash = 'unsubscribe:' + subHash;
+        this.cleanUnsubscription (client, subHash, unsubHash);
         return true;
     }
 
@@ -178,7 +179,7 @@ export default class lbank extends lbankRest {
         const ohlcv: ArrayCacheByTimestamp = await this.watch (url, messageHash, request, messageHash);
         const cacheRead = this.getCacheRead (ohlcv, symbol, limit);
         const limitResolved = this.safeInteger (cacheRead, 'limit');
-        return this.filterBySinceLimit (cacheRead['data'], since, limitResolved, 0, true);
+        return this.filterBySinceLimit (this.getCacheReadRows (cacheRead), since, limitResolved, 0, true);
     }
 
     /**
@@ -213,7 +214,8 @@ export default class lbank extends lbankRest {
             'topic': 'ohlcv',
             'symbolsAndTimeframes': [ [ market['symbol'], timeframe ] ],
         };
-        return await this.unSubscribe ('ohlcv:' + market['symbol'] + ':' + timeframeId, request, subscription, params);
+        const symbolValue: string = this.safeString (market, 'symbol', '');
+        return await this.unSubscribe ('ohlcv:' + symbolValue + ':' + timeframeId, request, subscription, params);
     }
 
     handleOHLCV (client: Client, message: Dict) {
@@ -542,7 +544,8 @@ export default class lbank extends lbankRest {
             'topic': 'trades',
             'symbols': [ market['symbol'] ],
         };
-        return await this.unSubscribe ('trades:' + market['symbol'], request, subscription, params);
+        const symbolValue: string = this.safeString (market, 'symbol', '');
+        return await this.unSubscribe ('trades:' + symbolValue, request, subscription, params);
     }
 
     handleTrades (client: Client, message: Dict) {
@@ -682,7 +685,7 @@ export default class lbank extends lbankRest {
             message['pair'] = market['id'];
         }
         const request = this.deepExtend (message, params);
-        const orders = await this.watch (url, messageHash, request, messageHash, request);
+        const orders: ArrayCacheBySymbolById = await this.watch (url, messageHash, request, messageHash, request);
         return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limit, true);
     }
 
@@ -993,7 +996,7 @@ export default class lbank extends lbankRest {
         //
         const marketId = this.safeString (message, 'pair');
         const symbol = this.safeSymbol (marketId);
-        const orderBook = this.safeDict (message, 'depth', message);
+        const orderBook: Dict = this.safeDict (message, 'depth', message);
         const datetime = this.safeString (message, 'TS');
         const timestamp = this.parse8601 (datetime);
         // let orderbook = this.safeValue (this.orderbooks, symbol);
@@ -1009,7 +1012,7 @@ export default class lbank extends lbankRest {
         client.resolve (orderbook, messageHash);
     }
 
-    handleErrorMessage (client: Client, message: Dict) {
+    handleErrorMessage (client: Client, message: Dict): boolean {
         //
         //    {
         //        SERVER: 'V2',
@@ -1021,6 +1024,7 @@ export default class lbank extends lbankRest {
         const errMsg = this.safeString (message, 'message', '');
         const error = new ExchangeError (this.id + ' ' + errMsg);
         client.reject (error);
+        return false;
     }
 
     async handlePing (client: Client, message: Dict) {
@@ -1113,7 +1117,10 @@ export default class lbank extends lbankRest {
                     if (result !== 'true') {
                         throw new ExchangeError (this.id + ' failed to refresh the SubscribeKey');
                     }
-                    client.subscriptions['authenticated']['expires'] = this.sum (now, 3300000); // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    client.subscriptions['authenticated'] = {
+                        'key': this.safeString (authenticated, 'key'),
+                        'expires': this.sum (now, 3300000), // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    };
                 }
             }
             // settle the flight through the client so that every write to the
