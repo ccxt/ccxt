@@ -364874,6 +364874,7 @@ class gate extends _abstract_gate_js__rspack_import_0/* ["default"] */.A {
     parseFundingInterval(interval) {
         const intervals = {
             '3600000': '1h',
+            '7200000': '2h',
             '14400000': '4h',
             '28800000': '8h',
             '57600000': '16h',
