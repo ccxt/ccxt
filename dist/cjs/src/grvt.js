@@ -579,7 +579,8 @@ class grvt extends grvt$1["default"] {
         if (approvedBuilderFee) {
             return true; // skip if builder fee is already approved
         }
-        const results = await Promise.all([this.privateTradingPostFullV1GetAuthorizedBuilders(), this.loadAccountInfos()]);
+        await this.loadAccountInfos();
+        const results = await Promise.all([this.privateTradingPostFullV1GetAuthorizedBuilders()]);
         //
         // {
         //     "results": [{
@@ -1745,7 +1746,9 @@ class grvt extends grvt$1["default"] {
         const nonMatchedResults = [];
         for (let i = 0; i < transfers.length; i++) {
             const transfer = transfers[i];
-            if ((onlyMainAccount && this.safeString(transfer, 'fromAccount') === '0' && this.safeString(transfer, 'toAccount') === '0') || (!onlyMainAccount && (this.safeString(transfer, 'fromAccount') !== '0' || this.safeString(transfer, 'toAccount') !== '0'))) {
+            const fromAccount = this.safeString(transfer, 'fromAccount', '');
+            const toAccount = this.safeString(transfer, 'toAccount', '');
+            if ((onlyMainAccount && fromAccount === '0' && toAccount === '0') || (!onlyMainAccount && (fromAccount !== '0' || toAccount !== '0'))) {
                 const metadata = this.safeString(this.safeDict(transfer, 'info', {}), 'transfer_metadata');
                 const parsedMetadata = this.parseJson(metadata);
                 const direction = this.safeString(parsedMetadata, 'direction');
@@ -1776,8 +1779,8 @@ class grvt extends grvt$1["default"] {
         const currency = this.currency(code);
         const defaultFromAccountId = this.safeString(this.options, 'userMainAccountId');
         const isInternal = this.inArray(fromAccount, ['trading', 'funding']) && this.inArray(toAccount, ['trading', 'funding']);
-        let fromSubAccount = fromAccount;
-        let toSubAccount = toAccount;
+        let fromSubAccount = undefined;
+        let toSubAccount = undefined;
         let paramsFundingAccountId = params;
         if (isInternal) {
             const [tradingAccountId, paramsTradingAccountId] = this.handleOptionStringAndParams(params, 'transfer', 'tradingAccountId');
@@ -1785,28 +1788,44 @@ class grvt extends grvt$1["default"] {
             if (tradingAccountId === undefined || fundingAccountId === undefined) {
                 throw new errors.ArgumentsRequired(this.id + ' transfer(): you should set (in the options or params) "tradingAccountId" and "fundingAccountId" (you can use "0" as a main funding account id)');
             }
-            fromSubAccount = (fromAccount === 'trading') ? tradingAccountId : fundingAccountId;
-            toSubAccount = (toAccount === 'trading') ? tradingAccountId : fundingAccountId;
+            if (fromAccount === 'trading') {
+                fromSubAccount = tradingAccountId;
+            }
+            else {
+                fromSubAccount = fundingAccountId;
+            }
+            if (toAccount === 'trading') {
+                toSubAccount = tradingAccountId;
+            }
+            else {
+                toSubAccount = fundingAccountId;
+            }
             paramsFundingAccountId = paramsFunding;
         }
+        const isFromFundingAccount = (fromSubAccount === 'funding') || ((fromSubAccount === undefined) && (fromAccount === 'funding'));
         const request = {
             'from_account_id': this.safeString(paramsFundingAccountId, 'from_account_id', defaultFromAccountId),
-            'from_sub_account_id': this.safeString(paramsFundingAccountId, 'from_sub_account_id', fromSubAccount),
+            'from_sub_account_id': this.safeString(paramsFundingAccountId, 'from_sub_account_id', fromAccount),
             'to_account_id': this.safeString(paramsFundingAccountId, 'to_account_id', defaultFromAccountId),
-            'to_sub_account_id': this.safeString(paramsFundingAccountId, 'to_sub_account_id', toSubAccount),
+            'to_sub_account_id': this.safeString(paramsFundingAccountId, 'to_sub_account_id', toAccount),
             'currency': currency['id'],
             'num_tokens': this.currencyToPrecision(code, amount),
             'signature': this.defaultSignature(),
             'transfer_type': 'STANDARD',
             'transfer_metadata': null,
         };
+        if ((fromSubAccount !== undefined) && (this.safeString(paramsFundingAccountId, 'from_sub_account_id') === undefined)) {
+            request['from_sub_account_id'] = fromSubAccount;
+        }
+        if ((toSubAccount !== undefined) && (this.safeString(paramsFundingAccountId, 'to_sub_account_id') === undefined)) {
+            request['to_sub_account_id'] = toSubAccount;
+        }
         let response = undefined;
         try {
             response = await this.privateTradingPostFullV1Transfer(this.extend(this.createSignedRequest(request, 'EIP712_TRANSFER_TYPE', currency), paramsFundingAccountId));
         }
         catch (error) {
             const msg = this.exceptionMessage(error);
-            const isFromFundingAccount = fromSubAccount === 'funding';
             if (isFromFundingAccount && (msg.indexOf('You are not authorized') >= 0)) {
                 throw new errors.PermissionDenied(this.id + ' transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ' + msg);
             }
@@ -2021,14 +2040,15 @@ class grvt extends grvt$1["default"] {
         const isMarketOrder = (type === 'market');
         const subAccountId = this.getSubAccountId(paramsOmitted3);
         const isReduceOnly = this.safeBool(paramsOmitted3, 'reduceOnly', false);
+        const orderMetadata = {
+            'client_order_id': clientOrderId,
+        };
         const orderRequest = {
             'sub_account_id': subAccountId,
             'time_in_force': undefined,
             'legs': [orderLeg],
             'signature': this.defaultSignature(),
-            'metadata': {
-                'client_order_id': clientOrderId,
-            },
+            'metadata': orderMetadata,
             'is_market': isMarketOrder,
             'post_only': false,
             'reduce_only': isReduceOnly,
@@ -2036,7 +2056,7 @@ class grvt extends grvt$1["default"] {
             // 'state': null,
         };
         let timeInForce = this.safeStringUpper(paramsOmitted3, 'timeInForce', 'GOOD_TILL_TIME');
-        const postOnly = this.isPostOnly(isMarketOrder, undefined, paramsOmitted3);
+        const postOnly = this.isPostOnly(isMarketOrder, false, paramsOmitted3);
         if (postOnly) {
             orderRequest['post_only'] = true;
         }
@@ -2101,7 +2121,7 @@ class grvt extends grvt$1["default"] {
             }
             // trigger by
             const triggerPriceType = this.safeStringUpper(paramsTriggerPrices, 'triggerPriceType', 'LAST');
-            orderRequest['metadata']['trigger'] = {
+            orderMetadata['trigger'] = {
                 'trigger_type': selectedType,
                 'tpsl': {
                     'trigger_by': triggerPriceType,
@@ -2109,6 +2129,7 @@ class grvt extends grvt$1["default"] {
                     'close_position': this.safeBool(paramsTriggerPrices, 'closePosition', false),
                 },
             };
+            orderRequest['metadata'] = orderMetadata;
         }
         let paramsTrigger = paramsTriggerPrices;
         if (isTriggerOrder) {
@@ -2191,7 +2212,7 @@ class grvt extends grvt$1["default"] {
         return this.parseOrder(data, market);
     }
     convertToBigIntCustom(x) {
-        return parseInt(this.numberToString(x));
+        return this.parseToInt(x);
     }
     eipMessageForOrder(order, structureType) {
         const priceMultiplier = 1000000000;
@@ -2199,7 +2220,8 @@ class grvt extends grvt$1["default"] {
         const legs = [];
         for (let i = 0; i < orderLegs.length; i++) {
             const leg = orderLegs[i];
-            const market = this.market(leg['instrument']);
+            const instrument = this.safeString(leg, 'instrument');
+            const market = this.market(instrument);
             const precisionValue = this.precisionFromString(this.safeString(market['precision'], 'base'));
             const sizeMultiplier = Math.pow(10, precisionValue);
             const size = this.safeString(leg, 'size');
@@ -2209,9 +2231,9 @@ class grvt extends grvt$1["default"] {
             const sizeParts = size.split('.');
             const sizeDec = this.safeString(sizeParts, 1, '');
             const sizeDecLength = sizeDec.length + 0; // php tr
-            const sizeDigits = parseInt(size.replace('.', ''));
-            let denominator = Math.pow(10, sizeDecLength);
-            const sizeInteger = sizeDigits * sizeMultiplier / denominator;
+            const sizeDigits = this.parseToInt(size.replace('.', ''));
+            const sizeDenominator = Math.pow(10, sizeDecLength);
+            const sizeInteger = sizeDigits * sizeMultiplier / sizeDenominator;
             const legOrder = {
                 'assetID': this.safeString(market['info'], 'instrument_hash'),
                 'contractSize': this.parseToInt(sizeInteger),
@@ -2223,9 +2245,9 @@ class grvt extends grvt$1["default"] {
                 const limitParts = price.split('.');
                 const limitDec = this.safeString(limitParts, 1, '');
                 const limitDecLength = limitDec.length + 0; // php tr
-                const priceDigits = parseInt(price.replace('.', ''));
-                denominator = Math.pow(10, limitDecLength);
-                const priceInteger = priceDigits * priceMultiplier / denominator;
+                const priceDigits = this.parseToInt(price.replace('.', ''));
+                const priceDenominator = Math.pow(10, limitDecLength);
+                const priceInteger = priceDigits * priceMultiplier / priceDenominator;
                 legOrder['limitPrice'] = this.parseToInt(priceInteger);
             }
             else {
@@ -2246,7 +2268,7 @@ class grvt extends grvt$1["default"] {
         };
         if (structureType === 'EIP712_ORDER_WITH_BUILDER_TYPE' && this.safeBool(this.options, 'builderFee', true)) {
             returnValue['builder'] = order['builder'];
-            returnValue['builderFee'] = this.parseToInt(this.convertToBigIntCustom(this.feeAmountMultiplier()) * parseFloat(this.safeString(order, 'builder_fee'))); // the order is matter for Multiply in go, b must be float64 otherwise the value would be 0
+            returnValue['builderFee'] = this.parseToInt(Precise["default"].stringMul(this.numberToString(this.feeAmountMultiplier()), this.safeString(order, 'builder_fee', '0')));
         }
         return returnValue;
     }
@@ -2991,7 +3013,7 @@ class grvt extends grvt$1["default"] {
         //        "ack": true
         //    }
         //
-        if ('ack' in order) {
+        if (this.safeBool(order, 'ack') !== undefined) {
             return this.safeOrder({
                 'info': order,
                 'id': undefined,
@@ -3017,10 +3039,12 @@ class grvt extends grvt$1["default"] {
         const filledAmounts = this.safeList(stateObj, 'traded_size', []);
         const avgPrices = this.safeList(stateObj, 'avg_fill_price', []);
         const primaryOrderIndex = 0;
-        const firstLeg = this.safeDict(legs, primaryOrderIndex);
+        const firstLeg = this.safeDict(legs, 0, {});
+        const numLegs = legs.length;
+        const hasLeg = numLegs > 0;
         const legMarketId = this.safeString(firstLeg, 'instrument');
-        const marketResolved = (firstLeg !== undefined) ? this.safeMarket(legMarketId, market) : market;
-        if (firstLeg !== undefined) {
+        const marketResolved = hasLeg ? this.safeMarket(legMarketId, market) : market;
+        if (hasLeg) {
             size = this.safeString(firstLeg, 'size');
             const isBuyingAsset = this.safeBool(firstLeg, 'is_buying_asset', false);
             side = isBuyingAsset ? 'buy' : 'sell';
@@ -3172,7 +3196,7 @@ class grvt extends grvt$1["default"] {
         const requestSignature = this.safeDict(request, 'signature', {});
         if (structureType === 'EIP712_TRANSFER_TYPE') {
             const amountMultiplier = this.convertToBigIntCustom('1000000');
-            const amountInt = request['num_tokens'] * amountMultiplier;
+            const amountInt = Precise["default"].stringMul(this.safeString(request, 'num_tokens', '0'), this.numberToString(amountMultiplier));
             if (currencyObj === undefined) {
                 throw new errors.ExchangeError(this.id + ' createSignedRequest() missing currencyObj');
             }
@@ -3196,7 +3220,7 @@ class grvt extends grvt$1["default"] {
                 'fromAccount': request['from_account_id'],
                 'toEthAddress': request['to_eth_address'],
                 'tokenCurrency': currencyObj['numericId'],
-                'numTokens': this.parseToInt(request['num_tokens'] * amountMultiplier),
+                'numTokens': this.parseToInt(Precise["default"].stringMul(this.safeString(request, 'num_tokens', '0'), this.numberToString(amountMultiplier))),
                 'nonce': requestSignature['nonce'],
                 'expiration': requestSignature['expiration'],
             };
@@ -3209,8 +3233,8 @@ class grvt extends grvt$1["default"] {
             messageData = {
                 'mainAccountID': request['main_account_id'],
                 'builderAccountID': request['builder_account_id'],
-                'maxFutureFeeRate': this.parseToInt(parseFloat(this.safeString(request, 'max_futures_fee_rate')) * amountMultiplier),
-                'maxSpotFeeRate': this.parseToInt(parseFloat(this.safeString(request, 'max_spot_fee_rate')) * amountMultiplier),
+                'maxFutureFeeRate': this.parseToInt(Precise["default"].stringMul(this.safeString(request, 'max_futures_fee_rate', '0'), this.numberToString(amountMultiplier))),
+                'maxSpotFeeRate': this.parseToInt(Precise["default"].stringMul(this.safeString(request, 'max_spot_fee_rate', '0'), this.numberToString(amountMultiplier))),
                 'nonce': requestSignature['nonce'],
                 'expiration': requestSignature['expiration'],
             };
@@ -3229,15 +3253,24 @@ class grvt extends grvt$1["default"] {
         const secretOrPrivkey = usesPrivKey ? this.privateKey : this.secret;
         const privateKeyWithoutZero = this.remove0xPrefix(secretOrPrivkey);
         const signature = crypto.ecdsa(this.hash(ethEncodedMessage, sha3_js.keccak_256, 'hex'), privateKeyWithoutZero, secp256k1_js.secp256k1, undefined);
-        request['signature'] = {
-            'signer': (signerAddress === undefined) ? this.ethGetAddressFromPrivateKey('0x' + privateKeyWithoutZero) : signerAddress,
-            'r': this.formatSignatureRS(signature['r']),
-            's': this.formatSignatureRS(signature['s']),
+        const rHex = this.safeString(signature, 'r', '');
+        const sHex = this.safeString(signature, 's', '');
+        const signatureEntry = {
+            'signer': undefined,
+            'r': this.formatSignatureRS(rHex),
+            's': this.formatSignatureRS(sHex),
             'v': this.sum(27, signature['v']),
             'expiration': requestSignature['expiration'],
             'nonce': requestSignature['nonce'],
             'chain_id': requestSignature['chain_id'],
         };
+        if (signerAddress === undefined) {
+            signatureEntry['signer'] = this.ethGetAddressFromPrivateKey('0x' + privateKeyWithoutZero);
+        }
+        else {
+            signatureEntry['signer'] = signerAddress;
+        }
+        request['signature'] = signatureEntry;
         return request;
     }
     formatSignatureRS(value) {

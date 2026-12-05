@@ -105,7 +105,7 @@ abstract class Exchange extends _Exchange {
         return this.request ('order', [ 'spot', 'v1', 'private' ], 'DELETE', params, { 'cost': 5 });
     }
 
-    spotV2PrivateGetMyTrades (params = {}): Promise<Dict> {
+    spotV2PrivateGetMyTrades (params = {}): Promise<List> {
         return this.request ('myTrades', [ 'spot', 'v2', 'private' ], 'GET', params, { 'cost': 1.2 });
     }
 

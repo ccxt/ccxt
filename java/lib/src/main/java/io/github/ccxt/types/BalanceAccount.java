@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class BalanceAccount extends TypedMap {
@@ -16,12 +17,16 @@ public final class BalanceAccount extends TypedMap {
     @SuppressWarnings("unchecked")
     public BalanceAccount(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.free = TypeHelper.safeString(data, "free");
-        this.used = TypeHelper.safeString(data, "used");
-        this.total = TypeHelper.safeString(data, "total");
-        this.debt = TypeHelper.safeString(data, "debt");
-        this.frozen = TypeHelper.safeString(data, "frozen");
-        this.info = TypeHelper.getInfo(data);
+        this.free = this.raw.get("free") instanceof String s && !s.isEmpty() ? s : null;
+        this.used = this.raw.get("used") instanceof String s && !s.isEmpty() ? s : null;
+        this.total = this.raw.get("total") instanceof String s && !s.isEmpty() ? s : null;
+        this.debt = this.raw.get("debt") instanceof String s && !s.isEmpty() ? s : null;
+        this.frozen = this.raw.get("frozen") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

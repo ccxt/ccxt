@@ -56,6 +56,14 @@ public class Future {
     }
 
     /**
+     * Join the underlying future with a caller-proven type witness.
+     */
+    @SuppressWarnings("unchecked")
+    public <T> T join() {
+        return (T) this.completableFuture.join();
+    }
+
+    /**
      * Check if this future is already resolved or rejected.
      */
     public boolean isDone() {
@@ -71,16 +79,18 @@ public class Future {
         Future result = new Future();
         AtomicBoolean settled = new AtomicBoolean(false);
         for (Future f : futures) {
-            f.completableFuture.whenComplete((val, ex) -> {
-                if (settled.compareAndSet(false, true)) {
-                    if (ex != null) {
-                        result.completableFuture.completeExceptionally(ex);
-                    } else {
-                        result.completableFuture.complete(val);
-                    }
-                }
-            });
+            f.completableFuture.whenComplete((val, ex) -> settleRaceWinner(settled, result, val, ex));
         }
         return result;
+    }
+
+    private static void settleRaceWinner(AtomicBoolean settled, Future result, Object val, Throwable ex) {
+        if (settled.compareAndSet(false, true)) {
+            if (ex != null) {
+                result.completableFuture.completeExceptionally(ex);
+            } else {
+                result.completableFuture.complete(val);
+            }
+        }
     }
 }

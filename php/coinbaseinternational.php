@@ -567,7 +567,7 @@ class coinbaseinternational extends Exchange {
     }
 
     public function parse_market(array $market): array {
-        $instrumentName = $this->safe_string($market, 'instrument_name');
+        $instrumentName = $this->safe_string($market, 'instrument_name', '');
         $lowercaseId = $this->safe_string_lower($market, 'instrument_name');
         $baseId = $this->safe_string($market, 'base_currency');
         $quoteId = $this->safe_string($market, 'counter_currency');
@@ -624,7 +624,7 @@ class coinbaseinternational extends Exchange {
             if ($optionType === 'call') {
                 $optionTypeLetter = 'C';
             }
-            $strikeString = $this->number_to_string($strike);
+            $strikeString = $this->safe_string($market, 'strike', '');
             $symbol = $symbol . '-' . $strikeString . '-' . $optionTypeLetter;
         }
         $marketStructure = array(
@@ -906,7 +906,14 @@ class coinbaseinternational extends Exchange {
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
         $isArray = (gettype($ohlcv) === 'array' && array_keys($ohlcv) === array_keys(array_keys($ohlcv)));
         if ($isArray) {
-            return $ohlcv;
+            return array(
+                $this->safe_integer($ohlcv, 0),
+                $this->safe_number($ohlcv, 1),
+                $this->safe_number($ohlcv, 2),
+                $this->safe_number($ohlcv, 3),
+                $this->safe_number($ohlcv, 4),
+                $this->safe_number($ohlcv, 5),
+            );
         }
         return array(
             $this->parse8601($this->safe_string_2($ohlcv, 'start', 'time')),
@@ -989,8 +996,8 @@ class coinbaseinternational extends Exchange {
         return $this->parse_funding_rate_histories($rawRates, $market, $since, $limit);
     }
 
-    public function parse_funding_rate_history(mixed $info, ?array $market = null): array {
-        $fundingRate = $this->parse_funding_rate($info, $market);
+    public function parse_funding_rate_history(array $info, ?array $market = null): array {
+        $fundingRate = $this->parse_funding_rate($this->extend(array(), $info), $market);
         return array(
             'info' => $info,
             'symbol' => $fundingRate['symbol'],
@@ -1056,8 +1063,8 @@ class coinbaseinternational extends Exchange {
         }
         $tickers = array();
         for ($i = 0; $i < count($symbolsResolved); $i++) {
-            $symbol = $this->safe_string($symbolsResolved, $i);
-            if ($symbol === null) {
+            $symbol = $this->safe_string($symbolsResolved, $i, '');
+            if ($symbol === '') {
                 continue;
             }
             $ticker = $this->fetch_ticker($symbol, $paramsResolved);
@@ -1289,7 +1296,7 @@ class coinbaseinternational extends Exchange {
         }
         $this->authenticate_v2();
         $code = $this->safe_string($paramsResolved, 'code');
-        $paramsOmitted = $paramsResolved;
+        $paramsOmitted = $this->extend(array(), $paramsResolved);
         if ($this->is_native_deribit_credentials()) {
             $paramsOmitted = $this->omit($paramsResolved, 'code');
         }
@@ -1541,27 +1548,25 @@ class coinbaseinternational extends Exchange {
         // }
         //
         $result = $this->safe_dict($response, 'result', array());
+        $summaries = $this->safe_list($result, 'summaries');
         if (!$this->is_native_deribit_credentials()) {
             // Account summaries are arrays; retain the gateway info shape without dropping balances.
-            $summaries = $this->safe_list($result, 'summaries');
             if ($summaries !== null) {
-                return $this->parse_balance_list($summaries);
+                return $this->parse_balance_list($summaries, $summaries);
             }
-            return $this->parse_balance_list($this->safe_dict($result, 'summaries', array()));
+            // a missing summary row has no currency, so the loop skips it
+            return $this->parse_balance_list($this->safe_dict($result, 'summaries', array()), array( $this->safe_dict($result, 'summaries', array()) ));
         }
-        return $this->parse_balance_list($result);
+        if ($summaries !== null) {
+            return $this->parse_balance_list($result, $summaries);
+        }
+        return $this->parse_balance_list($result, array( $result ));
     }
 
-    public function parse_balance_list(mixed $response): array {
+    public function parse_balance_list(mixed $response, array $summaries): array {
         $result = array(
             'info' => $response,
         );
-        $summaries = array( $response );
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            $summaries = $response;
-        } elseif ($this->is_native_deribit_credentials()) {
-            $summaries = $this->safe_list($response, 'summaries', array( $response ));
-        }
         for ($i = 0; $i < count($summaries); $i++) {
             $data = $this->safe_dict($summaries, $i);
             $currencyId = $this->safe_string($data, 'currency');
@@ -2135,7 +2140,7 @@ class coinbaseinternational extends Exchange {
          * @param {float} $amount unified order quantity
          * @return {string} precision-formatted exchange order $amount
          */
-        $amountString = $this->amount_to_precision($market['symbol'], $amount);
+        $amountString = $this->amount_to_precision($this->safe_string($market, 'symbol'), $amount);
         if ($this->safe_bool($market, 'contract', false)) {
             return Precise::string_mul($amountString, $this->safe_string($market, 'contractSize'));
         }
@@ -3126,10 +3131,12 @@ class coinbaseinternational extends Exchange {
          */
         $uri = null;
         if (($url !== null) && ($method !== null)) {
-            $uri = $method . ' ' . str_replace('https://', '', $url);
-            $quesPos = mb_strpos($uri, '?');
+            $fullUri = $method . ' ' . str_replace('https://', '', $url);
+            $quesPos = mb_strpos($fullUri, '?');
             if ($quesPos > 0) {
-                $uri = mb_substr($uri, 0, $quesPos - 0);
+                $uri = mb_substr($fullUri, 0, $quesPos - 0);
+            } else {
+                $uri = $fullUri;
             }
         }
         $nonce = $this->random_bytes(16);
@@ -3382,7 +3389,7 @@ class coinbaseinternational extends Exchange {
         return (strlen($this->apiKey) === 8) && (strlen($this->secret) === 43);
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         //
         //     { "jsonrpc": "2.0", "id": 1, "error": { "code": 13004, "message": "invalid_credentials" } }
         //

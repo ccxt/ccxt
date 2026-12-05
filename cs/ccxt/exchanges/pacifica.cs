@@ -819,8 +819,8 @@ public partial class pacifica : Exchange
     public async virtual Task<List<ccxt.MarketInterface>> FetchSwapMarkets(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> markets = ccxt.BaseExchange.FromMarketInterfaceList(await this.FetchMarkets(parameters));
-        return ccxt.BaseExchange.ToMarketInterfaceList(this.filterBy(markets, "type", "swap"));
+        List<ccxt.MarketInterface> markets = await this.FetchMarkets(parameters);
+        return this.filterBy(markets, "type", "swap");
     }
 
     public override Dictionary<string, object> parseMarket(object market)
@@ -1075,10 +1075,10 @@ public partial class pacifica : Exchange
         IList<object> userAccountparamsOriginAndSingleAddressVariable = (IList<object>)this.handleOriginAndSingleAddress("fetchLeverage", parameters);
         string? userAccount = (string)userAccountparamsOriginAndSingleAddressVariable[0];
         IDictionary<string, object> paramsOriginAndSingleAddress = ((IDictionary<string, object>)userAccountparamsOriginAndSingleAddressVariable[1]);
-        object settings = null;
+        IDictionary<string, object> settings = null;
         if ((userAccount == this.walletAddress))
         {
-            settings = this.handleOption("fetchLeverage", "settings");
+            settings = this.handleOptionDict("fetchLeverage", "settings");
         } else
         {
             Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1091,14 +1091,14 @@ public partial class pacifica : Exchange
         {
             // NOTE: Upon account creation, all markets have margin settings default to cross margin and leverage default to max.
             // When querying this endpoint, all markets with default margin and leverage settings on this account will return blank.
-            return ccxt.BaseExchange.ToLeverage(this.parseLeverageFromMarket(market));
+            return new ccxt.Leverage(this.parseLeverageFromMarket(market));
         } else
         {
-            return ccxt.BaseExchange.ToLeverage(this.parseLeverageFromSetting(symbol, setting));
+            return new ccxt.Leverage(this.parseLeverageFromSetting(symbol, setting));
         }
     }
 
-    public virtual object parseLeverageFromSetting(string? symbol, IDictionary<string, object> setting)
+    public virtual Dictionary<string, object> parseLeverageFromSetting(string? symbol, IDictionary<string, object> setting)
     {
         // {
         //   "WLFI/USDC:USDC": {
@@ -1125,7 +1125,7 @@ public partial class pacifica : Exchange
         };
     }
 
-    public virtual object parseLeverageFromMarket(IDictionary<string, object> market)
+    public virtual Dictionary<string, object> parseLeverageFromMarket(IDictionary<string, object> market)
     {
         IDictionary<string, object> marketLimits = this.safeDict(market, "limits", new Dictionary<string, object>() {});
         IDictionary<string, object> leverageLimits = this.safeDict(marketLimits, "leverage", new Dictionary<string, object>() {});
@@ -1171,14 +1171,15 @@ public partial class pacifica : Exchange
         //   "error": null,
         //   "code": null
         // }
-        return this.parseAccountSettings(this.safeList(response, "data", new List<object>() {}));
+        List<object> settings = this.safeList(response, "data", new List<object>() {});
+        return this.parseAccountSettings(settings);
     }
 
     public async virtual Task loadAccountSettings(bool? refresh = null, IDictionary<string, object>? parameters = null)
     {
         refresh ??= false;
         parameters ??= new Dictionary<string, object>();
-        object settings = this.handleOption("loadAccountSettings", "settings");
+        IDictionary<string, object> settings = this.handleOptionDict("loadAccountSettings", "settings");
         if (((settings == null)) || (refresh == true))
         {
             this.options["settings"] = this.createSafeDictionary();
@@ -1197,10 +1198,10 @@ public partial class pacifica : Exchange
         Dictionary<string, object> settingsBySymbol = new Dictionary<string, object>() {};
         for (int i = 0; i < settingsLen; i++)
         {
-            object setting = (settings != null && i < settings.Count ? settings[i] : null);
+            IDictionary<string, object> setting = ((IDictionary<string, object>)(settings != null && i < settings.Count ? settings[i] : null));
             string? marketId = this.safeString(setting, "symbol");
             Dictionary<string, object> market = this.safeMarket(marketId);
-            string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+            string? symbol = this.safeString(market, "symbol", "");
             settingsBySymbol[(string)symbol] = setting;
         }
         return settingsBySymbol;
@@ -1223,10 +1224,10 @@ public partial class pacifica : Exchange
         IList<object> userAccountparamsOriginAndSingleAddressVariable = (IList<object>)this.handleOriginAndSingleAddress("fetchMarginMode", parameters);
         string? userAccount = (string)userAccountparamsOriginAndSingleAddressVariable[0];
         IDictionary<string, object> paramsOriginAndSingleAddress = ((IDictionary<string, object>)userAccountparamsOriginAndSingleAddressVariable[1]);
-        object settings = null;
+        IDictionary<string, object> settings = null;
         if ((userAccount == this.walletAddress))
         {
-            settings = this.handleOption("fetchMarginMode", "settings");
+            settings = this.handleOptionDict("fetchMarginMode", "settings");
         } else
         {
             Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1248,14 +1249,14 @@ public partial class pacifica : Exchange
         {
             // NOTE: Upon account creation, all markets have margin settings default to cross margin and leverage default to max.
             // When querying this endpoint, all markets with default margin and leverage settings on this account will return blank.
-            return ccxt.BaseExchange.ToMarginMode(new Dictionary<string, object>() {                 { "symbol", symbol },                 { "marginMode", this.handleOption("fetchMarginMode", "defaultMarginMode", "cross") },             });
+            return new ccxt.MarginMode(new Dictionary<string, object>() {                 { "symbol", symbol },                 { "marginMode", this.handleOption("fetchMarginMode", "defaultMarginMode", "cross") },             });
         } else
         {
-            return ccxt.BaseExchange.ToMarginMode(this.parseMarginModeFromSetting(symbol, setting));
+            return new ccxt.MarginMode(this.parseMarginModeFromSetting(symbol, setting));
         }
     }
 
-    public virtual object parseMarginModeFromSetting(string? symbol, IDictionary<string, object> setting)
+    public virtual Dictionary<string, object> parseMarginModeFromSetting(string? symbol, IDictionary<string, object> setting)
     {
         // {
         //       "symbol": "WLFI",
@@ -1385,10 +1386,10 @@ public partial class pacifica : Exchange
         //   }
         //
         List<object> result = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingRates(this.parseFundingRates(result, symbols));
+        return new ccxt.FundingRates(this.parseFundingRates(result, symbols));
     }
 
-    public override Dictionary<string, object> parseFundingRate(object info, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> info, IDictionary<string, object> market = null)
     {
         //
         //      {
@@ -1405,8 +1406,8 @@ public partial class pacifica : Exchange
         //       }
         //
         string? marketId = this.safeString(info, "symbol");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
+        string? symbol = this.safeString(marketResolved, "symbol");
         double? funding = this.safeNumber(info, "funding");
         double? markPx = this.safeNumber(info, "mark");
         double? oraclePx = this.safeNumber(info, "oracle");
@@ -1466,7 +1467,7 @@ public partial class pacifica : Exchange
         IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit,timeframeVar, paramsPaginate, defaultMaxLimit));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, defaultMaxLimit);
         }
         Int64? limitValue = ((limit == null)) ? defaultMaxLimit : limit;
         string? tf = this.safeString(this.timeframes, timeframeVar, timeframeVar);
@@ -1476,27 +1477,26 @@ public partial class pacifica : Exchange
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
             { "interval", tf },
         };
-        object sinceValue = since;
         IList<object> requestUntilparamsUntilVariable = (IList<object>)this.handleUntilOption("end_time", request, paramsPaginate);
         Dictionary<string, object> requestUntil = (Dictionary<string, object>)requestUntilparamsUntilVariable[0];
         IDictionary<string, object> paramsUntil = ((IDictionary<string, object>)requestUntilparamsUntilVariable[1]);
-        if ((this.safeInteger(requestUntil, "end_time") == null))
+        Int64? untilEnd = this.safeInteger(requestUntil, "end_time");
+        Int64? startTime = this.parseToInt((nowMs - (limitValue * duration)));
+        if ((untilEnd != null))
         {
-            if ((sinceValue == null))
-            {
-                sinceValue = (nowMs - (limitValue * duration));
-            }
-            Int64? windowEnd = this.parseToInt(this.sum(((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? (hx4x.GetType() == typeof(Int64) ? (object)((Int64)hx4x - (Int64)hx4y) : hx4x.GetType() == typeof(double) ? (object)((double)hx4x - Convert.ToDouble(hx4y)) : null) : null))(sinceValue, 1), (limitValue * duration)));
-            Int64? until = ((windowEnd > nowMs)) ? nowMs : windowEnd;
-            requestUntil["end_time"] = until;
-        } else
-        {
-            if ((sinceValue == null))
-            {
-                sinceValue = subtract(GetValue(requestUntil, "end_time"), (limitValue * duration));
-            }
+            startTime = this.parseToInt((untilEnd - (limitValue * duration)));
         }
-        requestUntil["start_time"] = sinceValue;
+        if ((since != null))
+        {
+            startTime = this.parseToInt(since);
+        }
+        if ((untilEnd == null))
+        {
+            Int64? windowEnd = this.parseToInt(this.sum((startTime - 1), (limitValue * duration)));
+            Int64? until = (windowEnd > nowMs) ? nowMs : windowEnd;
+            requestUntil["end_time"] = until;
+        }
+        requestUntil["start_time"] = startTime;
         Dictionary<string, object> response = await this.publicGetKline(this.extend(requestUntil, paramsUntil));
         //
         // {
@@ -1523,7 +1523,7 @@ public partial class pacifica : Exchange
         return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(candles, market,timeframeVar, since, limit));
     }
 
-    public override IList<object> parseOHLCV(object ohlcv, object market = null)
+    public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1623,7 +1623,7 @@ public partial class pacifica : Exchange
         int defaultLimit = 100; // Default max limit
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallCursor("fetchMyTrades", symbol, since, limit, paramsOriginAndSingleAddress, "next_cursor", "cursor", null, defaultLimit));
+            return await this.fetchPaginatedCallCursor("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsOriginAndSingleAddress, "next_cursor", "cursor", null, defaultLimit);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         IList<object> requestUntilparamsUntilVariable = (IList<object>)this.handleUntilOption("end_time", request, paramsOriginAndSingleAddress);
@@ -1707,7 +1707,7 @@ public partial class pacifica : Exchange
         string? amount = this.safeString(trade, "amount");
         string? marketId = this.safeString(trade, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        string? symbol = this.safeString(marketResolved, "symbol");
         string? id = this.safeString(trade, "history_id");
         string? side = this.safeString(trade, "side");
         if (side == "open_long")
@@ -1828,7 +1828,7 @@ public partial class pacifica : Exchange
         return this.safeOrder(new Dictionary<string, object>() {             { "id", orderId },             { "status", status },             { "info", response },             { "symbol", symbol },         });
     }
 
-    public virtual List<object> createOrderRequest(string? symbol, string? type, string? side, object amount, object price = null, object parameters = null)
+    public virtual List<object> createOrderRequest(string? symbol, string? type, string? side, double? amount, double? price = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((type == null))
@@ -1885,7 +1885,7 @@ public partial class pacifica : Exchange
         {
             operationType = "create_market_order";
             sigPayload["reduce_only"] = reduceOnly;
-            object defaultSlippage = this.handleOption("createOrder", "defaultSlippage", "0.5");
+            string? defaultSlippage = this.handleOptionString("createOrder", "defaultSlippage", "0.5");
             string? slippage = this.safeString2(parameters, "slippage", "slippage_percent", defaultSlippage);
             sigPayload["slippage_percent"] = slippage;
         } else if ((isTakeProfitOrder || isStopLossOrder) && ((price == null)))
@@ -1991,8 +1991,8 @@ public partial class pacifica : Exchange
         //  Create (Only Limit or Market, never stop order or tpsl order)
         //  Cancel (Only common (limit) orders)
         //
-        int lenActions = actions?.Count ?? 0;
-        object maxLenOption = this.handleOption("batchOrdersRequest", "batchOrdersMax");
+        int lenActions = (actions?.Count ?? 0);
+        Int64? maxLenOption = this.handleOptionInteger("batchOrdersRequest", "batchOrdersMax");
         if ((maxLenOption != null))
         {
             Int64? maxLen = this.parseToInt(maxLenOption);
@@ -2018,8 +2018,9 @@ public partial class pacifica : Exchange
             string? side = this.safeString(order, "side");
             string? price = this.safeString(order, "price");
             string? type = this.safeString(order, "type", "limit");
-            IDictionary<string, object> orderParams = this.safeDict(order, "params", new Dictionary<string, object>() {});
-            orderParams["timestamp"] = timestamp;
+            Dictionary<string, object> orderParams = this.extend(this.safeDict(order, "params", new Dictionary<string, object>() {}), new Dictionary<string, object>() {
+                { "timestamp", timestamp },
+            });
             string? amount = this.safeString(order, "amount");
             double? amountNumber = this.parseNumber(amount);
             double? priceNumber = this.parseNumber(price);
@@ -2171,7 +2172,7 @@ public partial class pacifica : Exchange
         return ccxt.BaseExchange.ToOrderList(ordersToReturn);
     }
 
-    public virtual Dictionary<string, object> cancelOrdersRequest(IList<object> ids, object symbol = null, IDictionary<string, object> parameters = null)
+    public virtual Dictionary<string, object> cancelOrdersRequest(IList<object> ids, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         List<object> actions = new List<object>() {};
@@ -2189,7 +2190,7 @@ public partial class pacifica : Exchange
         Dictionary<string, object> paramsOmitted = this.omit(parameters, "clientOrderIds");
         for (int i = 0; i < clientOrderIds.Count; i++)
         {
-            object cloid = clientOrderIds[i];
+            string? cloid = this.safeValue<string>(clientOrderIds, i);
             Dictionary<string, object> cloidParams = new Dictionary<string, object>() {
                 { "clientOrderId", cloid },
             };
@@ -2311,7 +2312,7 @@ public partial class pacifica : Exchange
         return this.safeOrder(new Dictionary<string, object>() {             { "id", id },             { "status", status },             { "info", response },             { "symbol", symbol },         });
     }
 
-    public virtual Dictionary<string, object> cancelOrderRequest(object id, object symbol = null, IDictionary<string, object> parameters = null)
+    public virtual Dictionary<string, object> cancelOrderRequest(object id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> market = this.market(symbol);
@@ -2376,7 +2377,7 @@ public partial class pacifica : Exchange
         return this.safeOrder(new Dictionary<string, object>() {             { "id", orderId },             { "info", response },             { "symbol", symbol },         });
     }
 
-    public virtual Dictionary<string, object> editOrderRequest(string? id, object symbol, string? type, string? side, object amount, object price, IDictionary<string, object> market, IDictionary<string, object> parameters = null)
+    public virtual Dictionary<string, object> editOrderRequest(string? id, string? symbol, string? type, string? side, double? amount, double? price, IDictionary<string, object> market, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((side == null))
@@ -2446,7 +2447,7 @@ public partial class pacifica : Exchange
         int defaultLimit = 100; // Default max limit
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingRateHistoryList(await this.fetchPaginatedCallCursor("fetchFundingRateHistory", symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, defaultLimit));
+            return await this.fetchPaginatedCallCursor("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, defaultLimit);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
@@ -2475,21 +2476,21 @@ public partial class pacifica : Exchange
         // }
         //
         List<object> data = this.addPaginationCursorToResult(response);
-        List<object> result = new List<object>() {};
+        List<ccxt.FundingRateHistory> result = new List<ccxt.FundingRateHistory>() {};
         for (int i = 0; i < (data?.Count ?? 0); i++)
         {
-            object entry = data[i];
+            IDictionary<string, object> entry = ((IDictionary<string, object>)data[i]);
             Int64? timestamp = this.safeInteger(entry, "created_at");
-            result.Add(new Dictionary<string, object>() {
+            result.Add(new ccxt.FundingRateHistory(new Dictionary<string, object>() {
                 { "info", entry },
                 { "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null) },
                 { "fundingRate", this.safeNumber(entry, "funding_rate") },
                 { "timestamp", timestamp },
                 { "datetime", this.iso8601(timestamp) },
-            });
+            }));
         }
-        List<object> sorted = this.sortBy(result, "timestamp");
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.filterBySinceLimit(sorted, since, limit, "timestamp"));
+        List<ccxt.FundingRateHistory> sorted = this.sortBy(result, "timestamp");
+        return this.filterBySinceLimit(sorted, since, limit, "timestamp");
     }
 
     /**
@@ -2508,7 +2509,7 @@ public partial class pacifica : Exchange
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
         Dictionary<string, object> response = await this.publicGetInfoPrices(parameters);
         //
         //  {
@@ -2535,7 +2536,7 @@ public partial class pacifica : Exchange
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         for (int i = 0; i < data.Count; i++)
         {
-            object info = data[i];
+            IDictionary<string, object> info = ((IDictionary<string, object>)data[i]);
             ccxt.Ticker ticker = this.parseTicker(info);
             string? symbol = ticker.symbol;
             if ((symbol != null))
@@ -2543,10 +2544,10 @@ public partial class pacifica : Exchange
                 result[(string)symbol] = ccxt.BaseExchange.FromTicker(ticker);
             }
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(result, "symbol", symbolsNormalized));
+        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((result == null ? null : new List<object>(result.Values)), "symbol", symbolsNormalized));
     }
 
-    public override ccxt.Ticker parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -2564,7 +2565,7 @@ public partial class pacifica : Exchange
         //
         string? marketId = this.safeString(ticker, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        string? symbol = this.safeString(marketResolved, "symbol");
         Int64? timestamp = this.safeInteger(ticker, "timestamp");
         return this.safeTicker(new Dictionary<string, object>() {
             { "symbol", symbol },
@@ -2739,7 +2740,7 @@ public partial class pacifica : Exchange
         int defaultLimit = 100; // max default 100
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOrderList(await this.fetchPaginatedCallCursor("fetchOrders", symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, defaultLimit));
+            return await this.fetchPaginatedCallCursor("fetchOrders", this.FetchOrders, symbol, since, limit, paramsPaginate, "next_cursor", "cursor", null, defaultLimit);
         }
         IList<object> userAddressparamsOriginAndSingleAddressVariable = (IList<object>)this.handleOriginAndSingleAddress("fetchOrders", paramsPaginate);
         string? userAddress = (string)userAddressparamsOriginAndSingleAddressVariable[0];
@@ -2799,10 +2800,10 @@ public partial class pacifica : Exchange
         {
             if (((paginationCursor != null)) && (dataLength > 0))
             {
-                IDictionary<string, object> first = ((IDictionary<string, object>)(data != null && 0 < data.Count ? data[0] : null));
-                first["next_cursor"] = paginationCursor;
-                first["has_more"] = hasMore;
-                ((List<object>)data)[Convert.ToInt32(0)] = first;
+                ((List<object>)data)[Convert.ToInt32(0)] = this.extend((data != null && 0 < data.Count ? data[0] : null), new Dictionary<string, object>() {
+                    { "next_cursor", paginationCursor },
+                    { "has_more", hasMore },
+                });
             }
         }
         return data;
@@ -2883,12 +2884,11 @@ public partial class pacifica : Exchange
         // return last state, history_id is the per-event sequence, created_at can tie within a millisecond
         List<object> sorted = this.sortBy(data, "history_id", true);
         int lastIdx = (sorted?.Count ?? 0);
-        object lastInfo = new Dictionary<string, object>() {};
         if (lastIdx > 0)
         {
-            lastInfo = (sorted != null && 0 < sorted.Count ? sorted[0] : null);
+            return this.parseOrder(this.safeDict(sorted, 0, new Dictionary<string, object>() {}), market);
         }
-        return this.parseOrder(lastInfo, market);
+        return this.parseOrder(new Dictionary<string, object>() {}, market);
     }
 
     public virtual string? parseOrderStatus(string? status)
@@ -2944,7 +2944,7 @@ public partial class pacifica : Exchange
         return this.safeString(statuses, status, status);
     }
 
-    public override ccxt.Order parseOrder(object order, IDictionary<string, object> market = null)
+    public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         // fetchOpenOrders
@@ -3034,7 +3034,7 @@ public partial class pacifica : Exchange
         //
         string? marketId = this.safeString2(order, "symbol", "s");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        string? symbol = this.safeString(marketResolved, "symbol");
         Int64? timestamp = this.safeInteger2(order, "created_at", "ct");
         string? status = this.safeString2(order, "order_status", "os", "open"); // open if method is fetchOpenOrders
         string? side = this.safeString(order, "side", "d");
@@ -3093,7 +3093,7 @@ public partial class pacifica : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(new List<object>() {symbol}, parameters));
-        return ccxt.BaseExchange.ToPosition(this.safeDict(positions, 0, new Dictionary<string, object>() {}));
+        return new ccxt.Position(this.safeDict(positions, 0, new Dictionary<string, object>() {}));
     }
 
     /**
@@ -3116,7 +3116,7 @@ public partial class pacifica : Exchange
         IList<object> userAddressparamsOriginAndSingleAddressVariable = (IList<object>)this.handleOriginAndSingleAddress("fetchPositions", parameters);
         string? userAddress = (string)userAddressparamsOriginAndSingleAddressVariable[0];
         IDictionary<string, object> paramsOriginAndSingleAddress = ((IDictionary<string, object>)userAddressparamsOriginAndSingleAddressVariable[1]);
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "account", userAddress },
         };
@@ -3144,12 +3144,13 @@ public partial class pacifica : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < data.Count; i++)
         {
-            result.Add(this.parsePosition(data[i], null));
+            Dictionary<string, object> parsedPosition = this.parsePosition(this.safeDict(data, i, new Dictionary<string, object>() {}), null);
+            result.Add(parsedPosition);
         }
         return ccxt.BaseExchange.ToPositionList(this.filterByArrayPositions(result, "symbol", symbolsNormalized));
     }
 
-    public override Dictionary<string, object> parsePosition(object position, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parsePosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -3165,8 +3166,8 @@ public partial class pacifica : Exchange
         //     }
         //
         string? marketId = this.safeString(position, "symbol");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
+        string? symbol = this.safeString(marketResolved, "symbol");
         string? margin = this.safeString(position, "margin");
         bool? rawIsolated = this.safeBool(position, "isolated");
         bool isIsolated = ((margin != null)) && (margin != "0");
@@ -3219,7 +3220,7 @@ public partial class pacifica : Exchange
      * @param {int} [params.expiryWindow] time to live in milliseconds
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string operationType = "update_margin_mode";
@@ -3256,7 +3257,7 @@ public partial class pacifica : Exchange
      * @param {int} [params.expiryWindow] time to live in milliseconds
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string operationType = "update_leverage";
@@ -3360,7 +3361,7 @@ public partial class pacifica : Exchange
         //   "code": null
         // }
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToTradingFeeInterface(this.parseTradingFee(data, market));
+        return new ccxt.TradingFeeInterface(this.parseTradingFee(data, market));
     }
 
     /**
@@ -3394,7 +3395,7 @@ public partial class pacifica : Exchange
             string? symbol = ((string)symbols[i]);
             result[(string)symbol] = this.parseTradingFee(data, this.market(symbol));
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     public virtual Dictionary<string, object> parseTradingFee(IDictionary<string, object> fee, IDictionary<string, object>? market = null)
@@ -3449,7 +3450,7 @@ public partial class pacifica : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         Dictionary<string, object> response = await this.publicGetInfoPrices(parameters);
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToOpenInterests(this.parseOpenInterests(data, symbolsNormalized));
+        return new ccxt.OpenInterests(this.parseOpenInterests(data, symbolsNormalized));
     }
 
     /**
@@ -3469,13 +3470,13 @@ public partial class pacifica : Exchange
             await this.loadMarkets();
         }
         string? symbolValue = this.symbol(symbol);
-        Dictionary<string, object> ois = ccxt.BaseExchange.FromOpenInterests(await this.FetchOpenInterests(new List<object>() {symbolValue}, parameters));
-        IDictionary<string, object> oi = this.safeDict(ois, symbolValue);
+        ccxt.OpenInterests ois = await this.FetchOpenInterests(new List<object>() {symbolValue}, parameters);
+        ccxt.OpenInterest? oi = (ois.openInterests != null && symbolValue != null && ois.openInterests.ContainsKey(symbolValue)) ? ois.openInterests[symbolValue] : default(ccxt.OpenInterest?);
         if ((oi == null))
         {
             throw new BadSymbol (((this.id + " fetchOpenInterest() could not find open interest for ") + symbolValue)) ;
         }
-        return ccxt.BaseExchange.ToOpenInterest(oi);
+        return oi.Value;
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)
@@ -3495,7 +3496,7 @@ public partial class pacifica : Exchange
         //     }
         //
         string? marketId = this.safeString(interest, "symbol");
-        object marketResolved = ((marketId != null)) ? this.safeMarket(marketId, market) : market;
+        IDictionary<string, object> marketResolved = ((marketId != null)) ? this.safeMarket(marketId,((IDictionary<string, object>)market)) : market;
         string? symbol = null;
         if ((marketId != null))
         {
@@ -3549,7 +3550,7 @@ public partial class pacifica : Exchange
         int defaultLimit = 100; // Default max limit
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToLedgerEntryList(await this.fetchPaginatedCallCursor("fetchLedger", code, since, limit, paramsOriginAndSingleAddress, "next_cursor", "cursor", null, defaultLimit));
+            return await this.fetchPaginatedCallCursor("fetchLedger", this.FetchLedger, code, since, limit, paramsOriginAndSingleAddress, "next_cursor", "cursor", null, defaultLimit);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "account", userAddress },
@@ -3575,10 +3576,10 @@ public partial class pacifica : Exchange
         //   "has_more": true
         // }
         List<object> data = this.addPaginationCursorToResult(response);
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(data, null, since, limit));
+        return this.parseLedger(data, null, since, limit);
     }
 
-    public override Dictionary<string, object> parseLedgerEntry(object item, IDictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseLedgerEntry(IDictionary<string, object> item, IDictionary<string, object> currency = null)
     {
         //
         //     {
@@ -3709,7 +3710,7 @@ public partial class pacifica : Exchange
         return ccxt.BaseExchange.ToTransactionList(this.filterBySinceLimit(withdrawals, since, limit, "timestamp"));
     }
 
-    public override Dictionary<string, object> parseTransaction(object transaction, IDictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseTransaction(IDictionary<string, object> transaction, IDictionary<string, object> currency = null)
     {
         //
         //     {
@@ -3727,6 +3728,7 @@ public partial class pacifica : Exchange
         };
         string? eventType = this.safeString(transaction, "event_type");
         string? amount = this.safeString(transaction, "amount");
+        string? currencyCode = this.safeCurrencyCode("USDC", currency);
         return new Dictionary<string, object>() {
             { "info", transaction },
             { "id", null },
@@ -3742,7 +3744,7 @@ public partial class pacifica : Exchange
             { "tagFrom", null },
             { "type", this.safeString(types, eventType) },
             { "amount", this.parseNumber(Precise.stringAbs(amount)) },
-            { "currency", this.safeCurrencyCode("USDC", currency) },
+            { "currency", currencyCode },
             { "status", null },
             { "updated", null },
             { "comment", null },
@@ -3793,7 +3795,7 @@ public partial class pacifica : Exchange
         int defaultLimit = 100;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingHistoryList(await this.fetchPaginatedCallCursor("fetchFundingHistory", symbol, since, limit, paramsOriginAndSingleAddress, "next_cursor", "cursor", null, defaultLimit));
+            return await this.fetchPaginatedCallCursor("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsOriginAndSingleAddress, "next_cursor", "cursor", null, defaultLimit);
         }
         Dictionary<string, object> response = await this.publicGetFundingHistory(this.extend(request, paramsOriginAndSingleAddress));
         // {
@@ -3814,10 +3816,10 @@ public partial class pacifica : Exchange
         //   "has_more": true
         // }
         List<object> data = this.addPaginationCursorToResult(response);
-        return ccxt.BaseExchange.ToFundingHistoryList(this.parseIncomes(data, market, since, limit));
+        return this.parseIncomes(data, market, since, limit);
     }
 
-    public override Dictionary<string, object> parseIncome(object income, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseIncome(IDictionary<string, object> income, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -3833,8 +3835,8 @@ public partial class pacifica : Exchange
         string? id = this.safeString(income, "history_id");
         Int64? timestamp = this.safeInteger(income, "created_at");
         string? marketId = this.safeString(income, "symbol");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
+        string? symbol = this.safeString(marketResolved, "symbol");
         string? amount = this.safeString(income, "payout");
         string? code = this.safeCurrencyCode("USDC");
         double? rate = this.safeNumber(income, "rate");
@@ -3891,10 +3893,10 @@ public partial class pacifica : Exchange
         // }
         //
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToTransferEntry(this.extend(this.parseTransfer(data, currency), new Dictionary<string, object>() {             { "amount", amount },             { "fromAccount", this.safeString(request, "account") },             { "toAccount", toAccount },         }));
+        return new ccxt.TransferEntry(this.extend(this.parseTransfer(data, currency), new Dictionary<string, object>() {             { "amount", amount },             { "fromAccount", this.safeString(request, "account") },             { "toAccount", toAccount },         }));
     }
 
-    public override Dictionary<string, object> parseTransfer(object transfer, IDictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
     {
         //
         // {
@@ -3970,9 +3972,8 @@ public partial class pacifica : Exchange
         {
             throw new ArgumentsRequired ((this.id + " createSubAccount() requires a \"subAccountPrivateKey\"!")) ;
         }
-        IList<object> timestampparamsTimestampVariable = (IList<object>)this.handleParamInteger(paramsSubAccountPrivateKey, "timestamp", this.milliseconds());
-        Int64? timestamp = (Int64?)timestampparamsTimestampVariable[0];
-        IDictionary<string, object> paramsTimestamp = ((IDictionary<string, object>)timestampparamsTimestampVariable[1]);
+        Int64? timestamp = this.safeInteger(paramsSubAccountPrivateKey, "timestamp", this.milliseconds());
+        Dictionary<string, object> paramsTimestamp = this.omit(paramsSubAccountPrivateKey, "timestamp");
         (Int64?, object) expiryWindowparamsExpiryWindowVariable = this.handleOptionIntegerAndParams2(paramsTimestamp, "createSubAccount", "expiryWindow", "expiry_window", 5000);
         Int64? expiryWindow = expiryWindowparamsExpiryWindowVariable.Item1;
         IDictionary<string, object> paramsExpiryWindow = ((IDictionary<string, object>)expiryWindowparamsExpiryWindowVariable.Item2);
@@ -4142,7 +4143,7 @@ public partial class pacifica : Exchange
         return ((Dictionary<string, object>)((object)(await this.privatePostAccountBuilderCodesRevoke(this.extend(request, parameters)))));
     }
 
-    public virtual List<object> handleOriginAndSingleAddress(string methodName, object parameters)
+    public virtual List<object> handleOriginAndSingleAddress(string methodName, IDictionary<string, object> parameters)
     {
         IList<object> addressparamsAccountVariable = (IList<object>)this.handleParamString2(parameters, "account", "address", null);
         string? address = (string)addressparamsAccountVariable[0];
@@ -4159,11 +4160,11 @@ public partial class pacifica : Exchange
         throw new ArgumentsRequired ((((this.id + " ") + methodName) + "() requires address either as \"exchange.walletAddress = ...\" or as parameter or \"address\" in params")) ;
     }
 
-    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
-            return null;  // fallback to default error handler
+            return ((bool?)((object)(null)));  // fallback to default error handler
         }
         //
         //     {"success":false,"data":null,"error":"Beta access required. Signer must redeem a valid beta code.","code":403}
@@ -4189,10 +4190,10 @@ public partial class pacifica : Exchange
         bool nonEmptyMessage = (((message != null)) && (message != ""));
         if ((error == true) || nonEmptyMessage)
         {
-            string feedback = ((this.id + " ") + (body));
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), errorId, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback); // documented message prefixes are more specific than the http-status echo
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), errorCode, feedback);
+            string feedback = ((this.id + " ") + body);
+            this.throwExactlyMatchedException(this.exceptionsExact, errorId, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback); // documented message prefixes are more specific than the http-status echo
+            this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
             Int64? statusCode = this.parseToInt(code);
             string codeAsString = ((object)code).ToString();
             if ((((statusCode == null || statusCode < 400))) || !(this.httpExceptions.ContainsKey(codeAsString)))
@@ -4200,10 +4201,10 @@ public partial class pacifica : Exchange
                 throw new ExchangeError (feedback) ;
             }
         }
-        return null;
+        return ((bool?)((object)(null)));
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -4223,11 +4224,11 @@ public partial class pacifica : Exchange
         }
         string host = this.implodeHostname(baseApiUrl);
         string url = ((((host + "/api/") + this.version) + "/") + this.implodeParams(path, parameters));
-        object paramsOmitted = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, this.extractParams(path));
         Dictionary<string, object> headersValue = new Dictionary<string, object>() {
             { "Content-Type", "application/json" },
         };
-        if (((method == "GET")) && ((new List<object>(((IDictionary<string,object>)paramsOmitted).Keys)).Count > 0))
+        if (((method == "GET")) && ((new List<object>(paramsOmitted.Keys)).Count > 0))
         {
             url = url + ("?" + this.urlencode(paramsOmitted));
             headersValue["Accept"] = "*/*";
@@ -4248,7 +4249,7 @@ public partial class pacifica : Exchange
         };
     }
 
-    public override object calculateRateLimiterCost(IList<object> api, object method, object path, object parameters, object config = null)
+    public override object calculateRateLimiterCost(IList<object> api, string method, string? path, object parameters, IDictionary<string, object> config = null)
     {
         config ??= new Dictionary<string, object>();
         string? cost = this.safeString(config, "cost", "1");
@@ -4258,7 +4259,7 @@ public partial class pacifica : Exchange
         {
             if (!(this.handleOption(method, "apiKey") == null))
             {
-                object costWithKey = this.handleOption(method, "maxCostHugeWithApiKey", 3);
+                Int64? costWithKey = this.handleOptionInteger(method, "maxCostHugeWithApiKey", 3);
                 return costWithKey;
             }
         }
@@ -4270,20 +4271,21 @@ public partial class pacifica : Exchange
         if (this.isDictionary(value))
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
-            List<object> keys = new List<object>(((IDictionary<string,object>)value).Keys);
+            Dictionary<string, object> valueCopy = this.extend(new Dictionary<string, object>() {}, value);
+            List<object> keys = new List<object>(valueCopy.Keys);
             List<string> sortedKeys = this.sort(keys);
             for (int i = 0; i < (sortedKeys?.Count ?? 0); i++)
             {
                 string? key = this.safeString(sortedKeys, i, "");
-                result[(string)key] = this.sortJsonKeys(getValue(value, key));
+                result[(string)key] = this.sortJsonKeys((valueCopy != null && key != null && valueCopy.ContainsKey(key) ? valueCopy[key] : null));
             }
             return result;
-        } else if (((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        } else if ((value is System.Collections.IList hxList175427 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             List<object> sortedList = new List<object>() {};
-            for (int i = 0; i < getArrayLength(value); i++)
+            for (int i = 0; i < hxList175427.Count; i++)
             {
-                sortedList.Add(this.sortJsonKeys(getValue(value, i)));
+                sortedList.Add(this.sortJsonKeys(hxList175427[i]));
             }
             return sortedList;
         } else
@@ -4311,7 +4313,7 @@ public partial class pacifica : Exchange
     public virtual string? signMessage(IDictionary<string, object> header, IDictionary<string, object> payload, object privateKey)
     {
         string? message = this.prepareMessage(header, payload);
-        string? messageBytes = this.encode(message);
+        string? messageBytes = message;
         byte[] secretBytes = this.base58ToBinary(privateKey);
         object seed = this.arraySlice(secretBytes, 0, 32);
         string signatureBase64 = eddsa(messageBytes, seed, ed25519);
@@ -4320,7 +4322,7 @@ public partial class pacifica : Exchange
         return signatureBase58;
     }
 
-    public virtual Dictionary<string, object> postActionRequest(string? operationType, IDictionary<string, object> sigPayload, object parameters)
+    public virtual Dictionary<string, object> postActionRequest(string? operationType, IDictionary<string, object> sigPayload, IDictionary<string, object> parameters)
     {
         this.checkRequiredCredentials(); // check credentials every post action
         if ((operationType == "undefined"))
@@ -4330,10 +4332,10 @@ public partial class pacifica : Exchange
         if (!this.isSandboxModeEnabled)
         {
             bool useBuilder = ((bool)this.handleOption("postActionRequest", "builderFee", true));
-            object builderCode = null;
+            string? builderCode = null;
             if ((useBuilder == true))
             {
-                builderCode = this.handleOption("postActionRequest", "builderCode");
+                builderCode = this.handleOptionString("postActionRequest", "builderCode");
             }
             if ((builderCode != null))
             {
@@ -4358,7 +4360,8 @@ public partial class pacifica : Exchange
         (string?, IDictionary<string, object>) agentAddressparamsAgentAddressVariable = this.handleOptionStringAndParams(paramsExpiryWindow, "postActionRequest", "agentAddress");
         string? agentAddress = agentAddressparamsAgentAddressVariable.Item1;
         IDictionary<string, object> paramsAgentAddress = (agentAddressparamsAgentAddressVariable.Item2);
-        string? originAddress = ((string)getValue(this.handleOriginAndSingleAddress("postActionRequest", paramsAgentAddress), 0));
+        IList<object> originAddressVariable = (IList<object>)this.handleOriginAndSingleAddress("postActionRequest", paramsAgentAddress);
+        string? originAddress = (string)originAddressVariable[0];
         if ((originAddress == null))
         {
             throw new ArgumentsRequired ((((this.id + " action: ") + operationType) + " postActionRequest() requires \"originAddress\" in params or \"walletAddress\" in requiredCredentials")) ;

@@ -8,10 +8,10 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testWatchTradesForSymbols(Exchange exchange, object skippedProperties, IList<object> symbols)
+    async static public Task<object> testWatchTradesForSymbols(Exchange exchange, IDictionary<string, object> skippedProperties, IList<object> symbols)
     {
         string method = "watchTradesForSymbols";
-        object logText = add(add(add(add(add(exchange.id, " "), method), " [symbols: "), exchange.json(symbols)), "] ");
+        string logText = (((((exchange.id + " ") + method) + " [symbols: ") + exchange.json(symbols)) + "] ");
         Int64 now = exchange.milliseconds();
         Int64 ends = (now + 30000);
         int symbolsLength = (symbols?.Count ?? 0);
@@ -20,14 +20,14 @@ public partial class testMainClass : BaseTest
         // keep watching until every symbol traded or the deadline passed, a quiet market can stay silent for a while
         while ((now < ends) && !allReceived)
         {
-            object response = null;
+            List<object> response = null;
             bool success = true;
             try
             {
                 response = detypeForComparison(await exchange.WatchTradesForSymbols(symbols));
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
@@ -36,15 +36,15 @@ public partial class testMainClass : BaseTest
             now = exchange.milliseconds();
             if ((success) && ((response != null)))
             {
-                assert(((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ((object)(logText == null ? null : logText + "must return an array. " + (string)(object)(exchange.json(response)))));
-                for (int i = 0; i < getArrayLength(response); i++)
+                assert(((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ((logText + "must return an array. ") + exchange.json(response)));
+                for (int i = 0; i < (response?.Count ?? 0); i++)
                 {
-                    object trade = getValue(response, i);
-                    object symbol = getValue(trade, "symbol");
-                    assert((symbol != null), ((object)(logText == null ? null : logText + "returned a trade without a symbol " + (string)(object)(exchange.json(trade)))));
+                    IDictionary<string, object> trade = exchange.safeDict(response, i, new Dictionary<string, object>() {});
+                    object symbol = (trade != null && trade.ContainsKey("symbol") ? trade["symbol"] : null);
+                    assert((symbol != null), ((logText + "returned a trade without a symbol ") + exchange.json(trade)));
                     testTrade(exchange, skippedProperties, method, trade, ((string)symbol), now, true);
                     testSharedMethods.assertInArray(exchange, skippedProperties, method, trade, "symbol", symbols);
-                    if (!isTrue(exchange.inArray(symbol, returnedSymbols)))
+                    if (!exchange.inArray(symbol, returnedSymbols))
                     {
                         returnedSymbols.Add(symbol);
                     }
@@ -57,11 +57,11 @@ public partial class testMainClass : BaseTest
             }
         }
         int receivedLength = (returnedSymbols?.Count ?? 0);
-        assert(receivedLength > 0, ((object)(logText == null ? null : logText + "did not receive trades for any symbol")));
+        assert(receivedLength > 0, (logText + "did not receive trades for any symbol"));
         if (!allReceived)
         {
             // an illiquid symbol may not trade inside the window, that is the market and not a bug
-            Console.WriteLine(((object)(logText == null ? null : logText + "warning: only received part of symbols before the deadline: " + (string)(object)(exchange.json(returnedSymbols)))));
+            Console.WriteLine(((logText + "warning: only received part of symbols before the deadline: ") + exchange.json(returnedSymbols)));
         }
         return true;
     }

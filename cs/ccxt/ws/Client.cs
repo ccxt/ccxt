@@ -144,25 +144,7 @@ public partial class BaseExchange
             }
         }
 
-        public static object onOwner(Func<object> work)
-        {
-            return ask(work);
-        }
 
-        private sealed class Handoff<T>
-        {
-            private readonly BlockingCollection<T> queue = new BlockingCollection<T>();
-
-            public void post(T item)
-            {
-                this.queue.Add(item);
-            }
-
-            public IEnumerable<T> consume()
-            {
-                return this.queue.GetConsumingEnumerable();
-            }
-        }
 
         // public face of the settle dictionaries: every member runs under the settle lock. the js object
         // shape is kept whole (generic and non-generic) so the generated tiers read it.
@@ -498,9 +480,56 @@ public partial class BaseExchange
             return future;
         }
 
+        // settles made while this thread runs a frame handler wait until the handler returns
+        // (js resolves on a microtask): a waiter woken by the first of several hashes must not
+        // re-watch and pick up a sibling future the same frame is about to settle
+        [ThreadStatic]
+        private static List<Action> deferredSettles;
+
+        private static void settle(Action settleAction)
+        {
+            if (deferredSettles != null)
+            {
+                deferredSettles.Add(settleAction);
+            }
+            else
+            {
+                settleAction();
+            }
+        }
+
+        /// <summary>Runs the frame handler; futures it settles complete after it returns.</summary>
+        public void dispatchMessage(object message)
+        {
+            if (deferredSettles != null)
+            {
+                this.handleMessage(this, message);
+                return;
+            }
+            var queue = new List<Action>();
+            deferredSettles = queue;
+            try
+            {
+                this.handleMessage(this, message);
+            }
+            finally
+            {
+                deferredSettles = null;
+                foreach (var settleAction in queue)
+                {
+                    settleAction();
+                }
+            }
+        }
+
         public Future reusableFuture(object messageHash)
         {
             return this.future(messageHash);  // only used in go
+        }
+
+        public async System.Threading.Tasks.Task<T> reusableFuture<T>(object messageHash)
+        {
+            return (T)(await this.reusableFuture(messageHash));
         }
 
         public void resolve(object content, object messageHash2)
@@ -526,7 +555,7 @@ public partial class BaseExchange
             });
             if (future != null)
             {
-                future.resolve(content);
+                settle(() => future.resolve(content));
             }
         }
 
@@ -550,7 +579,7 @@ public partial class BaseExchange
                 });
                 if (future != null)
                 {
-                    future.reject(content);
+                    settle(() => future.reject(content));
                 }
             }
             else
@@ -561,10 +590,13 @@ public partial class BaseExchange
                     this.futuresState.Clear();
                     return drained;
                 });
-                foreach (var future in settled)
+                settle(() =>
                 {
-                    future.reject(content);
-                }
+                    foreach (var future in settled)
+                    {
+                        future.reject(content);
+                    }
+                });
             }
         }
 
@@ -580,10 +612,13 @@ public partial class BaseExchange
                 this.subscriptionsState.Clear();
                 return drained;
             });
-            foreach (var future in settled)
+            settle(() =>
             {
-                future.reject(error);
-            }
+                foreach (var future in settled)
+                {
+                    future.reject(error);
+                }
+            });
         }
 
         // mirrors js Client.onError: set the error marker, reset, notify the
@@ -799,11 +834,11 @@ public partial class BaseExchange
 
         //  one sender thread drains every client's frames in post order, so a socket never
         //  has two SendAsync calls in flight and callers only await their own reply
-        private static readonly Handoff<SendOp> sendQueue = new Handoff<SendOp>();
+        private static readonly BlockingCollection<SendOp> sendQueue = new BlockingCollection<SendOp>();
 
         private static void sendLoop()
         {
-            foreach (var op in sendQueue.consume())
+            foreach (var op in sendQueue.GetConsumingEnumerable())
             {
                 try
                 {
@@ -842,7 +877,7 @@ public partial class BaseExchange
         protected static Task sendAsyncWrapper(ClientWebSocket webSocket, ArraySegment<byte> ArraySegment, WebSocketMessageType WebSocketMessageType, bool endOnMessage, CancellationToken CancellationToken)
         {
             var op = new SendOp(webSocket, ArraySegment, WebSocketMessageType, endOnMessage, CancellationToken);
-            sendQueue.post(op);
+            sendQueue.Add(op);
             return op.reply.Task;
         }
 
@@ -922,7 +957,7 @@ public partial class BaseExchange
                 {
                 }
             }
-            this.handleMessage(this, deserializedMessages);
+            this.dispatchMessage(deserializedMessages);
         }
 
         // private void TryHandleBinaryMessage(string message)
@@ -975,7 +1010,7 @@ public partial class BaseExchange
                         if (!this.decompressBinary)
                         {
                             this.markAlive(); // this arm bypasses TryHandleMessage, raw-binary frames are liveness too
-                            this.handleMessage(this, msgBinary);
+                            this.dispatchMessage(msgBinary);
                             continue;
                         }
 

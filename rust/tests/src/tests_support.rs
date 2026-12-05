@@ -39,34 +39,8 @@ pub fn equals(a: Value, b: Value) -> bool {
 /// the snake-cased version of its TS counterpart so the post-
 /// processor can rewrite `testSharedMethods.assertDeepEqual(...)` to
 /// `crate::tests_support::shared::assert_deep_equal(...)`.
-// Stub types for the WS Cache classes referenced by some base tests.
-// Their `new` constructors return a `Value::Map` carrying a `__cacheKind`
-// marker, a `hashmap` index and a `_data` list. `Value::append` reads
-// `__cacheKind` to update both — see `value.rs`. Real implementations
-// live in the not-yet-ported `rust/ccxt/src/pro/{Cache,Client,...}.rs`.
-fn new_cache(kind: &str) -> Value {
-    let mut m = indexmap::IndexMap::new();
-    m.insert("__cacheKind".to_string(), Value::Str(kind.to_string().into()));
-    m.insert("hashmap".to_string(), Value::Map(indexmap::IndexMap::new()));
-    m.insert("_data".to_string(), Value::Array(Vec::new()));
-    Value::Map(m)
-}
-pub struct ArrayCache;
-impl ArrayCache {
-    pub fn new(_max_length: impl Into<Value>) -> Value { new_cache("ArrayCache") }
-}
-pub struct ArrayCacheByTimestamp;
-impl ArrayCacheByTimestamp {
-    pub fn new(_max_length: impl Into<Value>) -> Value { new_cache("ArrayCacheByTimestamp") }
-}
-pub struct ArrayCacheBySymbolById;
-impl ArrayCacheBySymbolById {
-    pub fn new(_max_length: impl Into<Value>) -> Value { new_cache("ArrayCacheBySymbolById") }
-}
-pub struct ArrayCacheBySymbolBySide;
-impl ArrayCacheBySymbolBySide {
-    pub fn new(_max_length: impl Into<Value>) -> Value { new_cache("ArrayCacheBySymbolBySide") }
-}
+// Re-export the typed WS Cache factories so base tests exercise concrete `Cache` handles.
+pub use ccxt::pro::cache::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 
 pub mod shared {
     use ccxt::Value;
@@ -79,31 +53,22 @@ pub mod shared {
 
     /// Cheap `symbol in exchange.markets` check. For a `__live_id`
     /// snapshot it routes to `live_dispatch::has_market` (a key
-    /// containment test on the Core, no clone); otherwise it falls back
-    /// to `in_op` over the embedded markets map. The transpiler rewrites
-    /// the `in_op(get_value(exchange,"markets"), sym)` pattern emitted
-    /// from `symbol in exchange.markets` to call this — that guard runs
-    /// once per ticker in `test.ticker.rs`, and the naive form deep-
-    /// cloned the whole ~4k-market map on every call.
+    /// containment test on the Core, no clone); otherwise it checks the
+    /// embedded markets map directly via `IndexMap::contains_key`.
     pub fn market_exists(ex: &Value, symbol: &Value) -> bool {
         if let (Value::Dict(m), Value::Str(sym)) = (ex, symbol) {
             if let Some(Value::Str(id)) = m.get("__live_id") {
                 return crate::live_dispatch::has_market(id, sym);
             }
         }
-        let markets = ccxt::get_value(ex, &Value::Str("markets".into()));
-        ccxt::runtime::in_op(&markets, symbol)
+        let markets = crate::test_helpers::ExchangeOps::markets(ex);
+        matches!((&markets, symbol), (Value::Dict(m), Value::Str(k)) if m.contains_key(k.as_ref()))
     }
 
-    /// `testSharedMethods.isTemporaryFailure(e)` — the WS method tests treat a
-    /// transient network/exchange failure as retryable rather than a hard fail.
-    /// Mirrors TS `(e instanceof OperationFailed) && !(e instanceof
-    /// OnMaintenance)`; panic payloads stringify as `[Kind] message`, so
-    /// `is_instance` walks the error hierarchy.
-    pub fn is_temporary_failure(e: Value) -> Value {
-        let op_failed = ccxt::runtime::is_instance(&e, &Value::Str("OperationFailed".into()));
-        let on_maint = ccxt::runtime::is_instance(&e, &Value::Str("OnMaintenance".into()));
-        Value::Bool(op_failed && !on_maint)
+    /// `testSharedMethods.isTemporaryFailure(e)` — treats transient
+    /// OperationFailed errors (excluding OnMaintenance) as retryable.
+    pub fn is_temporary_failure(e: ccxt::error::CaughtError) -> bool {
+        e.is_instance_of("OperationFailed") && !e.is_instance_of("OnMaintenance")
     }
 
     pub trait AsValue { fn as_value(&self) -> Value; }
@@ -190,7 +155,7 @@ pub mod shared {
     pub async fn fetch_order<E: AsValue>(_e: E, _args: &[Value]) -> Value { Value::Null }
     pub fn set_proxy_options<E: AsValue>(_e: E, _args: &[Value]) {}
     pub fn remove_proxy_options<E: AsValue>(_e: E, _args: &[Value]) {}
-    pub fn get_active_markets<E: AsValue>(_e: E) -> Value { Value::List(vec![]) }
+    pub fn get_active_markets<E: AsValue>(_e: E) -> Value { Value::from(Vec::<Value>::new()) }
 
     /// Ported from `test.sharedMethods.tickerExceptionNeedsOhlcv`. Pure (no
     /// awaits): tells the per-lane caller whether a "percentage too far" ticker
@@ -199,20 +164,15 @@ pub mod shared {
     /// approximated here by `has['fetchOHLCV']`). The caller fetches the candles
     /// and passes them to `validate_ticker_exception_for_percentage`.
     pub fn ticker_exception_needs_ohlcv(ex: Value, exchange: Value, ticker: Value) -> bool {
-        let e_message = match &ex {
-            Value::Str(s) => s.clone(),
-            other => ccxt::runtime::stringify_param(other).into(),
-        };
+        let e_message = ex.to_string();
         let percentage_case = e_message.contains("percentage should be above")
             || e_message.contains("percentage should be below");
         if percentage_case {
-            let symbol = ccxt::get_value(&ticker, &Value::Str("symbol".into()));
+            let symbol = ticker.as_map().and_then(|m| m.get("symbol")).cloned().unwrap_or(Value::Null);
             if !matches!(symbol, Value::Null) && market_exists(&exchange, &symbol) {
-                let has_ohlcv = ccxt::get_value(
-                    &ccxt::get_value(&exchange, &Value::Str("has".into())),
-                    &Value::Str("fetchOHLCV".into()),
-                );
-                if ccxt::runtime::is_true(&has_ohlcv) {
+                let has_ohlcv = crate::test_helpers::ExchangeOps::has(&exchange)
+                    .as_map().and_then(|m| m.get("fetchOHLCV")).cloned().unwrap_or(Value::Null);
+                if matches!(&has_ohlcv, Value::Bool(true)) || matches!(&has_ohlcv, Value::Str(s) if !s.is_empty()) {
                     return true;
                 }
             }
@@ -227,14 +187,11 @@ pub mod shared {
     /// (first day of listing); otherwise rethrow (mirroring the TS
     /// `assert(eMessage === '', eMessage)`).
     pub async fn validate_ticker_exception_for_percentage(ex: Value, exchange: Value, ticker: Value, ohlcv: Value) {
-        let e_message = match &ex {
-            Value::Str(s) => s.clone(),
-            other => ccxt::runtime::stringify_param(other).into(),
-        };
+        let e_message = ex.to_string();
         let percentage_case = e_message.contains("percentage should be above")
             || e_message.contains("percentage should be below");
         if percentage_case {
-            let symbol = ccxt::get_value(&ticker, &Value::Str("symbol".into()));
+            let symbol = ticker.as_map().and_then(|m| m.get("symbol")).cloned().unwrap_or(Value::Null);
             if !matches!(symbol, Value::Null) {
                 if !market_exists(&exchange, &symbol) {
                     return;
@@ -251,15 +208,24 @@ pub mod shared {
         }
     }
 
-    /// `exchange_prop(entry, key)` — reads `entry[key]`. The TS test
-    /// uses this for both plain dicts AND for the exchange struct
-    /// itself (`exchangeProp(exchange, 'tokenBucket')`). In Rust the
-    /// exchange struct doesn't expose dynamic property lookup, so
-    /// when called with an Exchange we return Null and the assertion
-    /// downstream becomes a no-op.
+    /// `exchange_prop(entry, key)` — reads `entry[key]` from a plain dict,
+    /// serialized `Exchange`, or `__live_id` snapshot.
     pub fn exchange_prop<E: AsValue>(entry: E, key: Value) -> Value {
         let v = entry.as_value();
-        ccxt::get_value(&v, &key)
+        let Some(k) = key.as_str() else { return Value::Null; };
+        if let Value::Dict(m) = &v {
+            if let Some(val) = m.get(k) {
+                if !matches!(val, Value::Null) {
+                    return val.clone();
+                }
+            }
+            if let Some(Value::Str(id)) = m.get("__live_id") {
+                if let Some(val) = crate::live_dispatch::read_live_field(id, k) {
+                    return val;
+                }
+            }
+        }
+        Value::Null
     }
     pub fn log_template<E: AsValue>(_e: E, _method: Value, _entry: Value) -> Value { Value::Str(String::new().into()) }
     pub fn string_value(v: Value) -> Value { v }

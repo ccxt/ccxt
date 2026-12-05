@@ -156,14 +156,15 @@ export default class htx extends htxRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol');
         const options = this.safeDict(this.options, 'watchTicker', {});
         const topic = this.safeString(options, 'name', 'market.{marketId}.detail');
         if (topic === 'market.{marketId}.ticker' && market['type'] !== 'spot') {
             throw new BadRequest(this.id + ' watchTicker() with name market.{marketId}.ticker is only allowed for spot markets, use market.{marketId}.detail instead');
         }
         const messageHash = this.implodeParams(topic, { 'marketId': market['id'] });
-        const url = this.getUrlByMarketType(market['type'], market['linear']);
+        const isLinearMarket = (market['linear'] === true);
+        const url = this.getUrlByMarketType(this.safeString(market, 'type'), isLinearMarket);
         return await this.subscribePublic(url, symbolValue, messageHash, undefined, params);
     }
     /**
@@ -235,7 +236,7 @@ export default class htx extends htxRest {
         const timestamp = this.safeInteger(message, 'ts');
         ticker['timestamp'] = timestamp;
         ticker['datetime'] = this.iso8601(timestamp);
-        const symbol = ticker['symbol'];
+        const symbol = this.safeString(ticker, 'symbol');
         if (symbol !== undefined) {
             this.tickers[symbol] = ticker;
         }
@@ -260,10 +261,11 @@ export default class htx extends htxRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol');
         const marketId = this.safeString(market, 'id', '');
         const messageHash = 'market.' + marketId + '.trade.detail';
-        const url = this.getUrlByMarketType(market['type'], market['linear']);
+        const isLinearMarket = (market['linear'] === true);
+        const url = this.getUrlByMarketType(this.safeString(market, 'type'), isLinearMarket);
         const trades = await this.subscribePublic(url, symbolValue, messageHash, undefined, params);
         let limitResolved = limit;
         if (this.newUpdates) {
@@ -323,7 +325,7 @@ export default class htx extends htxRest {
         const parts = ch.split('.');
         const marketId = this.safeString(parts, 1);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         let tradesCache = this.safeValue(this.trades, symbol);
         if (tradesCache === undefined) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
@@ -331,7 +333,7 @@ export default class htx extends htxRest {
             this.trades[symbol] = tradesCache;
         }
         for (let i = 0; i < data.length; i++) {
-            const trade = this.parseTrade(data[i], market);
+            const trade = this.parseTrade(this.safeDict(data, i, {}), market);
             tradesCache.append(trade);
         }
         client.resolve(tradesCache, ch);
@@ -356,11 +358,12 @@ export default class htx extends htxRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol');
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
         const marketId = this.safeString(market, 'id', '');
         const messageHash = 'market.' + marketId + '.kline.' + interval;
-        const url = this.getUrlByMarketType(market['type'], market['linear']);
+        const isLinearMarket = (market['linear'] === true);
+        const url = this.getUrlByMarketType(this.safeString(market, 'type'), isLinearMarket);
         const ohlcv = await this.subscribePublic(url, symbolValue, messageHash, undefined, params);
         let limitResolved = limit;
         if (this.newUpdates) {
@@ -417,7 +420,7 @@ export default class htx extends htxRest {
         const parts = ch.split('.');
         const marketId = this.safeString(parts, 1);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const interval = this.safeString(parts, 3);
         const timeframe = this.findTimeframe(interval);
         this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
@@ -451,14 +454,18 @@ export default class htx extends htxRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol');
         const allowedLimits = [5, 20, 150, 400];
         // 2) 5-level/20-level incremental MBP is a tick by tick feed,
         // which means whenever there is an order book change at that level, it pushes an update;
         // 150-levels/400-level incremental MBP feed is based on the gap
         // between two snapshots at 100ms interval.
         const options = this.safeDict(this.options, 'watchOrderBook', {});
-        const limitResolved = this.parseToInt((limit === undefined) ? this.safeInteger(options, 'depth', 150) : limit);
+        let limitValue = limit;
+        if (limit === undefined) {
+            limitValue = this.safeInteger(options, 'depth', 150);
+        }
+        const limitResolved = this.parseToInt(limitValue);
         if (!this.inArray(limitResolved, allowedLimits)) {
             throw new ExchangeError(this.id + ' watchOrderBook market accepts limits of 5, 20, 150 or 400 only');
         }
@@ -470,7 +477,8 @@ export default class htx extends htxRest {
         else {
             messageHash = 'market.' + marketId + '.depth.size_' + limitResolved.toString() + '.high_freq';
         }
-        const url = this.getUrlByMarketType(market['type'], market['linear'], false, true);
+        const isLinearMarket = (market['linear'] === true);
+        const url = this.getUrlByMarketType(this.safeString(market, 'type'), isLinearMarket, false, true);
         let method = this.handleOrderBookSubscription;
         let paramsExtended = params;
         if (!this.safeBool(market, 'spot', false)) {
@@ -550,7 +558,7 @@ export default class htx extends htxRest {
             const messages = orderbook.cache;
             const firstMessage = this.safeDict(messages, 0, {});
             const snapshot = this.parseOrderBook(data, symbol);
-            const tick = this.safeDict(firstMessage, 'tick');
+            const tick = this.safeDict(firstMessage, 'tick', {});
             const sequence = this.safeInteger(tick, 'prevSeqNum');
             const nonce = this.safeInteger(data, 'seqNum');
             if (nonce === undefined) {
@@ -558,7 +566,9 @@ export default class htx extends htxRest {
             }
             snapshot['nonce'] = nonce;
             const snapshotTimestamp = this.safeInteger(message, 'ts');
-            subscription['lastTimestamp'] = snapshotTimestamp;
+            if (snapshotTimestamp !== undefined) {
+                subscription['lastTimestamp'] = snapshotTimestamp;
+            }
             const snapshotLimit = this.safeInteger(subscription, 'limit');
             const snapshotOrderBook = this.orderBook(snapshot, snapshotLimit);
             client.resolve(snapshotOrderBook, id);
@@ -588,7 +598,8 @@ export default class htx extends htxRest {
                 orderbook.reset(snapshot);
                 // unroll the accumulated deltas
                 for (let i = 0; i < messages.length; i++) {
-                    this.handleOrderBookMessage(client, messages[i]);
+                    const messageItem = this.safeDict(messages, i, {});
+                    this.handleOrderBookMessage(client, messageItem);
                 }
                 orderbook.cache = [];
                 if (symbol !== undefined) {
@@ -615,7 +626,8 @@ export default class htx extends htxRest {
         const params = this.safeDict(subscription, 'params');
         const attempts = this.safeInteger(subscription, 'numAttempts', 0);
         const market = this.market(symbol);
-        const url = this.getUrlByMarketType(market['type'], market['linear'], false, true);
+        const isLinearMarket = (market['linear'] === true);
+        const url = this.getUrlByMarketType(this.safeString(market, 'type'), isLinearMarket, false, true);
         const requestId = this.requestId();
         const request = {
             'req': messageHash,
@@ -726,10 +738,9 @@ export default class htx extends htxRest {
         const parts = ch.split('.');
         const marketId = this.safeString(parts, 1);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const orderbook = this.orderbooks[symbol];
         const tick = this.safeDict(message, 'tick', {});
-        const seqNum = this.safeInteger(tick, 'seqNum');
         const prevSeqNum = this.safeInteger(tick, 'prevSeqNum');
         const event = this.safeString(tick, 'event');
         const version = this.safeInteger(tick, 'version');
@@ -746,14 +757,19 @@ export default class htx extends htxRest {
                 throw new ChecksumError(this.id + ' ' + this.orderbookChecksumMessage(symbol));
             }
         }
-        const spotConditon = (market['spot'] === true) && (prevSeqNum === this.safeInteger(orderbook, 'nonce'));
-        const nonSpotCondition = (market['contract'] === true) && (version !== undefined) && (version - 1 === this.safeInteger(orderbook, 'nonce'));
+        const currentNonce = this.safeInteger(orderbook, 'nonce');
+        const spotConditon = (market['spot'] === true) && (prevSeqNum === currentNonce);
+        const nonSpotCondition = (market['contract'] === true) && (version !== undefined) && (version - 1 === currentNonce);
         if ((spotConditon) || (nonSpotCondition)) {
             const asks = this.safeList(tick, 'asks', []);
             const bids = this.safeList(tick, 'bids', []);
             this.handleDeltas(orderbook['asks'], asks);
             this.handleDeltas(orderbook['bids'], bids);
-            orderbook['nonce'] = (spotConditon) ? seqNum : version;
+            let nonceKey = 'version';
+            if (spotConditon) {
+                nonceKey = 'seqNum';
+            }
+            orderbook['nonce'] = this.safeInteger(tick, nonceKey);
             orderbook['timestamp'] = timestamp;
             orderbook['datetime'] = this.iso8601(timestamp);
         }
@@ -865,12 +881,11 @@ export default class htx extends htxRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let type = undefined;
+        let type = this.safeString(params, 'type', this.safeString(this.options, 'defaultType', 'spot'));
         let market = undefined;
         let messageHash = undefined;
         let channel = undefined;
-        let trades = undefined;
-        let subType = undefined;
+        let subType = this.safeString(params, 'subType', this.safeString2(this.options, 'subType', 'defaultSubType', 'linear'));
         if (symbol !== undefined) {
             market = this.market(symbol);
             type = this.safeString(market, 'type');
@@ -880,12 +895,6 @@ export default class htx extends htxRest {
             else {
                 subType = 'inverse';
             }
-        }
-        else {
-            type = this.safeString(this.options, 'defaultType', 'spot');
-            type = this.safeString(params, 'type', type);
-            subType = this.safeString2(this.options, 'subType', 'defaultSubType', 'linear');
-            subType = this.safeString(params, 'subType', subType);
         }
         const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : symbol;
         let paramsRequest = (symbol !== undefined) ? params : this.omit(params, ['type', 'subType']);
@@ -919,7 +928,7 @@ export default class htx extends htxRest {
         const subscriptionParams = {
             'isV5': isV5Linear,
         };
-        trades = await this.subscribePrivate(channel, messageHash, type, subType, paramsRequest, subscriptionParams);
+        const trades = await this.subscribePrivate(channel, messageHash, type, subType, paramsRequest, subscriptionParams);
         if (trades === undefined) {
             throw new ArgumentsRequired(this.id + ' watchMyTrades() trades is required');
         }
@@ -930,10 +939,8 @@ export default class htx extends htxRest {
         return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true);
     }
     getOrderChannelAndMessageHash(type, subType, market = undefined, params = {}) {
-        let messageHash = undefined;
-        let channel = undefined;
-        let orderType = this.safeString(this.options, 'orderType', 'orders'); // orders or matchOrders
-        orderType = this.safeString(params, 'orderType', orderType);
+        const defaultOrderType = this.safeString(this.options, 'orderType', 'orders'); // orders or matchOrders
+        const orderType = this.safeString(params, 'orderType', defaultOrderType);
         const paramsOmitted = this.omit(params, 'orderType');
         let marketCode = undefined;
         if (market !== undefined) {
@@ -941,10 +948,11 @@ export default class htx extends htxRest {
         }
         let baseId = undefined;
         if (market !== undefined) {
-            baseId = market['baseId'];
+            baseId = this.safeString(market, 'baseId');
         }
         const prefix = orderType;
-        messageHash = prefix;
+        let messageHash = prefix;
+        let channel = prefix + '.' + '*';
         if (subType === 'linear') {
             // USDT Margined Contracts Example: LTC/USDT:USDT
             const marginMode = this.safeString(paramsOmitted, 'margin', 'cross');
@@ -954,8 +962,9 @@ export default class htx extends htxRest {
             }
             messageHash = marginPrefix;
             if (marketCode !== undefined) {
-                messageHash = marginPrefix + '.' + marketCode;
-                channel = messageHash;
+                const marketTopic = marginPrefix + '.' + marketCode;
+                messageHash = marketTopic;
+                channel = marketTopic;
             }
             else {
                 channel = marginPrefix + '.' + '*';
@@ -964,8 +973,10 @@ export default class htx extends htxRest {
         else if (type === 'future') {
             // inverse futures Example: BCH/USD:BCH-220408
             if (baseId !== undefined) {
-                channel = prefix + '.' + baseId.toLowerCase();
-                messageHash = channel;
+                const lowerBaseId = baseId.toLowerCase();
+                const baseTopic = prefix + '.' + lowerBaseId;
+                channel = baseTopic;
+                messageHash = baseTopic;
             }
             else {
                 channel = prefix + '.' + '*';
@@ -974,8 +985,9 @@ export default class htx extends htxRest {
         else {
             // inverse swaps: Example: BTC/USD:BTC
             if (marketCode !== undefined) {
-                channel = prefix + '.' + marketCode;
-                messageHash = channel;
+                const swapTopic = prefix + '.' + marketCode;
+                channel = swapTopic;
+                messageHash = swapTopic;
             }
             else {
                 channel = prefix + '.' + '*';
@@ -986,7 +998,7 @@ export default class htx extends htxRest {
     getV5LinearChannelAndMessageHash(topic, market = undefined, params = {}) {
         let contractCode = undefined;
         if (market !== undefined) {
-            contractCode = market['id'];
+            contractCode = this.safeString(market, 'id');
         }
         else {
             contractCode = this.safeString(params, 'contract_code', '*');
@@ -1018,8 +1030,8 @@ export default class htx extends htxRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let type = undefined;
-        let subType = undefined;
+        let type = this.safeString(params, 'type', this.safeString(this.options, 'defaultType', 'spot'));
+        let subType = this.safeString(params, 'subType', this.safeString2(this.options, 'subType', 'defaultSubType', 'linear'));
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
@@ -1031,13 +1043,7 @@ export default class htx extends htxRest {
                 subType = 'inverse';
             }
         }
-        else {
-            type = this.safeString(this.options, 'defaultType', 'spot');
-            type = this.safeString(params, 'type', type);
-            subType = this.safeString2(this.options, 'subType', 'defaultSubType', 'linear');
-            subType = this.safeString(params, 'subType', subType);
-        }
-        const symbolResolved = (market !== undefined) ? market['symbol'] : symbol;
+        const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : symbol;
         let paramsRequest = (symbol !== undefined) ? params : this.omit(params, ['type', 'subType']);
         const linear = (subType === 'linear');
         const swap = (type === 'swap');
@@ -1575,7 +1581,7 @@ export default class htx extends htxRest {
         //
         const marketResolved = this.safeMarket(undefined, market);
         const marketValue = marketResolved;
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const tradeId = this.safeString(trade, 'tradeId');
         const price = this.safeString(trade, 'tradePrice');
         const amount = this.safeString(trade, 'tradeVolume');
@@ -1585,8 +1591,8 @@ export default class htx extends htxRest {
         let side = undefined;
         if (type !== undefined) {
             const typeParts = type.split('-');
-            side = typeParts[0];
-            type = typeParts[1];
+            side = this.safeString(typeParts, 0);
+            type = this.safeString(typeParts, 1);
         }
         const aggressor = this.safeBool(trade, 'aggressor');
         let takerOrMaker = undefined;
@@ -1628,14 +1634,16 @@ export default class htx extends htxRest {
         }
         let market = undefined;
         let messageHash = '';
-        if ((!this.isEmpty(symbols)) && (symbols !== undefined)) {
+        const hasMarket = (!this.isEmpty(symbols)) && (symbols !== undefined);
+        if (hasMarket) {
             market = this.getMarketFromSymbols(symbols);
             messageHash = '::' + symbols.join(',');
         }
-        let type = undefined;
-        let subType = undefined;
-        let paramsSubType = {};
-        if (market !== undefined) {
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchPositions', market, params);
+        const [subTypeOption, paramsSubType] = this.handleOptionStringAndParams(paramsMarketType, 'watchPositions', 'subType');
+        let type = marketType;
+        let subType = subTypeOption;
+        if (hasMarket) {
             type = this.safeString(market, 'type');
             if (this.safeBool(market, 'linear', false)) {
                 subType = 'linear';
@@ -1644,13 +1652,14 @@ export default class htx extends htxRest {
                 subType = 'inverse';
             }
         }
-        else {
-            const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchPositions', market, params);
-            type = (marketType === 'spot') ? 'future' : marketType;
-            [subType, paramsSubType] = this.handleOptionStringAndParams(paramsMarketType, 'watchPositions', 'subType', subType);
+        else if (type === 'spot') {
+            type = 'future';
         }
         const symbolsNormalized = this.marketSymbols(symbols);
-        const paramsPositions = (market !== undefined) ? params : paramsSubType;
+        let paramsPositions = this.extend({}, params);
+        if (!hasMarket) {
+            paramsPositions = paramsSubType;
+        }
         const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('watchPositions', paramsPositions, 'cross');
         let paramsRequest = paramsMarginMode;
         const linear = (subType === 'linear');
@@ -1667,8 +1676,11 @@ export default class htx extends htxRest {
         }
         if (isV5Linear) {
             let v5Market = undefined;
-            if ((symbolsNormalized !== undefined) && (symbolsNormalized.length === 1)) {
-                v5Market = market;
+            if (symbolsNormalized !== undefined) {
+                const symbolsNormalizedLength = symbolsNormalized.length;
+                if (symbolsNormalizedLength === 1) {
+                    v5Market = market;
+                }
             }
             const channelAndMessageHashAndParams = this.getV5LinearChannelAndMessageHash('positions', v5Market, paramsRequest);
             channel = this.safeString(channelAndMessageHashAndParams, 0);
@@ -1780,12 +1792,11 @@ export default class htx extends htxRest {
             }
             return;
         }
-        const newPositions = [];
-        const positionsByMarginMode = {};
+        const crossPositions = [];
+        const isolatedPositions = [];
         const timestamp = this.safeInteger(message, 'ts');
         for (let i = 0; i < rawPositions.length; i++) {
-            const rawPosition = rawPositions[i];
-            const position = this.parsePosition(rawPosition);
+            const position = this.parsePosition(this.safeDict(rawPositions, i, {}));
             position['timestamp'] = timestamp;
             position['datetime'] = this.iso8601(timestamp);
             let marginMode = this.safeStringLower(position, 'marginMode', defaultMarginMode);
@@ -1797,28 +1808,36 @@ export default class htx extends htxRest {
                 cache = new ArrayCacheBySymbolBySide();
                 this.positionsByType[marginMode] = cache;
             }
-            newPositions.push(position);
-            positionsByMarginMode[marginMode] = this.safeList(positionsByMarginMode, marginMode, []);
-            positionsByMarginMode[marginMode].push(position);
+            if (marginMode === 'cross') {
+                crossPositions.push(position);
+            }
+            else {
+                isolatedPositions.push(position);
+            }
             cache.append(position);
         }
-        const marginModes = Object.keys(positionsByMarginMode);
-        for (let i = 0; i < marginModes.length; i++) {
-            const marginMode = marginModes[i];
-            const marginModePositions = this.safeList(positionsByMarginMode, marginMode, []);
-            const messageHashes = this.findMessageHashes(client, marginMode + ':positions::');
-            for (let j = 0; j < messageHashes.length; j++) {
-                const messageHash = messageHashes[j];
-                const parts = messageHash.split('::');
-                const symbolsString = parts[1];
-                const symbols = symbolsString.split(',');
-                const positions = this.filterByArray(marginModePositions, 'symbol', symbols, false);
-                if (!this.isEmpty(positions)) {
-                    client.resolve(positions, messageHash);
-                }
-            }
-            client.resolve(marginModePositions, marginMode + ':positions');
+        const crossLength = crossPositions.length;
+        if (crossLength > 0) {
+            this.resolvePositionsByMarginMode(client, 'cross', crossPositions);
         }
+        const isolatedLength = isolatedPositions.length;
+        if (isolatedLength > 0) {
+            this.resolvePositionsByMarginMode(client, 'isolated', isolatedPositions);
+        }
+    }
+    resolvePositionsByMarginMode(client, marginMode, marginModePositions) {
+        const messageHashes = this.findMessageHashes(client, marginMode + ':positions::');
+        for (let j = 0; j < messageHashes.length; j++) {
+            const messageHash = messageHashes[j];
+            const parts = messageHash.split('::');
+            const symbolsString = parts[1];
+            const symbols = symbolsString.split(',');
+            const positions = this.filterByArray(marginModePositions, 'symbol', symbols, false);
+            if (!this.isEmpty(positions)) {
+                client.resolve(positions, messageHash);
+            }
+        }
+        client.resolve(marginModePositions, marginMode + ':positions');
     }
     /**
      * @method
@@ -1887,7 +1906,7 @@ export default class htx extends htxRest {
                     if (marginMode === 'isolated') {
                         // isolated margin only allows filtering by symbol3
                         if ((symbol !== undefined) && (market !== undefined)) {
-                            messageHash += '.' + this.safeString(market, 'id', '');
+                            messageHash = prefix + '.' + this.safeString(market, 'id', '');
                             channel = messageHash;
                         }
                         else {
@@ -1911,7 +1930,7 @@ export default class htx extends htxRest {
             else if (type === 'future') {
                 // inverse futures account
                 if (currencyCode !== undefined) {
-                    messageHash += '.' + this.safeString(currencyCode, 'id', '');
+                    messageHash = prefix + '.' + this.safeString(currencyCode, 'id', '');
                     channel = messageHash;
                 }
                 else {
@@ -1922,7 +1941,7 @@ export default class htx extends htxRest {
             else {
                 // inverse swaps account
                 if (market !== undefined) {
-                    messageHash += '.' + this.safeString(market, 'id', '');
+                    messageHash = prefix + '.' + this.safeString(market, 'id', '');
                     channel = messageHash;
                 }
                 else {
@@ -2109,7 +2128,7 @@ export default class htx extends htxRest {
             }
             const first = this.safeDict(data, 0, {});
             const splitTopic = topic.split('.');
-            let messageHash = this.safeString(splitTopic, 0);
+            let messageHash = this.safeString(splitTopic, 0, '');
             let subscription = this.safeDict2(client.subscriptions, messageHash, messageHash + '.*');
             if (subscription === undefined) {
                 // if subscription not found means that we subscribed to a specific currency/symbol
@@ -2241,12 +2260,14 @@ export default class htx extends htxRest {
         }
     }
     handleUnSubscription(client, subscription) {
-        const messageHashes = this.safeList(subscription, 'messageHashes', []);
+        const messageHashes = this.safeStringList(subscription, ['messageHashes']);
         const subMessageHashes = this.safeList(subscription, 'subMessageHashes', []);
-        for (let i = 0; i < messageHashes.length; i++) {
-            const unsubHash = messageHashes[i];
-            const subHash = subMessageHashes[i];
-            this.cleanUnsubscription(client, subHash, unsubHash);
+        if (messageHashes !== undefined) {
+            for (let i = 0; i < messageHashes.length; i++) {
+                const unsubHash = messageHashes[i];
+                const subHash = subMessageHashes[i];
+                this.cleanUnsubscription(client, subHash, unsubHash);
+            }
         }
         this.cleanCache(subscription);
     }
@@ -2485,7 +2506,6 @@ export default class htx extends htxRest {
         //     }
         //
         const status = this.safeString(message, 'status');
-        const wsExceptions = this.safeDict(this.exceptions, 'ws', {});
         if (status === 'error') {
             const id = this.safeString(message, 'id');
             if (id === undefined) {
@@ -2496,7 +2516,7 @@ export default class htx extends htxRest {
             if (subscription !== undefined) {
                 const errorCode = this.safeString(message, 'err-code');
                 try {
-                    this.throwExactlyMatchedException(wsExceptions['exact'], errorCode, this.json(message));
+                    this.throwExactlyMatchedException(this.exceptions['ws']['exact'], errorCode, this.json(message));
                     throw new ExchangeError(this.json(message));
                 }
                 catch (e) {
@@ -2523,7 +2543,7 @@ export default class htx extends htxRest {
         if (code !== undefined && ((code !== '200') && (code !== '0'))) {
             const feedback = this.id + ' ' + this.json(message);
             try {
-                this.throwExactlyMatchedException(wsExceptions['exact'], code, feedback);
+                this.throwExactlyMatchedException(this.exceptions['ws']['exact'], code, feedback);
                 throw new ExchangeError(feedback);
             }
             catch (e) {
@@ -2729,18 +2749,17 @@ export default class htx extends htxRest {
             if (data !== undefined) {
                 const contractCode = this.safeString(message, 'contract_code');
                 const market = (contractCode !== undefined) ? this.safeMarket(contractCode) : undefined;
-                if (Array.isArray(data)) {
-                    const dataList = this.safeList(message, 'data', []);
-                    for (let i = 0; i < dataList.length; i++) {
-                        const parsed = this.parseWsTrade(dataList[i], market);
-                        const symbol = this.safeString(parsed, 'symbol');
-                        if (symbol !== undefined) {
-                            cachedTrades.append(parsed);
-                        }
+                const dataList = this.safeList(message, 'data', []);
+                for (let i = 0; i < dataList.length; i++) {
+                    const parsed = this.parseWsTrade(dataList[i], market);
+                    const symbol = this.safeString(parsed, 'symbol');
+                    if (symbol !== undefined) {
+                        cachedTrades.append(parsed);
                     }
                 }
-                else {
-                    const parsed = this.parseWsTrade(data, market);
+                const dataDict = this.safeDict(message, 'data');
+                if (dataDict !== undefined) {
+                    const parsed = this.parseWsTrade(dataDict, market);
                     const symbol = this.safeString(parsed, 'symbol');
                     if (symbol !== undefined) {
                         cachedTrades.append(parsed);
@@ -2759,8 +2778,7 @@ export default class htx extends htxRest {
                 const marketId = this.safeString(message, 'symbol');
                 const market = this.market(marketId);
                 for (let i = 0; i < rawTrades.length; i++) {
-                    const trade = rawTrades[i];
-                    let parsedTrade = this.parseTrade(trade, market);
+                    let parsedTrade = this.parseTrade(this.safeDict(rawTrades, i, {}), market);
                     // add extra params (side, type, ...) coming from the order
                     parsedTrade = this.extend(parsedTrade, extendParams);
                     cachedTrades.append(parsedTrade);
@@ -2885,14 +2903,14 @@ export default class htx extends htxRest {
         if (type === 'spot') {
             const spotUrls = this.safeDict(typeUrlsByApi, 'spot', {});
             if (isPrivate) {
-                hostnameURL = spotUrls['private'];
+                hostnameURL = this.safeString(spotUrls, 'private');
             }
             else {
                 if (isFeed) {
-                    hostnameURL = spotUrls['feed'];
+                    hostnameURL = this.safeString(spotUrls, 'feed');
                 }
                 else {
-                    hostnameURL = spotUrls['public'];
+                    hostnameURL = this.safeString(spotUrls, 'public');
                 }
             }
             url = this.implodeParams(hostnameURL, hostname);
@@ -2908,14 +2926,14 @@ export default class htx extends htxRest {
             }
             if (isPrivate) {
                 if (isV5 && isLinear) {
-                    url = this.safeString(subTypeUrl, 'privateV5', subTypeUrl['private']);
+                    url = this.safeString2(subTypeUrl, 'privateV5', 'private');
                 }
                 else {
-                    url = subTypeUrl['private'];
+                    url = this.safeString(subTypeUrl, 'private');
                 }
             }
             else {
-                url = subTypeUrl['public'];
+                url = this.safeString(subTypeUrl, 'public');
             }
         }
         return url;
@@ -2948,7 +2966,8 @@ export default class htx extends htxRest {
         if (market === undefined) {
             throw new ArgumentsRequired(this.id + ' unsubscribePublic() market is required');
         }
-        const url = this.getUrlByMarketType(market['type'], market['linear'], false, isFeed);
+        const isLinearMarket = (market['linear'] === true);
+        const url = this.getUrlByMarketType(this.safeString(market, 'type'), isLinearMarket, false, isFeed);
         const subscription = {
             'unsubscribe': true,
             'id': requestId.toString(),
@@ -2992,10 +3011,10 @@ export default class htx extends htxRest {
         const hostnames = this.safeDict(this.urls, 'hostnames', {});
         let hostname = undefined;
         if (type === 'spot') {
-            hostname = hostnames['spot'];
+            hostname = this.safeString(hostnames, 'spot');
         }
         else {
-            hostname = hostnames['contract'];
+            hostname = this.safeString(hostnames, 'contract');
         }
         const authParams = {
             'type': type,
@@ -3019,7 +3038,8 @@ export default class htx extends htxRest {
         const future = client.reusableFuture(messageHash);
         const authenticated = this.safeValue(client.subscriptions, messageHash);
         if (authenticated === undefined) {
-            const timestamp = this.ymdhms(this.milliseconds(), 'T');
+            const signMs = this.milliseconds();
+            const timestamp = this.ymdhms(signMs, 'T');
             let signatureParams = undefined;
             if (type === 'spot') {
                 signatureParams = {

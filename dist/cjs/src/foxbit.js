@@ -673,7 +673,7 @@ class foxbit extends foxbit$1["default"] {
             const entry = data[i];
             const marketId = this.safeString(entry, 'market_symbol');
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
+            const symbol = this.safeString(market, 'symbol', '');
             result[symbol] = this.parseTradingFee(entry, market);
         }
         return result;
@@ -907,7 +907,7 @@ class foxbit extends foxbit$1["default"] {
             }
             return await this.fetchOrdersByStatus(state, symbol, since, limit, this.omit(params, 'state'));
         }
-        if (this.safeValue(params, 'page') !== undefined) {
+        if (this.safeString(params, 'page') !== undefined) {
             throw new errors.BadRequest(this.id + ' fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both');
         }
         const canceled = await this.fetchOrdersByStatus('CANCELED', symbol, since, limit, params);
@@ -1478,7 +1478,7 @@ class foxbit extends foxbit$1["default"] {
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     async fetchTransactions(code = undefined, since = undefined, limit = undefined, params = {}) {
-        if (this.safeValue(params, 'page') !== undefined) {
+        if (this.safeString(params, 'page') !== undefined) {
             throw new errors.BadRequest(this.id + ' fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals');
         }
         const withdrawals = await this.fetchWithdrawals(code, since, limit, params);
@@ -1938,7 +1938,7 @@ class foxbit extends foxbit$1["default"] {
         };
         return this.safeString(statuses, status, status);
     }
-    parseTransaction(transaction, currency = undefined, since = undefined, limit = undefined) {
+    parseTransaction(transaction, currency = undefined) {
         const cryptoDetails = this.safeDict(transaction, 'details_crypto', transaction);
         const address = this.safeString2(cryptoDetails, 'receiving_address', 'destination_address');
         const tag = this.safeString(cryptoDetails, 'destination_tag');
@@ -2071,7 +2071,8 @@ class foxbit extends foxbit$1["default"] {
         let query = '';
         let signatureQuery = '';
         if (method === 'GET') {
-            const paramKeys = Object.keys(paramsOmitted);
+            const paramsCopy = this.extend({}, paramsOmitted);
+            const paramKeys = Object.keys(paramsCopy);
             const paramKeysLength = paramKeys.length;
             const lastKeyIndex = paramKeysLength - 1;
             if (paramKeysLength > 0) {
@@ -2090,12 +2091,11 @@ class foxbit extends foxbit$1["default"] {
             }
         }
         let requestBody = undefined;
-        if (method === 'POST' || method === 'PUT') {
-            requestBody = this.json(paramsOmitted);
-        }
         let bodyToSignature = '';
-        if (requestBody !== undefined) {
-            bodyToSignature = requestBody;
+        if (method === 'POST' || method === 'PUT') {
+            const jsonBody = this.json(paramsOmitted);
+            requestBody = jsonBody;
+            bodyToSignature = jsonBody;
         }
         const headersValue = {
             'Content-Type': 'application/json',
