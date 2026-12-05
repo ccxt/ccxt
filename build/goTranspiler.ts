@@ -1,4 +1,5 @@
-import Transpiler, { alignGoTrailingComments, installCcxtGoLocalTypes, installCcxtGoIndexableTypes, installCcxtGoParamTypes, installCcxtGoDictParams, installCcxtGoGb05ParamTypes, installCcxtGoGb11HandleErrorsCode, installCcxtGoSignTyping, installNumParams, installRfGo5OwnedTables, installFmGo5G01, installFmGo5G04, installCcxtGoTupleSlotReads, installCcxtGoFeeTierLiterals, installFmGo5GP08, installFmGo5OG02, CCXT_GO_HELPER_RETURN_TYPES, CCXT_GO_BOOL_METHOD_NAMES, CCXT_GO_STRING_PTR_METHOD_NAMES, goNilJoinTypeSelfTest, goDynamicCallParamsCheck, goDictParamTypesSelfTest, goParseFrameParamTypesSelfTest, goHandleErrorsCodeSelfTest } from "ast-transpiler"; // go printer hooks live in ast-transpiler src/go
+import { installCcxtGoLocalTypes } from './go-cache-local-types.js';
+import Transpiler, { alignGoTrailingComments, installCcxtGoIndexableTypes, installCcxtGoParamTypes, installCcxtGoDictParams, installCcxtGoGb05ParamTypes, installCcxtGoGb11HandleErrorsCode, installCcxtGoSignTyping, installNumParams, installRfGo5OwnedTables, installFmGo5G01, installFmGo5G04, installCcxtGoTupleSlotReads, installCcxtGoFeeTierLiterals, installFmGo5GP08, installFmGo5OG02, CCXT_GO_HELPER_RETURN_TYPES, CCXT_GO_BOOL_METHOD_NAMES, CCXT_GO_STRING_PTR_METHOD_NAMES, goNilJoinTypeSelfTest, goDynamicCallParamsCheck, goDictParamTypesSelfTest, goParseFrameParamTypesSelfTest, goHandleErrorsCodeSelfTest } from "ast-transpiler"; // go printer hooks live in ast-transpiler src/go
 import path from 'path';
 import errors from "../js/src/base/errors.js";
 import { basename, resolve } from 'path';
@@ -12496,7 +12497,7 @@ ${caseStatements.join('\n')}
                 content = content.replace(/\bthis\.Exchange\./g, 'this.BaseExchange.');
                 // prediction exchanges merge REST + WS in one class, so apply the WS transforms
                 // (orderbook/side casts, client/future resolve, append, limit, ...) here too
-                content = this.regexAll (content, this.getWsRegexes());
+                content = nativeGoCacheAppends (this.regexAll (content, this.getWsRegexes()));
                 // the prediction exchanges live outside of package ccxt, so all the
                 content = this.addPackagePrefix(content, this.extractTypeAndFuncNames(EXCHANGES_FOLDER), 'ccxt');
                 // non-awaited callDynamically calls (inherited prediction helpers) would be undefined
@@ -12512,6 +12513,7 @@ ${caseStatements.join('\n')}
                 [ /(p \:\= &.*$)/gm, `$1\n\tbase := ${inheritedInstatiation}\n\tp.base = base\n\tp.${baseClass} = base` ],  // could go in ast-transpiler if there is always a parameter named base
                 ...wsRegexes,
             ]);
+            content = nativeGoCacheAppends (content);
             content = this.addPackagePrefix(content, this.extractTypeAndFuncNames(EXCHANGES_FOLDER), 'ccxt');
         }
 
@@ -12986,12 +12988,84 @@ function runSelfTest (prefix: string, test: (ok: SelfTestOk) => void, threw?: bo
     return problems;
 }
 
+// The WS fallback boxes Append receivers. Concrete cache locals instead call
+// the method directly; a Go type assertion is invalid on a concrete pointer.
+function nativeGoCacheAppends (content: string): string {
+    for (const range of goFuncBlockRanges (content).reverse ()) {
+        const body = content.slice (range.start, range.end);
+        const masked = goMaskGoCode (body);
+        const signature = masked.trimStart ().split ('\n')[0];
+        const replacements: { start: number; end: number; name: string }[] = [];
+        for (const match of masked.matchAll (/(?<![\w.])(\w+)\.\(Appender\)\.Append\(/g)) {
+            const declaration = goAccessSingleDeclaration (masked, signature, match[1]);
+            if (/^\*ArrayCache(?:ByTimestamp|BySymbolById|ByOutcomeById|BySymbolBySide)?$/.test (declaration?.type ?? '')) {
+                replacements.push ({ start: match.index, end: match.index + match[0].length, name: match[1] });
+            }
+        }
+        let fixed = body;
+        for (const replacement of replacements.reverse ()) {
+            fixed = fixed.slice (0, replacement.start) + replacement.name + '.Append(' + fixed.slice (replacement.end);
+        }
+        content = content.slice (0, range.start) + fixed + content.slice (range.end);
+    }
+    return content;
+}
+
+function goCacheLocalTypesSelfTest (): string[] {
+    const problems: string[] = [];
+    const tmp = fs.mkdtempSync (path.join (os.tmpdir (), 'go-cache-locals-'));
+    try {
+        const src = path.join (tmp, 'ts', 'src');
+        fs.mkdirSync (path.join (src, 'base', 'ws'), { recursive: true });
+        fs.mkdirSync (path.join (src, 'pro'), { recursive: true });
+        fs.writeFileSync (path.join (src, 'base', 'ws', 'Cache.ts'),
+            'export class ArrayCacheBySymbolById { clear () {} append (v: any) {} }\n'
+            + 'export class ArrayCacheByTimestamp { clear () {} append (v: any) {} }\n');
+        const file = path.join (src, 'pro', 'test.ts');
+        fs.writeFileSync (file,
+            "import { ArrayCacheBySymbolById, ArrayCacheByTimestamp, ArrayCacheBySymbolById as OrderCache } from '../base/ws/Cache.js';\n"
+            + 'class Test { orders: any;\n'
+            + 'f1 () { const cachedOrders = this.orders as ArrayCacheBySymbolById; cachedOrders.clear (); cachedOrders.append ({}); }\n'
+            + 'f2 () { const pending = this.orders as ArrayCacheBySymbolById; pending.clear (); pending.append ({}); }\n'
+            + 'f3 () { const candles = this.orders as ArrayCacheByTimestamp; candles.clear (); candles.append ([]); }\n'
+            + 'f4 (other: any) { let rebound = this.orders as ArrayCacheBySymbolById; rebound = other; rebound.clear (); }\n'
+            + 'f5 () { const outer = this.orders as ArrayCacheBySymbolById; if (true) { const outer = this.orders; outer.clear (); } outer.clear (); }\n'
+            + 'f6 () { const buffer = this.orders; buffer.clear (); buffer.append ({}); }\n'
+            + 'f7 () { const renamed = this.orders as OrderCache; renamed.clear (); renamed.append ({}); }\n'
+            + 'f8 (ArrayCacheBySymbolById: any) { const shadowedType = this.orders as OrderCache; shadowedType.clear (); }\n'
+            + '}');
+        const t = new Transpiler ({ verbose: false, go: {} });
+        installCcxtGoLocalTypes (t.goTranspiler);
+        const raw = t.transpileGoByPath (file).content;
+        const driver = new NewTranspiler ();
+        const go = nativeGoCacheAppends (driver.regexAll (raw, driver.getWsRegexes ()));
+        const ok = (value: boolean, message: string) => { if (!value) { problems.push ('cache locals: ' + message); } };
+        for (const [ name, type ] of [ [ 'cachedOrders', 'ArrayCacheBySymbolById' ], [ 'pending', 'ArrayCacheBySymbolById' ], [ 'candles', 'ArrayCacheByTimestamp' ], [ 'renamed', 'ArrayCacheBySymbolById' ] ]) {
+            const value = (type === 'ArrayCacheBySymbolById') ? 'AsArrayCacheBySymbolById(this.Orders)' : 'this.Orders.(*' + type + ')';
+            ok (go.includes ('var ' + name + ' *' + type + ' = ' + value), name + ' keeps its concrete type');
+            ok (go.includes (name + '.Clear()') && go.includes (name + '.Append('), name + ' calls cache methods directly');
+        }
+        ok (go.includes ('var rebound any = this.Orders'), 'rebound local keeps its box');
+        ok (go.includes ('var outer any = this.Orders'), 'shadowed local keeps its box');
+        ok (go.includes ('var shadowedType any = this.Orders'), 'shadowed Go type name keeps the box');
+        ok (go.includes ('buffer.Clear()') && go.includes ('buffer.(Appender).Append('), 'untyped receiver stays unchanged');
+        ok (!go.includes ('interface{ Clear() }'), 'no name-based Clear assertion');
+        const quoted = '\nfunc f() {\nvar c *ArrayCacheBySymbolById = nil\nprintln("c.(Appender).Append(1)")\n// c.(Appender).Append(1)\n}';
+        ok (nativeGoCacheAppends (quoted) === quoted, 'strings and comments stay unchanged');
+    } catch (e: any) {
+        problems.push ('cache locals threw: ' + e.message);
+    } finally {
+        fs.rmSync (tmp, { recursive: true, force: true });
+    }
+    return problems;
+}
+
 async function runMain () {
     if (process.argv.includes ('--check-gofmt')) { runGofmtGate (); return; }
     if (process.argv.includes ('--self-test')) {
         const problems = [
             [ 'late typed map row reads: ', goLateTypedMapRowReadsCheck ],
-            goTypedArithSelfTest, goIntegralArithmeticSelfTest, [ '', goDerefWrapSelfTest ], [ '', goParamNilSelfTest ],
+            goCacheLocalTypesSelfTest, goTypedArithSelfTest, goIntegralArithmeticSelfTest, [ '', goDerefWrapSelfTest ], [ '', goParamNilSelfTest ],
             [ '', goBoxedPointerSelfTest ], [ '', goTypedNilSelfTest ], [ '', goProvenParamNilSelfTest ], [ '', goAnyLocalNilSelfTest ], [ '', goStrPtrLocalSelfTest ],
             [ '', goStringLiteralSelfTest ], [ '', goSafeBoolLiteralSelfTest ], [ '', goSliceIndexSelfTest ],
             [ '', goAsyncTupleIndexSelfTest ], [ '', goNativeEqualitySelfTest ], [ '', goTypedShapeHelpersSelfTest ],

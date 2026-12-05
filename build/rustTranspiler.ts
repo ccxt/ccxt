@@ -6853,14 +6853,16 @@ function wsCacheFieldAliases(content: string): string {
     const mutFns = new Set<string>(['parse_ws_balance', 'parse_ws_balances', 'extend_exchange_options', 'safe_deterministic_call']);
     for (const m of content.matchAll(/\bfn (\w+)(?:<[^(]*>)?\(&mut self/g)) mutFns.add(m[1]);
     const decl = new RegExp(`^(\\s*)let mut (\\w+): Option<crate::pro::cache::Cache> = self\\.(${RUST_WS_CACHE_FIELDS.join('|')})\\.clone\\(\\);$`);
+    const boxedDecl = new RegExp(`^(\\s*)let mut (\\w+): Value = Value::from\\(&self\\.(${RUST_WS_CACHE_FIELDS.join('|')})\\);$`);
     const fnHead = /^ {4}(?:pub )?(?:async )?fn \w+(?:<[^>]*>)?\((&(?:'\w+ )?mut self|&self)?/;
     let recvMut = false;
     for (let i = 0; i < lines.length; i++) {
         const h = fnHead.exec(lines[i]);
         if (h) recvMut = (h[1] ?? '').includes('mut');
-        const m = decl.exec(lines[i]);
+        const typed = decl.exec(lines[i]);
+        const m = typed ?? boxedDecl.exec(lines[i]);
         if (!m) continue;
-        const [, , x, f] = m;
+        const [, indent, x, f] = m;
         let end = i + 1;
         let depth = 0;
         let exited = false;
@@ -6882,6 +6884,15 @@ function wsCacheFieldAliases(content: string): string {
         let last = i;
         for (let j = i + 1; j < end; j++) if (has.test(code(lines[j]))) last = j;
         const seg = lines.slice(i + 1, last + 1).map(code);
+        if (!typed) {
+            // A TS cache assertion can box the field on the way into the local.
+            // Keep a handle to the same cache when all uses mutate it in place.
+            const receiver = new RegExp(`^\\s*${x}\\.(?:clear\\(\\)|append\\(.+\\));$`);
+            const uses = seg.filter(line => has.test(line));
+            if (uses.length === 0 || !uses.every(line => receiver.test(line) && [...line.matchAll(word)].length === 1)) continue;
+            lines[i] = `${indent}let mut ${x}: Option<crate::pro::cache::Cache> = self.${f}.clone();`;
+        }
+
         const store = new RegExp(`^\\s*self\\.${f} = ${x}(?:\\.clone\\(\\))?;$`);
         let ok = last > i;
         for (let k = 0; ok && k < seg.length; k++) {
@@ -13578,6 +13589,13 @@ function rustPassesSelfTest(): string[] {
     for (const [name, fn] of Object.entries(lists)) for (const p of fn()) problems.push(`${name}: ${p}`);
     if (mapParamDispatchSelfTest() !== 0) problems.push('mapParamDispatchSelfTest');
     const ok = (cond: boolean, msg: string) => { if (!cond) problems.push(msg); };
+    const cacheAlias = '    pub fn handle(&mut self) {\n        let mut active: Value = Value::from(&self.orders);\n        active.clear();\n        active.append(row);\n    }';
+    const cacheOutput = wsCacheFieldAliases(cacheAlias);
+    ok(cacheOutput.includes('self.orders.clear();') && cacheOutput.includes('self.orders.append(row);'), 'boxed cache alias retains mutable cache methods');
+    const mixed = cacheAlias.replace('active.clear();', 'retain_value(&active);');
+    ok(wsCacheFieldAliases(mixed) === mixed, 'a local consumed as Value stays boxed');
+    const unrelated = cacheAlias.replace('self.orders', 'self.options');
+    ok(wsCacheFieldAliases(unrelated) === unrelated, 'non-cache fields stay boxed');
     const lendSrc = 'fn authenticate(&mut self, optional_args: &[Value]) -> Value {\n    let mut params = get_arg(optional_args, 0, Value::Null);\n}\nfn f(&mut self, args: &[Value]) { self.authenticate(&[params.clone()]); self.authenticate(&args[..]); self.authenticate(&[]); }\n';
     const lent = lendOptionalArgs(lendSrc);
     ok(lent.includes('optional_args: &[&Value]') && lent.includes('self.authenticate(&[&params])') && lent.includes('self.authenticate(&args[..].iter().collect::<Vec<_>>())') && lent.includes('self.authenticate(&[])'), 'lendOptionalArgs: get_arg-only method lends');
