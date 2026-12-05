@@ -18,6 +18,28 @@ export function readTsIndexSource (file) {
         return text;
     } catch (e) { if (e?.code === 'ENOENT') { tsIndexSourceCache.set (file, undefined); return undefined; } console.error ('[local-types] ts/src index scan failed on ' + file + ': ' + (e?.stack ?? e)); process.exit (1); }
 }
+const tsSrcWalkCache = new Map ();
+function listTsSrcFiles (rootDir) {
+    let entries = tsSrcWalkCache.get (rootDir);
+    if (entries !== undefined) { return entries; }
+    entries = [];
+    const walk = (dir, inTest, inStatic) => {
+        let dirents;
+        try { dirents = fs.readdirSync (dir, { 'withFileTypes': true }); } catch (e) { return; }
+        for (const entry of dirents) {
+            const full = path.join (dir, entry.name);
+            if (entry.isDirectory ()) {
+                if (entry.name === 'node_modules') { continue; }
+                walk (full, inTest || entry.name === 'test', inStatic || entry.name === 'static');
+            } else if (isTsIndexSource (entry.name)) {
+                entries.push ({ full, name: entry.name, inTest, inStatic });
+            }
+        }
+    };
+    walk (rootDir, false, false);
+    tsSrcWalkCache.set (rootDir, entries);
+    return entries;
+}
 const generatorRequire = createRequire (createRequire (import.meta.url).resolve ('ast-transpiler'));
 const tsAst = generatorRequire ('typescript/ast');
 const tsIs = generatorRequire ('typescript/ast/is');
@@ -978,11 +1000,27 @@ function sourceFileMethods (sourceFile, name) {
     let byName = sourceFileMethodDeclarations.get (sourceFile);
     if (byName === undefined) {
         byName = new Map ();
+        const record = (node) => {
+            const n = node.name?.text;
+            if (n !== undefined) { let list = byName.get (n); if (list === undefined) { list = []; byName.set (n, list); } list.push (node); }
+        };
         const visit = (node) => {
-            if (ts.isMethodDeclaration (node)) { const n = node.name?.text; if (n !== undefined) { let list = byName.get (n); if (list === undefined) { list = []; byName.set (n, list); } list.push (node); } }
+            if (node.kind === ts.SyntaxKind.ClassDeclaration) {
+                const members = node.members;
+                if (members !== undefined) {
+                    for (let i = 0; i < members.length; i++) { if (members[i].kind === ts.SyntaxKind.MethodDeclaration) { record (members[i]); } }
+                }
+                return;
+            }
+            if (node.kind === ts.SyntaxKind.MethodDeclaration) { record (node); return; }
             node?.forEachChild (visit);
         };
-        sourceFile.forEachChild (visit);
+        const stmts = sourceFile.statements;
+        if (stmts !== undefined) {
+            for (let i = 0; i < stmts.length; i++) { visit (stmts[i]); }
+        } else {
+            sourceFile.forEachChild (visit);
+        }
         sourceFileMethodDeclarations.set (sourceFile, byName);
     }
     return byName.get (name) ?? EMPTY_METHOD_LIST;
@@ -2976,7 +3014,7 @@ function parseReturnTables (csharp) {
 }
 function parseReturnDeclarations (tables, name) {
     if (tables.declarations.has (name)) { return tables.declarations.get (name); }
-    if (tables.sourceFiles === undefined) { tables.sourceFiles = tables.program.getSourceFileNames () .map ((f) => tables.program.getSourceFile (f)) .filter ((sf) => sf !== undefined && !sf.isDeclarationFile); }
+    if (tables.sourceFiles === undefined) { tables.sourceFiles = tables.program.getSourceFileNames () .filter ((f) => !/\.d\.[cm]?ts$/i.test (f)) .map ((f) => tables.program.getSourceFile (f)) .filter ((sf) => sf !== undefined && !sf.isDeclarationFile); }
     const found = [];
     for (const sourceFile of tables.sourceFiles) { for (const m of sourceFileMethods (sourceFile, name)) { if (m.body !== undefined) { found.push (m); } } }
     tables.declarations.set (name, found);
@@ -3519,20 +3557,32 @@ function referenceDeclaredType (csharp, declaration) {
     const printer = csharp.getCSharpLocalType (declaration);
     return (printer === undefined || printer === csharp.VAR_TOKEN) ? undefined : printer;
 }
+const resolveReferenceCache = new WeakMap ();
 function resolveReference (csharp, node) {
+    if (node === undefined) { return undefined; }
+    const cached = resolveReferenceCache.get (node);
+    if (cached !== undefined) { return (cached === null) ? undefined : cached; }
+    let result;
     const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (node) : enclosingFunction (node);
     if (scope !== undefined) {
         const index = indexScope (csharp, scope);
-        const candidates = (index.bindings.get (node.text) ?? []).filter ((b) => b !== node.parent);
-        if (candidates.length === 1) { return candidates[0]; }
+        const list = index.bindings.get (node.text);
+        if (list !== undefined) {
+            const parent = node.parent;
+            let found;
+            let count = 0;
+            for (let i = 0; i < list.length; i++) { if (list[i] !== parent) { found = list[i]; count++; if (count > 1) { break; } } }
+            if (count === 1) { resolveReferenceCache.set (node, found); return found; }
+        }
     }
     try {
         const checker = csharp.getChecker ();
         const declarations = checker.getSymbolAtLocation (node)?.declarations?.map ((handle) => handle.resolve ()) ?? [];
-        if (declarations.length === 1) { return declarations[0]; }
+        if (declarations.length === 1) { result = declarations[0]; }
     } catch (e) {
     }
-    return undefined;
+    resolveReferenceCache.set (node, result ?? null);
+    return result;
 }
 function identifierType (csharp, node) {
     const reference = resolveReference (csharp, node);
@@ -3715,21 +3765,47 @@ function stringParameterArmType (csharp, arm) {
     return (type === 'string' || type === 'string?') ? 'string?' : undefined;
 }
 function numericParameterArmType (csharp, arm) { const type = parameterArithmeticType (csharp, arm); return NUMERIC_ARM_WIDENING_TYPES.includes (type) ? type : undefined; }
+const scopeShallowBindingsCache = new WeakMap ();
+function shallowScopeBindings (scope) {
+    let byName = scopeShallowBindingsCache.get (scope);
+    if (byName !== undefined) { return byName; }
+    byName = new Map ();
+    const visit = (n) => {
+        const k = n.kind;
+        if (n !== scope && (k === ts.SyntaxKind.MethodDeclaration || k === ts.SyntaxKind.FunctionDeclaration || k === ts.SyntaxKind.FunctionExpression || k === ts.SyntaxKind.ArrowFunction || k === ts.SyntaxKind.Constructor || k === ts.SyntaxKind.GetAccessor || k === ts.SyntaxKind.SetAccessor)) {
+            return; // a nested function binds its own names
+        }
+        if (k === ts.SyntaxKind.Parameter || k === ts.SyntaxKind.VariableDeclaration) {
+            const nameNode = n.name;
+            if (nameNode?.kind === ts.SyntaxKind.Identifier) {
+                const text = nameNode.text;
+                let list = byName.get (text);
+                if (list === undefined) { list = []; byName.set (text, list); }
+                list.push (n);
+            } else if (nameNode !== undefined) {
+                const names = bindingNamesOf (nameNode);
+                for (let i = 0; i < names.length; i++) {
+                    const text = names[i];
+                    let list = byName.get (text);
+                    if (list === undefined) { list = []; byName.set (text, list); }
+                    if (list[list.length - 1] !== n) { list.push (n); }
+                }
+            }
+        }
+        n?.forEachChild (visit);
+    };
+    scope?.forEachChild (visit);
+    scopeShallowBindingsCache.set (scope, byName);
+    return byName;
+}
 function localIdentifierType (csharp, node) {
     const name = node.text;
     const scope = (typeof csharp.csharpEnclosingFunction === 'function') ? csharp.csharpEnclosingFunction (node) : enclosingFunction (node);
     if (scope === undefined) { return undefined; }
-    let binding;
-    let bindings = 0;
-    const candidates = [];
-    const visit = (n) => {
-        if (n !== scope && isFunctionScope (n)) {
-            return; // a nested function binds its own names
-        }
-        if (n.kind === ts.SyntaxKind.Parameter || n.kind === ts.SyntaxKind.VariableDeclaration) { const names = bindingNamesOf (n.name); if (names.includes (name)) { bindings++; binding = n; candidates.push (n); } }
-        n?.forEachChild (visit);
-    };
-    scope?.forEachChild (visit);
+    const candidates = shallowScopeBindings (scope).get (name);
+    if (candidates === undefined || candidates.length === 0) { return undefined; }
+    let bindings = candidates.length;
+    let binding = candidates[bindings - 1];
     if (bindings > 1 && proSiblingBindingReads (node)) {
         const referred = candidates.filter ((c) => c.kind === ts.SyntaxKind.VariableDeclaration && c.name?.kind === ts.SyntaxKind.Identifier && useRefersToDeclaration (csharp, scope, c, node) === true);
         const others = candidates.filter ((c) => !referred.includes (c));
@@ -3822,40 +3898,63 @@ function indexScope (csharp, scope) {
     const bindingScopesPrinted = new Map ();
     const addBindingScope = (map, key, binding) => { let list = map.get (key); if (!list) { list = []; map.set (key, list); } list.push (binding); };
     const visit = (n) => {
-        if (n.kind === ts.SyntaxKind.Identifier) { const name = n.text; let list = identifiers.get (name); if (!list) { list = []; identifiers.set (name, list); } list.push (n); }
-        if ((n.kind === ts.SyntaxKind.Parameter || n.kind === ts.SyntaxKind.VariableDeclaration) && n.name?.kind === ts.SyntaxKind.Identifier) {
-            const printed = csharp.printNode (n.name, 0);
-            bindingNames.add (printed);
-            bindingCounts.set (printed, (bindingCounts.get (printed) ?? 0) + 1);
-            addBindingScope (bindingScopes, n.name.text, n);
-            addBindingScope (bindingScopesPrinted, printed, n);
-            let list = bindings.get (n.name.text);
-            if (!list) { list = []; bindings.set (n.name.text, list); }
+        const k = n.kind;
+        if (k === ts.SyntaxKind.Identifier) {
+            const name = n.text;
+            let list = identifiers.get (name);
+            if (!list) { list = []; identifiers.set (name, list); }
             list.push (n);
+            return;
         }
-        if (n.kind === ts.SyntaxKind.BindingElement && n.name?.kind === ts.SyntaxKind.Identifier) {
-            const printed = csharp.printNode (n.name, 0);
-            patternBindingCounts.set (printed, (patternBindingCounts.get (printed) ?? 0) + 1);
-            bindingElements.push (n);
-        }
-        if (n.kind === ts.SyntaxKind.Parameter) {
-            if (n.name?.kind === ts.SyntaxKind.Identifier) { parameterNames.add (n.name.text); }
-            markBoundNames (n.name);
-        } else if (n.kind === ts.SyntaxKind.VariableDeclaration) {
-            if (n.name?.kind === ts.SyntaxKind.Identifier) {
-                let list = declarations.get (n.name.text);
-                if (!list) { list = []; declarations.set (n.name.text, list); }
+        if (k === ts.SyntaxKind.Parameter) {
+            const nameNode = n.name;
+            if (nameNode?.kind === ts.SyntaxKind.Identifier) {
+                const raw = nameNode.text;
+                const printed = csharp.printNode (nameNode, 0);
+                bindingNames.add (printed);
+                bindingCounts.set (printed, (bindingCounts.get (printed) ?? 0) + 1);
+                addBindingScope (bindingScopes, raw, n);
+                addBindingScope (bindingScopesPrinted, printed, n);
+                let list = bindings.get (raw);
+                if (!list) { list = []; bindings.set (raw, list); }
                 list.push (n);
+                parameterNames.add (raw);
+            }
+            markBoundNames (nameNode);
+        } else if (k === ts.SyntaxKind.VariableDeclaration) {
+            const nameNode = n.name;
+            if (nameNode?.kind === ts.SyntaxKind.Identifier) {
+                const raw = nameNode.text;
+                const printed = csharp.printNode (nameNode, 0);
+                bindingNames.add (printed);
+                bindingCounts.set (printed, (bindingCounts.get (printed) ?? 0) + 1);
+                addBindingScope (bindingScopes, raw, n);
+                addBindingScope (bindingScopesPrinted, printed, n);
+                let list = bindings.get (raw);
+                if (!list) { list = []; bindings.set (raw, list); }
+                list.push (n);
+                let dlist = declarations.get (raw);
+                if (!dlist) { dlist = []; declarations.set (raw, dlist); }
+                dlist.push (n);
             } else {
-                markBoundNames (n.name); // destructuring assignment never gets a concrete type
+                markBoundNames (nameNode); // destructuring assignment never gets a concrete type
             }
-        } else if (n.kind === ts.SyntaxKind.CatchClause && n.variableDeclaration) {
-            if (n.variableDeclaration.name?.kind === ts.SyntaxKind.Identifier) {
-                parameterNames.add (n.variableDeclaration.name.text);
-                addBindingScope (bindingScopes, n.variableDeclaration.name.text, n);
-                addBindingScope (bindingScopesPrinted, csharp.printNode (n.variableDeclaration.name, 0), n);
+        } else if (k === ts.SyntaxKind.BindingElement) {
+            const nameNode = n.name;
+            if (nameNode?.kind === ts.SyntaxKind.Identifier) {
+                const printed = csharp.printNode (nameNode, 0);
+                patternBindingCounts.set (printed, (patternBindingCounts.get (printed) ?? 0) + 1);
+                bindingElements.push (n);
             }
-            markBoundNames (n.variableDeclaration.name);
+        } else if (k === ts.SyntaxKind.CatchClause && n.variableDeclaration) {
+            const nameNode = n.variableDeclaration.name;
+            if (nameNode?.kind === ts.SyntaxKind.Identifier) {
+                const raw = nameNode.text;
+                parameterNames.add (raw);
+                addBindingScope (bindingScopes, raw, n);
+                addBindingScope (bindingScopesPrinted, csharp.printNode (nameNode, 0), n);
+            }
+            markBoundNames (nameNode);
         }
         n?.forEachChild (visit);
     };
@@ -6034,58 +6133,106 @@ const CALLEE_RESULT_BOXES = [ 'Dictionary<string, object>', 'List<object>' ];
 const CALLEE_RESULT_SOURCE_ROOT = path.join (path.dirname (fileURLToPath (import.meta.url)), '..', 'ts', 'src');
 const calleeResultDeclarationCounts = new Map ();
 const parsedDiskSourceFiles = new Map ();
+const progSourceFileCache = new WeakMap ();
+let activeProgramCsharp;
 let calleeResultDiskTexts;
 let calleeResultDeclCandidates;
 function cachedParsedSourceFile (fullPath, text) {
-    if (!parsedDiskSourceFiles.has (fullPath)) {
-        let sf;
-        try { const body = (text !== undefined) ? text : fs.readFileSync (fullPath, 'utf8'); sf = ts.createSourceFile (fullPath, body, ts.ScriptTarget.Latest, true); } catch (e) { sf = undefined; }
-        parsedDiskSourceFiles.set (fullPath, sf);
+    if (parsedDiskSourceFiles.has (fullPath)) { return parsedDiskSourceFiles.get (fullPath); }
+    if (activeProgramCsharp !== undefined && typeof activeProgramCsharp.getProgram === 'function') {
+        try {
+            const prog = activeProgramCsharp.getProgram ();
+            if (prog !== undefined) {
+                let pmap = progSourceFileCache.get (prog);
+                if (pmap === undefined) {
+                    pmap = new Map ();
+                    for (const f of prog.getSourceFileNames ()) {
+                        if (!/\.d\.[cm]?ts$/i.test (f)) { pmap.set (path.resolve (f), f); }
+                    }
+                    progSourceFileCache.set (prog, pmap);
+                }
+                const resolved = path.resolve (fullPath);
+                const entry = pmap.get (resolved);
+                if (entry !== undefined) {
+                    let progSf;
+                    if (typeof entry === 'string') {
+                        progSf = prog.getSourceFile (entry);
+                        pmap.set (resolved, progSf ?? null);
+                    } else {
+                        progSf = entry;
+                    }
+                    if (progSf && (text === undefined || progSf.text === text)) { return progSf; }
+                }
+            }
+        } catch (e) {}
     }
-    return parsedDiskSourceFiles.get (fullPath);
+    let sf;
+    try { const body = (text !== undefined) ? text : (readTsIndexSource (fullPath) ?? fs.readFileSync (fullPath, 'utf8')); sf = ts.createSourceFile (fullPath, body, ts.ScriptTarget.Latest, true); } catch (e) { sf = undefined; }
+    parsedDiskSourceFiles.set (fullPath, sf);
+    return sf;
 }
 function calleeResultSourceTexts () {
     if (calleeResultDiskTexts === undefined) {
         calleeResultDiskTexts = new Map ();
-        const walk = (dir) => {
-            let entries = [];
-            try { entries = fs.readdirSync (dir, { withFileTypes: true }); } catch (e) { return; }
-            for (const entry of entries) {
-                const full = path.join (dir, entry.name);
-                if (entry.isDirectory ()) {
-                    if (entry.name !== 'test' && entry.name !== 'static') { walk (full); }
-                } else if (isTsIndexSource (entry.name) && !entry.name.includes ('.nooverloads.')) { const text = readTsIndexSource (full); if (text !== undefined) { calleeResultDiskTexts.set (full, text); } }
-            }
-        };
-        walk (CALLEE_RESULT_SOURCE_ROOT);
+        for (const entry of listTsSrcFiles (CALLEE_RESULT_SOURCE_ROOT)) {
+            if (entry.inTest || entry.inStatic || entry.name.includes ('.nooverloads.')) { continue; }
+            const text = readTsIndexSource (entry.full);
+            if (text !== undefined) { calleeResultDiskTexts.set (entry.full, text); }
+        }
     }
     return calleeResultDiskTexts;
 }
-function calleeResultCandidateFiles () {
+function calleeResultCandidateFilesFor (name) {
     if (calleeResultDeclCandidates === undefined) {
-        calleeResultDeclCandidates = new Map ();
-        const re = /^[ \t]*(?:(?:public|protected|private|static|override|async|abstract|declare|get|set)\s+)*([A-Za-z_$][\w$]*)\s*[<(]/gm;
-        for (const [ full, text ] of calleeResultSourceTexts ()) {
-            const seen = new Set ();
-            re.lastIndex = 0;
-            let m;
-            while ((m = re.exec (text)) !== null) {
-                const id = m[1];
-                if (!seen.has (id)) { seen.add (id); let list = calleeResultDeclCandidates.get (id); if (list === undefined) { list = []; calleeResultDeclCandidates.set (id, list); } list.push (full); }
+        const corpus = csharpCorpus ();
+        if (corpus._calleeCands !== undefined) {
+            calleeResultDeclCandidates = corpus._calleeCands;
+        } else {
+            calleeResultDeclCandidates = new Map ();
+            const CALLEE_MODS = new Set ([ 'public', 'protected', 'private', 'static', 'override', 'async', 'abstract', 'declare', 'get', 'set' ]);
+            const isIdentStart = (c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 36;
+            const isIdentPart = (c) => isIdentStart (c) || (c >= 48 && c <= 57);
+            for (const [ full, text ] of calleeResultSourceTexts ()) {
+                const len = text.length;
+                let i = 0;
+                while (i < len) {
+                    const nl = text.indexOf ('\n', i);
+                    const lineEnd = (nl === -1) ? len : nl;
+                    let cur = i;
+                    while (cur < lineEnd && (text.charCodeAt (cur) === 32 || text.charCodeAt (cur) === 9)) { cur++; }
+                    while (cur < lineEnd && isIdentStart (text.charCodeAt (cur))) {
+                        const ws0 = cur++;
+                        while (cur < lineEnd && isIdentPart (text.charCodeAt (cur))) { cur++; }
+                        const we = cur;
+                        while (cur < lineEnd && (text.charCodeAt (cur) === 32 || text.charCodeAt (cur) === 9 || text.charCodeAt (cur) === 13)) { cur++; }
+                        const nextC = (cur < lineEnd) ? text.charCodeAt (cur) : 0;
+                        if (nextC === 40 || nextC === 60) {
+                            const id = text.slice (ws0, we);
+                            let set = calleeResultDeclCandidates.get (id);
+                            if (set === undefined) { set = new Set (); calleeResultDeclCandidates.set (id, set); }
+                            set.add (full);
+                            break;
+                        }
+                        if (cur > we && CALLEE_MODS.has (text.slice (ws0, we))) { continue; }
+                        break;
+                    }
+                    i = (nl === -1) ? len : nl + 1;
+                }
             }
         }
     }
-    return calleeResultDeclCandidates;
+    return calleeResultDeclCandidates.get (name) ?? [];
 }
 function tsSourceMethodDeclarationCount (name) {
     const cached = calleeResultDeclarationCounts.get (name);
     if (cached !== undefined) { return cached; }
     let count = 0;
     const texts = calleeResultSourceTexts ();
-    for (const full of calleeResultCandidateFiles ().get (name) ?? []) {
+    for (const full of calleeResultCandidateFilesFor (name)) {
         const source = cachedParsedSourceFile (full, texts.get (full));
         if (source === undefined) { continue; }
-        for (const m of sourceFileMethods (source, name)) { if (m.name?.kind === ts.SyntaxKind.Identifier) { count++; } }
+        for (const m of sourceFileMethods (source, name)) { if (m.name?.kind === ts.SyntaxKind.Identifier) { count++; if (count > 2) { break; } } }
+        if (count > 2) { break; }
     }
     calleeResultDeclarationCounts.set (name, count);
     return count;
@@ -6116,10 +6263,10 @@ function callIsCheckerPromise (csharp, call) {
 function sameFileSyncReturnType (csharp, call, methodName) {
     const sourceFile = call.getSourceFile?.();
     if (sourceFile === undefined || typeof csharp.printFunctionType !== 'function') { return undefined; }
+    const methods = sourceFileMethods (sourceFile, methodName);
     let found;
     let count = 0;
-    const visit = (node) => { if (node.kind === ts.SyntaxKind.MethodDeclaration && node.name?.kind === ts.SyntaxKind.Identifier && node.name.text === methodName) { count++; found = node; } node?.forEachChild (visit); };
-    visit (sourceFile);
+    for (let i = 0; i < methods.length; i++) { const m = methods[i]; if (m.name?.kind === ts.SyntaxKind.Identifier) { count++; found = m; } }
     if (count !== 1 || found.body === undefined || (typeof csharp.isAsyncFunction === 'function' && csharp.isAsyncFunction (found))) { return undefined; }
     let printed;
     try { printed = csharp.printFunctionType (found); } catch (e) { return undefined; }
@@ -7679,15 +7826,11 @@ function tupleDictSourceTexts () {
     const texts = new Map ();
     tupleDictSlotTables.texts = texts;
     try {
-        const walk = (dir) => {
-            for (const entry of fs.readdirSync (dir, { 'withFileTypes': true })) {
-                const full = path.join (dir, entry.name);
-                if (entry.isDirectory ()) {
-                    if (entry.name !== 'node_modules' && entry.name !== 'test') { walk (full); }
-                } else if (isTsIndexSource (entry.name)) { const text = readTsIndexSource (full); if (text !== undefined) { texts.set (full, text); } }
-            }
-        };
-        walk (path.join (process.cwd (), 'ts', 'src'));
+        for (const entry of listTsSrcFiles (path.join (process.cwd (), 'ts', 'src'))) {
+            if (entry.inTest) { continue; }
+            const text = readTsIndexSource (entry.full);
+            if (text !== undefined) { texts.set (entry.full, text); }
+        }
     } catch (e) {
         texts.clear (); // no corpus: nothing proves
         if (fs.existsSync (path.join (process.cwd (), 'ts', 'src'))) { throw e; }
@@ -7695,34 +7838,27 @@ function tupleDictSourceTexts () {
     return texts;
 }
 function tupleDictSourceFile (file) {
-    if (!tupleDictSlotTables.files.has (file)) {
-        const text = tupleDictSourceTexts ().get (file);
-        const sourceFile = (text === undefined) ? undefined : cachedParsedSourceFile (file, text);
-        tupleDictSlotTables.files.set (file, sourceFile);
-    }
-    return tupleDictSlotTables.files.get (file);
+    const text = tupleDictSourceTexts ().get (file);
+    return (text === undefined) ? undefined : cachedParsedSourceFile (file, text);
 }
-function tupleDictCandidateIndex () {
-    if (tupleDictSlotTables.candidatesByName === undefined) {
-        const byName = new Map ();
-        const re = /^\s+(?:(?:public|protected|private|static|override|async|readonly)\s+)*([A-Za-z_$][\w$]*)\s*[(=:<?]/gm;
+function tupleDictCandidateFilesFor (name) {
+    if (tupleDictSlotTables.candidatesByName === undefined) { tupleDictSlotTables.candidatesByName = new Map (); }
+    let list = tupleDictSlotTables.candidatesByName.get (name);
+    if (list !== undefined) { return list; }
+    list = [];
+    if (/^[A-Za-z_$][\w$]*$/.test (name)) {
+        const re = new RegExp ('^\\s+(?:(?:public|protected|private|static|override|async|readonly)\\s+)*' + name + '\\s*[(=:<?]', 'm');
         for (const [ file, text ] of tupleDictSourceTexts ()) {
-            const seenInFile = new Set ();
-            re.lastIndex = 0;
-            let m;
-            while ((m = re.exec (text)) !== null) {
-                const id = m[1];
-                if (!seenInFile.has (id)) { seenInFile.add (id); let list = byName.get (id); if (list === undefined) { list = []; byName.set (id, list); } list.push (file); }
-            }
+            if (text.indexOf (name) !== -1 && re.test (text)) { list.push (file); }
         }
-        tupleDictSlotTables.candidatesByName = byName;
     }
-    return tupleDictSlotTables.candidatesByName;
+    tupleDictSlotTables.candidatesByName.set (name, list);
+    return list;
 }
 function tupleDictDeclarations (name) {
     if (tupleDictSlotTables.byName.has (name)) { return tupleDictSlotTables.byName.get (name); }
     let found = [];
-    for (const file of tupleDictCandidateIndex ().get (name) ?? []) {
+    for (const file of tupleDictCandidateFilesFor (name)) {
         const methods = sourceFileMethods (tupleDictSourceFile (file), name);
         if (methods.length === 0) { found = undefined; break; }
         found.push (...methods.filter ((m) => m.body !== undefined));
@@ -8564,19 +8700,11 @@ function nullComparisonTypeIsProvable (type) {
 }
 const NULL_COMPARISON_REFERENCE_HEADS = [ 'string', 'IDictionary<', 'Dictionary<', 'IList<', 'List<', 'ConcurrentDictionary<', 'ccxt.pro.', 'ArrayCache', 'IOrderBook', 'Future', 'WebSocketClient', 'Delegates' ];
 function stringEqualityBindingIsProvable (scope, node) {
-    const name = node.text;
-    let binding;
-    let bindings = 0;
-    const visit = (n) => {
-        if (bindings > 1) { return; }
-        if (n !== scope && isFunctionScope (n)) {
-            return; // a nested function binds its own names
-        }
-        if (n.kind === ts.SyntaxKind.Parameter || n.kind === ts.SyntaxKind.VariableDeclaration) { if (bindingNamesOf (n.name).includes (name)) { bindings++; binding = n; } }
-        n?.forEachChild (visit);
-    };
-    scope?.forEachChild (visit);
-    return bindings === 1 && binding?.kind === ts.SyntaxKind.VariableDeclaration && binding.parent?.declarations?.length === 1 && binding.getStart () < node.getStart ();
+    if (scope === undefined) { return false; }
+    const candidates = shallowScopeBindings (scope).get (node.text);
+    if (candidates === undefined || candidates.length !== 1) { return false; }
+    const binding = candidates[0];
+    return binding?.kind === ts.SyntaxKind.VariableDeclaration && binding.parent?.declarations?.length === 1 && binding.getStart () < node.getStart ();
 }
 const retypedDeclarationTypes = new WeakMap ();
 const printedObjectDeclarations = new WeakSet ();
@@ -9250,24 +9378,34 @@ export const PARSE_CURRENCY_IDICT_PARAMS = {
     'safeCurrencyCode': 1, 'parseConversion': [ 1, 2 ],
 };
 const CURRENCY_SLOT_NAMES = [ 'currency', 'fromCurrency', 'toCurrency' ];
+const parseMarketParamWritesCache = new WeakMap ();
 function parseMarketParamWritesAreRows (csharp, owner, declaration) {
     let checker;
     try { checker = csharp.getChecker (); } catch (e) { return false; }
+    if (owner.body === undefined) { return true; }
+    const cached = parseMarketParamWritesCache.get (declaration);
+    if (cached !== undefined) { return cached; }
     let rows = true;
-    const visit = (node) => {
-        if (!rows || node === undefined) { return; }
-        if ((node.kind === ts.SyntaxKind.Identifier) && (node !== declaration.name)) {
-            let symbol;
-            try { symbol = checker.getSymbolAtLocation (node); } catch (e) { symbol = undefined; }
-            if ((symbol !== undefined) && (symbol?.valueDeclaration?.resolve () === declaration) && csharpWriteTarget (node)) {
-                const parent = node.parent;
-                const plain = (parent?.kind === ts.SyntaxKind.BinaryExpression) && (parent.left === node) && (parent.operatorToken?.kind === ts.SyntaxKind.EqualsToken);
-                if (!plain || !parseMarketParamRowWrite (parent.right)) { rows = false; return; }
+    const declName = (declaration.name?.kind === ts.SyntaxKind.Identifier) ? declaration.name.text : undefined;
+    if (declName !== undefined) {
+        const ids = indexScope (csharp, owner).identifiers.get (declName);
+        if (ids !== undefined) {
+            const bodyPos = owner.body.pos;
+            const bodyEnd = owner.body.end;
+            for (let i = 0; i < ids.length; i++) {
+                const node = ids[i];
+                if (node === declaration.name || node.pos < bodyPos || node.end > bodyEnd || !csharpWriteTarget (node)) { continue; }
+                let symbol;
+                try { symbol = checker.getSymbolAtLocation (node); } catch (e) { symbol = undefined; }
+                if ((symbol !== undefined) && (symbol?.valueDeclaration?.resolve () === declaration)) {
+                    const parent = node.parent;
+                    const plain = (parent?.kind === ts.SyntaxKind.BinaryExpression) && (parent.left === node) && (parent.operatorToken?.kind === ts.SyntaxKind.EqualsToken);
+                    if (!plain || !parseMarketParamRowWrite (parent.right)) { rows = false; break; }
+                }
             }
         }
-        node?.forEachChild (visit);
-    };
-    if (owner.body !== undefined) { owner.body?.forEachChild (visit); }
+    }
+    parseMarketParamWritesCache.set (declaration, rows);
     return rows;
 }
 function parseMarketParamRowWrite (node) {
@@ -9320,21 +9458,30 @@ function coreArgParamType (csharp, node) {
     if ((strings !== undefined && strings.indexOf(position) >= 0) || (stringParam !== undefined)) { return 'string'; }
     return (numerics === undefined) ? undefined : numerics[position];
 }
+const csharpParamWrittenCache = new WeakMap ();
 function csharpParameterIsWritten (csharp, owner, declaration) {
     if (owner.body === undefined) { return false; }
     let checker;
     try { checker = csharp.getChecker (); } catch (e) { return false; }
+    const cached = csharpParamWrittenCache.get (declaration);
+    if (cached !== undefined) { return cached; }
     let written = false;
-    const visit = (node) => {
-        if (written || node === undefined) { return; }
-        if ((node.kind === ts.SyntaxKind.Identifier) && (node !== declaration.name)) {
-            let symbol;
-            try { symbol = checker.getSymbolAtLocation (node); } catch (e) { symbol = undefined; }
-            if ((symbol !== undefined) && (symbol?.valueDeclaration?.resolve () === declaration) && csharpWriteTarget (node)) { written = true; return; }
+    const declName = (declaration.name?.kind === ts.SyntaxKind.Identifier) ? declaration.name.text : undefined;
+    if (declName !== undefined) {
+        const ids = indexScope (csharp, owner).identifiers.get (declName);
+        if (ids !== undefined) {
+            const bodyPos = owner.body.pos;
+            const bodyEnd = owner.body.end;
+            for (let i = 0; i < ids.length; i++) {
+                const node = ids[i];
+                if (node === declaration.name || node.pos < bodyPos || node.end > bodyEnd || !csharpWriteTarget (node)) { continue; }
+                let symbol;
+                try { symbol = checker.getSymbolAtLocation (node); } catch (e) { symbol = undefined; }
+                if ((symbol !== undefined) && (symbol?.valueDeclaration?.resolve () === declaration)) { written = true; break; }
+            }
         }
-        node?.forEachChild (visit);
-    };
-    owner.body?.forEachChild (visit);
+    }
+    csharpParamWrittenCache.set (declaration, written);
     return written;
 }
 const CSHARP_WRITE_OPERATORS = [
@@ -9405,55 +9552,223 @@ function csharpParameterDefaultPrintsNull (initializer) {
 let csharpCorpusCache;
 function csharpCorpus () {
     if (csharpCorpusCache !== undefined) { return csharpCorpusCache; }
-    const table = { 'occurrences': new Map (), 'imports': new Map (), 'declarations': new Map (), 'parents': new Map () };
-    csharpCorpusCache = table;
+    const root = process.cwd ();
+    const tsSrcDir = path.join (root, 'ts/src');
+    const sameCalleeRoot = (path.resolve (tsSrcDir) === path.resolve (CALLEE_RESULT_SOURCE_ROOT));
+    const filesList = [];
+    const textByRel = new Map ();
     try {
-        const root = process.cwd ();
-        const walk = (dir) => {
-            for (const entry of fs.readdirSync (dir, { 'withFileTypes': true })) {
-                const full = path.join (dir, entry.name);
-                if (entry.isDirectory ()) { if (entry.name !== 'node_modules') { walk (full); } continue; }
-                const text = isTsIndexSource (entry.name) ? readTsIndexSource (full) : undefined;
-                if (text === undefined) { continue; }
-                const rel = path.relative (root, full);
-                const re = /\.([A-Za-z_$][\w$]*)\s*\(/g;
-                let match;
-                while ((match = re.exec (text)) !== null) {
-                    let files = table.occurrences.get (match[1]);
-                    if (files === undefined) { files = new Map (); table.occurrences.set (match[1], files); }
+        for (const entry of listTsSrcFiles (tsSrcDir)) {
+            const text = readTsIndexSource (entry.full);
+            if (text === undefined) { continue; }
+            const rel = path.relative (root, entry.full);
+            const wantCallee = sameCalleeRoot && !entry.inTest && !entry.inStatic && !entry.name.includes ('.nooverloads.');
+            filesList.push ({ full: entry.full, rel, text, wantCallee, inTest: entry.inTest });
+            textByRel.set (rel, text);
+        }
+    } catch (e) {
+        if (fs.existsSync (tsSrcDir)) { throw e; }
+    }
+    let occMap;
+    let declMap;
+    let calleeCandsMap;
+    let uniqueMethodsList;
+    const importsCache = new Map ();
+    let parentsMap;
+    const getOccurrences = () => {
+        if (occMap !== undefined) { return occMap; }
+        occMap = new Map ();
+        const isS = (c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 36;
+        const isP = (c) => isS (c) || (c >= 48 && c <= 57);
+        const isW = (c) => c === 32 || c === 9 || c === 10 || c === 13 || c === 12 || c === 11;
+        for (let i = 0; i < filesList.length; i++) {
+            const { rel, text } = filesList[i];
+            const len = text.length;
+            let pos = 0;
+            while ((pos = text.indexOf ('.', pos)) !== -1) {
+                let p = pos + 1;
+                pos = p;
+                if (p >= len || !isS (text.charCodeAt (p))) { continue; }
+                const s = p++;
+                while (p < len && isP (text.charCodeAt (p))) { p++; }
+                const e = p;
+                while (p < len && isW (text.charCodeAt (p))) { p++; }
+                if (p < len && text.charCodeAt (p) === 40) {
+                    const id = text.slice (s, e);
+                    let files = occMap.get (id);
+                    if (files === undefined) { files = new Map (); occMap.set (id, files); }
                     files.set (rel, (files.get (rel) ?? 0) + 1);
                 }
-                const declRe = /^\s+(?:(?:public|protected|private|override|async|static)\s+)*([A-Za-z_$][\w$]*)\s*\(/gm;
-                while ((match = declRe.exec (text)) !== null) { const owners = table.declarations.get (match[1]) ?? new Set (); owners.add (rel); table.declarations.set (match[1], owners); }
+            }
+        }
+        return occMap;
+    };
+    const buildDeclAndCallee = () => {
+        if (declMap !== undefined) { return; }
+        declMap = new Map ();
+        if (sameCalleeRoot) { calleeCandsMap = new Map (); }
+        const uniqueCounts = new Map ();
+        const uniqueAnn = new Set ();
+        const DECL_MODS = new Set ([ 'public', 'protected', 'private', 'override', 'async', 'static' ]);
+        const CALLEE_MODS = new Set ([ 'public', 'protected', 'private', 'static', 'override', 'async', 'abstract', 'declare', 'get', 'set' ]);
+        const isIdentStart = (c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 36;
+        const isIdentPart = (c) => isIdentStart (c) || (c >= 48 && c <= 57);
+        const isWs = (c) => c === 32 || c === 9 || c === 10 || c === 13 || c === 12 || c === 11;
+        for (let fi = 0; fi < filesList.length; fi++) {
+            const { rel, full, text, wantCallee } = filesList[fi];
+            const isBaseOrTest = /[\\/](base|test)[\\/]/.test (full);
+            const len = text.length;
+            let i = 0;
+            let prevBlank = false;
+            while (i < len) {
+                const nl = text.indexOf ('\n', i);
+                const lineEnd = (nl === -1) ? len : nl;
+                let p = i;
+                while (p < lineEnd && (text.charCodeAt (p) === 32 || text.charCodeAt (p) === 9 || text.charCodeAt (p) === 13)) { p++; }
+                if (p === lineEnd) { prevBlank = true; i = (nl === -1) ? len : nl + 1; continue; }
+                const lineIndent = p > i && (text.charCodeAt (i) === 32 || text.charCodeAt (i) === 9);
+                const hadLeadingWs = (p > i) || prevBlank;
+                prevBlank = false;
+                if ((hadLeadingWs || wantCallee) && isIdentStart (text.charCodeAt (p))) {
+                    let cur = p;
+                    let declOk = hadLeadingWs;
+                    let calleeOk = wantCallee;
+                    let uniqueOk = lineIndent;
+                    let hasAsync = false;
+                    let hasOverride = false;
+                    while (cur < lineEnd && (declOk || calleeOk)) {
+                        if (!isIdentStart (text.charCodeAt (cur))) { break; }
+                        const ws0 = cur++;
+                        while (cur < lineEnd && isIdentPart (text.charCodeAt (cur))) { cur++; }
+                        const we = cur;
+                        while (cur < lineEnd && (text.charCodeAt (cur) === 32 || text.charCodeAt (cur) === 9 || text.charCodeAt (cur) === 13)) { cur++; }
+                        const nextC = (cur < lineEnd) ? text.charCodeAt (cur) : 0;
+                        if (nextC === 40 || (calleeOk && nextC === 60)) {
+                            const name = text.slice (ws0, we);
+                            if (declOk && nextC === 40) {
+                                let s = declMap.get (name); if (s === undefined) { s = new Set (); declMap.set (name, s); } s.add (rel);
+                            }
+                            if (calleeOk) {
+                                let l = calleeCandsMap.get (name); if (l === undefined) { l = new Set (); calleeCandsMap.set (name, l); } l.add (full);
+                            }
+                            if (uniqueOk && nextC === 40) {
+                                let q = cur + 1;
+                                let ok = false;
+                                while (q < len) {
+                                    const ch = text.charCodeAt (q);
+                                    if (ch === 41) { ok = true; q++; break; }
+                                    if (ch === 40) {
+                                        q++;
+                                        while (q < len && text.charCodeAt (q) !== 41 && text.charCodeAt (q) !== 40) { q++; }
+                                        if (q < len && text.charCodeAt (q) === 41) { q++; continue; }
+                                        break;
+                                    }
+                                    q++;
+                                }
+                                if (ok) {
+                                    while (q < len && isWs (text.charCodeAt (q))) { q++; }
+                                    let retType;
+                                    if (q < len && text.charCodeAt (q) === 58) {
+                                        q++;
+                                        while (q < len && isWs (text.charCodeAt (q))) { q++; }
+                                        const rStart = q;
+                                        while (q < len) {
+                                            const ch = text.charCodeAt (q);
+                                            if (ch === 123 || ch === 59 || ch === 61) { break; }
+                                            q++;
+                                        }
+                                        if (q < len && text.charCodeAt (q) === 123 && q > rStart) {
+                                            let rEnd = q;
+                                            while (rEnd > rStart && isWs (text.charCodeAt (rEnd - 1))) { rEnd--; }
+                                            if (rEnd > rStart) { retType = text.slice (rStart, rEnd); }
+                                        }
+                                    }
+                                    if (q < len && text.charCodeAt (q) === 123) {
+                                        uniqueCounts.set (name, (uniqueCounts.get (name) ?? 0) + 1);
+                                        if (retType !== undefined && !hasOverride && !isBaseOrTest) {
+                                            const isProm = retType.startsWith ('Promise') && (retType.length === 7 || !isIdentPart (retType.charCodeAt (7)));
+                                            if (hasAsync === isProm) { uniqueAnn.add (name); }
+                                        }
+                                    }
+                                }
+                            }
+                            break;
+                        }
+                        if (cur > we) {
+                            const word = text.slice (ws0, we);
+                            if (declOk && !DECL_MODS.has (word)) { declOk = false; uniqueOk = false; }
+                            else if (uniqueOk) { if (word === 'async') { hasAsync = true; } else if (word === 'override') { hasOverride = true; } }
+                            if (calleeOk && !CALLEE_MODS.has (word)) { calleeOk = false; }
+                            continue;
+                        }
+                        break;
+                    }
+                }
+                i = (nl === -1) ? len : nl + 1;
+            }
+        }
+        uniqueMethodsList = [ ...uniqueAnn ].filter ((n) => uniqueCounts.get (n) === 1).sort ();
+    };
+    const getParents = () => {
+        if (parentsMap !== undefined) { return parentsMap; }
+        parentsMap = new Map ();
+        const bindRe = /import\s+(?:\{([^}]*)\}|([A-Za-z_$][\w$]*))\s+from\s*['"](\.[^'"]+)['"]/g;
+        const extendsRe = /class\s+[A-Za-z_$][\w$]*\s+extends\s+([A-Za-z_$][\w$]*)/g;
+        for (let i = 0; i < filesList.length; i++) {
+            const { full, rel, text } = filesList[i];
+            const parents = new Set ();
+            const cls = text.indexOf ('class ');
+            if (cls !== -1 && text.indexOf ('extends') !== -1) {
+                const headEnd = Math.min (text.length, cls + 300);
+                const needFullBind = text.indexOf ('import ', headEnd) !== -1;
+                const needFullExt = text.indexOf ('extends ', headEnd) !== -1;
+                const bindText = needFullBind ? text : text.slice (0, headEnd);
+                const extText = needFullExt ? text : text.slice (0, headEnd);
+                const bindings = new Map ();
+                bindRe.lastIndex = 0;
+                let match;
+                while ((match = bindRe.exec (bindText)) !== null) {
+                    const target = path.relative (root, path.resolve (path.dirname (full), match[3].replace (/\.js$/, '.ts')));
+                    const names = (match[2] !== undefined) ? [ match[2] ] : match[1].split (',').map ((part) => part.trim ().split (/\s+as\s+/).pop ());
+                    for (const local of names) { bindings.set (local, target); }
+                }
+                extendsRe.lastIndex = 0;
+                while ((match = extendsRe.exec (extText)) !== null) {
+                    parents.add (bindings.get (match[1]) ?? rel); // unbound: a class of the same file
+                }
+            }
+            parentsMap.set (rel, parents);
+        }
+        return parentsMap;
+    };
+    const table = {
+        get occurrences () { return getOccurrences (); },
+        get declarations () { buildDeclAndCallee (); return declMap; },
+        get _calleeCands () { buildDeclAndCallee (); return calleeCandsMap; },
+        get _uniqueMethods () { buildDeclAndCallee (); return uniqueMethodsList; },
+        'imports': {
+            get (rel) {
+                if (importsCache.has (rel)) { return importsCache.get (rel); }
+                const text = textByRel.get (rel);
+                if (text === undefined) { importsCache.set (rel, undefined); return undefined; }
                 const imports = new Set ();
                 const importRe = /from\s*['"]([^'"]+)['"]/g;
+                let match;
                 while ((match = importRe.exec (text)) !== null) {
                     const specifier = match[1].replace (/\\/g, '/');
                     const base = specifier.split ('/').pop () ?? '';
                     imports.add (base.replace (/\.js$/, '').replace (/\.ts$/, ''));
                 }
-                table.imports.set (rel, imports);
-                const bindings = new Map ();
-                const bindRe = /import\s+(?:\{([^}]*)\}|([A-Za-z_$][\w$]*))\s+from\s*['"](\.[^'"]+)['"]/g;
-                while ((match = bindRe.exec (text)) !== null) {
-                    const target = path.relative (root, path.resolve (path.dirname (full), match[3].replace (/\.js$/, '.ts')));
-                    const names = (match[2] !== undefined) ? [ match[2] ] : match[1].split (',').map ((part) => part.trim ().split (/\s+as\s+/).pop ());
-                    for (const local of names) { bindings.set (local, target); }
-                }
-                const parents = new Set ();
-                const extendsRe = /class\s+[A-Za-z_$][\w$]*\s+extends\s+([A-Za-z_$][\w$]*)/g;
-                while ((match = extendsRe.exec (text)) !== null) {
-                    parents.add (bindings.get (match[1]) ?? rel); // unbound: a class of the same file
-                }
-                table.parents.set (rel, parents);
-            }
-        };
-        walk (path.join (root, 'ts/src'));
-    } catch (e) {
-        if (fs.existsSync (path.join (process.cwd (), 'ts/src'))) { throw e; }
-    }
+                importsCache.set (rel, imports);
+                return imports;
+            },
+        },
+        get parents () { return getParents (); },
+    };
+    csharpCorpusCache = table;
     return table;
 }
+export function csharpCorpusUniqueMethods () { return csharpCorpus ()._uniqueMethods.slice (); }
 const csharpFileCallSitesCache = new WeakMap ();
 function csharpFileCallSitesByName (csharp, sourceFile, name) {
     let table = csharpFileCallSitesCache.get (sourceFile);
@@ -10769,7 +11084,8 @@ function orderBookParameterProof (csharp, parameter) {
     for (const rel of declared) {
         if (!rel.startsWith ('ts/src/') || rel.includes ('/test/')) { continue; }
         if ((rel !== declaringRel) && !chain.has (rel) && !ancestors (rel).has (declaringRel)) { continue; }
-        const text = fs.readFileSync (path.join (process.cwd (), rel), 'utf8');
+        const text = readTsIndexSource (path.join (process.cwd (), rel)) ?? '';
+        signatureRe.lastIndex = 0;
         let match;
         while ((match = signatureRe.exec (text)) !== null) { const slot = match[1].split (',')[position]; if (slot === undefined || slot.split (':')[1]?.trim () !== alias) { return false; } }
     }
@@ -10795,16 +11111,39 @@ export function installCsharpOrderBookSideReads (transpiler) {
 function declaredStringDictTupleMethods () {
     const names = new Set ();
     const candidates = new Set ();
-    for (const [ file, text ] of tupleDictSourceTexts ()) {
-        if (/[\\/]base[\\/]/.test (file)) { continue; }
-        const re = /^\s+(\w+)\s*\([^)]*\)\s*:\s*\[\s*string\s*,\s*Dict\s*\]\s*\{/gm;
+    const tupleSigHintRe = /\[\s*string\s*,\s*Dict\s*\]/;
+    const re = /^\s+(\w+)\s*\([^)]*\)\s*:\s*\[\s*string\s*,\s*Dict\s*\]\s*\{/gm;
+    const texts = tupleDictSourceTexts ();
+    for (const [ file, text ] of texts) {
+        if (/[\\/]base[\\/]/.test (file) || !tupleSigHintRe.test (text)) { continue; }
+        re.lastIndex = 0;
         let m;
         while ((m = re.exec (text)) !== null) { candidates.add (m[1]); }
     }
     for (const name of candidates) {
         if (Object.prototype.hasOwnProperty.call (CSHARP_TUPLE_RETURN_ELEMENT0, name)) { continue; }
-        const declarations = tupleDictDeclarations (name);
-        if (declarations !== undefined && declarations.every ((d) => declaredStringDictTupleBody (d)) && !declarations.some ((d) => /[\\/]base[\\/]/.test (d.getSourceFile ().fileName))) { names.add (name); }
+        const files = tupleDictCandidateFilesFor (name);
+        if (files.length === 0) { continue; }
+        // Check files unlikely to satisfy [string, Dict] first so multi-venue methods fail after 1 parse instead of 60.
+        const ordered = files.slice ().sort ((a, b) => {
+            const aHint = (!/[\\/]base[\\/]/.test (a) && tupleSigHintRe.test (texts.get (a) ?? '')) ? 1 : 0;
+            const bHint = (!/[\\/]base[\\/]/.test (b) && tupleSigHintRe.test (texts.get (b) ?? '')) ? 1 : 0;
+            return aHint - bHint;
+        });
+        let ok = true;
+        let bodiedCount = 0;
+        for (const file of ordered) {
+            const methods = sourceFileMethods (tupleDictSourceFile (file), name);
+            if (methods.length === 0) { ok = false; break; }
+            const bodied = methods.filter ((m) => m.body !== undefined);
+            if (bodied.length > 0 && /[\\/]base[\\/]/.test (file)) { ok = false; break; }
+            for (const d of bodied) {
+                bodiedCount++;
+                if (!declaredStringDictTupleBody (d)) { ok = false; break; }
+            }
+            if (!ok) { break; }
+        }
+        if (ok && bodiedCount > 0) { names.add (name); }
     }
     return names;
 }
@@ -13639,20 +13978,31 @@ function h28c01LineageOwnsName (source, name, handWritten) {
     const rel = path.relative (process.cwd (), source.fileName);
     const corpus = csharpCorpus ();
     const declared = [ ...(corpus.declarations.get (name) ?? []) ].map ((f) => f.replace (/\\/g, '/'));
-    if (handWritten === undefined || new RegExp ('\\b' + name + '\\s*[(<]').test (handWritten)
+    if (handWritten === undefined || (handWritten.indexOf (name) !== -1 && new RegExp ('\\b' + name + '\\s*[(<]').test (handWritten))
             || declared.some ((f) => f.startsWith ('ts/src/base/')) || [ ...(corpus.occurrences.get (name)?.keys () ?? []) ].some ((f) => f.replace (/\\/g, '/').startsWith ('ts/src/base/') && !f.replace (/\\/g, '/').startsWith ('ts/src/base/ws/'))) {
         return false;
     }
     const lineage = wsHandlerFiles (source);
+    const declSet = corpus.declarations.get (name);
+    let nonThisCallRe;
     for (const file of lineage) {
-        if (file !== rel && (corpus.declarations.get (name) ?? new Set ()).has (file)) { return false; }
+        if (file !== rel && declSet !== undefined && declSet.has (file)) { return false; }
         let text;
-        try { text = (file === rel) ? source.text : fs.readFileSync (path.join (process.cwd (), file), 'utf8'); } catch (e) { return false; }
-        if (new RegExp ('(?<!this)\\.' + name + '\\s*\\(').test (text) || h28c01StringNamedCall (text, name, lineage)) { return false; }
+        if (file === rel) {
+            text = source.text;
+        } else {
+            text = readTsIndexSource (path.join (process.cwd (), file));
+            if (text === undefined) { return false; }
+        }
+        if (text.indexOf (name) === -1) { continue; }
+        if (nonThisCallRe === undefined) { nonThisCallRe = new RegExp ('(?<!this)\\.' + name + '\\s*\\('); }
+        if (nonThisCallRe.test (text) || h28c01StringNamedCall (text, name, lineage)) { return false; }
     }
     return true;
 }
 function h28c01StringNamedCall (text, name, lineage) {
+    const quoted = "'" + name + "'";
+    if (text.indexOf (quoted) === -1) { return false; }
     const re = new RegExp ("\\bthis\\.(\\w+)\\s*\\([^()]*?'" + name + "'(?!\\s*:)", 'g');
     const all = (text.match (new RegExp ("[(,]\\s*'" + name + "'(?!\\s*:)", 'g')) ?? []).length;
     let inert = 0;
@@ -13665,13 +14015,11 @@ function h28c01StringNamedCall (text, name, lineage) {
     }
     return inert !== all;
 }
-const h28c01DispatchSources = new Map ();
 const h28c01NeverDispatchMemo = new Map ();
 function h28c01MethodsNamed (name, lineage) {
     const found = [];
     for (const rel of [ ...lineage, 'ts/src/base/Exchange.ts' ]) {
-        if (!h28c01DispatchSources.has (rel)) { h28c01DispatchSources.set (rel, cachedParsedSourceFile (path.join (process.cwd (), rel))); }
-        const file = h28c01DispatchSources.get (rel);
+        const file = cachedParsedSourceFile (path.join (process.cwd (), rel));
         if (file === undefined) { return undefined; }
         found.push (...sourceFileMethods (file, name));
         if (rel === 'ts/src/base/Exchange.ts' && found.length === 0) {
@@ -16813,10 +17161,20 @@ const H141C02_WS_LIST_WATCH_METHODS = new Set ([
 const H141C02_NUMERIC_TYPES = [ 'int', 'Int64', 'Int64?', 'double', 'double?' ];
 const H141C02_DICT_TYPES = new Set ([ 'IDictionary<string, object>', 'Dictionary<string, object>' ]);
 const H141C02_LIST_TYPES = new Set ([ 'List<object>', 'IList<object>', 'List<string>', 'IList<string>', 'List<Dictionary<string, object>>', 'List<Int64?>', 'List<IOrderBookSide>', 'IOrderBookSide' ]);
+const h141C02TestFileCache = new WeakMap ();
+function h141C02SourceFileIsTest (sf) {
+    if (sf === undefined) { return false; }
+    let cached = h141C02TestFileCache.get (sf);
+    if (cached !== undefined) { return cached; }
+    const file = String (sf.fileName ?? '').replace (/\\/g, '/');
+    cached = file.includes ('ts/src/test/') || file.includes ('ts/src/pro/test/');
+    h141C02TestFileCache.set (sf, cached);
+    return cached;
+}
 function h141C02IsTestFile (csharp, node) {
     if (csharp.csharpTypedCoreInMemoryReceiver === 'exchange') { return true; }
-    const file = String (node?.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/');
-    return file.includes ('ts/src/test/') || file.includes ('ts/src/pro/test/');
+    if (csharp._h141CurrentFileIsTest === false) { return false; }
+    return h141C02SourceFileIsTest (node?.getSourceFile?.());
 }
 function h141C02ExchangePropCall (node) {
     const u = stripParens (node);
@@ -18175,8 +18533,17 @@ const H143C04_COMPANION_WRAPPERS = {
     'ts/src/pro/bitvavo.ts': new Set ([ 'watchPublicMultiple' ]),
     'ts/src/pro/onetrading.ts': new Set ([ 'watchMany' ]),
 };
+const h143c04NormFileCache = new WeakMap ();
+const h143c04WatchKeyCache = new WeakMap ();
 function h143c04NormalizedFile (node) {
-    return String (node?.getSourceFile?.()?.fileName ?? '').replace (/\\/g, '/').replace (/\.nooverloads\.\d+(?=\.ts$)/, '');
+    const sf = node?.getSourceFile?.();
+    if (sf === undefined) { return ''; }
+    let norm = h143c04NormFileCache.get (sf);
+    if (norm === undefined) {
+        norm = String (sf.fileName ?? '').replace (/\\/g, '/').replace (/\.nooverloads\.\d+(?=\.ts$)/, '');
+        h143c04NormFileCache.set (sf, norm);
+    }
+    return norm;
 }
 function h143c04MatchKey (file, table) {
     for (const k of Object.keys (table)) {
@@ -18185,9 +18552,14 @@ function h143c04MatchKey (file, table) {
     return undefined;
 }
 function h143c04WatchSpec (node) {
-    const file = h143c04NormalizedFile (node);
-    const key = h143c04MatchKey (file, H143C04_PRO_WATCH_LOCALS);
-    if (key === undefined) { return undefined; }
+    const sf = node?.getSourceFile?.();
+    if (sf === undefined) { return undefined; }
+    let key = h143c04WatchKeyCache.get (sf);
+    if (key === undefined) {
+        key = h143c04MatchKey (h143c04NormalizedFile (node), H143C04_PRO_WATCH_LOCALS) ?? null;
+        h143c04WatchKeyCache.set (sf, key);
+    }
+    if (key === null) { return undefined; }
     const fn = enclosingFunction (node);
     const mname = (fn?.kind === ts.SyntaxKind.MethodDeclaration) ? fn.name?.text : undefined;
     return (mname !== undefined) ? H143C04_PRO_WATCH_LOCALS[key][mname] : undefined;
@@ -22537,7 +22909,17 @@ export function installH145C05IndexedAndAwaitLocals (transpiler) { installOnce (
         return upstreamFnType (node);
     });
     wrapHook (csharp, 'printMethodDeclaration', (upstreamMethod) => (node, identation) => {
-        const printed = upstreamMethod (node, identation);
+        const prevIsTest = csharp._h141CurrentFileIsTest;
+        const prevActiveCsharp = activeProgramCsharp;
+        csharp._h141CurrentFileIsTest = h141C02SourceFileIsTest (node?.getSourceFile?.());
+        activeProgramCsharp = csharp;
+        let printed;
+        try {
+            printed = upstreamMethod (node, identation);
+        } finally {
+            csharp._h141CurrentFileIsTest = prevIsTest;
+            activeProgramCsharp = prevActiveCsharp;
+        }
         if (node?.kind !== ts.SyntaxKind.MethodDeclaration || typeof printed !== 'string') { return printed; }
         const file = h145C05NormalizeFile (node);
         const mname = node.name?.text;

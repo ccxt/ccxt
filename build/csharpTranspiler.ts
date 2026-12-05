@@ -5,7 +5,7 @@ import { createFolderRecursively, replaceInFile, overwriteFile, checkCreateFolde
 import { setupCsharpPrinter } from './csharp-worker.js'
 import {
     CORE_LIST_ARGS, VENUE_LIST_ARGS, MARKET_ROW_BOOL_KEYS, CSHARP_COLLECTION_RETURN_METHODS, CSHARP_WS_ROW_BUILDER_RETURNS,
-    CORE_NUMERIC_ARGS, CORE_STRING_ARGS, csharpTupleReturns, isTsIndexSource, readTsIndexSource,
+    CORE_NUMERIC_ARGS, CORE_STRING_ARGS, csharpCorpusUniqueMethods, csharpTupleReturns, isTsIndexSource, readTsIndexSource,
     PARAMETERS_ARG_TYPED_METHODS, PARSE_CURRENCY_IDICT_PARAMS, PARSE_MARKET_IDICT_PARAMS, SIGNATURE_ARG_TYPES,
 } from './csharp-local-types.js';
 import { writeOverloadStrippedFile, removeOverloadStrippedFile, restoreParamsBagInitializers } from './stripOverloads.js'
@@ -238,7 +238,7 @@ function csharpHelperDeclarationOfLine (line: string): { type: string, name: str
     const sp = trimmed.indexOf (' ');
     if (sp <= 0) { return undefined; }
     const firstWord = trimmed.substring (0, sp);
-    if (CSHARP_HELPER_KEYWORDS_SET.has (firstWord) || firstWord.indexOf ('(') !== -1 || firstWord.indexOf ('=') !== -1) { return undefined; }
+    if (CSHARP_HELPER_KEYWORDS_SET.has (firstWord) || firstWord.indexOf ('(') !== -1 || firstWord.indexOf ('=') !== -1 || firstWord.startsWith ('this.') || firstWord.startsWith ('base.')) { return undefined; }
     if (lastCh === 59) {
         const match = CSHARP_HELPER_DECL_RE.exec (line);
         if (match === null) { return undefined; }
@@ -1509,6 +1509,11 @@ function csharpDeclaredBaseFieldTypes (): { [name: string]: string } {
 }
 function csharpDeclaredUniqueMethods (): string[] {
     if (csharpDeclaredUniqueMethodsCache !== undefined) { return csharpDeclaredUniqueMethodsCache.slice () }
+    const root = resolve (__dirname, '..', 'ts', 'src')
+    if (resolve (process.cwd (), 'ts', 'src') === root) {
+        csharpDeclaredUniqueMethodsCache = csharpCorpusUniqueMethods ()
+        return csharpDeclaredUniqueMethodsCache.slice ()
+    }
     const counts = new Map<string, number> ()
     const annotated = new Set<string> ()
     const declaration = /^[ \t]+((?:(?:public|protected|private|override|async|static)\s+)*)([A-Za-z_$][\w$]*)\s*\((?:[^()]|\([^()]*\))*\)\s*(?::\s*([^{;=]+?)\s*)?\{/gm
@@ -1527,7 +1532,6 @@ function csharpDeclaredUniqueMethods (): string[] {
             }
         }
     }
-    const root = resolve (__dirname, '..', 'ts', 'src')
     try {
         walk (root)
     } catch (e) {
@@ -3747,6 +3751,7 @@ class NewTranspiler {
     }
     isCsharpCommentLine (line: string): boolean { const trimmed = line.trim (); return trimmed.startsWith ('*') || trimmed.startsWith ('//') || trimmed.startsWith ('/*') || trimmed.endsWith ('*/'); }
     dropStringCastsOnLine (line: string, names: string[]): string {
+        if (!line.includes ('((string)')) { return line; }
         const commentAt = this.coreArgShadowCommentAt (line, '"');
         const code = (commentAt === -1) ? line : line.substring (0, commentAt);
         const tail = (commentAt === -1) ? '' : line.substring (commentAt);
@@ -3807,6 +3812,7 @@ class NewTranspiler {
     }
     dropIdentityStringCastsOnLine (line: string, allowed: Set<string>, veto: (name: string) => boolean,
                                   stringProducer: (name: string) => boolean, fields: Set<string>): string {
+        if (!line.includes ('((string)')) { return line; }
         let out = line;
         for (let round = 0; round < 6; round++) {
             const commentAt = this.coreArgShadowCommentAt (out, '"');
@@ -3948,8 +3954,9 @@ class NewTranspiler {
             const end = starts[b] + lines[b].length;
             const region = content.substring (starts[a], end);
             if ((lists.size > 0) || (temps.size > 0) || (caches.size > 0)) {
-                let rewritten = (lists.size > 0) ? this.csharpNativeListCalls (region, lists, nonNull) : region;
-                rewritten = this.csharpIdentityListCasts (rewritten, lists, temps, caches);
+                const regionMasked = maskedLines.slice (a, b + 1).join ('\n');
+                let rewritten = (lists.size > 0) ? this.csharpNativeListCalls (region, lists, nonNull, regionMasked) : region;
+                rewritten = this.csharpIdentityListCasts (rewritten, lists, temps, caches, (rewritten === region) ? regionMasked : undefined);
                 if (rewritten !== region) { pieces.push (content.substring (cursor, starts[a])); pieces.push (rewritten); cursor = end; }
             }
             line = b + 1;
@@ -3998,7 +4005,14 @@ class NewTranspiler {
         if (last < len) out += content.slice (last);
         return out;
     }
-    csharpBraceDelta (maskedLine: string): number { return (maskedLine.match (/\{/g) ?? []).length - (maskedLine.match (/\}/g) ?? []).length; }
+    csharpBraceDelta (maskedLine: string): number {
+        let delta = 0;
+        for (let i = 0; i < maskedLine.length; i++) {
+            const c = maskedLine.charCodeAt (i);
+            if (c === 123) { delta++; } else if (c === 125) { delta--; }
+        }
+        return delta;
+    }
     csharpMethodBodySpan (maskedLines: string[], start: number): [ number, number ] | undefined {
         let open = start;
         while ((open < maskedLines.length) && (open - start < 40) && (maskedLines[open].indexOf ('{') < 0)) { open++; }
@@ -4027,21 +4041,30 @@ class NewTranspiler {
         }
         for (let k = signatureEnd + 1; k < maskedLines.length; k++) {
             const line = maskedLines[k];
-            const sink = /^\s*([A-Za-z_]\w*)\s*(?:\+=|-=|\*=|\/=|\?\?=|&=|\|=|\^=|<<=|>>=)/.exec (line);
-            if (sink) { unsafe.add (sink[1]); }
-            if (/\b(?:ref|out)\s+[A-Za-z_]\w*/.test (line)) { for (const m of line.matchAll (/\b(?:ref|out)\s+([A-Za-z_]\w*)/g)) { unsafe.add (m[1]); } }
-            const declaration = CSHARP_TYPED_BINDING.exec (line);
-            if (declaration && !CSHARP_NON_TYPES.has (declaration[1])) {
-                declare (declaration[2], declaration[1]);
-                writes.set (declaration[2], [ declaration[3].trim () ].concat (writes.get (declaration[2]) ?? []));
-                continue;
+            const hasEq = line.indexOf ('=') !== -1;
+            if (hasEq) {
+                const sink = /^\s*([A-Za-z_]\w*)\s*(?:\+=|-=|\*=|\/=|\?\?=|&=|\|=|\^=|<<=|>>=)/.exec (line);
+                if (sink) { unsafe.add (sink[1]); }
+            }
+            if ((line.indexOf ('ref ') !== -1 || line.indexOf ('out ') !== -1) && /\b(?:ref|out)\s+[A-Za-z_]\w*/.test (line)) { for (const m of line.matchAll (/\b(?:ref|out)\s+([A-Za-z_]\w*)/g)) { unsafe.add (m[1]); } }
+            if (hasEq) {
+                const declaration = CSHARP_TYPED_BINDING.exec (line);
+                if (declaration && !CSHARP_NON_TYPES.has (declaration[1])) {
+                    declare (declaration[2], declaration[1]);
+                    writes.set (declaration[2], [ declaration[3].trim () ].concat (writes.get (declaration[2]) ?? []));
+                    continue;
+                }
             }
             const bare = CSHARP_BARE_DECLARATION.exec (line);
             if (bare && !CSHARP_NON_TYPES.has (bare[1])) { declare (bare[2], bare[1]); unsafe.add (bare[2]); continue; }
-            const foreach = /\bforeach\s*\(\s*([A-Za-z_][\w.]*(?:<[^<>]*>)?)\s+([A-Za-z_]\w*)\s+in\b/.exec (line);
-            if (foreach && !CSHARP_NON_TYPES.has (foreach[1])) { declare (foreach[2], foreach[1]); continue; }
-            const assignment = /^\s*([A-Za-z_]\w*)\s*=(?!=)(.*)$/.exec (line);
-            if (assignment && declTypes.has (assignment[1])) { writes.set (assignment[1], [].concat (writes.get (assignment[1]) ?? [], [ assignment[2].trim () ])); }
+            if (line.indexOf ('foreach') !== -1) {
+                const foreach = /\bforeach\s*\(\s*([A-Za-z_][\w.]*(?:<[^<>]*>)?)\s+([A-Za-z_]\w*)\s+in\b/.exec (line);
+                if (foreach && !CSHARP_NON_TYPES.has (foreach[1])) { declare (foreach[2], foreach[1]); continue; }
+            }
+            if (hasEq) {
+                const assignment = /^\s*([A-Za-z_]\w*)\s*=(?!=)(.*)$/.exec (line);
+                if (assignment && declTypes.has (assignment[1])) { writes.set (assignment[1], [].concat (writes.get (assignment[1]) ?? [], [ assignment[2].trim () ])); }
+            }
         }
         const lists = new Map<string, string> ();
         for (const [ name, types ] of declTypes) { if (types.size === 1) { const type = types.values ().next ().value as string; if (CSHARP_LIST_TYPE_RECEIVER.test (type)) { lists.set (name, type); } } }
@@ -4082,8 +4105,8 @@ class NewTranspiler {
         if (/^[A-Za-z_]\w*$/.test (text)) { return nonNull.has (text); }
         return false;
     }
-    csharpNativeListCalls (region: string, lists: Map<string, string>, nonNull: Set<string>): string {
-        const masked = this.maskCsharpLiterals (region);
+    csharpNativeListCalls (region: string, lists: Map<string, string>, nonNull: Set<string>, preMasked?: string): string {
+        const masked = preMasked ?? this.maskCsharpLiterals (region);
         let out = '';
         let cursor = 0;
         let match: RegExpExecArray | null;
@@ -4111,21 +4134,29 @@ class NewTranspiler {
         out += region.substring (cursor);
         return out;
     }
-    csharpIdentityListCasts (region: string, lists: Map<string, string>, temps: Map<string, string>, caches: Set<string> = new Set ()): string {
+    csharpIdentityListCasts (region: string, lists: Map<string, string>, temps: Map<string, string>, caches: Set<string> = new Set (), preMasked?: string): string {
         const names = new Map<string, string> (temps);
         for (const [ name, type ] of lists) { if (!names.has (name)) { names.set (name, type); } }
         if ((names.size === 0) && (caches.size === 0)) { return region; }
-        region = this.csharpReplaceUnmasked (region, CSHARP_IDENTITY_LIST_CAST, (match, at) => (((at > 0) && /[\w.]/.test (region[at - 1])) || !names.has (match[1]) || (names.get (match[1]) === 'IReadOnlyList<object>') || (names.get (match[1]) === 'List<Dictionary<string, object>>')) ? undefined : match[1] + match[2]);
+        let curMasked = preMasked;
+        if (region.includes ('IList<object>') || region.includes ('List<object>')) {
+            const prev = region;
+            region = this.csharpReplaceUnmasked (region, CSHARP_IDENTITY_LIST_CAST, (match, at) => (((at > 0) && /[\w.]/.test (region[at - 1])) || !names.has (match[1]) || (names.get (match[1]) === 'IReadOnlyList<object>') || (names.get (match[1]) === 'List<Dictionary<string, object>>')) ? undefined : match[1] + match[2], curMasked);
+            if (region !== prev) { curMasked = undefined; }
+        }
+        if (!region.includes ('this.toArray(')) { return region; }
         const widensReturn = /^\s*(?:public|protected|private|internal)\b[^(]*?\b(?:object|IList<object>|Task<object>|Task<IList<object>>)\s+[A-Za-z_]\w*\s*\(/.test (region);
-        const masked = this.maskCsharpLiterals (region);
+        const masked = curMasked ?? this.maskCsharpLiterals (region);
+        const prevToArr = region;
         region = this.csharpReplaceUnmasked (region, /\bthis\.toArray\(([A-Za-z_]\w*)\)/g, (match, at) => {
             const type = (lists.get (match[1]) ?? this.csharpScopedListDeclType (masked, at, match[1]))?.replace (/^IList<object>\?$/, 'IList<object>');
             const before = region.substring (Math.max (0, at - 120), at);
             const assigned = /(?:^|[;{}]\s*|\n\s*)([A-Za-z_]\w*)\s*=\s*$/.exec (before);
             const listDeclMatch = (type === 'List<object>') && !caches.has (match[1]) && (/\bList<object>\s+\w+\s*=\s*$/.test (before) || ((assigned !== null) && (lists.get (assigned[1]) === 'List<object>')));
             return (((at > 0) && /[\w.]/.test (region[at - 1])) || !((type === 'IList<object>') || listDeclMatch || (((type === 'List<object>') || (type === 'IReadOnlyList<object>') || caches.has (match[1])) && (this.csharpListWideningSlot (before, lists) || (widensReturn && /\breturn\s+$/.test (region.substring (Math.max (0, at - 20), at))))))) ? undefined : match[1];
-        });
-        const sliceMasked = this.maskCsharpLiterals (region);
+        }, masked);
+        if (!region.includes ('this.toArray(this.arraySlice(')) { return region; }
+        const sliceMasked = (region === prevToArr) ? masked : this.maskCsharpLiterals (region);
         let out = '';
         let cursor = 0;
         const slices = /\bthis\.toArray\(this\.arraySlice\(([A-Za-z_]\w*),/g;
@@ -4159,8 +4190,12 @@ class NewTranspiler {
         return /(?:\bthis\.(?:parseOHLCVs|parseLeverages|parseLiquidations|parseMarginModes|parseMarginModifications|parseOptionChain|parsePredictionOrders|arrayConcat|filterBySinceLimit|filterBySymbolSinceLimit|filterBySymbolsSinceLimit|filterByCurrencySinceLimit|filterByOutcomeSinceLimit)|\bccxt\.BaseExchange\.(?:ToTransactionList|ToDepositAddressList))\($/.test (before) || /\bthis\.arrayConcat\((?:this\.toArray\()?[A-Za-z_]\w*\)?,\s*$/.test (before)
             || /\bthis\.(?:filterByValueSinceLimit|parseOpenInterests)\($/.test (before);
     }
-    csharpOrderbookCacheCasts (content: string): string { return this.csharpReplaceUnmasked (content, CSHARP_ORDERBOOK_CACHE_CAST, (match) => '(' + match[1] + ' as ccxt.pro.OrderBook).cache.Add('); }
+    csharpOrderbookCacheCasts (content: string): string {
+        if (!content.includes ('as ccxt.pro.OrderBook).cache')) { return content; }
+        return this.csharpReplaceUnmasked (content, CSHARP_ORDERBOOK_CACHE_CAST, (match) => '(' + match[1] + ' as ccxt.pro.OrderBook).cache.Add(');
+    }
     csharpListResultToArray (content: string): string {
+        if (!content.includes ('this.toArray(this.')) { return content; }
         const masked = this.maskCsharpLiterals (content);
         const re = /\bthis\.toArray\(this\.(toArray|sortBy|sortBy2|safeList|getListFromObjectValues|getListFromArrayIndex|parseOrderBookBidAsk|arrayConcat|sortCursorPaginatedResult)\(/g;
         let out = '';
@@ -4178,8 +4213,8 @@ class NewTranspiler {
         }
         return (cursor === 0) ? content : out + content.substring (cursor);
     }
-    csharpReplaceUnmasked (text: string, re: RegExp, replace: (match: RegExpExecArray, at: number) => string | undefined): string {
-        const masked = this.maskCsharpLiterals (text);
+    csharpReplaceUnmasked (text: string, re: RegExp, replace: (match: RegExpExecArray, at: number) => string | undefined, preMasked?: string): string {
+        const masked = preMasked ?? this.maskCsharpLiterals (text);
         let out = '';
         let cursor = 0;
         let match: RegExpExecArray | null;
@@ -4397,6 +4432,7 @@ class NewTranspiler {
         return out;
     }
     dropRedundantObjectBoxCasts (content: string): string {
+        if (!content.includes ('((object)')) { return content; }
         const baseReturnTypes: { [name: string]: string } = {
             'nonce': 'Int64',           // cs/ccxt/base/Exchange.BaseMethods.cs:4203 public virtual Int64 nonce ()
             'milliseconds': 'Int64',    // cs/ccxt/base/Exchange.Time.cs:6 public Int64 milliseconds ()
@@ -4459,6 +4495,7 @@ class NewTranspiler {
         }
         const lambdaNames = new Set<string> ();
         for (const line of lines) {
+            if (!line.includes ('=>')) { continue; }
             const codeOnly = line.trimStart ();
             if (codeOnly.startsWith ('*') || codeOnly.startsWith ('//') || codeOnly.startsWith ('/*')) { continue; }
             for (const lambda of line.matchAll (/\(([^()]*)\)\s*=>/g)) { for (const parts of paramTypes (lambda[1])) { lambdaNames.add (parts[parts.length - 1]); } }
@@ -4481,6 +4518,7 @@ class NewTranspiler {
             return undefined;
         };
         const output = lines.map ((line: string, index: number) => {
+            if (!line.includes ('((object)')) { return line; }
             const declaration = /^(\s*object\s+[A-Za-z_]\w*\s*=\s*)\(\(object\)/.exec (line);
             if (declaration !== null) {
                 const open = declaration[1].length;
@@ -5090,11 +5128,12 @@ function arithmeticOperandType (arg: string, typeOfName: (name: string) => strin
     }
     return undefined;
 }
+const CSHARP_ARITH_HELPER_RE = /(?<![A-Za-z0-9_.])(add|subtract|multiply|divide)\(/;
 export function csharpNativeArithmetic (content: string): string {
-    if (!/(?<![A-Za-z0-9_.])(add|subtract|multiply|divide)\(/.test (content) || /^namespace Tests\b/m.test (content)) { return content; }
+    if (!CSHARP_ARITH_HELPER_RE.test (content) || /^namespace Tests\b/m.test (content)) { return content; }
     return csharpLinePass (content, false, (region, line, masked, i) => {
+        if ((masked.indexOf ('add(') === -1 && masked.indexOf ('subtract(') === -1 && masked.indexOf ('multiply(') === -1 && masked.indexOf ('divide(') === -1) || !CSHARP_ARITH_HELPER_RE.test (masked) || line.includes ('\u0001') || /['@$]/.test (line)) { return undefined; }
         region.bound = region.bound ?? arithmeticBoundNames (region.lines, region.start, region.end);
-        if (!/(?<![A-Za-z0-9_.])(add|subtract|multiply|divide)\(/.test (masked) || line.includes ('\u0001') || /['@$]/.test (line)) { return undefined; }
         const typeOfName = (name: string) => region.bound.has (name) ? undefined : csharpHelperReceiverType (region, name, i, region.params)?.type;
         const comment = masked.indexOf ('//');
         const code = (comment < 0) ? line : line.slice (0, comment);
@@ -6116,36 +6155,58 @@ export function csharpStringAddEqualityTruth (content: string): string {
         'safeStringLower', 'safeStringUpper', 'safeStringLower2', 'safeStringUpper2', 'amountToPrecision',
         'priceToPrecision', 'costToPrecision', 'currencyToPrecision', 'feeToPrecision', 'uuid5', 'safeCurrencyCode' ];
     const nullableBoolCalls = [ 'safeBool', 'safeBool2', 'safeBoolN' ];
-    const lines = content.split ('\n');
+    const state = csharpGetPassCache (content, false);
+    const lines = state.lines.slice ();
+    const origMasked = state.masked.slice ();
     const ownReturns: { [name: string]: string[] } = {};
-    for (const l of lines.map (csharpHelperMaskLine)) {
-        const m = /^[ ]{4}(?:(?:public|private|protected|internal|static|virtual|override|async|new)[ ]+)+([\w<>,.?\[\]]+)[ ]+([A-Za-z_]\w*)[ ]*\(/.exec (l);
-        if (m !== null) (ownReturns[m[2]] = ownReturns[m[2]] ?? []).push (m[1]);
-    }
-    const ownMember = (name: string) => new RegExp ('^[ ]+(?:(?:public|private|protected|internal|static|virtual|override|new)[ ]+)+[\\w<>,.?\\[\\]]+[ ]+' + name + '[ ]*(?:\\{|;|=)', 'm').test (content);
-    const returnsOf = (name: string, table: string[], kinds: string[]) => { const own = ownReturns[name]; if (own !== undefined) return own.every ((t) => kinds.includes (t)); return table.includes (name); };
-    const regionNames = (region) => {
-        const { start, end, declarations, lines: masked } = region;
-        const bound = new Set<string> ();
-        for (let i = start + 1; i < end; i++) {
-            for (const b of masked[i].matchAll (/(?:\bfor(?:each)?[ ]*\([ ]*[A-Za-z_][\w<>?,]*[ ]+|\bout[ ]+[A-Za-z_][\w<>?]*[ ]+|\bis[ ]+[A-Za-z_][\w<>?]*[ ]+|\bcatch[ ]*\([ ]*[A-Za-z_][\w.]*[ ]+)([A-Za-z_]\w*)/g)) bound.add (b[1]);
-            for (const b of masked[i].matchAll (/([A-Za-z_]\w*)[ ]*=>/g)) bound.add (b[1]);
-            for (const b of masked[i].matchAll (/\(([^()]*)\)[ ]*=>/g)) { for (const n of b[1].split (',')) bound.add (n.trim ().split (/\s+/).pop ()); }
+    const ownMembers = new Set<string> ();
+    const ownRetRe = /^[ ]{4}(?:(?:public|private|protected|internal|static|virtual|override|async|new)[ ]+)+([\w<>,.?\[\]]+)[ ]+([A-Za-z_]\w*)[ ]*\(/;
+    const ownMemRe = /^[ ]+(?:(?:public|private|protected|internal|static|virtual|override|new)[ ]+)+[\w<>,.?\[\]]+[ ]+([A-Za-z_]\w*)[ ]*(?:\{|;|=)/;
+    for (let i = 0; i < origMasked.length; i++) {
+        const l = origMasked[i];
+        if (l.length > 10) {
+            const m = ownRetRe.exec (l);
+            if (m !== null) { (ownReturns[m[2]] = ownReturns[m[2]] ?? []).push (m[1]); }
+            const mm = ownMemRe.exec (l);
+            if (mm !== null) { ownMembers.add (mm[1]); }
         }
+    }
+    const ownMember = (name: string) => ownMembers.has (name);
+    const returnsOf = (name: string, table: string[], kinds: string[]) => { const own = ownReturns[name]; if (own !== undefined) return own.every ((t) => kinds.includes (t)); return table.includes (name); };
+    const boundRe1 = /(?:\bfor(?:each)?[ ]*\([ ]*[A-Za-z_][\w<>?,]*[ ]+|\bout[ ]+[A-Za-z_][\w<>?]*[ ]+|\bis[ ]+[A-Za-z_][\w<>?]*[ ]+|\bcatch[ ]*\([ ]*[A-Za-z_][\w.]*[ ]+)([A-Za-z_]\w*)/g;
+    const boundRe2 = /([A-Za-z_]\w*)[ ]*=>/g;
+    const boundRe3 = /\(([^()]*)\)[ ]*=>/g;
+    const forIntRe = /\bfor[ ]*\([ ]*(int|Int64)[ ]+([A-Za-z_]\w*)[ ]*=/g;
+    const regionNames = (region) => {
+        const { start, end, declarations, params } = region;
+        const bound = new Set<string> ();
         const forTypes = new Map<string, Set<string>> ();
         for (let i = start + 1; i < end; i++) {
-            for (const f of masked[i].matchAll (/\bfor[ ]*\([ ]*(int|Int64)[ ]+([A-Za-z_]\w*)[ ]*=/g)) { if (!forTypes.has (f[2])) forTypes.set (f[2], new Set ()); forTypes.get (f[2]).add (f[1]); }
+            const l = origMasked[i];
+            if (l.includes ('for') || l.includes ('out ') || l.includes ('is ') || l.includes ('catch')) {
+                for (const b of l.matchAll (boundRe1)) bound.add (b[1]);
+                if (l.includes ('for')) {
+                    for (const f of l.matchAll (forIntRe)) { if (!forTypes.has (f[2])) forTypes.set (f[2], new Set ()); forTypes.get (f[2]).add (f[1]); }
+                }
+            }
+            if (l.includes ('=>')) {
+                for (const b of l.matchAll (boundRe2)) bound.add (b[1]);
+                for (const b of l.matchAll (boundRe3)) { for (const n of b[1].split (',')) bound.add (n.trim ().split (/\s+/).pop ()); }
+            }
         }
         const counters = new Map<string, string> ();
         for (const [ name, types ] of forTypes) {
             const others = new RegExp ('(?:\\bforeach[ ]*\\([ ]*[A-Za-z_][\\w<>?,]*[ ]+|\\bout[ ]+[A-Za-z_][\\w<>?]*[ ]+|\\bis[ ]+[A-Za-z_][\\w<>?]*[ ]+|\\bcatch[ ]*\\([ ]*[A-Za-z_][\\w.]*[ ]+)' + name + '\\b|\\b' + name + '[ ]*=>|\\([^()]*\\b' + name + '\\b[^()]*\\)[ ]*=>');
-            const clash = declarations.some ((d) => d.name === name) || (csharpHelperSignatureParams (masked, start)[name] !== undefined) || masked.slice (start + 1, end).some ((l) => others.test (l));
+            let clash = declarations.some ((d) => d.name === name) || (params[name] !== undefined);
+            if (!clash) {
+                for (let i = start + 1; i < end; i++) { if (others.test (origMasked[i])) { clash = true; break; } }
+            }
             if ((types.size === 1) && !clash) counters.set (name, [ ...types ][0]);
         }
         for (const name of counters.keys ()) bound.delete (name);
         region.bound = bound;
         region.counters = counters;
-        region.lines = masked.slice (); // the pass reads the masked text as it was before its own rewrites
+        region.lines = origMasked; // the pass reads the masked text as it was before its own rewrites
     };
     const wrapped = (m: string) => m.startsWith ('(') && (csharpHelperCallEnd (m, 0) === m.length - 1);
     const plusOperands = (m: string, o: string): string[] | undefined => {
@@ -6480,11 +6541,15 @@ export function stringAddEqualityTruthSelfTest (): string[] {
     return problems;
 }
 function csharpTwoArgCallPass (content: string, helper: string, emit: (region: CsharpRegion, line: number, call: { start: number, close: number, masked: string, a: string, b: string, aText: string, bText: string }) => string | undefined): string {
-    if (!new RegExp ('\\b' + helper + '\\(').test (content) || /^namespace Tests;/m.test (content)) { return content; }
+    const needle = helper + '(';
+    if (!content.includes (needle) || /^namespace Tests;/m.test (content)) { return content; }
+    const hasHelperRe = new RegExp ('\\b' + helper + '\\(');
+    if (!hasHelperRe.test (content)) { return content; }
+    const calls = new RegExp ('(?<![A-Za-z_.])' + helper + '\\(', 'g');
     return csharpLinePass (content, false, (region, original, masked, i) => {
-        if (!new RegExp ('\\b' + helper + '\\(').test (masked)) return undefined;
+        if (!masked.includes (needle) || !hasHelperRe.test (masked)) return undefined;
         const edits = [];
-        const calls = new RegExp ('(?<![A-Za-z_.])' + helper + '\\(', 'g');
+        calls.lastIndex = 0;
         let m;
         while ((m = calls.exec (masked)) !== null) {
             const open = m.index + m[0].length - 1;
@@ -6606,9 +6671,19 @@ function csharpRegionEdits (content: string, trigger: RegExp, body: (r: { start:
     const lines = state.lines.slice ();
     const masked = state.masked.slice ();
     let changed = false;
-    const set = (i: number, next: string) => { if (next !== lines[i]) { lines[i] = next; masked[i] = csharpHelperMaskLine (next); changed = true; } };
-    for (const { start, end, params } of state.basic!) {
-        const region = () => ({ start, end, params, declarations: csharpRegionDeclarations (masked, start, end), lines: masked });
+    let curRegionDirty = false;
+    const set = (i: number, next: string) => { if (next !== lines[i]) { lines[i] = next; masked[i] = csharpHelperMaskLine (next); changed = true; curRegionDirty = true; } };
+    for (const r of state.basic!) {
+        const { start, end, params } = r;
+        curRegionDirty = false;
+        let cachedRegion: CsharpRegion | undefined = { start, end, params, declarations: r.declarations, lines: masked };
+        const region = () => {
+            if (curRegionDirty || cachedRegion === undefined) {
+                cachedRegion = { start, end, params, declarations: csharpRegionDeclarations (masked, start, end), lines: masked };
+                curRegionDirty = false;
+            }
+            return cachedRegion;
+        };
         body ({ start, end, params, lines, masked, set, region });
     }
     return changed ? csharpNativeArithmetic (lines.join ('\n')) : content;
@@ -6620,23 +6695,25 @@ export function csharpObjectNumericLocalRetype (content: string): string {
         const nameRe = (name: string) => new RegExp ('(?<![\\w.])' + name + '(?![\\w])', 'g');
         const uses = (name: string, decl: number) => {
             const at: [number, number][] = [];
-            for (let i = start + 1; i < end; i++) { if (i === decl) continue; for (const m of masked[i].matchAll (nameRe (name))) at.push ([ i, m.index ]); }
+            for (let i = start + 1; i < end; i++) { if (i === decl || !masked[i].includes (name)) continue; for (const m of masked[i].matchAll (nameRe (name))) at.push ([ i, m.index ]); }
             return at;
         };
         const single = (name: string) => region ().declarations.filter ((d) => d.name === name);
         const typeOf = (name: string, line: number) => {
             const r = region ();
             const sink = new RegExp ('\\b(?:ref|out)[ ]+' + name + '\\b');
-            for (let k = start + 1; k < end; k++) if (sink.test (masked[k])) return undefined;
+            for (let k = start + 1; k < end; k++) if (masked[k].includes (name) && sink.test (masked[k])) return undefined;
             return csharpHelperReceiverType (r, name, line, r.params)?.type;
         };
         for (let i = start + 1; i < end; i++) {
+            if (!masked[i].includes ('object ') || !masked[i].includes ('safeInteger')) continue;
             const m = /^[ ]*object ([A-Za-z_]\w*) = \((this\.safeInteger2?\(.*\)) - (\d{1,9})\);[ ]*$/.exec (masked[i]);
             if ((m === null) || (csharpClosingParen (m[2], m[2].indexOf ('(')) !== m[2].length - 1) || (single (m[1]).length !== 1)) continue;
             const ok = uses (m[1], i).every (([ k, col ]) => { const call = enclosingHelperCall (masked[k], col); return (call !== undefined) && (call.arg === m[1]) && [ 'multiply', 'divide' ].includes (call.name) && (call.index <= 1); });
             if (ok) set (i, lines[i].replace ('object ' + m[1] + ' = ', 'Int64? ' + m[1] + ' = '));
         }
         for (let i = start + 1; i < end; i++) {
+            if (!masked[i].includes ('object ')) continue;
             const m = /^[ ]*object ([A-Za-z_]\w*) = (\d{1,9});[ ]*$/.exec (masked[i]);
             if ((m === null) || (single (m[1]).length !== 1)) continue;
             const s = m[1];
@@ -6659,6 +6736,7 @@ export function csharpObjectNumericLocalRetype (content: string): string {
             if (ok && (sums > 0)) set (i, lines[i].replace ('object ' + s + ' = ', 'Int64 ' + s + ' = '));
         }
         for (let i = start + 1; i < end; i++) {
+            if (!masked[i].includes ('postFixIncrement')) continue;
             const loop = /^([ ]*)for \(object ([A-Za-z_]\w*) = ([A-Za-z_]\w*); (.*); postFixIncrement\(ref \2\)\)[ ]*$/.exec (masked[i]);
             if ((loop === null) || (masked[i + 1]?.trim () !== '{')) continue;
             const type = typeOf (loop[3], i);
@@ -7045,8 +7123,12 @@ export function csharpNonNullDivModNegate (content: string): string {
     const DOUBLE_FIELDS: { [name: string]: string } = { 'this.rateLimit': 'double' }; // cs/ccxt/base/Exchange.Options.cs
     return csharpRegionEdits (content, /(?<![\w.])(?:prefixUnaryNeg|subtract|divide|mod)\(/, ({ start, end, params, lines, masked, set, region }) => {
         const bound = new Set<string> ();
+        const divModBoundRe = /(?:\bfor(?:each)?[ ]*\([ ]*[A-Za-z_][\w<>?,]*[ ]+|\bout[ ]+[A-Za-z_][\w<>?]*[ ]+|\bis[ ]+[A-Za-z_][\w<>?]*[ ]+)([A-Za-z_]\w*)/g;
         for (let i = start + 1; i < end; i++) {
-            for (const b of masked[i].matchAll (/(?:\bfor(?:each)?[ ]*\([ ]*[A-Za-z_][\w<>?,]*[ ]+|\bout[ ]+[A-Za-z_][\w<>?]*[ ]+|\bis[ ]+[A-Za-z_][\w<>?]*[ ]+)([A-Za-z_]\w*)/g)) bound.add (b[1]);
+            const l = masked[i];
+            if (l.includes ('for') || l.includes ('out ') || l.includes ('is ')) {
+                for (const b of l.matchAll (divModBoundRe)) bound.add (b[1]);
+            }
         }
         const typeAt = (name: string, line: number) => bound.has (name) ? undefined : csharpHelperReceiverType (region (), name, line, params)?.type;
         let negSite = -1;
