@@ -16,7 +16,16 @@ function goWorkerInstallOnce (target: any, flag: string): boolean {
 }
 function goWorkerWrap (target: any, method: string, fn: (this: any, prev: any, ...args: any[]) => any): void {
     const prev = target[method];
-    target[method] = function (this: any, ...args: any[]) { return fn.call (this, prev, ...args); };
+    target[method] = function (this: any, a?: any, b?: any, c?: any, d?: any, e?: any) {
+        const n = arguments.length;
+        if (n === 2) { return fn.call (this, prev, a, b); }
+        if (n === 1) { return fn.call (this, prev, a); }
+        if (n === 3) { return fn.call (this, prev, a, b, c); }
+        if (n === 0) { return fn.call (this, prev); }
+        if (n === 4) { return fn.call (this, prev, a, b, c, d); }
+        if (n === 5) { return fn.call (this, prev, a, b, c, d, e); }
+        return fn.call (this, prev, ...Array.from (arguments));
+    };
 }
 function goWorkerUnwrap (node: any, unwrapNonNull = true): any {
     let cur = node;
@@ -42,12 +51,30 @@ function goWorkerIsEmptyArrLit (node: any): boolean {
     const u = goWorkerUnwrap (node);
     return (u?.kind === SyntaxKind.ArrayLiteralExpression) && ((u.elements?.length ?? 0) === 0);
 }
+const GO_WORKER_SRC_NAME_CACHE = new WeakMap<object, string> ();
 function goWorkerSourceFileName (node: any): string {
+    if ((node === undefined) || (node === null) || (typeof node !== 'object')) { return ''; }
+    const cached = GO_WORKER_SRC_NAME_CACHE.get (node);
+    if (cached !== undefined) { return cached; }
+    const pathNodes: any[] = [];
     let cur = node;
-    while ((cur !== undefined) && (cur.parent !== undefined)) { cur = cur.parent; }
-    return String (cur?.fileName ?? '').replace (/\\/g, '/');
+    let res: string | undefined = undefined;
+    while (cur !== undefined) {
+        const hit = GO_WORKER_SRC_NAME_CACHE.get (cur);
+        if (hit !== undefined) { res = hit; break; }
+        pathNodes.push (cur);
+        if (cur.parent === undefined) {
+            res = String (cur.fileName ?? '').replace (/\\/g, '/');
+            break;
+        }
+        cur = cur.parent;
+    }
+    const out = res ?? '';
+    for (let i = 0; i < pathNodes.length; i++) { GO_WORKER_SRC_NAME_CACHE.set (pathNodes[i], out); }
+    return out;
 }
-function goWorkerIsTestSource (node: any): boolean { return /(?:^|\/)ts\/src\/test\//.test (goWorkerSourceFileName (node)); }
+const GO_WORKER_TEST_SRC_RE = /(?:^|\/)ts\/src\/test\//;
+function goWorkerIsTestSource (node: any): boolean { return GO_WORKER_TEST_SRC_RE.test (goWorkerSourceFileName (node)); }
 function goWorkerFreshName (base: string, avoidText: string, varName: string, limit = 30): string {
     const used = (name: string) => (name === varName) || new RegExp ('\\b' + name + '\\b').test (avoidText);
     if (!used (base)) { return base; }
@@ -2905,11 +2932,46 @@ function h144g06ParamDecl (go: any, n: any): any {
     }
 }
 
+const H144G06_TEST_SRC_CACHE = new WeakMap<object, boolean> ();
+const H144G06_TEST_SRC_RE = /(?:^|[\\/])ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/;
+function h144g06IsTestSourceFile (src: any): boolean {
+    if ((src === undefined) || (src === null) || (typeof src !== 'object')) { return false; }
+    const cached = H144G06_TEST_SRC_CACHE.get (src);
+    if (cached !== undefined) { return cached; }
+    const fileName = String (src.fileName ?? '');
+    const res = H144G06_TEST_SRC_RE.test (fileName)
+        || (src.statements ?? []).some ((st: any) => (st.kind === SyntaxKind.ClassDeclaration) && (st.name?.text === 'testMainClass'));
+    H144G06_TEST_SRC_CACHE.set (src, res);
+    return res;
+}
 function h144g06IsTestSource (go: any, node?: any): boolean {
-    const src: any = node?.getSourceFile?.() ?? go.getSrc?.();
-    const fileName = String (src?.fileName ?? '');
-    if (/(?:^|[\\/])ts[\\/]src[\\/](?:pro[\\/])?test[\\/]/.test (fileName)) { return true; }
-    return (src?.statements ?? []).some ((st: any) => (st.kind === SyntaxKind.ClassDeclaration) && (st.name?.text === 'testMainClass'));
+    if ((node !== undefined) && (node !== null) && (typeof node === 'object')) {
+        const cached = H144G06_TEST_SRC_CACHE.get (node);
+        if (cached !== undefined) { return cached; }
+        const pathNodes: any[] = [];
+        let cur: any = node;
+        while (cur !== undefined) {
+            const hit = H144G06_TEST_SRC_CACHE.get (cur);
+            if (hit !== undefined) {
+                for (let i = 0; i < pathNodes.length; i++) { H144G06_TEST_SRC_CACHE.set (pathNodes[i], hit); }
+                return hit;
+            }
+            if (cur.kind === SyntaxKind.SourceFile) {
+                const res = h144g06IsTestSourceFile (cur);
+                for (let i = 0; i < pathNodes.length; i++) { H144G06_TEST_SRC_CACHE.set (pathNodes[i], res); }
+                return res;
+            }
+            pathNodes.push (cur);
+            cur = cur.parent;
+        }
+        const fallbackSrc = node.getSourceFile?.();
+        if (fallbackSrc !== undefined) {
+            const res = h144g06IsTestSourceFile (fallbackSrc);
+            for (let i = 0; i < pathNodes.length; i++) { H144G06_TEST_SRC_CACHE.set (pathNodes[i], res); }
+            return res;
+        }
+    }
+    return h144g06IsTestSourceFile (go?.getSrc?.());
 }
 
 const h144g06HasBareAddCall = goWorkerHasBareAddCall;
@@ -2973,8 +3035,8 @@ function h144g06CollectOccurrences (go: any, decl: any): { writes: any[], reads:
     const writes: any[] = [];
     const reads: any[] = [];
     const shadowedBlocks = new Set<any> ();
-    for (const n of go.goDescendantsOf (block)) {
-        if ((n.kind !== SyntaxKind.Identifier) || (n.text !== varName) || (n === decl.name)) { continue; }
+    for (const n of go.goScopeIdents (block, varName)) {
+        if (n === decl.name) { continue; }
         const kind = h144g06OccurrenceKind (n);
         if (kind === 'skip') { continue; }
         if (kind === 'declaration') {
@@ -3457,7 +3519,13 @@ function h144g06FreshLineTmp (go: any, stmt: any, base: string, lineIdx: number,
 }
 
 function h144g06HasTmpClash (go: any, scope: any, base: string): boolean {
+    if (scope === undefined) { return false; }
     const spelled = new RegExp ('^' + base + '\\d*$');
+    const idents = go.goScopeIndex?.(scope)?.idents;
+    if (idents !== undefined) {
+        for (const k of idents.keys ()) { if (spelled.test (k)) { return true; } }
+        return false;
+    }
     return Boolean (go.hasNodeWhere?.(scope, (n: any) => (n.kind === SyntaxKind.Identifier) && spelled.test (n.text)));
 }
 
@@ -3545,17 +3613,23 @@ export function installH144G06 (goTranspiler: any): void {
         return undefined;
     });
 
+    const h144SingleAnyRe = /^([ \t]*)var (\w+) any = ([^\n]+)$/;
+    const h144MultiNilRe = /^([ \t]*)var (\w+) any = nil\n([\s\S]+)$/;
     goWorkerWrap (goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
         const printed = prev.call (this, node, identation);
-        if ((typeof printed !== 'string') || (node?.declarations?.length !== 1) || (node.parent?.kind !== SyntaxKind.VariableStatement)) { return printed; }
+        if ((typeof printed !== 'string') || !printed.includes (' any = ') || (node?.declarations?.length !== 1) || (node.parent?.kind !== SyntaxKind.VariableStatement)) { return printed; }
+        const multiNilRaw = h144MultiNilRe.exec (printed);
+        const singleRaw = (multiNilRaw === null) ? h144SingleAnyRe.exec (printed) : null;
+        if ((multiNilRaw === null) && (singleRaw === null)) { return printed; }
         const decl = node.declarations[0];
         if (!tsIsIdentifier (decl?.name) || (H144_G06_GUARD_NAMES.indexOf (decl.name.text) >= 0) || h144g06IsTestSource (this, decl)) { return printed; }
         const name = this.printNode (decl.name, 0);
+        if (((multiNilRaw !== null) ? multiNilRaw[2] : singleRaw![2]) !== name) { return printed; }
         const scope = this.goEnclosingFunction?.(decl);
         if (scope === undefined) { return printed; }
         const outerScope = this.goOutermostFunction?.(decl) ?? scope;
 
-        const multiNilMatch = new RegExp ('^([ \\t]*)var ' + name + ' any = nil\\n([\\s\\S]+)$').exec (printed);
+        const multiNilMatch = (multiNilRaw !== null) ? [ multiNilRaw[0], multiNilRaw[1], multiNilRaw[3] ] : null;
         if ((multiNilMatch !== null) && (decl.initializer !== undefined)) {
             const init = h144g06Unwrap (decl.initializer);
             if ((init?.kind === SyntaxKind.BinaryExpression) && (init.operatorToken?.kind === SyntaxKind.PlusToken)
@@ -3596,10 +3670,9 @@ export function installH144G06 (goTranspiler: any): void {
             return printed;
         }
 
-        const m = new RegExp ('^([ \\t]*)var ' + name + ' any = ([^\\n]+)$').exec (printed);
-        if (m === null) { return printed; }
-        const indent = m[1];
-        const rhsText = m[2];
+        if (singleRaw === null) { return printed; }
+        const indent = singleRaw[1];
+        const rhsText = singleRaw[3];
 
         if (decl.initializer?.kind === SyntaxKind.Identifier) {
             const srcDecl = h144g06ParamDecl (this, decl.initializer);
@@ -4323,7 +4396,7 @@ export function installH145G04 (goTranspiler: any): void {
         const decl = (decls?.length === 1) ? decls[0] : undefined;
         const suppressForInt64 = (decl !== undefined) && tsIsIdentifier (decl?.name) && isInt64TernaryDecl (this, decl);
         const printed = suppressForInt64 ? withSuppress (decl.name, () => prev.call (this, node, identation)) : prev.call (this, node, identation);
-        if ((typeof printed !== 'string') || (decl === undefined) || !tsIsIdentifier (decl?.name)
+        if ((typeof printed !== 'string') || (!printed.includes (' any\n') && !printed.includes (' any = func()')) || (decl === undefined) || !tsIsIdentifier (decl?.name)
             || (H144_G06_GUARD_NAMES.indexOf (decl.name.text) >= 0) || h144g06IsTestSource (this, decl)) { return printed; }
         const name = this.printNode (decl.name, 0);
         const scope = this.goEnclosingFunction?.(decl);
@@ -4391,20 +4464,21 @@ export function installH145G04 (goTranspiler: any): void {
         return printed;
     });
 
+    const h145g04SingleAnyRe = /^([ \t]*)var (\w+) any = ([^\n]+)$/;
     goWorkerWrap (goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
         const printed = prev.call (this, node, identation);
-        if ((typeof printed !== 'string') || (node?.declarations?.length !== 1) || (node.parent?.kind !== SyntaxKind.VariableStatement)) { return printed; }
+        if ((typeof printed !== 'string') || !printed.includes (' any = ') || (node?.declarations?.length !== 1) || (node.parent?.kind !== SyntaxKind.VariableStatement)) { return printed; }
+        const singleM = h145g04SingleAnyRe.exec (printed);
+        if (singleM === null) { return printed; }
         const decl = node.declarations[0];
         if (!tsIsIdentifier (decl?.name) || (H144_G06_GUARD_NAMES.indexOf (decl.name.text) >= 0) || h144g06IsTestSource (this, decl)) { return printed; }
         const name = this.printNode (decl.name, 0);
+        if (singleM[2] !== name) { return printed; }
         const scope = this.goEnclosingFunction?.(decl);
         if (scope === undefined) { return printed; }
         const outerScope = this.goOutermostFunction?.(decl) ?? scope;
-
-        const singleM = new RegExp ('^([ \\t]*)var ' + name + ' any = ([^\\n]+)$').exec (printed);
-        if (singleM === null) { return printed; }
         const indent = singleM[1];
-        const rhsText = singleM[2];
+        const rhsText = singleM[3];
 
         if (decl.initializer?.kind === SyntaxKind.Identifier) {
             const srcDecl = h144g06ParamDecl (this, decl.initializer);
@@ -6137,16 +6211,18 @@ export function installH145G06 (goTranspiler: any): void {
     if ((goTranspiler === undefined) || goTranspiler.__h145g06Installed) { return; }
     goTranspiler.__h145g06Installed = true;
     const concreteThisMethods = h145g06ConcreteThisMethods ();
+    const h145g06SingleAnyRe = /^([ \t]*)var (\w+) any = ([^\n]+)$/;
     goWorkerWrap (goTranspiler, 'printVariableDeclarationList', function (this: any, prev, node, identation) {
         const printed = prev.call (this, node, identation);
-        if ((typeof printed !== 'string') || (node?.declarations?.length !== 1) || (node.parent?.kind !== SyntaxKind.VariableStatement)) { return printed; }
+        if ((typeof printed !== 'string') || !printed.includes (' any = ') || (node?.declarations?.length !== 1) || (node.parent?.kind !== SyntaxKind.VariableStatement)) { return printed; }
+        const m = h145g06SingleAnyRe.exec (printed);
+        if (m === null) { return printed; }
         const decl = node.declarations[0];
         if (!tsIsIdentifier (decl?.name) || (H144_G06_GUARD_NAMES.indexOf (decl.name.text) >= 0) || h144g06IsTestSource (this, decl)) { return printed; }
         const name = this.printNode (decl.name, 0);
-        const m = new RegExp ('^([ \\t]*)var ' + name + ' any = ([^\\n]+)$').exec (printed);
-        if (m === null) { return printed; }
+        if (m[2] !== name) { return printed; }
         const indent = m[1];
-        const rhsText = m[2];
+        const rhsText = m[3];
         const scope = this.goEnclosingFunction?.(decl);
         if (scope === undefined) { return printed; }
         const init = h144g06Unwrap (decl.initializer);
