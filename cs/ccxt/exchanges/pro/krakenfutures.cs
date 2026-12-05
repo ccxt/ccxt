@@ -894,9 +894,8 @@ public partial class krakenfutures : ccxt.krakenfutures
                     previousOrder["average"] = Precise.stringDiv(totalCost, totalAmount);
                 }
                 previousOrder["cost"] = totalCost;
-                string? filledString = this.numberToString((((object)trade.amount)));
                 string? stringOrderFilled = this.safeString(previousOrder, "filled", "0");
-                string? totalFilled = Precise.stringAdd(stringOrderFilled, filledString);
+                string? totalFilled = this.safeString(order, "filled", stringOrderFilled);
                 previousOrder["filled"] = totalFilled;
                 string? prevAmountString = this.safeString(previousOrder, "amount");
                 string? remaining = Precise.stringSub(prevAmountString, totalFilled);

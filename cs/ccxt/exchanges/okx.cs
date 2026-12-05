@@ -1672,8 +1672,10 @@ public partial class okx : Exchange
                     { "50026", typeof(ExchangeNotAvailable) },
                     { "50027", typeof(PermissionDenied) },
                     { "50028", typeof(ExchangeError) },
+                    { "50030", typeof(PermissionDenied) },
+                    { "50040", typeof(RateLimitExceeded) },
                     { "50044", typeof(BadRequest) },
-                    { "50061", typeof(ExchangeError) },
+                    { "50061", typeof(RateLimitExceeded) },
                     { "50062", typeof(ExchangeError) },
                     { "50100", typeof(ExchangeError) },
                     { "50101", typeof(AuthenticationError) },
@@ -1691,6 +1693,8 @@ public partial class okx : Exchange
                     { "50113", typeof(AuthenticationError) },
                     { "50114", typeof(AuthenticationError) },
                     { "50115", typeof(BadRequest) },
+                    { "50120", typeof(PermissionDenied) },
+                    { "50123", typeof(PermissionDenied) },
                     { "51000", typeof(BadRequest) },
                     { "51001", typeof(BadSymbol) },
                     { "51002", typeof(BadSymbol) },
@@ -1781,6 +1785,8 @@ public partial class okx : Exchange
                     { "51162", typeof(InvalidOrder) },
                     { "51163", typeof(InvalidOrder) },
                     { "51166", typeof(InvalidOrder) },
+                    { "51169", typeof(InvalidOrder) },
+                    { "51170", typeof(InvalidOrder) },
                     { "51174", typeof(InvalidOrder) },
                     { "51185", typeof(InvalidOrder) },
                     { "51201", typeof(InvalidOrder) },
@@ -6978,7 +6984,7 @@ public partial class okx : Exchange
         ccxt.DepositAddresses response = responseRaw;
         if ((network != null))
         {
-            ccxt.DepositAddress? result = ((network) is string _dk6972 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6972, out var _dv6972) ? _dv6972 : default(ccxt.DepositAddress?));
+            ccxt.DepositAddress? result = ((network) is string _dk6978 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6978, out var _dv6978) ? _dv6978 : default(ccxt.DepositAddress?));
             if ((result == null))
             {
                 throw new InvalidAddress (((((this.id + " fetchDepositAddress() cannot find ") + network) + " deposit address for ") + codeValue)) ;
@@ -6988,13 +6994,13 @@ public partial class okx : Exchange
         string? codeNetwork = this.networkIdToCode(codeValue, codeValue);
         if (((codeNetwork != null)) && (((codeNetwork != null) && (response.depositAddresses?.ContainsKey(codeNetwork) == true))))
         {
-            return ((codeNetwork) is string _dk6982 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6982, out var _dv6982) ? _dv6982 : default(ccxt.DepositAddress));
+            return ((codeNetwork) is string _dk6988 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6988, out var _dv6988) ? _dv6988 : default(ccxt.DepositAddress));
         }
         // if the network is not specified, return the first address
         Dictionary<string, ccxt.DepositAddress> responseDict = response.depositAddresses ?? new Dictionary<string, ccxt.DepositAddress>();
         List<object> keys = new List<object>(responseDict.Keys);
         string? first = this.safeString(keys, 0, "");
-        return ((first) is string _dk6988 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6988, out var _dv6988) ? _dv6988 : default(ccxt.DepositAddress));
+        return ((first) is string _dk6994 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6994, out var _dv6994) ? _dv6994 : default(ccxt.DepositAddress));
     }
 
     /**
@@ -8305,10 +8311,10 @@ public partial class okx : Exchange
             if ((method == "POST") && ((path == "trade/batch-orders") || (path == "trade/order-algo") || (path == "trade/order")))
             {
                 string brokerId = this.safeString(this.options, "brokerId", "6b9ad766b55dBCDE");
-                if ((parameters is System.Collections.IList hxList373576 && ((parameters is IList<object>) || (parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+                if ((parameters is System.Collections.IList hxList374305 && ((parameters is IList<object>) || (parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
                 {
                     List<object> taggedOrders = new List<object>() {};
-                    for (int i = 0; i < hxList373576.Count; i++)
+                    for (int i = 0; i < hxList374305.Count; i++)
                     {
                         IDictionary<string, object> entry = this.safeDict(parameters, i);
                         string? clientOrderId = this.safeString(entry, "clOrdId");
@@ -10134,9 +10140,9 @@ public partial class okx : Exchange
         //
         Dictionary<string, object> depositWithdrawFees = new Dictionary<string, object>() {};
         IList<object> codesValue = this.marketCodes(codes);
-        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen450650))
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen451379))
         {
-            for (int i = 0; i < hxLen450650.Count; i++)
+            for (int i = 0; i < hxLen451379.Count; i++)
             {
                 Dictionary<string, object> feeInfo = this.extend(new Dictionary<string, object>() {}, this.safeDict(response, i));
                 string? currencyId = this.safeString(feeInfo, "ccy");

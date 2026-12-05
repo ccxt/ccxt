@@ -774,8 +774,8 @@ public partial class coinbaseexchange : ccxt.coinbaseexchange
                         for (int i = 0; i < (previousTrades?.Count ?? 0); i++)
                         {
                             IDictionary<string, object> tradeEntry = this.safeDict(previousTrades, i);
-                            totalCost = this.safeString(tradeEntry, "cost", "0");
-                            totalAmount = this.safeString(tradeEntry, "amount", "0");
+                            totalCost = Precise.stringAdd(totalCost, this.safeString(tradeEntry, "cost", "0"));
+                            totalAmount = Precise.stringAdd(totalAmount, this.safeString(tradeEntry, "amount", "0"));
                         }
                         if (!Precise.stringEq(totalAmount, "0"))
                         {
