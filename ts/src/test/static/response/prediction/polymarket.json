@@ -1314,6 +1314,56 @@
 					}
 				]
 			}
+		],
+		"fetchTradingFee": [
+			{
+				"description": "fetchTradingFee returns the taker feeRate from the market fee schedule, makers pay nothing",
+				"method": "fetchTradingFee",
+				"input": [
+					"JD_VANCE_WIN_2028_US_PRESIDENTIAL_ELECTION:YES"
+				],
+				"httpResponse": [
+					{
+						"id": "561229",
+						"question": "Will JD Vance win the 2028 US Presidential Election?",
+						"conditionId": "0x7ad403c3508f8e3912940fd1a913f227591145ca0614074208e0b962d5fcc422",
+						"slug": "will-jd-vance-win-the-2028-us-presidential-election",
+						"clobTokenIds": "[\"16040015440196279900485035793550429453516625694844857319147506590755961451627\", \"94476829201604408463453426454480212459887267917122244941405244686637914508323\"]",
+						"feesEnabled": true,
+						"feeSchedule": {
+							"exponent": 1,
+							"rate": 0.05,
+							"takerOnly": true,
+							"rebateRate": 0.25
+						},
+						"feeType": "politics_elections_fees"
+					}
+				],
+				"parsedResponse": {
+					"info": {
+						"id": "561229",
+						"question": "Will JD Vance win the 2028 US Presidential Election?",
+						"conditionId": "0x7ad403c3508f8e3912940fd1a913f227591145ca0614074208e0b962d5fcc422",
+						"slug": "will-jd-vance-win-the-2028-us-presidential-election",
+						"clobTokenIds": "[\"16040015440196279900485035793550429453516625694844857319147506590755961451627\", \"94476829201604408463453426454480212459887267917122244941405244686637914508323\"]",
+						"feesEnabled": true,
+						"feeSchedule": {
+							"exponent": 1,
+							"rate": 0.05,
+							"takerOnly": true,
+							"rebateRate": 0.25
+						},
+						"feeType": "politics_elections_fees"
+					},
+					"outcome": "JD_VANCE_WIN_2028_US_PRESIDENTIAL_ELECTION:YES",
+					"outcomeId": "16040015440196279900485035793550429453516625694844857319147506590755961451627",
+					"market": "JD_VANCE_WIN_2028_US_PRESIDENTIAL_ELECTION",
+					"maker": 0,
+					"taker": 0.05,
+					"percentage": true,
+					"tierBased": false
+				}
+			}
 		]
 	}
 }
