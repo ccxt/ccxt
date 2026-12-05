@@ -528,7 +528,7 @@ export default class hollaex extends hollaexRest {
         return await this.watch (url, messageHash, message, messageHash, unsubscription);
     }
 
-    handleUnSubscription (client: Client, message: Dict) {
+    handleUnSubscription (client: Client, message: Dict): void {
         //
         //     { "message": "Unsubscribed from channel trade:btc-usdt" }
         //
@@ -719,12 +719,12 @@ export default class hollaex extends hollaexRest {
         return message;
     }
 
-    override onError (client: Client, error: any) {
+    override onError (client: Client, error: any): void {
         this.options['ws-expires'] = undefined;
         super.onError (client, error);
     }
 
-    override onClose (client: Client, error: any) {
+    override onClose (client: Client, error: any): void {
         this.options['ws-expires'] = undefined;
         super.onClose (client, error);
     }
