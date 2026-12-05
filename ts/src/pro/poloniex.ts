@@ -145,16 +145,15 @@ export default class poloniex extends poloniexRest {
      * @ignore
      * @method
      * @description throws NotSupported for non-spot markets, the websocket urls serve the spot api only
-     * @param {string[]} [symbols] CCXT market symbols
+     * @param {string[]} symbols CCXT market symbols
      * @param {string} name name of the channel
      */
-    checkSpotMarkets (symbols: Strings, name: string) {
-        if (symbols !== undefined) {
-            for (let i = 0; i < symbols.length; i++) {
-                const market = this.market (symbols[i]);
-                if (!market['spot']) {
-                    throw new NotSupported (this.id + ' ' + name + ' websocket channel does not support ' + market['type'] + ' markets');
-                }
+    checkSpotMarkets (symbols: string[], name: string): void {
+        for (let i = 0; i < symbols.length; i++) {
+            const market = this.market (symbols[i]);
+            if (!market['spot']) {
+                const marketType = this.safeString (market, 'type', '');
+                throw new NotSupported (this.id + ' ' + name + ' websocket channel does not support ' + marketType + ' markets');
             }
         }
     }
