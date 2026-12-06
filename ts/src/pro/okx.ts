@@ -1388,6 +1388,21 @@ export default class okx extends okxRest {
             await this.watchMultiple (url, resyncHashes, unsubscribeRequest, resyncHashes);
         }
         const subscription: Dict = { 'limit': limit };
+        // watchMultiple only stores a subscription under a hash that is still free, so a
+        // widening call has to overwrite it and drop the shallow book for the next frame
+        if ((depth === 'books5') || (depth === 'bbo-tbt')) {
+            for (let i = 0; i < messageHashes.length; i++) {
+                const previous = this.safeDict (client.subscriptions, messageHashes[i]);
+                const previousLimit = this.safeInteger (previous, 'limit');
+                if ((previousLimit !== undefined) && ((limit === undefined) || (limit > previousLimit))) {
+                    const staleSymbol: string = this.safeString (symbolsNormalized, i, '');
+                    client.subscriptions[messageHashes[i]] = subscription;
+                    if (staleSymbol in this.orderbooks) {
+                        delete this.orderbooks[staleSymbol];
+                    }
+                }
+            }
+        }
         const orderbook: WsOrderBook = await this.watchMultiple (url, messageHashes, request, messageHashes, subscription);
         return orderbook.limit ();
     }
