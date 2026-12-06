@@ -2993,7 +2993,7 @@ export default class poloniex extends Exchange {
      * @method
      * @name poloniex#fetchOpenInterest
      * @description retrieves the open interest of a contract trading pair
-     * @see https://api-docs.poloniex.com/v3/futures/api/market/get-current-open-positions
+     * @see https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
