@@ -1,0 +1,62 @@
+# OpenTelemetry Collector for the docs server -> PostHog. Runbook: README.md.
+#
+#   cd /opt/ccxt-monitoring/infra/monitoring && docker compose up -d --build
+#
+# Secrets live only on the box, in a root-only env file (same convention as /root/ccxt-docs.env and
+# /root/ccxt-playground.env); start from otelcol.env.example.
+
+name: ccxt-otelcol
+
+services:
+  otelcol:
+    build:
+      context: .
+      args:
+        OTELCOL_VERSION: ${OTELCOL_VERSION:-0.150.1}
+    image: ccxt-otelcol:${OTELCOL_VERSION:-0.150.1}
+    container_name: ccxt-otelcol
+    command: ["--config=/etc/otelcol/config.yaml"]
+    env_file:
+      - path: ${OTELCOL_ENV_FILE:-/root/ccxt-otelcol.env}
+        required: true
+    restart: unless-stopped
+    # Host network: hostmetrics sees the host's interfaces, and loopback-only services
+    # (router-postgres 127.0.0.1:5433, nginx stub_status, the router's /metrics) are reachable.
+    network_mode: host
+    # Root, but with every capability dropped except reading files it does not own
+    # (nginx logs are www-data/adm 0640, user journals belong to their users).
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [DAC_READ_SEARCH]
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    mem_limit: 512m
+    cpus: 0.5
+    volumes:
+      - ./otelcol/config.yaml:/etc/otelcol/config.yaml:ro
+      - /:/hostfs:ro,rslave
+      - /var/log/nginx:/var/log/nginx:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - otelcol-storage:/var/lib/otelcol
+    healthcheck:
+      # health_check extension on 127.0.0.1:13133; bash's /dev/tcp avoids shipping curl.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/13133 && printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q 'Server available' <&3"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    labels:
+      autoheal: "true"
+    # NOT json-file: file_log/docker reads /var/lib/docker/containers/*/*-json.log, and the collector
+    # must not ingest its own output.
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  otelcol-storage: {}
