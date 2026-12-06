@@ -3,7 +3,7 @@
 import p2bRest from '../p2b.js';
 import { BadRequest, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, List, OHLCV, OrderBook, Trade, Ticker, Dict, Strings, Tickers } from '../base/types.js';
+import type { Int, List, OHLCV, OrderBook, Trade, Ticker, Dict, Str, Strings, Tickers } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -70,17 +70,18 @@ export default class p2b extends p2bRest {
      * @param {string} messageHash string to look up in handler
      * @param {string[]|float[]} request endpoint parameters
      * @param {object} [params] extra parameters specific to the p2b api
+     * @param {string} [url] connection to subscribe on, defaults to the shared one
      * @returns {object} data from the websocket stream
      */
-    async subscribe (name: string, messageHash: string, request: any[], params: Dict = {}) {
-        const url = this.urls['api']['ws'];
+    async subscribe (name: string, messageHash: string, request: any[], params: Dict = {}, url: Str = undefined) {
+        const urlResolved = (url === undefined) ? this.urls['api']['ws'] : url;
         const subscribe: Dict = {
             'method': name,
             'params': request,
             'id': this.milliseconds (),
         };
         const query = this.extend (subscribe, params);
-        return await this.watch (url, messageHash, query, messageHash);
+        return await this.watch (urlResolved, messageHash, query, messageHash);
     }
 
     /**
@@ -261,7 +262,9 @@ export default class p2b extends p2bRest {
             limitResolved,
             interval,
         ];
-        const orderbook: WsOrderBook = await this.subscribe (name, messageHash, request, paramsOmitted);
+        // the venue keeps a single depth subscription per connection, so each pair gets its own socket
+        const depthUrl = this.safeString (this.urls['api'], 'ws', '') + '?market=' + this.safeString (market, 'id', '');
+        const orderbook: WsOrderBook = await this.subscribe (name, messageHash, request, paramsOmitted, depthUrl);
         return orderbook.limit ();
     }
 

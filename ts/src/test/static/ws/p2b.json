@@ -8,12 +8,12 @@
     "methods": {
         "watchOrderBook": [
             {
-                "description": "watch order book with the default price interval, the book timestamp is stamped from the local clock which is why timestamp and datetime are in skipKeys",
+                "description": "watch order book with the default price interval, the book timestamp is stamped from the local clock so timestamp and datetime sit in the file level skipKeys, a later p2b case whose frames carry a real venue time needs forceCheckKeys for them",
                 "input": [
                     "BTC/USDT",
                     5
                 ],
-                "url": "wss://apiws.p2pb2b.com/",
+                "url": "wss://apiws.p2pb2b.com/?market=BTC_USDT",
                 "messages": [
                     {
                         "error": null,
