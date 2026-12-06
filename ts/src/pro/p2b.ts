@@ -3,7 +3,7 @@
 import p2bRest from '../p2b.js';
 import { BadRequest, ExchangeError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, List, OHLCV, OrderBook, Trade, Ticker, Dict, Strings, Tickers } from '../base/types.js';
+import type { Int, List, OHLCV, OrderBook, Trade, Ticker, Dict, Str, Strings, Tickers } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
@@ -70,17 +70,18 @@ export default class p2b extends p2bRest {
      * @param {string} messageHash string to look up in handler
      * @param {string[]|float[]} request endpoint parameters
      * @param {object} [params] extra parameters specific to the p2b api
+     * @param {string} [url] connection to subscribe on, defaults to the shared one
      * @returns {object} data from the websocket stream
      */
-    async subscribe (name: string, messageHash: string, request: any[], params: Dict = {}) {
-        const url = this.urls['api']['ws'];
+    async subscribe (name: string, messageHash: string, request: any[], params: Dict = {}, url: Str = undefined) {
+        const urlResolved = (url === undefined) ? this.urls['api']['ws'] : url;
         const subscribe: Dict = {
             'method': name,
             'params': request,
             'id': this.milliseconds (),
         };
         const query = this.extend (subscribe, params);
-        return await this.watch (url, messageHash, query, messageHash);
+        return await this.watch (urlResolved, messageHash, query, messageHash);
     }
 
     /**
@@ -244,7 +245,7 @@ export default class p2b extends p2bRest {
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] 1-100, default=100
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {float} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0.001
+     * @param {string} [params.interval] 0, 0.00000001, 0.0000001, 0.000001, 0.00001, 0.0001, 0.001, 0.01, 0.1, interval of precision for order, default=0
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     override async watchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
@@ -254,14 +255,16 @@ export default class p2b extends p2bRest {
         const market = this.market (symbol);
         const name = 'depth.subscribe';
         const messageHash = 'orderbook::' + market['symbol'];
-        const interval = this.safeString (params, 'interval', '0.001');
+        const [ interval, paramsOmitted ] = this.handleOptionStringAndParams (params, 'watchOrderBook', 'interval', '0');
         const limitResolved: Int = (limit === undefined) ? 100 : limit;
         const request = [
             market['id'],
             limitResolved,
             interval,
         ];
-        const orderbook: WsOrderBook = await this.subscribe (name, messageHash, request, params);
+        // the venue keeps a single depth subscription per connection, so each pair gets its own socket
+        const depthUrl = this.safeString (this.urls['api'], 'ws', '') + '?market=' + this.safeString (market, 'id', '');
+        const orderbook: WsOrderBook = await this.subscribe (name, messageHash, request, paramsOmitted, depthUrl);
         return orderbook.limit ();
     }
 
@@ -472,6 +475,10 @@ export default class p2b extends p2bRest {
                 bookside.store (price, amount);
             }
         }
+        // depth frames carry no time of their own, so the local clock approximates it
+        const timestamp = this.milliseconds ();
+        orderbook['timestamp'] = timestamp;
+        orderbook['datetime'] = this.iso8601 (timestamp);
         orderbook['symbol'] = symbol;
         client.resolve (orderbook, messageHash);
     }
