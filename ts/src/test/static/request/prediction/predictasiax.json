@@ -185,11 +185,23 @@
         ],
         "fetchOrder": [
             {
-                "description": "fetchOrder pages the order list",
+                "description": "fetchOrder reads the order by id",
                 "method": "fetchOrder",
-                "url": "https://api.predictasiax.com/v1/orders?limit=200",
+                "url": "https://api.predictasiax.com/v1/orders/9f0c2b1e-0000-4000-8000-000000000001",
                 "input": [
                     "9f0c2b1e-0000-4000-8000-000000000001"
+                ]
+            },
+            {
+                "description": "fetchOrder of a subaccount pages the order list",
+                "method": "fetchOrder",
+                "url": "https://api.predictasiax.com/v1/orders?limit=200&subaccount_slot=2",
+                "input": [
+                    "9f0c2b1e-0000-4000-8000-000000000001",
+                    null,
+                    {
+                        "subaccount_slot": 2
+                    }
                 ]
             }
         ],

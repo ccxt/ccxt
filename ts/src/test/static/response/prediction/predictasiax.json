@@ -1217,10 +1217,79 @@
         ],
         "fetchOrder": [
             {
-                "description": "fetchOrder finds the order by id",
+                "description": "fetchOrder reads the order by id",
                 "method": "fetchOrder",
                 "input": [
                     "9f0c2b1e-0000-4000-8000-000000000001"
+                ],
+                "httpResponse": {
+                    "ok": true,
+                    "data": {
+                        "id": "9f0c2b1e-0000-4000-8000-000000000001",
+                        "market_id": "btc-200000-hit-2026",
+                        "side": "YES",
+                        "action": "BUY",
+                        "kind": "LIMIT",
+                        "price": "0.03",
+                        "size": "10",
+                        "filled_size": "4",
+                        "status": "PARTIAL",
+                        "client_order_id": "ccxt-static-1",
+                        "created_at_ms": 1796183714306,
+                        "updated_at_ms": 1796183715000
+                    }
+                },
+                "parsedResponse": {
+                    "id": "9f0c2b1e-0000-4000-8000-000000000001",
+                    "clientOrderId": "ccxt-static-1",
+                    "timestamp": 1796183714306,
+                    "datetime": "2026-12-02T03:55:14.306Z",
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": 1796183715000,
+                    "status": "open",
+                    "type": "limit",
+                    "timeInForce": "GTC",
+                    "side": "buy",
+                    "price": 0.03,
+                    "average": null,
+                    "amount": 10,
+                    "filled": 4,
+                    "remaining": 6,
+                    "cost": 0.12,
+                    "fee": null,
+                    "reduceOnly": null,
+                    "postOnly": false,
+                    "trades": [],
+                    "outcome": "BTC_200000_HIT_2026:YES",
+                    "outcomeId": "btc-200000-hit-2026:yes",
+                    "label": "YES",
+                    "market": "BTC_200000_HIT_2026",
+                    "event": null,
+                    "info": {
+                        "id": "9f0c2b1e-0000-4000-8000-000000000001",
+                        "market_id": "btc-200000-hit-2026",
+                        "side": "YES",
+                        "action": "BUY",
+                        "kind": "LIMIT",
+                        "price": "0.03",
+                        "size": "10",
+                        "filled_size": "4",
+                        "status": "PARTIAL",
+                        "client_order_id": "ccxt-static-1",
+                        "created_at_ms": 1796183714306,
+                        "updated_at_ms": 1796183715000
+                    }
+                }
+            },
+            {
+                "description": "fetchOrder of a subaccount finds the order in the listing",
+                "method": "fetchOrder",
+                "input": [
+                    "9f0c2b1e-0000-4000-8000-000000000001",
+                    null,
+                    {
+                        "subaccount_slot": 2
+                    }
                 ],
                 "httpResponse": {
                     "ok": true,

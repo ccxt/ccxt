@@ -53,6 +53,10 @@ abstract class Exchange extends _Exchange {
         return this.request ('orders', [ 'private' ], 'GET', params, { 'cost': 1 });
     }
 
+    privateGetOrdersId (params = {}): Promise<Dict | List> {
+        return this.request ('orders/{id}', [ 'private' ], 'GET', params, { 'cost': 1 });
+    }
+
     privatePostOrders (params = {}): Promise<Dict | List> {
         return this.request ('orders', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
