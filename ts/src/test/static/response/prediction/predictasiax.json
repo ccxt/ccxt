@@ -1,0 +1,1717 @@
+{
+    "exchange": "predictasiax",
+    "asyncOnly": true,
+    "skipKeys": [
+        "timestamp",
+        "datetime",
+        "clientOrderId",
+        "nonce"
+    ],
+    "apiKey": "api_test",
+    "secret": "sk_test_secret",
+    "options": {},
+    "methods": {
+        "fetchOrderBook": [
+            {
+                "description": "fetchOrderBook YES",
+                "method": "fetchOrderBook",
+                "input": [
+                    "BTC_200000_HIT_2026:YES"
+                ],
+                "httpResponse": {
+                    "bids": [
+                        {
+                            "price": "0.04",
+                            "size": 888
+                        }
+                    ],
+                    "asks": [],
+                    "mid": "0.07"
+                },
+                "parsedResponse": {
+                    "outcome": "BTC_200000_HIT_2026:YES",
+                    "bids": [
+                        [
+                            0.04,
+                            888
+                        ]
+                    ],
+                    "asks": [],
+                    "timestamp": 1796526787964,
+                    "datetime": "2026-12-06T03:13:07.964Z",
+                    "nonce": null,
+                    "outcomeId": "btc-200000-hit-2026:yes",
+                    "market": "BTC_200000_HIT_2026"
+                }
+            },
+            {
+                "description": "fetchOrderBook NO mirrors the YES book",
+                "method": "fetchOrderBook",
+                "input": [
+                    "BTC_200000_HIT_2026:NO"
+                ],
+                "httpResponse": {
+                    "bids": [
+                        {
+                            "price": "0.04",
+                            "size": 888
+                        }
+                    ],
+                    "asks": [],
+                    "mid": "0.07"
+                },
+                "parsedResponse": {
+                    "outcome": "BTC_200000_HIT_2026:NO",
+                    "bids": [],
+                    "asks": [
+                        [
+                            0.96,
+                            888
+                        ]
+                    ],
+                    "timestamp": 1796526787964,
+                    "datetime": "2026-12-06T03:13:07.964Z",
+                    "nonce": null,
+                    "outcomeId": "btc-200000-hit-2026:no",
+                    "market": "BTC_200000_HIT_2026"
+                }
+            }
+        ],
+        "fetchTicker": [
+            {
+                "description": "fetchTicker joins the market and the top of book",
+                "method": "fetchTicker",
+                "input": [
+                    "BTC_200000_HIT_2026:NO"
+                ],
+                "httpResponseByUrl": {
+                    "/orderbook": {
+                        "bids": [
+                            {
+                                "price": "0.04",
+                                "size": 888
+                            }
+                        ],
+                        "asks": [],
+                        "mid": "0.07"
+                    },
+                    "/markets/btc-200000-hit-2026": {
+                        "ok": true,
+                        "api_version": "v1",
+                        "data": {
+                            "market": {
+                                "id": "btc-200000-hit-2026",
+                                "template_id": null,
+                                "title": "Will Bitcoin reach $200,000 by end of 2026?",
+                                "category": "Crypto",
+                                "question": "Will Bitcoin reach $200,000 by end of 2026?",
+                                "prices": {
+                                    "yes": 0.0687,
+                                    "no": 0.9313
+                                },
+                                "volume_usd": "14702.511",
+                                "open_interest_usd": "2852.73",
+                                "status": "open",
+                                "opens_at_ms": null,
+                                "closes_at_ms": 1798761599000,
+                                "created_at_ms": 1796351553153
+                            }
+                        },
+                        "meta": {
+                            "request_id": "71af432588714599bdf1ba88",
+                            "api_version": "v1",
+                            "timestamp_ms": 1796526787079
+                        }
+                    }
+                },
+                "parsedResponse": {
+                    "timestamp": 1796526787964,
+                    "datetime": "2026-12-06T03:13:07.964Z",
+                    "high": null,
+                    "low": null,
+                    "bid": null,
+                    "bidVolume": null,
+                    "ask": 0.96,
+                    "askVolume": 888,
+                    "open": null,
+                    "close": 0.9313,
+                    "last": 0.9313,
+                    "change": null,
+                    "percentage": null,
+                    "average": null,
+                    "baseVolume": null,
+                    "quoteVolume": null,
+                    "openInterest": 2852.73,
+                    "outcome": "BTC_200000_HIT_2026:NO",
+                    "outcomeId": "btc-200000-hit-2026:no",
+                    "label": "NO",
+                    "market": "BTC_200000_HIT_2026",
+                    "event": null,
+                    "info": {
+                        "id": "btc-200000-hit-2026",
+                        "template_id": null,
+                        "title": "Will Bitcoin reach $200,000 by end of 2026?",
+                        "category": "Crypto",
+                        "question": "Will Bitcoin reach $200,000 by end of 2026?",
+                        "prices": {
+                            "yes": 0.0687,
+                            "no": 0.9313
+                        },
+                        "volume_usd": "14702.511",
+                        "open_interest_usd": "2852.73",
+                        "status": "open",
+                        "opens_at_ms": null,
+                        "closes_at_ms": 1798761599000,
+                        "created_at_ms": 1796351553153
+                    }
+                }
+            }
+        ],
+        "fetchOHLCV": [
+            {
+                "description": "fetchOHLCV builds candles from the probability history",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC_200000_HIT_2026:YES",
+                    "1h",
+                    null,
+                    null,
+                    {
+                        "range": "6h"
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526056097
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526078487
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526104860
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526130999
+                    },
+                    {
+                        "probability": 0.08,
+                        "time": 1796526223912
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526253258
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526283535
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526310980
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526343680
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526370698
+                    },
+                    {
+                        "probability": 0.08,
+                        "time": 1796526405467
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526448339
+                    }
+                ],
+                "parsedResponse": [
+                    [
+                        1796526000000,
+                        0.0687,
+                        0.08,
+                        0.0687,
+                        0.0687,
+                        null
+                    ]
+                ]
+            },
+            {
+                "description": "fetchOHLCV of NO inverts the probability",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC_200000_HIT_2026:NO",
+                    "1h",
+                    null,
+                    null,
+                    {
+                        "range": "6h"
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526056097
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526078487
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526104860
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526130999
+                    },
+                    {
+                        "probability": 0.08,
+                        "time": 1796526223912
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526253258
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526283535
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526310980
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526343680
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526370698
+                    },
+                    {
+                        "probability": 0.08,
+                        "time": 1796526405467
+                    },
+                    {
+                        "probability": 0.0687,
+                        "time": 1796526448339
+                    }
+                ],
+                "parsedResponse": [
+                    [
+                        1796526000000,
+                        0.9313,
+                        0.9313,
+                        0.92,
+                        0.9313,
+                        null
+                    ]
+                ]
+            }
+        ],
+        "fetchTradingFee": [
+            {
+                "description": "fetchTradingFee",
+                "method": "fetchTradingFee",
+                "input": [
+                    "BTC_200000_HIT_2026:YES",
+                    {
+                        "price": "0.5"
+                    }
+                ],
+                "httpResponse": {
+                    "data": {
+                        "market_id": "btc-200000-hit-2026",
+                        "notional": "5.000000",
+                        "paf": {
+                            "base_bps": "20",
+                            "floor_bps": "8",
+                            "ceiling_bps": "25",
+                            "effective_bps": "20",
+                            "formula": "clamp(base * 4 * price * (1-price), floor, ceiling)"
+                        },
+                        "platform_fee_bps": "20",
+                        "platform_fee": "0.010000",
+                        "split": {
+                            "fee_total": "0.010000",
+                            "acquisition_share": "0.000000",
+                            "execution_share": "0.000000",
+                            "operator_share": "0.000000",
+                            "creator_share": "0.001500",
+                            "mm_stipend_share": "0.002500",
+                            "lp_share": "0.001000",
+                            "platform_share": "0.005000",
+                            "builder_share": "0.000000"
+                        },
+                        "additive_fee_bps": "0",
+                        "additive_fee": "0.000000",
+                        "builder_fee": null,
+                        "total_fee": "0.010000",
+                        "lp_mode": "platform_mm"
+                    },
+                    "meta": {
+                        "ts_ms": 1796526787908,
+                        "trace_id": "ace237ed-acaa-4946-8d88-599eeae75d32"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "market_id": "btc-200000-hit-2026",
+                        "notional": "5.000000",
+                        "paf": {
+                            "base_bps": "20",
+                            "floor_bps": "8",
+                            "ceiling_bps": "25",
+                            "effective_bps": "20",
+                            "formula": "clamp(base * 4 * price * (1-price), floor, ceiling)"
+                        },
+                        "platform_fee_bps": "20",
+                        "platform_fee": "0.010000",
+                        "split": {
+                            "fee_total": "0.010000",
+                            "acquisition_share": "0.000000",
+                            "execution_share": "0.000000",
+                            "operator_share": "0.000000",
+                            "creator_share": "0.001500",
+                            "mm_stipend_share": "0.002500",
+                            "lp_share": "0.001000",
+                            "platform_share": "0.005000",
+                            "builder_share": "0.000000"
+                        },
+                        "additive_fee_bps": "0",
+                        "additive_fee": "0.000000",
+                        "builder_fee": null,
+                        "total_fee": "0.010000",
+                        "lp_mode": "platform_mm"
+                    },
+                    "outcome": "BTC_200000_HIT_2026:YES",
+                    "outcomeId": "btc-200000-hit-2026:yes",
+                    "market": "BTC_200000_HIT_2026",
+                    "maker": 0,
+                    "taker": 0.002,
+                    "percentage": true,
+                    "tierBased": false
+                }
+            }
+        ],
+        "fetchOpenInterest": [
+            {
+                "description": "fetchOpenInterest",
+                "method": "fetchOpenInterest",
+                "input": [
+                    "BTC_200000_HIT_2026:YES"
+                ],
+                "httpResponse": {
+                    "ok": true,
+                    "api_version": "v1",
+                    "data": {
+                        "market": {
+                            "id": "btc-200000-hit-2026",
+                            "template_id": null,
+                            "title": "Will Bitcoin reach $200,000 by end of 2026?",
+                            "category": "Crypto",
+                            "question": "Will Bitcoin reach $200,000 by end of 2026?",
+                            "prices": {
+                                "yes": 0.0687,
+                                "no": 0.9313
+                            },
+                            "volume_usd": "14702.511",
+                            "open_interest_usd": "2852.73",
+                            "status": "open",
+                            "opens_at_ms": null,
+                            "closes_at_ms": 1798761599000,
+                            "created_at_ms": 1796351553153
+                        }
+                    },
+                    "meta": {
+                        "request_id": "71af432588714599bdf1ba88",
+                        "api_version": "v1",
+                        "timestamp_ms": 1796526787079
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "id": "btc-200000-hit-2026",
+                        "template_id": null,
+                        "title": "Will Bitcoin reach $200,000 by end of 2026?",
+                        "category": "Crypto",
+                        "question": "Will Bitcoin reach $200,000 by end of 2026?",
+                        "prices": {
+                            "yes": 0.0687,
+                            "no": 0.9313
+                        },
+                        "volume_usd": "14702.511",
+                        "open_interest_usd": "2852.73",
+                        "status": "open",
+                        "opens_at_ms": null,
+                        "closes_at_ms": 1798761599000,
+                        "created_at_ms": 1796351553153
+                    },
+                    "outcome": "BTC_200000_HIT_2026:YES",
+                    "outcomeId": "btc-200000-hit-2026:yes",
+                    "market": "BTC_200000_HIT_2026",
+                    "openInterestAmount": null,
+                    "openInterestValue": 2852.73,
+                    "timestamp": 1796526787966,
+                    "datetime": "2026-12-06T03:13:07.966Z"
+                }
+            }
+        ],
+        "fetchEvent": [
+            {
+                "description": "fetchEvent grouped event",
+                "method": "fetchEvent",
+                "input": [
+                    "us-iran-meeting-location"
+                ],
+                "httpResponse": {
+                    "data": {
+                        "id": "us-iran-meeting-location",
+                        "title": "Where will the next US-Iran diplomatic meeting be held?",
+                        "subtitle": "Politics • Geopolitics",
+                        "description": "The next high-level diplomatic meeting between the United States and Iran.",
+                        "category": "Politics",
+                        "event_date": "2026-12-31T23:59:59.000Z",
+                        "status": "active",
+                        "winning_market_id": null,
+                        "image_url": null,
+                        "markets": [
+                            {
+                                "id": "iran-meeting-oman",
+                                "title": "Will the next US-Iran diplomatic meeting be held in Oman?",
+                                "yes_price": "0.4887",
+                                "volume": "8685.79",
+                                "settlement_status": "open",
+                                "settled_outcome": null,
+                                "settled_at": null,
+                                "void_reason": null,
+                                "image_url": "/market-images/iran-meeting-oman.png"
+                            },
+                            {
+                                "id": "iran-meeting-qatar",
+                                "title": "Will the next US-Iran diplomatic meeting be held in Qatar?",
+                                "yes_price": "0.1801",
+                                "volume": "35769.63",
+                                "settlement_status": "open",
+                                "settled_outcome": null,
+                                "settled_at": null,
+                                "void_reason": null,
+                                "image_url": "/market-images/iran-meeting-qatar.png"
+                            },
+                            {
+                                "id": "iran-meeting-turkey",
+                                "title": "Will the next US-Iran diplomatic meeting be held in Turkey?",
+                                "yes_price": "0.08",
+                                "volume": "11003.17",
+                                "settlement_status": "open",
+                                "settled_outcome": null,
+                                "settled_at": null,
+                                "void_reason": null,
+                                "image_url": "/market-images/iran-meeting-turkey.png"
+                            }
+                        ]
+                    },
+                    "meta": {
+                        "ts_ms": 1796526785295,
+                        "trace_id": "3428c1d7-5e18-4344-ad18-8a044b3c84f7"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "id": "us-iran-meeting-location",
+                        "title": "Where will the next US-Iran diplomatic meeting be held?",
+                        "subtitle": "Politics • Geopolitics",
+                        "description": "The next high-level diplomatic meeting between the United States and Iran.",
+                        "category": "Politics",
+                        "event_date": "2026-12-31T23:59:59.000Z",
+                        "status": "active",
+                        "winning_market_id": null,
+                        "image_url": null,
+                        "markets": [
+                            {
+                                "id": "iran-meeting-oman",
+                                "title": "Will the next US-Iran diplomatic meeting be held in Oman?",
+                                "yes_price": "0.4887",
+                                "volume": "8685.79",
+                                "settlement_status": "open",
+                                "settled_outcome": null,
+                                "settled_at": null,
+                                "void_reason": null,
+                                "image_url": "/market-images/iran-meeting-oman.png"
+                            },
+                            {
+                                "id": "iran-meeting-qatar",
+                                "title": "Will the next US-Iran diplomatic meeting be held in Qatar?",
+                                "yes_price": "0.1801",
+                                "volume": "35769.63",
+                                "settlement_status": "open",
+                                "settled_outcome": null,
+                                "settled_at": null,
+                                "void_reason": null,
+                                "image_url": "/market-images/iran-meeting-qatar.png"
+                            },
+                            {
+                                "id": "iran-meeting-turkey",
+                                "title": "Will the next US-Iran diplomatic meeting be held in Turkey?",
+                                "yes_price": "0.08",
+                                "volume": "11003.17",
+                                "settlement_status": "open",
+                                "settled_outcome": null,
+                                "settled_at": null,
+                                "void_reason": null,
+                                "image_url": "/market-images/iran-meeting-turkey.png"
+                            }
+                        ]
+                    },
+                    "id": "us-iran-meeting-location",
+                    "event": "US_IRAN_MEETING_LOCATION",
+                    "title": "Where will the next US-Iran diplomatic meeting be held?",
+                    "description": "The next high-level diplomatic meeting between the United States and Iran.",
+                    "slug": "us-iran-meeting-location",
+                    "category": "Politics",
+                    "tags": [
+                        "Politics"
+                    ],
+                    "markets": [
+                        {
+                            "id": "iran-meeting-oman",
+                            "market": "IRAN_MEETING_OMAN",
+                            "base": "USDT",
+                            "quote": "USDT",
+                            "settle": "USDT",
+                            "baseId": "iran-meeting-oman",
+                            "quoteId": "USDT",
+                            "settleId": "USDT",
+                            "collateral": "USDT",
+                            "type": "prediction",
+                            "marketType": "binary",
+                            "executionModel": null,
+                            "spot": false,
+                            "margin": false,
+                            "swap": false,
+                            "future": false,
+                            "option": false,
+                            "prediction": true,
+                            "active": true,
+                            "resolved": false,
+                            "resolvedOutcome": null,
+                            "contract": false,
+                            "linear": null,
+                            "inverse": null,
+                            "contractSize": null,
+                            "expiry": null,
+                            "expiryDatetime": null,
+                            "strike": null,
+                            "optionType": null,
+                            "taker": 0.002,
+                            "maker": 0,
+                            "percentage": true,
+                            "tierBased": false,
+                            "feeSide": "quote",
+                            "precision": {
+                                "amount": 0.000001,
+                                "price": 0.001
+                            },
+                            "limits": {
+                                "leverage": {
+                                    "min": 1,
+                                    "max": 1
+                                },
+                                "amount": {
+                                    "min": null,
+                                    "max": null
+                                },
+                                "price": {
+                                    "min": 0.0001,
+                                    "max": 0.9999
+                                },
+                                "cost": {
+                                    "min": 1,
+                                    "max": 100000
+                                }
+                            },
+                            "outcomes": [
+                                {
+                                    "id": "iran-meeting-oman:yes",
+                                    "outcomeId": "iran-meeting-oman:yes",
+                                    "outcome": "IRAN_MEETING_OMAN:YES",
+                                    "market": "IRAN_MEETING_OMAN",
+                                    "label": "YES",
+                                    "active": true,
+                                    "winner": null,
+                                    "settleFraction": null,
+                                    "price": 0.4887,
+                                    "precision": {
+                                        "amount": 0.000001,
+                                        "price": 0.001
+                                    },
+                                    "info": {
+                                        "marketId": "iran-meeting-oman",
+                                        "side": "yes"
+                                    }
+                                },
+                                {
+                                    "id": "iran-meeting-oman:no",
+                                    "outcomeId": "iran-meeting-oman:no",
+                                    "outcome": "IRAN_MEETING_OMAN:NO",
+                                    "market": "IRAN_MEETING_OMAN",
+                                    "label": "NO",
+                                    "active": true,
+                                    "winner": null,
+                                    "settleFraction": null,
+                                    "price": 0.5113,
+                                    "precision": {
+                                        "amount": 0.000001,
+                                        "price": 0.001
+                                    },
+                                    "info": {
+                                        "marketId": "iran-meeting-oman",
+                                        "side": "no"
+                                    }
+                                }
+                            ],
+                            "created": null,
+                            "info": {
+                                "id": "iran-meeting-oman",
+                                "title": "Will the next US-Iran diplomatic meeting be held in Oman?",
+                                "yes_price": "0.4887",
+                                "volume": "8685.79",
+                                "settlement_status": "open",
+                                "settled_outcome": null,
+                                "settled_at": null,
+                                "void_reason": null,
+                                "image_url": "/market-images/iran-meeting-oman.png"
+                            }
+                        },
+                        {
+                            "id": "iran-meeting-qatar",
+                            "market": "IRAN_MEETING_QATAR",
+                            "base": "USDT",
+                            "quote": "USDT",
+                            "settle": "USDT",
+                            "baseId": "iran-meeting-qatar",
+                            "quoteId": "USDT",
+                            "settleId": "USDT",
+                            "collateral": "USDT",
+                            "type": "prediction",
+                            "marketType": "binary",
+                            "executionModel": null,
+                            "spot": false,
+                            "margin": false,
+                            "swap": false,
+                            "future": false,
+                            "option": false,
+                            "prediction": true,
+                            "active": true,
+                            "resolved": false,
+                            "resolvedOutcome": null,
+                            "contract": false,
+                            "linear": null,
+                            "inverse": null,
+                            "contractSize": null,
+                            "expiry": null,
+                            "expiryDatetime": null,
+                            "strike": null,
+                            "optionType": null,
+                            "taker": 0.002,
+                            "maker": 0,
+                            "percentage": true,
+                            "tierBased": false,
+                            "feeSide": "quote",
+                            "precision": {
+                                "amount": 0.000001,
+                                "price": 0.001
+                            },
+                            "limits": {
+                                "leverage": {
+                                    "min": 1,
+                                    "max": 1
+                                },
+                                "amount": {
+                                    "min": null,
+                                    "max": null
+                                },
+                                "price": {
+                                    "min": 0.0001,
+                                    "max": 0.9999
+                                },
+                                "cost": {
+                                    "min": 1,
+                                    "max": 100000
+                                }
+                            },
+                            "outcomes": [
+                                {
+                                    "id": "iran-meeting-qatar:yes",
+                                    "outcomeId": "iran-meeting-qatar:yes",
+                                    "outcome": "IRAN_MEETING_QATAR:YES",
+                                    "market": "IRAN_MEETING_QATAR",
+                                    "label": "YES",
+                                    "active": true,
+                                    "winner": null,
+                                    "settleFraction": null,
+                                    "price": 0.1801,
+                                    "precision": {
+                                        "amount": 0.000001,
+                                        "price": 0.001
+                                    },
+                                    "info": {
+                                        "marketId": "iran-meeting-qatar",
+                                        "side": "yes"
+                                    }
+                                },
+                                {
+                                    "id": "iran-meeting-qatar:no",
+                                    "outcomeId": "iran-meeting-qatar:no",
+                                    "outcome": "IRAN_MEETING_QATAR:NO",
+                                    "market": "IRAN_MEETING_QATAR",
+                                    "label": "NO",
+                                    "active": true,
+                                    "winner": null,
+                                    "settleFraction": null,
+                                    "price": 0.8199,
+                                    "precision": {
+                                        "amount": 0.000001,
+                                        "price": 0.001
+                                    },
+                                    "info": {
+                                        "marketId": "iran-meeting-qatar",
+                                        "side": "no"
+                                    }
+                                }
+                            ],
+                            "created": null,
+                            "info": {
+                                "id": "iran-meeting-qatar",
+                                "title": "Will the next US-Iran diplomatic meeting be held in Qatar?",
+                                "yes_price": "0.1801",
+                                "volume": "35769.63",
+                                "settlement_status": "open",
+                                "settled_outcome": null,
+                                "settled_at": null,
+                                "void_reason": null,
+                                "image_url": "/market-images/iran-meeting-qatar.png"
+                            }
+                        },
+                        {
+                            "id": "iran-meeting-turkey",
+                            "market": "IRAN_MEETING_TURKEY",
+                            "base": "USDT",
+                            "quote": "USDT",
+                            "settle": "USDT",
+                            "baseId": "iran-meeting-turkey",
+                            "quoteId": "USDT",
+                            "settleId": "USDT",
+                            "collateral": "USDT",
+                            "type": "prediction",
+                            "marketType": "binary",
+                            "executionModel": null,
+                            "spot": false,
+                            "margin": false,
+                            "swap": false,
+                            "future": false,
+                            "option": false,
+                            "prediction": true,
+                            "active": true,
+                            "resolved": false,
+                            "resolvedOutcome": null,
+                            "contract": false,
+                            "linear": null,
+                            "inverse": null,
+                            "contractSize": null,
+                            "expiry": null,
+                            "expiryDatetime": null,
+                            "strike": null,
+                            "optionType": null,
+                            "taker": 0.002,
+                            "maker": 0,
+                            "percentage": true,
+                            "tierBased": false,
+                            "feeSide": "quote",
+                            "precision": {
+                                "amount": 0.000001,
+                                "price": 0.001
+                            },
+                            "limits": {
+                                "leverage": {
+                                    "min": 1,
+                                    "max": 1
+                                },
+                                "amount": {
+                                    "min": null,
+                                    "max": null
+                                },
+                                "price": {
+                                    "min": 0.0001,
+                                    "max": 0.9999
+                                },
+                                "cost": {
+                                    "min": 1,
+                                    "max": 100000
+                                }
+                            },
+                            "outcomes": [
+                                {
+                                    "id": "iran-meeting-turkey:yes",
+                                    "outcomeId": "iran-meeting-turkey:yes",
+                                    "outcome": "IRAN_MEETING_TURKEY:YES",
+                                    "market": "IRAN_MEETING_TURKEY",
+                                    "label": "YES",
+                                    "active": true,
+                                    "winner": null,
+                                    "settleFraction": null,
+                                    "price": 0.08,
+                                    "precision": {
+                                        "amount": 0.000001,
+                                        "price": 0.001
+                                    },
+                                    "info": {
+                                        "marketId": "iran-meeting-turkey",
+                                        "side": "yes"
+                                    }
+                                },
+                                {
+                                    "id": "iran-meeting-turkey:no",
+                                    "outcomeId": "iran-meeting-turkey:no",
+                                    "outcome": "IRAN_MEETING_TURKEY:NO",
+                                    "market": "IRAN_MEETING_TURKEY",
+                                    "label": "NO",
+                                    "active": true,
+                                    "winner": null,
+                                    "settleFraction": null,
+                                    "price": 0.92,
+                                    "precision": {
+                                        "amount": 0.000001,
+                                        "price": 0.001
+                                    },
+                                    "info": {
+                                        "marketId": "iran-meeting-turkey",
+                                        "side": "no"
+                                    }
+                                }
+                            ],
+                            "created": null,
+                            "info": {
+                                "id": "iran-meeting-turkey",
+                                "title": "Will the next US-Iran diplomatic meeting be held in Turkey?",
+                                "yes_price": "0.08",
+                                "volume": "11003.17",
+                                "settlement_status": "open",
+                                "settled_outcome": null,
+                                "settled_at": null,
+                                "void_reason": null,
+                                "image_url": "/market-images/iran-meeting-turkey.png"
+                            }
+                        }
+                    ],
+                    "mutuallyExclusive": true,
+                    "active": true,
+                    "resolved": false,
+                    "volume": 55458.59,
+                    "liquidity": null,
+                    "created": null,
+                    "createdDatetime": null,
+                    "end": 1798761599000,
+                    "endDatetime": "2026-12-31T23:59:59.000Z",
+                    "image": null,
+                    "url": "https://www.predictasiax.com/event/us-iran-meeting-location"
+                }
+            }
+        ],
+        "fetchStatus": [
+            {
+                "description": "fetchStatus",
+                "method": "fetchStatus",
+                "input": [],
+                "httpResponse": {
+                    "data": {
+                        "status": "ok",
+                        "version": "2.7.92",
+                        "sandbox": false
+                    },
+                    "meta": {
+                        "ts_ms": 1796526788063,
+                        "trace_id": "2f982746-be03-4275-9e22-ac3668641c04"
+                    }
+                },
+                "parsedResponse": {
+                    "status": "ok",
+                    "updated": 1796526788063,
+                    "eta": null,
+                    "url": null,
+                    "info": {
+                        "data": {
+                            "status": "ok",
+                            "version": "2.7.92",
+                            "sandbox": false
+                        },
+                        "meta": {
+                            "ts_ms": 1796526788063,
+                            "trace_id": "2f982746-be03-4275-9e22-ac3668641c04"
+                        }
+                    }
+                }
+            }
+        ],
+        "fetchTime": [
+            {
+                "description": "fetchTime",
+                "method": "fetchTime",
+                "input": [],
+                "httpResponse": {
+                    "data": {
+                        "status": "ok",
+                        "version": "2.7.92",
+                        "sandbox": false
+                    },
+                    "meta": {
+                        "ts_ms": 1796526788063,
+                        "trace_id": "2f982746-be03-4275-9e22-ac3668641c04"
+                    }
+                },
+                "parsedResponse": 1796526788063
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "fetchBalance",
+                "method": "fetchBalance",
+                "input": [],
+                "httpResponse": {
+                    "ok": true,
+                    "data": {
+                        "user_id": "pxu_static",
+                        "balances": [
+                            {
+                                "asset": "USDT",
+                                "free": 12.5,
+                                "reserved": 2,
+                                "total": "14.5"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "ok": true,
+                        "data": {
+                            "user_id": "pxu_static",
+                            "balances": [
+                                {
+                                    "asset": "USDT",
+                                    "free": 12.5,
+                                    "reserved": 2,
+                                    "total": "14.5"
+                                }
+                            ]
+                        }
+                    },
+                    "USDT": {
+                        "free": 12.5,
+                        "used": 2,
+                        "total": 14.5
+                    },
+                    "free": {
+                        "USDT": 12.5
+                    },
+                    "used": {
+                        "USDT": 2
+                    },
+                    "total": {
+                        "USDT": 14.5
+                    }
+                }
+            }
+        ],
+        "fetchPositions": [
+            {
+                "description": "fetchPositions",
+                "method": "fetchPositions",
+                "input": [],
+                "httpResponse": {
+                    "ok": true,
+                    "data": {
+                        "positions": [
+                            {
+                                "market_id": "btc-200000-hit-2026",
+                                "side": "YES",
+                                "type": "normal",
+                                "lots": 10,
+                                "avg_price": 0.03,
+                                "notional": 0.3,
+                                "funding_mode": "platform",
+                                "collateral_asset": "USDT"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "id": null,
+                        "timestamp": null,
+                        "datetime": null,
+                        "contracts": 10,
+                        "contractSize": 1,
+                        "side": "long",
+                        "notional": 0.3,
+                        "unrealizedPnl": null,
+                        "realizedPnl": null,
+                        "collateral": null,
+                        "entryPrice": 0.03,
+                        "markPrice": null,
+                        "lastPrice": null,
+                        "percentage": null,
+                        "resolved": null,
+                        "won": null,
+                        "settleFraction": null,
+                        "payout": null,
+                        "outcome": "BTC_200000_HIT_2026:YES",
+                        "outcomeId": "btc-200000-hit-2026:yes",
+                        "label": "YES",
+                        "market": "BTC_200000_HIT_2026",
+                        "event": null,
+                        "info": {
+                            "market_id": "btc-200000-hit-2026",
+                            "side": "YES",
+                            "type": "normal",
+                            "lots": 10,
+                            "avg_price": 0.03,
+                            "notional": 0.3,
+                            "funding_mode": "platform",
+                            "collateral_asset": "USDT"
+                        }
+                    }
+                ]
+            }
+        ],
+        "fetchOrders": [
+            {
+                "description": "fetchOrders",
+                "method": "fetchOrders",
+                "input": [],
+                "httpResponse": {
+                    "ok": true,
+                    "data": {
+                        "orders": [
+                            {
+                                "id": "9f0c2b1e-0000-4000-8000-000000000002",
+                                "market_id": "btc-200000-hit-2026",
+                                "side": "NO",
+                                "action": "SELL",
+                                "kind": "POST_ONLY",
+                                "price": "0.975",
+                                "size": "2.5",
+                                "filled_size": "2.5",
+                                "status": "FILLED",
+                                "created_at_ms": 1796183800000,
+                                "updated_at_ms": 1796183900000
+                            },
+                            {
+                                "id": "9f0c2b1e-0000-4000-8000-000000000001",
+                                "market_id": "btc-200000-hit-2026",
+                                "side": "YES",
+                                "action": "BUY",
+                                "kind": "LIMIT",
+                                "price": "0.03",
+                                "size": "10",
+                                "filled_size": "4",
+                                "status": "PARTIAL",
+                                "client_order_id": "ccxt-static-1",
+                                "created_at_ms": 1796183714306,
+                                "updated_at_ms": 1796183715000
+                            }
+                        ],
+                        "next_cursor": null
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "id": "9f0c2b1e-0000-4000-8000-000000000001",
+                        "clientOrderId": "ccxt-static-1",
+                        "timestamp": 1796183714306,
+                        "datetime": "2026-12-02T03:55:14.306Z",
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": 1796183715000,
+                        "status": "open",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "side": "buy",
+                        "price": 0.03,
+                        "average": null,
+                        "amount": 10,
+                        "filled": 4,
+                        "remaining": 6,
+                        "cost": 0.12,
+                        "fee": null,
+                        "reduceOnly": null,
+                        "postOnly": false,
+                        "trades": [],
+                        "outcome": "BTC_200000_HIT_2026:YES",
+                        "outcomeId": "btc-200000-hit-2026:yes",
+                        "label": "YES",
+                        "market": "BTC_200000_HIT_2026",
+                        "event": null,
+                        "info": {
+                            "id": "9f0c2b1e-0000-4000-8000-000000000001",
+                            "market_id": "btc-200000-hit-2026",
+                            "side": "YES",
+                            "action": "BUY",
+                            "kind": "LIMIT",
+                            "price": "0.03",
+                            "size": "10",
+                            "filled_size": "4",
+                            "status": "PARTIAL",
+                            "client_order_id": "ccxt-static-1",
+                            "created_at_ms": 1796183714306,
+                            "updated_at_ms": 1796183715000
+                        }
+                    },
+                    {
+                        "id": "9f0c2b1e-0000-4000-8000-000000000002",
+                        "clientOrderId": null,
+                        "timestamp": 1796183800000,
+                        "datetime": "2026-12-02T03:56:40.000Z",
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": 1796183900000,
+                        "status": "closed",
+                        "type": "limit",
+                        "timeInForce": "PO",
+                        "side": "sell",
+                        "price": 0.975,
+                        "average": null,
+                        "amount": 2.5,
+                        "filled": 2.5,
+                        "remaining": 0,
+                        "cost": 2.4375,
+                        "fee": null,
+                        "reduceOnly": null,
+                        "postOnly": true,
+                        "trades": [],
+                        "outcome": "BTC_200000_HIT_2026:NO",
+                        "outcomeId": "btc-200000-hit-2026:no",
+                        "label": "NO",
+                        "market": "BTC_200000_HIT_2026",
+                        "event": null,
+                        "info": {
+                            "id": "9f0c2b1e-0000-4000-8000-000000000002",
+                            "market_id": "btc-200000-hit-2026",
+                            "side": "NO",
+                            "action": "SELL",
+                            "kind": "POST_ONLY",
+                            "price": "0.975",
+                            "size": "2.5",
+                            "filled_size": "2.5",
+                            "status": "FILLED",
+                            "created_at_ms": 1796183800000,
+                            "updated_at_ms": 1796183900000
+                        }
+                    }
+                ]
+            }
+        ],
+        "fetchOrder": [
+            {
+                "description": "fetchOrder finds the order by id",
+                "method": "fetchOrder",
+                "input": [
+                    "9f0c2b1e-0000-4000-8000-000000000001"
+                ],
+                "httpResponse": {
+                    "ok": true,
+                    "data": {
+                        "orders": [
+                            {
+                                "id": "9f0c2b1e-0000-4000-8000-000000000001",
+                                "market_id": "btc-200000-hit-2026",
+                                "side": "YES",
+                                "action": "BUY",
+                                "kind": "LIMIT",
+                                "price": "0.03",
+                                "size": "10",
+                                "filled_size": "4",
+                                "status": "PARTIAL",
+                                "client_order_id": "ccxt-static-1",
+                                "created_at_ms": 1796183714306,
+                                "updated_at_ms": 1796183715000
+                            },
+                            {
+                                "id": "9f0c2b1e-0000-4000-8000-000000000002",
+                                "market_id": "btc-200000-hit-2026",
+                                "side": "NO",
+                                "action": "SELL",
+                                "kind": "POST_ONLY",
+                                "price": "0.975",
+                                "size": "2.5",
+                                "filled_size": "2.5",
+                                "status": "FILLED",
+                                "created_at_ms": 1796183800000,
+                                "updated_at_ms": 1796183900000
+                            }
+                        ],
+                        "next_cursor": null
+                    }
+                },
+                "parsedResponse": {
+                    "id": "9f0c2b1e-0000-4000-8000-000000000001",
+                    "clientOrderId": "ccxt-static-1",
+                    "timestamp": 1796183714306,
+                    "datetime": "2026-12-02T03:55:14.306Z",
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": 1796183715000,
+                    "status": "open",
+                    "type": "limit",
+                    "timeInForce": "GTC",
+                    "side": "buy",
+                    "price": 0.03,
+                    "average": null,
+                    "amount": 10,
+                    "filled": 4,
+                    "remaining": 6,
+                    "cost": 0.12,
+                    "fee": null,
+                    "reduceOnly": null,
+                    "postOnly": false,
+                    "trades": [],
+                    "outcome": "BTC_200000_HIT_2026:YES",
+                    "outcomeId": "btc-200000-hit-2026:yes",
+                    "label": "YES",
+                    "market": "BTC_200000_HIT_2026",
+                    "event": null,
+                    "info": {
+                        "id": "9f0c2b1e-0000-4000-8000-000000000001",
+                        "market_id": "btc-200000-hit-2026",
+                        "side": "YES",
+                        "action": "BUY",
+                        "kind": "LIMIT",
+                        "price": "0.03",
+                        "size": "10",
+                        "filled_size": "4",
+                        "status": "PARTIAL",
+                        "client_order_id": "ccxt-static-1",
+                        "created_at_ms": 1796183714306,
+                        "updated_at_ms": 1796183715000
+                    }
+                }
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "createOrder partial fill",
+                "method": "createOrder",
+                "input": [
+                    "BTC_200000_HIT_2026:YES",
+                    "limit",
+                    "buy",
+                    10,
+                    0.03,
+                    {
+                        "clientOrderId": "ccxt-static-1"
+                    }
+                ],
+                "httpResponse": {
+                    "ok": true,
+                    "data": {
+                        "ok": true,
+                        "status": "PARTIAL",
+                        "order_id": "9f0c2b1e-0000-4000-8000-000000000001",
+                        "resting_size": 4,
+                        "fills": [
+                            {
+                                "size": 4,
+                                "price": 0.03,
+                                "trade_id": "t-1"
+                            }
+                        ],
+                        "mint_fills": [
+                            {
+                                "size": 2,
+                                "price": 0.03,
+                                "trade_id": "t-2"
+                            }
+                        ]
+                    },
+                    "attribution": {
+                        "order_id": "9f0c2b1e-0000-4000-8000-000000000001"
+                    }
+                },
+                "parsedResponse": {
+                    "id": "9f0c2b1e-0000-4000-8000-000000000001",
+                    "clientOrderId": "ccxt-static-1",
+                    "timestamp": 1796526787970,
+                    "datetime": "2026-12-06T03:13:07.970Z",
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": null,
+                    "status": "open",
+                    "type": "limit",
+                    "timeInForce": "GTC",
+                    "side": "buy",
+                    "price": 0.03,
+                    "average": 0.03,
+                    "amount": 10,
+                    "filled": 6,
+                    "remaining": 4,
+                    "cost": 0.18,
+                    "fee": null,
+                    "reduceOnly": null,
+                    "postOnly": false,
+                    "trades": [],
+                    "outcome": "BTC_200000_HIT_2026:YES",
+                    "outcomeId": "btc-200000-hit-2026:yes",
+                    "label": "YES",
+                    "market": "BTC_200000_HIT_2026",
+                    "event": null,
+                    "info": {
+                        "ok": true,
+                        "data": {
+                            "ok": true,
+                            "status": "PARTIAL",
+                            "order_id": "9f0c2b1e-0000-4000-8000-000000000001",
+                            "resting_size": 4,
+                            "fills": [
+                                {
+                                    "size": 4,
+                                    "price": 0.03,
+                                    "trade_id": "t-1"
+                                }
+                            ],
+                            "mint_fills": [
+                                {
+                                    "size": 2,
+                                    "price": 0.03,
+                                    "trade_id": "t-2"
+                                }
+                            ]
+                        },
+                        "attribution": {
+                            "order_id": "9f0c2b1e-0000-4000-8000-000000000001"
+                        }
+                    }
+                }
+            },
+            {
+                "description": "createOrder market buy fills immediately",
+                "method": "createOrder",
+                "input": [
+                    "BTC_200000_HIT_2026:NO",
+                    "market",
+                    "buy",
+                    5,
+                    0.98,
+                    {
+                        "clientOrderId": "ccxt-static-4"
+                    }
+                ],
+                "httpResponse": {
+                    "ok": true,
+                    "data": {
+                        "ok": true,
+                        "status": "FILLED",
+                        "order_id": "9f0c2b1e-0000-4000-8000-000000000002",
+                        "resting_size": 0,
+                        "fills": [
+                            {
+                                "size": 5,
+                                "price": 0.97,
+                                "trade_id": "t-3"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": {
+                    "id": "9f0c2b1e-0000-4000-8000-000000000002",
+                    "clientOrderId": "ccxt-static-4",
+                    "timestamp": 1796526787970,
+                    "datetime": "2026-12-06T03:13:07.970Z",
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": null,
+                    "status": "closed",
+                    "type": "market",
+                    "timeInForce": "IOC",
+                    "side": "buy",
+                    "price": 0.98,
+                    "average": 0.97,
+                    "amount": 5,
+                    "filled": 5,
+                    "remaining": 0,
+                    "cost": 4.85,
+                    "fee": null,
+                    "reduceOnly": null,
+                    "postOnly": false,
+                    "trades": [],
+                    "outcome": "BTC_200000_HIT_2026:NO",
+                    "outcomeId": "btc-200000-hit-2026:no",
+                    "label": "NO",
+                    "market": "BTC_200000_HIT_2026",
+                    "event": null,
+                    "info": {
+                        "ok": true,
+                        "data": {
+                            "ok": true,
+                            "status": "FILLED",
+                            "order_id": "9f0c2b1e-0000-4000-8000-000000000002",
+                            "resting_size": 0,
+                            "fills": [
+                                {
+                                    "size": 5,
+                                    "price": 0.97,
+                                    "trade_id": "t-3"
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        ],
+        "createOrders": [
+            {
+                "description": "createOrders reports a failed item as rejected",
+                "method": "createOrders",
+                "input": [
+                    [
+                        {
+                            "outcome": "BTC_200000_HIT_2026:YES",
+                            "type": "limit",
+                            "side": "buy",
+                            "amount": 10,
+                            "price": 0.02,
+                            "params": {
+                                "clientOrderId": "ccxt-static-5"
+                            }
+                        },
+                        {
+                            "outcome": "BTC_200000_HIT_2026:NO",
+                            "type": "limit",
+                            "side": "buy",
+                            "amount": 4,
+                            "price": 0.96,
+                            "params": {
+                                "clientOrderId": "ccxt-static-6"
+                            }
+                        }
+                    ]
+                ],
+                "httpResponse": {
+                    "ok": true,
+                    "data": {
+                        "batch_size": 2,
+                        "ok_count": 1,
+                        "fail_count": 1,
+                        "results": [
+                            {
+                                "index": 0,
+                                "ok": true,
+                                "data": {
+                                    "ok": true,
+                                    "status": "OPEN",
+                                    "order_id": "9f0c2b1e-0000-4000-8000-000000000001",
+                                    "resting_size": 10,
+                                    "fills": []
+                                }
+                            },
+                            {
+                                "index": 1,
+                                "ok": false,
+                                "status": 422,
+                                "error": {
+                                    "code": "BELOW_MIN_NOTIONAL",
+                                    "message": "order notional below minimum"
+                                }
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "id": "9f0c2b1e-0000-4000-8000-000000000001",
+                        "clientOrderId": "ccxt-static-5",
+                        "timestamp": 1796526787971,
+                        "datetime": "2026-12-06T03:13:07.971Z",
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "status": "open",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "side": "buy",
+                        "price": 0.02,
+                        "average": null,
+                        "amount": 10,
+                        "filled": 0,
+                        "remaining": 10,
+                        "cost": 0,
+                        "fee": null,
+                        "reduceOnly": null,
+                        "postOnly": false,
+                        "trades": [],
+                        "outcome": "BTC_200000_HIT_2026:YES",
+                        "outcomeId": "btc-200000-hit-2026:yes",
+                        "label": "YES",
+                        "market": "BTC_200000_HIT_2026",
+                        "event": null,
+                        "info": {
+                            "data": {
+                                "ok": true,
+                                "status": "OPEN",
+                                "order_id": "9f0c2b1e-0000-4000-8000-000000000001",
+                                "resting_size": 10,
+                                "fills": []
+                            }
+                        }
+                    },
+                    {
+                        "id": null,
+                        "clientOrderId": "ccxt-static-6",
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "status": "rejected",
+                        "type": null,
+                        "timeInForce": null,
+                        "side": "buy",
+                        "price": 0.96,
+                        "average": null,
+                        "amount": 4,
+                        "filled": null,
+                        "remaining": null,
+                        "cost": null,
+                        "fee": null,
+                        "reduceOnly": null,
+                        "postOnly": null,
+                        "trades": [],
+                        "outcome": "BTC_200000_HIT_2026:NO",
+                        "outcomeId": "btc-200000-hit-2026:no",
+                        "label": "NO",
+                        "market": "BTC_200000_HIT_2026",
+                        "event": null,
+                        "info": {
+                            "index": 1,
+                            "ok": false,
+                            "status": 422,
+                            "error": {
+                                "code": "BELOW_MIN_NOTIONAL",
+                                "message": "order notional below minimum"
+                            }
+                        }
+                    }
+                ]
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "cancelOrder",
+                "method": "cancelOrder",
+                "input": [
+                    "9f0c2b1e-0000-4000-8000-000000000001",
+                    "BTC_200000_HIT_2026:YES"
+                ],
+                "httpResponse": {
+                    "ok": true,
+                    "data": {
+                        "order_id": "9f0c2b1e-0000-4000-8000-000000000001",
+                        "cancelled": true,
+                        "current_status": "cancelled"
+                    }
+                },
+                "parsedResponse": {
+                    "id": "9f0c2b1e-0000-4000-8000-000000000001",
+                    "clientOrderId": null,
+                    "timestamp": null,
+                    "datetime": null,
+                    "lastTradeTimestamp": null,
+                    "lastUpdateTimestamp": null,
+                    "status": "canceled",
+                    "type": null,
+                    "timeInForce": null,
+                    "side": null,
+                    "price": null,
+                    "average": null,
+                    "amount": null,
+                    "filled": null,
+                    "remaining": null,
+                    "cost": null,
+                    "fee": null,
+                    "reduceOnly": null,
+                    "postOnly": null,
+                    "trades": [],
+                    "outcome": "BTC_200000_HIT_2026:YES",
+                    "outcomeId": "btc-200000-hit-2026:yes",
+                    "label": null,
+                    "market": "BTC_200000_HIT_2026",
+                    "event": null,
+                    "info": {
+                        "ok": true,
+                        "data": {
+                            "order_id": "9f0c2b1e-0000-4000-8000-000000000001",
+                            "cancelled": true,
+                            "current_status": "cancelled"
+                        }
+                    }
+                }
+            }
+        ],
+        "cancelAllOrders": [
+            {
+                "description": "cancelAllOrders",
+                "method": "cancelAllOrders",
+                "input": [],
+                "httpResponse": {
+                    "ok": true,
+                    "data": {
+                        "market_id": null,
+                        "cancelled_count": 1,
+                        "requested": 1,
+                        "failed": 0,
+                        "truncated": false,
+                        "results": [
+                            {
+                                "ok": true,
+                                "order_id": "9f0c2b1e-0000-4000-8000-000000000001",
+                                "cancelled": true
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "id": "9f0c2b1e-0000-4000-8000-000000000001",
+                        "clientOrderId": null,
+                        "timestamp": null,
+                        "datetime": null,
+                        "lastTradeTimestamp": null,
+                        "lastUpdateTimestamp": null,
+                        "status": "canceled",
+                        "type": null,
+                        "timeInForce": null,
+                        "side": null,
+                        "price": null,
+                        "average": null,
+                        "amount": null,
+                        "filled": null,
+                        "remaining": null,
+                        "cost": null,
+                        "fee": null,
+                        "reduceOnly": null,
+                        "postOnly": null,
+                        "trades": [],
+                        "outcome": null,
+                        "outcomeId": null,
+                        "label": null,
+                        "market": null,
+                        "event": null,
+                        "info": {
+                            "ok": true,
+                            "order_id": "9f0c2b1e-0000-4000-8000-000000000001",
+                            "cancelled": true
+                        }
+                    }
+                ]
+            }
+        ]
+    }
+}
