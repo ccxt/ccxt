@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class Ticker extends TypedMap {
@@ -32,28 +33,32 @@ public final class Ticker extends TypedMap {
     @SuppressWarnings("unchecked")
     public Ticker(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.high = TypeHelper.safeFloat(data, "high");
-        this.low = TypeHelper.safeFloat(data, "low");
-        this.bid = TypeHelper.safeFloat(data, "bid");
-        this.bidVolume = TypeHelper.safeFloat(data, "bidVolume");
-        this.ask = TypeHelper.safeFloat(data, "ask");
-        this.askVolume = TypeHelper.safeFloat(data, "askVolume");
-        this.vwap = TypeHelper.safeFloat(data, "vwap");
-        this.open = TypeHelper.safeFloat(data, "open");
-        this.close = TypeHelper.safeFloat(data, "close");
-        this.last = TypeHelper.safeFloat(data, "last");
-        this.previousClose = TypeHelper.safeFloat(data, "previousClose");
-        this.change = TypeHelper.safeFloat(data, "change");
-        this.percentage = TypeHelper.safeFloat(data, "percentage");
-        this.average = TypeHelper.safeFloat(data, "average");
-        this.quoteVolume = TypeHelper.safeFloat(data, "quoteVolume");
-        this.baseVolume = TypeHelper.safeFloat(data, "baseVolume");
-        this.indexPrice = TypeHelper.safeFloat(data, "indexPrice");
-        this.markPrice = TypeHelper.safeFloat(data, "markPrice");
-        this.info = TypeHelper.getInfo(data);
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.high = TypeHelper.safeFloat(this.raw, "high");
+        this.low = TypeHelper.safeFloat(this.raw, "low");
+        this.bid = TypeHelper.safeFloat(this.raw, "bid");
+        this.bidVolume = TypeHelper.safeFloat(this.raw, "bidVolume");
+        this.ask = TypeHelper.safeFloat(this.raw, "ask");
+        this.askVolume = TypeHelper.safeFloat(this.raw, "askVolume");
+        this.vwap = TypeHelper.safeFloat(this.raw, "vwap");
+        this.open = TypeHelper.safeFloat(this.raw, "open");
+        this.close = TypeHelper.safeFloat(this.raw, "close");
+        this.last = TypeHelper.safeFloat(this.raw, "last");
+        this.previousClose = TypeHelper.safeFloat(this.raw, "previousClose");
+        this.change = TypeHelper.safeFloat(this.raw, "change");
+        this.percentage = TypeHelper.safeFloat(this.raw, "percentage");
+        this.average = TypeHelper.safeFloat(this.raw, "average");
+        this.quoteVolume = TypeHelper.safeFloat(this.raw, "quoteVolume");
+        this.baseVolume = TypeHelper.safeFloat(this.raw, "baseVolume");
+        this.indexPrice = TypeHelper.safeFloat(this.raw, "indexPrice");
+        this.markPrice = TypeHelper.safeFloat(this.raw, "markPrice");
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

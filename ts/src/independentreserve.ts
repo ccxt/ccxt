@@ -489,7 +489,7 @@ export default class independentreserve extends Exchange {
             defaultMarketId = baseId + '/' + quoteId;
         }
         const marketResolved: Market = this.safeMarket (defaultMarketId, market, '/');
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const last = this.safeString (ticker, 'LastPrice');
         return this.safeTicker ({
             'symbol': symbol,
@@ -780,15 +780,12 @@ export default class independentreserve extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    override async fetchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = 50, params: Dict = {}): Promise<Trade[]> {
+    override async fetchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const pageIndex = this.safeInteger (params, 'pageIndex', 1);
-        let limitResolved: Int = limit;
-        if (limitResolved === undefined) {
-            limitResolved = 50;
-        }
+        const limitResolved = (limit === undefined) ? 50 : limit;
         const request: Dict = {
             'pageIndex': pageIndex,
             'pageSize': limitResolved,
@@ -908,7 +905,8 @@ export default class independentreserve extends Exchange {
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market (symbol);
-            const fee = this.safeDict (fees, market['base'], {});
+            const baseCode: string = this.safeString (market, 'base', '');
+            const fee = this.safeDict (fees, baseCode, {});
             result[symbol] = {
                 'info': this.safeDict (fee, 'info'),
                 'symbol': symbol,

@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testBorrowInterest(BaseExchange exchange, object skippedProperties, object method, object entry, object requestedCode, object requestedSymbol)
+    public static void testBorrowInterest(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, IDictionary<string, object> entry, object requestedCode, object requestedSymbol)
     {
         Dictionary<string, object> format = new Dictionary<string, object>() {
             { "info", new Dictionary<string, object>() {} },
@@ -22,8 +22,8 @@ public partial class testMainClass : BaseTest
         List<object> emptyAllowedFor = new List<object>() {"account"};
         testSharedMethods.assertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
         testSharedMethods.assertTimestampAndDatetime(exchange, skippedProperties, method, entry);
-        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, getValue(entry, "currency"), requestedCode);
-        testSharedMethods.assertSymbol(exchange, skippedProperties, method, entry, getValue(entry, "account"), requestedSymbol);
+        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, (entry != null && entry.ContainsKey("currency") ? entry["currency"] : null), requestedCode);
+        testSharedMethods.assertSymbol(exchange, skippedProperties, method, entry, (entry != null && entry.ContainsKey("account") ? entry["account"] : null), requestedSymbol);
         testSharedMethods.assertGreater(exchange, skippedProperties, method, entry, "interest", "0");
         testSharedMethods.assertGreater(exchange, skippedProperties, method, entry, "interestRate", "0");
         testSharedMethods.assertGreater(exchange, skippedProperties, method, entry, "amountBorrowed", "0");

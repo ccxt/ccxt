@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -50,9 +51,11 @@ public final class MarketInterface extends TypedMap {
     public Long created;
     public String baseName;
     public String id2;
+    public String product;
     public Long instIdCode;
     public Map<String, Object> tiers;
     public List<PredictionOutcome> outcomes;
+    public String marketId;
     public String market;
     public String marketType;
     public String executionModel;
@@ -64,65 +67,74 @@ public final class MarketInterface extends TypedMap {
     @SuppressWarnings("unchecked")
     public MarketInterface(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.id = TypeHelper.safeString(data, "id");
-        this.numericId = TypeHelper.safeFloat(data, "numericId");
-        this.uppercaseId = TypeHelper.safeString(data, "uppercaseId");
-        this.lowercaseId = TypeHelper.safeString(data, "lowercaseId");
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.base = TypeHelper.safeString(data, "base");
-        this.quote = TypeHelper.safeString(data, "quote");
-        this.baseId = TypeHelper.safeString(data, "baseId");
-        this.quoteId = TypeHelper.safeString(data, "quoteId");
-        this.active = TypeHelper.safeBool(data, "active");
-        this.type = TypeHelper.safeString(data, "type");
-        this.subType = TypeHelper.safeString(data, "subType");
-        this.spot = Boolean.TRUE.equals(TypeHelper.safeBool(data, "spot"));
-        this.margin = TypeHelper.safeBool(data, "margin");
-        this.swap = Boolean.TRUE.equals(TypeHelper.safeBool(data, "swap"));
-        this.future = Boolean.TRUE.equals(TypeHelper.safeBool(data, "future"));
-        this.option = Boolean.TRUE.equals(TypeHelper.safeBool(data, "option"));
-        this.index = TypeHelper.safeBool(data, "index");
-        this.stock = TypeHelper.safeBool(data, "stock");
-        this.prediction = TypeHelper.safeBool(data, "prediction");
-        this.contract = Boolean.TRUE.equals(TypeHelper.safeBool(data, "contract"));
-        this.settle = TypeHelper.safeString(data, "settle");
-        this.settleId = TypeHelper.safeString(data, "settleId");
-        this.contractSize = TypeHelper.safeFloat(data, "contractSize");
-        this.linear = TypeHelper.safeBool(data, "linear");
-        this.inverse = TypeHelper.safeBool(data, "inverse");
-        this.quanto = TypeHelper.safeBool(data, "quanto");
-        this.expiry = TypeHelper.safeInteger(data, "expiry");
-        this.expiryDatetime = TypeHelper.safeString(data, "expiryDatetime");
-        this.strike = TypeHelper.safeFloat(data, "strike");
-        this.optionType = TypeHelper.safeString(data, "optionType");
-        this.taker = TypeHelper.safeFloat(data, "taker");
-        this.maker = TypeHelper.safeFloat(data, "maker");
-        this.percentage = TypeHelper.safeBool(data, "percentage");
-        this.tierBased = TypeHelper.safeBool(data, "tierBased");
-        this.feeSide = TypeHelper.safeString(data, "feeSide");
-        Object precisionRaw = TypeHelper.safeValue(data, "precision");
-        this.precision = precisionRaw != null ? new Precision(precisionRaw) : null;
-        Object marginModesRaw = TypeHelper.safeValue(data, "marginModes");
-        this.marginModes = marginModesRaw != null ? new MarketMarginModes(marginModesRaw) : null;
-        Object limitsRaw = TypeHelper.safeValue(data, "limits");
-        this.limits = limitsRaw != null ? new Limits(limitsRaw) : null;
-        this.created = TypeHelper.safeInteger(data, "created");
-        this.baseName = TypeHelper.safeString(data, "baseName");
-        this.id2 = TypeHelper.safeString(data, "id2");
-        this.instIdCode = TypeHelper.safeInteger(data, "instIdCode");
-        Object tiersRaw = TypeHelper.safeValue(data, "tiers");
-        this.tiers = tiersRaw instanceof Map ? (Map<String, Object>) tiersRaw : null;
-        Object outcomesRaw = TypeHelper.safeValue(data, "outcomes");
-        if (outcomesRaw instanceof List<?> outcomesList) {
-            this.outcomes = ((List<Object>) outcomesList).stream().map(PredictionOutcome::new).collect(Collectors.toList());
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.numericId = TypeHelper.safeFloat(this.raw, "numericId");
+        this.uppercaseId = this.raw.get("uppercaseId") instanceof String s && !s.isEmpty() ? s : null;
+        this.lowercaseId = this.raw.get("lowercaseId") instanceof String s && !s.isEmpty() ? s : null;
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.base = this.raw.get("base") instanceof String s && !s.isEmpty() ? s : null;
+        this.quote = this.raw.get("quote") instanceof String s && !s.isEmpty() ? s : null;
+        this.baseId = this.raw.get("baseId") instanceof String s && !s.isEmpty() ? s : null;
+        this.quoteId = this.raw.get("quoteId") instanceof String s && !s.isEmpty() ? s : null;
+        this.active = this.raw.get("active") instanceof Boolean b ? b : null;
+        this.type = this.raw.get("type") instanceof String s && !s.isEmpty() ? s : null;
+        this.subType = this.raw.get("subType") instanceof String s && !s.isEmpty() ? s : null;
+        this.spot = Boolean.TRUE.equals(this.raw.get("spot"));
+        this.margin = this.raw.get("margin") instanceof Boolean b ? b : null;
+        this.swap = Boolean.TRUE.equals(this.raw.get("swap"));
+        this.future = Boolean.TRUE.equals(this.raw.get("future"));
+        this.option = Boolean.TRUE.equals(this.raw.get("option"));
+        this.index = this.raw.get("index") instanceof Boolean b ? b : null;
+        this.stock = this.raw.get("stock") instanceof Boolean b ? b : null;
+        this.prediction = this.raw.get("prediction") instanceof Boolean b ? b : null;
+        this.contract = Boolean.TRUE.equals(this.raw.get("contract"));
+        this.settle = this.raw.get("settle") instanceof String s && !s.isEmpty() ? s : null;
+        this.settleId = this.raw.get("settleId") instanceof String s && !s.isEmpty() ? s : null;
+        this.contractSize = TypeHelper.safeFloat(this.raw, "contractSize");
+        this.linear = this.raw.get("linear") instanceof Boolean b ? b : null;
+        this.inverse = this.raw.get("inverse") instanceof Boolean b ? b : null;
+        this.quanto = this.raw.get("quanto") instanceof Boolean b ? b : null;
+        this.expiry = TypeHelper.safeInteger(this.raw, "expiry");
+        this.expiryDatetime = this.raw.get("expiryDatetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.strike = TypeHelper.safeFloat(this.raw, "strike");
+        this.optionType = this.raw.get("optionType") instanceof String s && !s.isEmpty() ? s : null;
+        this.taker = TypeHelper.safeFloat(this.raw, "taker");
+        this.maker = TypeHelper.safeFloat(this.raw, "maker");
+        this.percentage = this.raw.get("percentage") instanceof Boolean b ? b : null;
+        this.tierBased = this.raw.get("tierBased") instanceof Boolean b ? b : null;
+        this.feeSide = this.raw.get("feeSide") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("precision") instanceof Map<?, ?> precisionMap) {
+            this.precision = new Precision(precisionMap);
         }
-        this.market = TypeHelper.safeString(data, "market");
-        this.marketType = TypeHelper.safeString(data, "marketType");
-        this.executionModel = TypeHelper.safeString(data, "executionModel");
-        this.collateral = TypeHelper.safeString(data, "collateral");
-        this.resolved = TypeHelper.safeBool(data, "resolved");
-        this.resolvedOutcome = TypeHelper.safeString(data, "resolvedOutcome");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("marginModes") instanceof Map<?, ?> marginModesMap) {
+            this.marginModes = new MarketMarginModes(marginModesMap);
+        }
+        if (this.raw.get("limits") instanceof Map<?, ?> limitsMap) {
+            this.limits = new Limits(limitsMap);
+        }
+        this.created = TypeHelper.safeInteger(this.raw, "created");
+        this.baseName = this.raw.get("baseName") instanceof String s && !s.isEmpty() ? s : null;
+        this.id2 = this.raw.get("id2") instanceof String s && !s.isEmpty() ? s : null;
+        this.product = this.raw.get("product") instanceof String s && !s.isEmpty() ? s : null;
+        this.instIdCode = TypeHelper.safeInteger(this.raw, "instIdCode");
+        if (this.raw.get("tiers") instanceof Map<?, ?> tiersMap) {
+            this.tiers = (Map<String, Object>) tiersMap;
+        }
+        if (this.raw.get("outcomes") instanceof List<?> outcomesList) {
+            this.outcomes = outcomesList.stream().map(PredictionOutcome::new).collect(Collectors.toList());
+        }
+        this.marketId = this.raw.get("marketId") instanceof String s && !s.isEmpty() ? s : null;
+        this.market = this.raw.get("market") instanceof String s && !s.isEmpty() ? s : null;
+        this.marketType = this.raw.get("marketType") instanceof String s && !s.isEmpty() ? s : null;
+        this.executionModel = this.raw.get("executionModel") instanceof String s && !s.isEmpty() ? s : null;
+        this.collateral = this.raw.get("collateral") instanceof String s && !s.isEmpty() ? s : null;
+        this.resolved = this.raw.get("resolved") instanceof Boolean b ? b : null;
+        this.resolvedOutcome = this.raw.get("resolvedOutcome") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

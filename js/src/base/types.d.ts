@@ -118,6 +118,7 @@ export interface MarketInterface {
     created: Int;
     baseName?: Str;
     id2?: Str;
+    product?: Str;
     instIdCode?: Int;
     tiers?: Dict;
     info: any;
@@ -128,6 +129,7 @@ export interface MarketInterface {
     resolved?: Bool;
     resolvedOutcome?: Str;
     outcomes?: PredictionOutcome[];
+    marketId?: Str;
 }
 export interface PredictionFees {
     trading?: Num;

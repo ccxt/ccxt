@@ -1,11 +1,11 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -14,13 +14,13 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchAccounts extends BaseTest {
-    public CompletableFuture<Object> testFetchAccounts(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testFetchAccounts(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchAccounts";
-        Object accounts = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchAccounts", new Object[]{new HashMap<String, Object>() {{}}})).join();
+        Object accounts = (exchange.fetchAccounts(new HashMap<String, Object>() {{}})).join();
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, accounts);
         for (var i = 0; i < ((List<?>)accounts).size(); i++)
         {

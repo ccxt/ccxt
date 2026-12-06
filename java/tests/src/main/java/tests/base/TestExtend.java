@@ -1,6 +1,5 @@
 package tests.base;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 
 
@@ -59,24 +58,26 @@ public class TestExtend extends BaseTest
                 put( "other2", "y" );
             }};
             // extend
-            Object extended = exchange.extend(obj1, obj2);
-            tbfeCheckExtended(extended, true);
+            java.util.Map<String, Object> extended = exchange.extend(obj1, obj2);
+            tbfeCheckExtended(exchange, extended, true);
         }
-        public void tbfeCheckExtended(Object extended, Object hasSub)
+        public void tbfeCheckExtended(Exchange exchange, java.util.Map<String, Object> extended, boolean hasSub)
         {
-            Assert(Helpers.isEqual(Helpers.GetValue(extended, "a"), 2));
-            Assert(Helpers.isEqual(Helpers.GetValue(Helpers.GetValue(extended, "b"), 0), 3));
-            Assert(Helpers.isEqual(Helpers.GetValue(Helpers.GetValue(extended, "b"), 1), 4));
-            Assert(Helpers.isEqual(Helpers.GetValue(Helpers.GetValue(Helpers.GetValue(extended, "c"), 0), "test1"), 2));
-            Assert(!Helpers.isTrue((Helpers.inOp(Helpers.GetValue(Helpers.GetValue(extended, "c"), 0), "test2"))));
-            Assert(Helpers.isEqual(Helpers.GetValue(Helpers.GetValue(Helpers.GetValue(extended, "c"), 0), "test3"), 3));
-            Assert(Helpers.isEqual(Helpers.GetValue(extended, "d"), "not_undefined"));
-            Assert(Helpers.isEqual(Helpers.GetValue(extended, "e"), null));
-            Assert(Helpers.isEqual(Helpers.GetValue(extended, "other1"), "x"));
-            Assert(Helpers.isEqual(Helpers.GetValue(extended, "other2"), "y"));
-            if (Helpers.isTrue(hasSub))
+            Assert(java.util.Objects.equals(extended.get("a"), 2));
+            java.util.List<Object> bList = exchange.safeList(extended, "b", new java.util.ArrayList<Object>());
+            Assert(java.util.Objects.equals(bList.get(0), 3));
+            Assert(java.util.Objects.equals(bList.get(1), 4));
+            java.util.Map<String, Object> firstC = exchange.safeDict(extended.get("c"), 0, new java.util.HashMap<String, Object>() {{}});
+            Assert(java.util.Objects.equals(firstC.get("test1"), 2));
+            Assert(!(firstC != null && firstC.containsKey("test2")));
+            Assert(java.util.Objects.equals(firstC.get("test3"), 3));
+            Assert(java.util.Objects.equals(extended.get("d"), "not_undefined"));
+            Assert(java.util.Objects.equals(extended.get("e"), null));
+            Assert(java.util.Objects.equals(extended.get("other1"), "x"));
+            Assert(java.util.Objects.equals(extended.get("other2"), "y"));
+            if (hasSub)
             {
-                Assert(Helpers.inOp(extended, "sub"));
+                Assert(extended != null && extended.containsKey("sub"));
             }
         }
 }

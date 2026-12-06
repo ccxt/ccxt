@@ -37,11 +37,15 @@ function test_create_order($exchange, $skipped_properties, $symbol) {
     $has_fetch_balance = ($exchange->has['fetchBalance'] !== null) && ($exchange->has['fetchBalance'] !== false);
     assert($has_fetch_balance, $log_prefix . ' does not have fetchBalance() method, which is needed to make tests for `createOrder` method. Skipping the test...');
     $balance = $exchange->fetch_balance();
-    $initial_base_balance = $balance[$market['base']]['free'];
-    $initial_quote_balance = $balance[$market['quote']]['free'];
+    $base_balance = $exchange->safe_dict($balance, $market['base'], array());
+    $quote_balance = $exchange->safe_dict($balance, $market['quote'], array());
+    $initial_base_balance = $base_balance['free'];
+    $initial_quote_balance = $quote_balance['free'];
     assert($initial_quote_balance !== null, $log_prefix . ' - testing account not have balance of' . $market['quote'] . ' in fetchBalance() which is required to test');
     tco_debug($exchange, $symbol, 'fetched balance for ' . $symbol . ' : ' . ((string) $initial_base_balance) . ' ' . $market['base'] . '/' . $initial_quote_balance . ' ' . $market['quote']);
-    [$best_bid, $best_ask] = fetch_best_bid_ask($exchange, 'createOrder', $symbol);
+    $best_bid_ask = fetch_best_bid_ask($exchange, 'createOrder', $symbol);
+    $best_bid = $exchange->safe_number($best_bid_ask, 0, 0);
+    $best_ask = $exchange->safe_number($best_bid_ask, 1, 0);
     // **************** [Scenario 1 - START] **************** //
     tco_debug($exchange, $symbol, '### SCENARIO 1 ###');
     // create a "limit order" which IS GUARANTEED not to have a fill (i.e. being far from the real price)
@@ -70,8 +74,8 @@ function tco_create_unfillable_order($exchange, $market, $log_prefix, $skipped_p
     try {
         $symbol = $market['symbol'];
         $minimun_prices = $exchange->safe_dict($market['limits'], 'price', array());
-        $minimum_price = $minimun_prices['min'];
-        $maximum_price = $minimun_prices['max'];
+        $minimum_price = $exchange->safe_number($minimun_prices, 'min');
+        $maximum_price = $exchange->safe_number($minimun_prices, 'max');
         // below we set limit price, where the order will not be completed.
         // We do not use the extreme "limits" values for that market, because, even though min purchase amount for BTC/USDT can be 0.01 BTC, it means with 10$ you can buy 1000 BTC, which leads to unrealistic outcome. So, we just use around 5%-10% far price from the current price.
         $limit_buy_price_non_fillable = $best_bid / $limit_price_safety_multiplier_from_median;
@@ -125,12 +129,13 @@ function tco_create_fillable_order($exchange, $market, $log_prefix, $skipped_pro
         // just for case, cancel any possible unfilled amount (though it is not be expected because the order was fillable)
         tco_try_cancel_order($exchange, $symbol, $entryorder_filled, $skipped_properties);
         // now, as order is closed/canceled, we can reliably fetch the order information
-        $entryorder_fetched = fetch_order($exchange, $symbol, $entryorder_filled['id'], $skipped_properties);
+        $entryorder_id = $exchange->safe_string($entryorder_filled, 'id');
+        $entryorder_fetched = fetch_order($exchange, $symbol, $entryorder_id, $skipped_properties);
         tco_assert_filled_order($exchange, $market, $log_prefix, $skipped_properties, $entryorder_filled, $entryorder_fetched, $entry_side, $entry_amount);
         //
         // ### close the traded position ###
         //
-        $amount_to_close = $exchange->parse_to_numeric($exchange->safe_string($entryorder_fetched, 'filled'));
+        $amount_to_close = $exchange->safe_number($entryorder_fetched, 'filled');
         $params = array();
         // as we want to close position, we should use 'reduceOnly' to ensure we don't open a margined position accidentally, because some exchanges might have automatically enabled margin-mode (on spot) or hedge-mode (on contracts)
         if ($is_swap_future) {
@@ -138,7 +143,8 @@ function tco_create_fillable_order($exchange, $market, $log_prefix, $skipped_pro
         }
         $exitorder_price_arg = ($market['spot'] === true) ? null : $exitorder_price;
         $exitorder_filled = tco_create_order_safe($exchange, $symbol, 'market', $exit_side, $amount_to_close, $exitorder_price_arg, $params, $skipped_properties);
-        $exitorder_fetched = fetch_order($exchange, $symbol, $exitorder_filled['id'], $skipped_properties);
+        $exitorder_id = $exchange->safe_string($exitorder_filled, 'id');
+        $exitorder_fetched = fetch_order($exchange, $symbol, $exitorder_id, $skipped_properties);
         tco_assert_filled_order($exchange, $market, $log_prefix, $skipped_properties, $exitorder_filled, $exitorder_fetched, $exit_side, $amount_to_close);
     } catch(\Throwable $e) {
         throw new Exception('failed for Scenario 2: ' . ((string) $e));
@@ -193,7 +199,7 @@ function tco_cancel_order($exchange, $symbol, $order_id = null) {
 
 // ----------------------------------------------------------------------------
 // ----------------------------------------------------------------------------
-function tco_create_order_safe($exchange, $symbol, $order_type, $side, $amount, $price = null, $params = array(), $skipped_properties = array()) {
+function tco_create_order_safe($exchange, $symbol, $order_type, $side, $amount, $price, $params, $skipped_properties) {
     tco_debug($exchange, $symbol, 'Executing createOrder ' . $order_type . ' ' . $side . ' ' . $amount . ' ' . $price . ' ' . $exchange->json($params));
     $order = $exchange->create_order($symbol, $order_type, $side, $amount, $price, $params);
     try {
@@ -234,7 +240,7 @@ function tco_get_minimum_amount_for_limit_price($exchange, $market, $price, $pre
     $minimum_cost = tco_mininum_cost($exchange, $market);
     $final_amount = $minimum_amount;
     if ($minimum_cost !== null) {
-        if ($final_amount * $price < $minimum_cost) {
+        if ($minimum_amount * $price < $minimum_cost) {
             $final_amount = $minimum_cost / $price;
         }
     }
@@ -254,13 +260,14 @@ function tco_get_minimum_amount_for_limit_price($exchange, $market, $price, $pre
     }
     $final_amount = $final_amount + $amount_precision;
     $final_amount = $final_amount * 1.1; // add around 10% to ensure "cost" is enough
-    $final_amount = floatval($exchange->decimal_to_precision($final_amount, 2, $market['precision']['amount'], $exchange->precisionMode)); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
+    $final_amount = floatval($exchange->decimal_to_precision($final_amount, 2, $exchange->safe_value($market['precision'], 'amount'), $exchange->precisionMode)); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
     return $final_amount;
 }
 
 
 function tco_try_cancel_order($exchange, $symbol, $order, $skipped_properties) {
-    $order_fetched = fetch_order($exchange, $symbol, $order['id'], $skipped_properties);
+    $order_id = $exchange->safe_string($order, 'id');
+    $order_fetched = fetch_order($exchange, $symbol, $order_id, $skipped_properties);
     if ($order_fetched === null) {
         return true;
     }
@@ -269,7 +276,7 @@ function tco_try_cancel_order($exchange, $symbol, $order, $skipped_properties) {
     if ($needs_cancel === true) {
         tco_debug($exchange, $symbol, 'trying to cancel the remaining amount of partially filled order...');
         try {
-            tco_cancel_order($exchange, $symbol, $order['id']);
+            tco_cancel_order($exchange, $symbol, $order_id);
         } catch(\Throwable $e) {
             // order might have been closed/filled already, before 'cancelOrder' call reaches server, so it is tolerable, we don't throw exception
             tco_debug($exchange, $symbol, ' a moment ago order was reported as pending, but could not be cancelled at this moment. Exception message: ' . ((string) $e));
