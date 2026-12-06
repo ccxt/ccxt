@@ -9,67 +9,67 @@ import { Dict, List } from '../../base/types.js';
 import { default as _Exchange } from '../../base/PredictionExchange.js';
 
 abstract class Exchange extends _Exchange {
-    publicGetHealth (params = {}): Promise<Dict | List> {
+    publicGetHealth (params = {}): Promise<Dict> {
         return this.request ('health', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
 
-    publicGetMarkets (params = {}): Promise<Dict | List> {
+    publicGetMarkets (params = {}): Promise<Dict> {
         return this.request ('markets', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
 
-    publicGetMarketsId (params = {}): Promise<Dict | List> {
+    publicGetMarketsId (params = {}): Promise<Dict> {
         return this.request ('markets/{id}', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
 
-    publicGetMarketsIdOrderbook (params = {}): Promise<Dict | List> {
+    publicGetMarketsIdOrderbook (params = {}): Promise<Dict> {
         return this.request ('markets/{id}/orderbook', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
 
-    publicGetMarketsIdPriceHistory (params = {}): Promise<Dict | List> {
+    publicGetMarketsIdPriceHistory (params = {}): Promise<List> {
         return this.request ('markets/{id}/price-history', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
 
-    publicGetEvents (params = {}): Promise<Dict | List> {
+    publicGetEvents (params = {}): Promise<Dict> {
         return this.request ('events', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
 
-    publicGetEventsId (params = {}): Promise<Dict | List> {
+    publicGetEventsId (params = {}): Promise<Dict> {
         return this.request ('events/{id}', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
 
-    publicGetFeesEstimate (params = {}): Promise<Dict | List> {
+    publicGetFeesEstimate (params = {}): Promise<Dict> {
         return this.request ('fees/estimate', [ 'public' ], 'GET', params, { 'cost': 1 });
     }
 
-    privateGetBalance (params = {}): Promise<Dict | List> {
+    privateGetBalance (params = {}): Promise<Dict> {
         return this.request ('balance', [ 'private' ], 'GET', params, { 'cost': 1 });
     }
 
-    privateGetPositions (params = {}): Promise<Dict | List> {
+    privateGetPositions (params = {}): Promise<Dict> {
         return this.request ('positions', [ 'private' ], 'GET', params, { 'cost': 1 });
     }
 
-    privateGetOrders (params = {}): Promise<Dict | List> {
+    privateGetOrders (params = {}): Promise<Dict> {
         return this.request ('orders', [ 'private' ], 'GET', params, { 'cost': 1 });
     }
 
-    privateGetOrdersId (params = {}): Promise<Dict | List> {
+    privateGetOrdersId (params = {}): Promise<Dict> {
         return this.request ('orders/{id}', [ 'private' ], 'GET', params, { 'cost': 1 });
     }
 
-    privatePostOrders (params = {}): Promise<Dict | List> {
+    privatePostOrders (params = {}): Promise<Dict> {
         return this.request ('orders', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
 
-    privatePostOrdersBatch (params = {}): Promise<Dict | List> {
+    privatePostOrdersBatch (params = {}): Promise<Dict> {
         return this.request ('orders/batch', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
 
-    privatePostOrdersCancelAll (params = {}): Promise<Dict | List> {
+    privatePostOrdersCancelAll (params = {}): Promise<Dict> {
         return this.request ('orders/cancel-all', [ 'private' ], 'POST', params, { 'cost': 1 });
     }
 
-    privateDeleteOrdersId (params = {}): Promise<Dict | List> {
+    privateDeleteOrdersId (params = {}): Promise<Dict> {
         return this.request ('orders/{id}', [ 'private' ], 'DELETE', params, { 'cost': 1 });
     }
 }

@@ -3,9 +3,9 @@
 import Exchange from '../abstract/prediction/predictasiax.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { Precise } from '../base/Precise.js';
-import { TICK_SIZE, TRUNCATE, DECIMAL_PLACES, NO_PADDING } from '../base/functions/number.js';
+import { TICK_SIZE, TRUNCATE, ROUND, DECIMAL_PLACES, NO_PADDING } from '../base/functions/number.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadSymbol, DuplicateOrderId, ExchangeError, ExchangeNotAvailable, InsufficientFunds, InvalidNonce, InvalidOrder, MarketClosed, NotSupported, OnMaintenance, OrderImmediatelyFillable, OrderNotFound, PermissionDenied, RateLimitExceeded, RequestTimeout } from '../base/errors.js';
-import type { Balances, Bool, Dict, Int, Market, Num, OHLCV, OrderSide, OrderType, Str, Strings, PredictionEvent, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionOrderBook, PredictionOrderRequest, PredictionPosition, PredictionOpenInterest, PredictionTradingFee, NullableDict, Status, int } from '../base/types.js';
+import type { Balances, Bool, Dict, Int, Market, Num, OHLCV, OrderSide, OrderType, Str, Strings, PredictionEvent, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionOrderBook, PredictionOrderRequest, PredictionPosition, PredictionOpenInterest, PredictionTradingFee, NullableDict, Endpoint, List, Status, int } from '../base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -81,30 +81,30 @@ export default class predictasiax extends Exchange {
             'api': {
                 'public': {
                     'get': {
-                        'health': 1,
-                        'markets': 1,
-                        'markets/{id}': 1,
-                        'markets/{id}/orderbook': 1,
-                        'markets/{id}/price-history': 1,
-                        'events': 1,
-                        'events/{id}': 1,
-                        'fees/estimate': 1,
+                        'health': { 'cost': 1 } as Endpoint<Dict>,
+                        'markets': { 'cost': 1 } as Endpoint<Dict>,
+                        'markets/{id}': { 'cost': 1 } as Endpoint<Dict>,
+                        'markets/{id}/orderbook': { 'cost': 1 } as Endpoint<Dict>,
+                        'markets/{id}/price-history': { 'cost': 1 } as Endpoint<List>,
+                        'events': { 'cost': 1 } as Endpoint<Dict>,
+                        'events/{id}': { 'cost': 1 } as Endpoint<Dict>,
+                        'fees/estimate': { 'cost': 1 } as Endpoint<Dict>,
                     },
                 },
                 'private': {
                     'get': {
-                        'balance': 1,
-                        'positions': 1,
-                        'orders': 1,
-                        'orders/{id}': 1,
+                        'balance': { 'cost': 1 } as Endpoint<Dict>,
+                        'positions': { 'cost': 1 } as Endpoint<Dict>,
+                        'orders': { 'cost': 1 } as Endpoint<Dict>,
+                        'orders/{id}': { 'cost': 1 } as Endpoint<Dict>,
                     },
                     'post': {
-                        'orders': 1,
-                        'orders/batch': 1,
-                        'orders/cancel-all': 1,
+                        'orders': { 'cost': 1 } as Endpoint<Dict>,
+                        'orders/batch': { 'cost': 1 } as Endpoint<Dict>,
+                        'orders/cancel-all': { 'cost': 1 } as Endpoint<Dict>,
                     },
                     'delete': {
-                        'orders/{id}': 1,
+                        'orders/{id}': { 'cost': 1 } as Endpoint<Dict>,
                     },
                 },
             },
@@ -234,12 +234,22 @@ export default class predictasiax extends Exchange {
             tick = '0.01';
         }
         if (!Precise.stringEq (Precise.stringMod (price, tick), '0')) {
-            throw new InvalidOrder (this.id + ' price ' + price + ' is off the tick grid (' + tick + ' steps here: 0.01 from 0.04 to 0.96, 0.001 outside); use ioc or fok for 4-decimal prices');
+            throw new InvalidOrder (this.id + ' price is off the tick grid (0.01 steps from 0.04 to 0.96, 0.001 steps outside); use ioc or fok for 4-decimal prices');
         }
     }
 
+    decimalString (value: Num): Str {
+        // a float such as 0.03 can stringify with binary noise (0.0299999999999999988897769754) in some
+        // ports; rounding at 10 decimals drops that noise and keeps every price and size the venue accepts
+        let rounded: Str = undefined;
+        if (value !== undefined) {
+            rounded = this.decimalToPrecision (value, ROUND, 10, DECIMAL_PLACES, NO_PADDING);
+        }
+        return this.safeString ([ rounded ], 0);
+    }
+
     unwrap (response: Dict): Dict {
-        return this.safeDict (response, 'data', response);
+        return this.extend ({}, this.safeDict (response, 'data', response));
     }
 
     withAccount (request: Dict, params: Dict): Dict {
@@ -258,11 +268,13 @@ export default class predictasiax extends Exchange {
         return this.extend (params, { '_paxHeaders': headers });
     }
 
-    async resolve (outcome: Str): Promise<Dict> {
+    async resolveMarketOutcome (outcome: Str): Promise<Dict> {
         if (outcome === undefined) {
             throw new ArgumentsRequired (this.id + ' requires an outcome');
         }
-        const outcomeObj = await this.loadOutcome (outcome);
+        // read back as a typed string: ported helper parameters stay untyped
+        const outcomeKey = this.safeString ([ outcome ], 0);
+        const outcomeObj = await this.loadOutcome (outcomeKey);
         const info = this.safeDict (outcomeObj, 'info', {});
         const marketId = this.safeString (info, 'marketId');
         const side = this.safeStringLower (outcomeObj, 'label');
@@ -346,9 +358,8 @@ export default class predictasiax extends Exchange {
             let settleFraction: Num = undefined;
             if ((settled === 'yes') || (settled === 'no')) {
                 winner = (settled === lower);
-                settleFraction = 0;
+                settleFraction = (winner) ? 1 : 0;
                 if (winner) {
-                    settleFraction = 1;
                     resolvedOutcome = outcomeHandle;
                 }
             }
@@ -428,7 +439,7 @@ export default class predictasiax extends Exchange {
      * @param {string} outcomeSymbol outcome handle (MARKET:YES), outcome id (market_id:yes) or market id
      * @returns {object} the outcome
      */
-    override async fetchOutcome (outcomeSymbol: string) {
+    override async fetchOutcome (outcomeSymbol: string): Promise<any> {
         let marketId = outcomeSymbol;
         let label = 'YES';
         const colon = outcomeSymbol.indexOf (':');
@@ -444,16 +455,17 @@ export default class predictasiax extends Exchange {
         }
         const candidatesLength = candidates.length;
         for (let i = 0; i < candidatesLength; i++) {
-            const market = await this.fetchMarketById (this.safeString (candidates, i, ''));
-            if (market === undefined) {
+            const market = await this.fetchMarketRow (this.safeString (candidates, i, ''));
+            if (this.isEmpty (market)) {
                 continue;
             }
             if (this.markets === undefined) {
                 this.markets = this.createSafeDictionary ();
             }
-            const marketKey = this.safeString (market, 'market', '');
-            const markets: Dict = this.markets;
-            markets[marketKey] = market;
+            const marketKey: string = this.safeString (market, 'market', '');
+            const marketEntry: Dict = {};
+            marketEntry[marketKey] = market;
+            this.markets = this.extend (this.markets, marketEntry);
             this.indexMarketOutcomes (market);
             if (this.hasOutcome (outcomeSymbol)) {
                 return this.safeOutcome (outcomeSymbol);
@@ -474,13 +486,15 @@ export default class predictasiax extends Exchange {
         throw new BadSymbol (this.id + ' could not resolve outcome ' + outcomeSymbol + ' - pass a handle from fetchEvents () or a market id');
     }
 
-    async fetchMarketById (marketId: string): Promise<Market> {
+    async fetchMarketRow (marketId: string): Promise<Dict> {
+        // the parsed market, or an empty dict when the venue does not know the id
         try {
             const response = await this.publicGetMarketsId ({ 'id': marketId });
-            return this.parseMarket (this.safeDict (this.unwrap (response), 'market', {}));
+            const marketRow = this.safeDict (this.unwrap (response), 'market', {});
+            return this.extend ({}, this.parseMarket (marketRow));
         } catch (e) {
             if ((e instanceof BadSymbol) || (e instanceof BadRequest)) {
-                return undefined;
+                return {};
             }
             throw e;
         }
@@ -583,7 +597,8 @@ export default class predictasiax extends Exchange {
         // the venue lists grouped events without a search parameter: match them here, on the event's
         // title, subtitle and description and on its markets' titles (case-insensitive)
         if (category !== undefined) {
-            if (this.safeStringLower (row, 'category', '') !== category.toLowerCase ()) {
+            const rowCategory: string = this.safeStringLower (row, 'category', '');
+            if (rowCategory !== category.toLowerCase ()) {
                 return false;
             }
         }
@@ -601,7 +616,8 @@ export default class predictasiax extends Exchange {
         for (let qi = 0; qi < queriesLength; qi++) {
             const needle = this.safeString (queries, qi, '').toLowerCase ();
             for (let ti = 0; ti < textsLength; ti++) {
-                if (this.safeString (texts, ti, '').indexOf (needle) >= 0) {
+                const text: string = this.safeString (texts, ti, '');
+                if (text.indexOf (needle) >= 0) {
                     return true;
                 }
             }
@@ -620,7 +636,7 @@ export default class predictasiax extends Exchange {
      */
     override async fetchEvent (id: string, params: Dict = {}): Promise<PredictionEvent> {
         const groupedRow = await this.fetchGroupedEventRow (id, params);
-        if (groupedRow !== undefined) {
+        if (!this.isEmpty (groupedRow)) {
             const groupedEvent = this.parseEvent (groupedRow);
             this.setEvents ([ groupedEvent ]);
             this.indexEventOutcomes (groupedEvent);
@@ -634,14 +650,26 @@ export default class predictasiax extends Exchange {
         return marketEvent;
     }
 
-    async fetchGroupedEventRow (id: string, params: Dict = {}): Promise<NullableDict> {
+    async fetchEventDict (id: string, params: Dict = {}): Promise<Dict> {
+        // fetchEvent as a plain dict under 'event', for the fetchEvents expansion
+        const groupedRow = await this.fetchGroupedEventRow (id, params);
+        if (!this.isEmpty (groupedRow)) {
+            return { 'event': this.parseEvent (groupedRow) };
+        }
+        const response = await this.publicGetMarketsId (this.extend ({ 'id': id }, params));
+        const market = this.parseMarket (this.safeDict (this.unwrap (response), 'market', {}));
+        return { 'event': this.parseMarketToEvent (market as unknown as Dict) };
+    }
+
+    async fetchGroupedEventRow (id: string, params: Dict = {}): Promise<Dict> {
+        // the raw grouped event, or an empty dict when the id is not a grouped event
         try {
             const response = await this.publicGetEventsId (this.extend ({ 'id': id }, params));
             const raw = this.unwrap (response);
-            return this.safeDict (raw, 'event', raw);
+            return this.extend ({}, this.safeDict (raw, 'event', raw));
         } catch (e) {
             if ((e instanceof BadRequest) || (e instanceof BadSymbol)) {
-                return undefined;
+                return {};
             }
             throw e;
         }
@@ -660,8 +688,10 @@ export default class predictasiax extends Exchange {
         this.requireEventQuery (params);
         const eventId = this.safeString2 (params, 'eventId', 'slug');
         if (eventId !== undefined) {
-            const one = await this.fetchEvent (eventId);
-            return [ one ];
+            const oneResponse = await this.fetchEventDict (eventId);
+            const one = this.safeDict (oneResponse, 'event', {});
+            this.indexEventOutcomes (one);
+            return this.applyEventFetchParams ([ one ], {}, []);
         }
         const queries: string[] = this.parseSearchQueries (params);
         const queriesLength = queries.length;
@@ -712,59 +742,63 @@ export default class predictasiax extends Exchange {
                 }
             }
         }
-        const result: Dict[] = this.applyEventFetchParams (events, params, queries);
+        const filtered: Dict[] = this.arrayConcat ([], this.applyEventFetchParams (events, params, queries));
         const full: Dict[] = [];
-        const resultLength = result.length;
-        for (let i = 0; i < resultLength; i++) {
-            const eventRow = this.safeDict (result, i, {});
+        const filteredLength = filtered.length;
+        for (let i = 0; i < filteredLength; i++) {
+            const eventRow = this.safeDict (filtered, i, {});
             const info = this.safeDict (eventRow, 'info', {});
             const topMarkets = this.safeList (info, 'top_markets');
             const allMarkets = this.safeList (info, 'markets');
             if ((topMarkets !== undefined) && (allMarkets === undefined)) {
-                const fetched = await this.fetchEvent (this.safeString (eventRow, 'id', ''));
-                full.push (fetched as unknown as Dict);
+                const fetchedResponse = await this.fetchEventDict (this.safeString (eventRow, 'id', ''));
+                const fetched = this.safeDict (fetchedResponse, 'event', {});
+                full.push (fetched);
             } else {
                 full.push (eventRow);
             }
         }
         // a market inside a returned grouped event is listed there, not again on its own
         const grouped: Dict = {};
+        const singles: boolean[] = [];
         const fullLength = full.length;
         for (let i = 0; i < fullLength; i++) {
             const eventRow = this.safeDict (full, i, {});
             const markets: Dict[] = this.safeList (eventRow, 'markets', []);
             const marketsLength = markets.length;
-            const single = (marketsLength === 1) && (this.safeString (this.safeDict (markets, 0, {}), 'id') === this.safeString (eventRow, 'id'));
+            const firstMarketId: string = this.safeString (this.safeDict (markets, 0, {}), 'id', '');
+            const eventKey: string = this.safeString (eventRow, 'id', '');
+            const single = (marketsLength === 1) && (firstMarketId === eventKey);
+            singles.push (single);
             if (!single) {
                 for (let j = 0; j < marketsLength; j++) {
-                    const groupedId = this.safeString (this.safeDict (markets, j, {}), 'id', '');
+                    const groupedId: string = this.safeString (this.safeDict (markets, j, {}), 'id', '');
                     grouped[groupedId] = true;
                 }
             }
         }
-        const deduped: PredictionEvent[] = [];
+        const deduped: Dict[] = [];
         for (let i = 0; i < fullLength; i++) {
             const eventRow = this.safeDict (full, i, {});
-            const markets: Dict[] = this.safeList (eventRow, 'markets', []);
-            const marketsLength = markets.length;
-            const eventKey = this.safeString (eventRow, 'id', '');
-            const single = (marketsLength === 1) && (this.safeString (this.safeDict (markets, 0, {}), 'id') === eventKey);
+            const eventKey: string = this.safeString (eventRow, 'id', '');
+            const single = this.safeBool (singles, i, false);
             if (single && (eventKey in grouped)) {
                 continue;
             }
-            deduped.push (eventRow as unknown as PredictionEvent);
+            deduped.push (eventRow);
         }
-        this.setEvents (deduped);
         const dedupedLength = deduped.length;
         for (let i = 0; i < dedupedLength; i++) {
-            this.indexEventOutcomes (this.safeDict (deduped, i));
+            this.indexEventOutcomes (this.safeDict (deduped, i, {}));
         }
-        return deduped;
+        // already filtered above: the second pass only caches the rows (setEvents) and types the list
+        return this.applyEventFetchParams (deduped, {}, []);
     }
 
     // ----------------------------------------------------------------- market data
 
-    bookLevels (levels: Dict[], mirror: boolean): number[][] {
+    bookLevels (book: Dict, key: string, mirror: boolean): number[][] {
+        const levels: Dict[] = this.safeList (book, key, []);
         const levelsOut: number[][] = [];
         const levelsLength = levels.length;
         for (let i = 0; i < levelsLength; i++) {
@@ -793,7 +827,7 @@ export default class predictasiax extends Exchange {
      * @returns {object} a prediction order book structure
      */
     override async fetchOrderBook (outcome: string, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrderBook> {
-        const resolved = await this.resolve (outcome);
+        const resolved = await this.resolveMarketOutcome (outcome);
         const outcomeObj = this.safeDict (resolved, 'outcome', {});
         const marketId = this.safeString (resolved, 'marketId');
         const side = this.safeString (resolved, 'side');
@@ -802,13 +836,11 @@ export default class predictasiax extends Exchange {
         //     { "data": { "bids": [ { "price": "0.9", "size": 83 } ], "asks": [ { "price": "0.94", "size": 79 } ], "mid": "0.92" } }
         //
         const book = this.unwrap (response);
-        const yesBids: Dict[] = this.safeList (book, 'bids', []);
-        const yesAsks: Dict[] = this.safeList (book, 'asks', []);
-        let bids = this.bookLevels (yesBids, false);
-        let asks = this.bookLevels (yesAsks, false);
+        let bids = this.bookLevels (book, 'bids', false);
+        let asks = this.bookLevels (book, 'asks', false);
         if (side === 'no') {
-            bids = this.bookLevels (yesAsks, true);
-            asks = this.bookLevels (yesBids, true);
+            bids = this.bookLevels (book, 'asks', true);
+            asks = this.bookLevels (book, 'bids', true);
         }
         bids = this.sortBy (bids, 0, true);
         asks = this.sortBy (asks, 0);
@@ -837,23 +869,62 @@ export default class predictasiax extends Exchange {
      * @returns {object} a prediction ticker structure
      */
     override async fetchTicker (outcome: string, params: Dict = {}): Promise<PredictionTicker> {
-        const resolved = await this.resolve (outcome);
+        const tickerRow = await this.fetchTickerRow (outcome, params);
+        const raw = this.safeDict (tickerRow, 'raw', {});
+        const outcomeObj = this.safeDict (tickerRow, 'outcome', {});
+        return this.parsePredictionTicker (raw, outcomeObj as unknown as Market);
+    }
+
+    async fetchTickerRow (outcome: string, params: Dict = {}): Promise<Dict> {
+        // { raw, outcome }: raw is the market row with the venue's book and the outcome side, read by parsePredictionTicker
+        const resolved = await this.resolveMarketOutcome (outcome);
         const outcomeObj = this.safeDict (resolved, 'outcome', {});
         const marketId = this.safeString (resolved, 'marketId');
         const side = this.safeString (resolved, 'side');
         const response = await this.publicGetMarketsId (this.extend ({ 'id': marketId }, params));
         const raw = this.safeDict (this.unwrap (response), 'market', {});
-        const book = await this.fetchOrderBook (this.safeString (outcomeObj, 'outcome', ''), 1);
-        return this.parsePredictionTicker (this.extend (raw, { '_book': book, '_side': side }), outcomeObj as unknown as Market);
+        const bookResponse = await this.publicGetMarketsIdOrderbook ({ 'id': marketId });
+        const extra: Dict = {
+            '_book': this.unwrap (bookResponse),
+            '_side': side,
+        };
+        return {
+            'raw': this.extend (raw, extra),
+            'outcome': outcomeObj,
+        };
     }
 
     override parsePredictionTicker (raw: Dict, market: Market = undefined): PredictionTicker {
+        //
+        // the market row with '_book' (the venue's YES-quoted book: bids / asks of { price, size }) and '_side'
+        // (yes / no); the NO side mirrors the book: its best bid is 1 - the best YES ask, and the reverse
+        //
         const side = this.safeString (raw, '_side', 'yes');
         const book = this.safeDict (raw, '_book', {});
         const prices = this.safeDict (raw, 'prices', {});
         const last = this.safeNumber (prices, side);
-        const bid = this.safeList (this.safeList (book, 'bids', []), 0, []);
-        const ask = this.safeList (this.safeList (book, 'asks', []), 0, []);
+        const yesBids: Dict[] = this.safeList (book, 'bids', []);
+        const yesAsks: Dict[] = this.safeList (book, 'asks', []);
+        const yesBidPrice = this.safeString (this.safeDict (yesBids, 0, {}), 'price');
+        const yesBidSize = this.safeString (this.safeDict (yesBids, 0, {}), 'size');
+        const yesAskPrice = this.safeString (this.safeDict (yesAsks, 0, {}), 'price');
+        const yesAskSize = this.safeString (this.safeDict (yesAsks, 0, {}), 'size');
+        let bidPrice = yesBidPrice;
+        let bidSize = yesBidSize;
+        let askPrice = yesAskPrice;
+        let askSize = yesAskSize;
+        if (side === 'no') {
+            bidPrice = undefined;
+            bidSize = yesAskSize;
+            askPrice = undefined;
+            askSize = yesBidSize;
+            if (yesAskPrice !== undefined) {
+                bidPrice = Precise.stringSub ('1', yesAskPrice);
+            }
+            if (yesBidPrice !== undefined) {
+                askPrice = Precise.stringSub ('1', yesBidPrice);
+            }
+        }
         const timestamp = this.safeInteger (book, 'timestamp', this.milliseconds ());
         const info = this.omit (raw, [ '_book', '_side' ]);
         return this.safePredictionTicker ({
@@ -867,10 +938,10 @@ export default class predictasiax extends Exchange {
             'datetime': this.iso8601 (timestamp),
             'last': last,
             'close': last,
-            'bid': this.safeNumber (bid, 0),
-            'bidVolume': this.safeNumber (bid, 1),
-            'ask': this.safeNumber (ask, 0),
-            'askVolume': this.safeNumber (ask, 1),
+            'bid': this.parseNumber (bidPrice),
+            'bidVolume': this.parseNumber (bidSize),
+            'ask': this.parseNumber (askPrice),
+            'askVolume': this.parseNumber (askSize),
             'high': undefined,
             'low': undefined,
             'open': undefined,
@@ -902,8 +973,11 @@ export default class predictasiax extends Exchange {
         }
         const result: Dict = {};
         for (let i = 0; i < outcomesLength; i++) {
-            const ticker = await this.fetchTicker (this.safeString (outcomes, i, ''), params);
-            const key = this.safeString (ticker, 'outcome', '');
+            const tickerRow = await this.fetchTickerRow (this.safeString (outcomes, i, ''), params);
+            const raw = this.safeDict (tickerRow, 'raw', {});
+            const outcomeObj = this.safeDict (tickerRow, 'outcome', {});
+            const ticker = this.parsePredictionTicker (raw, outcomeObj as unknown as Market);
+            const key: string = this.safeString (ticker, 'outcome', '');
             result[key] = ticker;
         }
         return result as PredictionTickers;
@@ -919,7 +993,7 @@ export default class predictasiax extends Exchange {
      * @returns {object} an open interest structure
      */
     override async fetchOpenInterest (outcome: string, params: Dict = {}): Promise<PredictionOpenInterest> {
-        const resolved = await this.resolve (outcome);
+        const resolved = await this.resolveMarketOutcome (outcome);
         const outcomeObj = this.safeDict (resolved, 'outcome', {});
         const marketId = this.safeString (resolved, 'marketId');
         const response = await this.publicGetMarketsId (this.extend ({ 'id': marketId }, params));
@@ -951,13 +1025,12 @@ export default class predictasiax extends Exchange {
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
     override async fetchOHLCV (outcome: string, timeframe: string = '1h', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
-        const resolved = await this.resolve (outcome);
+        const resolved = await this.resolveMarketOutcome (outcome);
         const marketId = this.safeString (resolved, 'marketId');
         const side = this.safeString (resolved, 'side');
         const duration = this.safeInteger (this.timeframes, timeframe);
         if (duration === undefined) {
-            const supported: string[] = Object.keys (this.safeDict (this, 'timeframes', {}));
-            throw new BadRequest (this.id + ' fetchOHLCV () timeframe must be one of ' + supported.join (', '));
+            throw new BadRequest (this.id + ' fetchOHLCV () timeframe must be one of 1m, 5m, 15m, 1h, 4h, 1d');
         }
         let rangeValue = this.safeString (params, 'range');
         const query = this.omit (params, 'range');
@@ -988,7 +1061,9 @@ export default class predictasiax extends Exchange {
         const points = response as Dict[];
         const sorted: Dict[] = this.sortBy (points, 'time');
         const result: OHLCV[] = [];
-        let bucketStart: Int = undefined;
+        const durationString = this.numberToString (duration);
+        let bucketStart: Str = '0';
+        let hasBucket = false;
         let open: Str = '0';
         let high: Str = '0';
         let low: Str = '0';
@@ -996,7 +1071,7 @@ export default class predictasiax extends Exchange {
         const sortedLength = sorted.length;
         for (let i = 0; i < sortedLength; i++) {
             const point = this.safeDict (sorted, i, {});
-            const t = this.safeInteger (point, 'time');
+            const t = this.safeString (point, 'time');
             let p = this.safeString (point, 'probability');
             if ((t === undefined) || (p === undefined)) {
                 continue;
@@ -1004,11 +1079,12 @@ export default class predictasiax extends Exchange {
             if (side === 'no') {
                 p = Precise.stringSub ('1', p);
             }
-            const bucket = t - (t % duration);
-            if (bucketStart !== bucket) {
-                if (bucketStart !== undefined) {
-                    result.push ([ bucketStart, this.parseNumber (open), this.parseNumber (high), this.parseNumber (low), this.parseNumber (close), undefined ]);
+            const bucket: Str = Precise.stringSub (t, Precise.stringMod (t, durationString));
+            if (!hasBucket || !Precise.stringEq (bucketStart, bucket)) {
+                if (hasBucket) {
+                    result.push ([ this.parseToInt (bucketStart), this.parseNumber (open), this.parseNumber (high), this.parseNumber (low), this.parseNumber (close), undefined ]);
                 }
+                hasBucket = true;
                 bucketStart = bucket;
                 open = p;
                 high = p;
@@ -1024,8 +1100,8 @@ export default class predictasiax extends Exchange {
                 close = p;
             }
         }
-        if (bucketStart !== undefined) {
-            result.push ([ bucketStart, this.parseNumber (open), this.parseNumber (high), this.parseNumber (low), this.parseNumber (close), undefined ]);
+        if (hasBucket) {
+            result.push ([ this.parseToInt (bucketStart), this.parseNumber (open), this.parseNumber (high), this.parseNumber (low), this.parseNumber (close), undefined ]);
         }
         return this.filterBySinceLimit (result, since, limit, 0) as OHLCV[];
     }
@@ -1040,7 +1116,7 @@ export default class predictasiax extends Exchange {
      * @returns {object} a trading fee structure
      */
     override async fetchTradingFee (outcome: string, params: Dict = {}): Promise<PredictionTradingFee> {
-        const resolved = await this.resolve (outcome);
+        const resolved = await this.resolveMarketOutcome (outcome);
         const outcomeObj = this.safeDict (resolved, 'outcome', {});
         const marketId = this.safeString (resolved, 'marketId');
         const price = this.safeString (params, 'price', this.safeString (outcomeObj, 'price', '0.5'));
@@ -1048,15 +1124,6 @@ export default class predictasiax extends Exchange {
         const response = await this.publicGetFeesEstimate (this.extend (request, this.omit (params, 'price')));
         const data = this.unwrap (response);
         const paf = this.safeDict (data, 'paf', {});
-        if (!this.isEmpty (paf)) {
-            this.options = this.extend (this.options, {
-                'paf': {
-                    'base': this.safeString (paf, 'base_bps', '20'),
-                    'floor': this.safeString (paf, 'floor_bps', '8'),
-                    'ceiling': this.safeString (paf, 'ceiling_bps', '25'),
-                },
-            });
-        }
         const bps = this.safeString (paf, 'effective_bps', this.safeString (data, 'platform_fee_bps'));
         let taker: Num = undefined;
         if (bps !== undefined) {
@@ -1079,11 +1146,11 @@ export default class predictasiax extends Exchange {
             return { 'type': takerOrMaker, 'currency': 'USDT', 'rate': 0, 'cost': 0 };
         }
         const paf = this.safeDict (this.options, 'paf', {});
-        const p = this.numberToString (price);
+        const p = this.decimalString (price);
         const curve = Precise.stringMul (Precise.stringMul (this.safeString (paf, 'base', '20'), '4'), Precise.stringMul (p, Precise.stringSub ('1', p)));
         const bps = Precise.stringMax (this.safeString (paf, 'floor', '8'), Precise.stringMin (this.safeString (paf, 'ceiling', '25'), curve));
         const rate = Precise.stringDiv (bps, '10000');
-        const cost = Precise.stringMul (Precise.stringMul (this.numberToString (amount), p), rate);
+        const cost = Precise.stringMul (Precise.stringMul (this.decimalString (amount), p), rate);
         return { 'type': takerOrMaker, 'currency': 'USDT', 'rate': this.parseNumber (rate), 'cost': this.parseNumber (cost) };
     }
 
@@ -1183,10 +1250,11 @@ export default class predictasiax extends Exchange {
             const outcomesLength = outcomes.length;
             const marketIds: Dict = {};
             for (let i = 0; i < outcomesLength; i++) {
-                const resolved = await this.resolve (this.safeString (outcomes, i));
+                const resolved = await this.resolveMarketOutcome (this.safeString (outcomes, i));
                 const wantedId = this.safeString (this.safeDict (resolved, 'outcome', {}), 'outcomeId', '');
                 wanted[wantedId] = true;
-                marketIds[this.safeString (resolved, 'marketId', '')] = true;
+                const marketKey: string = this.safeString (resolved, 'marketId', '');
+                marketIds[marketKey] = true;
                 filter = true;
             }
             const keys: string[] = Object.keys (marketIds);
@@ -1196,7 +1264,8 @@ export default class predictasiax extends Exchange {
             }
         }
         const response = await this.privateGetPositions (this.withAccount (request, params));
-        const rows: Dict[] = this.safeList (this.unwrap (response), 'positions', []);
+        const data = this.unwrap (response);
+        const rows: Dict[] = this.safeList (data, 'positions', []);
         const result: PredictionPosition[] = [];
         const rowsLength = rows.length;
         for (let i = 0; i < rowsLength; i++) {
@@ -1213,10 +1282,11 @@ export default class predictasiax extends Exchange {
         if ((marketId === undefined) || (side === undefined)) {
             return {};
         }
-        const outcomeId = marketId + ':' + side;
+        const outcomeId: string = marketId + ':' + side;
         const outcomeObj = this.safeOutcome (outcomeId, market);
-        let handle = this.safeString (outcomeObj, 'outcome');
-        if ((handle === undefined) || (handle === outcomeId)) {
+        const known: string = this.safeString (outcomeObj, 'outcome', '');
+        let handle: string = known;
+        if ((known === '') || (known === outcomeId)) {
             handle = this.marketHandle (marketId) + ':' + side.toUpperCase ();
         }
         return { 'outcome': handle, 'outcomeId': outcomeId, 'label': side.toUpperCase (), 'market': this.marketHandle (marketId) };
@@ -1281,7 +1351,7 @@ export default class predictasiax extends Exchange {
         return 'limit';
     }
 
-    async marketablePrice (marketId: string, side: string, action: string, amount: Str): Promise<Str> {
+    async marketablePrice (marketId: string, side: string, action: string, amount: Str): Promise<Dict> {
         // a market order is sent as an immediate-or-cancel order priced at the worst level of the book it
         // needs to fill: that order also fills against the other outcome's orders, which the book includes
         const response = await this.publicGetMarketsIdOrderbook ({ 'id': marketId });
@@ -1313,7 +1383,7 @@ export default class predictasiax extends Exchange {
         if (side === 'no') {
             worst = Precise.stringSub ('1', worst);
         }
-        return worst;
+        return { 'price': worst };
     }
 
     createOrderRequest (marketId: string, side: string, type: string, action: string, amount: Num, price: Str, params: Dict): Dict {
@@ -1322,7 +1392,7 @@ export default class predictasiax extends Exchange {
         if (clientOrderId === undefined) {
             clientOrderId = this.safeString (this.options, 'clientOrderIdPrefix', 'ccxt-') + this.uuid22 ();
         }
-        const amountString = this.numberToString (amount);
+        const amountString = this.decimalString (amount);
         if ((amountString === undefined) || Precise.stringLe (amountString, '0')) {
             throw new InvalidOrder (this.id + ' amount must be greater than 0');
         }
@@ -1354,12 +1424,13 @@ export default class predictasiax extends Exchange {
         if ((type !== 'limit') && (type !== 'market')) {
             throw new InvalidOrder (this.id + ' type must be limit or market');
         }
-        const resolved = await this.resolve (outcome);
+        const resolved = await this.resolveMarketOutcome (outcome);
         const marketId = this.safeString (resolved, 'marketId', '');
         const outcomeSide = this.safeString (resolved, 'side', '');
-        let priceString = this.numberToString (price);
+        let priceString = this.decimalString (price);
         if ((type === 'market') && (priceString === undefined)) {
-            priceString = await this.marketablePrice (marketId, outcomeSide, side, this.numberToString (amount));
+            const marketable = await this.marketablePrice (marketId, outcomeSide, side, this.decimalString (amount));
+            priceString = this.safeString (marketable, 'price');
         }
         const request = this.createOrderRequest (marketId, outcomeSide, type, side, amount, priceString, params);
         return { 'request': request, 'outcome': this.safeDict (resolved, 'outcome', {}), 'type': type };
@@ -1384,8 +1455,10 @@ export default class predictasiax extends Exchange {
         const prepared = await this.prepareOrder (outcome, type, side, amount, price, params);
         const request = this.safeDict (prepared, 'request', {});
         const response = await this.privatePostOrders (this.withHeaders (request, { 'Idempotency-Key': 'ccxt' + this.uuid22 () }));
-        const placed = this.parsePlacedOrder (response, request, this.safeDict (prepared, 'outcome', {}), type, true);
-        return this.extend ({}, placed);
+        const outcomeObj = this.safeDict (prepared, 'outcome', {});
+        const placed = this.parsePlacedOrder (response, request, outcomeObj, type, true);
+        const order = this.extend ({}, placed);
+        return order;
     }
 
     /**
@@ -1422,17 +1495,20 @@ export default class predictasiax extends Exchange {
         const rowsLength = rows.length;
         for (let i = 0; i < rowsLength; i++) {
             const row = this.safeDict (rows, i, {});
-            byIndex[this.safeString (row, 'index', '')] = row;
+            const indexKey: string = this.safeString (row, 'index', '');
+            byIndex[indexKey] = row;
         }
         const result: PredictionOrder[] = [];
         const preparedLength = prepared.length;
         for (let i = 0; i < preparedLength; i++) {
-            const row = this.safeDict (byIndex, this.numberToString (i), {});
+            const rowKey: string = this.numberToString (i);
+            const row = this.safeDict (byIndex, rowKey, {});
             const item = this.safeDict (prepared, i, {});
             const request = this.safeDict (item, 'request', {});
             const outcomeObj = this.safeDict (item, 'outcome', {});
             if (this.safeBool (row, 'ok', false)) {
-                result.push (this.parsePlacedOrder ({ 'data': this.safeDict (row, 'data', {}) }, request, outcomeObj, this.safeString (item, 'type', 'limit'), false));
+                const placedOrder = this.parsePlacedOrder ({ 'data': this.safeDict (row, 'data', {}) }, request, outcomeObj, this.safeString (item, 'type', 'limit'), false);
+                result.push (placedOrder);
             } else {
                 result.push (this.safePredictionOrder ({
                     'info': row,
@@ -1469,8 +1545,8 @@ export default class predictasiax extends Exchange {
         const reason = this.safeString2 (data, 'reject_reason', 'rejectReason', 'rejected');
         if ((status === 'REJECTED') && raiseOnReject) {
             const feedback = this.id + ' order rejected: ' + reason + ' ' + this.json (data);
-            this.throwExactlyMatchedException (this.safeDict (this.exceptions, 'exact', {}), reason, feedback);
-            this.throwBroadlyMatchedException (this.safeDict (this.exceptions, 'broad', {}), reason, feedback);
+            this.throwExactlyMatchedException (this.exceptions['exact'], reason, feedback);
+            this.throwBroadlyMatchedException (this.exceptions['broad'], reason, feedback);
             throw new InvalidOrder (feedback);
         }
         let orderId = this.safeStringN (data, [ 'order_id', 'orderId', 'id' ]);
@@ -1478,10 +1554,8 @@ export default class predictasiax extends Exchange {
             orderId = this.safeString2 (nested, 'order_id', 'id', this.safeString (attribution, 'order_id'));
         }
         const amount = this.safeString (request, 'size');
-        const fills: Dict[] = this.safeList (data, 'fills', []);
         // fills against the other outcome's orders are listed apart; their price is this order's own price per share
-        const otherFills: Dict[] = this.safeList2 (data, 'mint_fills', 'mintFills', []);
-        const allFills: Dict[] = this.arrayConcat (fills, otherFills);
+        const allFills: Dict[] = this.arrayConcat (this.safeList (data, 'fills', []), this.safeList2 (data, 'mint_fills', 'mintFills', []));
         const allFillsLength = allFills.length;
         let filled: Str = undefined;
         let cost: Str = undefined;
@@ -1647,27 +1721,32 @@ export default class predictasiax extends Exchange {
         }
         let wantedId: Str = undefined;
         if (outcome !== undefined) {
-            const resolved = await this.resolve (outcome);
+            const resolved = await this.resolveMarketOutcome (outcome);
             request['market_id'] = this.safeString (resolved, 'marketId');
             wantedId = this.safeString (this.safeDict (resolved, 'outcome', {}), 'outcomeId');
         }
         if (since !== undefined) {
             request['from_ms'] = since;
         }
-        const pageLimit = this.safeInteger (this.options, 'ordersPageLimit', 200);
+        const pageLimit: number = this.safeInteger (this.options, 'ordersPageLimit', 200);
         request['limit'] = pageLimit;
         if (limit !== undefined) {
-            request['limit'] = Math.min (limit, pageLimit);
+            const limitValue = this.parseToInt (limit);
+            if ((limitValue !== undefined) && (pageLimit !== undefined) && (limitValue < pageLimit)) {
+                request['limit'] = limitValue;
+            }
         }
         const response = await this.privateGetOrders (this.withAccount (request, params));
         const data = this.unwrap (response);
         const rows: Dict[] = this.safeList (data, 'orders', []);
-        const orders: PredictionOrder[] = [];
+        // raw rows of the wanted outcome; callers parse them with parsePredictionOrders
+        const orders: Dict[] = [];
         const rowsLength = rows.length;
         for (let i = 0; i < rowsLength; i++) {
-            const order = this.parsePredictionOrder (this.safeDict (rows, i, {}));
+            const row = this.safeDict (rows, i, {});
+            const order = this.parsePredictionOrder (row);
             if ((wantedId === undefined) || (this.safeString (order, 'outcomeId') === wantedId)) {
-                orders.push (order);
+                orders.push (row);
             }
         }
         return { 'orders': orders, 'cursor': this.safeString (data, 'next_cursor') };
@@ -1687,8 +1766,8 @@ export default class predictasiax extends Exchange {
     override async fetchOrders (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         const status = this.safeString (params, 'status');
         const page = await this.fetchOrdersPage (outcome, since, limit, status, this.omit (params, 'status'));
-        const orders: PredictionOrder[] = this.safeList (page, 'orders', []);
-        return this.filterBySinceLimit (this.sortBy (orders, 'timestamp'), since, limit) as PredictionOrder[];
+        const orders = this.safeList (page, 'orders', []);
+        return this.parsePredictionOrders (orders, undefined, since, limit);
     }
 
     /**
@@ -1704,8 +1783,8 @@ export default class predictasiax extends Exchange {
      */
     override async fetchOpenOrders (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         const page = await this.fetchOrdersPage (outcome, since, limit, 'open,partially_filled', params);
-        const orders: PredictionOrder[] = this.safeList (page, 'orders', []);
-        return this.filterBySinceLimit (this.sortBy (orders, 'timestamp'), since, limit) as PredictionOrder[];
+        const orders = this.safeList (page, 'orders', []);
+        return this.parsePredictionOrders (orders, undefined, since, limit);
     }
 
     /**
@@ -1721,8 +1800,8 @@ export default class predictasiax extends Exchange {
      */
     override async fetchClosedOrders (outcome: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         const page = await this.fetchOrdersPage (outcome, since, limit, 'filled,cancelled,expired,rejected', params);
-        const orders: PredictionOrder[] = this.safeList (page, 'orders', []);
-        return this.filterBySinceLimit (this.sortBy (orders, 'timestamp'), since, limit) as PredictionOrder[];
+        const orders = this.safeList (page, 'orders', []);
+        return this.parsePredictionOrders (orders, undefined, since, limit);
     }
 
     /**
@@ -1761,12 +1840,12 @@ export default class predictasiax extends Exchange {
                 pageParams = this.extend (params, { 'cursor': cursor });
             }
             const page = await this.fetchOrdersPage (outcome, undefined, undefined, undefined, pageParams);
-            const orders: PredictionOrder[] = this.safeList (page, 'orders', []);
-            const ordersLength = orders.length;
-            for (let i = 0; i < ordersLength; i++) {
-                const order = this.safeDict (orders, i, {});
+            const rows: Dict[] = this.safeList (page, 'orders', []);
+            const rowsLength = rows.length;
+            for (let i = 0; i < rowsLength; i++) {
+                const order = this.parsePredictionOrder (this.safeDict (rows, i, {}));
                 if (this.safeString (order, 'id') === id) {
-                    return order as PredictionOrder;
+                    return order;
                 }
             }
             cursor = this.safeString (page, 'cursor');
@@ -1826,7 +1905,7 @@ export default class predictasiax extends Exchange {
     async cancelAllOrders (outcome: Str = undefined, params: Dict = {}): Promise<PredictionOrder[]> {
         const request: Dict = {};
         if (outcome !== undefined) {
-            const resolved = await this.resolve (outcome);
+            const resolved = await this.resolveMarketOutcome (outcome);
             request['market_id'] = this.safeString (resolved, 'marketId');
         }
         const response = await this.privatePostOrdersCancelAll (this.extend (request, params));
@@ -1866,6 +1945,7 @@ export default class predictasiax extends Exchange {
         let pathWithQuery = '/v1/' + implodedPath;
         const requestHeaders: Dict = this.extend ({ 'Accept': 'application/json' }, extraHeaders);
         let requestBody: Str = undefined;
+        let bodyString: string = '';
         if ((method === 'GET') || (method === 'DELETE')) {
             if (!this.isEmpty (query)) {
                 const qs = this.urlencode (this.keysort (query));
@@ -1873,7 +1953,8 @@ export default class predictasiax extends Exchange {
                 pathWithQuery += '?' + qs;
             }
         } else {
-            requestBody = this.json (query);
+            bodyString = this.json (query);
+            requestBody = bodyString;
             requestHeaders['Content-Type'] = 'application/json';
         }
         if (access === 'private') {
@@ -1884,10 +1965,6 @@ export default class predictasiax extends Exchange {
                 // HMAC: base64 (HMAC-SHA256 (secret, timestamp \n nonce \n METHOD \n path?query \n body))
                 const timestamp = this.numberToString (this.seconds ());
                 const nonce = this.uuid22 () + this.uuid16 ();
-                let bodyString = '';
-                if (requestBody !== undefined) {
-                    bodyString = requestBody;
-                }
                 const canonical = timestamp + '\n' + nonce + '\n' + method.toUpperCase () + '\n' + pathWithQuery + '\n' + bodyString;
                 requestHeaders['PAX-ADDRESS'] = apiKey;
                 requestHeaders['PAX-TIMESTAMP'] = timestamp;
@@ -1922,8 +1999,8 @@ export default class predictasiax extends Exchange {
         }
         const feedback = this.id + ' ' + body;
         if (errorCode !== undefined) {
-            this.throwExactlyMatchedException (this.safeDict (this.exceptions, 'exact', {}), errorCode, feedback);
-            this.throwBroadlyMatchedException (this.safeDict (this.exceptions, 'broad', {}), errorCode, feedback);
+            this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, feedback);
+            this.throwBroadlyMatchedException (this.exceptions['broad'], errorCode, feedback);
             if (code === 404) {
                 throw new BadRequest (feedback);
             }
