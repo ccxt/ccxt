@@ -165,6 +165,8 @@ function testDecimalToPrecision () {
     assert (exchange.decimalToPrecision ('0.000123456700', ROUND, 0.00012, TICK_SIZE) === '0.00012');
     assert (exchange.decimalToPrecision ('0.0001234567', ROUND, 0.00013, TICK_SIZE) === '0.00013');
     assert (exchange.decimalToPrecision ('0.0001234567', TRUNCATE, 0.00013, TICK_SIZE) === '0');
+    assert (exchange.decimalToPrecision ('-0.0001234567', TRUNCATE, 0.00013, TICK_SIZE) === '0');
+    assert (exchange.decimalToPrecision ('-35.5', TRUNCATE, 100, TICK_SIZE) === '0');
     assert (exchange.decimalToPrecision ('101.000123456700', ROUND, 100, TICK_SIZE) === '100');
     assert (exchange.decimalToPrecision ('0.000123456700', ROUND, 100, TICK_SIZE) === '0');
     assert (exchange.decimalToPrecision ('165', TRUNCATE, 110, TICK_SIZE) === '110');
