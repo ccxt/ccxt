@@ -16,6 +16,7 @@ services:
     image: ccxt-otelcol:${OTELCOL_VERSION:-0.150.1}
     container_name: ccxt-otelcol
     command: ["--config=/etc/otelcol/config.yaml"]
+    depends_on: [docker-socket-proxy]
     env_file:
       - path: ${OTELCOL_ENV_FILE:-/root/ccxt-otelcol.env}
         required: true
@@ -39,7 +40,6 @@ services:
       - /var/log/nginx:/var/log/nginx:ro
       - /var/log/journal:/var/log/journal:ro
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
       - otelcol-storage:/var/lib/otelcol
     healthcheck:
       # health_check extension on 127.0.0.1:13133; bash's /dev/tcp avoids shipping curl.
@@ -57,6 +57,34 @@ services:
       options:
         max-size: 10m
         max-file: "3"
+
+  # docker_stats reads containers (list, inspect, stats) and events. Mounting /var/run/docker.sock
+  # into the collector would give it the whole Docker API: :ro on a socket limits nothing, and
+  # with root that is root on the host. This HAProxy filter holds the socket instead and answers
+  # 403 to everything else: POST stays 0, so even the allowed sections are GET/HEAD only, and
+  # images, volumes, networks, exec, build, swarm and the rest stay closed.
+  docker-socket-proxy:
+    image: ghcr.io/tecnativa/docker-socket-proxy:v0.5.0
+    container_name: ccxt-otelcol-docker-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: "1"
+      # on by default in the image, and docker_stats needs them: EVENTS, PING, VERSION
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    # Loopback only. The collector runs on the host network, so it reaches 127.0.0.1:2375.
+    ports: ["127.0.0.1:2375:2375"]
+    read_only: true
+    tmpfs: [/run, /tmp]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 64m
+    cpus: 0.25
+    logging:
+      driver: local
+      options:
+        max-size: 5m
+        max-file: "2"
 
 volumes:
   otelcol-storage: {}

@@ -62,7 +62,9 @@ receivers:
 
   # ---------------------------------------------------------------- metrics: containers
   docker_stats:
-    endpoint: unix:///var/run/docker.sock
+    # Through docker-socket-proxy (compose.yaml), which allows only GET/HEAD on containers,
+    # events, ping and version: the collector never holds the Docker socket itself.
+    endpoint: tcp://127.0.0.1:2375
     collection_interval: 60s
     timeout: 20s
     # Must not exceed the daemon's API version: `docker version --format '{{.Server.APIVersion}}'`.
@@ -510,7 +512,12 @@ processors:
       - replace_pattern(log.body, "(?i)(bearer\\s+)[A-Za-z0-9._~+/=-]+", "$${1}<redacted>") where IsString(log.body)
       - replace_pattern(log.body, "\\b(?:phc|phx|sk)[_-][A-Za-z0-9_-]{16,}", "<redacted>") where IsString(log.body)
       - flatten(log.attributes)
-      - delete_matching_keys(log.attributes, "(?i)(^|\\.)(remote_?addr(ess)?|client_?ip|client\\.address|ip|x-forwarded-for|x-real-ip|cf-connecting-ip|authorization|cookie|set-cookie|x-api-key|password|secret|token)$")
+      # Network identity: exact key names (or a key's last dotted segment).
+      - delete_matching_keys(log.attributes, "(?i)(^|\\.)(remote_?addr(ess)?|client_?ip|client\\.address|ip|x-forwarded-for|x-real-ip|cf-connecting-ip|authorization|cookie|set-cookie)$")
+      # Credentials: anywhere in the key, so apiKey, api_key, x-api-key, apiSecret, privateKey,
+      # passwd and credentials all go. "token" only at the end of a key (access_token, authToken):
+      # prompt_tokens, tokens_in and token_count are counts, and stay.
+      - delete_matching_keys(log.attributes, "(?i)(passw(or)?d|secret|api[_-]?key|private[_-]?key|signature|credential|token$)")
       - replace_all_patterns(log.attributes, "value", "\\b(?:[0-9]{1,3}\\.){3}[0-9]{1,3}\\b", "<ip>")
       - replace_all_patterns(log.attributes, "value", "\\b[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){7}\\b", "<ip>")
       - replace_all_patterns(log.attributes, "value", "\\b[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?", "<ip>")

@@ -73,6 +73,10 @@ nope "no query string in service url"   "s3cr3t"
 check "router file -> service.name"     'any(.[]; .service=="order-router-web" and .body=="incoming request" and .sev=="INFO")'
 check "router error is ERROR"           'any(.[]; .service=="order-router-web" and .sev=="ERROR" and .body=="route failed")'
 check "ai proxy kind becomes body"      'any(.[]; .service=="ccxt-ai-proxy" and .body=="ai_proxy")'
+for n in 1 2 3 4 5 6 7 8 9; do
+    nope "credential-like key $n dropped"  "PROBEK$n"
+done
+check "token counts are not credentials" 'any(.[]; .body=="credential probe" and .attrs.prompt_tokens==12 and .attrs.tokens_in==7)'
 grep -qF '"deployment.environment"' <<<"$raw" && echo "PASS  deployment.environment present" || { echo "FAIL  deployment.environment missing"; fail=1; }
 
 exit "$fail"
