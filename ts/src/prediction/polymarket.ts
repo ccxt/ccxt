@@ -1979,13 +1979,15 @@ export default class polymarket extends Exchange {
             const targetId = this.safeString (target, 'conditionId') as string;
             if (this.safeString (target, 'version') === 'v2') {
                 // a protocol v2 redemption names the exact token amount, read from the chain
-                const v2Calls: Dict[] = await this.buildRedeemCallsV2 (targetId, walletAddr, approve);
-                const v2CallsLength = v2Calls.length;
-                if (v2CallsLength === 0) {
+                const v2Calls = await this.buildRedeemCallsV2 (targetId, walletAddr, approve);
+                // an empty result means the wallet holds nothing: compare the typed list's length
+                const callsBefore = calls.length;
+                calls = this.arrayConcat (calls, v2Calls);
+                const callsAfter = calls.length;
+                if (callsAfter === callsBefore) {
                     skipped.push ({ 'conditionId': targetId, 'reason': 'the wallet holds no tokens of this market' });
                     continue;
                 }
-                calls = this.arrayConcat (calls, v2Calls);
             } else {
                 calls = this.arrayConcat (calls, this.buildRedeemCalls (targetId, this.safeBool (target, 'negRisk', false), approve));
             }
@@ -2402,7 +2404,10 @@ export default class polymarket extends Exchange {
         if ((conditionId.indexOf ('0x') !== 0) || (conditionWord.length !== 64)) {
             throw new BadRequest (this.id + ' redeemPositions() expects a bytes32 hex condition id, got ' + conditionId);
         }
-        const adapterKey = (negRisk) ? 'negRiskCtfCollateralAdapter' : 'ctfCollateralAdapter';
+        let adapterKey = 'ctfCollateralAdapter';
+        if (negRisk === true) {
+            adapterKey = 'negRiskCtfCollateralAdapter';
+        }
         const adapterAddr = this.safeString (this.options, adapterKey) as string;
         const calls: Dict[] = [];
         if (approve) {
