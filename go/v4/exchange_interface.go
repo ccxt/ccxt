@@ -246,6 +246,7 @@ type ICoreExchange interface {
 	SetFetchHistoryCacheSize(size int)
 	GetFetchCache() []map[string]any
 	GetReturnResponseHeaders() bool
+	GetPrecisionMode() int
 	SetReturnResponseHeaders(val bool)
 	GetHas() map[string]any
 	GetId() string
