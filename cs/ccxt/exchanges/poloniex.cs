@@ -60,6 +60,7 @@ public partial class poloniex : Exchange
                 { "fetchMarkets", true },
                 { "fetchMyTrades", true },
                 { "fetchOHLCV", true },
+                { "fetchOpenInterest", true },
                 { "fetchOpenInterestHistory", false },
                 { "fetchOpenOrder", false },
                 { "fetchOpenOrders", true },
@@ -3047,9 +3048,9 @@ public partial class poloniex : Exchange
             { "datetime", null },
         };
         // for spot
-        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen127015))
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen127072))
         {
-            for (int i = 0; i < hxLen127015.Count; i++)
+            for (int i = 0; i < hxLen127072.Count; i++)
             {
                 IDictionary<string, object> account = this.safeDict(response, i, new Dictionary<string, object>() {});
                 List<object> balances = this.safeList(account, "balances", new List<object>() {});
@@ -3377,6 +3378,65 @@ public partial class poloniex : Exchange
             { "86400000", "24h" },
         };
         return this.safeString(intervals, interval, interval);
+    }
+
+    /**
+     * @method
+     * @name poloniex#fetchOpenInterest
+     * @description retrieves the open interest of a contract trading pair
+     * @see https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
+     */
+    public async override Task<ccxt.OpenInterest> FetchOpenInterest(string symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        await this.loadMarkets();
+        Dictionary<string, object> market = this.market(symbol);
+        if (!(this.safeBool(market, "swap", false) == true))
+        {
+            throw new BadSymbol ((this.id + " fetchOpenInterest() supports swap contracts only")) ;
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
+        };
+        Dictionary<string, object> response = await this.swapPublicGetV3MarketOpenInterest(this.extend(request, parameters));
+        //
+        //    {
+        //        "code": 200,
+        //        "msg": "Success",
+        //        "data": {
+        //            "s": "BTC_USDT_PERP",
+        //            "oInterest": "110148"
+        //        }
+        //    }
+        //
+        IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
+        return new ccxt.OpenInterest(this.parseOpenInterest(data, market));
+    }
+
+    public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)
+    {
+        //
+        //    {
+        //        "s": "BTC_USDT_PERP",
+        //        "oInterest": "110148"
+        //    }
+        //
+        string? marketId = this.safeString(interest, "s");
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
+        // oInterest counts contracts, the unified amount is denominated in the base currency
+        string? contractSize = this.safeString(marketResolved, "contractSize");
+        string? contracts = this.safeString(interest, "oInterest");
+        return this.safeOpenInterest(new Dictionary<string, object>() {
+            { "info", interest },
+            { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
+            { "openInterestAmount", this.parseNumber(Precise.stringMul(contracts, contractSize)) },
+            { "openInterestValue", null },
+            { "timestamp", null },
+            { "datetime", null },
+        }, marketResolved);
     }
 
     /**
