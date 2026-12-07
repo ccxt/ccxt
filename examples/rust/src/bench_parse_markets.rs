@@ -9,7 +9,7 @@
 // on every `fetch_markets()` call.
 use ccxt::types::Market;
 use ccxt::value::KeyRead;
-use ccxt::{Binance, Config, Value};
+use ccxt::Value;
 use std::env;
 use std::fs;
 use std::time::Instant;
@@ -25,10 +25,8 @@ fn main() {
     eprintln!("read {} bytes from {path}", text.len());
 
     // text -> Value (one-shot cost, reported separately)
-    // json parsing is an exchange method now, any venue will do; built outside the timed region
-    let ex = Binance::with_config(Config::new());
     let json_t0 = Instant::now();
-    let parsed = ex.parse_json_value(Value::Str(text.into()));
+    let parsed = serde_json::from_str::<serde_json::Value>(&text).map(Value::from).unwrap_or(Value::Null);
     let json_ms = json_t0.elapsed().as_secs_f64() * 1000.0;
 
     // Accept either a top-level array or an object wrapping one under a common key.
