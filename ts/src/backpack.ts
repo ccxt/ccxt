@@ -1657,25 +1657,37 @@ export default class backpack extends Exchange {
         const windowLength = windowLimit * duration;
         const untilResolved = (until !== undefined) ? until : now;
         const defaultStart = untilResolved - windowLength;
-        let startSeconds = this.parseToInt (defaultStart / 1000); // convert milliseconds to seconds
+        let startSeconds: Int = this.parseToInt (defaultStart / 1000); // convert milliseconds to seconds
+        let endSeconds: Int = this.parseToInt (untilResolved / 1000);
         if (since !== undefined) {
-            startSeconds = this.parseToInt (since / 1000);
+            let windowStart: Int = since;
+            // Align intraday and daily windows to the first requested candle.
+            const fixedWindow = duration <= 86400000;
+            if (fixedWindow) {
+                windowStart = this.parseToInt (Math.ceil (since / duration)) * duration;
+            }
+            startSeconds = this.parseToInt (windowStart / 1000);
+            if ((until === undefined) || (fixedWindow && (limit !== undefined))) {
+                // Cap the exclusive end to the requested number of intervals.
+                const windowEnd = this.parseToInt (this.sum (windowStart, windowLength));
+                const windowEndSeconds = this.parseToInt (windowEnd / 1000);
+                if (windowEndSeconds < endSeconds) {
+                    endSeconds = windowEndSeconds;
+                }
+            }
         }
-        let endSeconds = this.parseToInt (untilResolved / 1000);
-        if ((since !== undefined) && (until === undefined)) {
-            const windowEnd = this.parseToInt (this.sum (since, windowLength));
-            const cappedEnd = (windowEnd > now) ? now : windowEnd;
-            endSeconds = this.parseToInt (cappedEnd / 1000);
+        let ohlcvs: Dict[] = [];
+        if (startSeconds < endSeconds) {
+            request['startTime'] = startSeconds;
+            request['endTime'] = endSeconds;
+            const price = this.safeString (paramsUntil, 'price');
+            const paramsOmitted: Dict = (price !== undefined) ? this.omit (paramsUntil, 'price') : paramsUntil;
+            if (price !== undefined) {
+                request['priceType'] = this.capitalize (price);
+            }
+            const response = await this.publicGetApiV1Klines (this.extend (request, paramsOmitted));
+            ohlcvs = this.toArray (response);
         }
-        request['startTime'] = startSeconds;
-        request['endTime'] = endSeconds;
-        const price = this.safeString (paramsUntil, 'price');
-        const paramsOmitted: Dict = (price !== undefined) ? this.omit (paramsUntil, 'price') : paramsUntil;
-        if (price !== undefined) {
-            request['priceType'] = this.capitalize (price);
-        }
-        const response = await this.publicGetApiV1Klines (this.extend (request, paramsOmitted));
-        const ohlcvs = this.toArray (response);
         return this.parseOHLCVs (ohlcvs, market, timeframe, since, limitResolved);
     }
 

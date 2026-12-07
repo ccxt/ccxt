@@ -445,9 +445,42 @@
         ],
         "fetchOHLCV": [
             {
+                "description": "spot since inside a candle with limit 1",
+                "method": "fetchOHLCV",
+                "forceCheckKeys": [
+                    "startTime"
+                ],
+                "url": "https://api.backpack.exchange/api/v1/klines?endTime=1796619240&interval=1m&startTime=1796619180&symbol=SOL_USDC",
+                "input": [
+                    "SOL/USDC",
+                    "1m",
+                    1796619120001,
+                    1
+                ],
+                "output": null
+            },
+            {
+                "description": "spot limit 1 caps a three-day range",
+                "method": "fetchOHLCV",
+                "forceCheckKeys": [
+                    "startTime"
+                ],
+                "url": "https://api.backpack.exchange/api/v1/klines?endTime=1796359980&interval=1m&startTime=1796359920&symbol=SOL_USDC",
+                "input": [
+                    "SOL/USDC",
+                    "1m",
+                    1796359920000,
+                    1,
+                    {
+                        "until": 1796619120000
+                    }
+                ],
+                "output": null
+            },
+            {
                 "description": "swap over maxlimit",
                 "method": "fetchOHLCV",
-                "url": "https://api.backpack.exchange/api/v1/klines?endTime=1793372602&interval=1m&startTime=1793252602&symbol=BTC_USDC_PERP",
+                "url": "https://api.backpack.exchange/api/v1/klines?endTime=1793372640&interval=1m&startTime=1793252640&symbol=BTC_USDC_PERP",
                 "input": [
                     "BTC/USDC:USDC",
                     "1m",
@@ -515,7 +548,7 @@
             {
                 "description": "swap +since +limit +until",
                 "method": "fetchOHLCV",
-                "url": "https://api.backpack.exchange/api/v1/klines?endTime=1794252602&interval=1m&startTime=1794252402&symbol=BTC_USDC_PERP",
+                "url": "https://api.backpack.exchange/api/v1/klines?endTime=1794252540&interval=1m&startTime=1794252420&symbol=BTC_USDC_PERP",
                 "input": [
                     "BTC/USDC:USDC",
                     "1m",
@@ -530,7 +563,7 @@
             {
                 "description": "swap +since -limit +until",
                 "method": "fetchOHLCV",
-                "url": "https://api.backpack.exchange/api/v1/klines?endTime=1794252602&interval=1m&startTime=1794252402&symbol=BTC_USDC_PERP",
+                "url": "https://api.backpack.exchange/api/v1/klines?endTime=1794252602&interval=1m&startTime=1794252420&symbol=BTC_USDC_PERP",
                 "input": [
                     "BTC/USDC:USDC",
                     "1m",

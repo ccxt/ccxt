@@ -3690,6 +3690,75 @@
         ],
         "fetchOHLCV": [
             {
+                "description": "spot since inside a candle with limit 1",
+                "method": "fetchOHLCV",
+                "input": [
+                    "SOL/USDC",
+                    "1m",
+                    1796619120001,
+                    1
+                ],
+                "httpResponse": [
+                    {
+                        "close": "61.7",
+                        "end": "2026-12-07 04:54:00",
+                        "high": "61.7",
+                        "low": "61.65",
+                        "open": "61.65",
+                        "quoteVolume": "1.2335",
+                        "start": "2026-12-07 04:53:00",
+                        "trades": "2",
+                        "volume": "0.02"
+                    }
+                ],
+                "parsedResponse": [
+                    [
+                        1796619180000,
+                        61.65,
+                        61.7,
+                        61.65,
+                        61.7,
+                        0.02
+                    ]
+                ]
+            },
+            {
+                "description": "spot limit 1 caps a three-day range",
+                "method": "fetchOHLCV",
+                "input": [
+                    "SOL/USDC",
+                    "1m",
+                    1796359920000,
+                    1,
+                    {
+                        "until": 1796619120000
+                    }
+                ],
+                "httpResponse": [
+                    {
+                        "close": "67.53",
+                        "end": "2026-12-04 04:53:00",
+                        "high": "67.59",
+                        "low": "67.53",
+                        "open": "67.59",
+                        "quoteVolume": "1.3512",
+                        "start": "2026-12-04 04:52:00",
+                        "trades": "2",
+                        "volume": "0.02"
+                    }
+                ],
+                "parsedResponse": [
+                    [
+                        1796359920000,
+                        67.59,
+                        67.59,
+                        67.53,
+                        67.53,
+                        0.02
+                    ]
+                ]
+            },
+            {
                 "description": "swap -since +limit -until",
                 "method": "fetchOHLCV",
                 "input": [
