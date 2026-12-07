@@ -82,7 +82,10 @@
 * [unWatchOrderBook](#unwatchorderbook)
 * [watchTicker](#watchticker)
 * [watchTickers](#watchtickers)
+* [unWatchTicker](#unwatchticker)
+* [unWatchTickers](#unwatchtickers)
 * [watchBidsAsks](#watchbidsasks)
+* [unWatchBidsAsks](#unwatchbidsasks)
 * [watchTrades](#watchtrades)
 * [watchTradesForSymbols](#watchtradesforsymbols)
 * [unWatchTradesForSymbols](#unwatchtradesforsymbols)
@@ -2138,6 +2141,58 @@ gate.watchTickers (symbols, params?)
 ```
 
 
+<a name="unWatchTicker" id="unwatchticker"></a>
+
+### unWatchTicker{docsify-ignore}
+unWatches a price ticker
+
+**Kind**: instance method of [<code>gate</code>](#gate)  
+**Returns**: <code>any</code> - status of the unwatch request
+
+**See**
+
+- https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+- https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+- https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unwatch the ticker for |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+gate.unWatchTicker (symbol, params?)
+```
+
+
+<a name="unWatchTickers" id="unwatchtickers"></a>
+
+### unWatchTickers{docsify-ignore}
+unWatches the price tickers of a list of markets
+
+**Kind**: instance method of [<code>gate</code>](#gate)  
+**Returns**: <code>any</code> - status of the unwatch request
+
+**See**
+
+- https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+- https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+- https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbols of the markets to unwatch the tickers for |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+gate.unWatchTickers (symbols, params?)
+```
+
+
 <a name="watchBidsAsks" id="watchbidsasks"></a>
 
 ### watchBidsAsks{docsify-ignore}
@@ -2161,6 +2216,31 @@ watches best bid & ask for symbols
 
 ```javascript
 gate.watchBidsAsks (symbols, params?)
+```
+
+
+<a name="unWatchBidsAsks" id="unwatchbidsasks"></a>
+
+### unWatchBidsAsks{docsify-ignore}
+unWatches best bid & ask for symbols
+
+**Kind**: instance method of [<code>gate</code>](#gate)  
+**Returns**: <code>any</code> - status of the unwatch request
+
+**See**
+
+- https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
+- https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbols of the markets to unwatch the best bid & ask for |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+gate.unWatchBidsAsks (symbols, params?)
 ```
 
 

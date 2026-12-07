@@ -1,11 +1,12 @@
 package tests.exchange.ws;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import tests.exchange.*;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -14,28 +15,29 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchOrders extends BaseTest {
-    public CompletableFuture<Object> testWatchOrders(Exchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testWatchOrders(Exchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "watchOrders";
-        Object now = exchange.milliseconds();
-        Object ends = Helpers.add(now, 15000);
-        while (Helpers.isLessThan(now, ends))
+        Long now = exchange.milliseconds();
+        Long ends = (now + 15000L);
+        while ((ends != null && (now == null || now < ends)))
         {
-            Object response = null;
+            List<?> response = null;
             Boolean success = true;
             try
             {
-                response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchOrders", new Object[]{symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+                response = (exchange.watchOrders(symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
                 if (java.util.Objects.equals(response, null))
                 {
                     throw new RuntimeException((String)(exchange.id + " watch returned undefined response")) ;
                 }
             } catch(Exception e)
             {
-                if (!Helpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                if (!TestSharedMethods.isTemporaryFailure(eCause))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -51,11 +53,11 @@ public class TestWatchOrders extends BaseTest {
                 }
                 TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
                 now = exchange.milliseconds();
-                for (var i = 0; i < Helpers.getArrayLength(response); i++)
+                for (var i = 0; i < (response == null ? 0 : response.size()); i++)
                 {
-                    TestOrder.testOrder(exchange, skippedProperties, method, Helpers.GetValue(response, i), (String) (symbol), now);
+                    TestOrder.testOrder(exchange, skippedProperties, method, exchange.safeValue(response, i), symbol, now);
                 }
-                TestSharedMethods.AssertTimestampOrder(exchange, method, (String) (symbol), response);
+                TestSharedMethods.AssertTimestampOrder(exchange, method, symbol, response);
             }
         }
         return true;

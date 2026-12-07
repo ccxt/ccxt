@@ -91,7 +91,18 @@ class PredictionExchange extends Exchange.BaseExchange {
         if (singleQuery !== undefined) {
             return [singleQuery];
         }
-        return this.safeList(params, 'queries', []);
+        // every element must be a string (a number is stringified like safeString does), so all ports see string[]
+        const rawQueries = this.toArray(this.safeList(params, 'queries', []));
+        const rawQueriesLength = rawQueries.length;
+        const queries = [];
+        for (let i = 0; i < rawQueriesLength; i++) {
+            const query = this.safeString(rawQueries, i);
+            if (query === undefined) {
+                throw new errors.BadRequest(this.id + ' params.queries must be a list of strings');
+            }
+            queries.push(query);
+        }
+        return queries;
     }
     requireEventQuery(params = {}) {
         // fetchEvents must be scoped by at least one selector — an unfiltered call would page the
@@ -112,7 +123,7 @@ class PredictionExchange extends Exchange.BaseExchange {
         const extraScopeParamsLength = extraScopeParams.length;
         let extraNames = '';
         for (let i = 0; i < extraScopeParamsLength; i++) {
-            const scopeKey = extraScopeParams[i];
+            const scopeKey = this.safeString(extraScopeParams, i, '');
             if (scopeKey in params) {
                 return undefined;
             }
@@ -154,7 +165,7 @@ class PredictionExchange extends Exchange.BaseExchange {
         }
         const sort = this.safeString(params, 'sort');
         if (sort !== undefined) {
-            let sortKey = undefined;
+            let sortKey = '';
             if (sort === 'volume') {
                 sortKey = 'volume';
             }
@@ -164,14 +175,17 @@ class PredictionExchange extends Exchange.BaseExchange {
             else if (sort === 'newest') {
                 sortKey = 'created';
             }
-            if (sortKey !== undefined) {
+            if (sortKey !== '') {
                 // normalize the sort key on every row first — sortBy reads it with a raw
                 // subscript, which raises KeyError/undefined-index in Python/PHP when a
                 // venue's parsed event omits the field (JS alone tolerates the miss)
+                const sortable = [];
                 for (let i = 0; i < result.length; i++) {
-                    result[i][sortKey] = this.safeNumber(result[i], sortKey, 0);
+                    const sortPatch = {};
+                    sortPatch[sortKey] = this.safeNumber(result[i], sortKey, 0);
+                    sortable.push(this.extend(this.safeDict(result, i, {}), sortPatch));
                 }
-                result = this.sortBy(result, sortKey, true, 0);
+                result = this.sortBy(sortable, sortKey, true, 0);
             }
         }
         const limit = this.safeInteger(params, 'limit');
@@ -179,9 +193,10 @@ class PredictionExchange extends Exchange.BaseExchange {
             // clamp to the result length: arraySlice(x, 0, limit) with limit > length panics in Go
             // via reflect Slice, and throws in C#, unlike JS/Python which return the whole array
             const resultLength = result.length;
-            let sliceEnd = limit;
-            if (sliceEnd > resultLength) {
-                sliceEnd = resultLength;
+            const limitValue = this.safeInteger(params, 'limit', 0);
+            let sliceEnd = resultLength;
+            if (limitValue < resultLength) {
+                sliceEnd = limitValue;
             }
             result = this.arraySlice(result, 0, sliceEnd);
         }
@@ -204,7 +219,7 @@ class PredictionExchange extends Exchange.BaseExchange {
         }
         return result;
     }
-    filterEventsBySearchIn(events, queries, searchIn = undefined) {
+    filterEventsBySearchIn(events, queries = undefined, searchIn = undefined) {
         // keep events whose title and/or description contains one of the queries (searchIn defaults to 'both')
         // own-line length read so the regex transpiler uses count() (array) not strlen() (string)
         let queriesLength = 0;
@@ -224,15 +239,9 @@ class PredictionExchange extends Exchange.BaseExchange {
             let matched = false;
             for (let qi = 0; qi < queriesLength; qi++) {
                 const q = this.safeString(queries, qi, '').toLowerCase();
-                if (title === undefined) {
-                    throw new errors.ExchangeError(this.id + ' filterEventsBySearchIn() missing title');
-                }
                 if (checkTitle && (title.indexOf(q) >= 0)) {
                     matched = true;
                     break;
-                }
-                if (description === undefined) {
-                    throw new errors.ExchangeError(this.id + ' filterEventsBySearchIn() missing description');
                 }
                 if (checkDescription && (description.indexOf(q) >= 0)) {
                     matched = true;
@@ -296,15 +305,16 @@ class PredictionExchange extends Exchange.BaseExchange {
             let matched = false;
             for (let ti = 0; ti < eventTags.length; ti++) {
                 const tag = eventTags[ti];
-                let tagLabel = undefined;
+                // a tag without a label reads as '' and normalizes to an empty key, which matches nothing
+                let tagLabel = '';
                 if (typeof tag === 'string') {
-                    tagLabel = tag;
+                    tagLabel = this.safeString(eventTags, ti, '');
                 }
                 else {
-                    tagLabel = this.safeString2(tag, 'slug', 'title');
+                    tagLabel = this.safeString2(tag, 'slug', 'title', '');
                 }
-                if (tagLabel !== undefined) {
-                    const tagKey = this.normalizeTagKey(tagLabel);
+                const tagKey = this.normalizeTagKey(tagLabel);
+                if (tagKey !== '') {
                     for (let wi = 0; wi < wanted.length; wi++) {
                         if (tagKey.indexOf(wanted[wi]) >= 0) {
                             matched = true;
@@ -454,7 +464,7 @@ class PredictionExchange extends Exchange.BaseExchange {
             return this.safeString(outcomeObj, 'outcome');
         }
         const outcomeObjValue = this.safeOutcome(outcomeIdOrSymbol);
-        return outcomeObjValue['outcome'];
+        return this.safeString(outcomeObjValue, 'outcome');
     }
     shortenSlug(slug) {
         const replacements = {
@@ -588,7 +598,8 @@ class PredictionExchange extends Exchange.BaseExchange {
         // strip the alias back off the stored rows — venues assemble user-visible event
         // structures from this.markets (hyperliquid groups its outcome markets that way),
         // so a leftover 'symbol' key would leak the deprecated field back to the caller
-        const marketKeys = Object.keys(stored);
+        const storedCopy = this.extend({}, stored);
+        const marketKeys = Object.keys(storedCopy);
         for (let i = 0; i < marketKeys.length; i++) {
             const key = marketKeys[i];
             stored[key] = this.omit(this.safeDict(stored, key, {}), 'symbol');
@@ -611,7 +622,10 @@ class PredictionExchange extends Exchange.BaseExchange {
         }
         const outcomesList = this.safeList(market, 'outcomes', []);
         for (let j = 0; j < outcomesList.length; j++) {
-            const oc = outcomesList[j];
+            const oc = this.safeDict(outcomesList, j);
+            if (oc === undefined) {
+                continue;
+            }
             let ocSymbol = this.safeString2(oc, 'outcome', 'symbol');
             const ocId = this.safeString2(oc, 'outcomeId', 'id');
             // assign unconditionally — safeString2 keeps the canonical key when present
@@ -693,28 +707,28 @@ class PredictionExchange extends Exchange.BaseExchange {
         // loadMarkets()/populateOutcomes() rebuild the lookup caches explicitly (the setMarkets
         // override is not dispatched by the base loadMarkets under the Go/C#/Java transpilers)
         if (outcomes !== undefined) {
-            let missing = [];
+            const wasWarm = (this.outcomes !== undefined) && !this.isEmpty(this.outcomes);
+            const loadAll = this.safeBool(this.options, 'loadAllOutcomes', false);
+            if (loadAll && !wasWarm && !reload) {
+                // same trade-off as loadOutcome: on venues where the whole universe is one cheap
+                // request (hyperliquid), a cold miss bulk-warms once instead of fetching per outcome
+                let coldMiss = false;
+                for (let i = 0; i < outcomes.length; i++) {
+                    if (!this.hasOutcome(outcomes[i])) {
+                        coldMiss = true;
+                    }
+                }
+                if (coldMiss) {
+                    await this.loadOutcomes();
+                }
+            }
+            const missing = [];
             for (let i = 0; i < outcomes.length; i++) {
                 if (reload || !this.hasOutcome(outcomes[i])) {
                     missing.push(outcomes[i]);
                 }
             }
-            let missingLength = missing.length;
-            const wasWarm = (this.outcomes !== undefined) && !this.isEmpty(this.outcomes);
-            const loadAll = this.safeBool(this.options, 'loadAllOutcomes', false);
-            if ((missingLength > 0) && (loadAll) && !wasWarm && !reload) {
-                // same trade-off as loadOutcome: on venues where the whole universe is one cheap
-                // request (hyperliquid), a cold miss bulk-warms once instead of fetching per outcome
-                await this.loadOutcomes();
-                const stillMissing = [];
-                for (let i = 0; i < missingLength; i++) {
-                    if (!this.hasOutcome(missing[i])) {
-                        stillMissing.push(missing[i]);
-                    }
-                }
-                missing = stillMissing;
-                missingLength = missing.length;
-            }
+            const missingLength = missing.length;
             if (missingLength > 0) {
                 await this.fetchOutcomes(missing);
             }
@@ -737,7 +751,7 @@ class PredictionExchange extends Exchange.BaseExchange {
      */
     async fetchOutcomes(outcomeSymbols) {
         for (let i = 0; i < outcomeSymbols.length; i++) {
-            await this.fetchOutcome(outcomeSymbols[i]);
+            await this.fetchOutcome(this.safeString(outcomeSymbols, i, ''));
         }
         return this.outcomes;
     }
@@ -801,8 +815,6 @@ class PredictionExchange extends Exchange.BaseExchange {
         const letters = 'abcdefghijklmnopqrstuvwxyz';
         for (let i = 0; i < rawWords.length; i++) {
             const word = rawWords[i];
-            // inline .length so the php transpiler emits strlen() — the standalone
-            // `const n = str.length;` statement form wrongly becomes count() (array)
             if (word.length === 0) {
                 continue;
             }
@@ -1510,7 +1522,7 @@ class PredictionExchange extends Exchange.BaseExchange {
         const rows = this.toArray(trades);
         let results = [];
         for (let i = 0; i < rows.length; i++) {
-            const parsed = this.parsePredictionTrade(rows[i], outcomeObj);
+            const parsed = this.parsePredictionTrade(this.safeDict(rows, i, {}), outcomeObj);
             const trade = this.extend(parsed, params);
             results.push(trade);
         }
@@ -1535,7 +1547,7 @@ class PredictionExchange extends Exchange.BaseExchange {
         const rows = this.toArray(orders);
         let results = [];
         for (let i = 0; i < rows.length; i++) {
-            const parsed = this.parsePredictionOrder(rows[i], outcomeObj);
+            const parsed = this.parsePredictionOrder(this.safeDict(rows, i, {}), outcomeObj);
             const order = this.extend(parsed, params);
             results.push(order);
         }
@@ -1560,7 +1572,7 @@ class PredictionExchange extends Exchange.BaseExchange {
         const rows = this.toArray(positions);
         const results = [];
         for (let i = 0; i < rows.length; i++) {
-            const parsed = this.parsePredictionPosition(rows[i]);
+            const parsed = this.parsePredictionPosition(this.safeDict(rows, i, {}));
             const position = this.extend(parsed, params);
             results.push(position);
         }
@@ -1596,7 +1608,7 @@ class PredictionExchange extends Exchange.BaseExchange {
     // per-language prediction base skeletons don't carry; this base
     // sendEvmTransaction dispatches to the exchange's signEvmTransaction override
     padHexToEven(hex) {
-        if (hex === undefined) {
+        if (hex === '') {
             return '';
         }
         // prepend a nibble so the hex has an even number of characters (whole bytes)
@@ -1615,11 +1627,11 @@ class PredictionExchange extends Exchange.BaseExchange {
         return '000000000000000000000000' + stripped;
     }
     rlpEncodeBytes(hex) {
-        if (hex === undefined) {
-            return '';
-        }
         // RLP-encodes a single byte string (hex without 0x) per the Ethereum RLP spec
         const byteLength = this.parseToInt(hex.length / 2);
+        if (byteLength === undefined) {
+            return '';
+        }
         if (byteLength === 0) {
             return '80';
         }
@@ -1630,7 +1642,10 @@ class PredictionExchange extends Exchange.BaseExchange {
             return this.intToBase16(128 + byteLength) + hex;
         }
         let lengthHex = this.intToBase16(byteLength);
-        lengthHex = this.padHexToEven(lengthHex);
+        const lengthHexLength = lengthHex.length;
+        if ((lengthHexLength % 2) !== 0) {
+            lengthHex = '0' + lengthHex;
+        }
         const lengthOfLength = this.parseToInt(lengthHex.length / 2);
         return this.intToBase16(183 + lengthOfLength) + lengthHex + hex;
     }
@@ -1640,11 +1655,17 @@ class PredictionExchange extends Exchange.BaseExchange {
             concatenated = concatenated + this.safeString(items, i, '');
         }
         const byteLength = this.parseToInt(concatenated.length / 2);
+        if (byteLength === undefined) {
+            return '';
+        }
         if (byteLength < 56) {
             return this.intToBase16(192 + byteLength) + concatenated;
         }
         let lengthHex = this.intToBase16(byteLength);
-        lengthHex = this.padHexToEven(lengthHex);
+        const lengthHexLength = lengthHex.length;
+        if ((lengthHexLength % 2) !== 0) {
+            lengthHex = '0' + lengthHex;
+        }
         const lengthOfLength = this.parseToInt(lengthHex.length / 2);
         return this.intToBase16(247 + lengthOfLength) + lengthHex + concatenated;
     }
@@ -1657,7 +1678,10 @@ class PredictionExchange extends Exchange.BaseExchange {
             return '';
         }
         let hex = this.intToBase16(value);
-        hex = this.padHexToEven(hex);
+        const hexLength = hex.length;
+        if ((hexLength % 2) !== 0) {
+            hex = '0' + hex;
+        }
         return hex;
     }
     hexToRlpBytes(hexValue) {
@@ -1711,6 +1735,9 @@ class PredictionExchange extends Exchange.BaseExchange {
         return await this.ethRpc(rpcUrl, 'eth_sendRawTransaction', [signed]);
     }
     async waitForTransactionReceipt(rpcUrl, txHash, timeout = 60000) {
+        if (txHash === undefined) {
+            throw new errors.ArgumentsRequired(this.id + ' waitForTransactionReceipt() requires a txHash argument');
+        }
         const start = this.milliseconds();
         while ((this.milliseconds() - start) < timeout) {
             const receipt = await this.ethRpc(rpcUrl, 'eth_getTransactionReceipt', [txHash]);

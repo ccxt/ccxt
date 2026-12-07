@@ -112,7 +112,7 @@ class alpaca extends \ccxt\async\alpaca {
         //    ]
         //
         $ticker = $this->parse_ticker($message);
-        $symbol = $ticker['symbol'];
+        $symbol = $this->safe_string($ticker, 'symbol');
         $tickerSymbol = $this->safe_string($ticker, 'symbol', '');
         $messageHash = 'ticker:' . $tickerSymbol;
         if ($symbol !== null) {
@@ -672,7 +672,8 @@ class alpaca extends \ccxt\async\alpaca {
                 'key' => $this->apiKey,
                 'secret' => $this->secret,
             );
-            if ($url === $this->safe_string($this->safe_dict($this->urls['api'], 'ws'), 'trading')) {
+            $tradingUrl = $this->safe_string($this->safe_dict($this->urls['api'], 'ws'), 'trading');
+            if ($url === $tradingUrl) {
                 // this auth request is being deprecated in test environment
                 $request = array(
                     'action' => 'authenticate',
@@ -687,7 +688,7 @@ class alpaca extends \ccxt\async\alpaca {
         return Async\await($future);
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //    {
         //        "T": "error",

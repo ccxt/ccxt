@@ -327,6 +327,9 @@ class Exchange extends Exchange$1["default"] {
     contractPublicGetFairPriceSymbol(params = {}) {
         return this.request('fair_price/{symbol}', ['contract', 'public'], 'GET', params, { 'cost': 2 });
     }
+    contractPublicGetFundingRate(params = {}) {
+        return this.request('funding_rate', ['contract', 'public'], 'GET', params, { 'cost': 2 });
+    }
     contractPublicGetFundingRateSymbol(params = {}) {
         return this.request('funding_rate/{symbol}', ['contract', 'public'], 'GET', params, { 'cost': 2 });
     }

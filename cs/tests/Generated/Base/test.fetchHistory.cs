@@ -14,8 +14,8 @@ public partial class BaseTest
                 { "fetchHistoryCacheSize", 2 },
                 { "enableRateLimit", false },
             });
-            Assert(isEqual(exchangeProp(exchange, "fetchHistoryCacheSize"), 2), "fetchHistoryCacheSize should be 2");
-            bool trueAssertion = isEqual(exchange.parseNumber(null), null);
+            Assert((exchange.fetchHistoryCacheSize == 2), "fetchHistoryCacheSize should be 2");
+            bool trueAssertion = (exchange.parseNumber(null) == null);
             try
             {
                 await exchange.fetch2("sample1");
@@ -23,7 +23,7 @@ public partial class BaseTest
             {
                 Assert(trueAssertion); // just skip
             }
-            Assert((getArrayLength((exchange.getFetchCache())) == 1), "fetchHistoryCache should be an array with 1 element");
+            Assert((((exchange.getFetchCache())?.Count ?? 0) == 1), "fetchHistoryCache should be an array with 1 element");
             try
             {
                 await exchange.fetch2("sample2");
@@ -31,7 +31,7 @@ public partial class BaseTest
             {
                 Assert(trueAssertion); // just skip
             }
-            Assert((getArrayLength((exchange.getFetchCache())) == 2), "fetchHistoryCache should be an array with 2 elements");
+            Assert((((exchange.getFetchCache())?.Count ?? 0) == 2), "fetchHistoryCache should be an array with 2 elements");
             try
             {
                 await exchange.fetch2("sample3");
@@ -39,8 +39,8 @@ public partial class BaseTest
             {
                 Assert(trueAssertion); // just skip
             }
-            Assert((getArrayLength((exchange.getFetchCache())) == 2), "fetchHistoryCache should be an array with 2 elements");
-            Assert(isLessThan(add(1, 1), 3), "sample Assertion");
+            Assert((((exchange.getFetchCache())?.Count ?? 0) == 2), "fetchHistoryCache should be an array with 2 elements");
+            Assert((1L + 1L) < 3, "sample Assertion");
         }
         // async function testFetchHistoryDerived () {
         //     const exchange = new ccxt.coinbase ({

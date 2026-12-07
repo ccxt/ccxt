@@ -1565,7 +1565,7 @@ cancels an order and places a new order
 | params.positionSide | <code>string</code> | No | *contract only* position direction, required for single position as BOTH, for both long and short positions only LONG or SHORT can be chosen, defaults to LONG if empty |
 | params.reduceOnly | <code>string</code> | No | *contract only* true or false, default=false for single position mode. this parameter is not accepted for both long and short positions mode |
 | params.priceRate | <code>float</code> | No | *contract only* for type TRAILING_STOP_Market or TRAILING_TP_SL, Max = 1 |
-| params.workingType | <code>string</code> | No | *contract only* StopPrice trigger price types, MARK_PRICE (default), CONTRACT_PRICE, or INDEX_PRICE |
+| params.workingType | <code>string</code> | No | *contract only* StopPrice trigger price types, MARK_PRICE (default) or CONTRACT_PRICE |
 
 
 ```javascript

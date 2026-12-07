@@ -93,17 +93,17 @@ func TestClone() {
 		"y": "hello",
 		"z": nil,
 	}
-	var simpleClone any = exchange.Clone(simpleOrig)
-	assert(ccxt.IsEqual(ccxt.GetValue(simpleClone, "x"), 1), "clone A: x")
-	assert(ccxt.IsEqual(ccxt.GetValue(simpleClone, "y"), "hello"), "clone A: y")
-	assert(ccxt.IsEqual(ccxt.GetValue(simpleClone, "z"), nil), "clone A: z")
-	ccxt.AddElementToObject(simpleClone, "x", 999)
-	ccxt.AddElementToObject(simpleClone, "y", "mutated")
+	var simpleClone map[string]any = exchange.CloneMap(simpleOrig)
+	assert(IsEqual(simpleClone["x"], 1), "clone A: x")
+	assert(IsEqual(simpleClone["y"], "hello"), "clone A: y")
+	assert(IsEqual(simpleClone["z"], nil), "clone A: z")
+	simpleClone["x"] = 999
+	simpleClone["y"] = "mutated"
 	assert((simpleOrig["x"] == 1), "clone A: mutating clone must not change original x")
 	assert((simpleOrig["y"] == "hello"), "clone A: mutating clone must not change original y")
 	// mutating the original must not affect an already-taken clone
 	simpleOrig["x"] = 42
-	assert(ccxt.IsEqual(ccxt.GetValue(simpleClone, "x"), 999), "clone A: mutating original must not change clone x")
+	assert(IsEqual(simpleClone["x"], 999), "clone A: mutating original must not change clone x")
 	// -------------------------------------------------------------------------
 	// --- test B: nested object – verify clone is a shallow copy (top-level keys independent) ---
 	var nestedOrig map[string]any = map[string]any{
@@ -113,33 +113,35 @@ func TestClone() {
 			"inner": "original",
 		},
 	}
-	var nestedClone any = exchange.Clone(nestedOrig)
+	var nestedClone map[string]any = exchange.CloneMap(nestedOrig)
 	// top-level scalar: independent
-	ccxt.AddElementToObject(nestedClone, "top", "cloned")
+	nestedClone["top"] = "cloned"
 	assert((nestedOrig["top"] == "original"), "clone B: top-level scalar independence – original unchanged")
-	assert(ccxt.IsEqual(ccxt.GetValue(nestedClone, "top"), "cloned"), "clone B: top-level scalar independence – clone updated")
+	assert(IsEqual(nestedClone["top"], "cloned"), "clone B: top-level scalar independence – clone updated")
 	nestedOrig["top"] = "changed_orig"
-	assert(ccxt.IsEqual(ccxt.GetValue(nestedClone, "top"), "cloned"), "clone B: changing original top must not affect clone")
+	assert(IsEqual(nestedClone["top"], "cloned"), "clone B: changing original top must not affect clone")
 	// -------------------------------------------------------------------------
 	// --- test C: cloning an empty object ---
-	var emptyClone any = exchange.Clone(map[string]any{})
-	assert((len(ccxt.ObjectKeys(emptyClone)) == 0), "clone C: cloning empty object gives empty object")
-	ccxt.AddElementToObject(emptyClone, "newKey", "injected")
+	var emptyClone map[string]any = exchange.CloneMap(map[string]any{})
+	assert((len(emptyClone) == 0), "clone C: cloning empty object gives empty object")
+	emptyClone["newKey"] = "injected"
 	// confirm the operation didn't throw and the value was set
-	assert(ccxt.IsEqual(ccxt.GetValue(emptyClone, "newKey"), "injected"), "clone C: can add key to clone of empty object")
+	assert(IsEqual(emptyClone["newKey"], "injected"), "clone C: can add key to clone of empty object")
 	// -------------------------------------------------------------------------
 	// --- test D: cloning an object with undefined values preserves those keys ---
 	var withUndef map[string]any = map[string]any{
 		"present": "yes",
 		"absent":  nil,
 	}
-	var undefClone any = exchange.Clone(withUndef)
-	assert(ccxt.InOp(undefClone, "present"), "clone D: present key must exist in clone")
-	assert(ccxt.IsEqual(ccxt.GetValue(undefClone, "present"), "yes"), "clone D: present value preserved")
-	assert(ccxt.InOp(undefClone, "absent"), "clone D: undefined key must still exist in clone")
-	assert(ccxt.IsEqual(ccxt.GetValue(undefClone, "absent"), nil), "clone D: undefined value preserved")
+	var undefClone map[string]any = exchange.CloneMap(withUndef)
+	_, hasIn1 := undefClone["present"]
+	assert(hasIn1, "clone D: present key must exist in clone")
+	assert(IsEqual(undefClone["present"], "yes"), "clone D: present value preserved")
+	_, hasIn2 := undefClone["absent"]
+	assert(hasIn2, "clone D: undefined key must still exist in clone")
+	assert(IsEqual(undefClone["absent"], nil), "clone D: undefined value preserved")
 	// mutate clone – original untouched
-	ccxt.AddElementToObject(undefClone, "present", "no")
+	undefClone["present"] = "no"
 	assert((withUndef["present"] == "yes"), "clone D: mutating clone must not change original")
 	// -------------------------------------------------------------------------
 	// --- test E: multi-step: clone → mutate clone → re-clone original → compare ---
@@ -148,18 +150,20 @@ func TestClone() {
 		"b": 2,
 		"c": 3,
 	}
-	var clone1 any = exchange.Clone(masterOrig)
-	ccxt.AddElementToObject(clone1, "a", 100)
-	ccxt.AddElementToObject(clone1, "d", 999) // add extra key
+	var clone1 map[string]any = exchange.CloneMap(masterOrig)
+	clone1["a"] = 100
+	clone1["d"] = 999 // add extra key
 	// original still pristine
 	assert((masterOrig["a"] == 1), "clone E: original a untouched after clone1 mutation")
-	assert(!(func() bool { _, ok := masterOrig["d"]; return ok }()), "clone E: extra key must not appear in original")
+	_, hasIn3 := masterOrig["d"]
+	assert(!hasIn3, "clone E: extra key must not appear in original")
 	// second independent clone from the still-pristine original
-	var clone2 any = exchange.Clone(masterOrig)
-	assert(ccxt.IsEqual(ccxt.GetValue(clone2, "a"), 1), "clone E: clone2 starts from pristine original")
-	assert(!(ccxt.InOp(clone2, "d")), "clone E: clone2 must not inherit clone1 extra key")
+	var clone2 map[string]any = exchange.CloneMap(masterOrig)
+	assert(IsEqual(clone2["a"], 1), "clone E: clone2 starts from pristine original")
+	_, hasIn4 := clone2["d"]
+	assert(!hasIn4, "clone E: clone2 must not inherit clone1 extra key")
 	// mutate clone2 differently
-	ccxt.AddElementToObject(clone2, "b", 200)
-	assert(ccxt.IsEqual(ccxt.GetValue(clone1, "b"), 2), "clone E: clone1.b unaffected by clone2 mutation")
+	clone2["b"] = 200
+	assert(IsEqual(clone1["b"], 2), "clone E: clone1.b unaffected by clone2 mutation")
 	assert((masterOrig["b"] == 2), "clone E: original.b unaffected by clone2 mutation")
 }

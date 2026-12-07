@@ -55,7 +55,7 @@ type IOrderBookSide interface {
 	GetIndex() *[]float64
 	String() string
 	SetDepth(depth int)
-	GetValue(key string, defaultValue any) any
+	GetDepth() int
 	CopySide() IOrderBookSide
 }
 
@@ -166,22 +166,8 @@ func (obs *OrderBookSide) MarshalJSON() ([]byte, error) {
 	return json.Marshal(published.data)
 }
 
-func (obs *OrderBookSide) GetValue(key string, defaultValue any) any {
-	published := obs.snapshot()
-	switch key {
-	case "Data":
-		return published.data
-	case "Index":
-		return published.index
-	case "Depth":
-		return published.depth
-	case "Length":
-		return published.length
-	case "Side":
-		return obs.Side
-	default:
-		return defaultValue
-	}
+func (obs *OrderBookSide) GetDepth() int {
+	return obs.snapshot().depth
 }
 
 func NewOrderBookSide(side bool, deltas any, depth any) *OrderBookSide {
@@ -361,22 +347,10 @@ func derefDelta(delta []any) {
 }
 
 func normalizeNumber(value any) float64 {
-	switch v := derefScalar(value).(type) {
-	case float64:
-		return v
-	case int:
-		return float64(v)
-	case int64:
-		return float64(v)
-	case string:
-		f, err := strconv.ParseFloat(v, 64)
-		if err != nil {
-			panic(fmt.Sprintf("normalizeNumber: cannot convert string to float: %v", err))
-		}
+	if f, err := ToSafeFloat(value); err == nil {
 		return f
-	default:
-		panic(fmt.Sprintf("normalizeNumber: unsupported type %v", reflect.TypeOf(value)))
 	}
+	panic(fmt.Sprintf("normalizeNumber: unsupported type %v", reflect.TypeOf(value)))
 }
 
 // Store indexes an incoming delta in the string-price-keyed dictionary
@@ -495,8 +469,17 @@ func (obs *CountedOrderBookSide) storeRow(delta any) {
 
 	index := bisectLeft(obs.Index, indexPrice)
 
-	// TS `if (size && count)`: JS truthiness, so a zero count of any numeric kind deletes the level
-	if size != 0 && IsTrue(count) {
+	// TS `if (size && count)`: non-numeric metadata (bitget checksum pair) is kept; numeric 0 deletes the level
+	countVal := 1.0
+	rawCount := count
+	if rawCount == nil {
+		countVal = 0
+	} else if _, isSlice := rawCount.([]any); !isSlice {
+		if _, isMap := rawCount.(map[string]any); !isMap {
+			countVal = normalizeNumber(rawCount)
+		}
+	}
+	if size != 0 && countVal != 0 && !math.IsNaN(countVal) {
 		if obs.Index[index] == indexPrice {
 			row := append([]any(nil), obs.Data[index]...)
 			row[1] = size
@@ -1103,8 +1086,8 @@ func (obs *CountedOrderBookSide) Len() int {
 func (obs *CountedOrderBookSide) SetDepth(depth int) {
 	obs.OrderBookSide.SetDepth(depth)
 }
-func (obs *CountedOrderBookSide) GetValue(key string, defaultValue any) any {
-	return obs.OrderBookSide.GetValue(key, defaultValue)
+func (obs *CountedOrderBookSide) GetDepth() int {
+	return obs.OrderBookSide.GetDepth()
 }
 func (obs *IndexedOrderBookSide) SetLen(length int) {
 	obs.mu.Lock()
@@ -1193,22 +1176,6 @@ func (obs *IndexedOrderBookSide) SetDepth(depth int) {
 	obs.Depth = depth
 	obs.publishIndexed()
 }
-func (iobs *IndexedOrderBookSide) GetValue(key string, defaultValue any) any {
-	published := iobs.snapshotIndexed()
-	switch key {
-	case "Data":
-		return published.data
-	case "Index":
-		return published.index
-	case "Depth":
-		return published.depth
-	case "Length":
-		return published.length
-	case "Side":
-		return iobs.Side
-	case "Hashmap":
-		return published.hashmap
-	default:
-		return defaultValue
-	}
+func (iobs *IndexedOrderBookSide) GetDepth() int {
+	return iobs.snapshotIndexed().depth
 }

@@ -1,6 +1,7 @@
 import assert from 'assert';
 import { Exchange } from "../../../ccxt.js";
 import testMarket from './base/test.market.js';
+import type { Dict } from '../../base/types.js';
 
 async function testLoadMarkets (exchange: Exchange, skippedProperties: object) {
     const method = 'loadMarkets';
@@ -14,16 +15,18 @@ async function testLoadMarkets (exchange: Exchange, skippedProperties: object) {
     assert (symbolsLength > 0, '.symbols count <= 0 (less than or equal to zero)');
     assert (marketKeysLength > 0, '.markets objects keys length <= 0 (less than or equal to zero)');
     assert (symbolsLength === marketKeysLength, 'number of .symbols is not equal to the number of .markets');
-    const marketValues = Object.values (markets);
+    const marketsDict: Dict = exchange.extend (markets, {});
+    const marketValues = Object.values (marketsDict);
     for (let i = 0; i < marketValues.length; i++) {
-        testMarket (exchange, skippedProperties, method, marketValues[i]);
+        const marketItem: any = exchange.safeDict (marketValues, i, {});
+        testMarket (exchange, skippedProperties, method, marketItem);
     }
     // market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)
     const marketTypes = [ 'spot', 'swap', 'future', 'option', 'index' ];
     const collectedTypes = [];
     const allMarkets = Object.values (exchange.markets);
     for (let i = 0; i < allMarkets.length; i++) {
-        const market = allMarkets[i];
+        const market = exchange.safeDict (allMarkets, i, {});
         if (!exchange.inArray (market['type'], collectedTypes)) {
             collectedTypes.push (market['type']);
         }
