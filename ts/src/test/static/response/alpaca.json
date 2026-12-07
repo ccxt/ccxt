@@ -1776,6 +1776,172 @@
         ],
         "fetchOHLCV": [
             {
+                "description": "fetchOHLCV advances an explicit page_token and keeps the earliest limit candles since start (recorded page excerpts)",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USD",
+                    "1m",
+                    1735862400000,
+                    3,
+                    {
+                        "until": 1737676800000,
+                        "paginate": true,
+                        "paginationCalls": 2,
+                        "page_token": "QlRDL1VTRHxNfDE3MzU5NjIxODAwMDAwMDAwMDA="
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "page_token=QlRDL1VTRHxNfDE3MzU5NjIxODAwMDAwMDAwMDA%3D": {
+                        "bars": {
+                            "BTC/USD": [
+                                {
+                                    "c": 98180.1,
+                                    "h": 98184.148,
+                                    "l": 98172.225,
+                                    "n": 0,
+                                    "o": 98172.225,
+                                    "t": "2025-01-04T03:43:00Z",
+                                    "v": 0,
+                                    "vw": 98178.1865
+                                },
+                                {
+                                    "c": 98226.591,
+                                    "h": 98226.591,
+                                    "l": 98226.591,
+                                    "n": 0,
+                                    "o": 98226.591,
+                                    "t": "2025-01-04T03:44:00Z",
+                                    "v": 0,
+                                    "vw": 98226.591
+                                }
+                            ]
+                        },
+                        "next_page_token": "QlRDL1VTRHxNfDE3MzYwNzg4ODAwMDAwMDAwMDA="
+                    },
+                    "page_token=QlRDL1VTRHxNfDE3MzYwNzg4ODAwMDAwMDAwMDA%3D": {
+                        "bars": {
+                            "BTC/USD": [
+                                {
+                                    "c": 97649.279,
+                                    "h": 97649.279,
+                                    "l": 97638.215,
+                                    "n": 0,
+                                    "o": 97638.215,
+                                    "t": "2025-01-05T12:08:00Z",
+                                    "v": 0,
+                                    "vw": 97643.747
+                                },
+                                {
+                                    "c": 97598.05,
+                                    "h": 97598.05,
+                                    "l": 97598.05,
+                                    "n": 0,
+                                    "o": 97598.05,
+                                    "t": "2025-01-05T12:09:00Z",
+                                    "v": 0,
+                                    "vw": 97598.05
+                                }
+                            ]
+                        },
+                        "next_page_token": "QlRDL1VTRHxNfDE3MzYxNzc0MDAwMDAwMDAwMDA="
+                    }
+                },
+                "parsedResponse": [
+                    [
+                        1735962180000,
+                        98172.225,
+                        98184.148,
+                        98172.225,
+                        98180.1,
+                        0
+                    ],
+                    [
+                        1735962240000,
+                        98226.591,
+                        98226.591,
+                        98226.591,
+                        98226.591,
+                        0
+                    ],
+                    [
+                        1736078880000,
+                        97638.215,
+                        97649.279,
+                        97638.215,
+                        97649.279,
+                        0
+                    ]
+                ]
+            },
+            {
+                "description": "fetchOHLCV with until alone keeps the latest limit candles from a recorded page through the inclusive end",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USD",
+                    "1m",
+                    null,
+                    2,
+                    {
+                        "until": 1735862520000
+                    }
+                ],
+                "httpResponse": {
+                    "bars": {
+                        "BTC/USD": [
+                            {
+                                "c": 96921.7555,
+                                "h": 96921.7555,
+                                "l": 96921.7555,
+                                "n": 0,
+                                "o": 96921.7555,
+                                "t": "2025-01-03T00:00:00Z",
+                                "v": 0,
+                                "vw": 96921.7555
+                            },
+                            {
+                                "c": 96878.66,
+                                "h": 96921.7555,
+                                "l": 96873.3,
+                                "n": 1,
+                                "o": 96873.3,
+                                "t": "2025-01-03T00:01:00Z",
+                                "v": 0.005891092,
+                                "vw": 96873.3
+                            },
+                            {
+                                "c": 96940.313,
+                                "h": 96940.313,
+                                "l": 96820.12,
+                                "n": 1,
+                                "o": 96820.12,
+                                "t": "2025-01-03T00:02:00Z",
+                                "v": 0.0049875,
+                                "vw": 96820.12
+                            }
+                        ]
+                    },
+                    "next_page_token": null
+                },
+                "parsedResponse": [
+                    [
+                        1735862460000,
+                        96873.3,
+                        96921.7555,
+                        96873.3,
+                        96878.66,
+                        0.005891092
+                    ],
+                    [
+                        1735862520000,
+                        96820.12,
+                        96940.313,
+                        96820.12,
+                        96940.313,
+                        0.0049875
+                    ]
+                ]
+            },
+            {
                 "description": "fetchOHLCV",
                 "method": "fetchOHLCV",
                 "input": [
