@@ -140,14 +140,14 @@
                     "AAPL.US": {
                         "info": { "symbol": "AAPL.US", "displayName": "Apple Inc.", "tokens": [] },
                         "id": "AAPL.US", "numericId": null, "code": "AAPL.US", "precision": null,
-                        "type": "stock", "name": "Apple Inc.", "active": null,
+                        "type": "other", "name": "Apple Inc.", "active": null,
                         "deposit": false, "withdraw": false, "fee": null, "fees": {}, "networks": {},
                         "limits": { "deposit": { "min": null, "max": null }, "withdraw": { "min": null, "max": null } }
                     },
                     "0700.HK": {
                         "info": { "symbol": "0700.HK", "displayName": "0700.HK", "tokens": [] },
                         "id": "0700.HK", "numericId": null, "code": "0700.HK", "precision": null,
-                        "type": "stock", "name": "0700.HK", "active": null,
+                        "type": "other", "name": "0700.HK", "active": null,
                         "deposit": false, "withdraw": false, "fee": null, "fees": {}, "networks": {},
                         "limits": { "deposit": { "min": null, "max": null }, "withdraw": { "min": null, "max": null } }
                     }

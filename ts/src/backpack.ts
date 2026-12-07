@@ -572,7 +572,7 @@ export default class backpack extends Exchange {
         const currencies: Currencies = {};
         for (let i = 0; i < response.length; i++) {
             const currency = this.parseCurrency (this.safeDict (response, i, {}));
-            if (!stock || (this.safeString (currency, 'type') === 'stock')) {
+            if (!stock || (this.safeString (currency, 'type') === 'other')) {
                 const currencyCode: string = this.safeString (currency, 'code', '');
                 currencies[currencyCode] = currency;
             }
@@ -629,7 +629,7 @@ export default class backpack extends Exchange {
             'id': currencyId,
             'code': code,
             'precision': undefined,
-            'type': (stock) ? 'stock' : 'crypto',
+            'type': (stock) ? 'other' : 'crypto',
             'name': this.safeString (rawCurrency, 'displayName'),
             'active': active,
             'deposit': deposit,
