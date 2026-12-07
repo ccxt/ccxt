@@ -2591,8 +2591,11 @@ export default class polymarket extends Exchange {
         const packedBytes = this.parseToInt (packed.length / 2);
         // the bytes argument is right-padded to a whole number of 32-byte words (64 hex characters each)
         const wordCount = this.parseToInt ((packedBytes + 31) / 32);
-        const paddedLength = wordCount * 64;
-        packed = packed.padEnd (paddedLength, '0');
+        const missingBytes = (wordCount * 32) - packedBytes;
+        // appended one zero byte at a time: padEnd / a computed padStart are not available in every target language
+        for (let i = 0; i < missingBytes; i++) {
+            packed = packed + '00';
+        }
         return '0x8d80ff0a' + this.intToAbiWord (32) + this.intToAbiWord (packedBytes) + packed;
     }
 
