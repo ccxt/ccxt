@@ -6,7 +6,7 @@ import Exchange from './abstract/poloniex.js';
 import { ArgumentsRequired, ExchangeError, ExchangeNotAvailable, NotSupported, RequestTimeout, AuthenticationError, PermissionDenied, InsufficientFunds, OrderNotFound, InvalidOrder, AccountSuspended, OnMaintenance, BadSymbol, BadRequest, RateLimitExceeded, MarketClosed, OperationRejected, DuplicateOrderId } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { TransferEntry, Int, Leverage, OrderSide, OrderType, OrderRequest, OHLCV, Trade, OrderBook, Order, Balances, Str, MarginModification, Transaction, Ticker, Tickers, Market, Strings, Currency, CurrencyInterface, Num, Currencies, TradingFees, Dict, int, DepositAddress, Position, NullableDict, FeeString, List, DepositWithdrawFees, PositionModeInfo, Endpoint, Bool, FundingRate } from './base/types.js';
+import type { TransferEntry, Int, Leverage, OrderSide, OrderType, OrderRequest, OHLCV, Trade, OrderBook, Order, Balances, Str, MarginModification, Transaction, Ticker, Tickers, Market, Strings, Currency, CurrencyInterface, Num, Currencies, TradingFees, Dict, int, DepositAddress, Position, NullableDict, FeeString, List, DepositWithdrawFees, PositionModeInfo, Endpoint, Bool, FundingRate, OpenInterest } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -70,6 +70,7 @@ export default class poloniex extends Exchange {
                 'fetchMarkets': true,
                 'fetchMyTrades': true,
                 'fetchOHLCV': true,
+                'fetchOpenInterest': true,
                 'fetchOpenInterestHistory': false,
                 'fetchOpenOrder': false,
                 'fetchOpenOrders': true,
@@ -2986,6 +2987,61 @@ export default class poloniex extends Exchange {
             '86400000': '24h',
         };
         return this.safeString (intervals, interval, interval);
+    }
+
+    /**
+     * @method
+     * @name poloniex#fetchOpenInterest
+     * @description retrieves the open interest of a contract trading pair
+     * @see https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
+     */
+    override async fetchOpenInterest (symbol: string, params: Dict = {}): Promise<OpenInterest> {
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        if (!this.safeBool (market, 'swap', false)) {
+            throw new BadSymbol (this.id + ' fetchOpenInterest() supports swap contracts only');
+        }
+        const request: Dict = {
+            'symbol': market['id'],
+        };
+        const response = await this.swapPublicGetV3MarketOpenInterest (this.extend (request, params));
+        //
+        //    {
+        //        "code": 200,
+        //        "msg": "Success",
+        //        "data": {
+        //            "s": "BTC_USDT_PERP",
+        //            "oInterest": "110148"
+        //        }
+        //    }
+        //
+        const data = this.safeDict (response, 'data', {});
+        return this.parseOpenInterest (data, market);
+    }
+
+    override parseOpenInterest (interest: NullableDict, market: Market = undefined): OpenInterest {
+        //
+        //    {
+        //        "s": "BTC_USDT_PERP",
+        //        "oInterest": "110148"
+        //    }
+        //
+        const marketId = this.safeString (interest, 's');
+        const marketResolved: Market = this.safeMarket (marketId, market);
+        // oInterest counts contracts, the unified amount is denominated in the base currency
+        const contractSize = this.safeString (marketResolved, 'contractSize');
+        const contracts = this.safeString (interest, 'oInterest');
+        return this.safeOpenInterest ({
+            'info': interest,
+            'symbol': marketResolved['symbol'],
+            'openInterestAmount': this.parseNumber (Precise.stringMul (contracts, contractSize)),
+            'openInterestValue': undefined,
+            'timestamp': undefined,
+            'datetime': undefined,
+        }, marketResolved);
     }
 
     /**
