@@ -53,6 +53,10 @@ required-features = ["all-venues"]
 name = "bench_parse_markets"
 path = "src/bench_parse_markets.rs"
 
+# src/ob_bench.rs is not built: it drives the order book through runtime functions the library
+# no longer exposes (ccxt::get_value, Value::List) and needs porting before its [[bin]] entry
+# can come back.
+
 [[bin]]
 name = "binance_typed"
 path = "src/binance_typed.rs"
@@ -95,11 +99,6 @@ debug = 0
 [[bin]]
 name = "iexchange_demo"
 path = "src/iexchange_demo.rs"
-
-# Order-book update micro-benchmark (no network).
-[[bin]]
-name = "ob_bench"
-path = "src/ob_bench.rs"
 
 # Unified error handling around createOrder / cancelOrder: provokes a series of
 # failures and routes each through one hierarchy-based policy function.
