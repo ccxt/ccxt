@@ -806,10 +806,15 @@ export default class deepcoin extends Exchange {
         const open = this.safeString (ticker, 'open24h');
         let quoteVolume = this.safeString (ticker, 'volCcy24h');
         let baseVolume = this.safeString (ticker, 'vol24h');
-        if ((this.safeBool (marketResolved, 'swap', false)) && (this.safeBool (marketResolved, 'inverse', false))) {
-            const temp = baseVolume;
-            baseVolume = quoteVolume;
-            quoteVolume = temp;
+        if (this.safeBool (marketResolved, 'swap', false)) {
+            if (this.safeBool (marketResolved, 'inverse', false)) {
+                const temp = baseVolume;
+                baseVolume = quoteVolume;
+                quoteVolume = temp;
+            } else {
+                // vol24h counts contracts on linear swaps
+                baseVolume = Precise.stringMul (baseVolume, this.safeString (marketResolved, 'contractSize'));
+            }
         }
         const high = this.safeString (ticker, 'high24h');
         const low = this.safeString (ticker, 'low24h');

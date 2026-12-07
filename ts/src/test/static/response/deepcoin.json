@@ -2720,6 +2720,82 @@
                         }
                     }
                 }
+            },
+            {
+                "description": "linear swap ticker",
+                "method": "fetchTickers",
+                "input": [
+                    [
+                        "BTC/USDT:USDT"
+                    ]
+                ],
+                "httpResponse": {
+                    "code": "0",
+                    "msg": "",
+                    "data": [
+                        {
+                            "instType": "SWAP",
+                            "instId": "BTC-USDT-SWAP",
+                            "last": "47588.4",
+                            "lastSz": "",
+                            "askPx": "47588.4",
+                            "askSz": "4843",
+                            "bidPx": "47588.3",
+                            "bidSz": "5461",
+                            "open24h": "46391.6",
+                            "high24h": "48730.1",
+                            "low24h": "45529.4",
+                            "volCcy24h": "2538281888.254498",
+                            "vol24h": "53770268",
+                            "sodUtc0": "",
+                            "sodUtc8": "",
+                            "ts": "1796642457000"
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "BTC/USDT:USDT": {
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796642457000,
+                        "datetime": "2026-12-07T11:20:57.000Z",
+                        "high": 48730.1,
+                        "low": 45529.4,
+                        "bid": 47588.3,
+                        "bidVolume": 5461,
+                        "ask": 47588.4,
+                        "askVolume": 4843,
+                        "vwap": 47206.048670884404,
+                        "open": 46391.6,
+                        "close": 47588.4,
+                        "last": 47588.4,
+                        "previousClose": null,
+                        "change": 1196.8,
+                        "percentage": 2.5797773734900282,
+                        "average": 46990,
+                        "baseVolume": 53770.268,
+                        "quoteVolume": 2538281888.254498,
+                        "markPrice": null,
+                        "indexPrice": null,
+                        "info": {
+                            "instType": "SWAP",
+                            "instId": "BTC-USDT-SWAP",
+                            "last": "47588.4",
+                            "lastSz": "",
+                            "askPx": "47588.4",
+                            "askSz": "4843",
+                            "bidPx": "47588.3",
+                            "bidSz": "5461",
+                            "open24h": "46391.6",
+                            "high24h": "48730.1",
+                            "low24h": "45529.4",
+                            "volCcy24h": "2538281888.254498",
+                            "vol24h": "53770268",
+                            "sodUtc0": "",
+                            "sodUtc8": "",
+                            "ts": "1796642457000"
+                        }
+                    }
+                }
             }
         ],
         "fetchOHLCV": [
