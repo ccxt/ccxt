@@ -8071,6 +8071,77 @@
                         1.019
                     ]
                 ]
+            },
+            {
+                "description": "old since stops after ten windows by default",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    1577836800000,
+                    1,
+                    {
+                        "until": 1578700800000
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "start=1577836800": {
+                        "data": {
+                            "BTCUSDT": []
+                        }
+                    },
+                    "start=1577956800": {
+                        "data": {
+                            "BTCUSDT": [
+                                {
+                                    "t": "1577956800000",
+                                    "o": "1",
+                                    "h": "1",
+                                    "l": "1",
+                                    "c": "1",
+                                    "v": "1"
+                                }
+                            ]
+                        }
+                    }
+                },
+                "parsedResponse": []
+            },
+            {
+                "description": "old since stops at paginationCalls",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    1577836800000,
+                    1,
+                    {
+                        "until": 1578700800000,
+                        "paginationCalls": 2
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "start=1577836800": {
+                        "data": {
+                            "BTCUSDT": []
+                        }
+                    },
+                    "start=1577860800": {
+                        "data": {
+                            "BTCUSDT": [
+                                {
+                                    "t": "1577860800000",
+                                    "o": "1",
+                                    "h": "1",
+                                    "l": "1",
+                                    "c": "1",
+                                    "v": "1"
+                                }
+                            ]
+                        }
+                    }
+                },
+                "parsedResponse": []
             }
         ],
         "fetchTrades": [
