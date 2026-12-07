@@ -38,6 +38,9 @@ use tokio_tungstenite::tungstenite::Message;
 use crate::Value;
 use super::future::{Outcome, SharedFuture};
 
+const MAX_INCOMING_MESSAGES: usize = 1024;
+const MAX_INCOMING_BYTES: usize = 16 * 1024 * 1024;
+
 /// Handle to one per-connection state. The state itself lives on the client
 /// store's owner thread; a handle carries the connection identity and wakeup
 /// channel its waiters await.
@@ -64,7 +67,9 @@ struct ClientCore {
     /// store decides the winner, so concurrent callers never open two sockets.
     connecting: bool,
     /// Parsed inbound messages awaiting dispatch to `handle_message`.
-    incoming: VecDeque<Value>,
+    incoming: VecDeque<(Value, usize)>,
+    incoming_bytes: usize,
+    incoming_space: watch::Sender<u64>,
     /// messageHash → error (set by `reject`; delivered before/instead of value).
     rejections: HashMap<String, Value>,
     /// subscribeHash → subscription object (TS `client.subscriptions[hash]`).
@@ -180,14 +185,47 @@ fn close_core(c: &mut ClientCore) {
     c.connected = false;
     c.connecting = false;
     c.shutdown.send_replace(true);
+    c.incoming_space.send_modify(|generation| *generation = generation.wrapping_add(1));
     bump(c);
 }
 
 fn fail_core(c: &mut ClientCore) {
+    fail_core_with_error(c, Value::from("[NetworkError] websocket connection closed"));
+}
+
+fn fail_core_with_error(c: &mut ClientCore, error: Value) {
+    if c.closed { return; }
     for (_, future) in c.futures.drain() {
-        future.reject(Value::from("[NetworkError] websocket connection closed"));
+        future.reject(error.clone());
     }
     close_core(c);
+}
+
+fn enqueue_incoming(c: &mut ClientCore, value: Value, bytes: usize) -> bool {
+    if c.closed { return false; }
+    if c.incoming.len() >= MAX_INCOMING_MESSAGES || bytes > MAX_INCOMING_BYTES.saturating_sub(c.incoming_bytes) {
+        fail_core_with_error(c, Value::from("[NetworkError] websocket mock incoming buffer overflow"));
+        return false;
+    }
+    c.incoming.push_back((value, bytes));
+    c.incoming_bytes += bytes;
+    true
+}
+
+fn pop_incoming(c: &mut ClientCore) -> Option<Value> {
+    c.incoming.pop_front().map(|(value, bytes)| {
+        c.incoming_bytes -= bytes;
+        if c.incoming_space.receiver_count() != 0 {
+            c.incoming_space.send_modify(|generation| *generation = generation.wrapping_add(1));
+        }
+        value
+    })
+}
+
+enum IncomingPush {
+    Queued,
+    Wait(Value, watch::Receiver<u64>),
+    Closed,
 }
 
 impl WsClientStore {
@@ -241,6 +279,26 @@ where
     }
 }
 
+async fn client_op_async<R, F>(f: F) -> R
+where
+    R: Send + 'static,
+    F: FnOnce(&mut WsClientStore) -> R + Send + 'static,
+{
+    if IN_CLIENT_JOB.with(|flag| flag.get()) {
+        panic!("ccxt: ws client job called back into the client store (would deadlock)");
+    }
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let job: ClientJob = Box::new(move |store| {
+        let _ = tx.send(std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(store))));
+    });
+    WS_CLIENTS_TX.send(job).expect("ccxt: ws client owner is gone");
+    match rx.await {
+        Ok(Ok(value)) => value,
+        Ok(Err(payload)) => std::panic::resume_unwind(payload),
+        Err(_) => panic!("ccxt: ws client owner dropped the reply"),
+    }
+}
+
 static WS_CLIENTS_TX: LazyLock<mpsc::UnboundedSender<ClientJob>> = LazyLock::new(|| {
     let (tx, mut rx) = mpsc::unbounded_channel::<ClientJob>();
     std::thread::Builder::new()
@@ -276,32 +334,35 @@ fn parse_text(t: &str) -> Value {
 
 /// Decode a binary frame: try raw-inflate then gzip (the two schemes venues
 /// use), fall back to the bytes as UTF-8. Then parse as text.
-fn parse_binary(b: &[u8]) -> Value {
+fn parse_binary(b: &[u8]) -> Result<(Value, usize), String> {
     use std::io::Read;
-    // gzip
-    {
-        let mut d = flate2::read::GzDecoder::new(b);
-        let mut s = String::new();
-        if d.read_to_string(&mut s).is_ok() && !s.is_empty() {
-            return parse_text(&s);
-        }
+    if b.len() > MAX_INCOMING_BYTES {
+        return Err("[NetworkError] websocket binary message exceeds buffer limit".into());
     }
-    // raw deflate (no zlib header)
-    {
-        let mut d = flate2::read::DeflateDecoder::new(b);
-        let mut s = String::new();
-        if d.read_to_string(&mut s).is_ok() && !s.is_empty() {
-            return parse_text(&s);
+    let decode = |reader: &mut dyn Read| -> Result<Option<(Value, usize)>, String> {
+        let mut bytes = Vec::new();
+        let result = reader.take(MAX_INCOMING_BYTES as u64 + 1).read_to_end(&mut bytes);
+        // Enforce the decoded budget even on truncated or invalid UTF-8 data.
+        if bytes.len() > MAX_INCOMING_BYTES {
+            return Err("[NetworkError] websocket decompressed message exceeds buffer limit".into());
         }
-    }
+        if result.is_ok() && !bytes.is_empty() {
+            if let Ok(text) = std::str::from_utf8(&bytes) {
+                return Ok(Some((parse_text(text), bytes.len())));
+            }
+        }
+        Ok(None)
+    };
+    if let Some(frame) = decode(&mut flate2::read::GzDecoder::new(b))? { return Ok(frame); }
+    if let Some(frame) = decode(&mut flate2::read::DeflateDecoder::new(b))? { return Ok(frame); }
     // Uncompressed and valid UTF-8 → parse as text/JSON (covers venues that
     // send plain-JSON frames over the binary opcode).
     if let Ok(s) = std::str::from_utf8(b) {
-        return parse_text(s);
+        return Ok((parse_text(s), b.len()));
     }
     // Genuine binary payload (e.g. mexc protobuf): carry the raw bytes through
     // as the port's byte-array form so `isBinaryMessage`/`decodeProtoMsg` see them.
-    crate::exchange_stubs::bytes_to_value(b)
+    Ok((crate::exchange_stubs::bytes_to_value(b), b.len()))
 }
 
 /// Decode a binary frame for a client with `decompressBinary` off (mexc
@@ -316,6 +377,18 @@ fn parse_raw_binary(b: &[u8]) -> Value {
 }
 
 impl ClientState {
+    async fn with_async<R, F>(&self, f: F) -> R
+    where
+        R: Send + 'static,
+        F: FnOnce(&mut ClientCore) -> R + Send + 'static,
+    {
+        let key = self.key.clone();
+        client_op_async(move |store| {
+            let core = store.clients.get_mut(&key).expect("ccxt: missing ws client state");
+            f(core)
+        }).await
+    }
+
     /// Read this client's core on the owner thread. The caller is the observer,
     /// so this does not wake waiters.
     fn with<R, F>(&self, f: F) -> R
@@ -357,7 +430,38 @@ impl ClientState {
     }
 
     fn push_incoming(&self, v: Value) {
-        self.with_mut(move |c| { if !c.closed { c.incoming.push_back(v); } });
+        let bytes = v.to_json().to_string().len();
+        self.with_mut(move |c| { enqueue_incoming(c, v, bytes); });
+    }
+
+    // One pending frame per socket reader; wait without blocking Tokio or the
+    // store owner, then retry with the original value in its original order.
+    async fn push_incoming_frame(&self, mut message: Value, bytes: usize) -> bool {
+        loop {
+            let result = self.with_async(move |core| {
+                if core.closed { return IncomingPush::Closed; }
+                if bytes > MAX_INCOMING_BYTES {
+                    fail_core_with_error(core, Value::from("[NetworkError] websocket message exceeds buffer limit"));
+                    return IncomingPush::Closed;
+                }
+                if core.incoming.len() >= MAX_INCOMING_MESSAGES || bytes > MAX_INCOMING_BYTES.saturating_sub(core.incoming_bytes) {
+                    // Arm under the same owner job as the capacity check, so
+                    // a dequeue before changed().await cannot lose the wakeup.
+                    return IncomingPush::Wait(message, core.incoming_space.subscribe());
+                }
+                enqueue_incoming(core, message, bytes);
+                bump(core);
+                IncomingPush::Queued
+            }).await;
+            match result {
+                IncomingPush::Queued => return true,
+                IncomingPush::Closed => return false,
+                IncomingPush::Wait(pending, mut space) => {
+                    message = pending;
+                    if space.changed().await.is_err() { return false; }
+                }
+            }
+        }
     }
 
     /// Await the next inbound message. `None` once the socket is closed and
@@ -367,7 +471,7 @@ impl ClientState {
         let mock = self.with(|c| c.mock);
         let mut rx = self.waiter();
         loop {
-            let next = self.with(|c| c.incoming.pop_front());
+            let next = self.with(pop_incoming);
             if next.is_some() {
                 return next;
             }
@@ -514,7 +618,7 @@ impl ClientState {
     }
     /// Injected inbound frame → the same queue the socket reader feeds.
     pub fn mock_inject(&self, msg: Value) {
-        self.with_mut(move |c| c.incoming.push_back(msg));
+        self.push_incoming(msg);
     }
     pub fn is_mock(&self) -> bool { self.with(|c| c.mock) }
     /// The captured outgoing frames as a `Value::List`.
@@ -531,7 +635,7 @@ impl ClientState {
     /// Pop the oldest un-consumed inbound frame (static-WS harness: replay the
     /// acks an unWatch* fixture holds beyond the one that resolved the call).
     pub fn pop_queued_message(&self) -> Option<Value> {
-        self.with(|c| c.incoming.pop_front())
+        self.with(pop_incoming)
     }
     pub fn mark_ws_test_completed(&self) { self.with(|c| c.ws_test_completed = true); }
     pub fn is_ws_test_completed(&self) -> bool { self.with(|c| c.ws_test_completed) }
@@ -980,8 +1084,26 @@ pub async fn ensure_client_with_key(
                 frame = read.next() => match frame { Some(frame) => frame, None => break },
             };
             match frame {
-                Ok(Message::Text(t)) => st.push_incoming(parse_text(&t)),
-                Ok(Message::Binary(b)) => st.push_incoming(if decompress_binary { parse_binary(&b) } else { parse_raw_binary(&b) }),
+                Ok(Message::Text(t)) => {
+                    let bytes = t.len();
+                    if bytes > MAX_INCOMING_BYTES {
+                        st.with_async(|c| fail_core_with_error(c, Value::from("[NetworkError] websocket text message exceeds buffer limit"))).await;
+                        break;
+                    }
+                    if !st.push_incoming_frame(parse_text(&t), bytes).await { break; }
+                }
+                Ok(Message::Binary(b)) => {
+                    let decoded = if decompress_binary { parse_binary(&b) }
+                        else if b.len() <= MAX_INCOMING_BYTES { Ok((parse_raw_binary(&b), b.len())) }
+                        else { Err("[NetworkError] websocket binary message exceeds buffer limit".into()) };
+                    match decoded {
+                        Ok((value, bytes)) => if !st.push_incoming_frame(value, bytes).await { break; },
+                        Err(error) => {
+                            st.with_async(move |c| fail_core_with_error(c, Value::from(error))).await;
+                            break;
+                        }
+                    }
+                }
                 Ok(Message::Pong(_)) => st.on_pong(),
                 // tungstenite answers Ping frames with Pong automatically.
                 Ok(Message::Ping(_)) => {}
@@ -1063,6 +1185,7 @@ fn ensure_slot_with_owner(key: &str, url: &str, scope: u64) -> Arc<ClientState> 
         let (out_tx, out_rx) = mpsc::unbounded_channel::<Message>();
         let (gen_tx, gen_rx) = watch::channel(0u64);
         let (shutdown, _) = watch::channel(false);
+        let (incoming_space, _) = watch::channel(0_u64);
         let handle = Arc::new(ClientState { url: endpoint, key: identity.clone(), gen_rx });
         s.aliases.insert(u.clone(), identity.clone());
         s.clients.insert(identity, ClientCore {
@@ -1073,6 +1196,8 @@ fn ensure_slot_with_owner(key: &str, url: &str, scope: u64) -> Arc<ClientState> 
             pending_rx: Some(out_rx),
             connecting: false,
             incoming: VecDeque::new(),
+            incoming_bytes: 0,
+            incoming_space,
             rejections: HashMap::new(),
             subscriptions: HashMap::new(),
             futures: HashMap::new(),
@@ -1132,6 +1257,7 @@ fn reset_mock(c: &ClientState) {
         // (e.g. a heartbeat a watchTrades drive loop returned past before
         // reading) so they don't leak an extra handler dispatch / sent frame.
         core.incoming.clear();
+        core.incoming_bytes = 0;
         core.ws_test_completed = false;
     });
 }
@@ -1889,7 +2015,7 @@ mod tests {
         let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
         e.write_all(b"{\"x\":true}").unwrap();
         let gz = e.finish().unwrap();
-        assert!(matches!(parse_binary(&gz), Value::Dict(_)));
+        assert!(matches!(parse_binary(&gz).unwrap().0, Value::Dict(_)));
     }
 
     #[test]

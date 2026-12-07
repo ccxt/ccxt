@@ -10,6 +10,184 @@ use tokio::task::JoinHandle;
 
 const LIMIT: Duration = Duration::from_secs(5);
 
+async fn socket_burst(messages: i64, binary: bool) {
+    let scope = ClientScope::default();
+    let (listener, url) = listener().await;
+    let (sent, written) = oneshot::channel();
+    let (finish, finished) = oneshot::channel();
+    let mut server = AbortTask(tokio::spawn(async move {
+        let (stream, _) = bounded(listener.accept()).await.unwrap();
+        let mut socket = bounded(tokio_tungstenite::accept_async(stream)).await.unwrap();
+        for id in 0..messages {
+            let frame = if binary {
+                use std::io::Write;
+                let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+                encoder.write_all(id.to_string().as_bytes()).unwrap();
+                Message::Binary(encoder.finish().unwrap())
+            } else {
+                Message::Text(id.to_string())
+            };
+            socket.feed(frame).await.unwrap();
+        }
+        socket.flush().await.unwrap();
+        sent.send(()).unwrap();
+        let _ = finished.await;
+    }));
+    let (_, client) = scoped_state(&scope, &url);
+    bounded(ensure_client_with_key(&client.key, &url, &[], None, true, true)).await.unwrap();
+    until(|| client.with(|core| core.incoming_space.receiver_count() != 0)).await;
+    tokio::time::sleep(Duration::from_millis(150)).await;
+    assert!(!client.is_closed(), "temporary consumer delay must not close the socket");
+    assert_eq!(client.with(|core| core.incoming.len()), MAX_INCOMING_MESSAGES);
+    assert!(client.with(|core| core.incoming_bytes) <= MAX_INCOMING_BYTES);
+    // Drain before joining the writer: a large burst can fill the TCP window.
+    for id in 0..messages {
+        assert_eq!(bounded(client.next_message()).await, Some(Value::Int(id)));
+    }
+    bounded(written).await.unwrap();
+    assert_eq!(client.with(|core| (core.incoming.len(), core.incoming_bytes)), (0, 0));
+    assert!(!client.is_closed());
+    drop_client(&client.key);
+    bounded(client.wait_stopped()).await;
+    let _ = finish.send(());
+    server.join().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn text_burst_waits_for_consumer_without_disconnect_or_loss() {
+    socket_burst(4096, false).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sustained_burst_stays_bounded_and_preserves_every_frame() {
+    socket_burst(100_000, false).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn compressed_binary_burst_obeys_the_same_backpressure() {
+    socket_burst(2048, true).await;
+}
+
+#[tokio::test]
+async fn byte_budget_waits_for_capacity_and_close_wakes_blocked_reader() {
+    let scope = ClientScope::default();
+    let (_, client) = scoped_state(&scope, "ws://fixture-not-a-network-endpoint/byte-pressure");
+    assert!(client.with_mut(|core| enqueue_incoming(core, Value::Int(1), MAX_INCOMING_BYTES)));
+    let mut pending = Box::pin(client.push_incoming_frame(Value::Int(2), 1));
+    assert!(futures::poll!(&mut pending).is_pending());
+    until(|| client.with(|core| core.incoming_space.receiver_count() != 0)).await;
+    assert!(!client.is_closed());
+    assert_eq!(bounded(client.next_message()).await, Some(Value::Int(1)));
+    assert!(bounded(pending).await);
+    assert_eq!(bounded(client.next_message()).await, Some(Value::Int(2)));
+    assert_eq!(client.with(|core| core.incoming_bytes), 0);
+    assert!(client.with_mut(|core| enqueue_incoming(core, Value::Int(3), MAX_INCOMING_BYTES)));
+    let mut pending = Box::pin(client.push_incoming_frame(Value::Int(4), 1));
+    assert!(futures::poll!(&mut pending).is_pending());
+    until(|| client.with(|core| core.incoming_space.receiver_count() != 0)).await;
+    scope.close();
+    assert!(!bounded(pending).await);
+    assert_eq!(bounded(client.next_message()).await, Some(Value::Int(3)));
+    assert!(bounded(client.next_message()).await.is_none());
+    assert_eq!(client.with(|core| (core.incoming.len(), core.incoming_bytes)), (0, 0));
+}
+
+#[tokio::test]
+async fn capacity_notification_cannot_be_lost_between_check_and_wait() {
+    let scope = ClientScope::default();
+    let (_, client) = scoped_state(&scope, "ws://fixture-not-a-network-endpoint/wakeup-pressure");
+    for id in 0..128 {
+        assert!(client.with_mut(move |core| enqueue_incoming(core, Value::Int(id), MAX_INCOMING_BYTES)));
+        let mut pending = Box::pin(client.push_incoming_frame(Value::Int(id + 1), 1));
+        assert!(futures::poll!(&mut pending).is_pending());
+        until(|| client.with(|core| core.incoming_space.receiver_count() != 0)).await;
+        assert_eq!(bounded(client.next_message()).await, Some(Value::Int(id)));
+        assert!(bounded(pending).await);
+        assert_eq!(bounded(client.next_message()).await, Some(Value::Int(id + 1)));
+    }
+    assert!(!client.is_closed());
+}
+
+#[tokio::test]
+async fn cancelling_an_unreceived_read_preserves_its_frame() {
+    let scope = ClientScope::default();
+    let (_, client) = scoped_state(&scope, "ws://fixture-not-a-network-endpoint/cancel-read");
+    let mut read = Box::pin(client.next_message());
+    assert!(futures::poll!(&mut read).is_pending());
+    assert!(client.push_incoming_frame(Value::from("L2-delta"), 8).await);
+    drop(read);
+    assert_eq!(bounded(client.next_message()).await, Some(Value::from("L2-delta")));
+}
+
+#[tokio::test]
+async fn oversized_frame_fails_instead_of_waiting_forever() {
+    let scope = ClientScope::default();
+    let (_, client) = scoped_state(&scope, "ws://fixture-not-a-network-endpoint/oversized");
+    let future = client.open_future("orders").0;
+    assert!(!bounded(client.push_incoming_frame(Value::Int(1), MAX_INCOMING_BYTES + 1)).await);
+    assert!(client.is_closed());
+    match bounded(future.wait()).await.as_ref() {
+        Outcome::Rejected(error) => assert!(error.as_str().unwrap().contains("exceeds buffer limit")),
+        outcome => panic!("oversized frame failure was hidden: {outcome:?}"),
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn async_ingress_owner_wait_does_not_block_the_tokio_thread() {
+    let (entered_tx, entered_rx) = oneshot::channel();
+    let (release_tx, release_rx) = std::sync::mpsc::channel();
+    WS_CLIENTS_TX.send(Box::new(move |_| {
+        let _ = entered_tx.send(());
+        release_rx.recv_timeout(Duration::from_secs(2)).expect("release owner barrier");
+    })).unwrap();
+    bounded(entered_rx).await.unwrap();
+    let release = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(150));
+        let _ = release_tx.send(());
+    });
+    let reply = client_op_async(|_| 42);
+    tokio::pin!(reply);
+    tokio::select! {
+        biased;
+        _ = &mut reply => panic!("owner wait blocked the Tokio thread"),
+        _ = tokio::time::sleep(Duration::from_millis(10)) => {},
+    }
+    assert_eq!(bounded(reply).await, 42);
+    release.join().unwrap();
+}
+
+#[test]
+fn decoded_byte_budget_cannot_be_bypassed_by_invalid_or_truncated_compression() {
+    use std::io::Write;
+    let block = [0xff; 4096];
+    let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    let mut deflate = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
+    for _ in 0..=(MAX_INCOMING_BYTES / block.len()) {
+        gzip.write_all(&block).unwrap();
+        deflate.write_all(&block).unwrap();
+    }
+    let gzip = gzip.finish().unwrap();
+    let deflate = deflate.finish().unwrap();
+    for data in [&gzip[..], &gzip[..gzip.len() - 8], &deflate[..]] {
+        assert!(parse_binary(data).unwrap_err().contains("decompressed message exceeds"));
+    }
+}
+
+#[test]
+fn bounded_binary_decoding_preserves_gzip_deflate_and_raw_payloads() {
+    use std::io::Write;
+    let frame = br#"{"price":"0.000000001"}"#;
+    let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+    gzip.write_all(frame).unwrap();
+    let mut deflate = flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::fast());
+    deflate.write_all(frame).unwrap();
+    for data in [gzip.finish().unwrap(), deflate.finish().unwrap(), frame.to_vec()] {
+        assert_eq!(parse_binary(&data).unwrap(), (parse_text(std::str::from_utf8(frame).unwrap()), frame.len()));
+    }
+    assert_eq!(parse_binary(&[0xff, 0xfe]).unwrap(), (crate::exchange_stubs::bytes_to_value(&[0xff, 0xfe]), 2));
+    assert!(parse_binary(&vec![0; MAX_INCOMING_BYTES + 1]).is_err());
+}
+
 async fn bounded<F: Future>(future: F) -> F::Output {
     tokio::time::timeout(LIMIT, future)
         .await

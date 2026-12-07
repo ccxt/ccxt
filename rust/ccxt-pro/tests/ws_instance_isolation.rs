@@ -252,6 +252,54 @@ mod local {
         exchange
     }
 
+    local_test!(bids_asks_burst_survives_temporary_core_contention, {
+        const BURST: i64 = 4096;
+        let mut server = WsServer::start().await;
+        let exchange = exchange(&server, "pressure");
+        let first = exchange.clone();
+        let mut watch = tokio::spawn(async move {
+            first.watch_bids_asks(Some(vec![SYMBOL.into()]), Value::Null).await
+        });
+        let (peer, _) = server.next_request().await;
+        let ticker = |id| json(&format!(r#"{{"e":"bookTicker","s":"BTCUSDT","u":{id},"b":"123.45","B":"1","a":"123.46","A":"2"}}"#));
+        peer.send(ticker(0)).await;
+        bounded("first BBO", &mut watch).await.unwrap().unwrap();
+        let state = exchange.with_core(|core| {
+            core.clients.as_map().unwrap().values().find_map(ccxt_pro::pro::ws_client::client_state).unwrap()
+        });
+        let (locked, ready) = oneshot::channel();
+        let (release, released) = std::sync::mpsc::channel();
+        let held = exchange.clone();
+        let blocker = std::thread::spawn(move || {
+            held.with_core(|_| {
+                let _ = locked.send(());
+                released.recv_timeout(Duration::from_secs(2)).expect("release canonical core");
+            });
+        });
+        bounded("held canonical core", ready).await.unwrap();
+        for id in 1..=BURST {
+            let (done, _) = oneshot::channel();
+            peer.tx.send((ticker(id), done)).unwrap();
+        }
+        bounded("ingress while parser is paused", async {
+            while !state.has_queued_messages() { tokio::task::yield_now().await; }
+        }).await;
+        tokio::time::sleep(Duration::from_millis(350)).await;
+        assert!(!state.is_closed());
+        release.send(()).unwrap();
+        blocker.join().unwrap();
+        bounded("all BBO frames parsed", async {
+            loop {
+                assert!(!state.is_closed(), "consumer contention closed the connection");
+                let last = exchange.with_core(|core| field(&field(&field(&core.bidsasks, SYMBOL), "info"), "u"));
+                if last.as_i64() == Some(BURST) { break; }
+                tokio::task::yield_now().await;
+            }
+        }).await;
+        assert!(!state.has_queued_messages());
+        exchange.close().await;
+    });
+
     fn trade(id: i64) -> Value {
         json(&format!(
             r#"{{"e":"trade","E":1700000000000,"T":1700000000000,
