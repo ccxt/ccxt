@@ -32,8 +32,12 @@ top-level `infra/monitoring/` directory and follows the same conventions: a root
 There is no CI deploy. You install it once by hand, following the steps below.
 
 The collector never mounts the Docker socket. A second container, `docker-socket-proxy`
-(Tecnativa's HAProxy filter), holds it and serves `127.0.0.1:2375` with GET/HEAD on containers,
-events, ping and version only; everything else gets 403. That is all `docker_stats` needs.
+(Tecnativa's HAProxy filter), holds it and serves GET/HEAD on containers, events, ping and
+version only; everything else gets 403. That is all `docker_stats` needs. The proxy listens on a
+unix socket (`/run/dockerproxy/docker.sock`, root:root 0660) in the `docker-proxy-sock` volume,
+which only the collector mounts. It has no TCP port: `CONTAINERS=1` opens every GET under
+`/containers`, including each container's environment, logs and files, so a port, even on
+loopback, would give that to every process on the host.
 Container logs are read from their files, not through the API.
 
 ```
@@ -300,9 +304,9 @@ to stop scraping the router. The Docker log tag in `daemon.json` is harmless to 
   Check the exact names with `systemctl list-units 'order-router*' 'ccxt-*'`.
 - **`docker_stats` errors with `client version … is too new/old`.** Set `DOCKER_API_VERSION` to
   the daemon's API version.
-- **`docker_stats` gets 403 or `connection refused` on 127.0.0.1:2375.** Check that
-  `ccxt-otelcol-docker-proxy` is up (`docker compose ps`), and that nothing else on the box holds
-  port 2375. A 403 means the receiver asked for an API section the proxy keeps closed: open it
+- **`docker_stats` gets 403, `connection refused` or `no such file` on
+  `/run/dockerproxy/docker.sock`.** Check that `ccxt-otelcol-docker-proxy` is up
+  (`docker compose ps`) and that both services mount the `docker-proxy-sock` volume. A 403 means the receiver asked for an API section the proxy keeps closed: open it
   in compose.yaml with the proxy's matching variable, read-only (`POST` stays 0).
 - **postgres `password authentication failed`.** The password in the env file and in the role
   differ. Collector connections come from the Docker bridge gateway, so `pg_hba.conf` must allow

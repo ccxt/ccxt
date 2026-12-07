@@ -41,6 +41,8 @@ services:
       - /var/log/journal:/var/log/journal:ro
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
       - otelcol-storage:/var/lib/otelcol
+      # The socket proxy's unix socket (below). Only this container mounts the volume.
+      - docker-proxy-sock:/run/dockerproxy:ro
     healthcheck:
       # health_check extension on 127.0.0.1:13133; bash's /dev/tcp avoids shipping curl.
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/13133 && printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q 'Server available' <&3"]
@@ -63,6 +65,10 @@ services:
   # with root that is root on the host. This HAProxy filter holds the socket instead and answers
   # 403 to everything else: POST stays 0, so even the allowed sections are GET/HEAD only, and
   # images, volumes, networks, exec, build, swarm and the rest stay closed.
+  # It listens on a unix socket in a named volume, not on a TCP port. CONTAINERS=1 opens every GET
+  # under /containers (inspect with Config.Env, logs, archive, export), and a TCP port, even on
+  # loopback, would hand that to every process on the host. The socket file is root:root 0660
+  # inside a volume that only the collector mounts.
   docker-socket-proxy:
     image: ghcr.io/tecnativa/docker-socket-proxy:v0.5.0
     container_name: ccxt-otelcol-docker-proxy
@@ -70,10 +76,10 @@ services:
     environment:
       CONTAINERS: "1"
       # on by default in the image, and docker_stats needs them: EVENTS, PING, VERSION
+      BIND_CONFIG: /run/dockerproxy/docker.sock mode 660
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-    # Loopback only. The collector runs on the host network, so it reaches 127.0.0.1:2375.
-    ports: ["127.0.0.1:2375:2375"]
+      - docker-proxy-sock:/run/dockerproxy
     read_only: true
     tmpfs: [/run, /tmp]
     security_opt:
@@ -88,3 +94,4 @@ services:
 
 volumes:
   otelcol-storage: {}
+  docker-proxy-sock: {}

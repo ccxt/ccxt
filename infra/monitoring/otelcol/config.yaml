@@ -63,8 +63,9 @@ receivers:
   # ---------------------------------------------------------------- metrics: containers
   docker_stats:
     # Through docker-socket-proxy (compose.yaml), which allows only GET/HEAD on containers,
-    # events, ping and version: the collector never holds the Docker socket itself.
-    endpoint: tcp://127.0.0.1:2375
+    # events, ping and version: the collector never holds the Docker socket itself. The proxy's
+    # unix socket is in a volume only this container mounts, so no other process can reach it.
+    endpoint: unix:///run/dockerproxy/docker.sock
     collection_interval: 60s
     timeout: 20s
     # Must not exceed the daemon's API version: `docker version --format '{{.Server.APIVersion}}'`.
