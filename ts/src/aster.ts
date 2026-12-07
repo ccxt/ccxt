@@ -2006,35 +2006,36 @@ export default class aster extends Exchange {
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
         const query: Dict = this.extend (requestUntil, paramsUntil);
         const startTime = this.safeInteger (query, 'startTime');
-        let endTime = this.safeInteger (query, 'endTime');
-        const pageLimit = 1000;
-        const resultLimit = Math.min (this.safeInteger (query, 'limit', 100), pageLimit);
-        if ((startTime === undefined) && (endTime !== undefined) && (endTime >= 0) && (resultLimit > 0)) {
+        let endTime = this.numberToString (this.safeInteger (query, 'endTime'));
+        const resultLimit = Precise.stringMin (this.numberToString (this.safeInteger (query, 'limit', 100)), '1000');
+        if ((startTime === undefined) && Precise.stringGe (endTime, '0') && Precise.stringGt (resultLimit, '0')) {
             // Aster returns the earliest rows in a bounded window. Scan windows backwards.
-            let window = (resultLimit + 1) * 8 * 60 * 60 * 1000;
+            const eightHours = '28800000';
+            let window = Precise.stringMul (Precise.stringAdd (resultLimit, '1'), eightHours);
             let rows: Dict[] = [];
-            while (endTime >= 0) {
-                const windowStart = Math.max (0, endTime - window);
-                query['limit'] = pageLimit;
-                query['startTime'] = windowStart;
-                query['endTime'] = endTime;
+            while (Precise.stringGe (endTime, '0')) {
+                const windowStart = Precise.stringMax ('0', Precise.stringSub (endTime, window));
+                query['limit'] = 1000;
+                query['startTime'] = this.parseToInt (windowStart);
+                query['endTime'] = this.parseToInt (endTime);
                 const page: Dict[] = await this.fapiPublicGetV3FundingRate (query);
                 const pageLength = page.length;
-                if ((pageLength >= pageLimit) && (windowStart < endTime)) {
+                if ((pageLength >= 1000) && Precise.stringLt (windowStart, endTime)) {
                     // A capped page may omit later rows. Retry a smaller window at the same end.
-                    window = Math.floor ((endTime - windowStart) / 2);
+                    window = Precise.stringDiv (Precise.stringSub (endTime, windowStart), '2', 0);
                 } else {
                     rows = this.arrayConcat (page, rows);
                     const rowsLength = rows.length;
-                    if (rowsLength >= resultLimit) {
+                    const excess = Precise.stringSub (this.numberToString (rowsLength), resultLimit);
+                    if (Precise.stringGe (excess, '0')) {
+                        rows = this.arraySlice (rows, this.parseToInt (excess));
                         break;
                     }
-                    endTime = windowStart - 1;
-                    window = Math.max (1, window * 2);
+                    endTime = Precise.stringSub (windowStart, '1');
+                    window = Precise.stringMax ('1', Precise.stringMul (window, '2'));
                 }
             }
-            const rates = this.parseFundingRateHistories (rows, market);
-            return this.filterBySinceLimit (rates, undefined, resultLimit, 'timestamp', true);
+            return this.parseFundingRateHistories (rows, market);
         }
         const response = await this.fapiPublicGetV3FundingRate (query);
         //
