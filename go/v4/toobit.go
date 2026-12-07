@@ -727,10 +727,76 @@ func (this *Toobit) Describe() map[string]any {
 				"fetchClosedOrders": nil,
 			},
 			"forDerivatives": map[string]any{
+				"sandbox": false,
+				"createOrder": map[string]any{
+					"marginMode":       false,
+					"triggerPrice":     false,
+					"triggerPriceType": nil,
+					"triggerDirection": false,
+					"stopLossPrice":    false,
+					"takeProfitPrice":  false,
+					"attachedStopLossTakeProfit": map[string]any{
+						"triggerPriceType": map[string]any{
+							"last":  true,
+							"mark":  true,
+							"index": false,
+						},
+						"price": true,
+					},
+					"timeInForce": map[string]any{
+						"IOC": true,
+						"FOK": true,
+						"PO":  false,
+						"GTD": false,
+					},
+					"hedged":                 false,
+					"trailing":               false,
+					"leverage":               false,
+					"marketBuyRequiresPrice": false,
+					"marketBuyByCost":        false,
+					"selfTradePrevention":    false,
+					"iceberg":                false,
+				},
 				"createOrders": nil,
+				"fetchOHLCV": map[string]any{
+					"limit": 1000,
+				},
+				"fetchMyTrades": map[string]any{
+					"marginMode":     false,
+					"limit":          nil,
+					"daysBack":       nil,
+					"untilDays":      nil,
+					"symbolRequired": true,
+				},
+				"fetchOrder": map[string]any{
+					"marginMode":     false,
+					"trigger":        false,
+					"trailing":       false,
+					"symbolRequired": true,
+				},
+				"fetchOpenOrders": map[string]any{
+					"marginMode":     false,
+					"limit":          nil,
+					"trigger":        false,
+					"trailing":       false,
+					"symbolRequired": false,
+				},
+				"fetchOrders": nil,
+				"fetchClosedOrders": map[string]any{
+					"marginMode":       false,
+					"limit":            nil,
+					"daysBack":         nil,
+					"daysBackCanceled": nil,
+					"untilDays":        nil,
+					"trigger":          false,
+					"trailing":         false,
+					"symbolRequired":   false,
+				},
 			},
 			"swap": map[string]any{
-				"linear":  nil,
+				"linear": map[string]any{
+					"extends": "forDerivatives",
+				},
 				"inverse": nil,
 			},
 			"future": map[string]any{
@@ -1254,9 +1320,9 @@ func (this *Toobit) ParseMarket(market any) map[string]any {
 			symbol = nil
 		}
 	}
-	var ternaryStr99620 string = "spot"
+	var ternaryStr106220 string = "spot"
 	if isContract {
-		ternaryStr99620 = "swap"
+		ternaryStr106220 = "swap"
 	}
 	var result map[string]any = map[string]any{
 		"id":             id,
@@ -1267,7 +1333,7 @@ func (this *Toobit) ParseMarket(market any) map[string]any {
 		"baseId":         baseId,
 		"quoteId":        quoteId,
 		"settleId":       settleId,
-		"type":           ternaryStr99620,
+		"type":           ternaryStr106220,
 		"spot":           !isContract,
 		"margin":         false,
 		"swap":           isContract,
@@ -2103,11 +2169,11 @@ func (this *Toobit) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRat
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes166319 []any = r1.Value
-		if retRes166319 == nil {
+		var retRes172919 []any = r1.Value
+		if retRes172919 == nil {
 			ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes166319)}
+			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes172919)}
 		}
 		return nil
 	}
@@ -3423,11 +3489,11 @@ func (this *Toobit) fetchDepositsBody(ch chan AsyncResult[[]Transaction], option
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes277615 []any = TransactionsToList(r.Value)
-	if retRes277615 == nil {
+	var retRes284215 []any = TransactionsToList(r.Value)
+	if retRes284215 == nil {
 		ch <- AsyncResult[[]Transaction]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes277615)}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes284215)}
 	}
 	return nil
 }
@@ -3464,11 +3530,11 @@ func (this *Toobit) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], opt
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes279115 []any = TransactionsToList(r.Value)
-	if retRes279115 == nil {
+	var retRes285715 []any = TransactionsToList(r.Value)
+	if retRes285715 == nil {
 		ch <- AsyncResult[[]Transaction]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes279115)}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes285715)}
 	}
 	return nil
 }
@@ -3526,11 +3592,11 @@ func (this *Toobit) fetchDepositsOrWithdrawalsHelperBody(ch chan AsyncResult[[]T
 	}
 	var results []any = []any{}
 	for i := 0; i < len(response); i++ {
-		responseDict286870, _ := response[i].(map[string]any)
-		if responseDict286870 == nil {
-			responseDict286870 = map[string]any{}
+		responseDict293470, _ := response[i].(map[string]any)
+		if responseDict293470 == nil {
+			responseDict293470 = map[string]any{}
 		}
-		results = append(results, this.Extend(this.ParseTransactionWithType(responseDict286870, currency, transactType), paramsUntil))
+		results = append(results, this.Extend(this.ParseTransactionWithType(responseDict293470, currency, transactType), paramsUntil))
 	}
 	var sorted []any = this.SortBy(results, "timestamp")
 	var currencyCode *string
