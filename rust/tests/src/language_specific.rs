@@ -19,7 +19,7 @@
 #![allow(unused_must_use, unused_variables, dead_code)]
 
 use ccxt::Value;
-use ccxt::{Binance, Myokx, Binanceusdm};
+use ccxt::{Binance, Bitget, Myokx, Binanceusdm};
 use ccxt::types::*;
 // The typed unified methods an alias venue inherits (binanceusdm `fetch_ticker`) live on this trait.
 use ccxt::ExchangeBase;
@@ -113,6 +113,11 @@ pub fn test_sandbox_mode_reaches_venue_override() -> Result<(), String> {
 
     let binance = Binance::new(ccxt::Config::new().sandbox(true));
     assert_eq_msg!(sandbox_mode(&binance.options), Value::Bool(true), "binance: Config::sandbox must run binance's setSandboxMode");
+
+    // bitget's override only sets the option; running only the base body broke urls.api (#31453).
+    let bitget = Bitget::new(ccxt::Config::new().sandbox(true));
+    assert_eq_msg!(sandbox_mode(&bitget.options), Value::Bool(true), "bitget: Config::sandbox must run bitget's setSandboxMode");
+    assert_eq_msg!(bitget.urls.get("api").map(|api| api.as_map().is_some()), Some(true), "bitget: Config::sandbox must keep urls.api a dict");
 
     let mut myokx = Myokx::new(ccxt::Config::new().sandbox(true));
     assert_eq_msg!(sandbox_mode(&myokx.options), Value::Bool(true), "myokx: Config::sandbox must run okx's setSandboxMode");
