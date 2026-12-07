@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class PositionModeInfo extends TypedMap {
@@ -12,8 +13,12 @@ public final class PositionModeInfo extends TypedMap {
     @SuppressWarnings("unchecked")
     public PositionModeInfo(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.hedged = TypeHelper.safeBool(data, "hedged");
-        this.info = TypeHelper.getInfo(data);
+        this.hedged = this.raw.get("hedged") instanceof Boolean b ? b : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

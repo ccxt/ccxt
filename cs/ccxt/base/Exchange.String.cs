@@ -4,7 +4,7 @@ public partial class BaseExchange
 {
 
 
-    public static string BaseUID()
+    private static string BaseUID()
     {
         return Guid.NewGuid().ToString().Replace("-", "");
     }

@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class DepositAddress extends TypedMap {
@@ -16,12 +17,16 @@ public final class DepositAddress extends TypedMap {
     @SuppressWarnings("unchecked")
     public DepositAddress(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.currency = TypeHelper.safeString(data, "currency");
-        this.network = TypeHelper.safeString(data, "network");
-        this.address = TypeHelper.safeString(data, "address");
-        this.tag = TypeHelper.safeString(data, "tag");
-        this.note = TypeHelper.safeString(data, "note");
-        this.info = TypeHelper.getInfo(data);
+        this.currency = this.raw.get("currency") instanceof String s && !s.isEmpty() ? s : null;
+        this.network = this.raw.get("network") instanceof String s && !s.isEmpty() ? s : null;
+        this.address = this.raw.get("address") instanceof String s && !s.isEmpty() ? s : null;
+        this.tag = this.raw.get("tag") instanceof String s && !s.isEmpty() ? s : null;
+        this.note = this.raw.get("note") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

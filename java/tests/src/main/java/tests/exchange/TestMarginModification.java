@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -16,7 +15,7 @@ import java.util.Map;
 
 
 public class TestMarginModification extends BaseTest {
-    public static void testMarginModification(BaseExchange exchange, Object skippedProperties, String method, Object entry)
+    public static void testMarginModification(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "info", new HashMap<String, Object>() {{}} );
@@ -28,14 +27,14 @@ public class TestMarginModification extends BaseTest {
             put( "status", "ok" );
         }};
         List<String> emptyAllowedFor = new ArrayList<String>(Arrays.asList("status", "symbol", "code", "total", "amount"));
-        TestSharedMethods.AssertStructure(exchange, skippedProperties, (String) (method), entry, format, emptyAllowedFor);
-        TestSharedMethods.AssertCurrencyCode(exchange, skippedProperties, (String) (method), entry, (String) (((Map<String, Object>)entry).get("code")));
+        TestSharedMethods.AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
+        TestSharedMethods.AssertCurrencyCode(exchange, skippedProperties, method, entry, (String) (((Map<String, Object>)entry).get("code")));
         //
-        TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, (String) (method), entry, "amount", "0");
-        TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, (String) (method), entry, "total", "0");
-        TestSharedMethods.AssertInArray(exchange, skippedProperties, (String) (method), entry, "type", new ArrayList<Object>(Arrays.asList("add", "reduce", "set")));
-        TestSharedMethods.AssertInArray(exchange, skippedProperties, (String) (method), entry, "status", new ArrayList<Object>(Arrays.asList("ok", "pending", "canceled", "failed")));
-        TestSharedMethods.AssertSymbol(exchange, skippedProperties, (String) (method), entry, "symbol");
+        TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", "0");
+        TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "total", "0");
+        TestSharedMethods.AssertInArray(exchange, skippedProperties, method, entry, "type", new ArrayList<Object>(Arrays.asList("add", "reduce", "set")));
+        TestSharedMethods.AssertInArray(exchange, skippedProperties, method, entry, "status", new ArrayList<Object>(Arrays.asList("ok", "pending", "canceled", "failed")));
+        TestSharedMethods.AssertSymbol(exchange, skippedProperties, method, entry, "symbol");
     }
 
 }

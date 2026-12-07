@@ -702,7 +702,7 @@ class foxbit extends Exchange {
             $entry = $data[$i];
             $marketId = $this->safe_string($entry, 'market_symbol');
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_string($market, 'symbol', '');
             $result[$symbol] = $this->parse_trading_fee($entry, $market);
         }
         return $result;
@@ -971,7 +971,7 @@ class foxbit extends Exchange {
             }
             return Async\await($this->fetch_orders_by_status($state, $symbol, $since, $limit, $this->omit($params, 'state')));
         }
-        if ($this->safe_value($params, 'page') !== null) {
+        if ($this->safe_string($params, 'page') !== null) {
             throw new BadRequest($this->id . ' fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both');
         }
         $canceled = Async\await($this->fetch_orders_by_status('CANCELED', $symbol, $since, $limit, $params));
@@ -1597,7 +1597,7 @@ class foxbit extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint, $params->page is not supported $since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
          */
-        if ($this->safe_value($params, 'page') !== null) {
+        if ($this->safe_string($params, 'page') !== null) {
             throw new BadRequest($this->id . ' fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals');
         }
         $withdrawals = Async\await($this->fetch_withdrawals($code, $since, $limit, $params));
@@ -2085,7 +2085,7 @@ class foxbit extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_transaction(mixed $transaction, ?array $currency = null, ?int $since = null, ?int $limit = null): array {
+    public function parse_transaction(array $transaction, ?array $currency = null): array {
         $cryptoDetails = $this->safe_dict($transaction, 'details_crypto', $transaction);
         $address = $this->safe_string_2($cryptoDetails, 'receiving_address', 'destination_address');
         $tag = $this->safe_string($cryptoDetails, 'destination_tag');
@@ -2221,7 +2221,8 @@ class foxbit extends Exchange {
         $query = '';
         $signatureQuery = '';
         if ($method === 'GET') {
-            $paramKeys = is_array($paramsOmitted) ? array_keys($paramsOmitted) : array();
+            $paramsCopy = $this->extend(array(), $paramsOmitted);
+            $paramKeys = is_array($paramsCopy) ? array_keys($paramsCopy) : array();
             $paramKeysLength = count($paramKeys);
             $lastKeyIndex = $paramKeysLength - 1;
             if ($paramKeysLength > 0) {
@@ -2240,12 +2241,11 @@ class foxbit extends Exchange {
             }
         }
         $requestBody = null;
-        if ($method === 'POST' || $method === 'PUT') {
-            $requestBody = $this->json($paramsOmitted);
-        }
         $bodyToSignature = '';
-        if ($requestBody !== null) {
-            $bodyToSignature = $requestBody;
+        if ($method === 'POST' || $method === 'PUT') {
+            $jsonBody = $this->json($paramsOmitted);
+            $requestBody = $jsonBody;
+            $bodyToSignature = $jsonBody;
         }
         $headersValue = array(
             'Content-Type' => 'application/json',
@@ -2263,7 +2263,7 @@ class foxbit extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $headersValue );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }

@@ -1,10 +1,10 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -13,15 +13,15 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchTradingFee extends BaseTest {
-    public CompletableFuture<Object> testFetchTradingFee(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchTradingFee(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchTradingFee";
-        Object fee = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchTradingFee", new Object[]{symbol, new HashMap<String, Object>() {{}}})).join();
+        Object fee = (exchange.fetchTradingFee(symbol, new HashMap<String, Object>() {{}})).join();
         TestSharedMethods.AssertDictionaryResponse(exchange, method, fee, symbol);
-        TestTradingFee.testTradingFee(exchange, skippedProperties, method, (String) (symbol), fee);
+        TestTradingFee.testTradingFee(exchange, skippedProperties, method, symbol, fee);
         return true;
         });
 

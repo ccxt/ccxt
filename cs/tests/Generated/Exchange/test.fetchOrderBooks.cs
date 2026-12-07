@@ -7,20 +7,20 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchOrderBooks(BaseExchange exchange, object skippedProperties)
+    async static public Task<object> testFetchOrderBooks(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
         string method = "fetchOrderBooks";
-        object symbols = exchange.symbols;
-        assert((symbols != null), add(add(add(exchange.id, " "), method), " requires exchange.symbols to be loaded"));
-        object symbol = getValue(symbols, 0);
+        List<object> symbols = exchange.symbols;
+        assert((symbols != null), (((exchange.id + " ") + method) + " requires exchange.symbols to be loaded"));
+        object symbol = (symbols != null && 0 < symbols.Count ? symbols[0] : null);
         object orderBooks = await invokeExchangeDynamically(exchange, "fetchOrderBooks", new List<object>() {symbol});
         testSharedMethods.assertDictionaryResponse(exchange, method, orderBooks);
         List<object> orderBookKeys = new List<object>(((IDictionary<string,object>)orderBooks).Keys);
-        assert(orderBookKeys.Count > 0, add(add(add(exchange.id, " "), method), " returned 0 length data"));
+        assert(orderBookKeys.Count > 0, (((exchange.id + " ") + method) + " returned 0 length data"));
         for (int i = 0; i < orderBookKeys.Count; i++)
         {
             string? symbolInner = ((string)orderBookKeys[i]);
-            testOrderBook(exchange, skippedProperties, method, getValue(orderBooks, symbolInner), symbolInner);
+            testOrderBook(exchange, skippedProperties, method, exchange.safeValue(orderBooks, symbolInner), symbolInner);
         }
         return true;
     }

@@ -3,7 +3,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { Precise } from './base/Precise.js';
 import Exchange from './abstract/apex.js';
 import { TICK_SIZE, TRUNCATE } from './base/functions/number.js';
-import type { Account, Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, FundingRate, FundingRateHistory, FundingRates, Int, Market, MarketInterface, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TransferEntry, int, NullableDict, Endpoint, FundingHistory, OpenInterest } from './base/types.js';
+import type { Account, Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, Endpoint, FundingHistory, FundingRate, FundingRateHistory, FundingRates, Int, Market, MarketInterface, NullableDict, Num, OHLCV, OpenInterest, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TransferEntry, int } from './base/types.js';
 import { ArgumentsRequired, BadRequest, BadResponse, ExchangeError, InvalidOrder, RateLimitExceeded } from './base/errors.js';
 
 //  ---------------------------------------------------------------------------
@@ -518,7 +518,7 @@ export default class apex extends Exchange {
         const networks: Dict = {};
         const chains: Dict[] = this.safeList (this.options, '_temp_currencies_chains', []);
         for (let j = 0; j < chains.length; j++) {
-            const chain = this.safeDict (chains, j);
+            const chain = this.safeDict (chains, j, {});
             const tokens: Dict[] = this.safeList (chain, 'tokens', []);
             for (let f = 0; f < tokens.length; f++) {
                 const token = this.safeDict (tokens, f);
@@ -934,7 +934,10 @@ export default class apex extends Exchange {
         const request: Dict = {
             'symbol': this.safeString (market, 'id2'),
         };
-        request['limit'] = (limit === undefined) ? 100 : limit; // max 100, default 100
+        request['limit'] = 100; // max 100, default 100
+        if (limit !== undefined) {
+            request['limit'] = limit;
+        }
         const response = await this.publicGetV3Depth (this.extend (request, params));
         //
         // {
@@ -1178,8 +1181,9 @@ export default class apex extends Exchange {
         //     }
         //
         const tickers = this.safeList (response, 'data', []);
-        const rawTicker = this.safeDict (tickers, 0);
-        if (rawTicker === undefined) {
+        const rawTicker = this.safeDict (tickers, 0, {});
+        const numTickers = tickers.length;
+        if (numTickers === 0) {
             throw new BadResponse (this.id + ' fetchFundingRate() returned no data for ' + symbol);
         }
         const responseMarketId = this.safeString (rawTicker, 'symbol', '');
@@ -1402,7 +1406,7 @@ export default class apex extends Exchange {
         const clientOrderId = this.safeString (order, 'clientId');
         const marketId = this.safeString (order, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const price = this.safeString (order, 'price');
         const amount = this.safeString (order, 'size');
         const orderType = this.safeString (order, 'type');
@@ -1488,7 +1492,9 @@ export default class apex extends Exchange {
             const marketsById = this.safeList (this.markets_by_id, marketId);
             if (this.safeString (directMarket, 'id') !== undefined) {
                 marketResolved = directMarket as Market;
-            } else if (marketsById === undefined) {
+            } else if (marketsById !== undefined) {
+                marketResolved = this.safeDict (marketsById, 0) as Market;
+            } else {
                 const alternateId = this.addHyphenBeforeUsdt (marketId);
                 const alternateMarkets = this.safeList (this.markets_by_id, alternateId);
                 const alternateMarket = this.safeDict (alternateMarkets, 0);
@@ -1503,13 +1509,11 @@ export default class apex extends Exchange {
     }
 
     generateRandomClientIdOmni (_accountId: Str): string {
-        let accountId: string = '';
+        const suffix = '-' + this.milliseconds ().toString () + '-' + this.randNumber (6).toString ();
         if ((_accountId !== undefined) && (_accountId !== '')) {
-            accountId = _accountId;
-        } else {
-            accountId = this.randNumber (12).toString ();
+            return 'apexomni-' + _accountId + suffix;
         }
-        return 'apexomni-' + accountId + '-' + this.milliseconds ().toString () + '-' + this.randNumber (6).toString ();
+        return 'apexomni-' + this.randNumber (12).toString () + suffix;
     }
 
     addHyphenBeforeUsdt (symbol: string): string {
@@ -1944,7 +1948,10 @@ export default class apex extends Exchange {
         if (endTimeExclusive !== undefined) {
             request['endTimeExclusive'] = endTimeExclusive;
         }
-        const paramsOmitted = (endTimeExclusive !== undefined) ? this.omit (params, [ 'endTime', 'endTimeExclusive', 'until' ]) : params;
+        let paramsOmitted: Dict = this.omit (params, []);
+        if (endTimeExclusive !== undefined) {
+            paramsOmitted = this.omit (params, [ 'endTime', 'endTimeExclusive', 'until' ]);
+        }
         const response = await this.privateGetV3HistoryOrders (this.extend (request, paramsOmitted));
         const data = this.safeDict (response, 'data', {});
         const orders: Dict[] = this.safeList (data, 'orders', []);
@@ -2016,7 +2023,10 @@ export default class apex extends Exchange {
         if (endTimeExclusive !== undefined) {
             request['endTimeExclusive'] = endTimeExclusive;
         }
-        const paramsOmitted = (endTimeExclusive !== undefined) ? this.omit (params, [ 'endTime', 'endTimeExclusive', 'until' ]) : params;
+        let paramsOmitted: Dict = this.omit (params, []);
+        if (endTimeExclusive !== undefined) {
+            paramsOmitted = this.omit (params, [ 'endTime', 'endTimeExclusive', 'until' ]);
+        }
         const response = await this.privateGetV3Fills (this.extend (request, paramsOmitted));
         const data = this.safeDict (response, 'data', {});
         const orders: Dict[] = this.safeList (data, 'orders', []);
@@ -2057,7 +2067,10 @@ export default class apex extends Exchange {
         if (endTimeExclusive !== undefined) {
             request['endTimeExclusive'] = endTimeExclusive;
         }
-        const paramsOmitted = (endTimeExclusive !== undefined) ? this.omit (params, [ 'endTime', 'endTimeExclusive', 'until' ]) : params;
+        let paramsOmitted: Dict = this.omit (params, []);
+        if (endTimeExclusive !== undefined) {
+            paramsOmitted = this.omit (params, [ 'endTime', 'endTimeExclusive', 'until' ]);
+        }
         const response = await this.privateGetV3Funding (this.extend (request, paramsOmitted));
         const data = this.safeDict (response, 'data', {});
         const fundingValues: Dict[] = this.safeList (data, 'fundingValues', []);
@@ -2161,7 +2174,7 @@ export default class apex extends Exchange {
         // }
         const marketId = this.safeString (position, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const side = this.safeStringLower (position, 'side');
         const quantity = this.safeString (position, 'size');
         const timestamp = this.safeInteger (position, 'updatedTime');

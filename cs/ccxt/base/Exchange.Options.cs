@@ -44,7 +44,7 @@ public partial class BaseExchange
 
     public bool reduceFees { get; set; } = true;
 
-    public IDictionary<string, object> markets_by_id { get; set; } = null;
+    public IDictionary<string, List<object>> markets_by_id { get; set; } = null;
 
     public List<object> symbols { get; set; } = null;
 
@@ -58,7 +58,7 @@ public partial class BaseExchange
 
     public object limits { get; set; } = new dict();
 
-    public object precisionMode { get; set; } = DECIMAL_PLACES;
+    public Int64? precisionMode { get; set; } = DECIMAL_PLACES;
 
     public IDictionary<string, object> currencies_by_id { get; set; } = null;
 
@@ -98,6 +98,33 @@ public partial class BaseExchange
             }
             return sections["api"] as IDictionary<string, object>;
         }
+    }
+    // exceptions['ws'] / options['ws']: read live, null when absent or not a dictionary
+    public IDictionary<string, object> exceptionsWs
+    {
+        get { var d = this.exceptions; return (d != null && d.ContainsKey("ws")) ? d["ws"] as IDictionary<string, object> : null; }
+    }
+    // exceptions['exact'] / exceptions['ws']['exact']: read live, null when absent or not a dictionary
+    public IDictionary<string, object> exceptionsExact
+    {
+        get { var d = this.exceptions; return (d != null && d.ContainsKey("exact")) ? d["exact"] as IDictionary<string, object> : null; }
+    }
+    public IDictionary<string, object> exceptionsWsExact
+    {
+        get { var d = this.exceptionsWs; return (d != null && d.ContainsKey("exact")) ? d["exact"] as IDictionary<string, object> : null; }
+    }
+    // exceptions['broad'] / exceptions['ws']['broad']: read live, null when absent or not a dictionary
+    public IDictionary<string, object> exceptionsBroad
+    {
+        get { var d = this.exceptions; return (d != null && d.ContainsKey("broad")) ? d["broad"] as IDictionary<string, object> : null; }
+    }
+    public IDictionary<string, object> exceptionsWsBroad
+    {
+        get { var d = this.exceptionsWs; return (d != null && d.ContainsKey("broad")) ? d["broad"] as IDictionary<string, object> : null; }
+    }
+    public IDictionary<string, object> optionsWs
+    {
+        get { var d = this.options; return (d != null && d.ContainsKey("ws")) ? d["ws"] as IDictionary<string, object> : null; }
     }
     // urls['api'] entries that are themselves dictionaries, so urlsApi['ws'] indexes as a map.
     // urls is written at config time only; RefreshUrlsViews re-derives this at every such write.
@@ -142,6 +169,47 @@ public partial class BaseExchange
     public object token { get; set; }
     public string twofa { get; set; }
 
+    // each required credential is read from its own declared member; a name with no member counts as missing
+    public virtual bool checkRequiredCredentials(bool? error = null)
+    {
+        bool raise = error ?? true;
+        foreach (string key in new List<string>(this.requiredCredentials.Keys))
+        {
+            if (!(this.requiredCredentials[key] is true))
+            {
+                continue;
+            }
+            bool missing = true;
+            if (key == "token")
+            {
+                missing = (this.token == null) || (this.token is false) || (this.token is "");
+            }
+            else
+            {
+                string credential = null;
+                if (key == "apiKey") { credential = this.apiKey; }
+                else if (key == "secret") { credential = this.secret; }
+                else if (key == "uid") { credential = this.uid; }
+                else if (key == "accountId") { credential = this.accountId; }
+                else if (key == "login") { credential = this.login; }
+                else if (key == "password") { credential = this.password; }
+                else if (key == "twofa") { credential = this.twofa; }
+                else if (key == "privateKey") { credential = this.privateKey; }
+                else if (key == "walletAddress") { credential = this.walletAddress; }
+                missing = string.IsNullOrEmpty(credential);
+            }
+            if (missing)
+            {
+                if (raise)
+                {
+                    throw new AuthenticationError(this.id + " requires \"" + key + "\" credential");
+                }
+                return false;
+            }
+        }
+        return true;
+    }
+
     public int minFundingAddressLength { get; set; } = 1;
     public Dictionary<string, object> networkAliases { get; set; } = new Dictionary<string, object>() { { "ETH", "ERC20" }, { "TRX", "TRC20" }, { "BSC", "BEP20" }, { "BSC20", "BEP20" }, { "CRONOS", "CRC20" }, { "ARB", "ARBITRUM" }, { "ARBONE", "ARBITRUM" }, { "ARBNOVA", "ARBITRUM_NOVA" } };
 
@@ -155,9 +223,9 @@ public partial class BaseExchange
     public object timeout { get; set; } = 10000;
 
     public object last_response_headers { get; set; }
-    public object last_request_headers { get; set; }
+    public IDictionary<string, object> last_request_headers { get; set; }
     public object last_json_response { get; set; }
-    public object last_http_response { get; set; }
+    public string? last_http_response { get; set; } = null;
 
     private object lastReqBody = null;
     public object last_request_body
@@ -199,8 +267,8 @@ public partial class BaseExchange
     public object proxyUrl { get; set; } = null;
     public object proxy_url { get; set; } = null;
 
-    public Func<object, object, object, object> proxyUrlCallback { get; set; } = null;
-    public Func<object, object, object, object> proxy_url_callback { get; set; } = null;
+    public Func<object, object, object, object, object> proxyUrlCallback { get; set; } = null;
+    public Func<object, object, object, object, object> proxy_url_callback { get; set; } = null;
 
     // public object httpProxy { get; set; } = null;
     public object http_proxy { get; set; } = null;
@@ -214,11 +282,11 @@ public partial class BaseExchange
     public object socksProxy { get; set; } = null;
     public object socks_proxy { get; set; } = null;
 
-    public object wsSocksProxy { get; set; } = null;
-    public object ws_socks_proxy { get; set; } = null;
+    public string? wsSocksProxy { get; set; } = null;
+    public string? ws_socks_proxy { get; set; } = null;
 
-    public Func<object, object, object, object> socksProxyCallback { get; set; } = null;
-    public Func<object, object, object, object> socks_proxy_callback { get; set; } = null;
+    public Func<object, object, object, object, object> socksProxyCallback { get; set; } = null;
+    public Func<object, object, object, object, object> socks_proxy_callback { get; set; } = null;
 
     // WS options
 
@@ -259,9 +327,10 @@ public partial class BaseExchange
     public bool newUpdates;
 
     public ccxt.pro.ArrayCache positions;
-    public IDictionary<string, object> positionsByType = new System.Collections.Concurrent.ConcurrentDictionary<string, object>();
-    public ccxt.pro.ArrayCache liquidations;
-    public ccxt.pro.ArrayCache myLiquidations;
+    public IDictionary<string, ccxt.pro.ArrayCache> positionsByType = new System.Collections.Concurrent.ConcurrentDictionary<string, ccxt.pro.ArrayCache>();
+    public ccxt.pro.ArrayCache<ccxt.Liquidation> liquidations;
+    public ccxt.pro.ArrayCache<ccxt.Liquidation> myLiquidations;
+    public IDictionary<string, ccxt.pro.ArrayCache<ccxt.Liquidation>> liquidationsBySymbol = new System.Collections.Concurrent.ConcurrentDictionary<string, ccxt.pro.ArrayCache<ccxt.Liquidation>>();
     private IDictionary<string, object> tradesState = new System.Collections.Concurrent.ConcurrentDictionary<string, object>();
     private IDictionary<string, object> orderbooksState = new System.Collections.Concurrent.ConcurrentDictionary<string, object>();
 
@@ -277,18 +346,19 @@ public partial class BaseExchange
         set { this.orderbooksState = this.wrapWsCache(value); }
     }
 
-    private IDictionary<string, object> ohlcvsState = new System.Collections.Concurrent.ConcurrentDictionary<string, object>();
+    // one row per symbol: timeframe -> candle cache
+    private IDictionary<string, IDictionary<string, object>> ohlcvsState = new System.Collections.Concurrent.ConcurrentDictionary<string, IDictionary<string, object>>();
 
-    public IDictionary<string, object> ohlcvs
+    public IDictionary<string, IDictionary<string, object>> ohlcvs
     {
         get { return this.ohlcvsState; }
         set { this.ohlcvsState = this.wrapWsCache(value); }
     }
-    public object wssProxy { get; set; } = null;
-    public object wss_proxy { get; set; } = null;
+    public string? wssProxy { get; set; } = null;
+    public string? wss_proxy { get; set; } = null;
 
-    public object wsProxy { get; set; } = null;
-    public object ws_proxy { get; set; } = null;
+    public string? wsProxy { get; set; } = null;
+    public string? ws_proxy { get; set; } = null;
 
     public Dictionary<string, object> streaming { get; set; } = new dict();
 
@@ -431,5 +501,96 @@ public partial class BaseExchange
         this.rateLimiterAlgorithm = SafeString(extendedProperties, "rateLimiterAlgorithm", "leakyBucket");
         this.returnResponseHeaders = (bool)SafeValue(extendedProperties, "returnResponseHeaders", false);
         this.fetchHistoryCacheSize = (int)(SafeInteger(extendedProperties, "fetchHistoryCacheSize") ?? 0.0);
+    }
+
+    public delegate Task<T> WebApiEndpoint<T>(object parameters);
+    public delegate Task<List<T>> PagedEndpoint<T>(string symbol, Int64? since, Int64? limit, IDictionary<string, object> parameters);
+    public delegate Task<List<T>> TimeframeEndpoint<T>(string symbol, string timeframe, Int64? since, Int64? limit, IDictionary<string, object> parameters);
+    public delegate Task<List<T>> SymbolsEndpoint<T>(IList<object> symbols, IDictionary<string, object> parameters);
+    public delegate Task<List<T>> SymbolsPagedEndpoint<T>(IList<object> symbols, Int64? since, Int64? limit, IDictionary<string, object> parameters);
+    public delegate Task<IList<object>> SymbolObjectEndpoint(string? symbol, IDictionary<string, object>? parameters);
+    public delegate Task<List<T>> AccountsEndpoint<T>(IDictionary<string, object> parameters);
+
+    public static List<object> FromTyped<T>(List<T> value) => (List<object>)FromTyped((object)value);
+
+    // Typed list overloads for list-accepting parser overrides (forward to object virtual when not overridden)
+    public virtual List<ccxt.LeverageTier> parseMarketLeverageTiers(IList<object> info, IDictionary<string, object> market = null)
+        => this.parseMarketLeverageTiers((object)info, market);
+    public virtual Dictionary<string, object> parseDepositWithdrawFees(IList<object> response, IList<object> codes = null, string? currencyIdKey = null)
+        => this.parseDepositWithdrawFees((object)response, codes, currencyIdKey);
+    public virtual Dictionary<string, object> parseLeverageTiers(IList<object> response, IList<object> symbols = null, string marketIdKey = null)
+        => this.parseLeverageTiers((object)response, symbols, marketIdKey);
+    public virtual ccxt.OrderBook parseOrderBook(IList<object> orderbook, object symbol, object timestamp = null, object bidsKey = null, object asksKey = null, object priceKey = null, object amountKey = null, object countOrIdKey = null)
+        => this.parseOrderBook((object)orderbook, symbol, timestamp, bidsKey, asksKey, priceKey, amountKey, countOrIdKey);
+    public IDictionary<string, object> setMarkets(IDictionary<string, object> markets, object currencies = null)
+        => this.setMarkets(markets == null ? null : new List<object>(markets.Values), currencies);
+    public IDictionary<string, object> setMarkets(List<MarketInterface> markets, object currencies = null)
+        => this.setMarkets(FromTyped(markets), currencies);
+    public virtual Dictionary<string, object> filterOutByArray(IList<object> objects, string key, object values)
+        => (Dictionary<string, object>)this.filterOutByArray(objects, key, values, true);
+    public virtual List<object> getListFromObjectValues(IDictionary<string, object> objects, string key)
+        => this.getListFromObjectValues(objects == null ? null : new List<object>(objects.Values), key);
+    public virtual Dictionary<string, object> filterByArray(IList<object> objects, string key, object values)
+        => (Dictionary<string, object>)this.filterByArray(objects, key, values, true);
+    public virtual Dictionary<string, object> filterByArray(IDictionary<string, object> objects, string key, object values)
+        => (Dictionary<string, object>)this.filterByArray(objects == null ? null : new List<object>(objects.Values), key, values, true);
+    public virtual object filterByArray(IDictionary<string, object> objects, string key, object values = null, bool? indexed = null)
+        => this.filterByArray(objects == null ? null : new List<object>(objects.Values), key, values, indexed);
+    public virtual object filterByArrayPositions(IDictionary<string, object> objects, string key, object values = null)
+        => this.filterByArrayPositions(objects == null ? null : new List<object>(objects.Values), key, values);
+    public virtual object filterByArrayTickers(IDictionary<string, object> objects, string key, object values = null)
+        => this.filterByArrayTickers(objects == null ? null : new List<object>(objects.Values), key, values);
+
+    public virtual Task<List<T>> fetchPaginatedCallDeterministic<T>(object method, PagedEndpoint<T> methodEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallDeterministicCore(method, methodEndpoint, null, symbol, since, limit, timeframe, parameters, maxEntriesPerRequest);
+
+    public virtual Task<List<T>> fetchPaginatedCallDeterministic<T>(object method, TimeframeEndpoint<T> methodTimeframeEndpoint, object symbol = null, Int64? since = null, Int64? limit = null, string timeframe = null, object parameters = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallDeterministicCore(method, null, methodTimeframeEndpoint, symbol, since, limit, timeframe, parameters, maxEntriesPerRequest);
+
+    public virtual Task<List<T>> fetchPaginatedCallCursor<T>(string method, PagedEndpoint<T> pagedEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallCursorCore(method, pagedEp, null, null, null, null, null, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest);
+
+    public virtual Task<List<T>> fetchPaginatedCallCursor<T>(string method, TimeframeEndpoint<T> tfEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallCursorCore(method, null, tfEp, null, null, null, null, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest);
+
+    public virtual Task<List<T>> fetchPaginatedCallCursor<T>(string method, SymbolsEndpoint<T> symEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallCursorCore(method, null, null, symEp, null, null, null, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest);
+
+    public virtual Task<List<T>> fetchPaginatedCallCursorSymbols<T>(string method, SymbolsPagedEndpoint<T> symPagedEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallCursorCore(method, null, null, null, symPagedEp, null, null, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest);
+
+    public virtual Task<List<object>> fetchPaginatedCallCursor(string method, SymbolObjectEndpoint symObjEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallCursorCore<object>(method, null, null, null, null, symObjEp, null, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest);
+
+    public virtual Task<List<T>> fetchPaginatedCallCursor<T>(string method, AccountsEndpoint<T> acctEp, object symbol = null, Int64? since = null, Int64? limit = null, object parameters = null, string? cursorReceived = null, string? cursorSent = null, object cursorIncrement = null, object maxEntriesPerRequest = null)
+        => this.fetchPaginatedCallCursorCore(method, null, null, null, null, null, acctEp, symbol, since, limit, parameters, cursorReceived, cursorSent, cursorIncrement, maxEntriesPerRequest);
+
+    public virtual bool? handleOptionBool(object methodName, string optionName, object defaultValue = null)
+    {
+        var value = this.handleOption(methodName, optionName, defaultValue);
+        return value is bool b ? b : (bool?)null;
+    }
+
+    public virtual string? handleOptionString(object methodName, string optionName, object defaultValue = null)
+    {
+        var value = this.handleOption(methodName, optionName, defaultValue);
+        if (value == null) return null;
+        return value is string s ? s : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public virtual Int64? handleOptionInteger(object methodName, string optionName, object defaultValue = null)
+    {
+        var value = this.handleOption(methodName, optionName, defaultValue);
+        return value == null ? (Int64?)null : this.parseToInt(value);
+    }
+
+    public virtual IDictionary<string, object> handleOptionDict(object methodName, string optionName, object defaultValue = null)
+    {
+        return this.handleOption(methodName, optionName, defaultValue) as IDictionary<string, object>;
+    }
+
+    public virtual List<object> handleOptionList(object methodName, string optionName, object defaultValue = null)
+    {
+        return this.handleOption(methodName, optionName, defaultValue) as List<object>;
     }
 }

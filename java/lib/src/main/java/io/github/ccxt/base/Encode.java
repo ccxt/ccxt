@@ -25,11 +25,7 @@ public final class Encode {
     // ----------------------------
 
     public static byte[] base16ToBinary(Object str2) {
-        String s = (String) str2;
-        return convertHexStringToByteArray(s);
-    }
-
-    public static byte[] convertHexStringToByteArray(String hexString) {
+        String hexString = (String) str2;
         if (hexString.length() % 2 != 0) {
             throw new IllegalArgumentException("The hex string must have an even number of characters.");
         }
@@ -54,20 +50,18 @@ public final class Encode {
     // base64
     // ----------------------------
 
-    public static String stringToBase64(Object pt) { return StringToBase64(pt); }
     public static String StringToBase64(Object pt) {
         String plain = (String) pt;
         return Base64.getEncoder().encodeToString(plain.getBytes(StandardCharsets.UTF_8));
     }
 
-    public static byte[] base64ToBinary(Object pt) { return Base64ToBinary(pt); }
-    public static byte[] Base64ToBinary(Object pt) {
+    public static byte[] base64ToBinary(Object pt) {
         String s = (String) pt;
         return Base64.getDecoder().decode(s);
     }
 
     public static String binaryToBase64(byte[] buff) { return BinaryToBase64(buff); }
-    public static String BinaryToBase64(byte[] buff) {
+    static String BinaryToBase64(byte[] buff) {
         return Base64.getEncoder().encodeToString(buff);
     }
 
@@ -77,8 +71,7 @@ public final class Encode {
         return (i == s.length()) ? s : s.substring(0, i);
     }
 
-    public static String urlencodeBase64(Object s) { return Base64urlEncode(s); }
-    public static String Base64urlEncode(Object s) {
+    public static String urlencodeBase64(Object s) {
         String str = (s instanceof String)
                 ? StringToBase64(s)
                 : BinaryToBase64((byte[]) s);
@@ -89,7 +82,6 @@ public final class Encode {
     // base58
     // ----------------------------
 
-    public static byte[] base58ToBinary(Object pt) { return Base58ToBinary(pt); }
     public static byte[] Base58ToBinary(Object pt) {
         String s = (String) pt;
         return base58Decode(s);
@@ -201,13 +193,9 @@ public final class Encode {
         return Arrays.copyOfRange(bytes, 8 - size, 8);
     }
 
-    public static String binaryToHex(byte[] buff) {
-        return java.util.HexFormat.of().formatHex(buff);
-    }
-
     public static String binaryToBase16(Object buff2) {
         byte[] buff = (byte[]) buff2;
-        return binaryToHex(buff);
+        return java.util.HexFormat.of().formatHex(buff);
     }
 
     public static String binaryToBase58(Object buff2) {

@@ -10,7 +10,7 @@ pub use ccxt_base::{
     exchange_generated, exchanges, prediction, prediction_exchange, prediction_exchange_generated,
 };
 pub use ccxt_base::{
-    Value, get_value, set_value, safe_string, safe_number, safe_integer, safe_bool,
+    Value, safe_string,
     ExchangeError, Exchange, TypedExchange, ExchangeVisitor, Result, Params, Config,
 };
 pub use ccxt_base::exchange_generated::ExchangeBase;

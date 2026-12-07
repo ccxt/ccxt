@@ -23,23 +23,23 @@ func TestMergeBalanceAccount() {
 	}
 	var result map[string]any = map[string]any{}
 	result = exchange.Extend(exchange.MergeBalanceAccount(result, "BTC", btcAccount))
-	Assert(ccxt.IsEqual(exchange.SafeString(result["BTC"], "free"), "1"))
+	Assert(IsEqual(exchange.SafeString(result["BTC"], "free"), "1"))
 	var btcAccount2 map[string]any = map[string]any{
 		"free":  "2",
 		"used":  "0.25",
 		"total": "2.25",
 	}
 	result = exchange.Extend(exchange.MergeBalanceAccount(result, "BTC", btcAccount2))
-	Assert(ccxt.IsEqual(exchange.SafeString(result["BTC"], "free"), "3"))
-	Assert(ccxt.IsEqual(exchange.SafeString(result["BTC"], "used"), "0.75"))
-	Assert(ccxt.IsEqual(exchange.SafeString(result["BTC"], "total"), "2.25"))
-	Assert(ccxt.IsEqual(exchange.SafeString(result["BTC"], "debt"), "0.1"))
+	Assert(IsEqual(exchange.SafeString(result["BTC"], "free"), "3"))
+	Assert(IsEqual(exchange.SafeString(result["BTC"], "used"), "0.75"))
+	Assert(IsEqual(exchange.SafeString(result["BTC"], "total"), "2.25"))
+	Assert(IsEqual(exchange.SafeString(result["BTC"], "debt"), "0.1"))
 	var usdtAccount map[string]any = map[string]any{
 		"free": "5",
 	}
 	result = exchange.Extend(exchange.MergeBalanceAccount(result, "USDT", usdtAccount))
-	Assert(ccxt.IsEqual(exchange.SafeString(result["USDT"], "free"), "5"))
-	Assert(ccxt.IsEqual(exchange.SafeString(result["USDT"], "used"), nil))
+	Assert(IsEqual(exchange.SafeString(result["USDT"], "free"), "5"))
+	Assert((exchange.SafeString(result["USDT"], "used") == nil))
 	var keys []string = nil
 	if result != nil {
 		keys = make([]string, 0, len(result))
@@ -51,8 +51,8 @@ func TestMergeBalanceAccount() {
 	// the merged dict is a regular safeBalance input. safeBalance parses to a number,
 	// and each port spells that number differently (JS "3", PHP "3.0"), so assert on
 	// the parsed value rather than on its string form
-	var balance any = exchange.SafeBalance(result)
-	Assert(ccxt.IsEqual(exchange.SafeNumber(ccxt.GetValue(balance, "BTC"), "free"), exchange.ParseNumber("3")))
-	Assert(ccxt.IsEqual(exchange.SafeNumber(ccxt.GetValue(balance, "free"), "USDT"), exchange.ParseNumber("5")))
-	Assert(ccxt.IsEqual(exchange.SafeNumber(ccxt.GetValue(balance, "debt"), "BTC"), exchange.ParseNumber("0.1")))
+	balance, _ := exchange.SafeBalance(result).(map[string]any)
+	Assert(IsEqual(exchange.SafeNumber(balance["BTC"], "free"), exchange.ParseNumber("3")))
+	Assert(IsEqual(exchange.SafeNumber(balance["free"], "USDT"), exchange.ParseNumber("5")))
+	Assert(IsEqual(exchange.SafeNumber(balance["debt"], "BTC"), exchange.ParseNumber("0.1")))
 }

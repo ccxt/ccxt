@@ -83,7 +83,7 @@ thread_local! {
 pub fn ws_test_options_accumulate(new_options: Value) {
     WS_TEST_OPTIONS.with(|c| {
         let cur = c.borrow().clone();
-        *c.borrow_mut() = ccxt::value::deep_extend(cur, new_options);
+        *c.borrow_mut() = crate::test_helpers::ExchangeOps::deep_extend(&Value::Null, cur, &[new_options]);
     });
 }
 
@@ -210,7 +210,7 @@ pub fn has_live(id: &str) -> bool {
 /// Hand-written helper used by `test_helpers::initExchange` to push
 /// proxy fields (and any other Value-typed Core field) straight onto
 /// the registered Core. Needed because the transpiled `expand_settings`
-/// runs on a clone of the snapshot and its `set_value` mutations never
+/// runs on a clone of the snapshot and its dict mutations never
 /// reach the live Core; the proxy lookup is therefore done in Rust
 /// against `skip-tests.json` directly and written through here.
 pub fn write_field_for_id(id: &str, key: &str, value: Value) {
@@ -253,17 +253,17 @@ pub async fn live_call(id: &str, method: &str, args: Vec<Value>) -> Value {
 /// Value snapshot, looks up the cached real Core, forwards the call,
 /// and finally syncs the `last_request_url` / `_body` / `_headers`
 /// fields from the live Core back onto the snapshot Map. Without that
-/// sync the transpiled `get_value(&exchange, "last_request_body")` reads
+/// sync the transpiled `exchange.last_request_body()` reads
 /// (used by broker-id and static request tests) would see the stale
 /// initial snapshot — never the request the dispatched call just made.
 ///
-/// Panics inside the call are caught, the state sync runs, and then the
-/// panic is resumed so the test's outer `catch_unwind` still observes
-/// the error. Mirrors Go's typed-interface dispatch through
+/// Panics (so the caller's `catch_unwind` catches it) when the real Core
+/// returns an error — matching TS's `try { await exchange[m]() } catch`
+/// catching the error. Mirrors Go's typed-interface dispatch through
 /// `ccxt.ICoreExchange`.
 pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
-    let id = match ccxt::get_value(ex, &Value::Str("id".into())) {
-        Value::Str(s) => s.to_string(),
+    let id = match ex.as_map().and_then(|m| m.get("id")) {
+        Some(Value::Str(s)) => s.to_string(),
         _ => return Value::Null,
     };
     let entry = {
@@ -297,12 +297,12 @@ pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
             let delta = ws_test_options_take();
             if matches!(delta, Value::Dict(_)) {
                 let core_opts = (entry.read_field)(entry.ptr.0, "options").unwrap_or(Value::Null);
-                (entry.write_options)(entry.ptr.0, ccxt::value::deep_extend(core_opts, delta));
+                (entry.write_options)(entry.ptr.0, crate::test_helpers::ExchangeOps::deep_extend(&Value::Null, core_opts, &[delta]));
             }
         } else {
             // REST replaces outright (the snapshot mirrors describe().options and
             // is reset per case).
-            let opts = ccxt::get_value(ex, &Value::Str("options".into()));
+            let opts = ex.as_map().and_then(|m| m.get("options")).cloned().unwrap_or(Value::Null);
             if matches!(opts, Value::Dict(_)) {
                 (entry.write_options)(entry.ptr.0, opts);
             }
@@ -318,7 +318,7 @@ pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
     // The same write-through applies to proxy fields: the transpiled
     // `tests.rs::initExchangeBeforeTests` reads `httpProxy` / `httpsProxy`
     // / `wsProxy` / `wssProxy` from `skip-tests.json` when `--useProxy`
-    // is passed and `set_value`s them on the snapshot. The Core builds
+    // is passed and inserts them on the snapshot. The Core builds
     // its `reqwest::Client` from its OWN `httpProxy`/`httpsProxy`/
     // `socksProxy` fields, so without this propagation the proxies stay
     // snapshot-only and live requests go direct (e.g. binance 451 from
@@ -327,7 +327,7 @@ pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
                 "password", "token", "login", "accountId",
                 "httpProxy", "httpsProxy", "socksProxy", "proxy",
                 "wsProxy", "wssProxy", "wsSocksProxy"] {
-        let v = ccxt::get_value(ex, &Value::Str(key.to_string().into()));
+        let v = ex.as_map().and_then(|m| m.get(key)).cloned().unwrap_or(Value::Null);
         if matches!(v, Value::Str(ref s) if !s.is_empty()) {
             (entry.write_field)(entry.ptr.0, key, v);
         }
@@ -357,11 +357,11 @@ pub async fn dispatch(ex: &mut Value, method: &str, args: Vec<Value>) -> Value {
     // `setFetchResponse(exchange, response)` — push it to the Core so
     // `fetch_typed` returns it instead of hitting the (fake) network.
     // `Null` clears any leftover mock.
-    let mock = ccxt::get_value(ex, &Value::Str("__fetchResponse".into()));
+    let mock = ex.as_map().and_then(|m| m.get("__fetchResponse")).cloned().unwrap_or(Value::Null);
     (entry.write_mock)(entry.ptr.0, mock);
     // same contract for the url-keyed mock, so a method that calls several
     // endpoints gets the body matching each request's url
-    let mock_by_url = ccxt::get_value(ex, &Value::Str("__fetchResponseByUrl".into()));
+    let mock_by_url = ex.as_map().and_then(|m| m.get("__fetchResponseByUrl")).cloned().unwrap_or(Value::Null);
     (entry.write_mock_by_url)(entry.ptr.0, mock_by_url);
     // Clear the snapshot's mock so it doesn't leak into a subsequent
     // dispatch on the same exchange.
@@ -413,8 +413,8 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
                 // those reads against the Core directly. Lightweight
                 // fields (`has`, `options`, `codes`, `ids`) still mirror
                 // here so helpers that scan them work synchronously.
-                m.insert("has".to_string(),                  core.has.clone());
-                m.insert("options".to_string(),              core.options.clone());
+                m.insert("has".to_string(),                  Value::Dict(core.has.clone()));
+                m.insert("options".to_string(),              Value::Dict(core.options.clone()));
                 // `symbols`, `codes`, `ids` resolve through LIVE_LOOKUP
                 // — even the string lists are heavy (~4k strings for
                 // binance) and get re-cloned per helper invocation.
@@ -426,25 +426,25 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
             fn read_field(ptr: *mut (), key: &str) -> Option<Value> {
                 let core: &$core = unsafe { &*(ptr as *const $core) };
                 Some(match key {
-                    "markets"          => core.markets.clone(),
-                    "markets_by_id"    => core.markets_by_id.clone(),
-                    "currencies"       => core.currencies.clone(),
-                    "currencies_by_id" => core.currencies_by_id.clone(),
+                    "markets"          => Value::from(&core.markets),
+                    "markets_by_id"    => Value::from(&core.markets_by_id),
+                    "currencies"       => Value::from(&core.currencies),
+                    "currencies_by_id" => Value::from(&core.currencies_by_id),
                     // Lightweight ones still served here so a `__live_id`
                     // snapshot stays fully introspectable through the
                     // same code path.
                     "symbols"          => Value::Arr(core.symbols.clone()),
                     "codes"            => core.codes.clone(),
                     "ids"              => core.ids.clone(),
-                    "has"              => core.has.clone(),
-                    "options"          => core.options.clone(),
+                    "has"              => Value::Dict(core.has.clone()),
+                    "options"          => Value::Dict(core.options.clone()),
                     "last_request_url"     => core.last_request_url.clone(),
                     "last_request_body"    => core.last_request_body.clone(),
                     "last_request_headers" => core.last_request_headers.clone(),
                     "id"               => core.id.clone(),
                     "precisionMode"    => core.precisionMode.clone(),
-                    "fees"             => core.fees.clone(),
-                    "urls"             => core.urls.clone(),
+                    "fees"             => Value::Dict(core.fees.clone()),
+                    "urls"             => Value::Dict(core.urls.clone()),
                     // Describe-derived config blocks. These are large
                     // (binance's `api` alone is hundreds of nested
                     // endpoints) and immutable during a test run, so we
@@ -455,7 +455,7 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
                     // market — from deep-copying the whole describe()
                     // output on every iteration.
                     "api"              => core.api.clone(),
-                    "timeframes"       => core.timeframes.clone(),
+                    "timeframes"       => Value::from(&core.timeframes),
                     "exceptions"       => core.exceptions.clone(),
                     "features"         => core.features.clone(),
                     "precision"        => core.precision.clone(),
@@ -472,8 +472,8 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
                 // cases, so we replace outright — the snapshot already
                 // mirrors `describe().options` since `to_value()` seeded it.
                 let core: &mut $core = unsafe { &mut *(ptr as *mut $core) };
-                if let Value::Dict(_) = &new_opts {
-                    core.options = new_opts;
+                if let Value::Dict(m) = new_opts {
+                    core.options = m;
                 }
             }
             fn write_mock(ptr: *mut (), response: Value) {
@@ -493,10 +493,10 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
             fn write_field(ptr: *mut (), key: &str, value: Value) {
                 let core: &mut $core = unsafe { &mut *(ptr as *mut $core) };
                 match key {
-                    "walletAddress" => core.walletAddress = value,
+                    "walletAddress" => core.walletAddress = value.as_str().map(str::to_owned),
                     "privateKey"    => core.privateKey    = value,
-                    "apiKey"        => core.apiKey        = value,
-                    "secret"        => core.secret        = value,
+                    "apiKey"        => core.apiKey        = value.as_str().map(str::to_owned),
+                    "secret"        => core.secret        = value.as_str().map(str::to_owned),
                     "uid"           => core.uid           = value,
                     "password"      => core.password      = value,
                     "token"         => core.token         = value,
@@ -529,8 +529,8 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
                     // Core keeps the synthesized-from-markets versions
                     // and downstream URL builders compute the wrong
                     // `currency.id` (e.g. bitmex `XBt` vs `XBT`).
-                    "markets"       => core.markets    = value,
-                    "currencies"    => core.currencies = value,
+                    "markets"       => core.markets    = if let Value::Dict(m) = value { Some(m) } else { None },
+                    "currencies"    => if let Value::Dict(m) = value { core.currencies = m },
                     _ => {},
                 }
             }
@@ -543,9 +543,8 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
             }
             fn has_market(ptr: *mut (), symbol: &str) -> bool {
                 let core: &$core = unsafe { &*(ptr as *const $core) };
-                let key = Value::Str(symbol.to_string().into());
-                ccxt::runtime::in_op(&core.markets, &key)
-                    || ccxt::runtime::in_op(&core.markets_by_id, &key)
+                core.markets.as_ref().is_some_and(|m| m.contains_key(symbol))
+                    || core.markets_by_id.as_ref().is_some_and(|m| m.contains_key(symbol))
             }
             fn set_markets(ptr: *mut (), markets: Value) -> Value {
                 // Route through the core's dynamic dispatch so the MOST-DERIVED
@@ -559,7 +558,7 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
                 // `block_on` resolves it in a single poll without the reactor.
                 let core: &mut $core = unsafe { &mut *(ptr as *mut $core) };
                 futures::executor::block_on(
-                    ExchangeBase::call_dynamic(core, "set_markets", vec![markets])
+                    ExchangeBase::call_dynamic(core, "set_markets", &[markets])
                 )
             }
             // Type-erased trampoline: cast the raw Core pointer back and call
@@ -568,7 +567,7 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
                 -> std::pin::Pin<Box<dyn std::future::Future<Output = Value> + '_>>
             {
                 let core: &mut $core = unsafe { &mut *(ptr as *mut $core) };
-                Box::pin(ExchangeBase::call_dynamic(core, method, args))
+                Box::pin(async move { ExchangeBase::call_dynamic(core, method, &args).await })
             }
             return Some(CoreEntry {
                 call:          call_tramp as DynCallFn,
@@ -602,7 +601,11 @@ fn build_core(id: &str, cfg: Value, ws: bool) -> Option<CoreEntry> {
 }
 
 /// Resolves `<id>.<key>` against the cached Core (`live_lookup_thunk`
-/// is installed by `init_live_lookup` and read from `ccxt::value::get_value`).
+/// is installed by `init_live_lookup` and read by `ExchangeOps` / `KeyRead`).
+pub(crate) fn read_live_field(id: &str, key: &str) -> Option<Value> {
+    live_lookup(id, key)
+}
+
 fn live_lookup(id: &str, key: &str) -> Option<Value> {
     let entry = {
         let m = cores().lock().ok()?;
@@ -655,11 +658,54 @@ pub fn live_set_markets(id: &str, markets: Value) -> Value {
     }
 }
 
+/// Sync counterpart of `dispatch` for `exchange.setMarkets(markets)` in the
+/// offline test harness (routes directly to the cached live Core).
+pub fn dispatch_set_markets(ex: &mut Value, markets: Value) -> Value {
+    let id = match ex {
+        Value::Dict(m) => match m.get("__live_id").or_else(|| m.get("id")) {
+            Some(Value::Str(s)) => s.to_string(),
+            _ => return Value::Null,
+        },
+        _ => return Value::Null,
+    };
+    live_set_markets(&id, markets)
+}
+
+fn read_snapshot_dict(ex: &Value, key: &str) -> Option<ccxt::value::Dict> {
+    if let Value::Dict(m) = ex {
+        if let Some(Value::Dict(d)) = m.get(key) {
+            return Some(std::sync::Arc::clone(d));
+        }
+        if let Some(Value::Str(id)) = m.get("__live_id") {
+            if let Some(Value::Dict(d)) = live_lookup(id, key) {
+                return Some(d);
+            }
+        }
+    }
+    None
+}
+
+fn base_core_from_snapshot(ex: &Value) -> ccxt::exchange::BaseCore {
+    let mut inner = ccxt::exchange::Exchange::new(None);
+    if let Some(m) = read_snapshot_dict(ex, "options") { inner.options = m; }
+    if let Some(m) = read_snapshot_dict(ex, "currencies") { inner.currencies = m; }
+    ccxt::exchange::BaseCore::new(inner)
+}
+
+/// Dispatches `exchange.networkCodeToId(...)` in transpiled Exchange tests onto a concrete `BaseCore`.
+pub fn dispatch_network_code_to_id(ex: &Value, code: Option<&str>, currency: Option<&str>) -> Value {
+    base_core_from_snapshot(ex).network_code_to_id(code, currency)
+}
+
+/// Dispatches `exchange.networkIdToCode(...)` in transpiled Exchange tests onto a concrete `BaseCore`.
+pub fn dispatch_network_id_to_code(ex: &Value, id: Option<&str>, currency: Option<&str>) -> Option<String> {
+    base_core_from_snapshot(ex).network_id_to_code(id, currency)
+}
+
 /// Wire the heavy-field resolver into the ccxt crate. Call once from
 /// `main` before any live dispatch.
 pub fn init_live_lookup() {
     ccxt::value::set_live_lookup(live_lookup);
-    ccxt::value::set_live_set_markets(live_set_markets);
 }
 
 /// camelCase → snake_case, matching the transpiler's `toSnakeCase`.

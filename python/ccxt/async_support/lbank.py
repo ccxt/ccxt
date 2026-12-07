@@ -7,7 +7,7 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.lbank import ImplicitAPI
 import asyncio
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction
+from ccxt.base.types import Balances, Bool, Currencies, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -466,63 +466,66 @@ class lbank(Exchange, ImplicitAPI):
         #
         currenciesData = self.safe_list(response, 'data', [])
         grouped = self.group_by(currenciesData, 'assetCode')
-        values = list(grouped.values())
-        return self.parse_currencies(values)
-
-    def parse_currency(self, rawCurrency: list[dict]) -> CurrencyInterface:
-        id = self.safe_string(self.safe_dict(rawCurrency, 0, {}), 'assetCode')  # first member is guaranteed
-        code = self.safe_currency_code(id)
-        networks = {}
-        for j in range(0, len(rawCurrency)):
-            networkEntry = self.safe_dict(rawCurrency, j)
-            networkId = self.safe_string(networkEntry, 'chain')
-            if networkId is None:
-                networkId = self.safe_string(networkEntry, 'assetCode')  # use type as fallback if networkId is not present
-            networkCode = self.network_id_to_code(networkId, code)
-            if networkCode is not None:
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
+        keys = list(grouped.keys())
+        result = {}
+        for i in range(0, len(keys)):
+            key = keys[i]
+            chains = grouped[key]
+            id = self.safe_string(self.safe_dict(chains, 0, {}), 'assetCode')  # first member is guaranteed
+            code = self.safe_currency_code(id)
+            networks = {}
+            for j in range(0, len(chains)):
+                networkEntry = self.safe_dict(chains, j)
+                networkId = self.safe_string(networkEntry, 'chain')
+                if networkId is None:
+                    networkId = self.safe_string(networkEntry, 'assetCode')  # use type as fallback if networkId is not present
+                networkCode = self.network_id_to_code(networkId, code)
+                if networkCode is not None:
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'limits': {
+                            'withdraw': {
+                                'min': self.safe_number(networkEntry, 'min'),
+                                'max': None,
+                            },
+                            'deposit': {
+                                'min': self.safe_number(networkEntry, 'minTransfer'),
+                                'max': None,
+                            },
+                        },
+                        'active': None,
+                        'deposit': None,
+                        'withdraw': self.safe_bool(networkEntry, 'canWithDraw'),
+                        'fee': self.safe_number(networkEntry, 'fee'),
+                        'precision': self.parse_number(self.parse_precision(self.safe_string(networkEntry, 'transferAmtScale'))),
+                        'info': networkEntry,
+                    }
+            if code is not None:
+                result[code] = self.safe_currency_structure({
+                    'id': id,
+                    'code': code,
+                    'precision': None,
+                    'type': None,
+                    'name': None,
+                    'active': None,
+                    'deposit': None,
+                    'withdraw': None,
+                    'fee': None,
                     'limits': {
                         'withdraw': {
-                            'min': self.safe_number(networkEntry, 'min'),
+                            'min': None,
                             'max': None,
                         },
                         'deposit': {
-                            'min': self.safe_number(networkEntry, 'minTransfer'),
+                            'min': None,
                             'max': None,
                         },
                     },
-                    'active': None,
-                    'deposit': None,
-                    'withdraw': self.safe_bool(networkEntry, 'canWithDraw'),
-                    'fee': self.safe_number(networkEntry, 'fee'),
-                    'precision': self.parse_number(self.parse_precision(self.safe_string(networkEntry, 'transferAmtScale'))),
-                    'info': networkEntry,
-                }
-        return self.safe_currency_structure({
-            'id': id,
-            'code': code,
-            'precision': None,
-            'type': None,
-            'name': None,
-            'active': None,
-            'deposit': None,
-            'withdraw': None,
-            'fee': None,
-            'limits': {
-                'withdraw': {
-                    'min': None,
-                    'max': None,
-                },
-                'deposit': {
-                    'min': None,
-                    'max': None,
-                },
-            },
-            'networks': networks,
-            'info': rawCurrency,
-        })
+                    'networks': networks,
+                    'info': chains,
+                })
+        return result
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
@@ -801,9 +804,10 @@ class lbank(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        marketSymbol = self.safe_string(market, 'symbol', '')
         if self.safe_bool(market, 'swap', False):
-            responseForSwap = await self.fetch_tickers([market['symbol']], params)
-            swapTicker = self.safe_dict(responseForSwap, market['symbol'])
+            responseForSwap = await self.fetch_tickers([marketSymbol], params)
+            swapTicker = self.safe_dict(responseForSwap, marketSymbol)
             return swapTicker
         request = {
             'symbol': market['id'],
@@ -1329,19 +1333,6 @@ class lbank(Exchange, ImplicitAPI):
                 if codeInner is not None:
                     result[codeInner] = account
             return self.safe_balance(result)
-        # from spotPrivatePostSupplementUserInfo
-        isArray = isinstance(data, list)
-        if isArray:
-            for i in range(0, len(data)):
-                item = self.safe_dict(data, i)
-                currencyId = self.safe_string(item, 'coin')
-                codeInner = self.safe_currency_code(currencyId)
-                account = self.account()
-                account['free'] = self.safe_string(item, 'usableAmt')
-                account['used'] = self.safe_string(item, 'freezeAmt')
-                if codeInner is not None:
-                    result[codeInner] = account
-            return self.safe_balance(result)
         return self.safe_balance(result)
 
     def parse_funding_rate(self, ticker: dict, market: Market = None) -> FundingRate:
@@ -1403,7 +1394,8 @@ class lbank(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        responseForSwap = await self.fetch_funding_rates([market['symbol']], params)
+        marketSymbol = self.safe_string(market, 'symbol', '')
+        responseForSwap = await self.fetch_funding_rates([marketSymbol], params)
         fundingRate = self.safe_dict(responseForSwap, market['symbol'])
         return fundingRate
 
@@ -1559,8 +1551,8 @@ class lbank(Exchange, ImplicitAPI):
         fees = self.safe_list(response, 'data', [])
         result = {}
         for i in range(0, len(fees)):
-            fee = self.parse_trading_fee(fees[i])
-            symbol = fee['symbol']
+            fee = self.parse_trading_fee(self.extend({}, fees[i]))
+            symbol = self.safe_string(fee, 'symbol')
             if symbol is not None:
                 result[symbol] = fee
         return result
@@ -1923,12 +1915,6 @@ class lbank(Exchange, ImplicitAPI):
         if numOrders == 1:
             return self.parse_order(self.safe_dict(result, 0, {}))
         else:
-            # const parsedOrders = [];
-            # for (let i = 0; i < numOrders; i++) {
-            #     const parsedOrder = this.parseOrder (result[i]);
-            #     parsedOrders.push (parsedOrder);
-            # }
-            # return parsedOrders;
             raise BadRequest(self.id + ' fetchOrder() can only fetch one order at a time')
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -1963,7 +1949,8 @@ class lbank(Exchange, ImplicitAPI):
             request['size'] = limit
         if sinceValue is not None:
             request['start_date'] = self.ymd(sinceValue, '-')  # max query 2 days ago
-            request['end_date'] = self.ymd(sinceValue + 86400000, '-')  # will cover 2 days
+            endValue = sinceValue + 86400000
+            request['end_date'] = self.ymd(endValue, '-')  # will cover 2 days
         response = await self.spotPrivatePostTransactionHistory(self.extend(request, paramsOmitted))
         #
         #      {
@@ -2938,16 +2925,14 @@ class lbank(Exchange, ImplicitAPI):
             sign = ''
             if signatureMethod == 'RSA':
                 cacheSecretAsPem = self.safe_bool(self.options, 'cacheSecretAsPem', True)
+                cachedPem = self.safe_string(self.options, 'pem')
                 pem = None
-                if cacheSecretAsPem:
-                    cachedPem = self.safe_string(self.options, 'pem')
-                    if cachedPem is None:
-                        pem = self.convert_secret_to_pem(self.encode(self.secret))
-                        self.options['pem'] = pem
-                    else:
-                        pem = cachedPem
+                if cacheSecretAsPem and (cachedPem is not None):
+                    pem = cachedPem
                 else:
-                    pem = self.convert_secret_to_pem(self.encode(self.secret))
+                    pem = self.convert_secret_to_pem(self.secret)
+                    if cacheSecretAsPem:
+                        self.options['pem'] = pem
                 sign = self.rsa(uppercaseHash, pem, 'sha256')
             elif signatureMethod == 'HmacSHA256':
                 sign = self.hmac(self.encode(uppercaseHash), self.encode(self.secret), hashlib.sha256)
@@ -2962,17 +2947,17 @@ class lbank(Exchange, ImplicitAPI):
             return {'url': url, 'method': method, 'body': bodySigned, 'headers': headersSigned}
         return {'url': url, 'method': method, 'body': None, 'headers': None}
 
-    def convert_secret_to_pem(self, secret: object) -> str:
+    def convert_secret_to_pem(self, secret: str) -> str:
         secretLength = len(secret) - 0
         fullLines = self.parse_to_int(secretLength / 64)
         pem = "-----BEGIN PRIVATE KEY-----\n"  # eslint-disable-line
-        for i in range(0, fullLines):
+        for i in range(0, fullLines + 1):
             start = i * 64
             end = self.sum(start, 64)
-            pem += self.secret[start:end] + "\n"  # eslint-disable-line
+            pem += secret[start:end] + "\n"  # eslint-disable-line
         return pem + '-----END PRIVATE KEY-----'
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             raise NullResponse(self.id + ' parseBalance() returned empty response')
         success = self.safe_string(response, 'result')
@@ -3032,7 +3017,7 @@ class lbank(Exchange, ImplicitAPI):
                 '10701': 'invalid asset code',
                 '10702': 'not allowed deposit',
             }, errorCode, self.json(response))
-            ErrorClass = self.safe_value({
+            self.throw_exactly_matched_exception({
                 '10001': BadRequest,
                 '10002': AuthenticationError,
                 '10003': BadRequest,
@@ -3082,6 +3067,6 @@ class lbank(Exchange, ImplicitAPI):
                 '10601': ExchangeError,  # 'Interface closed unavailable',
                 '10701': BadSymbol,  # 'invalid asset code',
                 '10702': PermissionDenied,  # 'not allowed deposit',
-            }, errorCode, ExchangeError)
-            raise ErrorClass(message)
+            }, errorCode, message)
+            raise ExchangeError(message)
         return None

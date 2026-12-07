@@ -53,7 +53,7 @@ export default class coinbase extends coinbaseRest {
      * @returns {object} subscription to a websocket channel
      */
     unSubscribeMultiple(topic: string, name: string, isPrivate?: boolean, symbols?: Strings, params?: Dict): Promise<any>;
-    createWSAuth(name: string, productIds: Str[]): Dict;
+    createWSAuth(name: string, productIdsJoined: string): Dict;
     /**
      * @method
      * @name coinbase#watchTicker
