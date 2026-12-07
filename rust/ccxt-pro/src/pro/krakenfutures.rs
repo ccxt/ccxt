@@ -1166,9 +1166,8 @@ impl Krakenfutures {
                     if let Some(__d) = &mut previousOrder { std::sync::Arc::make_mut(__d).insert("average".into(), crate::precise::Precise::stringDiv(&totalCost, &totalAmount)); }
                 }
                 if let Some(__d) = &mut previousOrder { std::sync::Arc::make_mut(__d).insert("cost".into(), totalCost.map(Value::from).unwrap_or(Value::Null)); }
-                let filledString: Option<String> = self.number_to_string(Some(trade.as_ref()).and_then(|__m| __m.get("amount")).cloned().unwrap_or(Value::Null));
                 let stringOrderFilled: String = self.safe_string_k(&previousOrder, "filled", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
-                let totalFilled: Option<String> = crate::precise::Precise::stringAdd(&stringOrderFilled, &filledString).as_str().map(str::to_owned);
+                let totalFilled: Option<String> = self.safe_string_k_opt(&order, "filled", &[&stringOrderFilled]);
                 if let Some(__d) = &mut previousOrder { std::sync::Arc::make_mut(__d).insert("filled".into(), Value::from(totalFilled.as_deref())); }
                 let prevAmountString: Option<String> = self.safe_string_k_opt(&previousOrder, "amount", &[]);
                 let remaining: Option<String> = crate::precise::Precise::stringSub(&prevAmountString, &totalFilled).as_str().map(str::to_owned);

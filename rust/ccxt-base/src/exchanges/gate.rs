@@ -6095,6 +6095,7 @@ if _try_result.is_err() {
         let intervals: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("3600000".to_string(), Value::Str("1h".into()));
+                m.insert("7200000".to_string(), Value::Str("2h".into()));
                 m.insert("14400000".to_string(), Value::Str("4h".into()));
                 m.insert("28800000".to_string(), Value::Str("8h".into()));
                 m.insert("57600000".to_string(), Value::Str("16h".into()));

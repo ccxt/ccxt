@@ -1053,21 +1053,21 @@ impl Coinbaseexchange {
                         let previousTrades: crate::value::List = self.array_concat_t(self.safe_list_k(&previousOrder, "trades", &[Value::from(vec![])]), Value::from(vec![trade.clone()]));
                         if let Some(__d) = &mut previousOrder { std::sync::Arc::make_mut(__d).insert("trades".into(), Value::from(&previousTrades)); }
                         if let Some(__d) = &mut previousOrder { std::sync::Arc::make_mut(__d).insert("lastTradeTimestamp".into(), self.safe_integer_k(&trade, "timestamp", &[])); }
-                        let mut totalCost: String = "0".to_string();
-                        let mut totalAmount: String = "0".to_string();
+                        let mut totalCost: Option<String> = Some("0".to_string());
+                        let mut totalAmount: Option<String> = Some("0".to_string());
                         {
                                                         let mut i: i64 = 0;
                             let mut __for_first_2: bool = true;
                             while { if !__for_first_2 { i += 1; } __for_first_2 = false; i < (previousTrades.len() as i64) } {
                             let tradeEntry: crate::value::Dict = (if let Some(Value::Dict(__m)) = previousTrades.get(i as usize) { std::sync::Arc::clone(__m) } else { Default::default() });
-                            totalCost = self.safe_string_k(&tradeEntry, "cost", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
-                            totalAmount = self.safe_string_k(&tradeEntry, "amount", &[Value::Str("0".into())]).as_str().unwrap_or("0").to_string();
+                            totalCost = crate::precise::Precise::stringAdd(&totalCost, &self.safe_string_k(&tradeEntry, "cost", &[Value::Str("0".into())])).as_str().map(str::to_owned);
+                            totalAmount = crate::precise::Precise::stringAdd(&totalAmount, &self.safe_string_k(&tradeEntry, "amount", &[Value::Str("0".into())])).as_str().map(str::to_owned);
                         }
                         }
                         if !(crate::precise::Precise::stringEq(&totalAmount, &Value::Str("0".into())).as_bool() == Some(true)) {
                             if let Some(__d) = &mut previousOrder { std::sync::Arc::make_mut(__d).insert("average".into(), self.parse_number(crate::precise::Precise::stringDiv(&totalCost, &totalAmount), &[])); }
                         }
-                        if let Some(__d) = &mut previousOrder { std::sync::Arc::make_mut(__d).insert("cost".into(), self.parse_number(Value::from(totalCost), &[])); }
+                        if let Some(__d) = &mut previousOrder { std::sync::Arc::make_mut(__d).insert("cost".into(), self.parse_number(totalCost.map(Value::from).unwrap_or(Value::Null), &[])); }
                         let previousOrderFilled: Option<String> = self.safe_string_k_opt(&previousOrder, "filled", &[]);
                         if (previousOrderFilled.is_some()) {
                             if let Some(__d) = &mut previousOrder { std::sync::Arc::make_mut(__d).insert("filled".into(), self.parse_number(crate::precise::Precise::stringAdd(&previousOrderFilled, &self.safe_string_k(&trade, "amount", &[])), &[])); }
