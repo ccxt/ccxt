@@ -49,6 +49,7 @@ export default class hollaex extends Exchange {
                 'fetchBorrowRateHistories': false,
                 'fetchBorrowRateHistory': false,
                 'fetchClosedOrders': true,
+                'fetchConvertQuote': true,
                 'fetchCrossBorrowRate': false,
                 'fetchCrossBorrowRates': false,
                 'fetchCurrencies': true,
@@ -82,6 +83,7 @@ export default class hollaex extends Exchange {
                 'fetchPositions': false,
                 'fetchPositionsRisk': false,
                 'fetchPremiumIndexOHLCV': false,
+                'fetchStatus': true,
                 'fetchTicker': true,
                 'fetchTickers': true,
                 'fetchTrades': true,
@@ -302,6 +304,34 @@ export default class hollaex extends Exchange {
     }
     /**
      * @method
+     * @name hollaex#fetchStatus
+     * @description the latest known information on the availability of the exchange API
+     * @see https://apidocs.hollaex.com/#health
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
+     */
+    async fetchStatus(params = {}) {
+        const response = await this.publicGetHealth(params);
+        //
+        //     {
+        //         "name": "HollaEx",
+        //         "version": "2.21.6",
+        //         "host": "https://api.hollaex.com",
+        //         "domain": "https://pro.hollaex.com",
+        //         "basePath": "/v2",
+        //         "uptime": 245160
+        //     }
+        //
+        return {
+            'status': 'ok',
+            'updated': undefined,
+            'eta': undefined,
+            'url': undefined,
+            'info': response,
+        };
+    }
+    /**
+     * @method
      * @name hollaex#fetchMarkets
      * @description retrieves data on all markets for hollaex
      * @see https://apidocs.hollaex.com/#constants
@@ -362,13 +392,15 @@ export default class hollaex extends Exchange {
             const market = this.safeDict(pairs, key);
             const baseId = this.safeString(market, 'pair_base');
             const quoteId = this.safeString(market, 'pair_2');
-            const base = this.commonCurrencyCode(baseId.toUpperCase());
-            const quote = this.commonCurrencyCode(quoteId.toUpperCase());
+            const upperBaseId = baseId.toUpperCase();
+            const upperQuoteId = quoteId.toUpperCase();
+            const baseCode = this.commonCurrencyCode(upperBaseId);
+            const quoteCode = this.commonCurrencyCode(upperQuoteId);
             result.push({
                 'id': this.safeString(market, 'name'),
-                'symbol': base + '/' + quote,
-                'base': base,
-                'quote': quote,
+                'symbol': baseCode + '/' + quoteCode,
+                'base': baseCode,
+                'quote': quoteCode,
                 'settle': undefined,
                 'baseId': baseId,
                 'quoteId': quoteId,
@@ -689,13 +721,14 @@ export default class hollaex extends Exchange {
     }
     parseTickers(tickers, symbols = undefined, params = {}) {
         const result = {};
-        const keys = Object.keys(tickers);
+        const tickersDict = this.extend({}, tickers);
+        const keys = Object.keys(tickersDict);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const ticker = tickers[key];
+            const ticker = this.safeDict(tickers, key, {});
             const marketId = this.safeString(ticker, 'symbol', key);
             const market = this.safeMarket(marketId, undefined, '-');
-            const symbol = market['symbol'];
+            const symbol = this.safeString(market, 'symbol', '');
             result[symbol] = this.extend(this.parseTicker(ticker, market), params);
         }
         return this.filterByArrayTickers(result, 'symbol', symbols);
@@ -729,7 +762,7 @@ export default class hollaex extends Exchange {
         //
         const marketId = this.safeString(ticker, 'symbol');
         const marketResolved = this.safeMarket(marketId, market, '-');
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.parse8601(this.safeString2(ticker, 'time', 'timestamp'));
         const close = this.safeString(ticker, 'close');
         return this.safeTicker({
@@ -816,7 +849,7 @@ export default class hollaex extends Exchange {
         //
         const marketId = this.safeString(trade, 'symbol');
         const marketResolved = this.safeMarket(marketId, market, '-');
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const datetime = this.safeString(trade, 'timestamp');
         const timestamp = this.parse8601(datetime);
         const side = this.safeString(trade, 'side');
@@ -894,8 +927,9 @@ export default class hollaex extends Exchange {
         const makerFees = this.safeDict(fees, 'maker', {});
         const takerFees = this.safeDict(fees, 'taker', {});
         const result = {};
-        for (let i = 0; i < this.symbols.length; i++) {
-            const symbol = this.symbols[i];
+        const symbols = this.symbols;
+        for (let i = 0; i < symbols.length; i++) {
+            const symbol = symbols[i];
             const market = this.market(symbol);
             const makerString = this.safeString(makerFees, market['id']);
             const takerString = this.safeString(takerFees, market['id']);
@@ -994,13 +1028,13 @@ export default class hollaex extends Exchange {
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
         };
-        const currenciesById = this.currencies_by_id;
-        if (currenciesById === undefined) {
+        if (this.currencies_by_id === undefined) {
             throw new ExchangeError(this.id + ' currencies not loaded');
         }
+        const currenciesById = this.currencies_by_id;
         const currencyIds = Object.keys(currenciesById);
         for (let i = 0; i < currencyIds.length; i++) {
-            const currencyId = currencyIds[i];
+            const currencyId = this.safeString(currencyIds, i, '');
             const code = this.safeCurrencyCode(currencyId);
             const account = this.account();
             account['free'] = this.safeString(response, currencyId + '_available');
@@ -1010,6 +1044,60 @@ export default class hollaex extends Exchange {
             }
         }
         return this.safeBalance(result);
+    }
+    /**
+     * @method
+     * @name hollaex#fetchConvertQuote
+     * @description fetch a quote for converting from one currency to another
+     * @see https://apidocs.hollaex.com/#convert-quote
+     * @param {string} fromCode the currency that you want to sell and convert from
+     * @param {string} toCode the currency that you want to buy and convert into
+     * @param {float} [amount] how much you want to trade in units of the from currency
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {float} [params.receiving_amount] the amount to receive in units of the to currency, instead of amount
+     * @returns {object} a [conversion structure]{@link https://docs.ccxt.com/?id=conversion-structure}
+     */
+    async fetchConvertQuote(fromCode, toCode, amount = undefined, params = {}) {
+        await this.loadMarkets();
+        const fromCurrency = this.currency(fromCode);
+        const toCurrency = this.currency(toCode);
+        const request = {
+            'spending_currency': fromCurrency['id'],
+            'receiving_currency': toCurrency['id'],
+        };
+        if (amount !== undefined) {
+            request['spending_amount'] = this.numberToString(amount);
+        }
+        const response = await this.publicGetQuickTrade(this.extend(request, params));
+        //
+        //     {
+        //         "spending_currency": "eth",
+        //         "receiving_currency": "xrp",
+        //         "spending_amount": 0.1,
+        //         "receiving_amount": 175.82,
+        //         "quote_amount": 175.82,
+        //         "expiry": "2026-12-02T12:40:35.873Z",
+        //         "source": "chain"
+        //     }
+        //
+        return this.parseConversion(response, fromCurrency, toCurrency);
+    }
+    parseConversion(conversion, fromCurrency = undefined, toCurrency = undefined) {
+        const timestamp = this.parse8601(this.safeString(conversion, 'expiry'));
+        const fromCoin = this.safeString(conversion, 'spending_currency');
+        const toCoin = this.safeString(conversion, 'receiving_currency');
+        return {
+            'info': conversion,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'id': undefined,
+            'fromCurrency': this.safeCurrencyCode(fromCoin, fromCurrency),
+            'fromAmount': this.safeNumber(conversion, 'spending_amount'),
+            'toCurrency': this.safeCurrencyCode(toCoin, toCurrency),
+            'toAmount': this.safeNumber(conversion, 'receiving_amount'),
+            'price': undefined,
+            'fee': undefined,
+        };
     }
     /**
      * @method
@@ -1156,11 +1244,10 @@ export default class hollaex extends Exchange {
         //                     "exchange_id": 176
         //                 }
         //             }
-        const order = response;
-        if (order === undefined) {
+        if (response === undefined) {
             throw new OrderNotFound(this.id + ' fetchOrder() could not find order id ' + id);
         }
-        return this.parseOrder(order);
+        return this.parseOrder(this.extend({}, response));
     }
     /**
      * @method
@@ -1339,7 +1426,7 @@ export default class hollaex extends Exchange {
         const meta = this.safeDict(params, 'meta', {});
         const exchangeSpecificParam = this.safeBool(meta, 'post_only', false);
         const isMarketOrder = type === 'market';
-        const postOnly = this.isPostOnly(isMarketOrder, exchangeSpecificParam, params);
+        const postOnly = this.isPostOnly(isMarketOrder, exchangeSpecificParam === true, params);
         if (!isMarketOrder) {
             request['price'] = this.priceToPrecision(symbol, price);
         }
@@ -1593,13 +1680,10 @@ export default class hollaex extends Exchange {
         //     }
         //
         const wallet = this.safeList(response, 'wallet', []);
-        let addresses = undefined;
         if (network === undefined) {
-            addresses = wallet;
+            return this.parseDepositAddresses(wallet, codes, false);
         }
-        else {
-            addresses = this.filterBy(wallet, 'network', this.networkCodeToId(network));
-        }
+        const addresses = this.filterBy(wallet, 'network', this.networkCodeToId(network));
         return this.parseDepositAddresses(addresses, codes, false);
     }
     /**
@@ -1816,10 +1900,8 @@ export default class hollaex extends Exchange {
         const amount = this.safeNumber(transaction, 'amount');
         let address = this.safeString(transaction, 'address');
         let addressTo = undefined;
-        const addressFrom = undefined;
         let tag = undefined;
         let tagTo = undefined;
-        const tagFrom = undefined;
         if (address !== undefined) {
             const parts = address.split(':');
             address = this.safeString(parts, 0);
@@ -1829,17 +1911,17 @@ export default class hollaex extends Exchange {
         }
         const currencyId = this.safeString(transaction, 'currency');
         const currencyResolved = this.safeCurrency(currencyId, currency);
-        const completed = this.safeBool(transaction, 'status');
-        const dismissed = this.safeBool(transaction, 'dismissed');
-        const rejected = this.safeBool(transaction, 'rejected');
+        const completed = this.safeBool(transaction, 'status', false);
+        const dismissed = this.safeBool(transaction, 'dismissed', false);
+        const rejected = this.safeBool(transaction, 'rejected', false);
         let status = undefined;
-        if (completed === true) {
+        if (completed) {
             status = 'ok';
         }
-        else if (dismissed === true) {
+        else if (dismissed) {
             status = 'canceled';
         }
-        else if (rejected === true) {
+        else if (rejected) {
             status = 'failed';
         }
         else {
@@ -1862,10 +1944,10 @@ export default class hollaex extends Exchange {
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'network': undefined,
-            'addressFrom': addressFrom,
+            'addressFrom': undefined,
             'address': address,
             'addressTo': addressTo,
-            'tagFrom': tagFrom,
+            'tagFrom': undefined,
             'tag': tag,
             'tagTo': tagTo,
             'type': type,
@@ -1905,14 +1987,13 @@ export default class hollaex extends Exchange {
         if (network === undefined) {
             throw new ArgumentsRequired(this.id + ' withdraw() requires a network parameter');
         }
-        const paramsOmitted = this.omit(paramsWithdrawTag, 'network');
         const request = {
             'currency': currency['id'],
             'amount': amount,
             'address': addressWithTag,
             'network': this.networkCodeToId(network, code),
         };
-        const response = await this.privatePostUserWithdrawal(this.extend(request, paramsOmitted));
+        const response = await this.privatePostUserWithdrawal(this.extend(request, this.omit(paramsWithdrawTag, 'network')));
         //
         //     {
         //         "message": "Withdrawal request is in the queue and will be processed.",
@@ -1966,10 +2047,10 @@ export default class hollaex extends Exchange {
                 'fee': undefined,
                 'percentage': undefined,
             },
-            'networks': {},
         };
-        const allowWithdrawal = this.safeBool(fee, 'allow_withdrawal');
-        if (allowWithdrawal === true) {
+        const networks = {};
+        const allowWithdrawal = this.safeBool(fee, 'allow_withdrawal', false);
+        if (allowWithdrawal) {
             result['withdraw'] = { 'fee': this.safeNumber(fee, 'withdrawal_fee'), 'percentage': false };
         }
         const withdrawalFees = this.safeDict(fee, 'withdrawal_fees');
@@ -1987,12 +2068,13 @@ export default class hollaex extends Exchange {
                 }
                 const networkCodeUpper = networkCode.toUpperCase(); // default to the upper case network code
                 const withdrawalFee = this.safeNumber(value, 'value');
-                result['networks'][networkCodeUpper] = {
+                networks[networkCodeUpper] = {
                     'deposit': undefined,
                     'withdraw': withdrawalFee,
                 };
             }
         }
+        result['networks'] = networks;
         return result;
     }
     /**
@@ -2064,7 +2146,7 @@ export default class hollaex extends Exchange {
             const timeoutMs = this.parseToInt(this.timeout);
             const defaultExpires = this.safeInteger2(this.options, 'api-expires', 'expires', this.parseToInt(timeoutMs / 1000));
             const expires = this.sum(this.seconds(), defaultExpires);
-            const expiresString = expires.toString();
+            const expiresString = this.numberToString(expires);
             let auth = method + requestPath + expiresString;
             requestHeaders = {
                 'api-key': this.apiKey,

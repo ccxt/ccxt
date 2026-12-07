@@ -3,36 +3,35 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub async fn testFetchPositions(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("fetchPositions".into());
-    let mut now: Value = exchange.milliseconds();
+    let method: Value = Value::Str("fetchPositions".into());
+    let now: Value = Value::Int(exchange.milliseconds());
     // without symbol
-    let mut positions: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![]).await;
+    let positions: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![]).await;
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), positions.clone(), symbol.clone()]);
     {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1581: bool = true;
-        while { if !__for_first_1581 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null }); } __for_first_1581 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(positions.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), positions.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null), Value::Null, now.clone());
+                let mut i: i64 = 0;
+        let mut __for_first_0: bool = true;
+        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (positions.len() as i64) } {
+        testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), positions.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), Value::Null, now.clone());
     }
     }
     // testSharedMethods.assertTimestampOrder (exchange, method, undefined, positions); // currently order of positions does not make sense
     // with symbol
-    let mut positionsForSymbol: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![Value::from(vec![symbol.clone()])]).await;
-    assert!(ccxt::runtime::is_true(&((matches!(&positionsForSymbol, Value::Arr(_))))));
-    let mut positionsForSymbolLength: Value = Value::Int(positionsForSymbol.len() as i64);
-    assert!(ccxt::runtime::is_true(&((positionsForSymbolLength.as_f64().unwrap_or(f64::NAN) <= Value::Int(4).as_f64().unwrap_or(f64::NAN)))));
+    let positionsForSymbol: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_positions", vec![Value::from(vec![symbol.clone()])]).await;
+    assert!((matches!(&positionsForSymbol, Value::Arr(_))));
+    let mut positionsForSymbolLength: i64 = positionsForSymbol.len() as i64;
+    assert!(positionsForSymbolLength <= 4);
     {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1582: bool = true;
-        while { if !__for_first_1582 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null }); } __for_first_1582 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(positionsForSymbol.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), positionsForSymbol.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null), symbol.clone(), now.clone());
+                let mut i: i64 = 0;
+        let mut __for_first_1: bool = true;
+        while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (positionsForSymbol.len() as i64) } {
+        testPosition(exchange.clone(), skippedProperties.clone(), method.clone(), positionsForSymbol.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), symbol.clone(), now.clone());
     }
     }
     return Value::Bool(true);

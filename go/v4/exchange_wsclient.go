@@ -11,10 +11,10 @@ package ccxt
 // dependency is present in go.mod (go get if needed).
 
 import (
+	"crypto/tls"
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -44,12 +44,10 @@ type WSClient struct {
 	Options           map[string]any
 	StartedConnecting bool
 	ProxyUrl          string
-
-	PingMu sync.RWMutex
 }
 
 // NewWSClient dials the given URL and starts the read-loop.
-func NewWSClient(url string, onMessageCallback func(client any, err any), onErrorCallback func(client any, err any), onCloseCallback func(client any, err any), onConnectedCallback func(client any, err any), proxyUrl string, config ...map[string]any) *WSClient {
+func NewWSClient(url string, onMessageCallback func(client any, err any), onErrorCallback func(client ClientInterface, err any), onCloseCallback func(client ClientInterface, err any), onConnectedCallback func(client ClientInterface, err any), proxyUrl string, config ...map[string]any) *WSClient {
 	// Call NewClient to do exactly the same initialization
 	client := NewClient(url, onMessageCallback, onErrorCallback, onCloseCallback, onConnectedCallback, config...)
 
@@ -74,6 +72,23 @@ func NewWSClient(url string, onMessageCallback func(client any, err any), onErro
 	return wsClient
 }
 
+// validatesServerSsl reads ValidateServerSsl from the client options, Exchange.Client
+// nests it under "Options" while NewWSClient keeps the whole config map
+func (this *WSClient) validatesServerSsl() bool {
+	if this.Options == nil {
+		return true
+	}
+	if validate, ok := this.Options["ValidateServerSsl"].(bool); ok {
+		return validate
+	}
+	if nested, ok := this.Options["Options"].(map[string]any); ok {
+		if validate, ok := nested["ValidateServerSsl"].(bool); ok {
+			return validate
+		}
+	}
+	return true
+}
+
 func (this *WSClient) CreateConnection() error {
 	if this.Verbose {
 		this.Log(time.Now(), "connecting to", this.Url)
@@ -91,6 +106,9 @@ func (this *WSClient) CreateConnection() error {
 	// Create WebSocket dialer (dual-stack: NetDialContext dials network "tcp"
 	// via Happy Eyeballs, so IPv4 and IPv6 are both attempted)
 	dialer := newWSDialer(proxy)
+	if !this.validatesServerSsl() {
+		dialer.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec // opt-in via ValidateServerSsl = false
+	}
 
 	// Set up headers for protocols
 	headers := http.Header{}
@@ -118,17 +136,18 @@ func (this *WSClient) CreateConnection() error {
 	if err != nil {
 		return err
 	}
-	this.Connection = conn
+	// the conn owner holds the handle from here on: writes and the close go through it
+	this.AdoptConnection(conn)
 
 	// handle connection pong here:
-	this.Connection.SetPongHandler(func(string) error {
+	conn.SetPongHandler(func(string) error {
 		this.OnPong()
 		return nil
 	})
 
 	// Start event handling goroutines
 	go this.handleOpen()
-	go this.handleMessages()
+	go this.handleMessages(conn)
 
 	return nil
 }
@@ -138,21 +157,16 @@ func (this *WSClient) handleOpen() {
 	this.OnOpen()
 }
 
-// Handle incoming WebSocket messages
-func (this *WSClient) handleMessages() {
+// Handle incoming WebSocket messages; conn is this loop's own reference to the
+// handle the conn owner adopted, the owner performs the close.
+func (this *WSClient) handleMessages(conn *websocket.Conn) {
 	defer func() {
 		this.OnClose(nil)
-		if this.Connection != nil {
-			this.Connection.Close()
-		}
+		this.ReleaseConnection(conn)
 	}()
 
 	for {
-		if this.Connection == nil {
-			return
-		}
-
-		messageType, data, err := this.Connection.ReadMessage()
+		messageType, data, err := conn.ReadMessage()
 		if err != nil {
 			this.OnError(NetworkError(err))
 			return
@@ -176,47 +190,38 @@ func (this *WSClient) handleMessages() {
 	}
 }
 
-func (this *WSClient) Connect(backoffDelay ...int) (*Future, error) {
-	if !this.StartedConnecting {
+// ConnectWithBackoff performs the once-only dial decision on the client's dial owner;
+// estimate runs only when this call starts the socket, so counting real dials needs no lock.
+func (this *WSClient) ConnectWithBackoff(estimate func() int) (*Future, error) {
+	var dialErr error
+	delay := 0
+	this.Client.dialTable().run(func() {
+		if this.StartedConnecting {
+			return
+		}
 		this.StartedConnecting = true
-		// exponential backoff for consequent ws connections if necessary
-		delay := 0
-		if len(backoffDelay) > 0 {
-			delay = backoffDelay[0]
+		if estimate != nil {
+			delay = estimate()
 		}
-
-		if delay > 0 {
-			go func() {
-				time.Sleep(time.Duration(delay) * time.Millisecond)
-				this.CreateConnection()
-				// TODO: handle error
-				// if err != nil {
-				// 	return nil, err
-				// }
-			}()
-		} else {
-			err := this.CreateConnection()
-			if err != nil {
-				return nil, err
-			}
+		if delay <= 0 {
+			dialErr = this.CreateConnection()
 		}
+	})
+	if delay > 0 {
+		go func() {
+			time.Sleep(time.Duration(delay) * time.Millisecond)
+			this.Client.dialTable().run(func() { _ = this.CreateConnection() })
+		}()
+	}
+	if dialErr != nil {
+		return nil, dialErr
 	}
 	return this.Connected.(*Future), nil
 }
 
-func (this *WSClient) IsOpen() bool {
-	return this.Connection != nil
-}
-
-func (this *WSClient) ResetConnection(err any) {
-	this.ClearConnectionTimeout()
-	this.ClearPingInterval()
-	this.Reject(err)
-}
-
 func (this *WSClient) SetPingInterval() {
-	if derefScalar(this.KeepAlive).(int64) > 0 {
-		ticker := time.NewTicker(time.Duration(derefScalar(this.KeepAlive).(int64)) * time.Millisecond)
+	if this.KeepAlive > 0 {
+		ticker := time.NewTicker(time.Duration(this.KeepAlive) * time.Millisecond)
 		this.PingInterval = ticker
 		go func() {
 			defer ticker.Stop() // Ensure ticker is stopped when goroutine exits
@@ -232,33 +237,25 @@ func (this *WSClient) SetPingInterval() {
 	}
 }
 
-func (this *WSClient) ClearPingInterval() {
-	if this.PingInterval != nil {
-		if ticker, ok := this.PingInterval.(*time.Ticker); ok {
-			ticker.Stop()
-		}
-		this.PingInterval = nil
-	}
-}
-
 func (this *WSClient) OnPingInterval() {
-	this.PingMu.Lock()
-	if derefScalar(this.KeepAlive).(int64) > 0 {
-		if derefScalar(this.IsConnected).(bool) == true {
+	if this.KeepAlive > 0 {
+		if this.IsConnected {
 			now := time.Now().UnixNano() / int64(time.Millisecond)
 			lastPong := this.GetLastPong()
+			var lastPongVal int64
 			if lastPong == nil {
-				lastPong = now
-				this.SetLastPong(lastPong)
+				lastPongVal = now
+				this.SetLastPong(now)
+			} else {
+				lastPongVal = *lastPong
 			}
-			lastPongVal := derefScalar(lastPong).(int64)
 			maxPingPongMisses := float64(2.0)
 			if this.MaxPingPongMisses != nil {
 				if misses, ok := this.MaxPingPongMisses.(float64); ok {
 					maxPingPongMisses = misses
 				}
 			}
-			if (lastPongVal + derefScalar(this.KeepAlive).(int64)*int64(maxPingPongMisses)) < now {
+			if (lastPongVal + this.KeepAlive*int64(maxPingPongMisses)) < now {
 				err := RequestTimeout("Connection to " + this.Url + " timed out due to a ping-pong keepalive missing on time")
 				this.OnError(err)
 			} else {
@@ -270,6 +267,9 @@ func (this *WSClient) OnPingInterval() {
 					if pingFunc, ok := this.Ping.(func(any) any); ok { // todo: type Ping() function properly inside derived files
 						message = pingFunc(this)
 					}
+					if pingFunc, ok := this.Ping.(func(ClientInterface) any); ok {
+						message = pingFunc(this)
+					}
 				}
 				if message != nil {
 					go func() {
@@ -278,13 +278,13 @@ func (this *WSClient) OnPingInterval() {
 						}
 					}()
 				} else {
-					// WriteControl is safe to call concurrently with WriteMessage,
-					// so the keepalive ping needs no ConnectionMu
-					if this.Connection != nil {
+					// the conn owner serializes this control frame with the message
+					// writes; no handle means the connection is already gone
+					if this.HasConnection() {
 						if this.Verbose {
 							this.Log(time.Now(), "sending connection ping")
 						}
-						err := this.Connection.WriteControl(websocket.PingMessage, nil, time.Now().Add(5*time.Second))
+						_, err := this.writePing()
 						if err != nil {
 							// a swallowed ping failure only surfaced two keepAlive
 							// periods later as a misattributed pong-miss timeout,
@@ -298,7 +298,6 @@ func (this *WSClient) OnPingInterval() {
 			}
 		}
 	}
-	this.PingMu.Unlock()
 }
 
 func (this *WSClient) OnOpen() {
@@ -317,12 +316,13 @@ func (this *WSClient) OnOpen() {
 }
 
 func (this *WSClient) Close() *Future {
-	if this.Connection != nil {
+	if this.HasConnection() {
 		if this.Disconnected == nil {
 			this.Disconnected = NewFuture()
 		}
-		this.Connection.Close()
-		this.Connection = nil
+		// the conn owner closes the handle and drops it, so the next HasConnection
+		// reads false without a reader having to observe a nil
+		this.closeConnection()
 	}
 	return this.Disconnected.(*Future)
 }
@@ -331,7 +331,7 @@ func (this *WSClient) Resolve(data any, subHash any) any {
 	return this.Client.Resolve(data, subHash)
 }
 
-func (this *WSClient) Future(messageHash any) <-chan AsyncResult[any] {
+func (this *WSClient) Future(messageHash string) <-chan AsyncResult[any] {
 	return this.Client.Future(messageHash)
 }
 
@@ -363,22 +363,19 @@ func (this *WSClient) GetUrl() string {
 	return this.Client.GetUrl()
 }
 
-func (this *WSClient) GetSubscriptions() any {
-	return this.Client.GetSubscriptions()
-}
-func (this *WSClient) GetLastPong() any {
+func (this *WSClient) GetLastPong() *int64 {
 	return this.Client.GetLastPong()
 }
 func (this *WSClient) SetLastPong(lastPong any) {
 	this.Client.SetLastPong(lastPong)
 }
-func (this *WSClient) GetKeepAlive() any {
+func (this *WSClient) GetKeepAlive() int64 {
 	return this.Client.GetKeepAlive()
 }
-func (this *WSClient) SetKeepAlive(keepAlive any) {
+func (this *WSClient) SetKeepAlive(keepAlive *int64) {
 	this.Client.SetKeepAlive(keepAlive)
 }
-func (this *WSClient) GetFutures() map[string]any {
+func (this *WSClient) GetFutures() map[string]*Future {
 	return this.Client.GetFutures()
 }
 

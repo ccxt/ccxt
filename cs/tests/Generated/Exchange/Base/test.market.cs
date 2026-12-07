@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testMarket(BaseExchange exchange, object skippedProperties, object method, object market)
+    public static void testMarket(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, IDictionary<string, object> market)
     {
         if ((market == null))
         {
@@ -65,23 +65,23 @@ public partial class testMainClass : BaseTest
             { "info", new Dictionary<string, object>() {} },
         };
         // temporary: only test QUANTO markets where that prop exists (todo: add in type later)
-        if (inOp(market, "quanto"))
+        if ((market is IDictionary<string, object> inOpDict0 && inOpDict0.ContainsKey("quanto")))
         {
             ((IDictionary<string,object>)format)["quanto"] = false; // whether the market is QUANTO or not
         }
         // define locals
-        bool? spot = ((bool?)getValue(market, "spot"));
-        bool? contract = ((bool?)getValue(market, "contract"));
-        bool? swap = ((bool?)getValue(market, "swap"));
-        bool? future = ((bool?)getValue(market, "future"));
-        bool? option = ((bool?)getValue(market, "option"));
+        bool? spot = ((bool?)(market != null && market.ContainsKey("spot") ? market["spot"] : null));
+        bool? contract = ((bool?)(market != null && market.ContainsKey("contract") ? market["contract"] : null));
+        bool? swap = ((bool?)(market != null && market.ContainsKey("swap") ? market["swap"] : null));
+        bool? future = ((bool?)(market != null && market.ContainsKey("future") ? market["future"] : null));
+        bool? option = ((bool?)(market != null && market.ContainsKey("option") ? market["option"] : null));
         bool? index = exchange.safeBool(market, "index"); // todo: unify
         bool isIndex = ((index != null)) && (index == true);
-        bool? linear = ((bool?)getValue(market, "linear"));
-        bool? inverse = ((bool?)getValue(market, "inverse"));
+        bool? linear = ((bool?)(market != null && market.ContainsKey("linear") ? market["linear"] : null));
+        bool? inverse = ((bool?)(market != null && market.ContainsKey("inverse") ? market["inverse"] : null));
         bool? quanto = exchange.safeBool(market, "quanto"); // todo: unify
         bool isQuanto = ((quanto != null)) && (quanto == true);
-        bool isInactiveMarket = (getValue(market, "active") is false);
+        bool isInactiveMarket = ((market != null && market.ContainsKey("active") ? market["active"] : null) is false);
         //
         List<object> emptyAllowedFor = new List<object>() {"margin"};
         if ((contract != true))
@@ -113,7 +113,7 @@ public partial class testMainClass : BaseTest
             emptyAllowedFor.Add("base");
             emptyAllowedFor.Add("quote");
         }
-        if (isEqual(exchange.safeString(market, "type"), "prediction"))
+        if ((exchange.safeString(market, "type") == "prediction"))
         {
             // prediction market rows carry the unified 'market' handle, the
             // deprecated 'symbol' key is intentionally absent from their structures
@@ -121,11 +121,11 @@ public partial class testMainClass : BaseTest
         }
         testSharedMethods.assertStructure(exchange, skippedProperties, method, market, format, emptyAllowedFor);
         // prediction market rows are keyed by `market`; `symbol` internally by setMarkets
-        if (!(getValue(market, "type") is "prediction"))
+        if (!((market != null && market.ContainsKey("type") ? market["type"] : null) is "prediction"))
         {
             testSharedMethods.assertSymbol(exchange, skippedProperties, method, market, "symbol");
         }
-        object logText = testSharedMethods.logTemplate(exchange, method, market);
+        string logText = testSharedMethods.logTemplate(exchange, method, market);
         // check taker/maker
         // todo: check not all to be within 0-1.0
         testSharedMethods.assertGreater(exchange, skippedProperties, method, market, "taker", "-100");
@@ -143,9 +143,9 @@ public partial class testMainClass : BaseTest
         for (int i = 0; i < (checkedTypes?.Count ?? 0); i++)
         {
             string? type = ((string)checkedTypes[i]);
-            if ((getValue(market, type) is true))
+            if (((market != null && type != null && market.ContainsKey(type) ? market[type] : null) is true))
             {
-                assert(isEqual(type, getValue(market, "type")), ((((("market.type (" + (getValue(market, "type"))) + ") not equal to \"") + type) + "\"") + (logText)));
+                assert(object.Equals(type, (market != null && market.ContainsKey("type") ? market["type"] : null)), ((((("market.type (" + ((market != null && market.ContainsKey("type") ? market["type"] : null))) + ") not equal to \"") + type) + "\"") + (logText)));
             }
         }
         // check if 'subType' is consistent
@@ -155,9 +155,9 @@ public partial class testMainClass : BaseTest
             for (int i = 0; i < (checkedSubTypes?.Count ?? 0); i++)
             {
                 string? subType = ((string)checkedSubTypes[i]);
-                if ((getValue(market, subType) is true))
+                if (((market != null && subType != null && market.ContainsKey(subType) ? market[subType] : null) is true))
                 {
-                    assert(isEqual(subType, getValue(market, "subType")), ((((("market.subType (" + (getValue(market, "subType"))) + ") not equal to \"") + subType) + "\"") + (logText)));
+                    assert(object.Equals(subType, (market != null && market.ContainsKey("subType") ? market["subType"] : null)), ((((("market.subType (" + ((market != null && market.ContainsKey("subType") ? market["subType"] : null))) + ") not equal to \"") + subType) + "\"") + (logText)));
                 }
             }
         }
@@ -172,7 +172,7 @@ public partial class testMainClass : BaseTest
             testSharedMethods.assertInArray(exchange, skippedProperties, method, market, "margin", new List<object>() {false, null});
         }
         // check mutually exclusive fields
-        bool isPrediction = ((getValue(market, "type") is "prediction"));
+        bool isPrediction = (((market != null && market.ContainsKey("type") ? market["type"] : null) is "prediction"));
         if (isPrediction)
         {
             // prediction markets trade outcome shares — neither spot nor a derivative contract
@@ -201,11 +201,11 @@ public partial class testMainClass : BaseTest
                 assert((linear != inverse), ("linear and inverse must not be the same" + (logText)));
             }
             // contract size should be defined
-            assert(((inOp(skippedProperties, "contractSize")) || (contractSize != null)), ("\"contractSize\" must be defined when \"contract\" is true" + (logText)));
+            assert((((skippedProperties != null && skippedProperties.ContainsKey("contractSize"))) || (contractSize != null)), ("\"contractSize\" must be defined when \"contract\" is true" + (logText)));
             // contract size should be above zero
-            assert((inOp(skippedProperties, "contractSize")) || Precise.stringGt(contractSize, "0"), ("\"contractSize\" must be > 0 when \"contract\" is true" + (logText)));
+            assert(((skippedProperties != null && skippedProperties.ContainsKey("contractSize"))) || Precise.stringGt(contractSize, "0"), ("\"contractSize\" must be > 0 when \"contract\" is true" + (logText)));
             // settle should be defined
-            assert((inOp(skippedProperties, "settle")) || (!(getValue(market, "settle") == null) && !(getValue(market, "settleId") == null)), ("\"settle\" & \"settleId\" must be defined when \"contract\" is true" + (logText)));
+            assert(((skippedProperties != null && skippedProperties.ContainsKey("settle"))) || (((market != null && market.ContainsKey("settle") ? market["settle"] : null) != null) && ((market != null && market.ContainsKey("settleId") ? market["settleId"] : null) != null)), ("\"settle\" & \"settleId\" must be defined when \"contract\" is true" + (logText)));
         } else if ((contract != true))
         {
             // linear & inverse needs to be undefined
@@ -213,16 +213,16 @@ public partial class testMainClass : BaseTest
             // contract size should be undefined
             assert((contractSize == null), ("\"contractSize\" must be undefined when \"contract\" is false" + (logText)));
             // settle should be undefined
-            assert(((getValue(market, "settle") == null)) && ((getValue(market, "settleId") == null)), ("\"settle\" must be undefined when \"contract\" is false" + (logText)));
+            assert((((market != null && market.ContainsKey("settle") ? market["settle"] : null) == null)) && (((market != null && market.ContainsKey("settleId") ? market["settleId"] : null) == null)), ("\"settle\" must be undefined when \"contract\" is false" + (logText)));
         }
         // future, swap and option should be mutually exclusive
-        if ((getValue(market, "future") is true))
+        if (((market != null && market.ContainsKey("future") ? market["future"] : null) is true))
         {
-            assert((!(getValue(market, "swap") is true)) && (!(getValue(market, "option") is true)) && (!isIndex), ("market swap and option must be false when \"future\" is true" + (logText)));
-        } else if ((getValue(market, "swap") is true))
+            assert((!((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true)) && (!((market != null && market.ContainsKey("option") ? market["option"] : null) is true)) && (!isIndex), ("market swap and option must be false when \"future\" is true" + (logText)));
+        } else if (((market != null && market.ContainsKey("swap") ? market["swap"] : null) is true))
         {
             assert(((future != true)) && ((option != true)), ("market future and option must be false when \"swap\" is true" + (logText)));
-        } else if ((getValue(market, "option") is true))
+        } else if (((market != null && market.ContainsKey("option") ? market["option"] : null) is true))
         {
             assert(((future != true)) && ((swap != true)), ("market future and swap must be false when \"option\" is true" + (logText)));
         }
@@ -230,65 +230,66 @@ public partial class testMainClass : BaseTest
         if (((option == true)) || ((future == true)))
         {
             // future or option markets need 'expiry' and 'expiryDatetime'
-            assert(!(getValue(market, "expiry") == null), ("\"expiry\" must be defined when \"future\" is true" + (logText)));
-            assert(!(getValue(market, "expiryDatetime") == null), ("\"expiryDatetime\" must be defined when \"future\" is true" + (logText)));
+            assert(((market != null && market.ContainsKey("expiry") ? market["expiry"] : null) != null), ("\"expiry\" must be defined when \"future\" is true" + (logText)));
+            assert(((market != null && market.ContainsKey("expiryDatetime") ? market["expiryDatetime"] : null) != null), ("\"expiryDatetime\" must be defined when \"future\" is true" + (logText)));
             // expiry datetime should be correct
-            string? isoString = exchange.iso8601(getValue(market, "expiry"));
-            assert(isEqual(getValue(market, "expiryDatetime"), isoString), ((((("expiryDatetime (\"" + (getValue(market, "expiryDatetime"))) + "\") must be equal to expiry in iso8601 format \"") + isoString) + "\"") + (logText)));
+            string? isoString = exchange.iso8601((market != null && market.ContainsKey("expiry") ? market["expiry"] : null));
+            assert(object.Equals((market != null && market.ContainsKey("expiryDatetime") ? market["expiryDatetime"] : null), isoString), ((((("expiryDatetime (\"" + ((market != null && market.ContainsKey("expiryDatetime") ? market["expiryDatetime"] : null))) + "\") must be equal to expiry in iso8601 format \"") + isoString) + "\"") + (logText)));
             testSharedMethods.assertGreater(exchange, skippedProperties, method, market, "expiry", "0");
             if ((option == true))
             {
                 // strike should be defined
-                assert(((inOp(skippedProperties, "strike")) || !(getValue(market, "strike") == null)), ("\"strike\" must be defined when \"option\" is true" + (logText)));
+                assert((((skippedProperties != null && skippedProperties.ContainsKey("strike"))) || ((market != null && market.ContainsKey("strike") ? market["strike"] : null) != null)), ("\"strike\" must be defined when \"option\" is true" + (logText)));
                 testSharedMethods.assertGreater(exchange, skippedProperties, method, market, "strike", "0");
                 // optionType should be defined
-                assert(((inOp(skippedProperties, "optionType")) || !(getValue(market, "optionType") == null)), ("\"optionType\" must be defined when \"option\" is true" + (logText)));
+                assert((((skippedProperties != null && skippedProperties.ContainsKey("optionType"))) || ((market != null && market.ContainsKey("optionType") ? market["optionType"] : null) != null)), ("\"optionType\" must be defined when \"option\" is true" + (logText)));
                 testSharedMethods.assertInArray(exchange, skippedProperties, method, market, "optionType", new List<object>() {"put", "call"});
             } else
             {
                 // if not option, then strike and optionType should be undefined
-                assert((getValue(market, "strike") == null), ("\"strike\" must be undefined when \"option\" is false" + (logText)));
-                assert((getValue(market, "optionType") == null), ("\"optionType\" must be undefined when \"option\" is false" + (logText)));
+                assert(((market != null && market.ContainsKey("strike") ? market["strike"] : null) == null), ("\"strike\" must be undefined when \"option\" is false" + (logText)));
+                assert(((market != null && market.ContainsKey("optionType") ? market["optionType"] : null) == null), ("\"optionType\" must be undefined when \"option\" is false" + (logText)));
             }
         } else if ((spot == true))
         {
             // otherwise, expiry needs to be undefined
-            assert(((getValue(market, "expiry") == null)) && ((getValue(market, "expiryDatetime") == null)), ("\"expiry\" and \"expiryDatetime\" must be undefined when it is not future|option market" + (logText)));
+            assert((((market != null && market.ContainsKey("expiry") ? market["expiry"] : null) == null)) && (((market != null && market.ContainsKey("expiryDatetime") ? market["expiryDatetime"] : null) == null)), ("\"expiry\" and \"expiryDatetime\" must be undefined when it is not future|option market" + (logText)));
         }
         // check precisions
-        List<object> precisionKeys = new List<object>(((IDictionary<string,object>)getValue(market, "precision")).Keys);
+        List<object> precisionKeys = new List<object>(((IDictionary<string,object>)(market != null && market.ContainsKey("precision") ? market["precision"] : null)).Keys);
         int precisionKeysLen = precisionKeys.Count;
         assert(precisionKeysLen >= 2, ("precision should have \"amount\" and \"price\" keys at least" + (logText)));
         for (int i = 0; i < precisionKeys.Count; i++)
         {
             string? priceOrAmountKey = ((string)precisionKeys[i]);
             // only allow very high priced markets (wher coin costs around 100k) to have a 5$ price tickSize
-            bool isExclusivePair = (getValue(market, "baseId") is "BTC");
+            bool isExclusivePair = ((market != null && market.ContainsKey("baseId") ? market["baseId"] : null) is "BTC");
             bool isNonSpot = (spot != true); // such high precision is only allowed in contract markets
             bool isPrice = priceOrAmountKey == "price";
-            bool isTickSize5 = Precise.stringEq("5", exchange.safeString(getValue(market, "precision"), priceOrAmountKey));
+            bool isTickSize5 = Precise.stringEq("5", exchange.safeString((market != null && market.ContainsKey("precision") ? market["precision"] : null), priceOrAmountKey));
             if (isNonSpot && isPrice && isExclusivePair && isTickSize5)
             {
                 continue;
             }
-            if (!(inOp(skippedProperties, "precision")))
+            if (!((skippedProperties != null && skippedProperties.ContainsKey("precision"))))
             {
-                testSharedMethods.checkPrecisionAccuracy(exchange, skippedProperties, method, getValue(market, "precision"), priceOrAmountKey);
+                testSharedMethods.checkPrecisionAccuracy(exchange, skippedProperties, method, (market != null && market.ContainsKey("precision") ? market["precision"] : null), priceOrAmountKey);
             }
         }
         // check limits
-        List<object> limitsKeys = new List<object>(((IDictionary<string,object>)getValue(market, "limits")).Keys);
+        IDictionary<string, object> limits = exchange.safeDict(market, "limits", new Dictionary<string, object>() {});
+        List<object> limitsKeys = new List<object>(((IDictionary<string,object>)limits).Keys);
         int limitsKeysLength = limitsKeys.Count;
         assert(limitsKeysLength >= 3, ("limits should have \"amount\", \"price\" and \"cost\" keys at least" + (logText)));
         for (int i = 0; i < limitsKeys.Count; i++)
         {
             string? key = ((string)limitsKeys[i]);
-            object limitEntry = getValue(getValue(market, "limits"), key);
+            object limitEntry = (limits != null && key != null && limits.ContainsKey(key) ? limits[key] : null);
             if (isInactiveMarket)
             {
                 continue;
             } // check limits
-            if (!(inOp(skippedProperties, "limits")))
+            if (!((skippedProperties != null && skippedProperties.ContainsKey("limits"))))
             {
                 // min >= 0
                 testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, limitEntry, "min", "0");
@@ -306,14 +307,14 @@ public partial class testMainClass : BaseTest
         // not a currency, so baseId is the market/outcome id and won't map to a currency code)
         if (!isInactiveMarket && !isPrediction)
         {
-            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, getValue(market, "baseId"), getValue(market, "base"));
-            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, getValue(market, "quoteId"), getValue(market, "quote"));
-            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, getValue(market, "settleId"), getValue(market, "settle"));
+            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, (market != null && market.ContainsKey("baseId") ? market["baseId"] : null), (market != null && market.ContainsKey("base") ? market["base"] : null));
+            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, (market != null && market.ContainsKey("quoteId") ? market["quoteId"] : null), (market != null && market.ContainsKey("quote") ? market["quote"] : null));
+            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, market, (market != null && market.ContainsKey("settleId") ? market["settleId"] : null), (market != null && market.ContainsKey("settle") ? market["settle"] : null));
         }
         // check ts
         testSharedMethods.assertTimestamp(exchange, skippedProperties, method, market, null, "created");
         // margin modes
-        if (!(inOp(skippedProperties, "marginModes")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("marginModes"))))
         {
             IDictionary<string, object> marginModes = exchange.safeDict(market, "marginModes", new Dictionary<string, object>() {}); // in future, remove safeDict
             assert(marginModes.ContainsKey("cross"), ("marginModes should have \"cross\" key" + (logText)));

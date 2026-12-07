@@ -1,11 +1,11 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -14,15 +14,15 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchWithdrawals extends BaseTest {
-    public CompletableFuture<Object> testFetchWithdrawals(BaseExchange exchange, Object skippedProperties, Object code)
+    public CompletableFuture<Object> testFetchWithdrawals(BaseExchange exchange, Map<String, Object> skippedProperties, String code)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchWithdrawals";
-        Object transactions = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchWithdrawals", new Object[]{Helpers.toStringArg(code), (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+        Object transactions = (exchange.fetchWithdrawals(code, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, transactions, code);
-        Object now = exchange.milliseconds();
+        Long now = exchange.milliseconds();
         for (var i = 0; i < ((List<?>)transactions).size(); i++)
         {
             TestDepositWithdrawal.testDepositWithdrawal(exchange, skippedProperties, method, (transactions == null || i < 0 || i >= ((List<?>)transactions).size() ? null : ((List<?>)transactions).get(i)), code, now);

@@ -1,10 +1,9 @@
 package ccxt
 
 import (
-	"sync"
+	"math"
+	"strconv"
 	"time"
-
-	u "github.com/google/uuid"
 )
 
 type TimestampedCost struct {
@@ -12,12 +11,46 @@ type TimestampedCost struct {
 	Cost      float64
 }
 
-type Throttler struct {
-	Queue      Queue
+// throttlerState is the mutable half of a Throttler; whoever holds it out of
+// the state channel is its only owner, so the draining loop alone touches the
+// running flag, the token count and the rolling-window history.
+type throttlerState struct {
 	Running    bool
-	Config     map[string]any
+	Tokens     float64
 	Timestamps []TimestampedCost
-	Mutex      sync.Mutex
+}
+
+type Throttler struct {
+	Queue  Queue
+	Config map[string]any // immutable after NewThrottler
+	num    throttlerNumbers
+	state  chan throttlerState
+}
+
+// throttlerNumbers holds the numeric Config entries read once as float64 (Config is immutable).
+type throttlerNumbers struct {
+	tokens, cost, delay, refillRate, capacity, windowSize, maxWeight float64
+}
+
+func newThrottlerNumbers(config map[string]any) throttlerNumbers {
+	keys := []string{"tokens", "cost", "delay", "refillRate", "capacity", "windowSize", "maxWeight"}
+	values := make([]float64, len(keys))
+	for i := 0; i < len(keys); i++ {
+		values[i] = math.NaN()
+		switch v := config[keys[i]].(type) {
+		case float64:
+			values[i] = v
+		case int:
+			values[i] = float64(v)
+		case int64:
+			values[i] = float64(v)
+		case string:
+			if parsed, err := strconv.ParseFloat(v, 64); err == nil {
+				values[i] = parsed
+			}
+		}
+	}
+	return throttlerNumbers{values[0], values[1], values[2], values[3], values[4], values[5], values[6]}
 }
 
 func NewThrottler(config map[string]any) *Throttler {
@@ -32,74 +65,90 @@ func NewThrottler(config map[string]any) *Throttler {
 		"windowSize": 60000.0, // rolling window size in milliseconds
 		"maxWeight":  0.0,     // rolling window - rollingWindowSize / rateLimit   // ms_of_window / ms_of_rate_limit
 	}
-	config = ExtendMap(defaultConfig, config)
+	for k, v := range config {
+		defaultConfig[k] = v
+	}
+	config = defaultConfig
 	if config["algorithm"] != "leakyBucket" {
-		config["maxWeight"] = derefScalar(config["windowSize"]).(float64) / derefScalar(config["rateLimit"]).(float64)
+		config["maxWeight"] = config["windowSize"].(float64) / config["rateLimit"].(float64)
 	}
 
-	return &Throttler{
-		Queue:      NewQueue(),
-		Running:    false,
-		Config:     config,
-		Timestamps: []TimestampedCost{},
+	throttler := &Throttler{
+		Queue:  NewQueue(),
+		Config: config,
+		num:    newThrottlerNumbers(config),
+		state:  make(chan throttlerState, 1),
 	}
+	throttler.state <- throttlerState{Tokens: throttler.num.tokens}
+	return throttler
 }
 
 func (t *Throttler) Throttle(cost2 any) <-chan bool {
-	if cost2 == nil {
-		t.Mutex.Lock()
-		cost2 = t.Config["cost"]
-		t.Mutex.Unlock()
+	cost := t.num.cost
+	if cost2 != nil {
+		if f, err := ToSafeFloat(cost2); err == nil {
+			cost = f
+		} else {
+			cost = math.NaN()
+		}
 	}
-	cost := ToFloat64(cost2)
 	task := make(chan bool)
 
 	queueElement := QueueElement{
 		Cost: cost,
 		Task: task,
-		Id:   u.New().String(),
+		Id:   newUuidV4(),
 	}
 
 	t.Queue.Enqueue(queueElement)
-
-	t.Mutex.Lock()
-	if !t.Running {
-		t.Running = true
-		algorithm := t.Config["algorithm"]
-		t.Mutex.Unlock()
-
-		if algorithm == "leakyBucket" {
-			go t.leakyBucketLoop()
-		} else {
-			go t.rollingWindowLoop()
-		}
-	} else {
-		t.Mutex.Unlock()
-	}
+	t.startDrain()
 
 	return task
 }
 
-func (t *Throttler) leakyBucketLoop() {
+// startDrain hands the start decision to the state owner, so a loop that is
+// already draining the queue is never doubled and a loop that is exiting its
+// empty check under the same token cannot miss the element just enqueued.
+func (t *Throttler) startDrain() {
+	st := <-t.state
+	if st.Running {
+		t.state <- st
+		return
+	}
+	st.Running = true
+	t.state <- st
 
+	if t.Config["algorithm"] == "leakyBucket" {
+		go t.leakyBucketLoop()
+	} else {
+		go t.rollingWindowLoop()
+	}
+}
+
+// stopDrain is called by the draining loop while it still owns the state.
+func (t *Throttler) stopDrain(st throttlerState) {
+	st.Running = false
+	t.state <- st
+}
+
+func (t *Throttler) leakyBucketLoop() {
 	lastTimestamp := Milliseconds()
 	for {
+		st := <-t.state
 		if t.Queue.IsEmpty() {
-			t.Mutex.Lock()
-			t.Running = false
-			t.Mutex.Unlock()
+			t.stopDrain(st)
 			return
 		}
+		t.state <- st
 
 		first, _ := t.Queue.Peek()
 		task := first.Task
 		cost := first.Cost
 
-		t.Mutex.Lock()
-		tokens := ToFloat64(t.Config["tokens"])
-		if tokens >= 0 {
-			t.Config["tokens"] = tokens - cost
-			t.Mutex.Unlock()
+		st = <-t.state
+		if st.Tokens >= 0 {
+			st.Tokens -= cost
+			t.state <- st
 
 			if task != nil {
 				task <- true
@@ -107,51 +156,51 @@ func (t *Throttler) leakyBucketLoop() {
 			}
 			t.Queue.Dequeue()
 		} else {
-			sleepTime := ToFloat64(t.Config["delay"]) * 1000
-			t.Mutex.Unlock()
+			sleepTime := t.num.delay * 1000
+			t.state <- st
 			time.Sleep(time.Duration(sleepTime) * time.Millisecond)
 
 			current := Milliseconds()
 			elapsed := current - lastTimestamp
 			lastTimestamp = current
 
-			t.Mutex.Lock()
-			sumTokens := ToFloat64(t.Config["refillRate"]) * ToFloat64(elapsed)
-			tokens = ToFloat64(t.Config["tokens"]) + sumTokens
-			capacity := ToFloat64(t.Config["capacity"])
+			st = <-t.state
+			sumTokens := t.num.refillRate * float64(elapsed)
+			tokens := st.Tokens + sumTokens
+			capacity := t.num.capacity
 			if tokens < capacity {
-				t.Config["tokens"] = tokens
+				st.Tokens = tokens
 			} else {
-				t.Config["tokens"] = capacity
+				st.Tokens = capacity
 			}
-			t.Mutex.Unlock()
+			t.state <- st
 		}
 	}
 }
 
 func (t *Throttler) rollingWindowLoop() {
 	for {
+		st := <-t.state
 		if t.Queue.IsEmpty() {
-			t.Mutex.Lock()
-			t.Running = false
-			t.Mutex.Unlock()
+			t.stopDrain(st)
 			return
 		}
+		t.state <- st
 
 		first, _ := t.Queue.Peek()
 		task := first.Task
 		cost := first.Cost
 		now := Milliseconds()
 
-		t.Mutex.Lock()
-		windowSize := ToFloat64(t.Config["windowSize"])
-		maxWeight := ToFloat64(t.Config["maxWeight"])
-		t.Timestamps = filterTimestamps(t.Timestamps, now, windowSize)
-		totalCost := sumCosts(t.Timestamps)
+		st = <-t.state
+		windowSize := t.num.windowSize
+		maxWeight := t.num.maxWeight
+		st.Timestamps = filterTimestamps(st.Timestamps, now, windowSize)
+		totalCost := sumCosts(st.Timestamps)
 
 		if totalCost+cost <= maxWeight {
-			t.Timestamps = append(t.Timestamps, TimestampedCost{Timestamp: now, Cost: cost})
-			t.Mutex.Unlock()
+			st.Timestamps = append(st.Timestamps, TimestampedCost{Timestamp: now, Cost: cost})
+			t.state <- st
 
 			if task != nil {
 				task <- true
@@ -159,8 +208,8 @@ func (t *Throttler) rollingWindowLoop() {
 			}
 			t.Queue.Dequeue()
 		} else {
-			waitTime := int64((t.Timestamps[0].Timestamp + int64(windowSize)) - now)
-			t.Mutex.Unlock()
+			waitTime := int64((st.Timestamps[0].Timestamp + int64(windowSize)) - now)
+			t.state <- st
 
 			if waitTime > 0 {
 				time.Sleep(time.Duration(waitTime) * time.Millisecond)

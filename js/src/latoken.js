@@ -456,7 +456,7 @@ export default class latoken extends Exchange {
         const result = [];
         const rawMarkets = this.toArray(response);
         for (let i = 0; i < rawMarkets.length; i++) {
-            const market = rawMarkets[i];
+            const market = this.safeDict(rawMarkets, i, {});
             const id = this.safeString(market, 'id');
             // the exchange shows them inverted
             const baseId = this.safeString(market, 'baseCurrency');
@@ -597,7 +597,7 @@ export default class latoken extends Exchange {
         const rawCurrencies = this.toArray(response);
         const merged = [];
         for (let i = 0; i < rawCurrencies.length; i++) {
-            const rawCurrency = rawCurrencies[i];
+            const rawCurrency = this.safeDict(rawCurrencies, i);
             const bindingEntry = this.safeDict(bindingsById, this.safeString(rawCurrency, 'id'));
             const bindings = this.safeList(bindingEntry, 'bindings');
             let mergedCurrency = rawCurrency;
@@ -717,11 +717,12 @@ export default class latoken extends Exchange {
             'timestamp': undefined,
             'datetime': undefined,
         };
-        let maxTimestamp = undefined;
         const types = this.safeDict(this.options, 'types', {});
         const accountType = this.safeString(types, type, type);
         const balancesByType = this.groupBy(response, 'type');
         const balances = this.safeList(balancesByType, accountType, []);
+        const firstBalance = this.safeDict(balances, 0);
+        let maxTimestamp = this.safeInteger(firstBalance, 'timestamp');
         for (let i = 0; i < balances.length; i++) {
             const balance = this.safeDict(balances, i);
             const currencyId = this.safeString(balance, 'currency');
@@ -842,13 +843,24 @@ export default class latoken extends Exchange {
         let symbol = undefined;
         let marketResolved = market;
         if ((base !== undefined) && (quote !== undefined)) {
-            symbol = base + '/' + quote;
-            if ((this.markets !== undefined) && (symbol in this.markets)) {
-                marketResolved = this.market(symbol);
+            const knownSymbol = base + '/' + quote;
+            if ((this.markets !== undefined) && (knownSymbol in this.markets)) {
+                marketResolved = this.market(knownSymbol);
             }
+            symbol = knownSymbol;
         }
         const last = this.safeString(ticker, 'lastPrice');
         const timestamp = this.safeIntegerOmitZero(ticker, 'updateTimestamp'); // sometimes latoken provided '0' ts from /ticker endpoint
+        // during venue incidents a deleted level leaks a signed aggregate into the
+        // best sizes - the quoted prices stay usable, so only negatives are dropped
+        let bidVolume = this.safeString(ticker, 'bestBidQuantity');
+        if ((bidVolume !== undefined) && Precise.stringLt(bidVolume, '0')) {
+            bidVolume = undefined;
+        }
+        let askVolume = this.safeString(ticker, 'bestAskQuantity');
+        if ((askVolume !== undefined) && Precise.stringLt(askVolume, '0')) {
+            askVolume = undefined;
+        }
         return this.safeTicker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -856,9 +868,9 @@ export default class latoken extends Exchange {
             'low': undefined,
             'high': undefined,
             'bid': this.safeString(ticker, 'bestBid'),
-            'bidVolume': this.safeString(ticker, 'bestBidQuantity'),
+            'bidVolume': bidVolume,
             'ask': this.safeString(ticker, 'bestAsk'),
-            'askVolume': this.safeString(ticker, 'bestAskQuantity'),
+            'askVolume': askVolume,
             'vwap': undefined,
             'open': undefined,
             'close': last,
@@ -984,15 +996,14 @@ export default class latoken extends Exchange {
         //         "makerBuyer":false
         //     }
         //
-        const type = undefined;
         const timestamp = this.safeInteger(trade, 'timestamp');
         const priceString = this.safeString(trade, 'price');
         const amountString = this.safeString(trade, 'quantity');
         const costString = this.safeString(trade, 'cost');
-        const makerBuyer = this.safeBool(trade, 'makerBuyer');
+        const makerBuyer = this.safeBool(trade, 'makerBuyer', false);
         let side = this.safeString(trade, 'direction');
         if (side === undefined) {
-            side = (makerBuyer === true) ? 'sell' : 'buy';
+            side = makerBuyer ? 'sell' : 'buy';
         }
         else {
             if (side === 'TRADE_DIRECTION_BUY') {
@@ -1003,7 +1014,7 @@ export default class latoken extends Exchange {
             }
         }
         const isBuy = (side === 'buy');
-        const isMaker = (makerBuyer === true) && isBuy;
+        const isMaker = makerBuyer && isBuy;
         const takerOrMaker = isMaker ? 'maker' : 'taker';
         const baseId = this.safeString(trade, 'baseCurrency');
         const quoteId = this.safeString(trade, 'quoteCurrency');
@@ -1012,10 +1023,11 @@ export default class latoken extends Exchange {
         let symbol = undefined;
         let marketResolved = market;
         if ((base !== undefined) && (quote !== undefined)) {
-            symbol = base + '/' + quote;
-            if ((this.markets !== undefined) && (symbol in this.markets)) {
-                marketResolved = this.market(symbol);
+            const knownSymbol = base + '/' + quote;
+            if ((this.markets !== undefined) && (knownSymbol in this.markets)) {
+                marketResolved = this.market(knownSymbol);
             }
+            symbol = knownSymbol;
         }
         const id = this.safeString(trade, 'id');
         const orderId = this.safeString(trade, 'order');
@@ -1034,7 +1046,7 @@ export default class latoken extends Exchange {
             'symbol': symbol,
             'id': id,
             'order': orderId,
-            'type': type,
+            'type': undefined,
             'takerOrMaker': takerOrMaker,
             'side': side,
             'price': priceString,
@@ -1287,13 +1299,13 @@ export default class latoken extends Exchange {
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
         let symbol = undefined;
-        if ((base !== undefined) && (quote !== undefined)) {
-            symbol = base + '/' + quote;
-        }
-        const symbolKnown = (symbol !== undefined) && (this.markets !== undefined) && (symbol in this.markets);
         let marketResolved = market;
-        if (symbolKnown) {
-            marketResolved = this.market(symbol);
+        if ((base !== undefined) && (quote !== undefined)) {
+            const knownSymbol = base + '/' + quote;
+            if ((this.markets !== undefined) && (knownSymbol in this.markets)) {
+                marketResolved = this.market(knownSymbol);
+            }
+            symbol = knownSymbol;
         }
         const orderSide = this.safeString(order, 'side');
         let side = undefined;
@@ -1986,7 +1998,7 @@ export default class latoken extends Exchange {
         const query = this.omit(params, this.extractParams(path));
         const urlencodedQuery = this.urlencode(query);
         if (method === 'GET') {
-            if (Object.keys(query).length > 0) {
+            if (urlencodedQuery !== '') {
                 requestString += '?' + urlencodedQuery;
             }
         }

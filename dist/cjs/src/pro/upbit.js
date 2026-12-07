@@ -40,14 +40,13 @@ class upbit extends upbit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let symbolsRequested = symbols;
-        if (symbols === undefined) {
-            symbolsRequested = this.symbols;
+        let symbolsNormalized = this.symbols;
+        const requestedSymbols = this.marketSymbols(symbols);
+        if (requestedSymbols !== undefined) {
+            symbolsNormalized = requestedSymbols;
         }
-        const symbolsMarket = this.marketSymbols(symbolsRequested);
-        const symbolsNormalized = (symbolsMarket === undefined) ? [] : symbolsMarket;
         const marketIds = this.marketIds(symbolsNormalized);
-        const url = this.implodeParams(this.urls['api']['ws'], {
+        const url = this.implodeParams(this.safeString(this.urls['api'], 'ws'), {
             'hostname': this.hostname,
         });
         const client = this.client(url);
@@ -55,11 +54,11 @@ class upbit extends upbit$1["default"] {
         if (!(subscriptionsKey in client.subscriptions)) {
             client.subscriptions[subscriptionsKey] = this.createSafeDictionary(true);
         }
-        const subscriptions = client.subscriptions[subscriptionsKey];
+        const subscriptions = this.safeDict(client.subscriptions, subscriptionsKey, {});
         const messageHashes = [];
         for (let i = 0; i < symbolsNormalized.length; i++) {
-            const marketId = marketIds[i];
-            const symbol = symbolsNormalized[i];
+            const marketId = this.safeString(marketIds, i, '');
+            const symbol = this.safeString(symbolsNormalized, i, '');
             const messageHash = channel + ':' + symbol;
             messageHashes.push(messageHash);
             if (!(messageHash in subscriptions)) {
@@ -74,7 +73,8 @@ class upbit extends upbit$1["default"] {
                 'ticket': this.uuid(),
             },
         ];
-        const channelKeys = Object.keys(subscriptions);
+        const channelsByHash = this.extend({}, subscriptions);
+        const channelKeys = Object.keys(channelsByHash);
         for (let i = 0; i < channelKeys.length; i++) {
             const key = channelKeys[i];
             finalMessage.push(subscriptions[key]);
@@ -112,7 +112,8 @@ class upbit extends upbit$1["default"] {
             }
             return tickers;
         }
-        return this.filterByArray(this.tickers, 'symbol', symbols);
+        const tickerSymbols = this.marketSymbols(symbols);
+        return this.filterByArray(this.tickers, 'symbol', tickerSymbols);
     }
     /**
      * @method
@@ -125,8 +126,8 @@ class upbit extends upbit$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        return this.watchTradesForSymbols([symbol], since, limit, params);
+    async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
+        return await this.watchTradesForSymbols([symbol], since, limit, params);
     }
     /**
      * @method
@@ -221,12 +222,12 @@ class upbit extends upbit$1["default"] {
         //   "acc_trade_volume_24h": 118.38798416,
         //   "stream_type": "SNAPSHOT" }
         const ticker = this.parseTicker(message);
-        const symbol = ticker['symbol'];
+        const symbol = this.safeString(ticker, 'symbol');
         if (symbol !== undefined) {
             this.tickers[symbol] = ticker;
+            const messageHash = 'ticker:' + symbol;
+            client.resolve(ticker, messageHash);
         }
-        const messageHash = 'ticker:' + symbol;
-        client.resolve(ticker, messageHash);
     }
     handleOrderBook(client, message) {
         // { type: "orderbook",
@@ -299,7 +300,7 @@ class upbit extends upbit$1["default"] {
         //   "sequential_id": 1584508285000002,
         //   "stream_type": "REALTIME" }
         const trade = this.parseTrade(message);
-        const symbol = trade['symbol'];
+        const symbol = this.safeString(trade, 'symbol');
         if (symbol === undefined) {
             return;
         }
@@ -358,52 +359,42 @@ class upbit extends upbit$1["default"] {
         const request = {
             'type': channel,
         };
-        let symbolResolved = undefined;
+        let messageHashResolved = messageHash;
+        let channelKey = channel;
         if (symbol !== undefined) {
             await this.loadMarkets();
             const market = this.market(symbol);
-            symbolResolved = market['symbol'];
-            const symbols = [symbolResolved];
-            const marketIds = this.marketIds(symbols);
-            request['codes'] = marketIds;
-        }
-        let messageHashResolved = messageHash;
-        if (symbolResolved !== undefined) {
+            const symbolResolved = this.safeString(market, 'symbol', '');
+            request['codes'] = this.marketIds([symbolResolved]);
             messageHashResolved = messageHash + ':' + symbolResolved;
+            channelKey = channel + ':' + symbolResolved;
         }
-        let url = this.implodeParams(this.urls['api']['ws'], {
+        const url = this.implodeParams(this.safeString(this.urls['api'], 'ws'), {
             'hostname': this.hostname,
-        });
-        url += '/private';
+        }) + '/private';
         const client = this.client(url);
         // Track private channel subscriptions to support multiple concurrent watches
         const subscriptionsKey = 'upbitPrivateSubscriptions';
         if (!(subscriptionsKey in client.subscriptions)) {
             client.subscriptions[subscriptionsKey] = this.createSafeDictionary(true);
         }
-        let channelKey = channel;
-        if (symbolResolved !== undefined) {
-            channelKey = channel + ':' + symbolResolved;
-        }
-        const subscriptions = client.subscriptions[subscriptionsKey];
+        const subscriptions = this.safeDict(client.subscriptions, subscriptionsKey, {});
         const isNewChannel = !(channelKey in subscriptions);
         if (isNewChannel) {
             subscriptions[channelKey] = request;
         }
         // Build subscription message with all requested private channels
         // Format: [{'ticket': uuid}, {'type': 'myOrder'}, {'type': 'myAsset'}, ...]
-        const requests = [];
-        const channelKeys = Object.keys(subscriptions);
-        for (let i = 0; i < channelKeys.length; i++) {
-            requests.push(subscriptions[channelKeys[i]]);
-        }
         const message = [
             {
                 'ticket': this.uuid(),
             },
         ];
-        for (let i = 0; i < requests.length; i++) {
-            message.push(requests[i]);
+        const channelsByKey = this.extend({}, subscriptions);
+        const channelKeys = Object.keys(channelsByKey);
+        for (let i = 0; i < channelKeys.length; i++) {
+            const storedKey = channelKeys[i];
+            message.push(subscriptions[storedKey]);
         }
         return await this.watch(url, messageHashResolved, message, messageHashResolved);
     }
@@ -619,10 +610,9 @@ class upbit extends upbit$1["default"] {
         const myTrades = this.myTrades;
         const trade = this.parseWsTrade(message);
         myTrades.append(trade);
-        let messageHash = 'myTrades';
+        const messageHash = 'myTrades';
         client.resolve(myTrades, messageHash);
-        messageHash = 'myTrades:' + trade['symbol'];
-        client.resolve(myTrades, messageHash);
+        client.resolve(myTrades, 'myTrades:' + this.safeString(trade, 'symbol', ''));
     }
     handleOrder(client, message) {
         const parsed = this.parseWsOrder(message);
@@ -672,10 +662,9 @@ class upbit extends upbit$1["default"] {
             }
         }
         cachedOrders.append(parsed);
-        let messageHash = 'myOrder';
+        const messageHash = 'myOrder';
         client.resolve(this.orders, messageHash);
-        messageHash = messageHash + ':' + symbol;
-        client.resolve(this.orders, messageHash);
+        client.resolve(this.orders, messageHash + ':' + this.safeString(parsed, 'symbol', ''));
     }
     /**
      * @method
@@ -741,7 +730,7 @@ class upbit extends upbit$1["default"] {
             'candle.1s': this.handleOHLCV,
         };
         const methodName = this.safeString(message, 'type');
-        const method = (methodName === undefined) ? undefined : this.safeValue(methods, methodName);
+        const method = this.safeValue(methods, methodName);
         if (method !== undefined) {
             method.call(this, client, message);
         }

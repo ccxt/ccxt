@@ -20,7 +20,7 @@ use const ccxt\TRUNCATE;
 use const ccxt\DECIMAL_PLACES;
 
 class binance extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'binance',
             'name' => 'Binance',
@@ -141,7 +141,7 @@ class binance extends Exchange {
         ));
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
@@ -186,7 +186,7 @@ class binance extends Exchange {
         $flatMarkets = array();
         $rawTopicsLength = count($rawTopics);
         for ($i = 0; $i < $rawTopicsLength; $i++) {
-            $parsedEvent = $this->parse_event($rawTopics[$i]);
+            $parsedEvent = $this->parse_event($this->extend(array(), $rawTopics[$i]));
             $parsedEvents[] = $parsedEvent;
             $eventMarkets = $this->safe_list($parsedEvent, 'markets', array());
             $eventMarketsLength = count($eventMarkets);
@@ -214,14 +214,20 @@ class binance extends Exchange {
          * @return {array[]} raw market topic objects
          */
         $maxTopicsOption = $this->safe_integer($this->options, 'maxFetchMarketsLimit', 200);
-        $maxTopicsResolved = ($maxTopics !== null) ? $maxTopics : $maxTopicsOption;
+        $maxTopicsResolved = $this->parse_to_int($maxTopicsOption);
+        if ($maxTopics !== null) {
+            $maxTopicsResolved = $this->parse_to_int($maxTopics);
+        }
         $pageLimitOption = $this->safe_integer($this->options, 'marketsPageLimit', 100);
-        $pageLimit = ($pageLimitOption > 100) ? 100 : $pageLimitOption;
+        $pageLimit = 100;
+        if ($pageLimitOption < 100) {
+            $pageLimit = $this->parse_to_int($pageLimitOption);
+        }
         $collected = array();
         $offset = 0;
         while (true) {
             $collectedLength = count($collected);
-            $remaining = $maxTopicsResolved - $collectedLength;
+            $remaining = $this->parse_to_int($maxTopicsResolved - $collectedLength);
             $reqLimit = ($remaining < $pageLimit) ? $remaining : $pageLimit;
             if ($reqLimit <= 0) {
                 break;
@@ -424,7 +430,7 @@ class binance extends Exchange {
         $rawTopicsLength = count($rawTopics);
         $result = array();
         for ($i = 0; $i < $rawTopicsLength; $i++) {
-            $parsedEvent = $this->parse_event($rawTopics[$i]);
+            $parsedEvent = $this->parse_event($this->extend(array(), $rawTopics[$i]));
             $result[] = $parsedEvent;
             $parsedMarkets = $this->safe_list($parsedEvent, 'markets', array());
             $parsedMarketsLength = count($parsedMarkets);
@@ -464,11 +470,17 @@ class binance extends Exchange {
         $seen = array();
         $collected = array();
         $queriesLength = count($queries);
-        $limitValue = ($limit === null) ? 20 : $limit;
-        $limitResolved = ($limitValue > 50) ? 50 : $limitValue;
+        $limitValue = 20;
+        if ($limit !== null) {
+            $limitValue = $this->parse_to_int($limit);
+        }
+        $limitResolved = $limitValue;
+        if ($limitValue > 50) {
+            $limitResolved = 50;
+        }
         for ($qi = 0; $qi < $queriesLength; $qi++) {
             $request = array(
-                'query' => $queries[$qi],
+                'query' => $this->safe_string($queries, $qi),
             );
             $request['topK'] = $limitResolved;
             $response = Async\await($this->sapiPrivateGetMarketSearch($this->extend($request, $rest)));
@@ -801,8 +813,7 @@ class binance extends Exchange {
         //
         //     { "marketId": 5567895, "lastTradePrice": "0.52" }
         //
-        $marketAny = $market;
-        $outcomeObj = $this->safe_outcome($this->safe_string($marketAny, 'outcome'), $marketAny);
+        $outcomeObj = $this->safe_outcome($this->safe_string($market, 'outcome'), $market);
         // the venue quotes the market's primary token (outcome index 0, e.g. YES or UP),
         // any other outcome of a binary market mirrors as 1 - price
         $outcomeInfo = $this->safe_dict($outcomeObj, 'info', array());
@@ -886,7 +897,7 @@ class binance extends Exchange {
                 $response = Async\await($this->sapiPrivateGetOrderBookLastTradePrice($this->extend($request, $params)));
                 $responsesByMarketId[$marketId] = $response;
             }
-            $ticker = $this->parse_prediction_ticker($response, $outcomeObj);
+            $ticker = $this->parse_prediction_ticker($this->extend(array(), $response), $outcomeObj);
             $symbolKey = $this->safe_string($ticker, 'outcome', $outcomes[$i]);
             $result[$symbolKey] = $ticker;
         }
@@ -1016,12 +1027,9 @@ class binance extends Exchange {
             $marketId = $this->safe_string($order, 'marketId');
             $outcome = $this->safe_string_upper($order, 'outcome');
             $market = $this->safe_market($marketId);
-            $outcomeName = $this->safe_string($market, 'market');
-            if ($outcomeName === null) {
-                $outcomeName = $marketId;
-            }
-            $outcomeName .= ':' . $outcome;
-            $outcomeObjResolved = $this->safe_outcome($outcomeName);
+            $marketName = $this->safe_string($market, 'market', $marketId);
+            $outcomeKey = $marketName . ':' . $outcome;
+            $outcomeObjResolved = $this->safe_outcome($outcomeKey);
         }
         $side = $this->safe_string_lower($order, 'side');
         $timestamp = $this->safe_integer($order, 'createTime');
@@ -1111,14 +1119,14 @@ class binance extends Exchange {
         if ($outcome !== null) {
             Async\await($this->load_outcome($outcome));
             $outcomeObj = $this->outcome($outcome);
-            $market = $this->market($outcomeObj['market']);
+            $market = $this->market($this->safe_string($outcomeObj, 'market'));
             $request['marketId'] = $market['id'];
         }
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
         $wallet = Async\await($this->fetch_wallet('fetchOpenOrders', $paramsMaxEntriesPerRequest));
-        $request['walletAddress'] = $wallet['walletAddress'];
+        $request['walletAddress'] = $this->safe_string($wallet, 'walletAddress');
         $response = Async\await($this->sapiPrivateGetOrderList($this->extend($request, $paramsMaxEntriesPerRequest)));
         //
         // {
@@ -1211,7 +1219,7 @@ class binance extends Exchange {
             $request['endDate'] = $this->yyyymmdd($until);
         }
         $wallet = Async\await($this->fetch_wallet('fetchOrders', $paramsOmitted));
-        $request['walletAddress'] = $wallet['walletAddress'];
+        $request['walletAddress'] = $this->safe_string($wallet, 'walletAddress');
         $response = Async\await($this->sapiPrivateGetOrderHistory($this->extend($request, $paramsOmitted)));
         //
         // {
@@ -1280,7 +1288,7 @@ class binance extends Exchange {
         }
         $wallet = Async\await($this->fetch_wallet('fetchPositions', $params));
         $request = array(
-            'walletAddress' => $wallet['walletAddress'],
+            'walletAddress' => $this->safe_string($wallet, 'walletAddress'),
         );
         $response = Async\await($this->sapiPrivateGetPositionList($this->extend($request, $params)));
         //
@@ -1368,11 +1376,11 @@ class binance extends Exchange {
         if ($outcome !== null) {
             Async\await($this->load_outcome($outcome));
             $outcomeObj = $this->outcome($outcome);
-            $market = $this->market($outcomeObj['market']);
-            $request['marketTopicId'] = $market['info']['marketTopicId'];
+            $market = $this->market($this->safe_string($outcomeObj, 'market'));
+            $request['marketTopicId'] = $this->safe_string($market['info'], 'marketTopicId');
         }
         $wallet = Async\await($this->fetch_wallet('fetchOrders', $params));
-        $request['walletAddress'] = $wallet['walletAddress'];
+        $request['walletAddress'] = $this->safe_string($wallet, 'walletAddress');
         $response = Async\await($this->sapiPrivateGetPositionFilter($this->extend($request, $params)));
         //
         //
@@ -1395,12 +1403,9 @@ class binance extends Exchange {
             $marketId = $this->safe_string($position, 'marketId');
             $outcome = $this->safe_string_upper($position, 'outcomeName');
             $market = $this->safe_market($marketId);
-            $outcomeName = $this->safe_string($market, 'market');
-            if ($outcomeName === null) {
-                $outcomeName = $marketId;
-            }
-            $outcomeName .= ':' . $outcome;
-            $outcomeObjResolved = $this->safe_outcome($outcomeName);
+            $marketName = $this->safe_string($market, 'market', $marketId);
+            $outcomeKey = $marketName . ':' . $outcome;
+            $outcomeObjResolved = $this->safe_outcome($outcomeKey);
         }
         $timestamp = $this->safe_integer($position, 'createdTime');
         $totalCost = $this->parse_number($this->safe_string($position, 'totalCost'));
@@ -1489,7 +1494,7 @@ class binance extends Exchange {
             $request['endDate'] = $this->yyyymmdd($until);
         }
         $wallet = Async\await($this->fetch_wallet('fetchMyTrades', $paramsOmitted));
-        $request['walletAddress'] = $wallet['walletAddress'];
+        $request['walletAddress'] = $this->safe_string($wallet, 'walletAddress');
         $response = Async\await($this->sapiPrivateGetOrderHistory($this->extend($request, $paramsOmitted)));
         //
         // {
@@ -1571,12 +1576,9 @@ class binance extends Exchange {
             $marketId = $this->safe_string($trade, 'marketId');
             $outcome = $this->safe_string_upper($trade, 'outcome');
             $market = $this->safe_market($marketId);
-            $outcomeName = $this->safe_string($market, 'market');
-            if ($outcomeName === null) {
-                $outcomeName = $marketId;
-            }
-            $outcomeName .= ':' . $outcome;
-            $outcomeObjResolved = $this->safe_outcome($outcomeName);
+            $marketName = $this->safe_string($market, 'market', $marketId);
+            $outcomeKey = $marketName . ':' . $outcome;
+            $outcomeObjResolved = $this->safe_outcome($outcomeKey);
         }
         $timestamp = $this->safe_integer($trade, 'createTime');
         $filled = $this->safe_string($trade, 'filledShareQty');
@@ -1627,8 +1629,9 @@ class binance extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a wallet
          */
-        if ($this->safe_dict($this->options, 'wallet') !== null) {
-            return $this->safe_dict($this->options, 'wallet');
+        $cachedWallet = $this->safe_dict($this->options, 'wallet');
+        if ($cachedWallet !== null) {
+            return $cachedWallet;
         }
         $walletAddress = $this->handle_option_string_and_params($params, $methodName, 'walletAddress', $this->walletAddress)[0];
         $response = Async\await($this->sapiPrivateGetWalletList());
@@ -1770,7 +1773,7 @@ class binance extends Exchange {
         $cost = $this->safe_string($params, 'cost');
         $slippageBps = $this->parse_to_int(Precise::string_mul($slippage, '10000'));
         $commonRequest = array(
-            'walletAddress' => $wallet['walletAddress'],
+            'walletAddress' => $this->safe_string($wallet, 'walletAddress'),
             'orderType' => $typeUpper,
             'slippageBps' => $slippageBps,
         );
@@ -1817,7 +1820,7 @@ class binance extends Exchange {
         $quote = Async\await($this->fetch_quote($quoteRequest, $paramsOmitted));
         $quoteId = $this->safe_string($quote, 'quoteId');
         $orderRequest = $this->extend($commonRequest, array(
-            'walletId' => $wallet['walletId'],
+            'walletId' => $this->safe_string($wallet, 'walletId'),
             'quoteId' => $quoteId,
             'timeInForce' => $timeInForce,
             'accountType' => $accountType,
@@ -1910,8 +1913,8 @@ class binance extends Exchange {
         }
         $wallet = Async\await($this->fetch_wallet('cancelOrders', $params));
         $request = array(
-            'walletAddress' => $wallet['walletAddress'],
-            'walletId' => $wallet['walletId'],
+            'walletAddress' => $this->safe_string($wallet, 'walletAddress'),
+            'walletId' => $this->safe_string($wallet, 'walletId'),
         );
         // flatten cancelInfoList to dot list, eg. cancelInfoList[o].orderId=1234
         for ($i = 0; $i < count($ids); $i++) {
@@ -1937,17 +1940,14 @@ class binance extends Exchange {
         $failedOrders = $this->safe_list($response, 'failed', array());
         $failedOrdersLength = count($failedOrders);
         if ($failedOrdersLength > 0) {
-            $failedDetails = '';
+            $failedDetails = array();
             for ($i = 0; $i < $failedOrdersLength; $i++) {
                 $failedOrder = $this->safe_dict($failedOrders, $i);
-                $failedOrderId = $this->safe_string($failedOrder, 'orderId');
-                $failedReason = $this->safe_string($failedOrder, 'reason');
-                if ($i > 0) {
-                    $failedDetails = $failedDetails . ', ';
-                }
-                $failedDetails = $failedDetails . $failedOrderId . ' => ' . $failedReason;
+                $failedOrderId = $this->safe_string($failedOrder, 'orderId', '');
+                $failedReason = $this->safe_string($failedOrder, 'reason', '');
+                $failedDetails[] = $failedOrderId . ' => ' . $failedReason;
             }
-            throw new OrderNotFound($this->id . ' cancelOrders() failed for ' . $failedDetails);
+            throw new OrderNotFound($this->id . ' cancelOrders() failed for ' . implode(', ', $failedDetails));
         }
         $orders = array();
         $canceledOrdersLength = count($canceledOrders);
@@ -1970,7 +1970,7 @@ class binance extends Exchange {
         return $orders;
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -1996,8 +1996,11 @@ class binance extends Exchange {
          * @return {array} a dictionary with $url, $method, body and headers
          */
         $apiGroup = $api[0];
-        $baseUrls = $this->urls['api'];
-        $baseUrl = $this->safe_string($baseUrls, $apiGroup, $baseUrls['sapi']);
+        $baseUrls = $this->safe_dict($this->urls, 'api', array());
+        $baseUrl = $this->safe_string($baseUrls, $apiGroup, '');
+        if ($baseUrl === '') {
+            $baseUrl = $this->safe_string($baseUrls, 'sapi', '');
+        }
         $url = $baseUrl . '/' . $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
         $this->check_required_credentials();
@@ -2008,11 +2011,11 @@ class binance extends Exchange {
         if ($defaultRecvWindow !== null) {
             $extendedParams['recvWindow'] = $defaultRecvWindow;
         }
-        $querystring = $this->urlencode_nested($extendedParams);
-        $querystring = str_replace('%5B', '[', $querystring);
-        $querystring = str_replace('%5D', ']', $querystring);
-        $signature = $this->hmac($this->encode($querystring), $this->encode($this->secret), 'sha256');
-        $querystring = $querystring . '&signature=' . $signature;
+        $rawQuery = $this->urlencode_nested($extendedParams);
+        $bracketedQuery = str_replace('%5B', '[', $rawQuery);
+        $cleanQuery = str_replace('%5D', ']', $bracketedQuery);
+        $signature = $this->hmac($this->encode($cleanQuery), $this->encode($this->secret), 'sha256');
+        $querystring = $cleanQuery . '&signature=' . $signature;
         $headersValue = array(
             'X-MBX-APIKEY' => $this->apiKey,
         );

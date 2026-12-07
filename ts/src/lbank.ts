@@ -8,7 +8,7 @@ import { ExchangeError, InvalidAddress, DuplicateOrderId, InsufficientFunds, Inv
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
 import { rsa } from './base/functions/rsa.js';
-import type { Balances, Currency, CurrencyInterface, Currencies, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, int, DepositAddress, FundingRates, FundingRate, Fee, FeeString, NullableDict, List, DepositWithdrawFees, Endpoint } from './base/types.js';
+import type { Balances, Currency, Dictionary, Currencies, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, int, DepositAddress, FundingRates, FundingRate, Fee, FeeString, NullableDict, List, DepositWithdrawFees, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -17,7 +17,7 @@ import type { Balances, Currency, CurrencyInterface, Currencies, Dict, Int, Mark
  * @augments Exchange
  */
 export default class lbank extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'lbank',
             'name': 'LBank',
@@ -459,69 +459,72 @@ export default class lbank extends Exchange {
         //    }
         //
         const currenciesData = this.safeList (response, 'data', []);
-        const grouped = this.groupBy (currenciesData, 'assetCode');
-        const values = Object.values (grouped);
-        return this.parseCurrencies (values);
-    }
-
-    override parseCurrency (rawCurrency: Dict[]): CurrencyInterface {
-        const id = this.safeString (rawCurrency[0], 'assetCode'); // first member is guaranteed
-        const code = this.safeCurrencyCode (id);
-        const networksRaw = rawCurrency;
-        const networks: Dict = {};
-        for (let j = 0; j < (networksRaw as List).length; j++) {
-            const networkEntry = this.safeDict (networksRaw, j);
-            let networkId = this.safeString (networkEntry, 'chain');
-            if (networkId === undefined) {
-                networkId = this.safeString (networkEntry, 'assetCode'); // use type as fallback if networkId is not present
+        const grouped: Dictionary<Dict[]> = this.groupBy (currenciesData, 'assetCode');
+        const keys = Object.keys (grouped);
+        const result: Dict = {};
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const chains = grouped[key];
+            const id = this.safeString (this.safeDict (chains, 0, {}), 'assetCode'); // first member is guaranteed
+            const code = this.safeCurrencyCode (id);
+            const networks: Dict = {};
+            for (let j = 0; j < chains.length; j++) {
+                const networkEntry = this.safeDict (chains, j);
+                let networkId = this.safeString (networkEntry, 'chain');
+                if (networkId === undefined) {
+                    networkId = this.safeString (networkEntry, 'assetCode'); // use type as fallback if networkId is not present
+                }
+                const networkCode = this.networkIdToCode (networkId, code);
+                if (networkCode !== undefined) {
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'limits': {
+                            'withdraw': {
+                                'min': this.safeNumber (networkEntry, 'min'),
+                                'max': undefined,
+                            },
+                            'deposit': {
+                                'min': this.safeNumber (networkEntry, 'minTransfer'),
+                                'max': undefined,
+                            },
+                        },
+                        'active': undefined,
+                        'deposit': undefined,
+                        'withdraw': this.safeBool (networkEntry, 'canWithDraw'),
+                        'fee': this.safeNumber (networkEntry, 'fee'),
+                        'precision': this.parseNumber (this.parsePrecision (this.safeString (networkEntry, 'transferAmtScale'))),
+                        'info': networkEntry,
+                    };
+                }
             }
-            const networkCode = this.networkIdToCode (networkId, code);
-            if (networkCode !== undefined) {
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
+            if (code !== undefined) {
+                result[code] = this.safeCurrencyStructure ({
+                    'id': id,
+                    'code': code,
+                    'precision': undefined,
+                    'type': undefined,
+                    'name': undefined,
+                    'active': undefined,
+                    'deposit': undefined,
+                    'withdraw': undefined,
+                    'fee': undefined,
                     'limits': {
                         'withdraw': {
-                            'min': this.safeNumber (networkEntry, 'min'),
+                            'min': undefined,
                             'max': undefined,
                         },
                         'deposit': {
-                            'min': this.safeNumber (networkEntry, 'minTransfer'),
+                            'min': undefined,
                             'max': undefined,
                         },
                     },
-                    'active': undefined,
-                    'deposit': undefined,
-                    'withdraw': this.safeBool (networkEntry, 'canWithDraw'),
-                    'fee': this.safeNumber (networkEntry, 'fee'),
-                    'precision': this.parseNumber (this.parsePrecision (this.safeString (networkEntry, 'transferAmtScale'))),
-                    'info': networkEntry,
-                };
+                    'networks': networks,
+                    'info': chains,
+                });
             }
         }
-        return this.safeCurrencyStructure ({
-            'id': id,
-            'code': code,
-            'precision': undefined,
-            'type': undefined,
-            'name': undefined,
-            'active': undefined,
-            'deposit': undefined,
-            'withdraw': undefined,
-            'fee': undefined,
-            'limits': {
-                'withdraw': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-                'deposit': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-            },
-            'networks': networks,
-            'info': networksRaw,
-        });
+        return result as Currencies;
     }
 
     /**
@@ -539,7 +542,9 @@ export default class lbank extends Exchange {
             this.fetchSwapMarkets (params),
         ];
         const resolvedMarkets = await Promise.all (marketsPromises);
-        return this.arrayConcat (resolvedMarkets[0], resolvedMarkets[1]);
+        const spotMarkets = this.safeList (resolvedMarkets, 0, []);
+        const swapMarkets = this.safeList (resolvedMarkets, 1, []);
+        return this.arrayConcat (spotMarkets, swapMarkets);
     }
 
     async fetchSpotMarkets (params: Dict = {}): Promise<Market[]> {
@@ -672,14 +677,13 @@ export default class lbank extends Exchange {
             if ((base === undefined) || (quote === undefined)) {
                 continue;
             }
-            const settle = this.safeCurrencyCode (settleId);
-            const symbol = base + '/' + quote + ':' + settle;
+            const symbol = base + '/' + quote + ':' + quote;
             result.push ({
                 'id': marketId,
                 'symbol': symbol,
                 'base': base,
                 'quote': quote,
-                'settle': settle,
+                'settle': quote,
                 'baseId': baseId,
                 'quoteId': quoteId,
                 'settleId': settleId,
@@ -771,7 +775,7 @@ export default class lbank extends Exchange {
         const symbol = this.safeSymbol (marketId, market);
         const tickerData = this.safeDict (ticker, 'ticker', {});
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const data = (marketResolved['contract'] === true) ? ticker : tickerData;
+        const data = (this.safeBool (marketResolved, 'contract', false)) ? ticker : tickerData;
         return this.safeTicker ({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -810,9 +814,10 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['swap'] === true) {
-            const responseForSwap = await this.fetchTickers ([ market['symbol'] ], params);
-            const swapTicker = this.safeDict (responseForSwap, market['symbol']);
+        const marketSymbol: string = this.safeString (market, 'symbol', '');
+        if (this.safeBool (market, 'swap', false)) {
+            const responseForSwap = await this.fetchTickers ([ marketSymbol ], params);
+            const swapTicker = this.safeDict (responseForSwap, marketSymbol);
             return swapTicker as Ticker;
         }
         const request: Dict = {
@@ -1005,7 +1010,7 @@ export default class lbank extends Exchange {
         //
         const orderbook = this.safeDict (response, 'data', {});
         const timestamp = this.milliseconds ();
-        if (market['swap'] === true) {
+        if (this.safeBool (market, 'swap', false)) {
             return this.parseOrderBook (orderbook, market['symbol'], timestamp, 'bids', 'asks', 'price', 'volume');
         }
         return this.parseOrderBook (orderbook, market['symbol'], timestamp, 'bids', 'asks');
@@ -1255,7 +1260,7 @@ export default class lbank extends Exchange {
         return this.parseOHLCVs (ohlcvs, market, timeframe, sinceResolved, limitResolved);
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         //
         // spotPrivatePostUserInfo
         //
@@ -1374,26 +1379,10 @@ export default class lbank extends Exchange {
             }
             return this.safeBalance (result);
         }
-        // from spotPrivatePostSupplementUserInfo
-        const isArray = Array.isArray (data);
-        if (isArray) {
-            for (let i = 0; i < data.length; i++) {
-                const item = this.safeDict (data, i);
-                const currencyId = this.safeString (item, 'coin');
-                const codeInner = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
-                account['free'] = this.safeString (item, 'usableAmt');
-                account['used'] = this.safeString (item, 'freezeAmt');
-                if (codeInner !== undefined) {
-                    result[codeInner] = account;
-                }
-            }
-            return this.safeBalance (result);
-        }
         return this.safeBalance (result);
     }
 
-    override parseFundingRate (ticker: any, market: Market = undefined): FundingRate {
+    override parseFundingRate (ticker: NullableDict, market: Market = undefined): FundingRate {
         // {
         //     "symbol": "BTCUSDT",
         //     "highestPrice": "69495.5",
@@ -1455,7 +1444,8 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const responseForSwap = await this.fetchFundingRates ([ market['symbol'] ], params);
+        const marketSymbol: string = this.safeString (market, 'symbol', '');
+        const responseForSwap = await this.fetchFundingRates ([ marketSymbol ], params);
         const fundingRate = this.safeDict (responseForSwap, market['symbol']);
         return fundingRate as FundingRate;
     }
@@ -1621,9 +1611,11 @@ export default class lbank extends Exchange {
         const fees = this.safeList (response, 'data', []);
         const result: Dict = {};
         for (let i = 0; i < fees.length; i++) {
-            const fee = this.parseTradingFee (fees[i]);
-            const symbol = fee['symbol'];
-            result[(symbol as string)] = fee;
+            const fee = this.parseTradingFee (this.extend ({}, fees[i]));
+            const symbol = this.safeString (fee, 'symbol');
+            if (symbol !== undefined) {
+                result[symbol] = fee;
+            }
         }
         return result;
     }
@@ -1644,7 +1636,7 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['spot'] !== true) {
+        if (!this.safeBool (market, 'spot', false)) {
             throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         params['createMarketBuyOrderRequiresPrice'] = false;
@@ -2013,14 +2005,8 @@ export default class lbank extends Exchange {
         const result = this.safeList (response, 'data', []);
         const numOrders = result.length;
         if (numOrders === 1) {
-            return this.parseOrder (result[0]);
+            return this.parseOrder (this.safeDict (result, 0, {}));
         } else {
-            // const parsedOrders = [];
-            // for (let i = 0; i < numOrders; i++) {
-            //     const parsedOrder = this.parseOrder (result[i]);
-            //     parsedOrders.push (parsedOrder);
-            // }
-            // return parsedOrders;
             throw new BadRequest (this.id + ' fetchOrder() can only fetch one order at a time');
         }
     }
@@ -2044,7 +2030,7 @@ export default class lbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const sinceValue: Int = this.safeValue (params, 'start_date', since);
+        const sinceValue: Int = this.safeInteger (params, 'start_date', since);
         const paramsOmitted: Dict = this.omit (params, 'start_date');
         const request: Dict = {
             'symbol': market['id'],
@@ -2060,7 +2046,8 @@ export default class lbank extends Exchange {
         }
         if (sinceValue !== undefined) {
             request['start_date'] = this.ymd (sinceValue, '-'); // max query 2 days ago
-            request['end_date'] = this.ymd (sinceValue + 86400000, '-'); // will cover 2 days
+            const endValue = sinceValue + 86400000;
+            request['end_date'] = this.ymd (endValue, '-'); // will cover 2 days
         }
         const response = await this.spotPrivatePostTransactionHistory (this.extend (request, paramsOmitted));
         //
@@ -2766,8 +2753,7 @@ export default class lbank extends Exchange {
         const withdrawFees: Dict = {};
         for (let i = 0; i < result.length; i++) {
             const entry = this.safeDict (result, i);
-            const currencyId = this.safeString (entry, 'coin');
-            const code = this.safeCurrencyCode (currencyId);
+            const code = this.safeCurrencyCode (this.safeString (entry, 'coin'));
             const networkList: Dict[] = this.safeList (entry, 'networkList', []);
             if (code !== undefined) {
                 withdrawFees[code] = {};
@@ -2779,7 +2765,9 @@ export default class lbank extends Exchange {
                     const networkCode = this.networkIdToCode (this.safeString (networkEntry, 'name'), code);
                     if (networkCode !== undefined) {
                         if ((code !== undefined) && (networkCode !== undefined)) {
-                            withdrawFees[code][networkCode] = fee;
+                            const feesForCode: Dict = {};
+                            feesForCode[networkCode] = fee;
+                            withdrawFees[code] = this.extend (this.safeDict (withdrawFees, code, {}), feesForCode);
                         }
                     }
                 }
@@ -2833,20 +2821,16 @@ export default class lbank extends Exchange {
             const item = this.safeDict (result, i);
             const canWithdraw = this.safeString (item, 'canWithDraw');
             if (canWithdraw === 'true') {
-                const currencyId = this.safeString (item, 'assetCode');
-                const codeInner = this.safeCurrencyCode (currencyId);
+                const codeInner = this.safeCurrencyCode (this.safeString (item, 'assetCode'));
                 let network = this.networkIdToCode (this.safeString (item, 'chain'), codeInner);
                 if (network === undefined) {
                     network = codeInner;
                 }
                 const fee = this.safeString (item, 'fee');
-                if (this.safeValue (withdrawFees, codeInner) === undefined) {
-                    if (codeInner !== undefined) {
-                        withdrawFees[codeInner] = {};
-                    }
-                }
                 if ((codeInner !== undefined) && (network !== undefined)) {
-                    withdrawFees[codeInner][network] = this.parseNumber (fee);
+                    const feesForCode: Dict = {};
+                    feesForCode[network] = this.parseNumber (fee);
+                    withdrawFees[codeInner] = this.extend (this.safeDict (withdrawFees, codeInner, {}), feesForCode);
                 }
             }
         }
@@ -2979,10 +2963,9 @@ export default class lbank extends Exchange {
         const result: Dict = {};
         for (let i = 0; i < response.length; i++) {
             const fee = response[i];
-            const canWithdraw = this.safeBool (fee, 'canWithDraw');
-            if (canWithdraw === true) {
-                const currencyId = this.safeString (fee, 'assetCode');
-                const code = this.safeCurrencyCode (currencyId);
+            const canWithdraw = this.safeBool (fee, 'canWithDraw', false);
+            if (canWithdraw) {
+                const code = this.safeCurrencyCode (this.safeString (fee, 'assetCode'));
                 if ((code !== undefined) && (codes === undefined || this.inArray (code, codes))) {
                     const withdrawFee = this.safeNumber (fee, 'fee');
                     if (withdrawFee !== undefined) {
@@ -2990,12 +2973,13 @@ export default class lbank extends Exchange {
                         if (resultValue === undefined) {
                             result[code] = this.depositWithdrawFee ([ fee ]);
                         } else {
-                            const resultCodeInfo = result[code]['info'];
-                            resultCodeInfo.push (fee);
+                            const infoList: List = this.arrayConcat (resultValue['info'], [ fee ]);
+                            result[code] = this.extend (resultValue, { 'info': infoList });
                         }
                         const networkCode = this.networkIdToCode (this.safeString (fee, 'chain'), code);
                         if (networkCode !== undefined) {
-                            result[code]['networks'][networkCode] = {
+                            const networkFees: Dict = {};
+                            networkFees[networkCode] = {
                                 'withdraw': {
                                     'fee': withdrawFee,
                                     'percentage': undefined,
@@ -3005,11 +2989,15 @@ export default class lbank extends Exchange {
                                     'percentage': undefined,
                                 },
                             };
+                            const networks: Dict = this.extend (this.safeDict (this.safeDict (result, code, {}), 'networks', {}), networkFees);
+                            result[code] = this.extend (this.safeDict (result, code, {}), { 'networks': networks });
                         } else {
-                            result[code]['withdraw'] = {
-                                'fee': withdrawFee,
-                                'percentage': undefined,
-                            };
+                            result[code] = this.extend (this.safeDict (result, code, {}), {
+                                'withdraw': {
+                                    'fee': withdrawFee,
+                                    'percentage': undefined,
+                                },
+                            });
                         }
                     }
                 }
@@ -3052,16 +3040,17 @@ export default class lbank extends Exchange {
             const networkEntry = this.safeDict (networkList, j);
             const networkCode = this.networkIdToCode (this.safeString (networkEntry, 'name'), code);
             const withdrawFee = this.safeNumber (networkEntry, 'withdrawFee');
-            const isDefault = this.safeBool (networkEntry, 'isDefault');
+            const isDefault = this.safeBool (networkEntry, 'isDefault', false);
             if (withdrawFee !== undefined) {
-                if (isDefault === true) {
+                if (isDefault) {
                     result['withdraw'] = {
                         'fee': withdrawFee,
                         'percentage': undefined,
                     };
                 }
                 if (networkCode !== undefined) {
-                    result['networks'][networkCode] = {
+                    const networkFees: Dict = {};
+                    networkFees[networkCode] = {
                         'withdraw': {
                             'fee': withdrawFee,
                             'percentage': undefined,
@@ -3071,6 +3060,7 @@ export default class lbank extends Exchange {
                             'percentage': undefined,
                         },
                     };
+                    result['networks'] = this.extend (this.safeDict (result, 'networks', {}), networkFees);
                 }
             }
         }
@@ -3078,7 +3068,7 @@ export default class lbank extends Exchange {
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
-        let query = this.omit (params, this.extractParams (path));
+        const paramsOmitted: Dict = this.omit (params, this.extractParams (path));
         const apiUrl = this.safeString (this.urls['api'], 'rest');
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
@@ -3095,16 +3085,16 @@ export default class lbank extends Exchange {
             url = contractUrl + '/' + this.implodeParams (path, params);
         }
         if (api[1] === 'public') {
-            if (Object.keys (query).length > 0) {
-                url += '?' + this.urlencode (this.keysort (query));
+            if (Object.keys (paramsOmitted).length > 0) {
+                url += '?' + this.urlencode (this.keysort (paramsOmitted));
             }
         } else {
             this.checkRequiredCredentials ();
             const timestamp = this.milliseconds ().toString ();
             const echostr = this.uuid22 () + this.uuid16 ();
-            query = this.extend ({
+            const signedQuery = this.extend ({
                 'api_key': this.apiKey,
-            }, query);
+            }, paramsOmitted);
             let signatureMethod: Str = undefined;
             if (this.secret.length > 32) {
                 signatureMethod = 'RSA';
@@ -3116,31 +3106,28 @@ export default class lbank extends Exchange {
                 'echostr': echostr,
                 'signature_method': finalSig,
                 'timestamp': timestamp,
-            }, query)));
+            }, signedQuery)));
             const encoded = this.encode (auth);
-            const hash = this.hash (encoded, md5);
-            const uppercaseHash = hash.toUpperCase ();
-            let sign: Str = undefined;
+            const uppercaseHash = this.hash (encoded, md5).toUpperCase ();
+            let sign: string = '';
             if (signatureMethod === 'RSA') {
                 const cacheSecretAsPem = this.safeBool (this.options, 'cacheSecretAsPem', true);
+                const cachedPem = this.safeString (this.options, 'pem');
                 let pem: Str = undefined;
-                if (cacheSecretAsPem) {
-                    const cachedPem = this.safeString (this.options, 'pem');
-                    if (cachedPem === undefined) {
-                        pem = this.convertSecretToPem (this.encode (this.secret));
-                        this.options['pem'] = pem;
-                    } else {
-                        pem = cachedPem;
-                    }
+                if (cacheSecretAsPem && (cachedPem !== undefined)) {
+                    pem = cachedPem;
                 } else {
-                    pem = this.convertSecretToPem (this.encode (this.secret));
+                    pem = this.convertSecretToPem (this.secret);
+                    if (cacheSecretAsPem) {
+                        this.options['pem'] = pem;
+                    }
                 }
                 sign = rsa (uppercaseHash, pem, sha256);
             } else if (signatureMethod === 'HmacSHA256') {
                 sign = this.hmac (this.encode (uppercaseHash), this.encode (this.secret), sha256);
             }
-            query['sign'] = sign;
-            const bodySigned = this.urlencode (this.keysort (query));
+            signedQuery['sign'] = sign;
+            const bodySigned = this.urlencode (this.keysort (signedQuery));
             const headersSigned: NullableDict = {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'timestamp': timestamp,
@@ -3152,24 +3139,24 @@ export default class lbank extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    convertSecretToPem (secret: any): string {
+    convertSecretToPem (secret: string): string {
         const secretLength = secret.length - 0;
         const fullLines = this.parseToInt (secretLength / 64);
         let pem = "-----BEGIN PRIVATE KEY-----\n"; // eslint-disable-line
         for (let i = 0; i <= fullLines; i++) {
             const start = i * 64;
             const end = this.sum (start, 64);
-            pem += this.secret.slice (start, end) + "\n"; // eslint-disable-line
+            pem += secret.slice (start, end) + "\n"; // eslint-disable-line
         }
         return pem + '-----END PRIVATE KEY-----';
     }
 
-    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             throw new NullResponse (this.id + ' parseBalance() returned empty response');
         }
-        const success = this.safeValue (response, 'result');
-        if ((success === 'false') || (success === undefined) || (success === null) || (success === false)) {
+        const success = this.safeString (response, 'result');
+        if ((success === 'false') || (success === undefined)) {
             const errorCode = this.safeString (response, 'error_code');
             const message = this.safeString ({
                 '10000': 'Internal error',
@@ -3225,7 +3212,7 @@ export default class lbank extends Exchange {
                 '10701': 'invalid asset code',
                 '10702': 'not allowed deposit',
             }, errorCode, this.json (response));
-            const ErrorClass = this.safeValue ({
+            this.throwExactlyMatchedException ({
                 '10001': BadRequest,
                 '10002': AuthenticationError,
                 '10003': BadRequest,
@@ -3275,8 +3262,8 @@ export default class lbank extends Exchange {
                 '10601': ExchangeError, // 'Interface closed unavailable',
                 '10701': BadSymbol, // 'invalid asset code',
                 '10702': PermissionDenied, // 'not allowed deposit',
-            }, errorCode, ExchangeError);
-            throw new ErrorClass (message);
+            }, errorCode, message);
+            throw new ExchangeError (message);
         }
         return undefined;
     }

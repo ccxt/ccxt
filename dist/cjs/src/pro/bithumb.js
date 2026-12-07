@@ -75,14 +75,16 @@ class bithumb extends bithumb$1["default"] {
         }
         const [generation, paramsGeneration] = this.handleOptionIntegerAndParams(params, 'watchTicker', 'generation', 2);
         const isGenerationTwo = (generation === 2);
-        const url = isGenerationTwo ? this.urls['api']['ws']['publicGen2'] : this.urls['api']['ws']['public'];
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(urlsApi, 'ws', {});
+        const url = isGenerationTwo ? this.safeString(wsUrls, 'publicGen2', '') : this.safeString(wsUrls, 'public', '');
         const market = this.market(symbol);
         const messageHash = 'ticker:' + market['symbol'];
         const tickTypes = this.safeString(paramsGeneration, 'tickTypes', '24H');
         const paramsOmitted = this.omit(paramsGeneration, 'tickTypes');
         let request = {
             'type': 'ticker',
-            'symbols': [market['base'] + '_' + market['quote']],
+            'symbols': [this.safeString(market, 'base', '') + '_' + this.safeString(market, 'quote', '')],
             'tickTypes': [tickTypes],
         };
         if (isGenerationTwo) {
@@ -121,9 +123,14 @@ class bithumb extends bithumb$1["default"] {
         if (isGenerationTwo && (symbolsLength === 0)) {
             throw new errors.ArgumentsRequired(this.id + ' watchTickers() requires symbols for the generation 2 API');
         }
-        const symbolsResolved = (symbolsNormalized === undefined) ? this.symbols : symbolsNormalized;
+        let symbolsResolved = this.symbols;
+        if (symbolsNormalized !== undefined) {
+            symbolsResolved = symbolsNormalized;
+        }
         const symbolsLengthDefined = symbolsResolved.length;
-        const url = isGenerationTwo ? this.urls['api']['ws']['publicGen2'] : this.urls['api']['ws']['public'];
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(urlsApi, 'ws', {});
+        const url = isGenerationTwo ? this.safeString(wsUrls, 'publicGen2', '') : this.safeString(wsUrls, 'public', '');
         const streamMarketIds = [];
         const messageHashes = [];
         for (let i = 0; i < symbolsLengthDefined; i++) {
@@ -134,7 +141,7 @@ class bithumb extends bithumb$1["default"] {
                 streamMarketId = this.getGen2MarketId(market);
             }
             else {
-                streamMarketId = (market['base'] + '_' + market['quote']);
+                streamMarketId = this.safeString(market, 'base', '') + '_' + this.safeString(market, 'quote', '');
             }
             streamMarketIds.push(streamMarketId);
             messageHashes.push('ticker:' + market['symbol']);
@@ -235,24 +242,16 @@ class bithumb extends bithumb$1["default"] {
         //
         const content = this.safeDict(message, 'content');
         const isGenerationTwo = (content === undefined);
-        let tickerMessage = undefined;
-        if (isGenerationTwo) {
-            tickerMessage = message;
-        }
-        else {
-            tickerMessage = content;
+        let tickerMessage = message;
+        if (!isGenerationTwo) {
+            tickerMessage = this.safeDict(message, 'content', {});
         }
         const marketId = this.safeString2(tickerMessage, 'symbol', 'code');
         if (marketId === undefined) {
             return;
         }
-        let symbol = undefined;
-        if (isGenerationTwo) {
-            symbol = this.safeSymbol(marketId, undefined, '-');
-        }
-        else {
-            symbol = this.safeSymbol(marketId, undefined, '_');
-        }
+        const delimiter = isGenerationTwo ? '-' : '_';
+        const symbol = this.safeSymbol(marketId, undefined, delimiter);
         if (symbol === undefined) {
             return;
         }
@@ -322,8 +321,7 @@ class bithumb extends bithumb$1["default"] {
         //
         const code = this.safeString(ticker, 'code');
         if (code !== undefined) {
-            ticker['market'] = this.safeString(ticker, 'market', code);
-            return this.parseTicker(ticker, market);
+            return this.parseTicker(this.extend(ticker, { 'market': this.safeString(ticker, 'market', code) }), market);
         }
         const date = this.safeString(ticker, 'date', '');
         const time = this.safeString(ticker, 'time', '');
@@ -377,13 +375,15 @@ class bithumb extends bithumb$1["default"] {
         }
         const [generation, paramsGeneration] = this.handleOptionIntegerAndParams(params, 'watchOrderBook', 'generation', 2);
         const isGenerationTwo = (generation === 2);
-        const url = isGenerationTwo ? this.urls['api']['ws']['publicGen2'] : this.urls['api']['ws']['public'];
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(urlsApi, 'ws', {});
+        const url = isGenerationTwo ? this.safeString(wsUrls, 'publicGen2', '') : this.safeString(wsUrls, 'public', '');
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const messageHash = 'orderbook' + ':' + symbolValue;
         let request = {
             'type': 'orderbookdepth',
-            'symbols': [market['base'] + '_' + market['quote']],
+            'symbols': [this.safeString(market, 'base', '') + '_' + this.safeString(market, 'quote', '')],
         };
         if (isGenerationTwo) {
             const marketIdRequest = this.getGen2MarketId(market);
@@ -487,12 +487,9 @@ class bithumb extends bithumb$1["default"] {
         const orderbook = this.orderbooks[symbol];
         const units = this.safeList(message, 'orderbook_units', []);
         const gen2TimestampStr = this.safeString2(message, 'timestamp', 'datetime');
-        let timestamp = undefined;
+        let timestamp = this.milliseconds();
         if (gen2TimestampStr !== undefined) {
             timestamp = this.parseToInt(gen2TimestampStr.slice(0, 13));
-        }
-        if (timestamp === undefined) {
-            timestamp = this.milliseconds();
         }
         const bidsSnapshot = [];
         const asksSnapshot = [];
@@ -533,11 +530,6 @@ class bithumb extends bithumb$1["default"] {
         const orderbookSide = orderbook[side];
         orderbookSide.storeArray(bidAsk);
     }
-    handleBookDeltas(orderbook, deltas) {
-        for (let i = 0; i < deltas.length; i++) {
-            this.handleBookDelta(orderbook, deltas[i]);
-        }
-    }
     /**
      * @method
      * @name bithumb#watchTrades
@@ -557,13 +549,15 @@ class bithumb extends bithumb$1["default"] {
         }
         const [generation, paramsGeneration] = this.handleOptionIntegerAndParams(params, 'watchTrades', 'generation', 2);
         const isGenerationTwo = (generation === 2);
-        const url = isGenerationTwo ? this.urls['api']['ws']['publicGen2'] : this.urls['api']['ws']['public'];
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(urlsApi, 'ws', {});
+        const url = isGenerationTwo ? this.safeString(wsUrls, 'publicGen2', '') : this.safeString(wsUrls, 'public', '');
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const messageHash = 'trade:' + symbolValue;
         let request = {
             'type': 'transaction',
-            'symbols': [market['base'] + '_' + market['quote']],
+            'symbols': [this.safeString(market, 'base', '') + '_' + this.safeString(market, 'quote', '')],
         };
         if (isGenerationTwo) {
             const marketIdRequest = this.getGen2MarketId(market);
@@ -626,10 +620,7 @@ class bithumb extends bithumb$1["default"] {
         //     }
         //
         const content = this.safeDict(message, 'content');
-        let rawTrades = this.safeList(content, 'list');
-        if (rawTrades === undefined) {
-            rawTrades = [message];
-        }
+        const rawTrades = this.safeList(content, 'list', [message]);
         for (let i = 0; i < rawTrades.length; i++) {
             const rawTrade = rawTrades[i];
             const marketId = this.safeString2(rawTrade, 'symbol', 'code');
@@ -778,12 +769,14 @@ class bithumb extends bithumb$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const generation = this.handleOptionIntegerAndParams(params, 'watchBalance', 'generation', 2)[0];
+        const [generation] = this.handleOptionIntegerAndParams(params, 'watchBalance', 'generation', 2);
         if (generation !== 2) {
             throw new errors.BadRequest(this.id + ' watchBalance() is only supported for the generation 2 API');
         }
         await this.authenticate();
-        const url = this.urls['api']['ws']['privateGen2'];
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(urlsApi, 'ws', {});
+        const url = this.safeString(wsUrls, 'privateGen2', '');
         const messageHash = 'myAsset';
         const request = this.buildGen2SubscriptionRequest(messageHash, { 'type': messageHash });
         const balance = await this.watch(url, messageHash, request, messageHash);
@@ -874,7 +867,9 @@ class bithumb extends bithumb$1["default"] {
             };
             this.options['ws'] = wsOptions;
         }
-        const url = this.urls['api']['ws']['privateGen2'];
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(urlsApi, 'ws', {});
+        const url = this.safeString(wsUrls, 'privateGen2', '');
         const client = this.client(url);
         return client;
     }
@@ -895,12 +890,14 @@ class bithumb extends bithumb$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const generation = this.handleOptionIntegerAndParams(params, 'watchOrders', 'generation', 2)[0];
+        const [generation] = this.handleOptionIntegerAndParams(params, 'watchOrders', 'generation', 2);
         if (generation !== 2) {
             throw new errors.BadRequest(this.id + ' watchOrders() is only supported for the generation 2 API');
         }
         await this.authenticate();
-        const url = this.urls['api']['ws']['privateGen2'];
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(urlsApi, 'ws', {});
+        const url = this.safeString(wsUrls, 'privateGen2', '');
         let messageHash = 'myOrder';
         const codes = this.safeList(params, 'codes', []);
         const request = this.buildGen2SubscriptionRequest(messageHash, { 'type': messageHash, 'codes': codes });
@@ -908,7 +905,7 @@ class bithumb extends bithumb$1["default"] {
         if (symbol !== undefined) {
             const market = this.market(symbol);
             symbolResolved = this.safeString(market, 'symbol');
-            messageHash = messageHash + ':' + symbolResolved;
+            messageHash = messageHash + ':' + this.safeString(market, 'symbol', '');
         }
         const orders = await this.watch(url, messageHash, request, messageHash);
         let limitResolved = limit;
@@ -944,7 +941,6 @@ class bithumb extends bithumb$1["default"] {
         //
         const messageHash = 'myOrder';
         const parsed = this.parseWsOrder(message);
-        const symbol = this.safeString(parsed, 'symbol');
         // const orderId = this.safeString (parsed, 'id');
         if (this.orders === undefined) {
             const limit = this.safeInteger(this.options, 'ordersLimit', 1000);
@@ -953,8 +949,7 @@ class bithumb extends bithumb$1["default"] {
         const cachedOrders = this.orders;
         cachedOrders.append(parsed);
         client.resolve(cachedOrders, messageHash);
-        const symbolSpecificMessageHash = messageHash + ':' + symbol;
-        client.resolve(cachedOrders, symbolSpecificMessageHash);
+        client.resolve(cachedOrders, messageHash + ':' + this.safeString(parsed, 'symbol', ''));
     }
     parseWsOrder(order, market = undefined) {
         //
@@ -1054,19 +1049,16 @@ class bithumb extends bithumb$1["default"] {
             'trades': undefined,
         }, market);
     }
-    handleMessage(client, message) {
-        if (typeof message === 'string') {
-            const content = message.toLowerCase();
-            if (content === 'pong') {
-                this.handlePong(client, message);
-                return;
-            }
-            if (content === 'ping') {
-                this.handlePing(client, message);
-                return;
-            }
-            return;
+    handleTextMessage(client, message) {
+        const content = message.toLowerCase();
+        if (content === 'pong') {
+            this.handlePong(client, message);
         }
+        else if (content === 'ping') {
+            this.handlePing(client, message);
+        }
+    }
+    handleMessage(client, message) {
         const status = this.safeString(message, 'status');
         if (status === 'UP') {
             this.handlePong(client, message);

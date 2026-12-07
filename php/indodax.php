@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\indodax as Exchange;
 
 class indodax extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'indodax',
             'name' => 'INDODAX',
@@ -306,7 +306,7 @@ class indodax extends Exchange {
         ));
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds() - $this->safe_integer($this->options, 'timeDifference', 0);
     }
 
@@ -435,7 +435,7 @@ class indodax extends Exchange {
         return $result;
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $balances = $this->safe_dict($response, 'return', array());
         $free = $this->safe_dict($balances, 'balance', array());
         $used = $this->safe_dict($balances, 'balance_hold', array());
@@ -542,8 +542,10 @@ class indodax extends Exchange {
         //
         $symbol = $this->safe_symbol(null, $market);
         $timestamp = $this->safe_timestamp($ticker, 'server_time');
-        $baseVolume = 'vol_' . $this->safe_string_lower($market, 'baseId');
-        $quoteVolume = 'vol_' . $this->safe_string_lower($market, 'quoteId');
+        $baseId = $this->safe_string_lower($market, 'baseId', '');
+        $quoteId = $this->safe_string_lower($market, 'quoteId', '');
+        $baseVolume = 'vol_' . $baseId;
+        $quoteVolume = 'vol_' . $quoteId;
         $last = $this->safe_string($ticker, 'last');
         return $this->safe_ticker(array(
             'symbol' => $symbol,
@@ -640,10 +642,9 @@ class indodax extends Exchange {
         $parsedTickers = array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            $rawTicker = $tickers[$key];
             $marketId = str_replace('_', '', $key);
             $market = $this->safe_market($marketId);
-            $parsed = $this->parse_ticker($rawTicker, $market);
+            $parsed = $this->parse_ticker($this->safe_dict($tickers, $key, array()), $market);
             $parsedTickers[$marketId] = $parsed;
         }
         return $this->filter_by_array_tickers($parsedTickers, 'symbol', $symbols);
@@ -814,10 +815,7 @@ class indodax extends Exchange {
         //        }
         //    }
         //
-        $side = null;
-        if (is_array($order) && array_key_exists('type' ?? '', $order)) {
-            $side = $this->safe_string($order, 'type');
-        }
+        $side = $this->safe_string($order, 'type');
         $status = $this->parse_order_status($this->safe_string($order, 'status', 'open'));
         $symbol = null;
         $cost = null;
@@ -829,12 +827,12 @@ class indodax extends Exchange {
         $marketResolved = $this->safe_market($marketId, $market);
         if ($marketResolved !== null) {
             $symbol = $marketResolved['symbol'];
-            $quoteId = $marketResolved['quoteId'];
-            $baseId = $marketResolved['baseId'];
-            if (($marketResolved['quoteId'] === 'idr') && (is_array($order) && array_key_exists('order_rp' ?? '', $order))) {
+            $quoteId = $this->safe_string($marketResolved, 'quoteId', '');
+            $baseId = $this->safe_string($marketResolved, 'baseId', '');
+            if (($marketResolved['quoteId'] === 'idr') && ($this->safe_string($order, 'order_rp') !== null)) {
                 $quoteId = 'rp';
             }
-            if (($marketResolved['baseId'] === 'idr') && (is_array($order) && array_key_exists('remain_rp' ?? '', $order))) {
+            if (($marketResolved['baseId'] === 'idr') && ($this->safe_string($order, 'remain_rp') !== null)) {
                 $baseId = 'rp';
             }
             $cost = $this->safe_string($order, 'order_' . $quoteId);
@@ -845,7 +843,6 @@ class indodax extends Exchange {
             $filled = $this->safe_string($order, 'receive_' . $baseId);
         }
         $timestamp = $this->safe_integer($order, 'submit_time');
-        $fee = null;
         $id = $this->safe_string($order, 'order_id');
         return $this->safe_order(array(
             'info' => $order,
@@ -867,7 +864,7 @@ class indodax extends Exchange {
             'filled' => $filled,
             'remaining' => $remaining,
             'status' => $status,
-            'fee' => $fee,
+            'fee' => null,
             'trades' => null,
         ));
     }
@@ -924,21 +921,19 @@ class indodax extends Exchange {
         }
         $response = $this->privatePostOpenOrders($this->extend($request, $params));
         $openOrdersResult = $this->safe_dict($response, 'return', array());
-        $rawOrders = $openOrdersResult['orders'];
         // { success: 1, return: { orders: null }} if no orders
-        if (($rawOrders === null) || ($rawOrders === null)) {
-            return array();
-        }
         // { success: 1, return: { orders: [ ... objects ] }} for orders fetched by symbol
         if ($symbol !== null) {
+            $rawOrders = $this->safe_list($openOrdersResult, 'orders', array());
             return $this->parse_orders($rawOrders, $market, $since, $limit);
         }
         // { success: 1, return: { orders: { marketid: [ ... objects ] }}} if all orders are fetched
-        $marketIds = is_array($rawOrders) ? array_keys($rawOrders) : array();
+        $ordersDict = $this->safe_dict($openOrdersResult, 'orders', array());
+        $marketIds = is_array($ordersDict) ? array_keys($ordersDict) : array();
         $exchangeOrders = array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
-            $marketOrders = $rawOrders[$marketId];
+            $marketOrders = $ordersDict[$marketId];
             $market = $this->safe_market($marketId);
             $parsedOrders = $this->parse_orders($marketOrders, $market, $since, $limit);
             $exchangeOrders = $this->array_concat($exchangeOrders, $parsedOrders);
@@ -971,8 +966,8 @@ class indodax extends Exchange {
         $response = $this->privatePostOrderHistory($this->extend($request, $params));
         $historyResult = $this->safe_dict($response, 'return', array());
         $orders = $this->parse_orders($historyResult['orders'], $market);
-        $orders = $this->filter_by($orders, 'status', 'closed');
-        return $this->filter_by_symbol_since_limit($orders, $symbol, $since, $limit);
+        $closedOrders = $this->filter_by($orders, 'status', 'closed');
+        return $this->filter_by_symbol_since_limit($closedOrders, $symbol, $since, $limit);
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
@@ -1005,6 +1000,8 @@ class indodax extends Exchange {
         if ($isMarketBuy) {
             $paramsOmitted = $this->omit($params, 'cost');
         }
+        $quoteId = $this->safe_string($market, 'quoteId', '');
+        $baseId = $this->safe_string($market, 'baseId', '');
         if ($type === 'market') {
             if ($side === 'buy') {
                 $quoteAmount = null;
@@ -1020,7 +1017,7 @@ class indodax extends Exchange {
                     $costRequest = Precise::string_mul($amountString, $priceString);
                     $quoteAmount = $this->cost_to_precision($symbol, $costRequest);
                 }
-                $request[$market['quoteId']] = $quoteAmount;
+                $request[$quoteId] = $quoteAmount;
             } else {
                 $quantityIsRequired = true;
             }
@@ -1028,7 +1025,7 @@ class indodax extends Exchange {
             $priceIsRequired = true;
             $quantityIsRequired = true;
             if ($side === 'buy') {
-                $request[$market['quoteId']] = $this->parse_to_numeric($this->cost_to_precision($symbol, Precise::string_mul($this->number_to_string($amount), $this->number_to_string($price))));
+                $request[$quoteId] = $this->parse_to_numeric($this->cost_to_precision($symbol, Precise::string_mul($this->number_to_string($amount), $this->number_to_string($price))));
             }
         }
         if ($priceIsRequired) {
@@ -1038,7 +1035,7 @@ class indodax extends Exchange {
             $request['price'] = $price;
         }
         if ($quantityIsRequired) {
-            $request[$market['baseId']] = $this->amount_to_precision($symbol, $amount);
+            $request[$baseId] = $this->amount_to_precision($symbol, $amount);
         }
         $result = $this->privatePostTrade($this->extend($request, $paramsOmitted));
         $data = $this->safe_dict($result, 'return', array());
@@ -1097,7 +1094,7 @@ class indodax extends Exchange {
         //    }
         //
         $data = $this->safe_dict($response, 'return');
-        return $this->parse_order($data);
+        return $this->parse_order($this->extend(array(), $data));
     }
 
     public function fetch_transaction_fee(string $code, $params = array()) {
@@ -1165,10 +1162,14 @@ class indodax extends Exchange {
         //
         $data = $this->safe_dict($response, 'return', array());
         $result = $this->deposit_withdraw_fee($response);
-        $result['withdraw']['fee'] = $this->safe_number($data, 'withdraw_fee');
-        $result['withdraw']['percentage'] = false;
-        $result['deposit']['fee'] = 0;
-        $result['deposit']['percentage'] = false;
+        $result['withdraw'] = array(
+            'fee' => $this->safe_number($data, 'withdraw_fee'),
+            'percentage' => false,
+        );
+        $result['deposit'] = array(
+            'fee' => 0,
+            'percentage' => false,
+        );
         return $this->assign_default_deposit_withdraw_fees($result, $currency);
     }
 
@@ -1191,7 +1192,8 @@ class indodax extends Exchange {
         if ($since !== null) {
             $startTime = $this->yyyymmdd($since);
             $request['start'] = $startTime;
-            $request['end'] = $this->yyyymmdd($this->milliseconds());
+            $endMs = $this->milliseconds();
+            $request['end'] = $this->yyyymmdd($endMs);
         }
         $response = $this->privatePostTransHistory($this->extend($request, $params));
         //
@@ -1257,14 +1259,14 @@ class indodax extends Exchange {
         $transactions = array();
         $currency = null;
         if ($code === null) {
-            $keys = is_array($withdraw) ? array_keys($withdraw) : array();
-            for ($i = 0; $i < count($keys); $i++) {
-                $key = $keys[$i];
+            $withdrawKeys = is_array($withdraw) ? array_keys($withdraw) : array();
+            for ($i = 0; $i < count($withdrawKeys); $i++) {
+                $key = $withdrawKeys[$i];
                 $transactions = $this->array_concat($transactions, $withdraw[$key]);
             }
-            $keys = is_array($deposit) ? array_keys($deposit) : array();
-            for ($i = 0; $i < count($keys); $i++) {
-                $key = $keys[$i];
+            $depositKeys = is_array($deposit) ? array_keys($deposit) : array();
+            for ($i = 0; $i < count($depositKeys); $i++) {
+                $key = $depositKeys[$i];
                 $transactions = $this->array_concat($transactions, $deposit[$key]);
             }
         } else {
@@ -1482,7 +1484,7 @@ class indodax extends Exchange {
                         throw new ExchangeError($this->id . ' fetchDepositAddresses() missing networkId');
                     }
                     if (mb_strpos($networkId, ',') !== false) {
-                        $network = array();
+                        $networkCodes = array();
                         if ($networkId === null) {
                             throw new ExchangeError($this->id . ' fetchDepositAddresses() missing networkId');
                         }
@@ -1490,9 +1492,10 @@ class indodax extends Exchange {
                         for ($j = 0; $j < count($networkIds); $j++) {
                             $_netIdTmp = $this->network_id_to_code($networkIds[$j], $code);
                             if ($_netIdTmp !== null) {
-                                $network[] = strtoupper($_netIdTmp);
+                                $networkCodes[] = strtoupper($_netIdTmp);
                             }
                         }
+                        $network = $networkCodes;
                     } else {
                         $_netIdTmp = $this->network_id_to_code($networkId, $code);
                         if ($_netIdTmp !== null) {
@@ -1528,9 +1531,9 @@ class indodax extends Exchange {
         if ($isPublic) {
             $query = $this->omit($params, $this->extract_params($path));
             $requestPath = '/' . $this->implode_params($path, $params);
-            $url .= $requestPath;
+            $url = $apiUrl . $requestPath;
             if (count($query) > 0) {
-                $url .= '?' . $this->urlencode_with_array_repeat($query);
+                $url = $apiUrl . $requestPath . '?' . $this->urlencode_with_array_repeat($query);
             }
         } else {
             $this->check_required_credentials();
@@ -1556,7 +1559,7 @@ class indodax extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -1568,10 +1571,10 @@ class indodax extends Exchange {
             return null; // public endpoints may return []-arrays
         }
         $error = $this->safe_string($response, 'error', '');
-        if (!(is_array($response) && array_key_exists('success' ?? '', $response)) && $error === '') {
+        $status = $this->safe_string($response, 'success');
+        if (($status === null) && ($error === '')) {
             return null; // no 'success' property on public responses
         }
-        $status = $this->safe_string($response, 'success');
         if ($status === 'approved') {
             return null;
         }

@@ -501,7 +501,7 @@ function testCacheSafeCalls () {
     // Test cache types - ArrayCacheByTimestamp
     const arrayCacheByTimestamp = new ArrayCacheByTimestamp (100);
     arrayCacheByTimestamp.append ([ 1000, 50000, 1, 2, 3 ]);
-    const arrayCacheByTimestampData = exchange.safeValue (arrayCacheByTimestamp, 'Data');
+    const arrayCacheByTimestampData = exchange.safeList (arrayCacheByTimestamp, 'Data');
     const cacheByTimestampData = arrayCacheByTimestampData !== undefined ? arrayCacheByTimestampData : arrayCacheByTimestamp;
     assert (cacheByTimestampData.length > 0);
 
@@ -510,9 +510,10 @@ function testCacheSafeCalls () {
     arrayCacheBySymbolById.append ({ 'symbol': 'ETH/USDT', 'id': 'order2', 'price': 3000 });
     // Use direct property access for object attributes
     const arrayCacheBySymbolByIdHashmap: Dict = arrayCacheBySymbolById.hashmap;
-    assert (arrayCacheBySymbolByIdHashmap['ETH/USDT'] !== undefined);
-    assert (arrayCacheBySymbolByIdHashmap['ETH/USDT']['order2'] !== undefined);
-    const arrayCacheBySymbolByIdData = exchange.safeValue (arrayCacheBySymbolById, 'Data');
+    const ethOrderBucket = exchange.safeDict (arrayCacheBySymbolByIdHashmap, 'ETH/USDT');
+    assert (ethOrderBucket !== undefined);
+    assert (ethOrderBucket['order2'] !== undefined);
+    const arrayCacheBySymbolByIdData = exchange.safeList (arrayCacheBySymbolById, 'Data');
     const cacheBySymbolByIdData = arrayCacheBySymbolByIdData !== undefined ? arrayCacheBySymbolByIdData : arrayCacheBySymbolById;
     assert (cacheBySymbolByIdData.length > 0);
 
@@ -522,7 +523,7 @@ function testCacheSafeCalls () {
     // Use direct property access for object attributes
     const arrayCacheBySymbolBySideHashmap: Dict = arrayCacheBySymbolBySide.hashmap;
     assert (arrayCacheBySymbolBySideHashmap['BNB/USDT'] !== undefined);
-    const arrayCacheBySymbolBySideData = exchange.safeValue (arrayCacheBySymbolBySide, 'Data');
+    const arrayCacheBySymbolBySideData = exchange.safeList (arrayCacheBySymbolBySide, 'Data');
     const cacheBySymbolBySideData = arrayCacheBySymbolBySideData !== undefined ? arrayCacheBySymbolBySideData : arrayCacheBySymbolBySide;
     assert (cacheBySymbolBySideData.length > 0);
 

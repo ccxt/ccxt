@@ -5,7 +5,7 @@ import type { OrderSide, OrderType, int, Int, Str, Num, Dict, Strings, Market, P
  * @augments Exchange
  */
 export default class limitless extends Exchange {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name limitless#fetchMarkets
@@ -156,7 +156,7 @@ export default class limitless extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    fetchOrdersByIds(ids: any, outcome?: Str, params?: Dict): Promise<PredictionOrder[]>;
+    fetchOrdersByIds(ids: string[], outcome?: Str, params?: Dict): Promise<PredictionOrder[]>;
     /**
      * @method
      * @name limitless#fetchOrder
@@ -326,7 +326,7 @@ export default class limitless extends Exchange {
      * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
     fetchPositions(outcomes?: Strings, params?: Dict): Promise<PredictionPosition[]>;
-    getPositionFromClobEntry(label: Str, entry?: NullableDict): PredictionPosition | undefined;
+    getPositionFromClobEntry(label: Str, entry: Dict): PredictionPosition | undefined;
     /**
      * @ignore
      * @method
@@ -361,7 +361,7 @@ export default class limitless extends Exchange {
      * @param {string} [categoryId] a limitless category id — pages only that category's listing
      * @returns {object[]} raw limitless market objects
      */
-    fetchRawActiveMarkets(params?: Dict, categoryId?: Str): Promise<any[]>;
+    fetchRawActiveMarkets(params?: Dict, categoryId?: Str): Promise<Dict[]>;
     /**
      * @ignore
      * @method
@@ -372,8 +372,8 @@ export default class limitless extends Exchange {
      * @param {int} [params.limit] max number of raw markets to collect per category
      * @returns {object[]} raw limitless market objects, deduped by slug
      */
-    fetchRawMarketsByTags(tags: string[], params?: Dict): Promise<any[]>;
-    nonce(): number;
+    fetchRawMarketsByTags(tags: string[], params?: Dict): Promise<Dict[]>;
+    nonce(): int;
     /**
      * @ignore
      * @method
@@ -397,5 +397,5 @@ export default class limitless extends Exchange {
      * @name limitless#handleErrors
      * @description maps limitless error responses to ccxt exceptions
      */
-    handleErrors(statusCode: int, statusText: string, url: string, method: string, responseHeaders: Dict, responseBody: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

@@ -876,7 +876,7 @@ export default class cex extends Exchange {
             if (useKeyAsId) {
                 market = this.safeMarket(key);
             }
-            const parsed = this.parseTradingFee(response[key], market);
+            const parsed = this.parseTradingFee(this.safeDict(response, key, {}), market);
             const parsedSymbol = this.safeString(parsed, 'symbol');
             if (parsedSymbol !== undefined) {
                 result[parsedSymbol] = parsed;
@@ -1138,7 +1138,7 @@ export default class cex extends Exchange {
             await this.loadMarkets();
         }
         const request = {
-            'orderId': parseInt(id),
+            'orderId': this.parseToInt(id),
         };
         const result = await this.fetchOpenOrders(symbol, undefined, undefined, this.extend(request, params));
         const order = this.safeDict(result, 0);
@@ -1159,7 +1159,7 @@ export default class cex extends Exchange {
             await this.loadMarkets();
         }
         const request = {
-            'orderId': parseInt(id),
+            'orderId': this.parseToInt(id),
         };
         const result = await this.fetchClosedOrders(symbol, undefined, undefined, this.extend(request, params));
         const order = this.safeDict(result, 0);
@@ -1218,7 +1218,7 @@ export default class cex extends Exchange {
             marketId = currency1 + '-' + currency2;
         }
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const status = this.parseOrderStatus(this.safeString(order, 'status'));
         const fee = {};
         const feeAmount = this.safeNumber(order, 'feeAmount');
@@ -1370,7 +1370,7 @@ export default class cex extends Exchange {
             await this.loadMarkets();
         }
         const request = {
-            'orderId': parseInt(id),
+            'orderId': this.parseToInt(id),
             'cancelRequestId': 'c_' + (this.milliseconds()).toString(),
             'timestamp': this.milliseconds(),
         };
@@ -1637,10 +1637,7 @@ export default class cex extends Exchange {
         }
         const currency = this.currency(code);
         const fromMain = (fromAccount === '');
-        let targetAccount = fromAccount;
-        if (fromMain) {
-            targetAccount = toAccount;
-        }
+        const targetAccount = (fromMain) ? toAccount : fromAccount;
         const guid = this.safeString(params, 'guid', this.uuid());
         const request = {
             'currency': currency['id'],
@@ -1831,7 +1828,7 @@ export default class cex extends Exchange {
             if (body === undefined) {
                 throw new NullResponse(this.id + ' returned empty response');
             }
-            else if (body[0] === '{') {
+            else if (body.startsWith('{')) {
                 const fixed = this.fixStringifiedJsonMembers(body);
                 responseFixed = this.parseJson(fixed);
             }

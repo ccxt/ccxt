@@ -5,7 +5,7 @@
 
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.onetrading import ImplicitAPI
-from ccxt.base.types import Balances, Currencies, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees
+from ccxt.base.types import Balances, Bool, Currencies, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -24,7 +24,7 @@ from ccxt.base.precise import Precise
 
 class onetrading(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(onetrading, self).describe(), {
             'id': 'onetrading',
             'name': 'One Trading',
@@ -724,7 +724,7 @@ class onetrading(Exchange, ImplicitAPI):
         for i in range(0, len(symbols)):
             symbol = symbols[i]
             market = self.market(symbol)
-            tierObject = firstSpotTier if (market['spot'] is True) else firstFuturesTier
+            tierObject = firstSpotTier if (self.safe_bool(market, 'spot', False)) else firstFuturesTier
             result[symbol] = {
                 'info': spotFees,
                 'symbol': symbol,
@@ -789,8 +789,8 @@ class onetrading(Exchange, ImplicitAPI):
         for i in range(0, len(symbols)):
             symbol = symbols[i]
             market = self.market(symbol)
-            makerFee = spotMakerFee if (market['spot'] is True) else futuresMakerFee
-            takerFee = spotTakerFee if (market['spot'] is True) else futuresTakerFee
+            makerFee = spotMakerFee if (self.safe_bool(market, 'spot', False)) else futuresMakerFee
+            takerFee = spotTakerFee if (self.safe_bool(market, 'spot', False)) else futuresTakerFee
             result[symbol] = {
                 'info': response,
                 'symbol': symbol,
@@ -945,8 +945,8 @@ class onetrading(Exchange, ImplicitAPI):
         result = {}
         rawTickers = self.to_array(response)
         for i in range(0, len(rawTickers)):
-            ticker = self.parse_ticker(rawTickers[i])
-            symbol = ticker['symbol']
+            ticker = self.parse_ticker(self.safe_dict(rawTickers, i, {}))
+            symbol = self.safe_string(ticker, 'symbol')
             if symbol is not None:
                 result[symbol] = ticker
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
@@ -1101,7 +1101,9 @@ class onetrading(Exchange, ImplicitAPI):
         periodUnit = self.safe_string(self.timeframes, timeframe)
         if periodUnit is None:
             raise ExchangeError(self.id + ' fetchOHLCV() missing periodUnit')
-        period, unit = periodUnit.split('/')
+        periodUnitParts = periodUnit.split('/')
+        period = periodUnitParts[0]
+        unit = periodUnitParts[1]
         durationInSeconds = self.parse_timeframe(timeframe)
         duration = durationInSeconds * 1000
         limitResolved = 1500 if (limit is None) else limit
@@ -1209,7 +1211,7 @@ class onetrading(Exchange, ImplicitAPI):
             'info': tradeValue,
         }, market)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         balances = self.safe_list(response, 'balances', [])
         result = {'info': response}
         for i in range(0, len(balances)):
@@ -1487,7 +1489,7 @@ class onetrading(Exchange, ImplicitAPI):
         #
         # responds with an empty body
         #
-        return self.parse_order(response)
+        return self.parse_order(self.extend({}, response))
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -1888,7 +1890,7 @@ class onetrading(Exchange, ImplicitAPI):
             return {'url': url, 'method': method, 'body': bodyJson, 'headers': headersSigned}
         return {'url': url, 'method': method, 'body': None, 'headers': None}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #

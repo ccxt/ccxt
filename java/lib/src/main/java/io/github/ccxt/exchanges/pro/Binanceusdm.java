@@ -4,7 +4,6 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -23,12 +22,12 @@ public class Binanceusdm extends io.github.ccxt.exchanges.Binanceusdm
        super(options);
    }
 
-    public Object describe()
+    public Map<String, Object> describe()
     {
         // eslint-disable-next-line new-cap
         var restInstance = new io.github.ccxt.exchanges.Binanceusdm();
-        Object restDescribe = restInstance.describe();
-        Object parentWsDescribe = new io.github.ccxt.exchanges.pro.Binance().describeData();
+        Map<String, Object> restDescribe = restInstance.describe();
+        Map<String, Object> parentWsDescribe = new io.github.ccxt.exchanges.pro.Binance().describeData();
         Map<String,Object> extended = this.deepExtend(restDescribe, parentWsDescribe);
         return this.deepExtend(extended, new HashMap<String, Object>() {{
             put( "id", "binanceusdm" );

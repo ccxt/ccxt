@@ -16,7 +16,7 @@ use ccxt\pro\ArrayCacheBySymbolById;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class onetrading extends \ccxt\async\onetrading {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -97,7 +97,7 @@ class onetrading extends \ccxt\async\onetrading {
          * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
          */
         Async\await($this->authenticate($params));
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws');
         $messageHash = 'balance';
         $subscribeHash = 'ACCOUNT_HISTORY';
         $bpRemainingQuota = $this->safe_integer($this->options, 'bp_remaining_quota', 200);
@@ -186,7 +186,7 @@ class onetrading extends \ccxt\async\onetrading {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $subscriptionHash = 'MARKET_TICKER';
         $messageHash = 'ticker.' . $symbolValue;
         $request = array(
@@ -258,16 +258,16 @@ class onetrading extends \ccxt\async\onetrading {
             $ticker = $tickers[$i];
             $marketId = $this->safe_string($ticker, 'instrument');
             $symbol = $this->safe_symbol($marketId);
-            $this->tickers[$symbol] = $this->parse_ws_ticker($ticker);
             $timestamp = $this->parse8601($datetime);
-            $this->tickers[$symbol]['timestamp'] = $timestamp;
-            $this->tickers[$symbol]['datetime'] = $this->iso8601($timestamp);
-            $client->resolve($this->tickers[$symbol], 'ticker.' . $symbol);
+            $isoDatetime = $this->iso8601($timestamp);
+            $parsedTicker = $this->parse_ws_ticker($ticker, null, $timestamp, $isoDatetime);
+            $this->tickers[$symbol] = $parsedTicker;
+            $client->resolve($parsedTicker, 'ticker.' . $symbol);
         }
         $client->resolve($this->tickers, 'tickers');
     }
 
-    public function parse_ws_ticker(array $ticker, ?array $market = null): array {
+    public function parse_ws_ticker(array $ticker, array $market, ?int $timestamp, ?string $datetime): array {
         //
         //     {
         //         "instrument": "ETH_BTC",
@@ -282,8 +282,8 @@ class onetrading extends \ccxt\async\onetrading {
         $marketId = $this->safe_string($ticker, 'instrument');
         return $this->safe_ticker(array(
             'symbol' => $this->safe_symbol($marketId, $market),
-            'timestamp' => null,
-            'datetime' => null,
+            'timestamp' => $timestamp,
+            'datetime' => $datetime,
             'high' => $this->safe_string($ticker, 'high'),
             'low' => $this->safe_string($ticker, 'low'),
             'bid' => null,
@@ -327,11 +327,12 @@ class onetrading extends \ccxt\async\onetrading {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
-            $messageHash .= ':' . $symbolResolved;
+            $symbolValue = $this->safe_string($market, 'symbol', '');
+            $symbolResolved = $symbolValue;
+            $messageHash = 'myTrades:' . $symbolValue;
         }
         Async\await($this->authenticate($params));
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws');
         $subscribeHash = 'ACCOUNT_HISTORY';
         $bpRemainingQuota = $this->safe_integer($this->options, 'bp_remaining_quota', 200);
         $subscribe = array(
@@ -349,12 +350,12 @@ class onetrading extends \ccxt\async\onetrading {
         if ($this->newUpdates) {
             $limitResolved = $trades->getLimit($symbolResolved, $limit);
         }
-        $trades = $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved);
-        $numTrades = count($trades);
+        $filtered = $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved);
+        $numTrades = count($filtered);
         if ($numTrades === 0) {
             return Async\await($this->watch_my_trades($symbolResolved, $since, $limitResolved, $params));
         }
-        return $trades;
+        return $filtered;
     }
 
     public function watch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -376,7 +377,7 @@ class onetrading extends \ccxt\async\onetrading {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $messageHash = 'book:' . $symbolValue;
         $subscriptionHash = 'ORDER_BOOK';
         $depth = 0;
@@ -425,7 +426,7 @@ class onetrading extends \ccxt\async\onetrading {
         //         "time": "2022-06-23T15:38:02.751301Z"
         //     }
         //
-        $type = $this->safe_string($message, 'type');
+        $type = $this->safe_string($message, 'type', '');
         $marketId = $this->safe_string($message, 'instrument_code');
         $symbol = $this->safe_symbol($marketId);
         $dateTime = $this->safe_string($message, 'time');
@@ -468,7 +469,7 @@ class onetrading extends \ccxt\async\onetrading {
         }
     }
 
-    public function handle_book_deltas(mixed $orderbook, mixed $deltas) {
+    public function handle_book_deltas(mixed $orderbook, array $deltas) {
         //
         //    [
         //       [ 'BUY', "0.053593", "0" ],
@@ -504,11 +505,12 @@ class onetrading extends \ccxt\async\onetrading {
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $this->safe_string($market, 'symbol');
-            $messageHash .= ':' . $symbolResolved;
+            $symbolValue = $this->safe_string($market, 'symbol', '');
+            $symbolResolved = $symbolValue;
+            $messageHash = 'orders:' . $symbolValue;
         }
         Async\await($this->authenticate($params));
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws');
         $subscribeHash = $this->safe_string($params, 'channel', 'ACCOUNT_HISTORY');
         $bpRemainingQuota = $this->safe_integer($this->options, 'bp_remaining_quota', 200);
         $subscribe = array(
@@ -526,12 +528,12 @@ class onetrading extends \ccxt\async\onetrading {
         if ($this->newUpdates) {
             $limitResolved = $orders->getLimit($symbolResolved, $limit);
         }
-        $orders = $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved);
-        $numOrders = count($orders);
+        $filtered = $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved);
+        $numOrders = count($filtered);
         if ($numOrders === 0) {
             return Async\await($this->watch_orders($symbolResolved, $since, $limitResolved, $params));
         }
-        return $orders;
+        return $filtered;
     }
 
     public function handle_trading(Client $client, array $message) {
@@ -586,7 +588,8 @@ class onetrading extends \ccxt\async\onetrading {
         $order = $this->parse_trading_order($message);
         $orders = $this->orders;
         $orders->append($order);
-        $client->resolve($this->orders, 'orders:' . $order['symbol']);
+        $orderSymbol = $this->safe_string($order, 'symbol', '');
+        $client->resolve($this->orders, 'orders:' . $orderSymbol);
         $client->resolve($this->orders, 'orders');
     }
 
@@ -787,13 +790,13 @@ class onetrading extends \ccxt\async\onetrading {
         }
         $orders = $this->orders;
         for ($i = 0; $i < count($rawOrders); $i++) {
-            $order = $this->parse_order($rawOrders[$i]);
+            $order = $this->parse_order($this->safe_dict($rawOrders, $i, array()));
             $symbol = $this->safe_string($order, 'symbol', '');
             $orders->append($order);
             $client->resolve($this->orders, 'orders:' . $symbol);
             $rawTrades = $this->safe_list($rawOrders[$i], 'trades', array());
             for ($ii = 0; $ii < count($rawTrades); $ii++) {
-                $trade = $this->parse_trade($rawTrades[$ii]);
+                $trade = $this->parse_trade($this->safe_dict($rawTrades, $ii, array()));
                 $symbol = $this->safe_string($trade, 'symbol', $symbol);
                 $this->myTrades->append($trade);
                 $client->resolve($this->myTrades, 'myTrades:' . $symbol);
@@ -1133,9 +1136,9 @@ class onetrading extends \ccxt\async\onetrading {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbolValue = $market['symbol'];
-        $marketId = $market['id'];
-        $url = $this->urls['api']['ws'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $marketId = $this->safe_string($market, 'id', '');
+        $url = $this->safe_string($this->urls['api'], 'ws');
         $timeframes = $this->safe_dict($this->options, 'timeframes', array());
         $timeframeId = $this->safe_dict($timeframes, $timeframe);
         if ($timeframeId === null) {
@@ -1159,19 +1162,17 @@ class onetrading extends \ccxt\async\onetrading {
                 $subscription = array();
             }
         }
-        $subscriptionMarketId = $this->safe_dict($subscription, $marketId);
-        if ($subscriptionMarketId === null) {
-            if ($marketId !== null) {
-                $subscription[$marketId] = array();
-            }
-        }
-        if (($marketId !== null) && ($timeframe !== null)) {
-            $subscription[$marketId][$timeframe] = true;
-        }
+        $marketTimeframes = $this->safe_dict($subscription, $marketId, array());
+        $marketTimeframes[$timeframe] = true;
+        $added = array();
+        $added[$marketId] = $marketTimeframes;
+        $subscription = $this->extend($subscription, $added);
         $properties = array();
-        $marketIds = is_array($subscription) ? array_keys($subscription) : array();
+        $subscribed = $this->extend(array(), $subscription);
+        $marketIds = is_array($subscribed) ? array_keys($subscribed) : array();
         for ($i = 0; $i < count($marketIds); $i++) {
-            $marketIdtimeframes = is_array($subscription[$marketIds[$i]]) ? array_keys($subscription[$marketIds[$i]]) : array();
+            $marketSubscription = $this->safe_dict($subscription, $marketIds[$i], array());
+            $marketIdtimeframes = is_array($marketSubscription) ? array_keys($marketSubscription) : array();
             for ($ii = 0; $ii < count($marketIdtimeframes); $ii++) {
                 $marketTimeframeId = $this->safe_dict($timeframes, $timeframe);
                 $property = array(
@@ -1236,9 +1237,9 @@ class onetrading extends \ccxt\async\onetrading {
         $marketId = $this->safe_string($message, 'instrument_code');
         $symbol = $this->safe_symbol($marketId);
         $dateTime = $this->safe_string($message, 'time');
-        $timeframeId = $this->safe_dict($message, 'granularity');
+        $timeframeId = $this->safe_dict($message, 'granularity', array());
         $timeframes = $this->safe_dict($this->options, 'timeframes', array());
-        $timeframe = $this->find_timeframe($timeframeId, $timeframes);
+        $timeframe = $this->find_timeframe_by_granularity($timeframeId, $timeframes);
         $channel = 'ohlcv.' . $symbol . '.' . $timeframe;
         $parsed = array(
             $this->parse8601($dateTime),
@@ -1261,15 +1262,19 @@ class onetrading extends \ccxt\async\onetrading {
         $client->resolve($stored, $channel);
     }
 
-    public function find_timeframe(mixed $timeframe, mixed $timeframes = null): ?string {
+    public function find_timeframe_by_granularity(array $timeframe, ?array $timeframes = null): ?string {
         $timeframesResolved = ($timeframes === null) ? $this->timeframes : $timeframes;
         if ($timeframesResolved === null) {
-            throw new ArgumentsRequired($this->id . ' findTimeframe() timeframes is required');
+            throw new ArgumentsRequired($this->id . ' findTimeframeByGranularity() timeframes is required');
         }
+        $unit = $this->safe_string($timeframe, 'unit');
+        $period = $this->safe_string($timeframe, 'period');
         $keys = is_array($timeframesResolved) ? array_keys($timeframesResolved) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            if ($timeframesResolved[$key]['unit'] === $timeframe['unit'] && $timeframesResolved[$key]['period'] === $timeframe['period']) {
+            $rowUnit = $this->safe_string($timeframesResolved[$key], 'unit');
+            $rowPeriod = $this->safe_string($timeframesResolved[$key], 'period');
+            if ($rowUnit === $unit && $rowPeriod === $period) {
                 return $key;
             }
         }
@@ -1303,7 +1308,7 @@ class onetrading extends \ccxt\async\onetrading {
         return $message;
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //     {
         //         "error": "MALFORMED_JSON",
@@ -1407,7 +1412,7 @@ class onetrading extends \ccxt\async\onetrading {
         } else {
             $marketIds = $this->market_ids($symbols);
         }
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws');
         $client = $this->safe_value($this->clients, $url);
         $type = 'SUBSCRIBE';
         $subscription = array();
@@ -1426,12 +1431,17 @@ class onetrading extends \ccxt\async\onetrading {
                 $subscription = array();
             }
         }
+        $added = array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
-            $subscription[$marketId] = true;
+            $added[$marketId] = true;
         }
+        $subscription = $this->extend($subscription, $added);
         $request['type'] = $type;
-        $request['channels'][0]['instrument_codes'] = is_array($subscription) ? array_keys($subscription) : array();
+        $subscribed = $this->extend(array(), $subscription);
+        $instrumentCodes = is_array($subscribed) ? array_keys($subscribed) : array();
+        $channel = $this->extend($this->safe_dict($this->safe_list($request, 'channels', array()), 0, array()), array( 'instrument_codes' => $instrumentCodes ));
+        $request['channels'] = array( $channel );
         return Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $params), $subscriptionHash, $subscription));
     }
 
@@ -1440,7 +1450,7 @@ class onetrading extends \ccxt\async\onetrading {
     }
 
     private function do_authenticate($params = array()) {
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws');
         $client = $this->client($url);
         $messageHash = 'authenticated';
         $future = $client->reusableFuture('authenticated');

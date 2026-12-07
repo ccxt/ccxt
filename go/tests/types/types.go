@@ -6,7 +6,6 @@ import (
 	"io/ioutil"
 	"os"
 	"strings"
-	"sync"
 
 	ccxt "github.com/ccxt/ccxt/go/v4"
 )
@@ -39,16 +38,6 @@ func Assert(cond bool) {
 	if !cond {
 		panic("Assertion failed")
 	}
-}
-
-func JsonParse(jsonStr2 any) any {
-	jsonStr := jsonStr2.(string)
-	var result any
-	err := json.Unmarshal([]byte(jsonStr), &result)
-	if err != nil {
-		return nil
-	}
-	return result
 }
 
 func GetRootDir() string {
@@ -84,9 +73,9 @@ func IoFileRead(path any, decode ...any) any {
 			}
 			return result
 		}
-		resStr := string(content)
-		jsonObject := JsonParse(resStr)
-		return jsonObject
+		var result any
+		_ = json.Unmarshal(content, &result)
+		return result
 	default:
 		return nil
 	}
@@ -111,7 +100,7 @@ func testOHLCV(exchange *ccxt.Binance) {
 	ohlcvFile := GetRootDir() + BASE_DIR + "ohlcv.json"
 	ohlcvContent := IoFileRead(ohlcvFile, true)
 
-	parsed := exchange.ParseOHLCVs(ohlcvContent)
+	parsed := exchange.ParseOHLCVs(exchange.ToArray(ohlcvContent), nil, "1m", nil, nil, false)
 	typedOHLCV := ccxt.NewOHLCVArray(parsed)
 	Assert(len(typedOHLCV) > 0)
 	Assert(typedOHLCV[0].Close > 0)
@@ -126,7 +115,7 @@ func testTrade(exchange *ccxt.Binance) {
 	Blue("Testing Trade type")
 	file := GetRootDir() + BASE_DIR + "trades.json"
 	content := IoFileRead(file, true)
-	market, _ := exchange.Markets.Load("BTC/USDT")
+	market, _ := exchange.Markets["BTC/USDT"]
 	parsed := exchange.ParseTrades(content, market)
 	typed := ccxt.NewTradeArray(parsed)
 	Assert(len(typed) > 0)
@@ -197,7 +186,7 @@ func testBalance(exchange *ccxt.Binance) {
 	file := GetRootDir() + BASE_DIR + "balance.json"
 	content := IoFileRead(file, true)
 
-	parsed := exchange.ParseBalanceCustom(content, "linear", nil, false)
+	parsed := exchange.ParseBalanceCustom(content.(map[string]any), "linear", nil, false)
 	typed := ccxt.NewBalances(parsed)
 	freeUsdt := typed.Free["USDT"]
 	usedUsdt := typed.Used["USDT"]
@@ -231,7 +220,7 @@ func initExchangeOffline() *ccxt.Binance {
 	exchange := ccxt.NewBinance(nil)
 	marketsFile := GetRootDir() + "ts/src/test/static/markets/binance.json"
 	marketsContent := IoFileRead(marketsFile, true)
-	exchange.Markets = MapToSafeMap(marketsContent.(map[string]any))
+	exchange.Markets = marketsContent.(map[string]any)
 	exchange.LoadMarkets()
 	return exchange
 }
@@ -249,23 +238,4 @@ func main() {
 	testWsOrderBook(exchange)
 
 	Green("All tests passed")
-}
-
-func MapToSafeMap(input map[string]any) *sync.Map {
-	var sm sync.Map
-	for k, v := range input {
-		sm.Store(k, v)
-	}
-	return &sm
-}
-
-func SafeMapToMap(sm *sync.Map) map[string]any {
-	result := make(map[string]any)
-	sm.Range(func(key, value any) bool {
-		if strKey, ok := key.(string); ok {
-			result[strKey] = value
-		}
-		return true
-	})
-	return result
 }

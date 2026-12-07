@@ -273,11 +273,11 @@ class kalshi extends kalshi$1["default"] {
                 const parsed = this.parseBinaryMarketToOutcomes(raw);
                 const eventTicker = this.safeString(raw, 'event_ticker');
                 const eventTitle = this.safeString(raw, 'title', eventTicker);
-                const eventKey = (eventTitle !== undefined && eventTitle !== '') ? this.shortenSlug(eventTitle) : '';
                 for (let j = 0; j < parsed.length; j++) {
                     const m = parsed[j];
                     flatMarkets.push(m);
-                    if (eventKey !== '') {
+                    if (eventTitle !== undefined && eventTitle !== '') {
+                        const eventKey = this.shortenSlug(eventTitle);
                         if (!(eventKey in eventsDict)) {
                             eventsDict[eventKey] = {
                                 'id': eventTicker,
@@ -407,12 +407,14 @@ class kalshi extends kalshi$1["default"] {
     async fetchOutcomes(outcomeSymbols) {
         const tickers = [];
         const seen = {};
-        for (let i = 0; i < outcomeSymbols.length; i++) {
+        const outcomeSymbolsLength = outcomeSymbols.length;
+        for (let i = 0; i < outcomeSymbolsLength; i++) {
             const outcomeSymbol = outcomeSymbols[i];
             if (outcomeSymbol.indexOf(':') >= 0) {
                 continue;
             }
-            let baseTicker = outcomeSymbol;
+            const tickerText = this.safeString(outcomeSymbols, i, '');
+            let baseTicker = tickerText;
             if (outcomeSymbol.endsWith('-NO')) {
                 baseTicker = outcomeSymbol.slice(0, -3);
             }
@@ -451,9 +453,10 @@ class kalshi extends kalshi$1["default"] {
                 this.indexMarketOutcomes(parsed);
             }
         }
-        for (let i = 0; i < outcomeSymbols.length; i++) {
-            if (!this.hasOutcome(outcomeSymbols[i])) {
-                await this.fetchOutcome(outcomeSymbols[i]);
+        for (let i = 0; i < outcomeSymbolsLength; i++) {
+            const pendingSymbol = this.safeString(outcomeSymbols, i, '');
+            if (!this.hasOutcome(pendingSymbol)) {
+                await this.fetchOutcome(pendingSymbol);
             }
         }
         return this.outcomes;
@@ -558,20 +561,23 @@ class kalshi extends kalshi$1["default"] {
         // resolution: kalshi sets `result` to 'yes'/'no' once the market settles (empty while trading)
         const result = this.safeStringLower(raw, 'result');
         const resolved = (status === 'settled') || ((result !== undefined) && (result !== ''));
-        const endDate = this.safeString(raw, 'expiration_time');
+        const endDate = this.safeString2(raw, 'latest_expiration_time', 'expiration_time');
         const volume = this.safeNumber2(raw, 'volume_fp', 'volume');
         const liquidity = this.safeNumber2(raw, 'liquidity_dollars', 'liquidity');
         const openInt = this.safeNumber2(raw, 'open_interest_fp', 'open_interest');
         // Derive series ticker: drop last hyphen-segment from event_ticker
-        let eventParts = [];
-        if ((eventTicker !== undefined) && (eventTicker !== '')) {
-            eventParts = eventTicker.split('-');
-        }
         let seriesTicker = eventTicker;
-        const eventPartsLength = eventParts.length;
-        if (eventPartsLength > 1) {
-            const seriesParts = this.arraySlice(eventParts, 0, eventPartsLength - 1);
-            seriesTicker = seriesParts.join('-');
+        if ((eventTicker !== undefined) && (eventTicker !== '')) {
+            const eventParts = eventTicker.split('-');
+            const eventPartsLength = eventParts.length;
+            if (eventPartsLength > 1) {
+                const seriesParts = [];
+                for (let si = 0; si < eventPartsLength - 1; si++) {
+                    const seriesPart = this.safeString(eventParts, si, '');
+                    seriesParts.push(seriesPart);
+                }
+                seriesTicker = seriesParts.join('-');
+            }
         }
         // market symbol (no outcome suffix)
         let subtitleOrTicker = ticker;
@@ -595,16 +601,16 @@ class kalshi extends kalshi$1["default"] {
         };
         // Build outcomes
         const outcomeLabels = ['YES', 'NO'];
-        const outcomeIds = [ticker, ticker + '-NO'];
         const outcomes = [];
         let resolvedOutcome = undefined;
+        const resultText = this.safeStringLower(raw, 'result', '');
         for (let oi = 0; oi < outcomeLabels.length; oi++) {
             const label = outcomeLabels[oi];
             const outcomeHandle = this.slugToOutcomeSymbol(eventTicker, subtitleOrTicker, label);
             let winnerRaw = undefined;
             let settleFractionRaw = undefined;
             if (resolved && (result !== undefined) && (result !== '')) {
-                winnerRaw = (label.toLowerCase() === result);
+                winnerRaw = (label.toLowerCase() === resultText);
                 settleFractionRaw = (winnerRaw) ? 1 : 0;
                 if (winnerRaw) {
                     resolvedOutcome = outcomeHandle;
@@ -614,9 +620,14 @@ class kalshi extends kalshi$1["default"] {
             // reassigned local into the anonymous inner class it emits for a map literal)
             const winner = winnerRaw;
             const settleFraction = settleFractionRaw;
+            let outcomeSuffix = '';
+            if (oi > 0) {
+                outcomeSuffix = '-NO';
+            }
+            const outcomeId = ticker + outcomeSuffix;
             outcomes.push({
-                'id': outcomeIds[oi],
-                'outcomeId': outcomeIds[oi],
+                'id': outcomeId,
+                'outcomeId': outcomeId,
                 'outcome': outcomeHandle,
                 'market': marketSymbol,
                 'label': label,
@@ -764,7 +775,7 @@ class kalshi extends kalshi$1["default"] {
         //         }
         //     }
         //
-        const raw = this.safeDict(response, 'market', response);
+        const raw = this.extend({}, this.safeDict(response, 'market', response));
         return this.parsePredictionTicker(raw, outcomeObj);
     }
     /**
@@ -892,9 +903,8 @@ class kalshi extends kalshi$1["default"] {
         //         }
         //     }
         //
-        const marketAny = market;
-        const outcomeObj = this.safeOutcome(this.safeString(marketAny, 'outcome'), marketAny);
-        const outcomeLabel = (market !== undefined && market !== null) ? this.safeStringUpper(market, 'label', this.safeStringUpper(market['info'], 'outcomeLabel', 'YES')) : 'YES';
+        const outcomeObj = this.safeOutcome(this.safeString(market, 'outcome'), market);
+        const outcomeLabel = (market !== undefined && market !== null) ? this.safeStringUpper(market, 'label', this.safeStringUpper(this.safeDict(market, 'info'), 'outcomeLabel', 'YES')) : 'YES';
         const isNo = outcomeLabel === 'NO';
         const timestamp = this.parse8601(this.safeString(raw, 'updated_time'));
         const outcome = this.safeString(outcomeObj, 'outcome');
@@ -986,15 +996,11 @@ class kalshi extends kalshi$1["default"] {
         }
         // batch-resolve the uncached outcomes (one markets request per 100 tickers)
         await this.loadOutcomes(outcomes);
-        const targets = [];
-        for (let i = 0; i < outcomes.length; i++) {
-            targets.push(outcomes[i]);
-        }
         // group requested outcomes by their market ticker, yes and no outcomes share one market
         const outcomesByTicker = {};
         const tickers = [];
-        for (let i = 0; i < targets.length; i++) {
-            const outcomeObj = this.outcome(targets[i]);
+        for (let i = 0; i < outcomes.length; i++) {
+            const outcomeObj = this.outcome(outcomes[i]);
             const ticker = this.safeString(outcomeObj['info'], 'ticker');
             if (ticker === undefined) {
                 continue;
@@ -1004,7 +1010,7 @@ class kalshi extends kalshi$1["default"] {
                 tickers.push(ticker);
             }
             // reassign after push, plain mutation through a local is lost in transpiled php (arrays are value types there)
-            const grouped = outcomesByTicker[ticker];
+            const grouped = this.safeList(outcomesByTicker, ticker, []);
             grouped.push(outcomeObj);
             outcomesByTicker[ticker] = grouped;
         }
@@ -1028,14 +1034,14 @@ class kalshi extends kalshi$1["default"] {
             const response = await this.kalshiPublicGetMarkets(this.extend(request, params));
             const rawMarkets = this.safeList(response, 'markets', []);
             for (let i = 0; i < rawMarkets.length; i++) {
-                const raw = rawMarkets[i];
+                const raw = this.safeDict(rawMarkets, i, {});
                 const marketTicker = this.safeString(raw, 'ticker');
                 if ((marketTicker === undefined) || !(marketTicker in outcomesByTicker)) {
                     continue;
                 }
                 const grouped = outcomesByTicker[marketTicker];
                 for (let j = 0; j < grouped.length; j++) {
-                    const ticker = this.parsePredictionTicker(raw, grouped[j]);
+                    const ticker = this.parsePredictionTicker(raw, this.safeDict(grouped, j));
                     const symbolKey = this.safeString(ticker, 'outcome');
                     if (symbolKey !== undefined) {
                         result[symbolKey] = ticker;
@@ -1348,8 +1354,7 @@ class kalshi extends kalshi$1["default"] {
         const amountFp = this.safeNumber2(trade, 'count_fp', 'size_fp');
         const amount = this.safeNumber(trade, 'count', amountFp);
         const rawSide = this.safeStringLower(trade, 'taker_side');
-        const marketAny = market;
-        const outcomeObj = this.safeOutcome(this.safeString(marketAny, 'outcome'), marketAny);
+        const outcomeObj = this.safeOutcome(this.safeString(market, 'outcome'), market);
         const marketInfo = this.safeDict(outcomeObj, 'info', {});
         const requestedOutcomeLabel = this.safeStringLower(outcomeObj, 'label', this.safeStringLower(marketInfo, 'outcomeLabel'));
         const outcomeSymbol = this.safeString(outcomeObj, 'outcome');
@@ -1615,7 +1620,7 @@ class kalshi extends kalshi$1["default"] {
         const rawSettlementsLength = rawSettlements.length;
         const parsed = [];
         for (let i = 0; i < rawSettlementsLength; i++) {
-            parsed.push(this.parseSettlement(rawSettlements[i]));
+            parsed.push(this.parseSettlement(this.extend({}, rawSettlements[i])));
         }
         const wantedOutcomeObj = (outcome !== undefined) ? this.outcome(outcome) : {};
         const wantedOutcome = this.safeString(wantedOutcomeObj, 'outcome');
@@ -1649,12 +1654,9 @@ class kalshi extends kalshi$1["default"] {
         }
         const tickerMissing = (ticker === undefined);
         const useHeldYesTicker = (heldYes || tickerMissing);
-        let heldTicker = undefined;
-        if (useHeldYesTicker) {
-            heldTicker = ticker;
-        }
-        else {
-            heldTicker = (ticker + '-NO');
+        let heldTicker = ticker;
+        if (!useHeldYesTicker) {
+            heldTicker = this.safeString(settlement, 'ticker', '') + '-NO';
         }
         const mkt = this.safeOutcome(heldTicker, market);
         // which leg won; market_result is yes or no
@@ -1853,7 +1855,7 @@ class kalshi extends kalshi$1["default"] {
             await this.loadOutcome(outcome);
         }
         const response = await this.kalshiPrivateGetPortfolioOrdersOrderId(this.extend({ 'order_id': id }, params));
-        return this.parsePredictionOrder(this.safeDict(response, 'order', response));
+        return this.parsePredictionOrder(this.extend({}, this.safeDict(response, 'order', response)));
     }
     /**
      * @ignore
@@ -2038,7 +2040,7 @@ class kalshi extends kalshi$1["default"] {
         if (filledCount !== undefined) {
             order['filled'] = filledCount;
         }
-        else if ((remainingCount !== undefined) && (amount !== undefined)) {
+        else if (remainingCount !== undefined) {
             order['filled'] = amount - remainingCount;
         }
         if (remainingCount !== undefined) {
@@ -2102,7 +2104,7 @@ class kalshi extends kalshi$1["default"] {
         const response = await this.kalshiPrivateDeletePortfolioEventsOrdersOrderId(this.extend({ 'order_id': id }, params));
         // the delete response is minimal (no ticker/action/id/status): pass the resolved outcome so
         // the parser can fill outcome/outcomeId/market/label, then backfill the id and canceled status
-        const order = this.parsePredictionOrder(this.safeDict(response, 'order', response), outcomeObj);
+        const order = this.parsePredictionOrder(this.extend({}, this.safeDict(response, 'order', response)), outcomeObj);
         if (this.safeString(order, 'id') === undefined) {
             order['id'] = id;
         }
@@ -2137,13 +2139,12 @@ class kalshi extends kalshi$1["default"] {
         const restingOrdersLength = restingOrders.length;
         const canceledOrders = [];
         for (let i = 0; i < restingOrdersLength; i++) {
-            const restingOrder = restingOrders[i];
-            const orderId = this.safeString(restingOrder, 'order_id');
+            const orderId = this.safeString(restingOrders[i], 'order_id');
             if (orderId !== undefined) {
                 await this.kalshiPrivateDeletePortfolioEventsOrdersOrderId(this.extend({ 'order_id': orderId }, params));
                 // the DELETE body is minimal — parse the already-fetched resting order instead, which
                 // carries the true side/outcome/price/count, then mark it canceled
-                const parsed = this.parsePredictionOrder(restingOrder);
+                const parsed = this.parsePredictionOrder(this.safeDict(restingOrders, i, {}));
                 parsed['status'] = 'canceled';
                 canceledOrders.push(parsed);
             }
@@ -2221,14 +2222,16 @@ class kalshi extends kalshi$1["default"] {
         const rawEventsLength = rawEvents.length;
         const result = [];
         for (let di = 0; di < rawEventsLength; di++) {
-            const parsedEvent = this.parseEvent(rawEvents[di]);
+            const parsedEvent = this.parseEvent(this.extend({}, rawEvents[di]));
             result.push(parsedEvent);
             // register the parsed markets so populateOutcomes can index their outcomes
             const parsedMarkets = parsedEvent['markets'];
             const parsedMarketsLength = parsedMarkets.length;
             for (let mi = 0; mi < parsedMarketsLength; mi++) {
-                const m = parsedMarkets[mi];
-                this.markets[m['market']] = m;
+                const marketKey = this.safeString(parsedMarkets[mi], 'market');
+                if (marketKey !== undefined) {
+                    this.markets[marketKey] = parsedMarkets[mi];
+                }
             }
         }
         this.populateOutcomes();
@@ -2403,7 +2406,7 @@ class kalshi extends kalshi$1["default"] {
             let cursor = undefined;
             for (let page = 0; page < maxPages; page++) {
                 let reqLimit = pageLimit;
-                if (hasLimit && (limitValue !== undefined)) {
+                if (hasLimit) {
                     const collectedSoFar = rawEvents.length;
                     const remaining = this.parseToInt(limitValue - collectedSoFar);
                     if (remaining < reqLimit) {
@@ -2414,7 +2417,7 @@ class kalshi extends kalshi$1["default"] {
                     }
                 }
                 const request = {
-                    'series_ticker': seriesTickers[si],
+                    'series_ticker': this.safeString(seriesTickers, si),
                     'status': status,
                     'with_nested_markets': true,
                     'limit': reqLimit,
@@ -2451,7 +2454,7 @@ class kalshi extends kalshi$1["default"] {
      */
     async fetchEvent(id, params = {}) {
         const fullEvent = await this.fetchRawEventByTicker(id, params);
-        const event = this.parseEvent(fullEvent);
+        const event = this.parseEvent(this.extend({}, fullEvent));
         this.indexEventOutcomes(event);
         return event;
     }
@@ -2626,9 +2629,10 @@ class kalshi extends kalshi$1["default"] {
      */
     sign(path, api = ['kalshi'], method = 'GET', params = {}) {
         const apiGroup = api[0];
-        const access = this.safeString(api, 1, 'public');
+        const access = api[1];
         const baseUrls = this.urls['api'];
-        const baseUrl = this.safeString(baseUrls, apiGroup, baseUrls['kalshi']);
+        const baseUrlDefault = this.safeString(baseUrls, 'kalshi', '');
+        const baseUrl = this.safeString(baseUrls, apiGroup, baseUrlDefault);
         const implodedPath = this.implodeParams(path, params);
         let url = baseUrl + '/' + implodedPath;
         const query = this.omit(params, this.extractParams(path));

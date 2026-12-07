@@ -19,7 +19,7 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class coinsph extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'coinsph',
             'name' => 'Coins.ph',
@@ -643,7 +643,7 @@ class coinsph extends Exchange {
     public function parse_currency(array $rawCurrency): array {
         $id = $this->safe_string($rawCurrency, 'coin');
         $code = $this->safe_currency_code($id);
-        $isFiat = $this->safe_bool($rawCurrency, 'isLegalMoney');
+        $isFiat = $this->safe_bool($rawCurrency, 'isLegalMoney', false);
         $networkList = $this->safe_list($rawCurrency, 'networkList', array());
         $networks = array();
         for ($j = 0; $j < count($networkList); $j++) {
@@ -677,7 +677,7 @@ class coinsph extends Exchange {
             'id' => $id,
             'name' => $this->safe_string($rawCurrency, 'name'),
             'code' => $code,
-            'type' => ($isFiat === true) ? 'fiat' : 'crypto',
+            'type' => $isFiat ? 'fiat' : 'crypto',
             'precision' => $this->parse_number($this->parse_precision($this->safe_string($rawCurrency, 'transferPrecision'))),
             'info' => $rawCurrency,
             'active' => null,
@@ -690,30 +690,32 @@ class coinsph extends Exchange {
         ));
     }
 
-    public function calculate_rate_limiter_cost(array $api, mixed $method, mixed $path, mixed $params, array $config = array()) {
-        if ((is_array($config) && array_key_exists('noSymbol' ?? '', $config)) && !(is_array($params) && array_key_exists('symbol' ?? '', $params))) {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()) {
+        $hasSymbolParam = ($this->safe_string($params, 'symbol') !== null);
+        $hasSymbolsParam = (is_array($params) && array_key_exists('symbols' ?? '', $params));
+        $limit = $this->safe_integer($params, 'limit');
+        if ((is_array($config) && array_key_exists('noSymbol' ?? '', $config)) && !$hasSymbolParam) {
             return $config['noSymbol'];
-        } elseif ((is_array($config) && array_key_exists('noSymbolAndNoSymbols' ?? '', $config)) && !(is_array($params) && array_key_exists('symbol' ?? '', $params)) && !(is_array($params) && array_key_exists('symbols' ?? '', $params))) {
+        } elseif ((is_array($config) && array_key_exists('noSymbolAndNoSymbols' ?? '', $config)) && !$hasSymbolParam && !$hasSymbolsParam) {
             return $config['noSymbolAndNoSymbols'];
-        } elseif ((is_array($config) && array_key_exists('byNumberOfSymbols' ?? '', $config)) && (is_array($params) && array_key_exists('symbols' ?? '', $params))) {
-            $symbols = $params['symbols'];
+        } elseif ((is_array($config) && array_key_exists('byNumberOfSymbols' ?? '', $config)) && $hasSymbolsParam) {
+            $symbols = $this->safe_list($params, 'symbols', array());
             $symbolsAmount = count($symbols);
             $byNumberOfSymbols = $this->safe_list($config, 'byNumberOfSymbols', array());
             for ($i = 0; $i < count($byNumberOfSymbols); $i++) {
                 $entry = $byNumberOfSymbols[$i];
                 $threshold = $this->safe_integer($entry, 0);
                 if ($threshold !== null && $symbolsAmount >= $threshold) {
-                    return $entry[1];
+                    return $this->safe_integer($entry, 1);
                 }
             }
-        } elseif ((is_array($config) && array_key_exists('byLimit' ?? '', $config)) && (is_array($params) && array_key_exists('limit' ?? '', $params))) {
-            $limit = $this->safe_integer($params, 'limit');
+        } elseif ((is_array($config) && array_key_exists('byLimit' ?? '', $config)) && ($limit !== null)) {
             $byLimit = $this->safe_list($config, 'byLimit', array());
             for ($i = 0; $i < count($byLimit); $i++) {
                 $entry = $byLimit[$i];
                 $threshold = $this->safe_integer($entry, 0);
-                if ($limit !== null && $threshold !== null && $limit >= $threshold) {
-                    return $entry[1];
+                if ($threshold !== null && $limit >= $threshold) {
+                    return $this->safe_integer($entry, 1);
                 }
             }
         }
@@ -985,7 +987,7 @@ class coinsph extends Exchange {
         } else {
             $ticker = Async\await($this->publicGetOpenapiQuoteV1Ticker24hr($this->extend($request, $params)));
         }
-        return $this->parse_ticker($ticker, $market);
+        return $this->parse_ticker($this->extend(array(), $ticker), $market);
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
@@ -1341,13 +1343,12 @@ class coinsph extends Exchange {
         //
         $marketId = $this->safe_string($trade, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $id = $this->safe_string_2($trade, 'id', 'tradeId');
         $orderId = $this->safe_string($trade, 'orderId');
         $timestamp = $this->safe_integer($trade, 'time');
         $priceString = $this->safe_string($trade, 'price');
         $amountString = $this->safe_string($trade, 'qty');
-        $type = null;
         $fee = array();
         $feeCost = $this->safe_string($trade, 'commission');
         if ($feeCost !== null) {
@@ -1377,7 +1378,7 @@ class coinsph extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'symbol' => $symbol,
-            'type' => $type,
+            'type' => null,
             'side' => $side,
             'takerOrMaker' => $takerOrMaker,
             'price' => $priceString,
@@ -1429,7 +1430,7 @@ class coinsph extends Exchange {
         return $this->parse_balance($response);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $balances = $this->safe_list($response, 'balances', array());
         $result = array(
             'info' => $response,
@@ -1480,7 +1481,7 @@ class coinsph extends Exchange {
         $orderType = $this->safe_string($paramsOmitted, 'type', $type);
         $orderType = $this->encode_order_type($orderType);
         $paramsType = $this->omit($paramsOmitted, 'type');
-        $paramsQuote = null;
+        $paramsQuote = $paramsType;
         $orderSide = $this->encode_order_side($side);
         $request = array(
             'symbol' => $market['id'],
@@ -1488,13 +1489,14 @@ class coinsph extends Exchange {
             'side' => $orderSide,
         );
         $options = $this->safe_dict($this->options, 'createOrder', array());
-        $newOrderRespType = $this->safe_value($options, 'newOrderRespType', array());
+        $newOrderRespTypes = $this->safe_dict($options, 'newOrderRespType', array());
+        $newOrderRespType = 'FULL';
         // if limit order
         if ($orderType === 'LIMIT' || $orderType === 'STOP_LOSS_LIMIT' || $orderType === 'TAKE_PROFIT_LIMIT' || $orderType === 'LIMIT_MAKER') {
             if ($price === null) {
                 throw new ArgumentsRequired($this->id . ' createOrder() requires a price argument for a ' . $type . ' order');
             }
-            $newOrderRespType = $this->safe_string($newOrderRespType, 'limit', 'FULL');
+            $newOrderRespType = $this->safe_string($newOrderRespTypes, 'limit', 'FULL');
             $request['price'] = $this->price_to_precision($symbol, $price);
             $request['quantity'] = $this->amount_to_precision($symbol, $amount);
             if ($orderType !== 'LIMIT_MAKER') {
@@ -1502,7 +1504,7 @@ class coinsph extends Exchange {
             }
         // if market order
         } elseif ($orderType === 'MARKET' || $orderType === 'STOP_LOSS' || $orderType === 'TAKE_PROFIT') {
-            $newOrderRespType = $this->safe_string($newOrderRespType, 'market', 'FULL');
+            $newOrderRespType = $this->safe_string($newOrderRespTypes, 'market', 'FULL');
             if ($orderSide === 'SELL') {
                 $request['quantity'] = $this->amount_to_precision($symbol, $amount);
             } elseif ($orderSide === 'BUY') {
@@ -1535,9 +1537,8 @@ class coinsph extends Exchange {
             $request['stopPrice'] = $this->price_to_precision($symbol, $triggerPrice);
         }
         $request['newOrderRespType'] = $newOrderRespType;
-        $paramsBase = ($paramsQuote !== null) ? $paramsQuote : $paramsType;
-        $paramsRequest = $this->omit($paramsBase, 'price', 'stopPrice', 'triggerPrice', 'quantity', 'quoteOrderQty');
-        $response = array();
+        $paramsRequest = $this->omit($paramsQuote, 'price', 'stopPrice', 'triggerPrice', 'quantity', 'quoteOrderQty');
+        $response = null;
         if ($testOrder) {
             $response = Async\await($this->privatePostOpenapiV1OrderTest($this->extend($request, $paramsRequest)));
         } else {
@@ -1848,9 +1849,7 @@ class coinsph extends Exchange {
             'buy' => 'BUY',
             'sell' => 'SELL',
         );
-        if ($status === null) {
-            return null;
-        }
+        // safeString returns the status itself when it is absent, so no early return
         return $this->safe_string($statuses, $status, $status);
     }
 
@@ -1880,9 +1879,7 @@ class coinsph extends Exchange {
             'take_profit' => 'TAKE_PROFIT',
             'take_profit_limit' => 'TAKE_PROFIT_LIMIT',
         );
-        if ($status === null) {
-            return null;
-        }
+        // safeString returns the status itself when it is absent, so no early return
         return $this->safe_string($statuses, $status, $status);
     }
 
@@ -1982,8 +1979,9 @@ class coinsph extends Exchange {
         $result = array();
         $fees = $this->to_array($response);
         for ($i = 0; $i < count($fees); $i++) {
-            $fee = $this->parse_trading_fee($fees[$i]);
-            $symbol = $fee['symbol'];
+            $feeRow = $this->safe_dict($fees, $i, array());
+            $fee = $this->parse_trading_fee($feeRow);
+            $symbol = $this->safe_string($fee, 'symbol');
             if ($symbol !== null) {
                 $result[$symbol] = $fee;
             }
@@ -2001,7 +1999,7 @@ class coinsph extends Exchange {
         //
         $marketId = $this->safe_string($fee, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         return array(
             'info' => $fee,
             'symbol' => $symbol,
@@ -2242,7 +2240,6 @@ class coinsph extends Exchange {
         $code = $this->safe_currency_code($currencyId, $currency);
         $timestamp = null;
         $timestamp = $this->safe_integer_2($transaction, 'insertTime', 'applyTime');
-        $updated = null;
         $type = null;
         $withdrawOrderId = $this->safe_string($transaction, 'withdrawOrderId');
         $depositOrderId = $this->safe_string($transaction, 'depositOrderId');
@@ -2277,7 +2274,7 @@ class coinsph extends Exchange {
             'amount' => $amount,
             'currency' => $code,
             'status' => $status,
-            'updated' => $updated,
+            'updated' => null,
             'internal' => $internal,
             'comment' => null,
             'fee' => $fee,
@@ -2394,7 +2391,7 @@ class coinsph extends Exchange {
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
-        $query = $this->omit($params, $this->extract_params($path));
+        $query = $this->extend(array(), $this->omit($params, $this->extract_params($path)));
         $endpoint = $this->implode_params($path, $params);
         $url = $apiUrl . '/' . $endpoint;
         if ($apiName === 'private') {
@@ -2409,7 +2406,7 @@ class coinsph extends Exchange {
             }
             $signedQuery = $this->url_encode_query($query);
             $signature = $this->hmac($this->encode($signedQuery), $this->encode($this->secret), 'sha256');
-            $url = $url . '?' . $signedQuery . '&signature=' . $signature;
+            $url = $apiUrl . '/' . $endpoint . '?' . $signedQuery . '&signature=' . $signature;
             $signedHeaders = array(
                 'X-COINS-APIKEY' => $this->apiKey,
             );
@@ -2417,12 +2414,12 @@ class coinsph extends Exchange {
         }
         $encodedQuery = $this->url_encode_query($query);
         if (strlen($encodedQuery) !== 0) {
-            $url .= '?' . $encodedQuery;
+            $url = $apiUrl . '/' . $endpoint . '?' . $encodedQuery;
         }
         return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }

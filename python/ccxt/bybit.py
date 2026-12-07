@@ -32,7 +32,7 @@ from ccxt.base.precise import Precise
 
 class bybit(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bybit, self).describe(), {
             'id': 'bybit',
             'name': 'Bybit',
@@ -1486,7 +1486,7 @@ class bybit(Exchange, ImplicitAPI):
             self.urls = newUrls
         self.options['enableDemoTrading'] = enable
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
 
     def add_pagination_cursor_to_result(self, response: dict) -> list[object]:
@@ -1495,9 +1495,7 @@ class bybit(Exchange, ImplicitAPI):
         paginationCursor = self.safe_string_2(result, 'nextPageCursor', 'cursor')
         dataLength = len(data)
         if (paginationCursor is not None) and (dataLength > 0):
-            first = data[0]
-            first['nextPageCursor'] = paginationCursor
-            data[0] = first
+            data[0] = self.extend(data[0], {'nextPageCursor': paginationCursor})
         return data
 
     def is_unified_enabled(self, params: dict = {}) -> list:
@@ -1584,8 +1582,10 @@ class bybit(Exchange, ImplicitAPI):
             #
             result = self.safe_dict(response, 'result', {})
             accountResult = self.safe_dict(accountInfo, 'result', {})
-            self.options['enableUnifiedMargin'] = self.safe_integer(result, 'unified') == 1
-            self.options['enableUnifiedAccount'] = self.safe_integer(result, 'uta') == 1
+            unified = self.safe_integer(result, 'unified')
+            uta = self.safe_integer(result, 'uta')
+            self.options['enableUnifiedMargin'] = unified == 1
+            self.options['enableUnifiedAccount'] = uta == 1
             self.options['unifiedMarginStatus'] = self.safe_integer(accountResult, 'unifiedMarginStatus', 6)  # default to uta 2.0 pro if not found
         return [self.options['enableUnifiedMargin'], self.options['enableUnifiedAccount']]
 
@@ -1602,62 +1602,58 @@ class bybit(Exchange, ImplicitAPI):
 
     def create_expired_option_market(self, symbol: str) -> MarketInterface:
         # support expired option contracts
-        quote = None
-        settle = None
+        quote = 'USDC'
         optionParts = symbol.split('-')
         symbolBase = symbol.split('/')
-        base = None
         expiry = None
-        if symbol.find('/') > -1:
-            base = self.safe_string(symbolBase, 0)
+        hasSlash = symbol.find('/') > -1
+        baseName = self.safe_string(optionParts, 0, '')
+        if hasSlash:
+            baseName = self.safe_string(symbolBase, 0, '')
             expiry = self.safe_string(optionParts, 1)
             symbolQuoteAndSettle = self.safe_string(symbolBase, 1)
             if symbolQuoteAndSettle is None:
                 raise ExchangeError(self.id + ' createExpiredOptionMarket() missing symbolQuoteAndSettle')
             splitQuote = symbolQuoteAndSettle.split(':')
-            quoteAndSettle = self.safe_string(splitQuote, 0)
-            quote = quoteAndSettle
-            settle = quoteAndSettle
+            quote = self.safe_string(splitQuote, 0, '')
         else:
-            base = self.safe_string(optionParts, 0)
             expiry = self.convert_market_id_expire_date(self.safe_string(optionParts, 1))
             if symbol.endswith('-USDT'):
                 quote = 'USDT'
-                settle = 'USDT'
-            else:
-                quote = 'USDC'
-                settle = 'USDC'
-        strike = self.safe_string(optionParts, 2)
-        optionType = self.safe_string(optionParts, 3)
+        strike = self.safe_string(optionParts, 2, '')
+        optionType = self.safe_string(optionParts, 3, '')
+        if expiry is None:
+            raise BadSymbol(self.id + ' createExpiredOptionMarket() missing expiry')
         datetime = self.convert_expire_date(expiry)
-        timestamp = self.parse8601(datetime)
         amountPrecision = None
         pricePrecision = None
         # hard coded amount and price precisions from fetchOptionMarkets
-        if base == 'BTC':
+        if baseName == 'BTC':
             amountPrecision = self.parse_number('0.01')
             pricePrecision = self.parse_number('5')
-        elif base == 'ETH':
+        elif baseName == 'ETH':
             amountPrecision = self.parse_number('0.1')
             pricePrecision = self.parse_number('0.1')
-        elif base == 'SOL':
+        elif baseName == 'SOL':
             amountPrecision = self.parse_number('1')
             pricePrecision = self.parse_number('0.01')
         convertedExpireDate = self.convert_expire_date_to_market_id_date(expiry)
+        if convertedExpireDate is None:
+            raise BadSymbol(self.id + ' createExpiredOptionMarket() invalid expiry')
         return {
-            'id': base + '-' + convertedExpireDate + '-' + strike + '-' + optionType,
-            'symbol': base + '/' + quote + ':' + settle + '-' + expiry + '-' + strike + '-' + optionType,
-            'base': base,
+            'id': baseName + '-' + convertedExpireDate + '-' + strike + '-' + optionType,
+            'symbol': baseName + '/' + quote + ':' + quote + '-' + expiry + '-' + strike + '-' + optionType,
+            'base': baseName,
             'quote': quote,
-            'settle': settle,
-            'baseId': base,
+            'settle': quote,
+            'baseId': baseName,
             'quoteId': quote,
-            'settleId': settle,
+            'settleId': quote,
             'active': False,
             'type': 'option',
-            'subType': 'inverse' if (base == settle) else 'linear',
-            'linear': (base != settle),
-            'inverse': (base == settle),
+            'subType': 'inverse' if (baseName == quote) else 'linear',
+            'linear': (baseName != quote),
+            'inverse': (baseName == quote),
             'spot': False,
             'swap': False,
             'future': False,
@@ -1665,7 +1661,7 @@ class bybit(Exchange, ImplicitAPI):
             'margin': False,
             'contract': True,
             'contractSize': self.parse_number('1'),
-            'expiry': timestamp,
+            'expiry': self.parse8601(datetime),
             'expiryDatetime': datetime,
             'optionType': 'call' if (optionType == 'C') else 'put',
             'strike': self.parse_number(strike),
@@ -1697,7 +1693,7 @@ class bybit(Exchange, ImplicitAPI):
             return self.create_expired_option_market(marketId)
         return super(bybit, self).safe_market(marketId, market, delimiter, marketType)
 
-    def get_bybit_type(self, method: object, market: object, params: dict = {}) -> list:
+    def get_bybit_type(self, method: str, market: Market = None, params: dict = {}) -> list:
         type, paramsMarketType = self.handle_market_type_and_params(method, market, params)
         subType, paramsSubType = self.handle_sub_type_and_params(method, market, paramsMarketType)
         if type == 'option' or type == 'spot':
@@ -1714,7 +1710,7 @@ class bybit(Exchange, ImplicitAPI):
             return self.amount_to_precision(symbol, amount)
         return amountString
 
-    def get_price(self, symbol: Str, price: object):
+    def get_price(self, symbol: Str, price: Str) -> Str:
         if price is None:
             return price
         market = self.market(symbol)
@@ -1941,7 +1937,7 @@ class bybit(Exchange, ImplicitAPI):
             # for backward-compatibility
             types = self.safe_list(self.options, 'fetchMarkets', defaultTypes)
         for i in range(0, len(types)):
-            marketType = types[i]
+            marketType = self.safe_string(types, i)
             if marketType == 'spot':
                 promisesUnresolved.append(self.fetch_spot_markets(params))
             elif marketType == 'linear':
@@ -1973,7 +1969,7 @@ class bybit(Exchange, ImplicitAPI):
         # return this.arrayConcat (spotMarkets, derivativeMarkets);
         return result
 
-    def fetch_spot_markets(self, params: object) -> list[Market]:
+    def fetch_spot_markets(self, params: dict = {}) -> list[Market]:
         request = {
             'category': 'spot',
         }
@@ -2018,8 +2014,6 @@ class bybit(Exchange, ImplicitAPI):
         responseResult = self.safe_dict(response, 'result', {})
         markets = self.safe_list(responseResult, 'list', [])
         result = []
-        takerFee = self.parse_number('0.001')
-        makerFee = self.parse_number('0.001')
         for i in range(0, len(markets)):
             market = markets[i]
             id = self.safe_string(market, 'symbol')
@@ -2036,7 +2030,6 @@ class bybit(Exchange, ImplicitAPI):
             priceFilter = self.safe_dict(market, 'priceFilter')
             quotePrecision = self.safe_number(lotSizeFilter, 'quotePrecision')
             marginTrading = self.safe_string(market, 'marginTrading', 'none')
-            allowsMargin = marginTrading != 'none'
             result.append(self.safe_market_structure({
                 'id': id,
                 'symbol': symbol,
@@ -2048,7 +2041,7 @@ class bybit(Exchange, ImplicitAPI):
                 'settleId': None,
                 'type': 'spot',
                 'spot': True,
-                'margin': allowsMargin,
+                'margin': (marginTrading != 'none'),
                 'swap': False,
                 'future': False,
                 'option': False,
@@ -2056,8 +2049,8 @@ class bybit(Exchange, ImplicitAPI):
                 'contract': False,
                 'linear': None,
                 'inverse': None,
-                'taker': takerFee,
-                'maker': makerFee,
+                'taker': self.parse_number('0.001'),
+                'maker': self.parse_number('0.001'),
                 'contractSize': None,
                 'expiry': None,
                 'expiryDatetime': None,
@@ -2183,7 +2176,6 @@ class bybit(Exchange, ImplicitAPI):
             inverseFutures = (contractType == 'InverseFutures')
             linearFutures = (contractType == 'LinearFutures')
             linearPerpetual = (contractType == 'LinearPerpetual')
-            inversePerpetual = (contractType == 'InversePerpetual')
             id = self.safe_string(market, 'symbol')
             baseId = self.safe_string(market, 'baseCoin')
             quoteId = self.safe_string(market, 'quoteCoin')
@@ -2205,7 +2197,7 @@ class bybit(Exchange, ImplicitAPI):
             priceFilter = self.safe_dict(market, 'priceFilter', {})
             leverage = self.safe_dict(market, 'leverageFilter', {})
             status = self.safe_string(market, 'status')
-            swap = linearPerpetual or inversePerpetual
+            swap = linearPerpetual or (contractType == 'InversePerpetual')
             future = inverseFutures or linearFutures
             type = None
             if swap:
@@ -2219,10 +2211,16 @@ class bybit(Exchange, ImplicitAPI):
                 if deliveryTime is not None:
                     expiry = self.parse_to_int(deliveryTime)
             expiryDatetime = self.iso8601(expiry)
-            symbol = symbol + ':' + settle
+            symbol = base + '/' + quote + ':' + settle
             if expiry is not None:
-                symbol = symbol + '-' + self.yymmdd(expiry)
+                symbol = base + '/' + quote + ':' + settle + '-' + self.yymmdd(expiry)
             contractSize = self.safe_number_2(lotSizeFilter, 'minTradingQty', 'minOrderQty') if inverse else self.parse_number('1')
+            costLimits = {
+                'min': None,
+                'max': None,
+            }
+            if linear:
+                costLimits['min'] = self.safe_number(lotSizeFilter, 'minNotionalValue')  # https://bybit-exchange.github.io/docs/v5/market/instrument
             parsedMarket = self.safe_market_structure({
                 'id': id,
                 'symbol': symbol,
@@ -2266,10 +2264,7 @@ class bybit(Exchange, ImplicitAPI):
                         'min': self.safe_number(priceFilter, 'minPrice'),
                         'max': self.safe_number(priceFilter, 'maxPrice'),
                     },
-                    'cost': {
-                        'min': self.safe_number(lotSizeFilter, 'minNotionalValue') if linear else None,  # https://bybit-exchange.github.io/docs/v5/market/instrument
-                        'max': None,
-                    },
+                    'cost': costLimits,
                 },
                 'created': self.safe_integer(market, 'launchTime'),
                 'info': market,
@@ -2362,8 +2357,8 @@ class bybit(Exchange, ImplicitAPI):
             if id is None:
                 raise ExchangeError(self.id + ' method() missing id')
             splitId = id.split('-')
-            strike = self.safe_string(splitId, 2)
-            optionLetter = self.safe_string(splitId, 3)
+            strike = self.safe_string(splitId, 2, '')
+            optionLetter = self.safe_string(splitId, 3, '')
             isActive = (status == 'Trading')
             isInverse = base == settle
             loadExpiredOptions = self.handle_option('fetchMarkets', 'loadExpiredOptions')
@@ -2645,7 +2640,7 @@ class bybit(Exchange, ImplicitAPI):
                     currentType = self.safe_string(market, 'type')
                 elif self.safe_string(market, 'type') != currentType:
                     raise BadRequest(self.id + ' fetchTickers can only accept a list of symbols of the same type')
-                if market['option'] is True:
+                if self.safe_bool(market, 'option', False):
                     marketBase = self.safe_string(market, 'base')
                     if code is not None and code != marketBase:
                         raise BadRequest(self.id + ' fetchTickers the base currency must be the same for all symbols, self endpoint only supports one base currency at a time. Read more about it here: https://bybit-exchange.github.io/docs/v5/market/tickers')
@@ -2709,6 +2704,15 @@ class bybit(Exchange, ImplicitAPI):
         #
         result = self.safe_dict(response, 'result', {})
         tickerList = self.safe_list(result, 'list', [])
+        if category == 'spot':
+            # bybit.id lists spot tickers for pairs that are not in its spot instruments; such a ticker would
+            # resolve to the only market with the same id, a contract (BTCUSD -> BTC/USD:BTC), so it is skipped
+            spotTickers = []
+            for i in range(0, len(tickerList)):
+                tickerMarket = self.safe_market(self.safe_string(tickerList[i], 'symbol'), None, None, 'spot')
+                if not self.safe_bool(tickerMarket, 'contract', False):
+                    spotTickers.append(tickerList[i])
+            tickerList = spotTickers
         return self.parse_tickers(tickerList, parsedSymbols)
 
     def fetch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -2737,8 +2741,8 @@ class bybit(Exchange, ImplicitAPI):
         #         "2.4343353100000003"
         #     ]
         #
-        isInverse = self.safe_bool(market, 'inverse')
-        volumeIndex = 6 if (isInverse is True) else 5
+        isInverse = self.safe_bool(market, 'inverse', False)
+        volumeIndex = 6 if isInverse else 5
         return [
             self.safe_integer(ohlcv, 0),
             self.safe_number(ohlcv, 1),
@@ -2795,15 +2799,15 @@ class bybit(Exchange, ImplicitAPI):
         request, paramsUntil = self.handle_until_option('end', request, paramsPaginate)
         request['interval'] = self.safe_string(self.timeframes, timeframe, timeframe)
         response: dict
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             request['category'] = 'spot'
             response = self.publicGetV5MarketKline(self.extend(request, paramsUntil))
         else:
             price = self.safe_string(paramsUntil, 'price')
             paramsOmitted = self.omit(paramsUntil, 'price')
-            if market['linear'] is True:
+            if self.safe_bool(market, 'linear', False):
                 request['category'] = 'linear'
-            elif market['inverse'] is True:
+            elif self.safe_bool(market, 'inverse', False):
                 request['category'] = 'inverse'
             else:
                 raise NotSupported(self.id + ' fetchOHLCV() is not supported for option markets')
@@ -2860,7 +2864,7 @@ class bybit(Exchange, ImplicitAPI):
         ohlcvs = self.safe_list(result, 'list', [])
         return self.parse_ohlcvs(ohlcvs, market, timeframe, since, limitResolved)
 
-    def parse_funding_rate(self, ticker: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, ticker: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "symbol": "BTCUSDT",
@@ -2937,10 +2941,13 @@ class bybit(Exchange, ImplicitAPI):
         request = {}
         symbolsNormalized = self.market_symbols(symbols)
         if symbolsNormalized is not None:
-            market = self.market(symbolsNormalized[0])
-            symbolsLength = len(symbolsNormalized)
-            if symbolsLength == 1:
-                request['symbol'] = market['id']
+            normalizedLength = len(symbolsNormalized)
+            if normalizedLength > 0:
+                symbolMarket = self.market(symbolsNormalized[0])
+                market = symbolMarket
+                symbolsLength = len(symbolsNormalized)
+                if symbolsLength == 1:
+                    request['symbol'] = symbolMarket['id']
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchFundingRates', market, params)
         if marketType != 'swap':
             raise NotSupported(self.id + ' fetchFundingRates() does not support ' + marketType + ' markets')
@@ -2986,9 +2993,10 @@ class bybit(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'result', {})
         tickerList = self.safe_list(data, 'list', [])
         timestamp = self.safe_integer(response, 'time')
+        rows = []
         for i in range(0, len(tickerList)):
-            tickerList[i]['timestamp'] = timestamp  # will be removed inside the parser
-        return self.parse_funding_rates(tickerList, symbolsNormalized)
+            rows.append(self.extend(tickerList[i], {'timestamp': timestamp}))  # will be removed inside the parser
+        return self.parse_funding_rates(rows, symbolsNormalized)
 
     def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
         """
@@ -3021,7 +3029,7 @@ class bybit(Exchange, ImplicitAPI):
         }
         market = self.market(symbol)
         fundingTimeFrameMins = self.safe_integer(market['info'], 'fundingInterval')
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         request['symbol'] = market['id']
         type, paramsValue = self.get_bybit_type('fetchFundingRateHistory', market, paramsPaginate)
         if type == 'spot' or type == 'option':
@@ -3234,11 +3242,14 @@ class bybit(Exchange, ImplicitAPI):
             marketType = 'contract'
         category = self.safe_string(trade, 'category')
         if category is not None:
-            marketType = 'spot' if (category == 'spot') else 'contract'
+            if category == 'spot':
+                marketType = 'spot'
+            else:
+                marketType = 'contract'
         if market is not None:
-            marketType = self.safe_string(market, 'type')
+            marketType = self.safe_string(market, 'type', marketType)
         marketResolved = self.safe_market(marketId, market, None, marketType)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         amountString = self.safe_string_n(trade, ['execQty', 'orderQty', 'size'])
         priceString = self.safe_string_n(trade, ['execPrice', 'orderPrice', 'price'])
         costString = self.safe_string(trade, 'execValue')
@@ -3269,19 +3280,22 @@ class bybit(Exchange, ImplicitAPI):
         if feeCostString is not None:
             feeRateString = self.safe_string(trade, 'feeRate')
             feeCurrencyCode = None
-            if marketResolved['spot'] is True:
+            if self.safe_bool(marketResolved, 'spot', False):
                 if Precise.string_gt(feeCostString, '0'):
                     if side == 'buy':
-                        feeCurrencyCode = marketResolved['base']
+                        feeCurrencyCode = self.safe_string(marketResolved, 'base')
                     else:
-                        feeCurrencyCode = marketResolved['quote']
+                        feeCurrencyCode = self.safe_string(marketResolved, 'quote')
                 else:
                     if side == 'buy':
-                        feeCurrencyCode = marketResolved['quote']
+                        feeCurrencyCode = self.safe_string(marketResolved, 'quote')
                     else:
-                        feeCurrencyCode = marketResolved['base']
+                        feeCurrencyCode = self.safe_string(marketResolved, 'base')
             else:
-                feeCurrencyCode = marketResolved['base'] if (marketResolved['inverse'] is True) else marketResolved['settle']
+                if self.safe_bool(marketResolved, 'inverse', False):
+                    feeCurrencyCode = self.safe_string(marketResolved, 'base')
+                else:
+                    feeCurrencyCode = self.safe_string(marketResolved, 'settle')
             fee = {
                 'cost': feeCostString,
                 'currency': self.safe_string(trade, 'feeCoin', feeCurrencyCode),
@@ -3380,18 +3394,18 @@ class bybit(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         defaultLimit = 25
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             # limit: [1, 50]. Default: 1
             defaultLimit = 50
             request['category'] = 'spot'
         else:
-            if market['option'] is True:
+            if self.safe_bool(market, 'option', False):
                 # limit: [1, 25]. Default: 1
                 request['category'] = 'option'
-            elif market['linear'] is True:
+            elif self.safe_bool(market, 'linear', False):
                 # limit: [1, 500]. Default: 25
                 request['category'] = 'linear'
-            elif market['inverse'] is True:
+            elif self.safe_bool(market, 'inverse', False):
                 # limit: [1, 500]. Default: 25
                 request['category'] = 'inverse'
         request['limit'] = limit if (limit is not None) else defaultLimit
@@ -3425,7 +3439,7 @@ class bybit(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(result, 'ts')
         return self.parse_order_book(result, symbol, timestamp, 'b', 'a')
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         #
         # cross
         #     {
@@ -3602,8 +3616,10 @@ class bybit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         request = {}
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin is True) or (enableUnifiedAccount is True)
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnifiedMargin = self.safe_bool(unifiedEnabled, 0, False)
+        enableUnifiedAccount = self.safe_bool(unifiedEnabled, 1, False)
+        isUnifiedAccount = enableUnifiedMargin or enableUnifiedAccount
         # don't use getBybitType here
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params)
         type = marketType
@@ -3907,7 +3923,7 @@ class bybit(Exchange, ImplicitAPI):
         else:
             marketType = 'contract' if isContract else 'spot'
         marketResolved = self.safe_market(marketId, market, None, marketType)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer_2(order, 'createdTime', 'createdAt')
         marketUnit = self.safe_string(order, 'marketUnit')  # '' is filtered by safeString, do not force a default:
         # bybit's spot Market Buy qty is quote-denominated unless marketUnit is explicitly 'baseCoin',
@@ -3952,7 +3968,7 @@ class bybit(Exchange, ImplicitAPI):
         triggerDirection = self.safe_string(order, 'triggerDirection')
         isAscending = (triggerDirection == '1')
         isStopOrderType2 = (triggerPrice is not None) and reduceOnly
-        if (stopLossPrice is None) and (isStopOrderType2 is True):
+        if (stopLossPrice is None) and isStopOrderType2:
             # check if order is stop order type 2 - stopLossPrice
             if isAscending and (side == 'buy'):
                 # stopLoss order against short position
@@ -3960,7 +3976,7 @@ class bybit(Exchange, ImplicitAPI):
             if not isAscending and (side == 'sell'):
                 # stopLoss order against a long position
                 stopLossPrice = triggerPrice
-        if (takeProfitPrice is None) and (isStopOrderType2 is True):
+        if (takeProfitPrice is None) and isStopOrderType2:
             # check if order is stop order type 2 - takeProfitPrice
             if isAscending and (side == 'sell'):
                 # takeprofit order against a long position
@@ -4010,7 +4026,7 @@ class bybit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         req = {
             'cost': cost,
@@ -4031,11 +4047,11 @@ class bybit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         types = self.is_unified_enabled()
-        enableUnifiedAccount = types[1]
+        enableUnifiedAccount = self.safe_bool(types, 1, False)
         if enableUnifiedAccount is not True:
             raise NotSupported(self.id + ' createMarketSellOrderWithCost() supports UTA accounts only')
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' createMarketSellOrderWithCost() supports spot orders only')
         req = {
             'cost': cost,
@@ -4083,14 +4099,14 @@ class bybit(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         parts = self.is_unified_enabled()
-        enableUnifiedAccount = parts[1]
+        enableUnifiedAccount = self.safe_bool(parts, 1, False)
         isTrailingOrder = self.safe_string_2(params, 'trailingAmount', 'trailingStop') is not None
         isStopLossOrder = self.safe_string(params, 'stopLossPrice') is not None
         isTakeProfitOrder = self.safe_string(params, 'takeProfitPrice') is not None
         orderRequest = self.create_order_request(symbol, type, side, amount, price, params, enableUnifiedAccount)
         switchToOco = (isStopLossOrder and isTakeProfitOrder) or self.safe_bool(params, 'tradingStopEndpoint', False)
         defaultMethod = None
-        if (isTrailingOrder or (switchToOco)) and (market['spot'] is not True):
+        if (isTrailingOrder or (switchToOco)) and (not self.safe_bool(market, 'spot', False)):
             defaultMethod = 'privatePostV5PositionTradingStop'
         else:
             defaultMethod = 'privatePostV5OrderCreate'
@@ -4121,7 +4137,7 @@ class bybit(Exchange, ImplicitAPI):
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         lowerCaseType = type.lower()
         request = {
             'symbol': market['id'],
@@ -4149,10 +4165,10 @@ class bybit(Exchange, ImplicitAPI):
             # 'orderIv': '0', // Implied volatility; parameters are passed according to the real value; for example, for 10%, 0.1 is passed
         }
         hedged = self.safe_bool(params, 'hedged', False)
-        reduceOnly = self.safe_bool(params, 'reduceOnly')
-        triggerPrice = self.safe_value_2(params, 'triggerPrice', 'stopPrice')
-        stopLossTriggerPrice = self.safe_value(params, 'stopLossPrice')
-        takeProfitTriggerPrice = self.safe_value(params, 'takeProfitPrice')
+        reduceOnly = self.safe_bool(params, 'reduceOnly', False)
+        triggerPrice = self.safe_string_2(params, 'triggerPrice', 'stopPrice')
+        stopLossTriggerPrice = self.safe_string(params, 'stopLossPrice')
+        takeProfitTriggerPrice = self.safe_string(params, 'takeProfitPrice')
         stopLoss = self.safe_value(params, 'stopLoss')
         takeProfit = self.safe_value(params, 'takeProfit')
         trailingTriggerPrice = self.safe_string_2(params, 'trailingTriggerPrice', 'activePrice', self.number_to_string(price))
@@ -4179,13 +4195,11 @@ class bybit(Exchange, ImplicitAPI):
         if (price is None) and (lowerCaseType == 'limit') and not endpointIsTradingStop:
             raise ArgumentsRequired(self.id + ' createOrder requires a price argument for limit orders')
         # workaround, bcz for some langs we have to allow 0.0 as input (bcz of type)
-        amountValue = None
-        if Precise.string_gt(self.number_to_string(amount), '0'):
-            amountValue = amount
-        amountString = self.get_amount(symbolValue, amountValue) if (amountValue is not None) else None
+        amountIsPositive = Precise.string_gt(self.number_to_string(amount), '0')
+        amountString = self.get_amount(symbolValue, amount) if amountIsPositive else None
         priceString = self.get_price(symbolValue, self.number_to_string(price)) if (price is not None) else None
         if endpointIsTradingStop:
-            if hasStopLoss or hasTakeProfit or isTriggerOrder or (market['spot'] is True):
+            if hasStopLoss or hasTakeProfit or isTriggerOrder or (self.safe_bool(market, 'spot', False)):
                 raise InvalidOrder(self.id + ' the API endpoint used only supports contract trailingAmount, stopLossPrice and takeProfitPrice orders')
             if isStopLossOrder or isTakeProfitOrder:
                 tpslModeSl = None
@@ -4241,7 +4255,7 @@ class bybit(Exchange, ImplicitAPI):
                 request['timeInForce'] = 'FOK'
             elif timeInForce == 'ioc':
                 request['timeInForce'] = 'IOC'
-            if market['spot'] is True:
+            if self.safe_bool(market, 'spot', False):
                 # only works for spot market
                 if triggerPrice is not None:
                     request['orderFilter'] = 'StopOrder'
@@ -4250,7 +4264,7 @@ class bybit(Exchange, ImplicitAPI):
             clientOrderId = self.safe_string(query, 'clientOrderId')
             if clientOrderId is not None:
                 request['orderLinkId'] = clientOrderId
-            elif market['option'] is True:
+            elif self.safe_bool(market, 'option', False):
                 # mandatory field for options
                 request['orderLinkId'] = self.uuid16()
             if isLimit:
@@ -4263,7 +4277,7 @@ class bybit(Exchange, ImplicitAPI):
         # if the cost is inferable, let's keep the old logic and ignore marketUnit, to minimize the impact of the changes
         isMarketBuyAndCostInferable = (lowerCaseType == 'market') and (side == 'buy') and ((price is not None) or (cost is not None))
         isMarketOrder = lowerCaseType == 'market'
-        if (market['spot'] is True) and isMarketOrder and isUTA and not isMarketBuyAndCostInferable:
+        if (self.safe_bool(market, 'spot', False)) and isMarketOrder and isUTA and not isMarketBuyAndCostInferable:
             # UTA account can specify the cost of the order on both sides
             if (cost is not None) or (price is not None):
                 request['marketUnit'] = 'quoteCoin'
@@ -4271,13 +4285,12 @@ class bybit(Exchange, ImplicitAPI):
                 if cost is not None:
                     orderCost = cost
                 else:
-                    quoteAmount = Precise.string_mul(amountString, priceString)
-                    orderCost = quoteAmount
+                    orderCost = Precise.string_mul(amountString, priceString)
                 request['qty'] = self.get_cost(symbolValue, orderCost)
             else:
                 request['marketUnit'] = 'baseCoin'
                 request['qty'] = amountString
-        elif (market['spot'] is True) and isMarketOrder and (side == 'buy'):
+        elif (self.safe_bool(market, 'spot', False)) and isMarketOrder and (side == 'buy'):
             # classic accounts
             # for market buy it requires the amount of quote currency to spend
             createMarketBuyOrderRequiresPrice = True
@@ -4286,7 +4299,9 @@ class bybit(Exchange, ImplicitAPI):
                 if (price is None) and (cost is None):
                     raise InvalidOrder(self.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to False and pass the cost to spend in the amount argument')
                 else:
-                    quoteAmount = Precise.string_mul(self.number_to_string(amountValue), priceString)
+                    quoteAmount = None
+                    if amountIsPositive:
+                        quoteAmount = Precise.string_mul(self.number_to_string(amount), priceString)
                     costRequest = quoteAmount
                     if cost is not None:
                         costRequest = cost
@@ -4308,7 +4323,7 @@ class bybit(Exchange, ImplicitAPI):
         elif isTriggerOrder and not endpointIsTradingStop:
             triggerDirection = self.safe_string(query, 'triggerDirection')
             query = self.omit(query, ['triggerPrice', 'stopPrice', 'triggerDirection'])
-            if market['spot'] is True:
+            if self.safe_bool(market, 'spot', False):
                 if triggerDirection is not None:
                     raise NotSupported(self.id + ' createOrder() : trigger order does not support triggerDirection for spot markets yet')
             else:
@@ -4330,41 +4345,41 @@ class bybit(Exchange, ImplicitAPI):
             request['reduceOnly'] = True
         if (hasStopLoss or hasTakeProfit) and not endpointIsTradingStop:
             if hasStopLoss:
-                slTriggerPrice = self.safe_value_2(stopLoss, 'triggerPrice', 'stopPrice', stopLoss)
+                slTriggerPrice = self.safe_string_2(stopLoss, 'triggerPrice', 'stopPrice', stopLoss)
                 request['stopLoss'] = self.get_price(symbolValue, slTriggerPrice)
-                slLimitPrice = self.safe_value(stopLoss, 'price')
+                slLimitPrice = self.safe_string(stopLoss, 'price')
                 if slLimitPrice is not None:
                     request['tpslMode'] = 'Partial'
                     request['slOrderType'] = 'Limit'
                     request['slLimitPrice'] = self.get_price(symbolValue, slLimitPrice)
                 else:
                     # for spot market, we need to add this
-                    if market['spot'] is True:
+                    if self.safe_bool(market, 'spot', False):
                         request['slOrderType'] = 'Market'
                 # for spot market, we need to add this
-                if (market['spot'] is True) and isMarketOrder:
+                if (self.safe_bool(market, 'spot', False)) and isMarketOrder:
                     raise InvalidOrder(self.id + ' createOrder(): attached stopLoss is not supported for spot market orders')
             if hasTakeProfit:
-                tpTriggerPrice = self.safe_value_2(takeProfit, 'triggerPrice', 'stopPrice', takeProfit)
+                tpTriggerPrice = self.safe_string_2(takeProfit, 'triggerPrice', 'stopPrice', takeProfit)
                 request['takeProfit'] = self.get_price(symbolValue, tpTriggerPrice)
-                tpLimitPrice = self.safe_value(takeProfit, 'price')
+                tpLimitPrice = self.safe_string(takeProfit, 'price')
                 if tpLimitPrice is not None:
                     request['tpslMode'] = 'Partial'
                     request['tpOrderType'] = 'Limit'
                     request['tpLimitPrice'] = self.get_price(symbolValue, tpLimitPrice)
                 else:
                     # for spot market, we need to add this
-                    if market['spot'] is True:
+                    if self.safe_bool(market, 'spot', False):
                         request['tpOrderType'] = 'Market'
                 # for spot market, we need to add this
-                if (market['spot'] is True) and isMarketOrder:
+                if (self.safe_bool(market, 'spot', False)) and isMarketOrder:
                     raise InvalidOrder(self.id + ' createOrder(): attached takeProfit is not supported for spot market orders')
-        if (market['spot'] is not True) and (hedged):
-            if reduceOnly is True:
+        if (not self.safe_bool(market, 'spot', False)) and (hedged):
+            if reduceOnly:
                 query = self.omit(query, 'reduceOnly')
             # a reduce-only order closes the position on the opposite side
             isBuyPosition = False
-            if reduceOnly is True:
+            if reduceOnly:
                 isBuyPosition = side == 'sell'
             else:
                 isBuyPosition = side == 'buy'
@@ -4385,7 +4400,7 @@ class bybit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         accounts = self.is_unified_enabled()
-        isUta = accounts[1]
+        isUta = self.safe_bool(accounts, 1, False)
         ordersRequests = []
         orderSymbols = []
         for i in range(0, len(orders)):
@@ -4394,8 +4409,8 @@ class bybit(Exchange, ImplicitAPI):
             orderSymbols.append(marketId)
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
-            amount = self.safe_value(rawOrder, 'amount')
-            price = self.safe_value(rawOrder, 'price')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             orderRequest = self.create_order_request(marketId, type, side, amount, price, orderParams, isUta)
             del orderRequest['category']
@@ -4416,11 +4431,13 @@ class bybit(Exchange, ImplicitAPI):
         retInfo = self.safe_dict(response, 'retExtInfo', {})
         codes = self.safe_list(retInfo, 'list', [])
         # extend the error with the unsuccessful orders
-        for i in range(0, len(codes)):
-            code = codes[i]
-            retCode = self.safe_integer(code, 'code')
+        rows = []
+        for i in range(0, len(data)):
+            retCode = self.safe_integer(self.safe_dict(codes, i), 'code')
             if retCode != 0:
-                data[i] = self.extend(data[i], code)
+                rows.append(self.extend(data[i], self.safe_dict(codes, i, {})))
+            else:
+                rows.append(data[i])
         #
         # {
         #     "retCode":0,
@@ -4458,7 +4475,7 @@ class bybit(Exchange, ImplicitAPI):
         #     "time":1698075516029
         # }
         #
-        return self.parse_orders(data)
+        return self.parse_orders(rows)
 
     def edit_order_request(self, id: Str, symbol: Str, type: Str, side: Str, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
         if type is None:
@@ -4598,8 +4615,8 @@ class bybit(Exchange, ImplicitAPI):
             id = self.safe_string(rawOrder, 'id')
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
-            amount = self.safe_value(rawOrder, 'amount')
-            price = self.safe_value(rawOrder, 'price')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             orderRequest = self.edit_order_request(id, symbol, type, side, amount, price, orderParams)
             del orderRequest['category']
@@ -4620,11 +4637,13 @@ class bybit(Exchange, ImplicitAPI):
         retInfo = self.safe_dict(response, 'retExtInfo', {})
         codes = self.safe_list(retInfo, 'list', [])
         # extend the error with the unsuccessful orders
-        for i in range(0, len(codes)):
-            code = codes[i]
-            retCode = self.safe_integer(code, 'code')
+        rows = []
+        for i in range(0, len(data)):
+            retCode = self.safe_integer(self.safe_dict(codes, i), 'code')
             if retCode != 0:
-                data[i] = self.extend(data[i], code)
+                rows.append(self.extend(data[i], self.safe_dict(codes, i, {})))
+            else:
+                rows.append(data[i])
         #
         # {
         #     "retCode": 0,
@@ -4660,7 +4679,7 @@ class bybit(Exchange, ImplicitAPI):
         #     "time": 1672222808060
         # }
         #
-        return self.parse_orders(data)
+        return self.parse_orders(rows)
 
     def cancel_order_request(self, id: str, symbol: Str = None, params: dict = {}) -> dict:
         market = self.market(symbol)
@@ -4671,13 +4690,13 @@ class bybit(Exchange, ImplicitAPI):
             # conditional orders
             # 'orderFilter': '', // Valid for spot only. Order,tpslOrder. If not passed, Order by default
         }
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             # only works for spot market
             isTrigger = self.safe_bool_2(params, 'stop', 'trigger', False)
             request['orderFilter'] = 'StopOrder' if (isTrigger) else 'Order'
         if id is not None:  # The user can also use argument params["orderLinkId"]
             request['orderId'] = id
-        paramsOmitted = self.omit(params, ['stop', 'trigger']) if (market['spot'] is True) else params
+        paramsOmitted = self.omit(params, ['stop', 'trigger']) if (self.safe_bool(market, 'spot', False)) else params
         category, paramsCategory = self.get_bybit_type('cancelOrderRequest', market, paramsOmitted)
         request['category'] = category
         return self.extend(request, paramsCategory)
@@ -4736,7 +4755,7 @@ class bybit(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         types = self.is_unified_enabled()
-        enableUnifiedAccount = types[1]
+        enableUnifiedAccount = self.safe_bool(types, 1, False)
         if enableUnifiedAccount is not True:
             raise NotSupported(self.id + ' cancelOrders() supports UTA accounts only')
         category, paramsValue = self.get_bybit_type('cancelOrders', market, params)
@@ -4847,7 +4866,7 @@ class bybit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         types = self.is_unified_enabled()
-        enableUnifiedAccount = types[1]
+        enableUnifiedAccount = self.safe_bool(types, 1, False)
         if enableUnifiedAccount is not True:
             raise NotSupported(self.id + ' cancelOrdersForSymbols() supports UTA accounts only')
         ordersRequests = []
@@ -4858,8 +4877,8 @@ class bybit(Exchange, ImplicitAPI):
             order = self.safe_dict(orders, i)
             symbol = self.safe_string(order, 'symbol')
             market = self.market(symbol)
-            currentCategory = None
-            currentCategory, query = self.get_bybit_type('cancelOrders', market, query)
+            currentCategory, currentQuery = self.get_bybit_type('cancelOrders', market, query)
+            query = currentQuery
             if currentCategory == 'inverse':
                 raise NotSupported(self.id + ' cancelOrdersForSymbols does not allow inverse orders')
             if (category is not None) and (category != currentCategory):
@@ -4937,13 +4956,16 @@ class bybit(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin is True) or (enableUnifiedAccount is True)
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnifiedMargin = self.safe_bool(unifiedEnabled, 0, False)
+        enableUnifiedAccount = self.safe_bool(unifiedEnabled, 1, False)
+        isUnifiedAccount = enableUnifiedMargin or enableUnifiedAccount
         market = None
         request = {}
         if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
         type, paramsValue = self.get_bybit_type('cancelAllOrders', market, params)
         request['category'] = type
         if (type == 'option') and not isUnifiedAccount:
@@ -4988,7 +5010,7 @@ class bybit(Exchange, ImplicitAPI):
         #
         result = self.safe_dict(response, 'result', {})
         orders = self.safe_list(result, 'list')
-        if not isinstance(orders, list):
+        if orders is None:
             return [self.safe_order({'info': response})]
         return self.parse_orders(orders, market)
 
@@ -5008,7 +5030,7 @@ class bybit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' fetchOrder() is not supported for spot markets')
         request = {
             'orderId': id,
@@ -5037,8 +5059,10 @@ classic accounts only/ spot not supported*  fetches information on an order made
         """
         if self.markets is None:
             self.load_markets()
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin is True) or (enableUnifiedAccount is True)
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnifiedMargin = self.safe_bool(unifiedEnabled, 0, False)
+        enableUnifiedAccount = self.safe_bool(unifiedEnabled, 1, False)
+        isUnifiedAccount = enableUnifiedMargin or enableUnifiedAccount
         if not isUnifiedAccount:
             return self.fetch_order_classic(id, symbol, params)
         acknowledge, paramsAcknowledged = self.handle_option_bool_and_params(params, 'fetchOrder', 'acknowledged', False)
@@ -5144,8 +5168,9 @@ classic accounts only/ spot not supported*  fetches information on an order made
         request = {}
         market = None
         if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
         type, paramsValue = self.get_bybit_type('fetchOrdersClassic', market, paramsPaginate)
         if type == 'spot':
             raise NotSupported(self.id + ' fetchOrdersClassic() is not supported for spot markets')
@@ -5310,8 +5335,9 @@ classic accounts only/ spot not supported*  fetches information on an order made
         request = {}
         market = None
         if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
         type, paramsValue = self.get_bybit_type('fetchCanceledAndClosedOrders', market, paramsPaginate)
         request['category'] = type
         isTrigger = self.safe_bool_2(paramsValue, 'trigger', 'stop', False)
@@ -5475,8 +5501,9 @@ classic accounts only/ spot not supported*  fetches information on an order made
         request = {}
         market = None
         if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
         type, paramsValue = self.get_bybit_type('fetchOpenOrders', market, paramsPaginate)
         if type == 'linear' or type == 'inverse':
             baseCoin = self.safe_string(paramsValue, 'baseCoin')
@@ -5606,8 +5633,9 @@ classic accounts only/ spot not supported*  fetches information on an order made
         }
         market = None
         if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
         type, paramsValue = self.get_bybit_type('fetchMyTrades', market, paramsPaginate)
         request['category'] = type
         if limit is not None:
@@ -5723,7 +5751,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
         chains = self.safe_list(result, 'chains', [])
         coin = self.safe_string(result, 'coin')
         currencyFromResponse = self.currency(coin)
-        parsed = self.parse_deposit_addresses(chains, [currencyFromResponse['code']], False, {
+        parsed = self.parse_deposit_addresses(chains, [self.safe_string(currencyFromResponse, 'code', '')], False, {
             'currency': currencyFromResponse['code'],
         })
         return self.index_by(parsed, 'network')
@@ -5743,7 +5771,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
         currency = self.currency(code)
         networkCode, paramsOmited = self.handle_network_code_and_params(params)
         indexedAddresses = self.fetch_deposit_addresses_by_network(code, paramsOmited)
-        selectedNetworkCode = self.select_network_key_from_networks(currency['code'], networkCode, indexedAddresses, True)
+        selectedNetworkCode = self.select_network_key_from_networks(self.safe_string(currency, 'code', ''), networkCode, indexedAddresses, True)
         return self.safe_dict(indexedAddresses, selectedNetworkCode)
 
     def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -6028,10 +6056,11 @@ classic accounts only/ spot not supported*  fetches information on an order made
             # 'limit': 0, Limit for data size per page. [1, 50]. Default: 20
             # 'cursor': '', Cursor. Used for pagination
         }
-        enableUnified = self.is_unified_enabled()
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnified = self.safe_bool(unifiedEnabled, 1, False)
         currency = None
         currencyKey = 'coin'
-        if enableUnified[1] is True:
+        if enableUnified:
             currencyKey = 'currency'
             if since is not None:
                 request['startTime'] = since
@@ -6045,7 +6074,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
             request['limit'] = limit
         subType, paramsSubType = self.handle_sub_type_and_params('fetchLedger', None, paramsPaginate)
         response: dict
-        if enableUnified[1] is True:
+        if enableUnified:
             unifiedMarginStatus = self.safe_integer(self.options, 'unifiedMarginStatus', 5)  # 3/4 uta 1.0, 5/6 uta 2.0
             if subType == 'inverse' and (unifiedMarginStatus < 5):
                 response = self.privateGetV5AccountContractTransactionLog(self.extend(request, paramsSubType))
@@ -6281,7 +6310,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
         """
         tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
         accounts = self.is_unified_enabled()
-        isUta = accounts[1]
+        isUta = self.safe_bool(accounts, 1, False)
         accountTypeOption, paramsAccountType = self.handle_option_string_and_params(paramsWithdrawTag, 'withdraw', 'accountType')
         defaultAccountType = 'UTA' if (isUta is True) else 'SPOT'
         accountType = defaultAccountType if (accountTypeOption is None) else accountTypeOption
@@ -6382,8 +6411,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
         result = self.safe_dict(response, 'result', {})
         positions = self.safe_list_2(result, 'list', 'dataList', [])
         timestamp = self.safe_integer(response, 'time')
-        first = self.safe_dict(positions, 0, {})
-        position = self.parse_position(first, market)
+        position = self.parse_position(self.safe_dict(positions, 0, {}), market)
         position['timestamp'] = timestamp
         position['datetime'] = self.iso8601(timestamp)
         return position
@@ -6408,24 +6436,20 @@ classic accounts only/ spot not supported*  fetches information on an order made
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchPositions', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_cursor('fetchPositions', symbols, None, None, paramsPaginate, 'nextPageCursor', 'cursor', None, 200)
+        symbolsNormalized = self.market_symbols(symbols)
         symbol = None
-        symbolsNormalized = None
-        if (symbols is not None) and isinstance(symbols, list):
-            symbolsLength = len(symbols)
+        if symbolsNormalized is not None:
+            symbolsLength = len(symbolsNormalized)
             if symbolsLength > 1:
                 raise ArgumentsRequired(self.id + ' fetchPositions() does not accept an array with more than one symbol')
-            elif symbolsLength == 1:
-                symbol = symbols[0]
-            symbolsNormalized = self.market_symbols(symbols)
-        elif symbols is not None:
-            symbol = symbols
-            symbolsNormalized = [self.symbol(symbol)]
+            symbol = self.safe_string(symbolsNormalized, 0)
         request = {}
         market = None
         if symbol is not None:
-            market = self.market(symbol)
-            symbol = market['symbol']
-            request['symbol'] = market['id']
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            symbol = self.safe_string(symbolMarket, 'symbol')
+            request['symbol'] = symbolMarket['id']
         type, paramsValue = self.get_bybit_type('fetchPositions', market, paramsPaginate)
         if type == 'linear' or type == 'inverse':
             baseCoin = self.safe_string(paramsValue, 'baseCoin')
@@ -6484,8 +6508,12 @@ classic accounts only/ spot not supported*  fetches information on an order made
             rawPosition = positions[i]
             if ('data' in rawPosition) and ('is_valid' in rawPosition):
                 # futures only
-                rawPosition = self.safe_dict(rawPosition, 'data')
-            results.append(self.parse_position(rawPosition))
+                futuresData = self.safe_dict(rawPosition, 'data', {})
+                futuresPosition = self.parse_position(futuresData)
+                results.append(futuresPosition)
+            else:
+                parsedPosition = self.parse_position(self.safe_dict(positions, i, {}))
+                results.append(parsedPosition)
         return self.filter_by_array_positions(results, 'symbol', symbolsNormalized)
 
     def parse_position(self, position: dict, market: Market = None) -> Position:
@@ -6646,7 +6674,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
         notional = None
         contractSize = self.safe_string(marketResolved, 'contractSize')
         markPrice = self.safe_string(position, 'markPrice')
-        if marketResolved['inverse'] is True:
+        if self.safe_bool(marketResolved, 'inverse', False):
             notional = Precise.string_div(Precise.string_mul(size, contractSize), markPrice)
         else:
             notional = self.safe_string_2(position, 'positionValue', 'cumExitValue')
@@ -6681,7 +6709,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
             else:
                 bustPrice = self.omit_zero(self.safe_string(position, 'bustPrice'))
                 closingFee = self.omit_zero(self.safe_string(position, 'occClosingFee'))
-                if marketResolved['linear'] is True:
+                if self.safe_bool(marketResolved, 'linear', False):
                     # derived from the following formula:
                     #  (Entry price - Bust price) * Contracts = Collateral
                     #  (Entry price - Liq price) * Contracts = Collateral - Maintenance Margin
@@ -6756,7 +6784,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
             self.load_markets()
         market = self.market(symbol)
         position = self.fetch_position(symbol, params)
-        return self.parse_leverage(position, market)
+        return self.parse_leverage(self.extend({}, position), market)
 
     def parse_leverage(self, leverage: dict, market: Market = None) -> Leverage:
         marketId = self.safe_string(leverage, 'symbol')
@@ -6784,8 +6812,10 @@ classic accounts only/ spot not supported*  fetches information on an order made
         """
         if self.markets is None:
             self.load_markets()
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin is True) or (enableUnifiedAccount is True)
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnifiedMargin = self.safe_bool(unifiedEnabled, 0, False)
+        enableUnifiedAccount = self.safe_bool(unifiedEnabled, 1, False)
+        isUnifiedAccount = enableUnifiedMargin or enableUnifiedAccount
         market = None
         response: dict
         marginModes = {
@@ -6828,14 +6858,16 @@ classic accounts only/ spot not supported*  fetches information on an order made
                 leverage = self.safe_string(paramsType, 'leverage')
                 paramsOmitted = None
                 if leverage is None:
-                    sellLeverage = self.safe_string_2(paramsType, 'sell_leverage', 'sellLeverage')
-                    buyLeverage = self.safe_string_2(paramsType, 'buy_leverage', 'buyLeverage')
-                    if sellLeverage is None and buyLeverage is None:
+                    sellLeverageRaw = self.safe_string_2(paramsType, 'sell_leverage', 'sellLeverage')
+                    buyLeverageRaw = self.safe_string_2(paramsType, 'buy_leverage', 'buyLeverage')
+                    if sellLeverageRaw is None and buyLeverageRaw is None:
                         raise ArgumentsRequired(self.id + ' setMarginMode() requires a leverage parameter or sell_leverage and buy_leverage parameters')
-                    if buyLeverage is None:
-                        buyLeverage = sellLeverage
-                    if sellLeverage is None:
-                        sellLeverage = buyLeverage
+                    sellLeverage = sellLeverageRaw
+                    buyLeverage = buyLeverageRaw
+                    if buyLeverageRaw is None:
+                        buyLeverage = sellLeverageRaw
+                    if sellLeverageRaw is None:
+                        sellLeverage = buyLeverageRaw
                     paramsOmitted = self.omit(paramsType, ['buy_leverage', 'sell_leverage', 'sellLeverage', 'buyLeverage'])
                 else:
                     sellLeverage = leverage
@@ -6881,9 +6913,9 @@ classic accounts only/ spot not supported*  fetches information on an order made
         }
         request['buyLeverage'] = leverageString
         request['sellLeverage'] = leverageString
-        if market['linear'] is True:
+        if self.safe_bool(market, 'linear', False):
             request['category'] = 'linear'
-        elif market['inverse'] is True:
+        elif self.safe_bool(market, 'inverse', False):
             request['category'] = 'inverse'
         else:
             raise NotSupported(self.id + ' setLeverage() only support linear and inverse market')
@@ -6944,7 +6976,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
             self.load_markets()
         market = self.market(symbol)
         subType = 'inverse'
-        if market['linear'] is True:
+        if self.safe_bool(market, 'linear', False):
             subType = 'linear'
         category = self.safe_string(params, 'category', subType)
         intervals = self.safe_dict(self.options, 'intervals')
@@ -7016,7 +7048,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not self.safe_bool(market, 'contract', False):
             raise BadRequest(self.id + ' fetchOpenInterest() supports contract markets only')
         timeframe = self.safe_string(params, 'interval', '1h')
         intervals = self.safe_dict(self.options, 'intervals')
@@ -7024,7 +7056,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
         if interval is None:
             raise BadRequest(self.id + ' fetchOpenInterest() cannot use the ' + timeframe + ' timeframe')
         subType = 'inverse'
-        if market['linear'] is True:
+        if self.safe_bool(market, 'linear', False):
             subType = 'linear'
         category = self.safe_string(params, 'category', subType)
         request = {
@@ -7060,7 +7092,10 @@ classic accounts only/ spot not supported*  fetches information on an order made
         id = self.safe_string(result, 'symbol')
         safeMarketObj = self.safe_market(id, market, None, 'contract')
         data = self.add_pagination_cursor_to_result(response)
-        return self.parse_open_interest(data[0], safeMarketObj)
+        dataLength = len(data)
+        if dataLength > 0:
+            return self.parse_open_interest(data[0], safeMarketObj)
+        return self.parse_open_interest(None, safeMarketObj)
 
     def fetch_open_interest_history(self, symbol: str, timeframe='1h', since: Int = None, limit: Int = None, params: dict = {}):
         """
@@ -7081,13 +7116,13 @@ classic accounts only/ spot not supported*  fetches information on an order made
             raise BadRequest(self.id + ' fetchOpenInterestHistory cannot use the 1m timeframe')
         if self.markets is None:
             self.load_markets()
-        paginate = self.safe_bool(params, 'paginate')
-        if paginate is True:
+        paginate = self.safe_bool(params, 'paginate', False)
+        if paginate:
             paramsPaginate = self.omit(params, 'paginate')
             paramsPaginate['timeframe'] = timeframe
             return self.fetch_paginated_call_cursor('fetchOpenInterestHistory', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', None, 200)
         market = self.market(symbol)
-        if (market['spot'] is True) or (market['option'] is True):
+        if (self.safe_bool(market, 'spot', False)) or (self.safe_bool(market, 'option', False)):
             raise BadRequest(self.id + ' fetchOpenInterestHistory() symbol does not support market ' + symbol)
         request = {
             'symbol': market['id'],
@@ -7279,8 +7314,9 @@ classic accounts only/ spot not supported*  fetches information on an order made
         endTime = self.safe_integer_2(params, 'until', 'endTime')
         paramsOmitted = self.omit(params, ['until'])
         if endTime is None:
-            endTime = sinceResolved + 2592000000  # since + 30 days
-        request['endTime'] = endTime
+            request['endTime'] = sinceResolved + 2592000000  # since + 30 days
+        else:
+            request['endTime'] = endTime
         response = self.privateGetV5SpotMarginTradeInterestRateHistory(self.extend(request, paramsOmitted))
         #
         #   {
@@ -7586,9 +7622,9 @@ classic accounts only/ spot not supported*  fetches information on an order made
         request = {
             'symbol': market['id'],
         }
-        if market['linear'] is True:
+        if self.safe_bool(market, 'linear', False):
             request['category'] = 'linear'
-        elif market['inverse'] is True:
+        elif self.safe_bool(market, 'inverse', False):
             request['category'] = 'inverse'
         response = self.publicGetV5MarketRiskLimit(self.extend(request, params))
         #
@@ -7631,9 +7667,8 @@ classic accounts only/ spot not supported*  fetches information on an order made
         if self.markets is None:
             self.load_markets()
         request = {}
-        market = None
         market = self.market(symbol)
-        if (market['spot'] is True) or (market['option'] is True):
+        if (self.safe_bool(market, 'spot', False)) or (self.safe_bool(market, 'option', False)):
             raise BadRequest(self.id + ' fetchMarketLeverageTiers() symbol does not support market ' + symbol)
         request['symbol'] = market['id']
         return self.fetch_derivatives_market_leverage_tiers(symbol, params)
@@ -7649,7 +7684,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
         marketId = self.safe_string(fee, 'symbol')
         defaultType = 'contract'
         if market is not None:
-            defaultType = self.safe_string(market, 'type')
+            defaultType = self.safe_string(market, 'type', 'contract')
         symbol = self.safe_symbol(marketId, market, None, defaultType)
         return {
             'info': fee,
@@ -7734,12 +7769,13 @@ classic accounts only/ spot not supported*  fetches information on an order made
         #         "time": 1676360412576
         #     }
         #
-        fees = self.safe_dict(response, 'result', {})
-        fees = self.safe_list(fees, 'list', [])
+        feeRates = self.safe_dict(response, 'result', {})
+        fees = self.safe_list(feeRates, 'list', [])
         result = {}
         for i in range(0, len(fees)):
-            fee = self.parse_trading_fee(fees[i])
-            symbol = fee['symbol']
+            feeRow = self.safe_dict(fees, i, {})
+            fee = self.parse_trading_fee(feeRow)
+            symbol = self.safe_string(fee, 'symbol')
             if symbol is not None:
                 result[symbol] = fee
         return result
@@ -7779,6 +7815,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
             },
             'networks': {},
         }
+        networks = {}
         if chainsLength != 0:
             for i in range(0, chainsLength):
                 chain = self.safe_dict(chains, i)
@@ -7786,13 +7823,16 @@ classic accounts only/ spot not supported*  fetches information on an order made
                 currencyCode = self.safe_string(currency, 'code')
                 networkCode = self.network_id_to_code(networkId, currencyCode)
                 if networkCode is not None:
-                    result['networks'][networkCode] = {
+                    networks[networkCode] = {
                         'deposit': {'fee': None, 'percentage': None},
                         'withdraw': {'fee': self.safe_number(chain, 'withdrawFee'), 'percentage': False},
                     }
                 if chainsLength == 1:
-                    result['withdraw']['fee'] = self.safe_number(chain, 'withdrawFee')
-                    result['withdraw']['percentage'] = False
+                    result['withdraw'] = {
+                        'fee': self.safe_number(chain, 'withdrawFee'),
+                        'percentage': False,
+                    }
+        result['networks'] = networks
         return result
 
     def fetch_deposit_withdraw_fees(self, codes: Strings = None, params: dict = {}) -> DepositWithdrawFees:
@@ -7862,8 +7902,9 @@ classic accounts only/ spot not supported*  fetches information on an order made
         request = {}
         market = None
         if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
         type, paramsValue = self.get_bybit_type('fetchSettlementHistory', market, params)
         if type == 'spot':
             raise NotSupported(self.id + ' fetchSettlementHistory() is not supported for spot market')
@@ -7915,8 +7956,9 @@ classic accounts only/ spot not supported*  fetches information on an order made
         request = {}
         market = None
         if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
         type, paramsValue = self.get_bybit_type('fetchMySettlementHistory', market, params)
         if type == 'spot':
             raise NotSupported(self.id + ' fetchMySettlementHistory() is not supported for spot market')
@@ -8016,7 +8058,8 @@ classic accounts only/ spot not supported*  fetches information on an order made
         #
         result = []
         for i in range(0, len(settlements)):
-            result.append(self.parse_settlement(settlements[i], market))
+            settlementRow = self.extend({}, settlements[i])
+            result.append(self.parse_settlement(settlementRow, market))
         return result
 
     def fetch_volatility_history(self, code: str, params: dict = {}) -> list[dict]:
@@ -8136,7 +8179,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
         timestamp = self.safe_integer(response, 'time')
         result = self.safe_dict(response, 'result', {})
         data = self.safe_list(result, 'list', [])
-        greeks = self.parse_greeks(data[0], market)
+        greeks = self.parse_greeks(self.safe_dict(data, 0, {}), market)
         return self.extend(greeks, {
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
@@ -8161,12 +8204,11 @@ classic accounts only/ spot not supported*  fetches information on an order made
             'category': 'option',
             'baseCoin': baseCoin,
         }
-        market = None
         if symbolsNormalized is not None:
             symbolsLength = len(symbolsNormalized)
             if symbolsLength == 1:
-                market = self.market(symbolsNormalized[0])
-                request['symbol'] = market['id']
+                symbolMarket = self.market(symbolsNormalized[0])
+                request['symbol'] = symbolMarket['id']
         response = self.publicGetV5MarketTickers(self.extend(request, params))
         #
         #     {
@@ -8291,8 +8333,9 @@ classic accounts only/ spot not supported*  fetches information on an order made
         }
         market = None
         if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
         type, paramsValue = self.get_bybit_type('fetchMyLiquidations', market, paramsPaginate)
         request['category'] = type
         if limit is not None:
@@ -8412,11 +8455,17 @@ classic accounts only/ spot not supported*  fetches information on an order made
         lastIndex = total - 1
         last = self.safe_dict(result, lastIndex, {})
         cursorValue = self.safe_string(first, 'nextPageCursor')
-        last['info'] = {
-            'nextPageCursor': cursorValue,
-        }
-        result[lastIndex] = last
-        return self.to_array(result)
+        lastRow = self.extend(last, {
+            'info': {
+                'nextPageCursor': cursorValue,
+            },
+        })
+        rows = []
+        for i in range(0, lastIndex):
+            rows.append(self.safe_dict(result, i, {}))
+        if total > 0:
+            rows.append(lastRow)
+        return rows
 
     def fetch_leverage_tiers(self, symbols: Strings = None, params: dict = {}) -> LeverageTiers:
         """
@@ -8432,11 +8481,10 @@ classic accounts only/ spot not supported*  fetches information on an order made
         """
         if self.markets is None:
             self.load_markets()
-        market = None
         symbol = None
         if symbols is not None:
             market = self.market(symbols[0])
-            if market['spot'] is True:
+            if self.safe_bool(market, 'spot', False):
                 raise NotSupported(self.id + ' fetchLeverageTiers() is not supported for spot market')
             symbol = self.safe_string(market, 'symbol')
         data = self.get_leverage_tiers_paginated(symbol, self.extend({'paginate': True, 'paginationCalls': 200}, params))
@@ -8466,12 +8514,14 @@ classic accounts only/ spot not supported*  fetches information on an order made
         for i in range(0, len(keys)):
             marketId = keys[i]
             entry = grouped[marketId]
+            normalizedEntry = []
             for j in range(0, len(entry)):
-                id = self.safe_integer(entry[j], 'id')
-                entry[j]['id'] = id
+                item = self.extend({}, entry[j])
+                item['id'] = self.safe_integer(item, 'id')
+                normalizedEntry.append(item)
             market = self.safe_market(marketId, None, None, 'contract')
-            symbol = market['symbol']
-            tiers[symbol] = self.parse_market_leverage_tiers(self.sort_by(entry, 'id'), market)
+            symbol = self.safe_string(market, 'symbol', '')
+            tiers[symbol] = self.parse_market_leverage_tiers(self.sort_by(normalizedEntry, 'id'), market)
         return tiers
 
     def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
@@ -8489,23 +8539,23 @@ classic accounts only/ spot not supported*  fetches information on an order made
         #  ]
         #
         tiers = []
+        minNotional = self.parse_number('0')
         for i in range(0, len(info)):
             tier = self.safe_dict(info, i)
             marketId = self.safe_string(tier, 'symbol')
             marketResolved = self.safe_market(marketId, market, None, 'contract')
-            minNotional = self.parse_number('0')
-            if i != 0:
-                minNotional = self.safe_number(info[i - 1], 'riskLimitValue')
+            tierMaxNotional = self.safe_number(tier, 'riskLimitValue')
             tiers.append({
                 'tier': self.safe_integer(tier, 'id'),
                 'symbol': self.safe_symbol(marketId, marketResolved),
                 'currency': marketResolved['settle'],
                 'minNotional': minNotional,
-                'maxNotional': self.safe_number(tier, 'riskLimitValue'),
+                'maxNotional': tierMaxNotional,
                 'maintenanceMarginRate': self.safe_number(tier, 'maintenanceMargin'),
                 'maxLeverage': self.safe_number(tier, 'maxLeverage'),
                 'info': tier,
             })
+            minNotional = tierMaxNotional
         return tiers
 
     def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
@@ -8531,8 +8581,9 @@ classic accounts only/ spot not supported*  fetches information on an order made
         }
         market = None
         if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
         type, paramsValue = self.get_bybit_type('fetchFundingHistory', market, paramsPaginate)
         request['category'] = type
         if symbol is not None:
@@ -8586,8 +8637,8 @@ classic accounts only/ spot not supported*  fetches information on an order made
         marketId = self.safe_string(income, 'symbol')
         marketResolved = self.safe_market(marketId, market, None, 'contract')
         code = 'USDT'
-        if marketResolved['inverse'] is True:
-            code = marketResolved['quote']
+        if self.safe_bool(marketResolved, 'inverse', False):
+            code = self.safe_string(marketResolved, 'quote', 'USDT')
         timestamp = self.safe_integer(income, 'execTime')
         return {
             'info': income,
@@ -8867,8 +8918,10 @@ classic accounts only/ spot not supported*  fetches information on an order made
         """
         if self.markets is None:
             self.load_markets()
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin is True) or (enableUnifiedAccount is True)
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnifiedMargin = self.safe_bool(unifiedEnabled, 0, False)
+        enableUnifiedAccount = self.safe_bool(unifiedEnabled, 1, False)
+        isUnifiedAccount = enableUnifiedMargin or enableUnifiedAccount
         accountTypeDefault = 'eb_convert_spot'
         if isUnifiedAccount:
             accountTypeDefault = 'eb_convert_uta'
@@ -8916,9 +8969,9 @@ classic accounts only/ spot not supported*  fetches information on an order made
         for i in range(0, len(coins)):
             entry = coins[i]
             id = self.safe_string(entry, 'coin')
-            disableFrom = self.safe_bool(entry, 'disableFrom')
-            disableTo = self.safe_bool(entry, 'disableTo')
-            inactive = (disableFrom is True) or (disableTo is True)
+            disableFrom = self.safe_bool(entry, 'disableFrom', False)
+            disableTo = self.safe_bool(entry, 'disableTo', False)
+            inactive = disableFrom or disableTo
             code = self.safe_currency_code(id)
             if code is not None:
                 result[code] = {
@@ -8966,8 +9019,10 @@ classic accounts only/ spot not supported*  fetches information on an order made
         """
         if self.markets is None:
             self.load_markets()
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin is True) or (enableUnifiedAccount is True)
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnifiedMargin = self.safe_bool(unifiedEnabled, 0, False)
+        enableUnifiedAccount = self.safe_bool(unifiedEnabled, 1, False)
+        isUnifiedAccount = enableUnifiedMargin or enableUnifiedAccount
         accountTypeDefault = 'eb_convert_spot'
         if isUnifiedAccount:
             accountTypeDefault = 'eb_convert_uta'
@@ -9055,8 +9110,10 @@ classic accounts only/ spot not supported*  fetches information on an order made
         """
         if self.markets is None:
             self.load_markets()
-        enableUnifiedMargin, enableUnifiedAccount = self.is_unified_enabled()
-        isUnifiedAccount = (enableUnifiedMargin is True) or (enableUnifiedAccount is True)
+        unifiedEnabled = self.is_unified_enabled()
+        enableUnifiedMargin = self.safe_bool(unifiedEnabled, 0, False)
+        enableUnifiedAccount = self.safe_bool(unifiedEnabled, 1, False)
+        isUnifiedAccount = enableUnifiedMargin or enableUnifiedAccount
         accountTypeDefault = 'eb_convert_spot'
         if isUnifiedAccount:
             accountTypeDefault = 'eb_convert_uta'
@@ -9471,16 +9528,17 @@ classic accounts only/ spot not supported*  fetches information on an order made
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
             raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
-        url = self.implode_hostname(apiUrl) + '/' + path
+        baseUrl = self.implode_hostname(apiUrl) + '/' + path
+        url = baseUrl
         if apiName == 'public':
             if len(params) > 0:
-                url += '?' + self.rawencode(params)
+                url = self.implode_hostname(apiUrl) + '/' + path + '?' + self.rawencode(params)
         elif apiName == 'private':
             self.check_required_credentials()
-            isOpenapi = url.find('openapi') >= 0
-            isV3UnifiedMargin = url.find('unified/v3') >= 0
-            isV3Contract = url.find('contract/v3') >= 0
-            isV5UnifiedAccount = url.find('v5') >= 0
+            isOpenapi = baseUrl.find('openapi') >= 0
+            isV3UnifiedMargin = baseUrl.find('unified/v3') >= 0
+            isV3Contract = baseUrl.find('contract/v3') >= 0
+            isV5UnifiedAccount = baseUrl.find('v5') >= 0
             timestamp = str(self.nonce())
             if isOpenapi:
                 if len(params) > 0:
@@ -9502,26 +9560,26 @@ classic accounts only/ spot not supported*  fetches information on an order made
                     'Content-Type': 'application/json',
                     'X-BAPI-API-KEY': self.apiKey,
                     'X-BAPI-TIMESTAMP': timestamp,
-                    'X-BAPI-RECV-WINDOW': str(self.options['recvWindow']),
+                    'X-BAPI-RECV-WINDOW': self.safe_string(self.options, 'recvWindow', ''),
                 }
                 if isV3UnifiedMargin or isV3Contract:
                     requestHeaders['X-BAPI-SIGN-TYPE'] = '2'
                 query = self.extend({}, params)
                 queryEncoded = self.rawencode(query)
-                auth_base = str(timestamp) + self.apiKey + str(self.options['recvWindow'])
+                auth_base = timestamp + self.apiKey + self.safe_string(self.options, 'recvWindow', '')
                 authFull = None
                 if method == 'POST':
                     requestBody = self.json(query)
                     authFull = auth_base + requestBody
                 else:
                     authFull = auth_base + queryEncoded
-                    url += '?' + queryEncoded
+                    url = self.implode_hostname(apiUrl) + '/' + path + '?' + queryEncoded
                 signature = None
                 if self.secret.find('PRIVATE KEY') > -1:
                     signature = self.rsa(authFull, self.secret, 'sha256')
                 else:
                     signature = self.hmac(self.encode(authFull), self.encode(self.secret), hashlib.sha256)
-                requestHeaders['X-BAPI-SIGN'] = signature
+                requestHeaders = self.extend(requestHeaders, {'X-BAPI-SIGN': signature})
             else:
                 query = self.extend(params, {
                     'api_key': self.apiKey,
@@ -9530,13 +9588,11 @@ classic accounts only/ spot not supported*  fetches information on an order made
                 })
                 sortedQuery = self.keysort(query)
                 auth = self.rawencode(sortedQuery, True)
-                signature = None
+                signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
                 if self.secret.find('PRIVATE KEY') > -1:
                     signature = self.rsa(auth, self.secret, 'sha256')
-                else:
-                    signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
                 if method == 'POST':
-                    isSpot = url.find('spot') >= 0
+                    isSpot = baseUrl.find('spot') >= 0
                     extendedQuery = self.extend(query, {
                         'sign': signature,
                     })
@@ -9551,8 +9607,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
                             'Content-Type': 'application/json',
                         }
                 else:
-                    url += '?' + self.rawencode(sortedQuery, True)
-                    url += '&sign=' + signature
+                    url = baseUrl + '?' + self.rawencode(sortedQuery, True) + '&sign=' + signature
         if method == 'POST':
             brokerId = self.safe_string(self.options, 'brokerId', 'CCXT')
             headersBase = requestHeaders
@@ -9562,7 +9617,7 @@ classic accounts only/ spot not supported*  fetches information on an order made
         headersResolved = requestHeaders
         return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
@@ -9592,11 +9647,9 @@ classic accounts only/ spot not supported*  fetches information on an order made
                 # POST https://api.bybit.com/v2/private/position/switch-isolated 200 OK
                 # {"ret_code":30084,"ret_msg":"Isolated not modified","ext_code":"","ext_info":"","result":null,"time_now":"1642005219.937988","rate_limit_status":73,"rate_limit_reset_ms":1642005219894,"rate_limit":75}
                 return None
-            feedback = None
+            feedback = self.id + ' ' + body
             if errorCode == '10005' and url.find('order') < 0:
                 feedback = self.id + ' private api uses /user/v3/private/query-api to check if you have a unified account. The API key of user id must own one of permissions: "Account Transfer", "Subaccount Transfer", "Withdrawal" ' + body
-            else:
-                feedback = self.id + ' ' + body
             if body.find('Withdraw address chain or destination tag are not equal') > -1:
                 feedback = feedback + '; You might also need to ensure the address is whitelisted'
             self.throw_broadly_matched_exception(self.exceptions['broad'], body, feedback)

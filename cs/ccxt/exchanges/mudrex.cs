@@ -225,20 +225,20 @@ public partial class mudrex : Exchange
         });
     }
 
-    public override Dictionary<string, object> sign(string path, object api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
-        object apiName = getValue(api, 0);
+        string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
         IDictionary<string, object> apiUrls = this.safeDict(this.urls, "api", new Dictionary<string, object>() {});
         string? bs = this.safeString(apiUrls, apiName);
         if ((bs == null))
         {
-            throw new ExchangeError ((string)((this.id + " unknown API namespace: ") + (apiName))) ;
+            throw new ExchangeError (((this.id + " unknown API namespace: ") + apiName)) ;
         }
         string url = ((bs + "/") + this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         Dictionary<string, object> requestHeaders = new Dictionary<string, object>() {};
         string? brokerId = this.safeString(this.options, "broker");
         if ((brokerId != null))
@@ -246,7 +246,7 @@ public partial class mudrex : Exchange
             requestHeaders["Partner-Id"] = brokerId;
         }
         string methodUpper = method.ToUpper();
-        if ((apiName is "private"))
+        if (apiName == "private")
         {
             this.checkRequiredCredentials();
             requestHeaders["X-Authentication"] = this.secret;
@@ -280,7 +280,7 @@ public partial class mudrex : Exchange
                 };
             }
         }
-        if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+        if (!this.isEmpty(query))
         {
             url = url + ("?" + this.urlencode(query));
         }
@@ -292,11 +292,11 @@ public partial class mudrex : Exchange
         };
     }
 
-    public override object handleErrors(object code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
-        if ((response == null) || !(response is IDictionary<string, object>))
+        if ((response == null))
         {
-            return null;
+            return ((bool?)((object)(null)));
         }
         bool? success = this.safeBool(response, "success", true);
         if (success != true)
@@ -305,16 +305,16 @@ public partial class mudrex : Exchange
             IDictionary<string, object> first = this.safeDict(errors, 0, new Dictionary<string, object>() {});
             string? text = this.safeString(first, "text", this.json(response));
             string? errCode = this.safeString(first, "code");
-            this.throwExactlyMatchedException((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("exact") ? ((IDictionary<string, object>)this.exceptions)["exact"] : null), text, ((this.id + " ") + text));
-            this.throwExactlyMatchedException((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("exact") ? ((IDictionary<string, object>)this.exceptions)["exact"] : null), errCode, ((this.id + " ") + text));
-            this.throwBroadlyMatchedException((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("broad") ? ((IDictionary<string, object>)this.exceptions)["broad"] : null), text, ((this.id + " ") + text));
+            this.throwExactlyMatchedException(this.exceptionsExact, text, ((this.id + " ") + text));
+            this.throwExactlyMatchedException(this.exceptionsExact, errCode, ((this.id + " ") + text));
+            this.throwBroadlyMatchedException(this.exceptionsBroad, text, ((this.id + " ") + text));
             string msg = ((this.id + " ") + text);
             string low = text.ToLower();
-            if (isEqual(code, 401) || low.IndexOf("auth", StringComparison.Ordinal) >= 0)
+            if ((code == 401) || low.IndexOf("auth", StringComparison.Ordinal) >= 0)
             {
                 throw new AuthenticationError (msg) ;
             }
-            if (isEqual(code, 429) || low.IndexOf("rate", StringComparison.Ordinal) >= 0)
+            if ((code == 429) || low.IndexOf("rate", StringComparison.Ordinal) >= 0)
             {
                 throw new RateLimitExceeded (msg) ;
             }
@@ -322,16 +322,16 @@ public partial class mudrex : Exchange
             {
                 throw new InsufficientFunds (msg) ;
             }
-            if (isEqual(code, 400))
+            if ((code == 400))
             {
                 throw new BadRequest (msg) ;
             }
             throw new ExchangeError (msg) ;
         }
-        return null;
+        return ((bool?)((object)(null)));
     }
 
-    public override IList<object> parseOHLCV(object ohlcv, object market = null)
+    public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
         //
         //     [ 1782984660, 60681, 60797.6, 60671.8, 60693.3, 275.741 ]
@@ -354,7 +354,7 @@ public partial class mudrex : Exchange
      * @param {string} [params.price] "mark" to fetch mark price candles
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -366,7 +366,9 @@ public partial class mudrex : Exchange
         Dictionary<string, object> market = this.market(symbol);
         string? priceType = this.safeString(parameters, "price");
         // the endpoint expects the pair in "BASE/QUOTE" format (comma-separated for multiple)
-        string? assetPair = ((string)add(add((market.ContainsKey("baseId") ? market["baseId"] : null), "/"), (market.ContainsKey("quoteId") ? market["quoteId"] : null)));
+        string baseIdString = this.safeString(market, "baseId", "");
+        string? quoteIdString = this.safeString(market, "quoteId", "");
+        string assetPair = ((baseIdString + "/") + quoteIdString);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "assets", assetPair },
             { "aggregation", this.safeString(this.timeframes, timeframeVar, timeframeVar) },
@@ -376,13 +378,21 @@ public partial class mudrex : Exchange
         Int64? requestLimit = ((limit == null)) ? 500 : limit;
         Int64 now = this.seconds();
         Int64? windowLength = (duration * requestLimit);
-        object defaultStart = (now - windowLength);
-        Int64? startTime = this.parseToInt(((since != null)) ? (((double?)since / 1000)) : defaultStart);
-        Int64? windowEnd = this.parseToInt(add(startTime, (duration * requestLimit)));
+        Int64? defaultStart = (now - windowLength);
+        Int64? startTime = this.parseToInt(defaultStart);
+        if ((since != null))
+        {
+            startTime = this.parseToInt(((double?)since / 1000));
+        }
+        Int64? windowEnd = this.parseToInt((startTime + (duration * requestLimit)));
         Int64? until = this.safeInteger(parameters, "until");
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"price", "until"}));
-        Int64? cappedEnd = ((windowEnd > now)) ? now : windowEnd;
-        Int64? endTime = this.parseToInt(((until != null)) ? (((double?)until / 1000)) : cappedEnd);
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"price", "until"});
+        Int64? cappedEnd = (windowEnd > now) ? now : windowEnd;
+        Int64? endTime = this.parseToInt(cappedEnd);
+        if ((until != null))
+        {
+            endTime = this.parseToInt(((double?)until / 1000));
+        }
         request["start_time"] = startTime;
         request["end_time"] = endTime;
         Dictionary<string, object> response = null;
@@ -421,12 +431,12 @@ public partial class mudrex : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> FetchMarkOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> FetchMarkOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
         parameters ??= new Dictionary<string, object>();
-        return await this.FetchOHLCV(symbol,timeframeVar,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit), this.extend(parameters, new Dictionary<string, object>() {
+        return await this.FetchOHLCV(symbol,timeframeVar, since, limit, this.extend(parameters, new Dictionary<string, object>() {
             { "price", "mark" },
         }));
     }
@@ -440,7 +450,7 @@ public partial class mudrex : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure](https://docs.ccxt.com/#/?id=ticker-structure)
      */
-    public async override Task<ccxt.Ticker> FetchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> FetchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -466,7 +476,7 @@ public partial class mudrex : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [ticker structures](https://docs.ccxt.com/#/?id=ticker-structure)
      */
-    public async override Task<ccxt.Tickers> FetchTickers(IList<object> symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> FetchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -475,33 +485,38 @@ public partial class mudrex : Exchange
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         Dictionary<string, object> response = await this.privateGetFutures(this.extend(request, parameters));
-        object data = this.safeValue(response, "data", new List<object>() {});
-        object rows = ((data is IList<object>) || (data.GetType().IsGenericType && data.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) ? data : this.safeList(data, "items", new List<object>() {});
-        Dictionary<string, object> resultTickers = new Dictionary<string, object>() {};
-        for (int i = 0; i < getArrayLength(rows); i++)
+        List<object> rows = new List<object>() {};
+        rows = this.safeList(response, "data", new List<object>() {});
+        int rowsLength = (rows?.Count ?? 0);
+        if ((rowsLength == 0))
         {
-            object t = getValue(rows, i);
+            rows = this.safeList(this.safeDict(response, "data", new Dictionary<string, object>() {}), "items", new List<object>() {});
+        }
+        Dictionary<string, object> resultTickers = new Dictionary<string, object>() {};
+        for (int i = 0; i < (rows?.Count ?? 0); i++)
+        {
+            IDictionary<string, object> t = ((IDictionary<string, object>)(rows != null && i < rows.Count ? rows[i] : null));
             string? sym = this.safeString(t, "symbol");
             if ((sym == null))
             {
                 continue;
             }
             Dictionary<string, object> m = this.safeMarket(sym);
-            string? symbol = ((string)(m != null && m.ContainsKey("symbol") ? m["symbol"] : null));
+            string? symbol = this.safeString(m, "symbol", "");
             if ((symbols != null) && !this.inArray(symbol, symbols))
             {
                 continue;
             }
-            resultTickers[(string)symbol] = ccxt.BaseExchange.FromTicker(this.parseTicker(t, m));
+            resultTickers[(string)symbol] = ccxt.BaseExchange.FromTicker(this.parseTicker(this.safeDict(rows, i, new Dictionary<string, object>() {}), m));
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers(resultTickers, "symbol", symbols));
+        return ccxt.BaseExchange.ToTickers(this.filterByArrayTickers((resultTickers == null ? null : new List<object>(resultTickers.Values)), "symbol", symbols));
     }
 
-    public override ccxt.Ticker parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         string? ms = this.safeString(ticker, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(ms, market);
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        string? symbol = this.safeString(marketResolved, "symbol", "");
         double? pct = this.safeNumber(ticker, "change_perc");
         return this.safeTicker(new Dictionary<string, object>() {
             { "symbol", symbol },
@@ -535,11 +550,11 @@ public partial class mudrex : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
-    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(object parameters = null)
+    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         List<object> aggregated = new List<object>() {};
-        object offset = 0;
+        Int64 offset = 0;
         int pageLimit = 100;
         bool paging = true;
         while (paging)
@@ -549,25 +564,25 @@ public partial class mudrex : Exchange
                 { "offset", offset },
             }, parameters);
             Dictionary<string, object> response = await this.privateGetFutures(q);
-            object data = this.safeValue(response, "data", new List<object>() {});
-            IList<object> items = new List<object>() {};
-            if ((data is IDictionary<string, object>) && !((data is IList<object>) || (data.GetType().IsGenericType && data.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            IDictionary<string, object> dataDict = this.safeDict(response, "data");
+            List<object> items = new List<object>() {};
+            if ((dataDict != null))
             {
-                items = this.safeList(data, "items", new List<object>() {});
+                items = this.safeList(dataDict, "items", new List<object>() {});
                 // hoisted - inline length reads within conditionals become strlen for php, fatal on arrays
                 int itemsLength = (items?.Count ?? 0);
                 if ((itemsLength == 0))
                 {
-                    items = this.safeList(data, "results", new List<object>() {});
+                    items = this.safeList(dataDict, "results", new List<object>() {});
                     itemsLength = (items?.Count ?? 0);
                 }
-                if (((itemsLength == 0)) && (inOp(data, "symbol")))
+                if (((itemsLength == 0)) && (dataDict.ContainsKey("symbol")))
                 {
-                    items = new List<object>() {data};
+                    items = new List<object>() {dataDict};
                 }
             } else
             {
-                items = this.toArray(data);
+                items = this.safeList(response, "data", new List<object>() {});
             }
             int numItems = (items?.Count ?? 0);
             if ((numItems == 0))
@@ -633,8 +648,8 @@ public partial class mudrex : Exchange
             { "contract", true },
             { "linear", true },
             { "inverse", false },
-            { "taker", this.safeNumber(getValue(this.fees, "trading"), "taker") },
-            { "maker", this.safeNumber(getValue(this.fees, "trading"), "maker") },
+            { "taker", this.safeNumber((this.fees != null && this.fees.ContainsKey("trading") ? this.fees["trading"] : null), "taker") },
+            { "maker", this.safeNumber((this.fees != null && this.fees.ContainsKey("trading") ? this.fees["trading"] : null), "maker") },
             { "contractSize", this.safeNumber(asset, "contract_size", 1) },
             { "expiry", null },
             { "expiryDatetime", null },
@@ -673,7 +688,7 @@ public partial class mudrex : Exchange
      * @param {string} [params.trade_currency] the settlement currency to query the balance for
      * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    public async override Task<ccxt.Balances> FetchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -711,11 +726,10 @@ public partial class mudrex : Exchange
         {
             throw new NullResponse ((this.id + " fetchBalance() returned empty response")) ;
         }
-        response["currency"] = currency;
-        return ccxt.BaseExchange.ToBalances(this.parseBalance(response));
+        return ccxt.BaseExchange.ToBalances(this.parseBalance(this.extend(response, new Dictionary<string, object>() {     { "currency", currency }, })));
     }
 
-    public override Dictionary<string, object> parseBalance(object response)
+    public override Dictionary<string, object> parseBalance(IDictionary<string, object> response)
     {
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
         string? currency = this.safeString(response, "currency", "USDT");
@@ -748,7 +762,7 @@ public partial class mudrex : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [leverage structure](https://docs.ccxt.com/#/?id=leverage-structure)
      */
-    public async override Task<ccxt.Leverage> FetchLeverage(string symbol, object parameters = null)
+    public async override Task<ccxt.Leverage> FetchLeverage(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -762,7 +776,7 @@ public partial class mudrex : Exchange
         };
         Dictionary<string, object> response = await this.privateGetFuturesAssetIdLeverage(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToLeverage(new Dictionary<string, object>() {             { "info", response },             { "symbol", symbol },             { "marginMode", this.safeStringLower(data, "margin_type") },             { "longLeverage", this.safeNumber(data, "leverage") },             { "shortLeverage", this.safeNumber(data, "leverage") },         });
+        return new ccxt.Leverage(new Dictionary<string, object>() {             { "info", response },             { "symbol", symbol },             { "marginMode", this.safeStringLower(data, "margin_type") },             { "longLeverage", this.safeNumber(data, "leverage") },             { "shortLeverage", this.safeNumber(data, "leverage") },         });
     }
 
     /**
@@ -776,7 +790,7 @@ public partial class mudrex : Exchange
      * @param {string} [params.marginType] 'ISOLATED' (default) or 'CROSSED'
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, object parameters = null)
+    public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -795,9 +809,9 @@ public partial class mudrex : Exchange
             { "margin_type", marginType },
             { "leverage", leverage },
         };
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"marginType"}));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"marginType"});
         Dictionary<string, object> response = await this.privatePostFuturesAssetIdLeverage(this.extend(request, paramsOmitted));
-        return ccxt.BaseExchange.ToDict(response);
+        return response;
     }
 
     /**
@@ -823,7 +837,7 @@ public partial class mudrex : Exchange
      * @param {string} [params.trade_currency] the settlement currency for the order
      * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, object parameters = null)
+    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -842,7 +856,7 @@ public partial class mudrex : Exchange
             {
                 throw new ArgumentsRequired ((this.id + " createOrder() requires a positionId parameter to place a stopLossPrice or takeProfitPrice order")) ;
             }
-            IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"stopLossPrice", "takeProfitPrice", "positionId", "position_id"}));
+            Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"stopLossPrice", "takeProfitPrice", "positionId", "position_id"});
             Dictionary<string, object> riskRequest = new Dictionary<string, object>() {
                 { "position_id", positionId },
             };
@@ -858,7 +872,7 @@ public partial class mudrex : Exchange
             }
             Dictionary<string, object> riskResponse = await this.privatePostFuturesPositionsPositionIdRiskorder(this.extend(riskRequest, paramsOmitted));
             IDictionary<string, object> riskData = this.safeDict(riskResponse, "data", riskResponse);
-            return this.parseOrder(riskData, market);
+            return this.parseOrder(this.extend(new Dictionary<string, object>() {}, riskData), market);
         }
         Int64? lev = this.safeInteger(parameters, "leverage", 1);
         if (((type == "market")) && ((price == null)))
@@ -888,7 +902,7 @@ public partial class mudrex : Exchange
             request["is_stoploss"] = true;
             request["stoploss_price"] = this.priceToPrecision(symbol, this.safeStringN(stopLoss, new List<object>() {"triggerPrice", "stopPrice", "price"}));
         }
-        IDictionary<string, object> orderParams = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"leverage", "reduceOnly", "takeProfit", "stopLoss"}));
+        Dictionary<string, object> orderParams = this.omit(parameters, new List<object>() {"leverage", "reduceOnly", "takeProfit", "stopLoss"});
         Dictionary<string, object> response = await this.privatePostFuturesAssetIdOrder(this.extend(request, orderParams));
         IDictionary<string, object> data = this.safeDict(response, "data", response);
         // the create response omits the order/trigger type, so parse a merged copy - the base derivations, like timeInForce, need to see them - then keep the untouched raw payload under info
@@ -915,7 +929,7 @@ public partial class mudrex : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public async override Task<ccxt.Order> EditOrder(string id, string symbol, string type, string side, double? amount = null, double? price = null, object parameters = null)
+    public async override Task<ccxt.Order> EditOrder(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -940,7 +954,7 @@ public partial class mudrex : Exchange
         }
         Dictionary<string, object> response = await this.privatePatchFuturesOrdersOrderId(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "data", response);
-        return this.parseOrder(data, market);
+        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, data), market);
     }
 
     public virtual string? parseOrderStatus(string? status)
@@ -961,7 +975,7 @@ public partial class mudrex : Exchange
         return this.safeString(statuses, status, status);
     }
 
-    public override ccxt.Order parseOrder(object order, IDictionary<string, object> market = null)
+    public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         string? oms = this.safeString(order, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(oms, market);
@@ -1005,7 +1019,7 @@ public partial class mudrex : Exchange
         }
         Int64? ts = this.parse8601(this.safeString(order, "created_at"));
         string? status = this.parseOrderStatus(this.safeStringLower(order, "status"));
-        string? sym = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        string? sym = this.safeString(marketResolved, "symbol", "");
         return this.safeOrder(new Dictionary<string, object>() {
             { "info", order },
             { "id", oid },
@@ -1046,7 +1060,7 @@ public partial class mudrex : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1063,7 +1077,7 @@ public partial class mudrex : Exchange
         };
         Dictionary<string, object> response = await this.privateDeleteFuturesOrdersOrderId(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "data", response);
-        return this.parseOrder(data, market);
+        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, data), market);
     }
 
     /**
@@ -1076,7 +1090,7 @@ public partial class mudrex : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public async override Task<ccxt.Order> FetchOrder(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> FetchOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1093,7 +1107,7 @@ public partial class mudrex : Exchange
         };
         Dictionary<string, object> response = await this.privateGetFuturesOrdersOrderId(this.extend(request, parameters));
         IDictionary<string, object> data = this.safeDict(response, "data", response);
-        return this.parseOrder(data, market);
+        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, data), market);
     }
 
     /**
@@ -1108,7 +1122,7 @@ public partial class mudrex : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public async virtual Task<List<ccxt.Order>> FetchOrdersByState(object state, string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async virtual Task<List<ccxt.Order>> FetchOrdersByState(string state, string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1122,24 +1136,23 @@ public partial class mudrex : Exchange
         }
         Dictionary<string, object> request = this.extend(q, parameters);
         Dictionary<string, object> response = null;
-        if ((state is "closed"))
+        if ((state == "closed"))
         {
             response = await this.privateGetFuturesOrdersHistory(request);
         } else
         {
             response = await this.privateGetFuturesOrders(request);
         }
-        object data = this.safeValue(response, "data", new List<object>() {});
-        IList<object> rows = this.toArray(data);
+        List<object> rows = this.safeList(response, "data", new List<object>() {});
         IDictionary<string, object> market = null;
         if ((symbol != null))
         {
             market = this.market(symbol);
         }
         List<object> orders = new List<object>() {};
-        for (int i = 0; i < (rows?.Count ?? 0); i++)
+        for (int i = 0; i < rows.Count; i++)
         {
-            orders.Add(ccxt.BaseExchange.FromOrder(this.parseOrder(rows[i], market)));
+            orders.Add(ccxt.BaseExchange.FromOrder(this.parseOrder(this.safeDict(rows, i, new Dictionary<string, object>() {}), market)));
         }
         return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbol, since, limit));
     }
@@ -1155,10 +1168,10 @@ public partial class mudrex : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public async override Task<List<ccxt.Order>> FetchOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return await this.FetchOrdersByState("closed", symbol,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit), parameters);
+        return await this.FetchOrdersByState("closed", symbol, since, limit, parameters);
     }
 
     /**
@@ -1172,10 +1185,10 @@ public partial class mudrex : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return await this.FetchOrdersByState("open", symbol,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit), parameters);
+        return await this.FetchOrdersByState("open", symbol, since, limit, parameters);
     }
 
     /**
@@ -1189,10 +1202,10 @@ public partial class mudrex : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public async override Task<List<ccxt.Order>> FetchClosedOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchClosedOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return await this.FetchOrdersByState("closed", symbol,ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit), parameters);
+        return await this.FetchOrdersByState("closed", symbol, since, limit, parameters);
     }
 
     /**
@@ -1205,7 +1218,7 @@ public partial class mudrex : Exchange
      * @param {string} [params.trade_currency] the settlement currency to query positions for
      * @returns {object[]} a list of [position structures](https://docs.ccxt.com/#/?id=position-structure)
      */
-    public async override Task<List<ccxt.Position>> FetchPositions(IList<object> symbols = null, object parameters = null)
+    public async override Task<List<ccxt.Position>> FetchPositions(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1214,19 +1227,13 @@ public partial class mudrex : Exchange
         }
         Dictionary<string, object> q = new Dictionary<string, object>() {};
         Dictionary<string, object> response = await this.privateGetFuturesPositions(this.extend(q, parameters));
-        object data = this.safeValue(response, "data", new List<object>() {});
-        if ((data == null))
-        {
-            return ccxt.BaseExchange.ToPositionList(new List<object>() {});
-        }
-        IList<object> rows = this.toArray(data);
+        List<object> rows = this.safeList(response, "data", new List<object>() {});
         List<object> outPos = new List<object>() {};
-        for (int i = 0; i < (rows?.Count ?? 0); i++)
+        for (int i = 0; i < rows.Count; i++)
         {
-            object p = rows[i];
-            string? symRaw = this.safeString(p, "symbol");
+            string? symRaw = this.safeString((rows != null && i < rows.Count ? rows[i] : null), "symbol");
             Dictionary<string, object> m = this.safeMarket(symRaw);
-            Dictionary<string, object> pos = this.parsePosition(p, m);
+            Dictionary<string, object> pos = this.parsePosition(this.safeDict(rows, i, new Dictionary<string, object>() {}), m);
             outPos.Add(pos);
         }
         return ccxt.BaseExchange.ToPositionList(this.filterByArrayPositions(outPos, "symbol", symbols));
@@ -1244,7 +1251,7 @@ public partial class mudrex : Exchange
      * @param {string} [params.trade_currency] the settlement currency to filter positions by
      * @returns {object[]} a list of [position structures](https://docs.ccxt.com/#/?id=position-structure)
      */
-    public async override Task<List<ccxt.Position>> FetchPositionsHistory(IList<object> symbols = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Position>> FetchPositionsHistory(IList<object> symbols = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1284,9 +1291,9 @@ public partial class mudrex : Exchange
         return ccxt.BaseExchange.ToPositionList(this.filterBySinceLimit(positions, since, limit));
     }
 
-    public override Dictionary<string, object> parsePosition(object position, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parsePosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
     {
-        Dictionary<string, object> marketResolved = this.safeMarket(null, market);
+        Dictionary<string, object> marketResolved = this.safeMarket(((string)null),((IDictionary<string, object>)market));
         string? ms = this.safeString(position, "symbol");
         string? symbol = this.safeSymbol(ms, marketResolved);
         // open positions use "order_type", closed positions (history) use "position_type"
@@ -1313,7 +1320,7 @@ public partial class mudrex : Exchange
             notional = this.parseNumber(Precise.stringMul(Precise.stringMul(quantityString, entryPriceString), contractSizeString));
         }
         string? initialMargin = this.safeString(position, "initial_margin");
-        return ((Dictionary<string, object>)((object)(new Dictionary<string, object>() {
+        return new Dictionary<string, object>() {
             { "info", position },
             { "id", this.safeString(position, "id") },
             { "symbol", symbol },
@@ -1340,7 +1347,7 @@ public partial class mudrex : Exchange
             { "liquidationPrice", this.safeNumber(position, "liquidation_price") },
             { "marginMode", "isolated" },
             { "percentage", null },
-        })));
+        };
     }
 
     /**
@@ -1355,7 +1362,7 @@ public partial class mudrex : Exchange
      * @param {float} [params.amount] the amount to close for a partial close, closes the whole position if not provided
      * @returns {object} an [order structure](https://docs.ccxt.com/#/?id=order-structure)
      */
-    public async override Task<ccxt.Order> ClosePosition(string symbol, string side = null, object parameters = null)
+    public async override Task<ccxt.Order> ClosePosition(string symbol, string side = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1364,22 +1371,20 @@ public partial class mudrex : Exchange
         }
         Dictionary<string, object> market = this.market(symbol);
         string? positionId = this.safeString(parameters, "position_id");
-        object amount = this.safeValue(parameters, "amount");
+        string? amount = this.safeString(parameters, "amount");
         if ((positionId == null))
         {
             List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(new List<object>() {symbol}, parameters));
-            for (int i = 0; i < (positions?.Count ?? 0); i++)
+            List<object> candidates = this.filterBy(positions, "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null));
+            if ((side != null))
             {
-                object p = positions[i];
-                if ((side != null) && !isEqual(getValue(p, "side"), side))
-                {
-                    continue;
-                }
-                if (isEqual(getValue(p, "symbol"), (market.ContainsKey("symbol") ? market["symbol"] : null)))
-                {
-                    positionId = this.safeString(p, "id");
-                    break;
-                }
+                candidates = this.filterBy(candidates, "side", side);
+            }
+            int numCandidates = (candidates?.Count ?? 0);
+            if (numCandidates > 0)
+            {
+                IDictionary<string, object> found = ((IDictionary<string, object>)(candidates != null && 0 < candidates.Count ? candidates[0] : null));
+                positionId = this.safeString(found, "id");
             }
         }
         if ((positionId == null))
@@ -1399,15 +1404,15 @@ public partial class mudrex : Exchange
             {
                 request["limit_price"] = lp;
             }
-            IDictionary<string, object> partialParams = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"order_type", "limit_price", "amount", "position_id"}));
+            Dictionary<string, object> partialParams = this.omit(parameters, new List<object>() {"order_type", "limit_price", "amount", "position_id"});
             Dictionary<string, object> partialResponse = await this.privatePostFuturesPositionsPositionIdClosePartial(this.extend(request, partialParams));
             IDictionary<string, object> partialData = this.safeDict(partialResponse, "data", partialResponse);
-            return this.parseOrder(partialData, market);
+            return this.parseOrder(this.extend(new Dictionary<string, object>() {}, partialData), market);
         }
-        IDictionary<string, object> closeParams = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"position_id"}));
+        Dictionary<string, object> closeParams = this.omit(parameters, new List<object>() {"position_id"});
         Dictionary<string, object> response = await this.privatePostFuturesPositionsPositionIdClose(this.extend(request, closeParams));
         IDictionary<string, object> data = this.safeDict(response, "data", response);
-        return this.parseOrder(data, market);
+        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, data), market);
     }
 
     /**
@@ -1421,7 +1426,7 @@ public partial class mudrex : Exchange
      * @param {string} [params.position_id] the id of the position to add margin to, resolved from the symbol if not provided
      * @returns {object} a [margin structure](https://docs.ccxt.com/#/?id=add-margin-structure)
      */
-    public async override Task<Dictionary<string, object>> addMargin(string symbol, double amount, object parameters = null)
+    public async override Task<Dictionary<string, object>> addMargin(string symbol, double amount, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1432,14 +1437,12 @@ public partial class mudrex : Exchange
         if ((positionId == null))
         {
             List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(new List<object>() {symbol}, parameters));
-            for (int i = 0; i < (positions?.Count ?? 0); i++)
+            List<object> matches = this.filterBy(positions, "symbol", symbol);
+            int numMatches = (matches?.Count ?? 0);
+            if (numMatches > 0)
             {
-                object p = positions[i];
-                if (isEqual(getValue(p, "symbol"), symbol))
-                {
-                    positionId = this.safeString(p, "id");
-                    break;
-                }
+                IDictionary<string, object> found = ((IDictionary<string, object>)(matches != null && 0 < matches.Count ? matches[0] : null));
+                positionId = this.safeString(found, "id");
             }
         }
         if ((positionId == null))
@@ -1450,9 +1453,9 @@ public partial class mudrex : Exchange
             { "position_id", positionId },
             { "margin", this.costToPrecision(symbol, amount) },
         };
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"position_id"}));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"position_id"});
         Dictionary<string, object> response = await this.privatePostFuturesPositionsPositionIdAddMargin(this.extend(request, paramsOmitted));
-        return ((Dictionary<string, object>)((object)(this.extend(response, new Dictionary<string, object>() {}))));
+        return this.extend(response, new Dictionary<string, object>() {});
     }
 
     /**
@@ -1465,11 +1468,10 @@ public partial class mudrex : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [margin structure](https://docs.ccxt.com/#/?id=reduce-margin-structure)
      */
-    public async override Task<Dictionary<string, object>> reduceMargin(string symbol, double amount, object parameters = null)
+    public async override Task<Dictionary<string, object>> reduceMargin(string symbol, double amount, IDictionary<string, object> parameters = null)
     {
-        object amountVar = amount;
         parameters ??= new Dictionary<string, object>();
-        return await this.addMargin(symbol,ccxt.BaseExchange.ToDoubleArgRequired((-amount)), parameters);
+        return await this.addMargin(symbol, (-amount), parameters);
     }
 
     /**
@@ -1485,7 +1487,7 @@ public partial class mudrex : Exchange
      * @param {int} [params.paginationCalls] the maximum number of pages to request (default 10) - a symbol with few or no recent fills can exhaust the cap and return fewer than limit trades
      * @returns {Trade[]} a list of [trade structures](https://docs.ccxt.com/#/?id=trade-structure)
      */
-    public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1505,12 +1507,12 @@ public partial class mudrex : Exchange
         List<object> allRows = new List<object>() {};
         Int64 transactionsCount = 0;
         Int64 calls = 0;
-        object offset = 0;
+        Int64 offset = 0;
         bool paging = true;
         while (paging)
         {
             Dictionary<string, object> request = new Dictionary<string, object>() {};
-            if (((limit != null)) && ((limit > 0)))
+            if (((limit != null)) && (limit > 0))
             {
                 request["limit"] = pageSize;
                 request["offset"] = offset;
@@ -1520,12 +1522,12 @@ public partial class mudrex : Exchange
             int dataLength = data.Count;
             for (int i = 0; i < data.Count; i++)
             {
-                object entry = data[i];
+                IDictionary<string, object> entry = ((IDictionary<string, object>)data[i]);
                 allRows.Add(entry);
                 if ((this.safeString(entry, "fee_type") == "TRANSACTION"))
                 {
                     // count only rows the client-side symbol filter keeps, otherwise a symbol-filtered call under-returns
-                    if (((market == null)) || (isEqual(this.safeString(entry, "symbol"), (market.ContainsKey("id") ? market["id"] : null))))
+                    if (((market == null)) || ((this.safeString(entry, "symbol") == this.safeString(market, "id"))))
                     {
                         transactionsCount = (transactionsCount + 1);
                     }
@@ -1536,7 +1538,7 @@ public partial class mudrex : Exchange
             // the page cap bounds the walk when the requested symbol has few or no rows anywhere near the top of the history
             if (((limit != null)) && ((dataLength == pageSize)))
             {
-                if (((transactionsCount < limit)) && ((calls < maxCalls)))
+                if ((transactionsCount < limit) && ((calls < maxCalls)))
                 {
                     // this.sum keeps the offset numeric across the php transpile, see https://github.com/ccxt/ccxt/pull/29684
                     offset = this.sum(offset, pageSize);
@@ -1551,7 +1553,7 @@ public partial class mudrex : Exchange
         List<object> transactionKeys = new List<object>() {};
         for (int i = 0; i < (allRows?.Count ?? 0); i++)
         {
-            object entry = allRows[i];
+            IDictionary<string, object> entry = ((IDictionary<string, object>)allRows[i]);
             string? feeType = this.safeString(entry, "fee_type");
             string pairKey = ((((this.safeString(entry, "symbol", "") + ":") + this.safeString(entry, "created_at", "")) + ":") + this.safeString(entry, "transaction_amount", ""));
             if (feeType == "TRANSACTION")
@@ -1568,13 +1570,14 @@ public partial class mudrex : Exchange
         for (int i = 0; i < (transactions?.Count ?? 0); i++)
         {
             string? rebate = null;
+            string? transactionKey = this.safeString(transactionKeys, i);
             for (int j = 0; j < (rebateKeys?.Count ?? 0); j++)
             {
-                if (isEqual(rebateKeys[j], (transactionKeys != null && i < transactionKeys.Count ? transactionKeys[i] : null)))
+                if ((this.safeString(rebateKeys, j) == transactionKey))
                 {
                     rebate = this.safeString(rebateAmounts, j);
                     // blank the consumed key so the next equal fill matches the next rebate, never the same one twice
-                    rebateKeys[Convert.ToInt32(j)] = null;
+                    rebateKeys[Convert.ToInt32(j)] = "";
                     break;
                 }
             }
@@ -1591,7 +1594,7 @@ public partial class mudrex : Exchange
         return this.parseTrades(rows, market, since, limit);
     }
 
-    public override ccxt.Trade parseTrade(object trade, object market = null)
+    public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1610,7 +1613,7 @@ public partial class mudrex : Exchange
         //
         string? ms = this.safeString(trade, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(ms, market);
-        string? symbol = ((string)(marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null));
+        string? symbol = this.safeString(marketResolved, "symbol", "");
         Int64? ts = this.parse8601(this.safeString(trade, "created_at"));
         // exit fills carry STOPLOSS / TAKEPROFIT markers without the closing direction, so their unified direction stays undefined
         string? side = this.safeStringLower(trade, "order_type");
@@ -1673,7 +1676,7 @@ public partial class mudrex : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
      */
-    public async override Task<ccxt.TransferEntry> Transfer(string code, double amount, string fromAccount, string toAccount, object parameters = null)
+    public async override Task<ccxt.TransferEntry> Transfer(string code, double amount, string fromAccount, string toAccount, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> mp = new Dictionary<string, object>() {
@@ -1712,6 +1715,16 @@ public partial class mudrex : Exchange
             response = await this.privatePostWalletFuturesTransfer(this.extend(body, parameters));
         }
         IDictionary<string, object> data = this.safeDict(response, "data", response);
-        return ccxt.BaseExchange.ToTransferEntry(new Dictionary<string, object>() {             { "info", response },             { "id", this.safeString(data, "id") },             { "timestamp", null },             { "datetime", null },             { "currency", code },             { "amount", amount },             { "fromAccount", fw },             { "toAccount", tw },             { "status", "ok" },         });
+        return new ccxt.TransferEntry(new Dictionary<string, object>() {
+            { "info", response },
+            { "id", this.safeString(data, "id") },
+            { "timestamp", null },
+            { "datetime", null },
+            { "currency", code },
+            { "amount", amount },
+            { "fromAccount", fw },
+            { "toAccount", tw },
+            { "status", "ok" },
+        });
     }
 }

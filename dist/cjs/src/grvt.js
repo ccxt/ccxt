@@ -556,12 +556,11 @@ class grvt extends grvt$1["default"] {
             return {};
         }
         const walletAddress = this.ethGetAddressFromPrivateKey(this.privateKey);
-        let request = {
+        const request = {
             'address': walletAddress,
             'signature': this.defaultSignature(),
         };
-        request = this.createSignedRequest(request, 'EIP712_WALLETLOGIN_TYPE');
-        const response = await this.privateEdgePostAuthWalletLogin(this.extend(request, params));
+        const response = await this.privateEdgePostAuthWalletLogin(this.extend(this.createSignedRequest(request, 'EIP712_WALLETLOGIN_TYPE'), params));
         //
         //    {
         //        "location": "",
@@ -580,7 +579,8 @@ class grvt extends grvt$1["default"] {
         if (approvedBuilderFee) {
             return true; // skip if builder fee is already approved
         }
-        const results = await Promise.all([this.privateTradingPostFullV1GetAuthorizedBuilders(), this.loadAccountInfos()]);
+        await this.loadAccountInfos();
+        const results = await Promise.all([this.privateTradingPostFullV1GetAuthorizedBuilders()]);
         //
         // {
         //     "results": [{
@@ -594,10 +594,11 @@ class grvt extends grvt$1["default"] {
         const approvedBuilder = this.safeList(currentBuilders, 'results', []);
         const length = approvedBuilder.length;
         let found = false;
+        const builderId = this.safeString(this.options, 'builder');
         for (let i = 0; i < length; i++) {
             const builderInfo = this.safeDict(approvedBuilder, i, {});
             const builderAccountId = this.safeString(builderInfo, 'builder_account_id');
-            if (builderAccountId === this.safeString(this.options, 'builder')) {
+            if (builderAccountId === builderId) {
                 found = true;
                 break;
             }
@@ -608,15 +609,14 @@ class grvt extends grvt$1["default"] {
         else {
             try {
                 const defaultFromAccountId = this.safeString(this.options, 'userMainAccountId'); // this.ethGetAddressFromPrivateKey (this.secret); // this.safeString (this.options, 'userMainAccountId');
-                let request = {
+                const request = {
                     'main_account_id': defaultFromAccountId,
                     'builder_account_id': this.safeString(this.options, 'builder'),
                     'max_futures_fee_rate': this.safeString(this.options, 'builderRate'),
                     'max_spot_fee_rate': this.safeString(this.options, 'builderRate'),
                     'signature': this.defaultSignature(),
                 };
-                request = this.createSignedRequest(request, 'EIP712_BUILDER_APPROVAL_TYPE');
-                const authResponse = await this.privateTradingPostFullV1AuthorizeBuilder(this.extend(request, params));
+                const authResponse = await this.privateTradingPostFullV1AuthorizeBuilder(this.extend(this.createSignedRequest(request, 'EIP712_BUILDER_APPROVAL_TYPE'), params));
                 //
                 // {
                 //     "result": {
@@ -626,8 +626,8 @@ class grvt extends grvt$1["default"] {
                 // }
                 //
                 const authResult = this.safeDict(authResponse, 'result');
-                const ack = this.safeBool(authResult, 'ack');
-                if (ack !== true) {
+                const ack = this.safeBool(authResult, 'ack', false);
+                if (!ack) {
                     throw new errors.ExchangeError('Builder authorization failed, ' + this.json(authResponse));
                 }
                 this.options['approvedBuilderFee'] = true;
@@ -718,7 +718,7 @@ class grvt extends grvt$1["default"] {
             return undefined;
         }
         const settle = this.safeCurrencyCode(settleId);
-        const symbol = base + '/' + quote + ':' + settle;
+        const symbol = base + '/' + quote + ':' + quote;
         let type = undefined;
         const typeRaw = this.safeString(market, 'kind');
         if (typeRaw === 'PERPETUAL') {
@@ -931,6 +931,8 @@ class grvt extends grvt$1["default"] {
         //
         const marketId = this.safeString(ticker, 'instrument');
         const timestamp = this.safeIntegerProduct(ticker, 'event_time', 0.000001);
+        const baseVolume = Precise["default"].stringAdd(this.safeString(ticker, 'buy_volume_24h_b'), this.safeString(ticker, 'sell_volume_24h_b'));
+        const quoteVolume = Precise["default"].stringAdd(this.safeString(ticker, 'buy_volume_24h_q'), this.safeString(ticker, 'sell_volume_24h_q'));
         return this.safeTicker({
             'info': ticker,
             'symbol': this.safeSymbol(marketId, market),
@@ -946,8 +948,8 @@ class grvt extends grvt$1["default"] {
             'askVolume': this.safeString(ticker, 'best_ask_size'),
             'change': undefined,
             'percentage': undefined,
-            'baseVolume': this.safeString(ticker, 'buy_volume_24h_b'),
-            'quoteVolume': this.safeString(ticker, 'buy_volume_24h_q'),
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
             'markPrice': this.safeString(ticker, 'mark_price'),
             'indexPrice': this.safeString(ticker, 'index_price'),
             'vwap': undefined,
@@ -1025,10 +1027,10 @@ class grvt extends grvt$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 1000);
         }
-        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, params, 1000000);
         if (since !== undefined) {
-            requestUntilOptionString['start_time'] = this.numberToString(since * 1000000);
+            request['start_time'] = this.numberToString(since * 1000000);
         }
+        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, params, 1000000);
         const response = await this.publicMarketPostFullV1TradeHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -1177,10 +1179,10 @@ class grvt extends grvt$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 1000);
         }
-        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, paramsPaginate, 1000000);
         if (since !== undefined) {
-            requestUntilOptionString['start_time'] = this.numberToString(since * 1000000);
+            request['start_time'] = this.numberToString(since * 1000000);
         }
+        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, paramsPaginate, 1000000);
         const response = await this.publicMarketPostFullV1Kline(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -1259,10 +1261,10 @@ class grvt extends grvt$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 1000);
         }
-        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, paramsPaginate, 1000000);
         if (since !== undefined) {
-            requestUntilOptionString['start_time'] = this.numberToString(since * 1000000);
+            request['start_time'] = this.numberToString(since * 1000000);
         }
+        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, paramsPaginate, 1000000);
         const response = await this.publicMarketPostFullV1Funding(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -1308,7 +1310,7 @@ class grvt extends grvt$1["default"] {
         };
     }
     getSubAccountId(params) {
-        const subAccountId = this.handleOptionAndParams(params, 'getSubAccountId', 'accountId')[0];
+        const subAccountId = this.safeString(this.handleOptionAndParams(params, 'getSubAccountId', 'accountId'), 0);
         if (subAccountId === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' you should set "accountId" in options or params, which can be found in the grvt dashboard, under Api-Keys page');
         }
@@ -1430,15 +1432,14 @@ class grvt extends grvt$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 1000);
         }
-        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, params, 1000000);
         if (since !== undefined) {
-            requestUntilOptionString['start_time'] = this.numberToString(since * 1000000);
+            request['start_time'] = this.numberToString(since * 1000000);
         }
+        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, params, 1000000);
         const useTransfersEndpoint = this.safeBool(this.options, 'useTransfersEndpointForDepositsWithdrawals', true);
         if (useTransfersEndpoint) {
             const transfers = await this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit);
-            const filteredResults = this.filterTransfersByType(transfers, 'deposit', true);
-            const transactions = this.getListFromObjectValues(filteredResults[0], 'info');
+            const transactions = this.getListFromObjectValues(this.safeList(this.filterTransfersByType(transfers, 'deposit', true), 0, []), 'info');
             return this.parseTransactions(transactions, currency, since, limit);
         }
         else {
@@ -1488,15 +1489,14 @@ class grvt extends grvt$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 1000);
         }
-        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, params, 1000000);
         if (since !== undefined) {
-            requestUntilOptionString['start_time'] = this.numberToString(since * 1000000);
+            request['start_time'] = this.numberToString(since * 1000000);
         }
+        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, params, 1000000);
         const useTransfersEndpoint = this.safeBool(this.options, 'useTransfersEndpointForDepositsWithdrawals', true);
         if (useTransfersEndpoint) {
             const transfers = await this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit);
-            const filteredResults = this.filterTransfersByType(transfers, 'withdrawal', true);
-            const transactions = this.getListFromObjectValues(filteredResults[0], 'info');
+            const transactions = this.getListFromObjectValues(this.safeList(this.filterTransfersByType(transfers, 'withdrawal', true), 0, []), 'info');
             return this.parseTransactions(transactions, currency, since, limit);
         }
         else {
@@ -1703,10 +1703,10 @@ class grvt extends grvt$1["default"] {
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 1000);
         }
-        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, paramsPaginate, 1000000);
         if (since !== undefined) {
-            requestUntilOptionString['start_time'] = this.numberToString(since * 1000000);
+            request['start_time'] = this.numberToString(since * 1000000);
         }
+        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, paramsPaginate, 1000000);
         const response = await this.privateTradingPostFullV1TransferHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -1739,16 +1739,17 @@ class grvt extends grvt$1["default"] {
         //
         const rows = this.safeList(response, 'result', []);
         const transfers = this.parseTransfers(rows, currency, since, limit);
-        const filteredResults = this.filterTransfersByType(transfers, 'internal', false);
-        return this.toArray(filteredResults[1]);
+        return this.toArray(this.safeList(this.filterTransfersByType(transfers, 'internal', false), 1, []));
     }
     filterTransfersByType(transfers, transferType, onlyMainAccount = true) {
         const matchedResults = [];
         const nonMatchedResults = [];
         for (let i = 0; i < transfers.length; i++) {
             const transfer = transfers[i];
-            if ((onlyMainAccount && this.safeString(transfer, 'fromAccount') === '0' && this.safeString(transfer, 'toAccount') === '0') || (!onlyMainAccount && (this.safeString(transfer, 'fromAccount') !== '0' || this.safeString(transfer, 'toAccount') !== '0'))) {
-                const metadata = this.safeString(transfer['info'], 'transfer_metadata');
+            const fromAccount = this.safeString(transfer, 'fromAccount', '');
+            const toAccount = this.safeString(transfer, 'toAccount', '');
+            if ((onlyMainAccount && fromAccount === '0' && toAccount === '0') || (!onlyMainAccount && (fromAccount !== '0' || toAccount !== '0'))) {
+                const metadata = this.safeString(this.safeDict(transfer, 'info', {}), 'transfer_metadata');
                 const parsedMetadata = this.parseJson(metadata);
                 const direction = this.safeString(parsedMetadata, 'direction');
                 if (direction === transferType) {
@@ -1778,8 +1779,8 @@ class grvt extends grvt$1["default"] {
         const currency = this.currency(code);
         const defaultFromAccountId = this.safeString(this.options, 'userMainAccountId');
         const isInternal = this.inArray(fromAccount, ['trading', 'funding']) && this.inArray(toAccount, ['trading', 'funding']);
-        let fromSubAccount = fromAccount;
-        let toSubAccount = toAccount;
+        let fromSubAccount = undefined;
+        let toSubAccount = undefined;
         let paramsFundingAccountId = params;
         if (isInternal) {
             const [tradingAccountId, paramsTradingAccountId] = this.handleOptionStringAndParams(params, 'transfer', 'tradingAccountId');
@@ -1787,29 +1788,44 @@ class grvt extends grvt$1["default"] {
             if (tradingAccountId === undefined || fundingAccountId === undefined) {
                 throw new errors.ArgumentsRequired(this.id + ' transfer(): you should set (in the options or params) "tradingAccountId" and "fundingAccountId" (you can use "0" as a main funding account id)');
             }
-            fromSubAccount = (fromAccount === 'trading') ? tradingAccountId : fundingAccountId;
-            toSubAccount = (toAccount === 'trading') ? tradingAccountId : fundingAccountId;
+            if (fromAccount === 'trading') {
+                fromSubAccount = tradingAccountId;
+            }
+            else {
+                fromSubAccount = fundingAccountId;
+            }
+            if (toAccount === 'trading') {
+                toSubAccount = tradingAccountId;
+            }
+            else {
+                toSubAccount = fundingAccountId;
+            }
             paramsFundingAccountId = paramsFunding;
         }
-        let request = {
+        const isFromFundingAccount = (fromSubAccount === 'funding') || ((fromSubAccount === undefined) && (fromAccount === 'funding'));
+        const request = {
             'from_account_id': this.safeString(paramsFundingAccountId, 'from_account_id', defaultFromAccountId),
-            'from_sub_account_id': this.safeString(paramsFundingAccountId, 'from_sub_account_id', fromSubAccount),
+            'from_sub_account_id': this.safeString(paramsFundingAccountId, 'from_sub_account_id', fromAccount),
             'to_account_id': this.safeString(paramsFundingAccountId, 'to_account_id', defaultFromAccountId),
-            'to_sub_account_id': this.safeString(paramsFundingAccountId, 'to_sub_account_id', toSubAccount),
+            'to_sub_account_id': this.safeString(paramsFundingAccountId, 'to_sub_account_id', toAccount),
             'currency': currency['id'],
             'num_tokens': this.currencyToPrecision(code, amount),
             'signature': this.defaultSignature(),
             'transfer_type': 'STANDARD',
             'transfer_metadata': null,
         };
-        request = this.createSignedRequest(request, 'EIP712_TRANSFER_TYPE', currency);
+        if ((fromSubAccount !== undefined) && (this.safeString(paramsFundingAccountId, 'from_sub_account_id') === undefined)) {
+            request['from_sub_account_id'] = fromSubAccount;
+        }
+        if ((toSubAccount !== undefined) && (this.safeString(paramsFundingAccountId, 'to_sub_account_id') === undefined)) {
+            request['to_sub_account_id'] = toSubAccount;
+        }
         let response = undefined;
         try {
-            response = await this.privateTradingPostFullV1Transfer(this.extend(request, paramsFundingAccountId));
+            response = await this.privateTradingPostFullV1Transfer(this.extend(this.createSignedRequest(request, 'EIP712_TRANSFER_TYPE', currency), paramsFundingAccountId));
         }
         catch (error) {
             const msg = this.exceptionMessage(error);
-            const isFromFundingAccount = fromSubAccount === 'funding';
             if (isFromFundingAccount && (msg.indexOf('You are not authorized') >= 0)) {
                 throw new errors.PermissionDenied(this.id + ' transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ' + msg);
             }
@@ -1949,21 +1965,21 @@ class grvt extends grvt$1["default"] {
         await this.loadMarketsAndSignIn();
         const defaultFromAccountId = this.safeString(this.options, 'userMainAccountId');
         const currency = this.currency(code);
-        let request = {
-            'to_eth_address': address,
-            'from_account_id': defaultFromAccountId,
-            'currency': currency['id'],
-            'num_tokens': this.currencyToPrecision(code, amount),
-            'signature': this.defaultSignature(),
-        };
         const [networkCode, query] = this.handleNetworkCodeAndParams(params);
         const networkId = this.networkCodeToId(networkCode, code);
         if (networkId === undefined) {
             throw new errors.BadRequest(this.id + ' withdraw() requires a network parameter');
         }
-        request['signature']['chain_id'] = networkId;
-        request = this.createSignedRequest(request, 'EIP712_WITHDRAWAL_TYPE', currency);
-        const response = await this.privateTradingPostFullV1Withdrawal(this.extend(request, query));
+        const withdrawSignature = this.defaultSignature();
+        withdrawSignature['chain_id'] = networkId;
+        const request = {
+            'to_eth_address': address,
+            'from_account_id': defaultFromAccountId,
+            'currency': currency['id'],
+            'num_tokens': this.currencyToPrecision(code, amount),
+            'signature': withdrawSignature,
+        };
+        const response = await this.privateTradingPostFullV1Withdrawal(this.extend(this.createSignedRequest(request, 'EIP712_WITHDRAWAL_TYPE', currency), query));
         //
         // {
         //     "result": {
@@ -2024,14 +2040,15 @@ class grvt extends grvt$1["default"] {
         const isMarketOrder = (type === 'market');
         const subAccountId = this.getSubAccountId(paramsOmitted3);
         const isReduceOnly = this.safeBool(paramsOmitted3, 'reduceOnly', false);
+        const orderMetadata = {
+            'client_order_id': clientOrderId,
+        };
         const orderRequest = {
             'sub_account_id': subAccountId,
             'time_in_force': undefined,
             'legs': [orderLeg],
             'signature': this.defaultSignature(),
-            'metadata': {
-                'client_order_id': clientOrderId,
-            },
+            'metadata': orderMetadata,
             'is_market': isMarketOrder,
             'post_only': false,
             'reduce_only': isReduceOnly,
@@ -2039,7 +2056,7 @@ class grvt extends grvt$1["default"] {
             // 'state': null,
         };
         let timeInForce = this.safeStringUpper(paramsOmitted3, 'timeInForce', 'GOOD_TILL_TIME');
-        const postOnly = this.isPostOnly(isMarketOrder, undefined, paramsOmitted3);
+        const postOnly = this.isPostOnly(isMarketOrder, false, paramsOmitted3);
         if (postOnly) {
             orderRequest['post_only'] = true;
         }
@@ -2104,7 +2121,7 @@ class grvt extends grvt$1["default"] {
             }
             // trigger by
             const triggerPriceType = this.safeStringUpper(paramsTriggerPrices, 'triggerPriceType', 'LAST');
-            orderRequest['metadata']['trigger'] = {
+            orderMetadata['trigger'] = {
                 'trigger_type': selectedType,
                 'tpsl': {
                     'trigger_by': triggerPriceType,
@@ -2112,6 +2129,7 @@ class grvt extends grvt$1["default"] {
                     'close_position': this.safeBool(paramsTriggerPrices, 'closePosition', false),
                 },
             };
+            orderRequest['metadata'] = orderMetadata;
         }
         let paramsTrigger = paramsTriggerPrices;
         if (isTriggerOrder) {
@@ -2194,7 +2212,7 @@ class grvt extends grvt$1["default"] {
         return this.parseOrder(data, market);
     }
     convertToBigIntCustom(x) {
-        return parseInt(x);
+        return this.parseToInt(x);
     }
     eipMessageForOrder(order, structureType) {
         const priceMultiplier = 1000000000;
@@ -2202,7 +2220,8 @@ class grvt extends grvt$1["default"] {
         const legs = [];
         for (let i = 0; i < orderLegs.length; i++) {
             const leg = orderLegs[i];
-            const market = this.market(leg['instrument']);
+            const instrument = this.safeString(leg, 'instrument');
+            const market = this.market(instrument);
             const precisionValue = this.precisionFromString(this.safeString(market['precision'], 'base'));
             const sizeMultiplier = Math.pow(10, precisionValue);
             const size = this.safeString(leg, 'size');
@@ -2212,11 +2231,11 @@ class grvt extends grvt$1["default"] {
             const sizeParts = size.split('.');
             const sizeDec = this.safeString(sizeParts, 1, '');
             const sizeDecLength = sizeDec.length + 0; // php tr
-            const sizeDigits = parseInt(size.replace('.', ''));
-            let denominator = Math.pow(10, sizeDecLength);
-            const sizeInteger = sizeDigits * sizeMultiplier / denominator;
+            const sizeDigits = this.parseToInt(size.replace('.', ''));
+            const sizeDenominator = Math.pow(10, sizeDecLength);
+            const sizeInteger = sizeDigits * sizeMultiplier / sizeDenominator;
             const legOrder = {
-                'assetID': market['info']['instrument_hash'],
+                'assetID': this.safeString(market['info'], 'instrument_hash'),
                 'contractSize': this.parseToInt(sizeInteger),
                 'isBuyingContract': leg['is_buying_asset'],
             };
@@ -2226,9 +2245,9 @@ class grvt extends grvt$1["default"] {
                 const limitParts = price.split('.');
                 const limitDec = this.safeString(limitParts, 1, '');
                 const limitDecLength = limitDec.length + 0; // php tr
-                const priceDigits = parseInt(price.replace('.', ''));
-                denominator = Math.pow(10, limitDecLength);
-                const priceInteger = priceDigits * priceMultiplier / denominator;
+                const priceDigits = this.parseToInt(price.replace('.', ''));
+                const priceDenominator = Math.pow(10, limitDecLength);
+                const priceInteger = priceDigits * priceMultiplier / priceDenominator;
                 legOrder['limitPrice'] = this.parseToInt(priceInteger);
             }
             else {
@@ -2236,6 +2255,7 @@ class grvt extends grvt$1["default"] {
             }
             legs.push(legOrder);
         }
+        const orderSignature = this.safeDict(order, 'signature', {});
         const returnValue = {
             'subAccountID': order['sub_account_id'],
             'isMarket': order['is_market'],
@@ -2243,12 +2263,12 @@ class grvt extends grvt$1["default"] {
             'postOnly': order['post_only'],
             'reduceOnly': order['reduce_only'],
             'legs': legs,
-            'nonce': order['signature']['nonce'],
-            'expiration': order['signature']['expiration'],
+            'nonce': orderSignature['nonce'],
+            'expiration': orderSignature['expiration'],
         };
         if (structureType === 'EIP712_ORDER_WITH_BUILDER_TYPE' && this.safeBool(this.options, 'builderFee', true)) {
             returnValue['builder'] = order['builder'];
-            returnValue['builderFee'] = this.parseToInt(this.convertToBigIntCustom(this.feeAmountMultiplier()) * parseFloat(order['builder_fee'])); // the order is matter for Multiply in go, b must be float64 otherwise the value would be 0
+            returnValue['builderFee'] = this.parseToInt(Precise["default"].stringMul(this.numberToString(this.feeAmountMultiplier()), this.safeString(order, 'builder_fee', '0')));
         }
         return returnValue;
     }
@@ -2277,18 +2297,16 @@ class grvt extends grvt$1["default"] {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            request['base'] = [];
-            request['base'].push(market['baseId']);
-            request['quote'] = [];
-            request['quote'].push(market['quoteId']);
+            request['base'] = [market['baseId']];
+            request['quote'] = [market['quoteId']];
         }
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 1000);
         }
-        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, paramsPaginate, 1000000);
         if (since !== undefined) {
-            requestUntilOptionString['start_time'] = this.numberToString(since * 1000000);
+            request['start_time'] = this.numberToString(since * 1000000);
         }
+        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, paramsPaginate, 1000000);
         const response = await this.privateTradingPostFullV1FillHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -2340,17 +2358,19 @@ class grvt extends grvt$1["default"] {
         };
         const symbolsNormalized = this.marketSymbols(symbols);
         if (symbolsNormalized !== undefined) {
-            request['base'] = [];
-            request['quote'] = [];
+            const baseIds = [];
+            const quoteIds = [];
             for (let i = 0; i < symbolsNormalized.length; i++) {
                 const symbol = symbolsNormalized[i];
                 const market = this.market(symbol);
-                if (market['contract'] !== true) {
+                if (!this.safeBool(market, 'contract', false)) {
                     throw new errors.BadRequest(this.id + ' fetchPositions() supports contract markets only');
                 }
-                request['base'].push(market['baseId']);
-                request['quote'].push(market['quoteId']);
+                baseIds.push(market['baseId']);
+                quoteIds.push(market['quoteId']);
             }
+            request['base'] = baseIds;
+            request['quote'] = quoteIds;
         }
         const response = await this.privateTradingPostFullV1Positions(this.extend(request, params));
         //
@@ -2608,18 +2628,16 @@ class grvt extends grvt$1["default"] {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            request['base'] = [];
-            request['base'].push(market['baseId']);
-            request['quote'] = [];
-            request['quote'].push(market['quoteId']);
+            request['base'] = [market['baseId']];
+            request['quote'] = [market['quoteId']];
         }
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 1000);
         }
-        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, paramsPaginate, 1000000);
         if (since !== undefined) {
-            requestUntilOptionString['start_time'] = this.numberToString(since * 1000000);
+            request['start_time'] = this.numberToString(since * 1000000);
         }
+        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, paramsPaginate, 1000000);
         const response = await this.privateTradingPostFullV1FundingPaymentHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -2685,18 +2703,16 @@ class grvt extends grvt$1["default"] {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            request['base'] = [];
-            request['base'].push(market['baseId']);
-            request['quote'] = [];
-            request['quote'].push(market['quoteId']);
+            request['base'] = [market['baseId']];
+            request['quote'] = [market['quoteId']];
         }
         if (limit !== undefined) {
             request['limit'] = Math.min(limit, 1000);
         }
-        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, params, 1000000);
         if (since !== undefined) {
-            requestUntilOptionString['start_time'] = this.numberToString(since * 1000000);
+            request['start_time'] = this.numberToString(since * 1000000);
         }
+        const [requestUntilOptionString, paramsUntilOptionString] = this.handleUntilOptionString('end_time', request, params, 1000000);
         const response = await this.privateTradingPostFullV1OrderHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -2997,15 +3013,15 @@ class grvt extends grvt$1["default"] {
         //        "ack": true
         //    }
         //
-        if ('ack' in order) {
+        if (this.safeBool(order, 'ack') !== undefined) {
             return this.safeOrder({
                 'info': order,
                 'id': undefined,
             });
         }
-        const isMarket = this.safeBool(order, 'is_market');
+        const isMarket = this.safeBool(order, 'is_market', false);
         let orderType = 'limit';
-        if (isMarket === true) {
+        if (isMarket) {
             orderType = 'market';
         }
         const isPostOnly = this.safeBool(order, 'post_only');
@@ -3023,10 +3039,12 @@ class grvt extends grvt$1["default"] {
         const filledAmounts = this.safeList(stateObj, 'traded_size', []);
         const avgPrices = this.safeList(stateObj, 'avg_fill_price', []);
         const primaryOrderIndex = 0;
-        const firstLeg = this.safeDict(legs, primaryOrderIndex);
+        const firstLeg = this.safeDict(legs, 0, {});
+        const numLegs = legs.length;
+        const hasLeg = numLegs > 0;
         const legMarketId = this.safeString(firstLeg, 'instrument');
-        const marketResolved = (firstLeg !== undefined) ? this.safeMarket(legMarketId, market) : market;
-        if (firstLeg !== undefined) {
+        const marketResolved = hasLeg ? this.safeMarket(legMarketId, market) : market;
+        if (hasLeg) {
             size = this.safeString(firstLeg, 'size');
             const isBuyingAsset = this.safeBool(firstLeg, 'is_buying_asset', false);
             side = isBuyingAsset ? 'buy' : 'sell';
@@ -3109,10 +3127,8 @@ class grvt extends grvt$1["default"] {
         };
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            request['base'] = [];
-            request['base'].push(market['baseId']);
-            request['quote'] = [];
-            request['quote'].push(market['quoteId']);
+            request['base'] = [market['baseId']];
+            request['quote'] = [market['quoteId']];
         }
         const response = await this.privateTradingPostFullV1CancelAllOrders(this.extend(request, params));
         //
@@ -3177,9 +3193,10 @@ class grvt extends grvt$1["default"] {
     }
     createSignedRequest(request, structureType, currencyObj = undefined, signerAddress = undefined) {
         let messageData = undefined;
+        const requestSignature = this.safeDict(request, 'signature', {});
         if (structureType === 'EIP712_TRANSFER_TYPE') {
             const amountMultiplier = this.convertToBigIntCustom('1000000');
-            const amountInt = request['num_tokens'] * amountMultiplier;
+            const amountInt = Precise["default"].stringMul(this.safeString(request, 'num_tokens', '0'), this.numberToString(amountMultiplier));
             if (currencyObj === undefined) {
                 throw new errors.ExchangeError(this.id + ' createSignedRequest() missing currencyObj');
             }
@@ -3190,8 +3207,8 @@ class grvt extends grvt$1["default"] {
                 'toSubAccount': request['to_sub_account_id'],
                 'tokenCurrency': currencyObj['numericId'],
                 'numTokens': this.parseToInt(amountInt),
-                'nonce': request['signature']['nonce'],
-                'expiration': request['signature']['expiration'],
+                'nonce': requestSignature['nonce'],
+                'expiration': requestSignature['expiration'],
             };
         }
         else if (structureType === 'EIP712_WITHDRAWAL_TYPE') {
@@ -3203,9 +3220,9 @@ class grvt extends grvt$1["default"] {
                 'fromAccount': request['from_account_id'],
                 'toEthAddress': request['to_eth_address'],
                 'tokenCurrency': currencyObj['numericId'],
-                'numTokens': this.parseToInt(request['num_tokens'] * amountMultiplier),
-                'nonce': request['signature']['nonce'],
-                'expiration': request['signature']['expiration'],
+                'numTokens': this.parseToInt(Precise["default"].stringMul(this.safeString(request, 'num_tokens', '0'), this.numberToString(amountMultiplier))),
+                'nonce': requestSignature['nonce'],
+                'expiration': requestSignature['expiration'],
             };
         }
         else if (structureType === 'EIP712_ORDER_TYPE' || structureType === 'EIP712_ORDER_WITH_BUILDER_TYPE') {
@@ -3216,31 +3233,44 @@ class grvt extends grvt$1["default"] {
             messageData = {
                 'mainAccountID': request['main_account_id'],
                 'builderAccountID': request['builder_account_id'],
-                'maxFutureFeeRate': this.parseToInt(parseFloat(request['max_futures_fee_rate']) * amountMultiplier),
-                'maxSpotFeeRate': this.parseToInt(parseFloat(request['max_spot_fee_rate']) * amountMultiplier),
-                'nonce': request['signature']['nonce'],
-                'expiration': request['signature']['expiration'],
+                'maxFutureFeeRate': this.parseToInt(Precise["default"].stringMul(this.safeString(request, 'max_futures_fee_rate', '0'), this.numberToString(amountMultiplier))),
+                'maxSpotFeeRate': this.parseToInt(Precise["default"].stringMul(this.safeString(request, 'max_spot_fee_rate', '0'), this.numberToString(amountMultiplier))),
+                'nonce': requestSignature['nonce'],
+                'expiration': requestSignature['expiration'],
             };
         }
         else if (structureType === 'EIP712_WALLETLOGIN_TYPE') {
             messageData = {
                 'signer': request['address'],
-                'nonce': request['signature']['nonce'],
-                'expiration': request['signature']['expiration'],
+                'nonce': requestSignature['nonce'],
+                'expiration': requestSignature['expiration'],
             };
         }
         const domainData = this.eipDomainData();
         const definitions = this.eipDefinitions();
         const ethEncodedMessage = this.ethEncodeStructuredData(domainData, definitions[structureType], messageData);
-        const ethEncodedMessageHashed = '0x' + this.hash(ethEncodedMessage, sha3_js.keccak_256, 'hex');
         const usesPrivKey = this.usesPrivateKey(); // py transpiler needs this line separated
         const secretOrPrivkey = usesPrivKey ? this.privateKey : this.secret;
         const privateKeyWithoutZero = this.remove0xPrefix(secretOrPrivkey);
-        const signature = crypto.ecdsa(this.remove0xPrefix(ethEncodedMessageHashed), privateKeyWithoutZero, secp256k1_js.secp256k1, undefined);
-        request['signature']['r'] = this.formatSignatureRS(signature['r']);
-        request['signature']['s'] = this.formatSignatureRS(signature['s']);
-        request['signature']['v'] = this.sum(27, signature['v']);
-        request['signature']['signer'] = (signerAddress === undefined) ? this.ethGetAddressFromPrivateKey('0x' + privateKeyWithoutZero) : signerAddress;
+        const signature = crypto.ecdsa(this.hash(ethEncodedMessage, sha3_js.keccak_256, 'hex'), privateKeyWithoutZero, secp256k1_js.secp256k1, undefined);
+        const rHex = this.safeString(signature, 'r', '');
+        const sHex = this.safeString(signature, 's', '');
+        const signatureEntry = {
+            'signer': undefined,
+            'r': this.formatSignatureRS(rHex),
+            's': this.formatSignatureRS(sHex),
+            'v': this.sum(27, signature['v']),
+            'expiration': requestSignature['expiration'],
+            'nonce': requestSignature['nonce'],
+            'chain_id': requestSignature['chain_id'],
+        };
+        if (signerAddress === undefined) {
+            signatureEntry['signer'] = this.ethGetAddressFromPrivateKey('0x' + privateKeyWithoutZero);
+        }
+        else {
+            signatureEntry['signer'] = signerAddress;
+        }
+        request['signature'] = signatureEntry;
         return request;
     }
     formatSignatureRS(value) {
@@ -3304,9 +3334,7 @@ class grvt extends grvt$1["default"] {
             };
             // an empty params dict must serialize as an empty json object, not an empty json array,
             // php json_encode would produce [] here which the venue rejects with the same 1003 error
-            const paramsKeys = Object.keys(params);
-            const paramsKeysLength = paramsKeys.length;
-            if (paramsKeysLength === 0) {
+            if (Object.keys(params).length === 0) {
                 requestBody = '{}';
             }
             else {
@@ -3317,13 +3345,13 @@ class grvt extends grvt$1["default"] {
         if (isPrivate) {
             this.checkRequiredCredentials();
             if (queryString !== '') {
-                requestPath = requestPath + '?' + queryString;
+                requestPath = path + '?' + queryString;
             }
-            requestHeaders = {
-                'Content-Type': 'application/json',
-            };
-            if ((requestPath.endsWith('auth/api_key/login') === true) || (requestPath.endsWith('auth/wallet/login') === true)) {
-                requestHeaders['Cookie'] = 'rm=true;';
+            if (requestPath.endsWith('auth/api_key/login') || requestPath.endsWith('auth/wallet/login')) {
+                requestHeaders = {
+                    'Content-Type': 'application/json',
+                    'Cookie': 'rm=true;',
+                };
             }
             else {
                 const accountId = this.safeString(this.options, 'AuthAccountId');
@@ -3331,8 +3359,11 @@ class grvt extends grvt$1["default"] {
                 if (cookieValue === undefined || accountId === undefined) {
                     throw new errors.AuthenticationError(this.id + ' : at first, you need to authenticate with exchange using signIn() method.');
                 }
-                requestHeaders['Cookie'] = cookieValue;
-                requestHeaders['X-Grvt-Account-Id'] = accountId;
+                requestHeaders = {
+                    'Content-Type': 'application/json',
+                    'Cookie': cookieValue,
+                    'X-Grvt-Account-Id': accountId,
+                };
             }
         }
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
@@ -3343,8 +3374,7 @@ class grvt extends grvt$1["default"] {
             this.options['AuthAccountId'] = accountId;
             const cookie = this.safeString2(headers, 'Set-Cookie', 'set-cookie');
             if (cookie !== undefined) {
-                const cookieValue = cookie.split(';')[0];
-                this.options['AuthCookieValue'] = cookieValue;
+                this.options['AuthCookieValue'] = this.safeString(cookie.split(';'), 0, '');
             }
             if (this.safeString(this.options, 'AuthCookieValue') === undefined || this.safeString(this.options, 'AuthAccountId') === undefined) {
                 throw new errors.AuthenticationError(this.id + ' signIn() failed to receive auth-cookie or account-id');

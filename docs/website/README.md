@@ -34,7 +34,15 @@ npm run fumadocs-dev       # the above + `next dev` in docs/website/
 ```
 
 Or directly in `docs/website/` once content exists: `npm run dev` (http://localhost:3000).
-Full production build: `npm run fumadocs-build` (converter + `next build`).
+Full production build: `npm run fumadocs-build` (converter + `npm run build`).
+
+`npm run build` first runs `npm run og-images` (`scripts/generate-og-images.mjs`), which
+renders the Open Graph cards into `public/og/` (gitignored): `og/home.png` and
+`og/docs/<...slugs>/image.png` for every default-locale docs page. They are static files, not
+route handlers, so they are served with a `Content-Length`. Since Next 16.4.5, Next strips
+`Content-Length` from route-handler responses, and Telegram's link-preview crawler won't
+fetch a chunked `og:image`. `next dev` doesn't generate them; run `npm run og-images` once to
+preview cards locally.
 
 > The site is normally served under `/v2`. To preview that path locally, set
 > `NEXT_BASE_PATH=/v2` (and `NEXT_PUBLIC_SITE_URL`) before `npm run build && npm run start`.
@@ -64,3 +72,35 @@ canary smoke-test on a temp port → promote (zero-downtime).
   `Content-Security-Policy: frame-ancestors 'self' https://ccxt.com` (see `next.config.mjs`);
   the deploy job also drops nginx `X-Frame-Options: SAMEORIGIN` and keeps the same CSP on the
   box so cross-origin embeds are not blocked at the edge.
+
+## Analytics
+
+Web and product analytics go to PostHog (EU cloud) through `posthog-js`, initialised in
+`src/instrumentation-client.ts`. Everything is off unless the build sets
+`NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`: local dev, forks and CI send nothing and do not load
+`posthog-js` at all. Server mode only: the static export (`NEXT_OUTPUT=export`) has no rewrites,
+so build it without a token.
+
+- **Config:** the deploy passes the repository variable `DOCS_POSTHOG_PROJECT_TOKEN` (and the
+  optional `DOCS_POSTHOG_HOST`, default `https://eu.i.posthog.com`) as Docker build args. In
+  the PostHog project, enable **Settings > Project > Web analytics > Cookieless tracking**, or
+  PostHog discards the events.
+- **Privacy:** `cookieless_mode: 'always'` (no cookies or browser storage; unique visitors are
+  counted with a server-side hash), `person_profiles: 'never'`, Do Not Track respected, no
+  session recording. No consent banner is needed for PostHog.
+- **Relay:** requests go to `/cx-relay` on the docs' own origin, which `next.config.mjs`
+  rewrites to PostHog, so ad blockers that drop `*.posthog.com` still let them through.
+  `src/proxy.ts` leaves that path out of locale routing.
+- **Automatic:** `$pageview` and `$pageleave` on every client-side navigation, autocapture
+  of clicks, and `$web_vitals`.
+- **Explicit events** (`src/lib/analytics.ts`, sent with `track()`):
+
+| Event | Properties | Where |
+| --- | --- | --- |
+| `docs_code_copied` | `surface` (`code_block`, `install`), `page` | copy buttons on code blocks and the homepage install commands |
+| `docs_search` | `query_length`, `results`, `locale` (never the query) | search dialog, once typing settles |
+| `docs_language_changed` | `from`, `to` | language switcher |
+| `docs_cta_clicked` | `cta` (`get_started`, `read_manual`) | homepage buttons (`data-docs-cta`) |
+| `docs_outbound_clicked` | `destination` (`github`, `discord`, `telegram`), `page` | any link to those sites |
+| `docs_ai_opened` | `page` | Ask-AI button |
+| `docs_ai_question_sent` | `length`, `page` (never the question) | Ask-AI input |

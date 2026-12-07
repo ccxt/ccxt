@@ -24,7 +24,7 @@ use const ccxt\TRUNCATE;
 use const ccxt\TICK_SIZE;
 
 class htx extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'htx',
             'name' => 'HTX',
@@ -1323,7 +1323,11 @@ class htx extends Exchange {
             //
             $data = $this->safe_dict($response, 'data', array());
             $marketStatus = $this->safe_integer($data, 'marketStatus');
-            $status = ($marketStatus === 1) ? 'ok' : 'maintenance';
+            if ($marketStatus === 1) {
+                $status = 'ok';
+            } else {
+                $status = 'maintenance';
+            }
             $eta = $this->safe_integer($data, 'haltEndTime');
         } else {
             list($subType, $paramsSubType) = $this->handle_sub_type_and_params('fetchStatus', null, $paramsMarketType);
@@ -1355,7 +1359,11 @@ class htx extends Exchange {
                 $etaKey = 'swap_estimated_recovery_time';
             }
             $heartbeat = $this->safe_integer($data, $heartbeatKey);
-            $status = ($heartbeat === 1) ? 'ok' : 'maintenance';
+            if ($heartbeat === 1) {
+                $status = 'ok';
+            } else {
+                $status = 'maintenance';
+            }
             $eta = $this->safe_integer($data, $etaKey);
         }
         return array(
@@ -1413,10 +1421,9 @@ class htx extends Exchange {
         //         "makerFeeRate":"0.002"
         //     }
         //
-        $marketId = $this->safe_string($fee, 'symbol');
         return array(
             'info' => $fee,
-            'symbol' => $this->safe_symbol($marketId, $market),
+            'symbol' => $this->safe_symbol($this->safe_string($fee, 'symbol'), $market),
             'maker' => $this->safe_number($fee, 'actualMakerRate'),
             'taker' => $this->safe_number($fee, 'actualTakerRate'),
             'percentage' => null,
@@ -1477,9 +1484,9 @@ class htx extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbolsValue = $symbols;
+        $symbolsValue = $this->market_symbols($symbols);
         if ($symbols === null) {
-            $symbolsValue = $this->symbols;
+            $symbolsValue = $this->market_symbols($this->symbols);
         }
         if ($symbolsValue === null) {
             throw new ExchangeError($this->id . ' markets not loaded');
@@ -1557,7 +1564,8 @@ class htx extends Exchange {
     }
 
     public function cost_to_precision(?string $symbol, mixed $cost): string {
-        return $this->decimal_to_precision($cost, TRUNCATE, $this->market($symbol)['precision']['cost'], $this->precisionMode);
+        $market = $this->market($symbol);
+        return $this->decimal_to_precision($cost, TRUNCATE, $this->safe_value($market['precision'], 'cost'), $this->precisionMode);
     }
 
     public function fetch_markets($params = array()): PromiseInterface {
@@ -1584,7 +1592,8 @@ class htx extends Exchange {
         list($types, $paramsTypes) = $this->handle_option_and_params($params, 'fetchMarkets', 'types', array());
         $allMarkets = array();
         $promises = array();
-        $keys = is_array($types) ? array_keys($types) : array();
+        $typesDict = $this->extend(array(), $types);
+        $keys = is_array($typesDict) ? array_keys($typesDict) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
             if ($this->safe_bool($types, $key, false)) {
@@ -1624,17 +1633,19 @@ class htx extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing $market data
          */
-        $isSpot = ($type === 'spot');
+        $typeStr = $type;
+        $subTypeStr = $subType;
+        $isSpot = ($typeStr === 'spot');
         $request = array();
         $response = null;
         if (!$isSpot) {
-            if ($subType === 'linear') {
+            if ($subTypeStr === 'linear') {
                 $request['business_type'] = 'all'; // override default to fetch all linear markets
                 $response = Async\await($this->contractPublicGetLinearSwapApiV1SwapContractInfo($this->extend($request, $params)));
-            } elseif ($subType === 'inverse') {
-                if ($type === 'future') {
+            } elseif ($subTypeStr === 'inverse') {
+                if ($typeStr === 'future') {
                     $response = Async\await($this->contractPublicGetApiV1ContractContractInfo($this->extend($request, $params)));
-                } elseif ($type === 'swap') {
+                } elseif ($typeStr === 'swap') {
                     $response = Async\await($this->contractPublicGetSwapApiV1SwapContractInfo($this->extend($request, $params)));
                 }
             }
@@ -1741,7 +1752,7 @@ class htx extends Exchange {
             $settleId = null;
             $id = null;
             $lowercaseId = null;
-            $contract = (is_array($market) && array_key_exists('contract_code' ?? '', $market));
+            $contract = ($this->safe_string($market, 'contract_code') !== null);
             $spot = !$contract;
             $swap = false;
             $future = false;
@@ -1764,23 +1775,31 @@ class htx extends Exchange {
                 if ($swap) {
                     $marketType = 'swap';
                     $parts = explode('-', $contractId);
-                    $baseId = $this->safe_string_lower($market, 'symbol');
-                    $quoteId = $this->safe_string_lower($parts, 1);
-                    $settleId = $inverse ? $baseId : $quoteId;
+                    $swapBaseId = $this->safe_string_lower($market, 'symbol');
+                    $swapQuoteId = $this->safe_string_lower($parts, 1);
+                    $baseId = $swapBaseId;
+                    $quoteId = $swapQuoteId;
+                    if ($inverse) {
+                        $settleId = $swapBaseId;
+                    } else {
+                        $settleId = $swapQuoteId;
+                    }
                 } elseif ($future) {
                     $marketType = 'future';
-                    $baseId = $this->safe_string_lower($market, 'symbol');
+                    $futureBaseId = $this->safe_string_lower($market, 'symbol');
+                    $baseId = $futureBaseId;
                     if ($inverse) {
                         $quoteId = 'USD';
-                        $settleId = $baseId;
+                        $settleId = $futureBaseId;
                     } else {
                         $pair = $this->safe_string($market, 'pair');
                         if ($pair === null) {
                             throw new ExchangeError($this->id . ' method() missing pair');
                         }
                         $parts = explode('-', $pair);
-                        $quoteId = $this->safe_string_lower($parts, 1);
-                        $settleId = $quoteId;
+                        $futureQuoteId = $this->safe_string_lower($parts, 1);
+                        $quoteId = $futureQuoteId;
+                        $settleId = $futureQuoteId;
                     }
                 }
             } else {
@@ -1868,8 +1887,14 @@ class htx extends Exchange {
             $createdDate = $this->safe_string($market, 'create_date'); // i.e 20230101
             if ($createdDate !== null) {
                 $createdArray = $this->string_to_chars_array($createdDate);
-                $createdDate = $createdArray[0] . $createdArray[1] . $createdArray[2] . $createdArray[3] . '-' . $createdArray[4] . $createdArray[5] . '-' . $createdArray[6] . $createdArray[7] . ' 00:00:00';
-                $created = $this->parse8601($createdDate);
+                $createdLength = count($createdArray);
+                if ($createdLength >= 8) {
+                    $yearPart = $this->safe_string($createdArray, 0, '') . $this->safe_string($createdArray, 1, '') . $this->safe_string($createdArray, 2, '') . $this->safe_string($createdArray, 3, '');
+                    $monthPart = $this->safe_string($createdArray, 4, '') . $this->safe_string($createdArray, 5, '');
+                    $dayPart = $this->safe_string($createdArray, 6, '') . $this->safe_string($createdArray, 7, '');
+                    $createdDate = $yearPart . '-' . $monthPart . '-' . $dayPart . ' 00:00:00';
+                    $created = $this->parse8601($createdDate);
+                }
             }
             $result[] = array(
                 'id' => $id,
@@ -1941,8 +1966,9 @@ class htx extends Exchange {
             $this->options['futureMarketIdsForSymbols'] = array();
         }
         $futureMarketIdsForSymbols = $this->safe_dict($this->options, 'futureMarketIdsForSymbols', array());
-        if (is_array($futureMarketIdsForSymbols) && array_key_exists($symbolOrMarketId ?? '', $futureMarketIdsForSymbols)) {
-            return $futureMarketIdsForSymbols[$symbolOrMarketId];
+        $knownSymbol = $this->safe_string($futureMarketIdsForSymbols, $symbolOrMarketId, '');
+        if ($knownSymbol !== '') {
+            return $knownSymbol;
         }
         $futureMarkets = $this->filter_by($this->markets, 'future', true);
         $futuresCharsMaps = array(
@@ -1952,28 +1978,33 @@ class htx extends Exchange {
             'next_quarter' => 'NQ',
         );
         for ($i = 0; $i < count($futureMarkets); $i++) {
-            $market = $futureMarkets[$i];
+            $market = $this->safe_dict($futureMarkets, $i, array());
             $info = $this->safe_dict($market, 'info', array());
             $contractType = $this->safe_string($info, 'contract_type');
-            $contractSuffix = $this->safe_string($futuresCharsMaps, $contractType);
-            if ($contractSuffix === null) {
+            $contractSuffix = $this->safe_string($futuresCharsMaps, $contractType, '');
+            if ($contractSuffix === '') {
                 continue; // unknown contract_type: no id to construct
             }
+            $marketBase = $this->safe_string($market, 'base', '');
+            $marketQuote = $this->safe_string($market, 'quote', '');
+            $marketLinear = $this->safe_bool($market, 'linear', false);
+            $marketSymbol = $this->safe_string($market, 'symbol', '');
             // see comment on formats a bit above
-            $constructedId = null;
-            if ($market['linear'] === true) {
-                $constructedId = $market['base'] . '-' . $market['quote'] . '-' . $contractSuffix;
-            } else {
-                $constructedId = $market['base'] . '_' . $contractSuffix;
+            $constructedId = $marketBase . '_' . $contractSuffix;
+            if ($marketLinear) {
+                $constructedId = $marketBase . '-' . $marketQuote . '-' . $contractSuffix;
             }
             if ($constructedId === $symbolOrMarketId) {
-                $symbol = $market['symbol'];
-                $this->options['futureMarketIdsForSymbols'][$symbolOrMarketId] = $symbol;
-                return $symbol;
+                $futureMarketIdsForSymbolsDict1 = $this->safe_dict($this->options, 'futureMarketIdsForSymbols', array());
+                $futureMarketIdsForSymbolsDict1[$constructedId] = $marketSymbol;
+                $this->options['futureMarketIdsForSymbols'] = $futureMarketIdsForSymbolsDict1;
+                return $marketSymbol;
             }
         }
         // if not found, just save it to avoid unnecessary future iterations
-        $this->options['futureMarketIdsForSymbols'][$symbolOrMarketId] = $symbolOrMarketId;
+        $futureMarketIdsForSymbolsDict2 = $this->safe_dict($this->options, 'futureMarketIdsForSymbols', array());
+        $futureMarketIdsForSymbolsDict2[$symbolOrMarketId] = $symbolOrMarketId;
+        $this->options['futureMarketIdsForSymbols'] = $futureMarketIdsForSymbolsDict2;
         return $symbolOrMarketId;
     }
 
@@ -2024,15 +2055,14 @@ class htx extends Exchange {
         //     }
         //
         $marketId = $this->safe_string_2($ticker, 'symbol', 'contract_code');
-        $symbol = $this->safe_symbol($marketId, $market);
-        $symbol = $this->try_get_symbol_from_future_markets($symbol);
+        $symbol = $this->try_get_symbol_from_future_markets($this->safe_symbol($marketId, $market));
         $timestamp = $this->safe_integer_2($ticker, 'ts', 'quoteTime');
         $bid = null;
         $bidVolume = null;
         $ask = null;
         $askVolume = null;
         if (is_array($ticker) && array_key_exists('bid' ?? '', $ticker)) {
-            if ($ticker['bid'] !== null && (gettype($ticker['bid']) === 'array' && array_keys($ticker['bid']) === array_keys(array_keys($ticker['bid'])))) {
+            if ((gettype($ticker['bid']) === 'array' && array_keys($ticker['bid']) === array_keys(array_keys($ticker['bid'])))) {
                 $bid = $this->safe_string($ticker['bid'], 0);
                 $bidVolume = $this->safe_string($ticker['bid'], 1);
             } else {
@@ -2041,7 +2071,7 @@ class htx extends Exchange {
             }
         }
         if (is_array($ticker) && array_key_exists('ask' ?? '', $ticker)) {
-            if ($ticker['ask'] !== null && (gettype($ticker['ask']) === 'array' && array_keys($ticker['ask']) === array_keys(array_keys($ticker['ask'])))) {
+            if ((gettype($ticker['ask']) === 'array' && array_keys($ticker['ask']) === array_keys(array_keys($ticker['ask'])))) {
                 $ask = $this->safe_string($ticker['ask'], 0);
                 $askVolume = $this->safe_string($ticker['ask'], 1);
             } else {
@@ -2054,9 +2084,9 @@ class htx extends Exchange {
         $baseVolume = $this->safe_string($ticker, 'amount');
         $quoteVolume = $this->safe_string($ticker, 'vol');
         $marketResolved = $this->safe_dict($this->markets, $symbol, $market);
-        if ($this->safe_bool($marketResolved, 'contract') === true) {
+        if ($this->safe_bool($marketResolved, 'contract', false)) {
             // contract tickers count 'vol' in contracts
-            if ($this->safe_bool($marketResolved, 'linear') === true) {
+            if ($this->safe_bool($marketResolved, 'linear', false)) {
                 $quoteVolume = $this->safe_string($ticker, 'trade_turnover');
             } else {
                 $quoteVolume = Precise::string_mul($quoteVolume, $this->safe_string($marketResolved, 'contractSize'));
@@ -2109,14 +2139,14 @@ class htx extends Exchange {
         $market = $this->market($symbol);
         $request = array();
         $response = null;
-        if ($market['linear'] === true) {
+        if ($this->safe_bool($market, 'linear', false)) {
             $request['contract_code'] = $market['id'];
             $response = Async\await($this->contractPublicGetLinearSwapExMarketDetailMerged($this->extend($request, $params)));
-        } elseif ($market['inverse'] === true) {
-            if ($market['future'] === true) {
+        } elseif ($this->safe_bool($market, 'inverse', false)) {
+            if ($this->safe_bool($market, 'future', false)) {
                 $request['symbol'] = $market['id'];
                 $response = Async\await($this->contractPublicGetMarketDetailMerged($this->extend($request, $params)));
-            } elseif ($market['swap'] === true) {
+            } elseif ($this->safe_bool($market, 'swap', false)) {
                 $request['contract_code'] = $market['id'];
                 $response = Async\await($this->contractPublicGetSwapExMarketDetailMerged($this->extend($request, $params)));
             }
@@ -2449,14 +2479,14 @@ class htx extends Exchange {
             // 'contract_code': market['id'], // swap
         );
         $response = null;
-        if ($market['linear'] === true) {
+        if ($this->safe_bool($market, 'linear', false)) {
             $request['contract_code'] = $market['id'];
             $response = Async\await($this->contractPublicGetLinearSwapExMarketDepth($this->extend($request, $params)));
-        } elseif ($market['inverse'] === true) {
-            if ($market['future'] === true) {
+        } elseif ($this->safe_bool($market, 'inverse', false)) {
+            if ($this->safe_bool($market, 'future', false)) {
                 $request['symbol'] = $market['id'];
                 $response = Async\await($this->contractPublicGetMarketDepth($this->extend($request, $params)));
-            } elseif ($market['swap'] === true) {
+            } elseif ($this->safe_bool($market, 'swap', false)) {
                 $request['contract_code'] = $market['id'];
                 $response = Async\await($this->contractPublicGetSwapExMarketDepth($this->extend($request, $params)));
             }
@@ -2506,10 +2536,10 @@ class htx extends Exchange {
             throw new NullResponse($this->id . ' fetchOrderBook() returned empty response');
         }
         if (is_array($response) && array_key_exists('tick' ?? '', $response)) {
-            if (($response['tick'] === null) || ($response['tick'] === null)) {
+            $tick = $this->safe_dict($response, 'tick');
+            if ($tick === null) {
                 throw new BadSymbol($this->id . ' fetchOrderBook() returned empty response => ' . $this->json($response));
             }
-            $tick = $this->safe_dict($response, 'tick');
             $timestamp = $this->safe_integer($tick, 'ts', $this->safe_integer($response, 'ts'));
             $result = $this->parse_order_book($tick, $symbol, $timestamp);
             $result['nonce'] = $this->safe_integer($tick, 'version');
@@ -2625,7 +2655,7 @@ class htx extends Exchange {
         //
         $marketId = $this->safe_string_2($trade, 'contract_code', 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer_n($trade, array( 'ts', 'created-at', 'created_at', 'create_date', 'created_time' ));
         $order = $this->safe_string_2($trade, 'order-id', 'order_id');
         $side = $this->safe_string_2($trade, 'direction', 'side');
@@ -2943,9 +2973,9 @@ class htx extends Exchange {
         //         "ts": 1781066959396
         //     }
         //
-        $trades = $this->safe_value($response, 'data');
-        if ((gettype($trades) !== 'array' || array_keys($trades) !== array_keys(array_keys($trades)))) {
-            $trades = $this->safe_list($trades, 'trades');
+        $trades = $this->safe_list($response, 'data');
+        if ($trades === null) {
+            $trades = $this->safe_list($this->safe_dict($response, 'data'), 'trades', array());
         }
         return $this->parse_trades($trades, $market, $since, $limit);
     }
@@ -2981,19 +3011,19 @@ class htx extends Exchange {
             $request['size'] = min($limit, 2000); // max 2000
         }
         $response = null;
-        if ($market['future'] === true) {
-            if ($market['inverse'] === true) {
+        if ($this->safe_bool($market, 'future', false)) {
+            if ($this->safe_bool($market, 'inverse', false)) {
                 $request['symbol'] = $market['id'];
                 $response = Async\await($this->contractPublicGetMarketHistoryTrade($this->extend($request, $params)));
-            } elseif ($market['linear'] === true) {
+            } elseif ($this->safe_bool($market, 'linear', false)) {
                 $request['contract_code'] = $market['id'];
                 $response = Async\await($this->contractPublicGetLinearSwapExMarketHistoryTrade($this->extend($request, $params)));
             }
-        } elseif ($market['swap'] === true) {
+        } elseif ($this->safe_bool($market, 'swap', false)) {
             $request['contract_code'] = $market['id'];
-            if ($market['inverse'] === true) {
+            if ($this->safe_bool($market, 'inverse', false)) {
                 $response = Async\await($this->contractPublicGetSwapExMarketHistoryTrade($this->extend($request, $params)));
-            } elseif ($market['linear'] === true) {
+            } elseif ($this->safe_bool($market, 'linear', false)) {
                 $response = Async\await($this->contractPublicGetLinearSwapExMarketHistoryTrade($this->extend($request, $params)));
             }
         } else {
@@ -3029,7 +3059,7 @@ class htx extends Exchange {
         for ($i = 0; $i < count($data); $i++) {
             $trades = $this->safe_list($data[$i], 'data', array());
             for ($j = 0; $j < count($trades); $j++) {
-                $trade = $this->parse_trade($trades[$j], $market);
+                $trade = $this->parse_trade($this->safe_dict($trades, $j, array()), $market);
                 $result[] = $trade;
             }
         }
@@ -3100,13 +3130,14 @@ class htx extends Exchange {
         );
         $priceType = $this->safe_string_2($paramsPaginate, 'priceType', 'price');
         $paramsOmitted = $this->omit($paramsPaginate, array( 'priceType', 'price' ));
-        list($untilParam, $paramsUntil) = $this->handle_param_integer($paramsOmitted, 'until');
-        $until = $this->safe_integer($paramsOmitted, 'until', $untilParam);
+        $until = $this->safe_integer($paramsOmitted, 'until');
+        $paramsUntil = $this->omit($paramsOmitted, 'until');
         $untilSeconds = null;
         if ($until !== null) {
             $untilSeconds = $this->parse_to_int($until / 1000);
         }
         $isContract = ($market['contract'] === true);
+        $marketType = $this->safe_string($market, 'type', '');
         $contractLimit = ($limit !== null) ? $limit : 2000; // only used for from/to calculation
         $rangeLimit = $limit;
         if ($isContract) {
@@ -3133,47 +3164,47 @@ class htx extends Exchange {
             }
         }
         $response = null;
-        if ($market['future'] === true) {
-            if ($market['inverse'] === true) {
+        if ($this->safe_bool($market, 'future', false)) {
+            if ($this->safe_bool($market, 'inverse', false)) {
                 $request['symbol'] = $market['id'];
                 if ($priceType === 'mark') {
                     $response = Async\await($this->contractPublicGetIndexMarketHistoryMarkPriceKline($this->extend($request, $paramsUntil)));
                 } elseif ($priceType === 'index') {
                     $response = Async\await($this->contractPublicGetIndexMarketHistoryIndex($this->extend($request, $paramsUntil)));
                 } elseif ($priceType === 'premiumIndex') {
-                    throw new BadRequest($this->id . ' ' . $market['type'] . ' has no api endpoint for ' . $priceType . ' kline data');
+                    throw new BadRequest($this->id . ' ' . $marketType . ' has no api endpoint for ' . $priceType . ' kline data');
                 } else {
                     $response = Async\await($this->contractPublicGetMarketHistoryKline($this->extend($request, $paramsUntil)));
                 }
-            } elseif ($market['linear'] === true) {
+            } elseif ($this->safe_bool($market, 'linear', false)) {
                 $request['contract_code'] = $market['id'];
                 if ($priceType === 'mark') {
                     $response = Async\await($this->contractPublicGetIndexMarketHistoryLinearSwapMarkPriceKline($this->extend($request, $paramsUntil)));
                 } elseif ($priceType === 'index') {
-                    throw new BadRequest($this->id . ' ' . $market['type'] . ' has no api endpoint for ' . $priceType . ' kline data');
+                    throw new BadRequest($this->id . ' ' . $marketType . ' has no api endpoint for ' . $priceType . ' kline data');
                 } elseif ($priceType === 'premiumIndex') {
                     $response = Async\await($this->contractPublicGetIndexMarketHistoryLinearSwapPremiumIndexKline($this->extend($request, $paramsUntil)));
                 } else {
                     $response = Async\await($this->contractPublicGetLinearSwapExMarketHistoryKline($this->extend($request, $paramsUntil)));
                 }
             }
-        } elseif ($market['swap'] === true) {
+        } elseif ($this->safe_bool($market, 'swap', false)) {
             $request['contract_code'] = $market['id'];
-            if ($market['inverse'] === true) {
+            if ($this->safe_bool($market, 'inverse', false)) {
                 if ($priceType === 'mark') {
                     $response = Async\await($this->contractPublicGetIndexMarketHistorySwapMarkPriceKline($this->extend($request, $paramsUntil)));
                 } elseif ($priceType === 'index') {
-                    throw new BadRequest($this->id . ' ' . $market['type'] . ' has no api endpoint for ' . $priceType . ' kline data');
+                    throw new BadRequest($this->id . ' ' . $marketType . ' has no api endpoint for ' . $priceType . ' kline data');
                 } elseif ($priceType === 'premiumIndex') {
                     $response = Async\await($this->contractPublicGetIndexMarketHistorySwapPremiumIndexKline($this->extend($request, $paramsUntil)));
                 } else {
                     $response = Async\await($this->contractPublicGetSwapExMarketHistoryKline($this->extend($request, $paramsUntil)));
                 }
-            } elseif ($market['linear'] === true) {
+            } elseif ($this->safe_bool($market, 'linear', false)) {
                 if ($priceType === 'mark') {
                     $response = Async\await($this->contractPublicGetIndexMarketHistoryLinearSwapMarkPriceKline($this->extend($request, $paramsUntil)));
                 } elseif ($priceType === 'index') {
-                    throw new BadRequest($this->id . ' ' . $market['type'] . ' has no api endpoint for ' . $priceType . ' kline data');
+                    throw new BadRequest($this->id . ' ' . $marketType . ' has no api endpoint for ' . $priceType . ' kline data');
                 } elseif ($priceType === 'premiumIndex') {
                     $response = Async\await($this->contractPublicGetIndexMarketHistoryLinearSwapPremiumIndexKline($this->extend($request, $paramsUntil)));
                 } else {
@@ -3389,7 +3420,9 @@ class htx extends Exchange {
             $type = 'crypto';
         }
         if ($code !== null) {
-            $this->options['networkChainIdsByNames'][$code] = array();
+            $chainIdsByNames = $this->safe_dict($this->options, 'networkChainIdsByNames', array());
+            $chainIdsByNames[$code] = array();
+            $this->options['networkChainIdsByNames'] = $chainIdsByNames;
         }
         $chains = $this->safe_list($rawCurrency, 'chains', array());
         $networks = array();
@@ -3398,10 +3431,16 @@ class htx extends Exchange {
             $uniqueChainId = $this->safe_string($chainEntry, 'chain'); // i.e. usdterc20, trc20usdt ...
             $title = $this->safe_string_2($chainEntry, 'baseChain', 'displayName'); // baseChain and baseChainProtocol are together existent or inexistent in entries, but baseChain is preferred. when they are both inexistent, then we use generic displayName
             if ($code !== null && $title !== null) {
-                $this->options['networkChainIdsByNames'][$code][$title] = $uniqueChainId;
+                $chainIdsByNamesDict = $this->safe_dict($this->options, 'networkChainIdsByNames', array());
+                $chainIdsByTitle = $this->safe_dict($chainIdsByNamesDict, $code, array());
+                $chainIdsByTitle[$title] = $uniqueChainId;
+                $chainIdsByNamesDict[$code] = $chainIdsByTitle;
+                $this->options['networkChainIdsByNames'] = $chainIdsByNamesDict;
             }
             if ($uniqueChainId !== null) {
-                $this->options['networkNamesByChainIds'][$uniqueChainId] = $title;
+                $networkNamesByChainIdsDict3 = $this->safe_dict($this->options, 'networkNamesByChainIds', array());
+                $networkNamesByChainIdsDict3[$uniqueChainId] = $title;
+                $this->options['networkNamesByChainIds'] = $networkNamesByChainIdsDict3;
             }
             $networkCode = $this->network_id_to_code($uniqueChainId, $code);
             if ($networkCode !== null) {
@@ -3461,7 +3500,8 @@ class htx extends Exchange {
         if ($networkId === null) {
             return null;
         }
-        $keys = is_array($this->options['networkNamesByChainIds']) ? array_keys($this->options['networkNamesByChainIds']) : array();
+        $namesByChainIds = $this->safe_dict($this->options, 'networkNamesByChainIds', array());
+        $keys = is_array($namesByChainIds) ? array_keys($namesByChainIds) : array();
         $keysLength = count($keys);
         if ($keysLength === 0) {
             throw new ExchangeError($this->id . ' networkIdToCode() - markets need to be loaded at first');
@@ -3477,14 +3517,16 @@ class htx extends Exchange {
         if ($currencyCode === null) {
             return parent::network_code_to_id($networkCode);
         }
-        $keys = is_array($this->options['networkChainIdsByNames']) ? array_keys($this->options['networkChainIdsByNames']) : array();
+        $chainIdsByNames = $this->safe_dict($this->options, 'networkChainIdsByNames', array());
+        $keys = is_array($chainIdsByNames) ? array_keys($chainIdsByNames) : array();
         $keysLength = count($keys);
         if ($keysLength === 0) {
             throw new ExchangeError($this->id . ' networkCodeToId() - markets need to be loaded at first');
         }
         $uniqueNetworkIds = $this->safe_dict($this->options['networkChainIdsByNames'], $currencyCode, array());
-        if (is_array($uniqueNetworkIds) && array_key_exists($networkCode ?? '', $uniqueNetworkIds)) {
-            return $uniqueNetworkIds[$networkCode];
+        $uniqueNetworkId = $this->safe_string($uniqueNetworkIds, $networkCode);
+        if ($uniqueNetworkId !== null) {
+            return $uniqueNetworkId;
         } else {
             $networkTitle = parent::network_code_to_id($networkCode, $currencyCode);
             return $this->safe_string($uniqueNetworkIds, $networkTitle, $networkTitle);
@@ -3520,14 +3562,13 @@ class htx extends Exchange {
         }
         list($type, $paramsType) = $this->handle_market_type_and_params('fetchBalance', null, $paramsUnified);
         list($subTypeOption, $paramsSubType) = $this->handle_option_string_and_params_2($paramsType, 'fetchBalance', 'defaultSubType', 'subType');
-        $subType = ($subTypeOption === null) ? 'linear' : $subTypeOption;
         list($isMultiAssetMode, $paramsMultiAsset) = $this->handle_option_bool_and_params($paramsSubType, 'fetchBalance', 'multiAssetMode', false);
         $request = array();
         $spot = ($type === 'spot');
         $future = ($type === 'future');
         $swap = ($type === 'swap');
-        $inverse = ($subType === 'inverse');
-        $linear = ($subType === 'linear');
+        $linear = ($subTypeOption === null) || ($subTypeOption === 'linear');
+        $inverse = $subTypeOption !== null && $subTypeOption === 'inverse';
         list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchBalance', $paramsMultiAsset);
         $isolated = ($marginMode === 'isolated');
         $cross = ($marginMode === 'cross');
@@ -3544,7 +3585,7 @@ class htx extends Exchange {
                 }
             } else {
                 Async\await($this->load_accounts());
-                $accountId = Async\await($this->fetch_account_id_by_type($type, null, null, $paramsMarginMode));
+                $accountId = Async\await($this->fetch_account_id_by_type('spot', null, null, $paramsMarginMode));
                 $request['account-id'] = $accountId;
                 $response = Async\await($this->spotPrivateGetV1AccountAccountsAccountIdBalance($this->extend($request, $paramsMarginMode)));
             }
@@ -3696,8 +3737,8 @@ class htx extends Exchange {
         //         "ts": 1770293281344
         //     }
         //
-        $finalResponse = $response;
-        $result = array( 'info' => $finalResponse );
+        $result = array( 'info' => $response );
+        $dataRows = $this->safe_list($response, 'data', array());
         $data = $this->safe_value($response, 'data');
         if ($isMultiAssetMode || ($linear && ($swap || $future))) {
             $details = $this->safe_list($data, 'details', array());
@@ -3715,8 +3756,8 @@ class htx extends Exchange {
             $result = $this->safe_balance($result);
         } elseif ($spot || $margin) {
             if ($isolated) {
-                for ($i = 0; $i < count($data); $i++) {
-                    $entry = $this->safe_dict($data, $i);
+                for ($i = 0; $i < count($dataRows); $i++) {
+                    $entry = $this->safe_dict($dataRows, $i);
                     $balances = $this->safe_list($entry, 'list', array());
                     $subResult = array();
                     for ($j = 0; $j < count($balances); $j++) {
@@ -3747,8 +3788,8 @@ class htx extends Exchange {
                 $result = $this->safe_balance($result);
             }
         } elseif ($inverse) {
-            for ($i = 0; $i < count($data); $i++) {
-                $balance = $this->safe_dict($data, $i);
+            for ($i = 0; $i < count($dataRows); $i++) {
+                $balance = $this->safe_dict($dataRows, $i);
                 $currencyId = $this->safe_string($balance, 'symbol');
                 $code = $this->safe_currency_code($currencyId);
                 $account = $this->account();
@@ -3822,11 +3863,11 @@ class htx extends Exchange {
             }
         } else {
             $trigger = $this->safe_bool_2($paramsMarketType, 'stop', 'trigger');
-            $stopLossTakeProfit = $this->safe_bool($paramsMarketType, 'stopLossTakeProfit');
-            $stopLoss = $this->safe_bool($paramsMarketType, 'stopLoss');
-            $takeProfit = $this->safe_bool($paramsMarketType, 'takeProfit');
-            $trailing = $this->safe_bool($paramsMarketType, 'trailing');
-            $isAlgo = (($trigger === true) || ($stopLoss === true) || ($takeProfit === true) || ($stopLossTakeProfit === true) || ($trailing === true));
+            $stopLossTakeProfit = $this->safe_bool($paramsMarketType, 'stopLossTakeProfit', false);
+            $stopLoss = $this->safe_bool($paramsMarketType, 'stopLoss', false);
+            $takeProfit = $this->safe_bool($paramsMarketType, 'takeProfit', false);
+            $trailing = $this->safe_bool($paramsMarketType, 'trailing', false);
+            $isAlgo = (($trigger === true) || $stopLoss || $takeProfit || $stopLossTakeProfit || $trailing);
             $paramsOmitted = $this->omit($paramsMarketType, array( 'stop', 'stopLossTakeProfit', 'trailing', 'trigger', 'stopLoss', 'takeProfit' ));
             $clientOrderId = $this->safe_string_n($paramsOmitted, array( 'client_order_id', 'clientOrderId', 'algo_client_order_id' ));
             $paramsClientOrderId = ($clientOrderId !== null) ? $this->omit($paramsOmitted, array( 'client_order_id', 'clientOrderId', 'algo_client_order_id' )) : $paramsOmitted;
@@ -3847,13 +3888,13 @@ class htx extends Exchange {
                 if ($isAlgo) {
                     if ($trigger === true) {
                         $request['type'] = 'trigger';
-                    } elseif ($trailing === true) {
+                    } elseif ($trailing) {
                         $request['type'] = 'trailing_stop';
-                    } elseif ($stopLossTakeProfit === true) {
+                    } elseif ($stopLossTakeProfit) {
                         $request['type'] = 'tpsl';
-                    } elseif ($stopLoss === true) {
+                    } elseif ($stopLoss) {
                         $request['type'] = 'sl';
-                    } elseif ($takeProfit === true) {
+                    } elseif ($takeProfit) {
                         $request['type'] = 'tp';
                     }
                     $response = Async\await($this->contractPrivateGetV5AlgoOrder($this->extend($request, $paramsClientOrderId)));
@@ -3862,8 +3903,8 @@ class htx extends Exchange {
                         throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
                     }
                     $request['contract_code'] = $this->safe_string($market, 'id');
-                    list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchOrder', $paramsClientOrderId);
-                    $request['margin_mode'] = ($marginMode === null) ? 'cross' : $marginMode;
+                    list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchOrder', $paramsClientOrderId, 'cross');
+                    $request['margin_mode'] = $marginMode;
                     $response = Async\await($this->contractPrivateGetV5TradeOrder($this->extend($request, $paramsMarginMode)));
                 }
             } elseif ($this->safe_bool($market, 'inverse', false)) {
@@ -3977,28 +4018,26 @@ class htx extends Exchange {
         //         "ts": 1780967407144
         //     }
         //
-        $rawOrder = $this->safe_value($response, 'data');
-        $order = (gettype($rawOrder) === 'array' && array_keys($rawOrder) === array_keys(array_keys($rawOrder))) ? $this->safe_dict($rawOrder, 0) : $rawOrder;
-        return $this->parse_order($order, $market);
+        $order = $this->safe_dict($response, 'data');
+        if ($order === null) {
+            $order = $this->safe_dict($this->safe_list($response, 'data', array()), 0, array());
+        }
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function parse_margin_balance_helper(array $balance, string $code, array $result): array {
-        $account = null;
+        $account = $this->account();
         if (is_array($result) && array_key_exists($code ?? '', $result)) {
-            $account = $result[$code];
-        } else {
-            $account = $this->account();
+            $account = $this->safe_dict($result, $code, array());
         }
-        if ($account === null) {
-            throw new ExchangeError($this->id . ' parseMarginBalanceHelper() could not resolve account');
-        }
+        $updates = array();
         if ($this->safe_string($balance, 'type') === 'trade') {
-            $account['free'] = $this->safe_string($balance, 'balance');
+            $updates['free'] = $this->safe_string($balance, 'balance');
         }
         if ($this->safe_string($balance, 'type') === 'frozen') {
-            $account['used'] = $this->safe_string($balance, 'balance');
+            $updates['used'] = $this->safe_string($balance, 'balance');
         }
-        return $account;
+        return $this->extend($account, $updates);
     }
 
     public function fetch_spot_orders_by_states(?string $states, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -4113,33 +4152,33 @@ class htx extends Exchange {
         $paramsUntil = null;
         $response = null;
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
-        $stopLossTakeProfit = $this->safe_bool($params, 'stopLossTakeProfit');
-        $stopLoss = $this->safe_bool($params, 'stopLoss');
-        $takeProfit = $this->safe_bool($params, 'takeProfit');
+        $stopLossTakeProfit = $this->safe_bool($params, 'stopLossTakeProfit', false);
+        $stopLoss = $this->safe_bool($params, 'stopLoss', false);
+        $takeProfit = $this->safe_bool($params, 'takeProfit', false);
         $trailing = $this->safe_bool($params, 'trailing', false);
-        $isAlgo = (($trigger === true) || ($stopLoss === true) || ($takeProfit === true) || ($stopLossTakeProfit === true) || ($trailing));
+        $isAlgo = (($trigger === true) || $stopLoss || $takeProfit || $stopLossTakeProfit || ($trailing));
         $paramsOmitted = $this->omit($params, array( 'stop', 'stopLossTakeProfit', 'trailing', 'trigger', 'stopLoss', 'takeProfit' ));
         if ($since !== null) {
             $request['start_time'] = $since;
         }
         list($request, $paramsUntil) = $this->handle_until_option('end_time', $request, $paramsOmitted);
-        if ($market['linear'] === true) {
+        if ($this->safe_bool($market, 'linear', false)) {
             if ($limit !== null) {
                 $request['limit'] = $limit;
             }
-            list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchContractOrders', $paramsUntil);
-            $request['margin_mode'] = ($marginMode === null) ? 'cross' : $marginMode;
+            list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchContractOrders', $paramsUntil, 'cross');
+            $request['margin_mode'] = $marginMode;
             $request['contract_code'] = $market['id'];
             if ($isAlgo) {
                 if ($trigger === true) {
                     $request['type'] = 'trigger';
                 } elseif ($trailing) {
                     $request['type'] = 'trailing_stop';
-                } elseif ($stopLossTakeProfit === true) {
+                } elseif ($stopLossTakeProfit) {
                     $request['type'] = 'tpsl';
-                } elseif ($stopLoss === true) {
+                } elseif ($stopLoss) {
                     $request['type'] = 'sl';
-                } elseif ($takeProfit === true) {
+                } elseif ($takeProfit) {
                     $request['type'] = 'tp';
                 }
                 $response = Async\await($this->contractPrivateGetV5AlgoOrderHistory($this->extend($request, $paramsMarginMode)));
@@ -4220,26 +4259,26 @@ class htx extends Exchange {
                 //     }
                 //
             }
-        } elseif ($market['inverse'] === true) {
+        } elseif ($this->safe_bool($market, 'inverse', false)) {
             $request['contract'] = $market['id'];
             $request['type'] = 1; // 1:All Orders,2:Order in Finished Status
             $request['trade_type'] = 0; // 0:All; 1: Open long; 2: Open short; 3: Close short; 4: Close long; 5: Liquidate long positions; 6: Liquidate short positions, 17:buy(one-way mode), 18:sell(one-way mode)
             $request['status'] = '0'; // support multiple query separated by ',',such as '3,4,5', 0: all. 3. Have submitted the orders; 4. Orders partially matched; 5. Orders cancelled with partially matched; 6. Orders fully matched; 7. Orders cancelled;
-            if ($market['swap'] === true) {
+            if ($this->safe_bool($market, 'swap', false)) {
                 if ($trigger === true) {
                     $response = Async\await($this->contractPrivatePostSwapApiV1SwapTriggerHisorders($this->extend($request, $paramsUntil)));
-                } elseif ($stopLossTakeProfit === true) {
+                } elseif ($stopLossTakeProfit) {
                     $response = Async\await($this->contractPrivatePostSwapApiV1SwapTpslHisorders($this->extend($request, $paramsUntil)));
                 } elseif ($trailing) {
                     $response = Async\await($this->contractPrivatePostSwapApiV1SwapTrackHisorders($this->extend($request, $paramsUntil)));
                 } else {
                     $response = Async\await($this->contractPrivatePostSwapApiV3SwapHisorders($this->extend($request, $paramsUntil)));
                 }
-            } elseif ($market['future'] === true) {
+            } elseif ($this->safe_bool($market, 'future', false)) {
                 $request['symbol'] = $market['settleId'];
                 if ($trigger === true) {
                     $response = Async\await($this->contractPrivatePostApiV1ContractTriggerHisorders($this->extend($request, $paramsUntil)));
-                } elseif ($stopLossTakeProfit === true) {
+                } elseif ($stopLossTakeProfit) {
                     $response = Async\await($this->contractPrivatePostApiV1ContractTpslHisorders($this->extend($request, $paramsUntil)));
                 } elseif ($trailing) {
                     $response = Async\await($this->contractPrivatePostApiV1ContractTrackHisorders($this->extend($request, $paramsUntil)));
@@ -4248,8 +4287,10 @@ class htx extends Exchange {
                 }
             }
         }
-        $rawOrders = $this->safe_value($response, 'data');
-        $orders = (gettype($rawOrders) === 'array' && array_keys($rawOrders) === array_keys(array_keys($rawOrders))) ? $rawOrders : $this->safe_list($rawOrders, 'orders', array());
+        $orders = $this->safe_list($response, 'data');
+        if ($orders === null) {
+            $orders = $this->safe_list($this->safe_dict($response, 'data'), 'orders', array());
+        }
         return $this->parse_orders($orders, $market, $since, $limit);
     }
 
@@ -4266,13 +4307,13 @@ class htx extends Exchange {
         }
         $request = array();
         $market = $this->market($symbol);
-        if ($market['linear'] === true) {
+        if ($this->safe_bool($market, 'linear', false)) {
             $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
-            $stopLossTakeProfit = $this->safe_bool($params, 'stopLossTakeProfit');
-            $stopLoss = $this->safe_bool($params, 'stopLoss');
-            $takeProfit = $this->safe_bool($params, 'takeProfit');
+            $stopLossTakeProfit = $this->safe_bool($params, 'stopLossTakeProfit', false);
+            $stopLoss = $this->safe_bool($params, 'stopLoss', false);
+            $takeProfit = $this->safe_bool($params, 'takeProfit', false);
             $trailing = $this->safe_bool($params, 'trailing', false);
-            $isAlgo = (($trigger === true) || ($stopLoss === true) || ($takeProfit === true) || ($stopLossTakeProfit === true) || ($trailing));
+            $isAlgo = (($trigger === true) || $stopLoss || $takeProfit || $stopLossTakeProfit || ($trailing));
             if ($isAlgo) {
                 $request['states'] = 'effective';
             } else {
@@ -4374,11 +4415,11 @@ class htx extends Exchange {
             $request = array();
             if ($this->safe_bool($market, 'linear', false)) {
                 $trigger = $this->safe_bool_2($paramsMarketType, 'stop', 'trigger');
-                $stopLossTakeProfit = $this->safe_bool($paramsMarketType, 'stopLossTakeProfit');
-                $stopLoss = $this->safe_bool($paramsMarketType, 'stopLoss');
-                $takeProfit = $this->safe_bool($paramsMarketType, 'takeProfit');
+                $stopLossTakeProfit = $this->safe_bool($paramsMarketType, 'stopLossTakeProfit', false);
+                $stopLoss = $this->safe_bool($paramsMarketType, 'stopLoss', false);
+                $takeProfit = $this->safe_bool($paramsMarketType, 'takeProfit', false);
                 $trailing = $this->safe_bool($paramsMarketType, 'trailing', false);
-                $isAlgo = (($trigger === true) || ($stopLoss === true) || ($takeProfit === true) || ($stopLossTakeProfit === true) || ($trailing));
+                $isAlgo = (($trigger === true) || $stopLoss || $takeProfit || $stopLossTakeProfit || ($trailing));
                 if ($isAlgo) {
                     $request['states'] = 'canceled';
                 } else {
@@ -4506,22 +4547,22 @@ class htx extends Exchange {
                 }
             }
             $trigger = $this->safe_bool_2($paramsSubType, 'stop', 'trigger');
-            $stopLossTakeProfit = $this->safe_bool($paramsSubType, 'stopLossTakeProfit');
-            $stopLoss = $this->safe_bool($paramsSubType, 'stopLoss');
-            $takeProfit = $this->safe_bool($paramsSubType, 'takeProfit');
+            $stopLossTakeProfit = $this->safe_bool($paramsSubType, 'stopLossTakeProfit', false);
+            $stopLoss = $this->safe_bool($paramsSubType, 'stopLoss', false);
+            $takeProfit = $this->safe_bool($paramsSubType, 'takeProfit', false);
             $trailing = $this->safe_bool($paramsSubType, 'trailing', false);
             $paramsOmitted = $this->omit($paramsSubType, array( 'stop', 'stopLossTakeProfit', 'trailing', 'trigger', 'stopLoss', 'takeProfit' ));
             if ($isLinear) {
-                if (($trigger === true) || ($trailing) || ($stopLossTakeProfit === true) || ($stopLoss === true) || ($takeProfit === true)) {
+                if (($trigger === true) || ($trailing) || $stopLossTakeProfit || $stopLoss || $takeProfit) {
                     if ($trigger === true) {
                         $request['type'] = 'trigger';
                     } elseif ($trailing) {
                         $request['type'] = 'trailing_stop';
-                    } elseif ($stopLossTakeProfit === true) {
+                    } elseif ($stopLossTakeProfit) {
                         $request['type'] = 'tpsl';
-                    } elseif ($stopLoss === true) {
+                    } elseif ($stopLoss) {
                         $request['type'] = 'sl';
-                    } elseif ($takeProfit === true) {
+                    } elseif ($takeProfit) {
                         $request['type'] = 'tp';
                     }
                     $response = Async\await($this->contractPrivateGetV5AlgoOrderOpens($this->extend($request, $paramsOmitted)));
@@ -4532,7 +4573,7 @@ class htx extends Exchange {
                 if ($marketType === 'swap') {
                     if ($trigger === true) {
                         $response = Async\await($this->contractPrivatePostSwapApiV1SwapTriggerOpenorders($this->extend($request, $paramsOmitted)));
-                    } elseif ($stopLossTakeProfit === true) {
+                    } elseif ($stopLossTakeProfit) {
                         $response = Async\await($this->contractPrivatePostSwapApiV1SwapTpslOpenorders($this->extend($request, $paramsOmitted)));
                     } elseif ($trailing) {
                         $response = Async\await($this->contractPrivatePostSwapApiV1SwapTrackOpenorders($this->extend($request, $paramsOmitted)));
@@ -4543,7 +4584,7 @@ class htx extends Exchange {
                     $request['symbol'] = $this->safe_string($market, 'settleId', 'usdt');
                     if ($trigger === true) {
                         $response = Async\await($this->contractPrivatePostApiV1ContractTriggerOpenorders($this->extend($request, $paramsOmitted)));
-                    } elseif ($stopLossTakeProfit === true) {
+                    } elseif ($stopLossTakeProfit) {
                         $response = Async\await($this->contractPrivatePostApiV1ContractTpslOpenorders($this->extend($request, $paramsOmitted)));
                     } elseif ($trailing) {
                         $response = Async\await($this->contractPrivatePostApiV1ContractTrackOpenorders($this->extend($request, $paramsOmitted)));
@@ -4813,8 +4854,10 @@ class htx extends Exchange {
         //         "ts": 1780739390596
         //     }
         //
-        $rawOrders = $this->safe_value($response, 'data');
-        $orders = (gettype($rawOrders) === 'array' && array_keys($rawOrders) === array_keys(array_keys($rawOrders))) ? $rawOrders : $this->safe_list($rawOrders, 'orders', array());
+        $orders = $this->safe_list($response, 'data');
+        if ($orders === null) {
+            $orders = $this->safe_list($this->safe_dict($response, 'data'), 'orders', array());
+        }
         return $this->parse_orders($orders, $market, $since, $limit);
     }
 
@@ -5060,7 +5103,7 @@ class htx extends Exchange {
         $side = $this->safe_string_2($order, 'direction', 'side');
         $contractCode = $this->safe_string($order, 'contract_code');
         $isLinearOrder = ($contractCode !== null) && ($marketResolved !== null) && ($marketResolved['linear'] === true) && ($marketResolved['spot'] !== true);
-        $type = null;
+        $type = $this->safe_string($order, 'order_price_type');
         if ($isLinearOrder) {
             $type = $this->safe_string($order, 'type');
             if (($type === null) || ($type === 'tp') || ($type === 'sl') || ($type === 'tpsl')) {
@@ -5070,7 +5113,6 @@ class htx extends Exchange {
                 $type = null;
             }
         } else {
-            $type = $this->safe_string($order, 'order_price_type');
             $rawType = $this->safe_string($order, 'type');
             if ($rawType !== null) {
                 if (mb_strpos($rawType, '-') !== false) {
@@ -5086,7 +5128,8 @@ class htx extends Exchange {
         $clientOrderId = $this->safe_string_n($order, array( 'client_order_id', 'client-or' . 'der-id', 'algo_client_order_id' )); // transpiler regex trick for php issue
         $cost = null;
         $amount = null;
-        if (($type !== null) && (mb_strpos($type, 'market') !== false) && (!$isLinearOrder)) {
+        $typeResolved = $type;
+        if (($typeResolved !== null) && (mb_strpos($typeResolved, 'market') !== false) && (!$isLinearOrder)) {
             $cost = $this->safe_string($order, 'field-cash-amount');
         } else {
             $amount = $this->safe_string_2($order, 'volume', 'amount');
@@ -5103,7 +5146,11 @@ class htx extends Exchange {
             if ($feeCurrencyId !== null) {
                 $feeCurrency = $this->safe_currency_code($feeCurrencyId);
             } else {
-                $feeCurrency = ($side === 'sell') ? $marketResolved['quote'] : $marketResolved['base'];
+                if ($side === 'sell') {
+                    $feeCurrency = $this->safe_string($marketResolved, 'quote');
+                } else {
+                    $feeCurrency = $this->safe_string($marketResolved, 'base');
+                }
             }
             $fee = array(
                 'cost' => $feeCost,
@@ -5111,14 +5158,18 @@ class htx extends Exchange {
             );
         }
         $average = $this->safe_string($order, 'trade_avg_price');
-        $trades = $this->safe_value($order, 'trades');
+        $trades = $this->safe_list($order, 'trades');
         $reduceOnly = null;
         if ($isLinearOrder) {
             $reduceOnly = $this->safe_bool($order, 'reduce_only');
         } else {
             $reduceOnlyInteger = $this->safe_integer($order, 'reduce_only');
             if ($reduceOnlyInteger !== null) {
-                $reduceOnly = ($reduceOnlyInteger === 0) ? false : true;
+                if ($reduceOnlyInteger === 0) {
+                    $reduceOnly = false;
+                } else {
+                    $reduceOnly = true;
+                }
             }
         }
         return $this->safe_order(array(
@@ -5168,7 +5219,7 @@ class htx extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['spot'] !== true) {
+        if (!$this->safe_bool($market, 'spot', false)) {
             throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         $params['createMarketBuyOrderRequiresPrice'] = false;
@@ -5231,9 +5282,11 @@ class htx extends Exchange {
             Async\await($this->load_markets());
         }
         Async\await($this->load_accounts());
+        $typeStr = $type;
+        $sideStr = $side;
         $market = $this->market($symbol);
         list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('createOrder', $params);
-        $accountId = Async\await($this->fetch_account_id_by_type($market['type'], $marginMode, $symbol));
+        $accountId = Async\await($this->fetch_account_id_by_type($this->safe_string($market, 'type', ''), $marginMode, $symbol));
         $request = array(
             // spot -----------------------------------------------------------
             'account-id' => $accountId,
@@ -5246,7 +5299,7 @@ class htx extends Exchange {
             // 'stop-price': this.priceToPrecision (symbol, stopPrice), // trigger price for stop limit orders
             // 'operator': 'gte', // gte, lte, trigger price condition
         );
-        $orderType = str_replace('buy-', '', $type);
+        $orderType = str_replace('buy-', '', $typeStr);
         $orderType = str_replace('sell-', '', $orderType);
         $options = $this->safe_dict($this->options, $market['type'], array());
         $triggerPrice = $this->safe_string_n($paramsMarginMode, array( 'triggerPrice', 'stopPrice', 'stop-price' ));
@@ -5257,7 +5310,7 @@ class htx extends Exchange {
             }
         } else {
             $defaultOperator = 'gte';
-            if ($side === 'sell') {
+            if ($sideStr === 'sell') {
                 $defaultOperator = 'lte';
             }
             $stopOperator = $this->safe_string($paramsMarginMode, 'operator', $defaultOperator);
@@ -5266,7 +5319,7 @@ class htx extends Exchange {
             if (($orderType === 'limit') || ($orderType === 'limit-fok')) {
                 $orderType = 'stop-' . $orderType;
             } elseif (($orderType !== 'stop-limit') && ($orderType !== 'stop-limit-fok')) {
-                throw new NotSupported($this->id . ' createOrder() does not support ' . $type . ' orders');
+                throw new NotSupported($this->id . ' createOrder() does not support ' . $typeStr . ' orders');
             }
         }
         list($postOnly, $paramsPostOnly) = $this->handle_post_only($orderType === 'market', $orderType === 'limit-maker', $paramsMarginMode);
@@ -5279,11 +5332,11 @@ class htx extends Exchange {
         } elseif ($timeInForce === 'IOC') {
             $orderType = 'ioc';
         }
-        $request['type'] = $side . '-' . $orderType;
+        $request['type'] = $sideStr . '-' . $orderType;
         $clientOrderId = $this->safe_string_2($paramsPostOnly, 'clientOrderId', 'client-order-id'); // must be 64 chars max and unique within 24 hours
         if ($clientOrderId === null) {
             $broker = $this->safe_dict($this->options, 'broker', array());
-            $brokerId = $this->safe_string($broker, 'id');
+            $brokerId = $this->safe_string($broker, 'id', '');
             $request['client-order-id'] = $brokerId . $this->uuid();
         } else {
             $request['client-order-id'] = $clientOrderId;
@@ -5295,16 +5348,15 @@ class htx extends Exchange {
         } elseif ($marginMode === 'c2c') {
             $request['source'] = 'c2c-margin-api';
         }
-        $isMarketBuy = ($orderType === 'market') && ($side === 'buy');
-        $requiresPriceAndParams = $this->handle_option_bool_and_params($paramsPostOnly, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
-        $cost = $this->safe_number($requiresPriceAndParams[1], 'cost');
+        $isMarketBuy = ($orderType === 'market') && ($sideStr === 'buy');
+        list($createMarketBuyOrderRequiresPrice, $requiresPriceParams) = $this->handle_option_bool_and_params($paramsPostOnly, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
+        $cost = $this->safe_number($requiresPriceParams, 'cost');
         $paramsCost = $paramsPostOnly;
         if ($isMarketBuy) {
-            $paramsCost = $this->omit($requiresPriceAndParams[1], 'cost');
+            $paramsCost = $this->omit($requiresPriceParams, 'cost');
         }
         if ($isMarketBuy) {
             $quoteAmount = null;
-            $createMarketBuyOrderRequiresPrice = $requiresPriceAndParams[0];
             if ($cost !== null) {
                 $quoteAmount = $this->amount_to_precision($symbol, $cost);
             } elseif ($createMarketBuyOrderRequiresPrice) {
@@ -5371,7 +5423,10 @@ class htx extends Exchange {
             'volume' => $this->amount_to_precision($symbol, $amount),
         );
         list($postOnly, $paramsPostOnly) = $this->handle_post_only($type === 'market', $type === 'post_only', $params);
-        $orderType = ($postOnly) ? 'post_only' : $type;
+        $orderType = $type;
+        if ($postOnly) {
+            $orderType = 'post_only';
+        }
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('createOrder', $market, $paramsPostOnly);
         $query = $paramsSubType;
         $isLinear = ($subType === 'linear');
@@ -5589,7 +5644,7 @@ class htx extends Exchange {
         $isStopLossTriggerOrder = $stopLossTriggerPrice !== null;
         $isTakeProfitTriggerOrder = $takeProfitTriggerPrice !== null;
         $response = null;
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             if ($isTrailingPercentOrder) {
                 throw new NotSupported($this->id . ' createOrder() does not support trailing orders for spot markets');
             }
@@ -5597,18 +5652,18 @@ class htx extends Exchange {
             $response = Async\await($this->spotPrivatePostV1OrderOrdersPlace($spotRequest));
         } else {
             $contractRequest = $this->create_contract_order_request($symbol, $type, $side, $amount, $price, $params);
-            if ($market['linear'] === true) {
+            if ($this->safe_bool($market, 'linear', false)) {
                 if ($isTrigger || $isStopLossTriggerOrder || $isTakeProfitTriggerOrder || $isTrailingPercentOrder) {
                     $response = Async\await($this->contractPrivatePostV5AlgoOrder($contractRequest));
                 } else {
                     $response = Async\await($this->contractPrivatePostV5TradeOrder($contractRequest));
                 }
-            } elseif ($market['inverse'] === true) {
+            } elseif ($this->safe_bool($market, 'inverse', false)) {
                 $offset = $this->safe_string($params, 'offset');
                 if ($offset === null) {
                     throw new ArgumentsRequired($this->id . ' createOrder () requires an extra parameter params["offset"] to be set to "open" or "close" when placing orders in inverse markets');
                 }
-                if ($market['swap'] === true) {
+                if ($this->safe_bool($market, 'swap', false)) {
                     if ($isTrigger) {
                         $response = Async\await($this->contractPrivatePostSwapApiV1SwapTriggerOrder($contractRequest));
                     } elseif ($isStopLossTriggerOrder || $isTakeProfitTriggerOrder) {
@@ -5618,7 +5673,7 @@ class htx extends Exchange {
                     } else {
                         $response = Async\await($this->contractPrivatePostSwapApiV1SwapOrder($contractRequest));
                     }
-                } elseif ($market['future'] === true) {
+                } elseif ($this->safe_bool($market, 'future', false)) {
                     if ($isTrigger) {
                         $response = Async\await($this->contractPrivatePostApiV1ContractTriggerOrder($contractRequest));
                     } elseif ($isStopLossTriggerOrder || $isTakeProfitTriggerOrder) {
@@ -5687,9 +5742,8 @@ class htx extends Exchange {
         //         "ts": :1682658283024
         //     }
         //
-        $data = null;
         $result = null;
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             return $this->safe_order(array(
                 'info' => $response,
                 'id' => $this->safe_string($response, 'data'),
@@ -5710,7 +5764,7 @@ class htx extends Exchange {
                 'clientOrderId' => null,
                 'average' => null,
             ), $market);
-        } elseif ($market['linear'] === true) {
+        } elseif ($this->safe_bool($market, 'linear', false)) {
             if ($isTrigger || $isTrailingPercentOrder || $isStopLossTriggerOrder || $isTakeProfitTriggerOrder) {
                 $data = $this->safe_list($response, 'data', array());
                 $result = $this->safe_dict($data, 0, array());
@@ -5720,7 +5774,7 @@ class htx extends Exchange {
             if ($result === null) {
                 throw new NullResponse($this->id . ' parseOrder() returned empty response');
             }
-            return $this->extend($this->parse_order($result, $market), array(
+            return $this->extend($this->parse_order($this->extend(array(), $result), $market), array(
                 'type' => $type,
                 'side' => $side,
                 'price' => $price,
@@ -5738,7 +5792,7 @@ class htx extends Exchange {
         if ($result === null) {
             throw new NullResponse($this->id . ' parseOrder() returned empty response');
         }
-        return $this->parse_order($result, $market);
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function create_orders(array $orders, $params = array()): PromiseInterface {
@@ -5777,11 +5831,10 @@ class htx extends Exchange {
             }
             $type = $this->safe_string($rawOrder, 'type');
             $side = $this->safe_string($rawOrder, 'side');
-            $amount = $this->safe_value($rawOrder, 'amount');
-            $price = $this->safe_value($rawOrder, 'price');
+            $amount = $this->safe_number($rawOrder, 'amount');
+            $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
-            $marginResult = $this->handle_margin_mode_and_params('createOrders', $orderParams);
-            $currentMarginMode = $marginResult[0];
+            list($currentMarginMode) = $this->handle_margin_mode_and_params('createOrders', $orderParams);
             if ($currentMarginMode !== null) {
                 if ($marginMode === null) {
                     $marginMode = $currentMarginMode;
@@ -5793,7 +5846,7 @@ class htx extends Exchange {
             }
             $market = $this->market($symbol);
             $orderRequest = null;
-            if ($market['spot'] === true) {
+            if ($this->safe_bool($market, 'spot', false)) {
                 $orderRequest = Async\await($this->create_spot_order_request($marketId, $type, $side, $amount, $price, $orderParams));
             } else {
                 $orderRequest = $this->create_contract_order_request($marketId, $type, $side, $amount, $price, $orderParams);
@@ -5885,8 +5938,8 @@ class htx extends Exchange {
         if ($this->safe_bool($market, 'spot', false)) {
             $result = $this->safe_list($response, 'data', array());
         } else {
-            $data = $this->safe_value($response, 'data');
-            if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
+            $data = $this->safe_list($response, 'data');
+            if ($data !== null) {
                 $result = $data;
             } else {
                 $batchData = $this->safe_dict($response, 'data', array());
@@ -6078,7 +6131,7 @@ class htx extends Exchange {
         if ($result === null) {
             throw new NullResponse($this->id . ' parseOrder() returned empty response');
         }
-        return $this->extend($this->parse_order($result, $market), array(
+        return $this->extend($this->parse_order($this->extend(array(), $result), $market), array(
             'id' => $id,
             'status' => 'canceled',
         ));
@@ -6120,24 +6173,15 @@ class htx extends Exchange {
             // 'symbol': market['settleId'],
         );
         $trigger = $this->safe_bool_2($paramsMarketType, 'stop', 'trigger');
-        $stopLossTakeProfit = $this->safe_bool($paramsMarketType, 'stopLossTakeProfit');
+        $stopLossTakeProfit = $this->safe_bool($paramsMarketType, 'stopLossTakeProfit', false);
         $query = $this->omit($paramsMarketType, array( 'stop', 'stopLossTakeProfit', 'trigger' ));
         $response = null;
         if ($marketType === 'spot') {
-            $clientOrderIds = $this->safe_value_2($query, 'client-order-id', 'clientOrderId');
-            $clientOrderIds = $this->safe_value_2($query, 'client-order-ids', 'clientOrderIds', $clientOrderIds);
+            $clientOrderIds = $this->safe_string_list($query, array( 'client-order-ids', 'clientOrderIds', 'client-order-id', 'clientOrderId' ));
             if ($clientOrderIds === null) {
-                if (gettype($clientOrderIds) === 'string') {
-                    $request['order-ids'] = array( $ids );
-                } else {
-                    $request['order-ids'] = $ids;
-                }
+                $request['order-ids'] = $ids;
             } else {
-                if (gettype($clientOrderIds) === 'string') {
-                    $request['client-order-ids'] = array( $clientOrderIds );
-                } else {
-                    $request['client-order-ids'] = $clientOrderIds;
-                }
+                $request['client-order-ids'] = $clientOrderIds;
                 $query = $this->omit($query, array( 'client-order-id', 'client-order-ids', 'clientOrderId', 'clientOrderIds' ));
             }
             $response = Async\await($this->spotPrivatePostV1OrderOrdersBatchcancel($this->extend($request, $query)));
@@ -6147,6 +6191,7 @@ class htx extends Exchange {
             }
             $clientOrderIds = $this->safe_value_2($query, 'client_order_id', 'clientOrderId');
             $clientOrderIds = $this->safe_value_2($query, 'client_order_ids', 'clientOrderIds', $clientOrderIds);
+            $clientOrderIdsString = $this->safe_string_n($query, array( 'client_order_ids', 'clientOrderIds', 'client_order_id', 'clientOrderId' ));
             $query = $this->omit($query, array( 'client_order_id', 'client_order_ids', 'clientOrderId', 'clientOrderIds' ));
             if (!$this->safe_bool($market, 'linear', false)) {
                 if ($clientOrderIds === null) {
@@ -6164,8 +6209,8 @@ class htx extends Exchange {
                 if ($clientOrderIds === null) {
                     $request['order_id'] = $ids;
                 } else {
-                    if (gettype($clientOrderIds) === 'string') {
-                        $request['client_order_id'] = explode(',', $clientOrderIds);
+                    if ($clientOrderIdsString !== null) {
+                        $request['client_order_id'] = explode(',', $clientOrderIdsString);
                     } else {
                         $request['client_order_id'] = $clientOrderIds;
                     }
@@ -6175,7 +6220,7 @@ class htx extends Exchange {
                 if ($this->safe_bool($market, 'swap', false)) {
                     if ($trigger === true) {
                         $response = Async\await($this->contractPrivatePostSwapApiV1SwapTriggerCancel($this->extend($request, $query)));
-                    } elseif ($stopLossTakeProfit === true) {
+                    } elseif ($stopLossTakeProfit) {
                         $response = Async\await($this->contractPrivatePostSwapApiV1SwapTpslCancel($this->extend($request, $query)));
                     } else {
                         $response = Async\await($this->contractPrivatePostSwapApiV1SwapCancel($this->extend($request, $query)));
@@ -6183,7 +6228,7 @@ class htx extends Exchange {
                 } elseif ($this->safe_bool($market, 'future', false)) {
                     if ($trigger === true) {
                         $response = Async\await($this->contractPrivatePostApiV1ContractTriggerCancel($this->extend($request, $query)));
-                    } elseif ($stopLossTakeProfit === true) {
+                    } elseif ($stopLossTakeProfit) {
                         $response = Async\await($this->contractPrivatePostApiV1ContractTpslCancel($this->extend($request, $query)));
                     } else {
                         $response = Async\await($this->contractPrivatePostApiV1ContractCancel($this->extend($request, $query)));
@@ -6266,7 +6311,7 @@ class htx extends Exchange {
         //         "ts": 1780822053167
         //     }
         //
-        if (($this->safe_bool($market, 'linear', false)) && ($trigger !== true) && ($stopLossTakeProfit !== true)) {
+        if (($this->safe_bool($market, 'linear', false)) && ($trigger !== true) && !$stopLossTakeProfit) {
             return $this->parse_cancel_orders($response);
         }
         $data = $this->safe_dict($response, 'data');
@@ -6325,11 +6370,14 @@ class htx extends Exchange {
         //     }
         //
         $successes = $this->safe_string($orders, 'successes');
-        $success = null;
+        $success = array();
         if ($successes !== null) {
             $success = explode(',', $successes);
         } else {
-            $success = $this->safe_list($orders, 'success', array());
+            $successList = $this->safe_string_list($orders, array( 'success' ));
+            if ($successList !== null) {
+                $success = $successList;
+            }
         }
         $failed = $this->safe_list_2($orders, 'errors', 'failed', array());
         $data = $this->safe_list($orders, 'data', array());
@@ -6344,7 +6392,7 @@ class htx extends Exchange {
             ));
         }
         for ($i = 0; $i < count($success); $i++) {
-            $order = $success[$i];
+            $order = $this->safe_string($success, $i);
             $result[] = $this->safe_order(array(
                 'info' => $order,
                 'id' => $order,
@@ -6433,7 +6481,7 @@ class htx extends Exchange {
             }
             $request['contract_code'] = $this->safe_string($market, 'id');
             $trigger = $this->safe_bool_2($paramsMarketType, 'stop', 'trigger');
-            $stopLossTakeProfit = $this->safe_bool($paramsMarketType, 'stopLossTakeProfit');
+            $stopLossTakeProfit = $this->safe_bool($paramsMarketType, 'stopLossTakeProfit', false);
             $trailing = $this->safe_bool($paramsMarketType, 'trailing', false);
             $paramsOmitted = $this->omit($paramsMarketType, array( 'stop', 'stopLossTakeProfit', 'trailing', 'trigger' ));
             if ($this->safe_bool($market, 'linear', false)) {
@@ -6457,7 +6505,7 @@ class htx extends Exchange {
                 if ($this->safe_bool($market, 'swap', false)) {
                     if ($trigger === true) {
                         $response = Async\await($this->contractPrivatePostSwapApiV1SwapTriggerCancelall($this->extend($request, $paramsOmitted)));
-                    } elseif ($stopLossTakeProfit === true) {
+                    } elseif ($stopLossTakeProfit) {
                         $response = Async\await($this->contractPrivatePostSwapApiV1SwapTpslCancelall($this->extend($request, $paramsOmitted)));
                     } elseif ($trailing) {
                         $response = Async\await($this->contractPrivatePostSwapApiV1SwapTrackCancelall($this->extend($request, $paramsOmitted)));
@@ -6467,7 +6515,7 @@ class htx extends Exchange {
                 } elseif ($this->safe_bool($market, 'future', false)) {
                     if ($trigger === true) {
                         $response = Async\await($this->contractPrivatePostApiV1ContractTriggerCancelall($this->extend($request, $paramsOmitted)));
-                    } elseif ($stopLossTakeProfit === true) {
+                    } elseif ($stopLossTakeProfit) {
                         $response = Async\await($this->contractPrivatePostApiV1ContractTpslCancelall($this->extend($request, $paramsOmitted)));
                     } elseif ($trailing) {
                         $response = Async\await($this->contractPrivatePostApiV1ContractTrackCancelall($this->extend($request, $paramsOmitted)));
@@ -6488,7 +6536,7 @@ class htx extends Exchange {
             //         "ts": "1683435723755"
             //     }
             //
-            if (($this->safe_bool($market, 'linear', false)) && (($trigger !== true) && (!$trailing) && ($stopLossTakeProfit !== true))) {
+            if (($this->safe_bool($market, 'linear', false)) && (($trigger !== true) && (!$trailing) && !$stopLossTakeProfit)) {
                 return $this->parse_cancel_orders($response);
             }
             $data = $this->safe_dict($response, 'data');
@@ -6596,7 +6644,7 @@ class htx extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        $parsed = $this->parse_deposit_addresses($data, array( $currency['code'] ), false);
+        $parsed = $this->parse_deposit_addresses($data, array( $this->safe_string($currency, 'code', '') ), false);
         return $this->index_by($parsed, 'network');
     }
 
@@ -6620,7 +6668,7 @@ class htx extends Exchange {
         $currency = $this->currency($code);
         list($networkCode, $paramsOmited) = $this->handle_network_code_and_params($params);
         $indexedAddresses = Async\await($this->fetch_deposit_addresses_by_network($code, $paramsOmited));
-        $selectedNetworkCode = $this->select_network_key_from_networks($currency['code'], $networkCode, $indexedAddresses, true);
+        $selectedNetworkCode = $this->select_network_key_from_networks($this->safe_string($currency, 'code', ''), $networkCode, $indexedAddresses, true);
         return $this->safe_dict($indexedAddresses, $selectedNetworkCode);
     }
 
@@ -6652,7 +6700,7 @@ class htx extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        $allAddresses = $this->parse_deposit_addresses($data, array( $currency['code'] ), false);
+        $allAddresses = $this->parse_deposit_addresses($data, array( $this->safe_string($currency, 'code', '') ), false);
         $addresses = array();
         for ($i = 0; $i < count($allAddresses); $i++) {
             $address = $allAddresses[$i];
@@ -6939,7 +6987,7 @@ class htx extends Exchange {
         $currency = $this->currency($code);
         $request = array(
             'address' => $address, // only supports existing addresses in your withdraw address list
-            'currency' => strtolower($currency['id']),
+            'currency' => $this->safe_string_lower($currency, 'id', ''),
         );
         if ($tagValue !== null) {
             $request['addr-tag'] = $tagValue; // only for XRP?
@@ -6952,7 +7000,7 @@ class htx extends Exchange {
         if ($amountPrecision === null) {
             $amountPrecision = '0';
         }
-        $amountValue = floatval($amountPrecision);
+        $amountValue = $this->parse_number($amountPrecision);
         $withdrawOptions = $this->safe_dict($this->options, 'withdraw', array());
         $includeFee = $this->safe_bool($withdrawOptions, 'includeFee', false);
         $paramsFee = $paramsNetwork;
@@ -6978,17 +7026,16 @@ class htx extends Exchange {
             if ($amountSubtractedParsed === null) {
                 $amountSubtractedParsed = '0';
             }
-            $amountSubtracted = floatval($amountSubtractedParsed);
             $feeParsed = $feeString;
             if ($feeParsed === null) {
                 $feeParsed = '0';
             }
-            $request['fee'] = floatval($feeParsed);
-            $amountAfterFee = $this->currency_to_precision($code, $amountSubtracted, $networkCode);
+            $request['fee'] = $this->parse_number($feeParsed);
+            $amountAfterFee = $this->currency_to_precision($code, $this->parse_number($amountSubtractedParsed), $networkCode);
             if ($amountAfterFee === null) {
                 $amountAfterFee = '0';
             }
-            $amountValue = floatval($amountAfterFee);
+            $amountValue = $this->parse_number($amountAfterFee);
         }
         $request['amount'] = $amountValue;
         $response = Async\await($this->spotPrivatePostV1DwWithdrawApiCreate($this->extend($request, $paramsFee)));
@@ -7092,24 +7139,26 @@ class htx extends Exchange {
         }
         $request = array(
             'currency' => $currency['id'],
-            'amount' => floatval($transferAmount),
+            'amount' => $this->parse_number($transferAmount),
         );
         list($subType, $paramsSubType) = $this->handle_sub_type_and_params('transfer', null, $params);
         $fromAccountId = $this->convert_type_to_account($fromAccount);
         $toAccountId = $this->convert_type_to_account($toAccount);
-        $toCross = $toAccountId === 'cross';
-        $fromCross = $fromAccountId === 'cross';
-        $toIsolated = (($this->ids !== null) && $this->in_array($toAccountId, $this->ids));
-        $fromIsolated = (($this->ids !== null) && $this->in_array($fromAccountId, $this->ids));
-        $fromSpot = $fromAccountId === 'pro';
-        $toSpot = $toAccountId === 'pro';
+        $fromAccountIdStr = $fromAccountId;
+        $toAccountIdStr = $toAccountId;
+        $toCross = $toAccountIdStr === 'cross';
+        $fromCross = $fromAccountIdStr === 'cross';
+        $toIsolated = (($this->ids !== null) && $this->in_array($toAccountIdStr, $this->ids));
+        $fromIsolated = (($this->ids !== null) && $this->in_array($fromAccountIdStr, $this->ids));
+        $fromSpot = $fromAccountIdStr === 'pro';
+        $toSpot = $toAccountIdStr === 'pro';
         if ($fromSpot && $toSpot) {
             throw new BadRequest($this->id . ' transfer () cannot make a transfer between ' . $fromAccount . ' and ' . $toAccount);
         }
-        $fromOrToFuturesAccount = ($fromAccountId === 'futures') || ($toAccountId === 'futures');
+        $fromOrToFuturesAccount = ($fromAccountIdStr === 'futures') || ($toAccountIdStr === 'futures');
         $response = null;
         if ($fromOrToFuturesAccount) {
-            $type = $fromAccountId . '-to-' . $toAccountId;
+            $type = $fromAccountIdStr . '-to-' . $toAccountIdStr;
             $type = $this->safe_string($paramsSubType, 'type', $type);
             $request['type'] = $type;
             $response = Async\await($this->spotPrivatePostV1FuturesTransfer($this->extend($request, $paramsSubType)));
@@ -7126,7 +7175,7 @@ class htx extends Exchange {
         } else {
             $query = $paramsSubType;
             if ($subType === 'linear') {
-                if (($fromAccountId === 'swap') || ($fromAccount === 'linear-swap')) {
+                if (($fromAccountIdStr === 'swap') || ($fromAccount === 'linear-swap')) {
                     $fromAccountId = 'linear-swap';
                 } else {
                     $toAccountId = 'linear-swap';
@@ -7335,24 +7384,28 @@ class htx extends Exchange {
          * @param {int} [$since] the earliest time in ms to fetch funding rate history for
          * @param {int} [$limit] the maximum number of structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params->until] $timestamp in ms of the latest funding rate, linear swaps only
          * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
          */
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
         }
-        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
-        if ($paginate) {
-            return Async\await($this->fetch_paginated_call_cursor('fetchFundingRateHistory', $symbol, $since, $limit, $paramsPaginate, 'current_page', 'page_index', 1, 50));
-        }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
+        if ($paginate) {
+            if ($this->safe_bool($market, 'linear', false)) {
+                return Async\await($this->fetch_paginated_call_dynamic('fetchFundingRateHistory', $symbol, $since, $limit, $paramsPaginate, 100));
+            }
+            return Async\await($this->fetch_paginated_call_cursor('fetchFundingRateHistory', $symbol, $since, $limit, $paramsPaginate, 'current_page', 'page_index', 1, 50));
+        }
         $request = array(
             'contract_code' => $market['id'],
         );
-        if ($market['linear'] === true) {
+        if ($this->safe_bool($market, 'linear', false)) {
             if ($limit !== null) {
                 $request['limit'] = min($limit, 100); // max 100
             }
@@ -7367,7 +7420,7 @@ class htx extends Exchange {
             }
         }
         $response = null;
-        if ($market['inverse'] === true) {
+        if ($this->safe_bool($market, 'inverse', false)) {
             $response = Async\await($this->contractPublicGetSwapApiV1SwapHistoricalFundingRate($this->extend($request, $paramsPaginate)));
             //
             //     {
@@ -7391,8 +7444,9 @@ class htx extends Exchange {
             //         "ts": 1781254828066
             //     }
             //
-        } elseif ($market['linear'] === true) {
-            $response = Async\await($this->contractPublicGetV5MarketFundingRateHistory($this->extend($request, $paramsPaginate)));
+        } elseif ($this->safe_bool($market, 'linear', false)) {
+            list($requestUntil, $paramsUntil) = $this->handle_until_option('end_time', $request, $paramsPaginate);
+            $response = Async\await($this->contractPublicGetV5MarketFundingRateHistory($this->extend($requestUntil, $paramsUntil)));
             //
             //     {
             //         "code": 200,
@@ -7413,9 +7467,10 @@ class htx extends Exchange {
         }
         $data = $this->safe_value($response, 'data');
         $rates = array();
-        if ($market['linear'] === true) {
-            for ($i = 0; $i < count($data); $i++) {
-                $entry = $data[$i];
+        if ($this->safe_bool($market, 'linear', false)) {
+            $linearRates = $this->safe_list($response, 'data', array());
+            for ($i = 0; $i < count($linearRates); $i++) {
+                $entry = $linearRates[$i];
                 $marketId = $this->safe_string($entry, 'contract_code');
                 $symbolInner = $this->safe_symbol($marketId, $market);
                 $timestamp = $this->safe_integer($entry, 'funding_time');
@@ -7428,11 +7483,10 @@ class htx extends Exchange {
                 );
             }
         } else {
-            $cursor = $this->safe_value($data, 'current_page');
+            $cursor = $this->safe_string($data, 'current_page');
             $result = $this->safe_list($data, 'data', array());
             for ($i = 0; $i < count($result); $i++) {
-                $entry = $result[$i];
-                $entry['current_page'] = $cursor;
+                $entry = $this->extend($result[$i], array( 'current_page' => $cursor ));
                 $marketId = $this->safe_string($entry, 'contract_code');
                 $symbolInner = $this->safe_symbol($marketId);
                 $timestamp = $this->safe_integer($entry, 'funding_time');
@@ -7449,7 +7503,7 @@ class htx extends Exchange {
         return $this->filter_by_symbol_since_limit($sorted, $this->safe_string($market, 'symbol'), $since, $limit);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         // inverse swap
         //
@@ -7538,7 +7592,7 @@ class htx extends Exchange {
             'contract_code' => $market['id'],
         );
         $response = null;
-        if ($market['inverse'] === true) {
+        if ($this->safe_bool($market, 'inverse', false)) {
             $response = Async\await($this->contractPublicGetSwapApiV1SwapFundingRate($this->extend($request, $params)));
             //
             //     {
@@ -7555,7 +7609,7 @@ class htx extends Exchange {
             //         "ts": 1781254404101
             //     }
             //
-        } elseif ($market['linear'] === true) {
+        } elseif ($this->safe_bool($market, 'linear', false)) {
             $response = Async\await($this->contractPublicGetV5MarketFundingRate($this->extend($request, $params)));
             //
             //     {
@@ -7578,7 +7632,7 @@ class htx extends Exchange {
             throw new NotSupported($this->id . ' fetchFundingRate() supports inverse and linear swaps only');
         }
         $result = null;
-        if ($market['linear'] === true) {
+        if ($this->safe_bool($market, 'linear', false)) {
             $data = $this->safe_list($response, 'data', array());
             $result = $this->safe_dict($data, 0, array());
         } else {
@@ -7669,7 +7723,6 @@ class htx extends Exchange {
             Async\await($this->load_markets());
         }
         list($marginModeOption, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchBorrowInterest', $params);
-        $marginMode = ($marginModeOption === null) ? 'cross' : $marginModeOption;
         $request = array();
         if ($since !== null) {
             $request['start-date'] = $this->yyyymmdd($since);
@@ -7679,7 +7732,7 @@ class htx extends Exchange {
         }
         $market = null;
         $response = null;
-        if ($marginMode === 'isolated') {
+        if ($marginModeOption === 'isolated') {
             if ($symbol !== null) {
                 $market = $this->market($symbol);
                 $request['symbol'] = $market['id'];
@@ -7714,7 +7767,7 @@ class htx extends Exchange {
         //        ]
         //    }
         //
-        $data = $this->safe_list($response, 'data');
+        $data = $this->safe_list($response, 'data', array());
         $interest = $this->parse_borrow_interests($data, $market);
         return $this->filter_by_currency_since_limit($interest, $code, $since, $limit);
     }
@@ -7782,7 +7835,7 @@ class htx extends Exchange {
         );
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds() - $this->safe_integer($this->options, 'timeDifference', 0);
     }
 
@@ -7792,10 +7845,8 @@ class htx extends Exchange {
         $pathString = $path;
         $url = '/';
         $isArrayParams = (gettype($params) === 'array' && array_keys($params) === array_keys(array_keys($params)));
-        $query = null;
-        if ($isArrayParams) {
-            $query = array();
-        } else {
+        $query = array();
+        if (!$isArrayParams) {
             $query = $this->omit($params, $this->extract_params($path));
         }
         $apiLength = count($api);
@@ -7810,7 +7861,8 @@ class htx extends Exchange {
             $url .= '/' . $this->implode_params($path, $params);
             if ($apiName === 'private' || $apiName === 'v2Private') {
                 $this->check_required_credentials();
-                $timestamp = $this->ymdhms($this->nonce(), 'T');
+                $signMs = $this->nonce();
+                $timestamp = $this->ymdhms($signMs, 'T');
                 $request = array(
                     'SignatureMethod' => 'HmacSHA256',
                     'SignatureVersion' => '2',
@@ -7845,7 +7897,7 @@ class htx extends Exchange {
                     );
                 }
             } else {
-                if (($query !== null) && (count($query) > 0)) {
+                if (count($query) > 0) {
                     $url .= '?' . $this->urlencode($query);
                 }
             }
@@ -7859,11 +7911,10 @@ class htx extends Exchange {
         } else {
             // signing implementation for the new endpoints
             // const [ type, access ] = api;
-            $type = $this->safe_string($api, 0);
+            $type = $api[0];
             $access = $this->safe_string($api, 1);
             $levelOneNestedPath = $this->safe_string($api, 2);
             $levelTwoNestedPath = $this->safe_string($api, 3);
-            $hostname = null;
             $hostnames = $this->safe_value($this->urls['hostnames'], $type);
             if (gettype($hostnames) !== 'string') {
                 $hostnames = $this->safe_value($hostnames, $levelOneNestedPath);
@@ -7871,10 +7922,10 @@ class htx extends Exchange {
                     $hostnames = $this->safe_value($hostnames, $levelTwoNestedPath);
                 }
             }
-            $hostname = $hostnames;
+            $hostname = $this->safe_string(array( $hostnames ), 0, '');
             $url .= $this->implode_params($path, $params);
             if ($access === 'public') {
-                if (($query !== null) && (count($query) > 0)) {
+                if (count($query) > 0) {
                     $url .= '?' . $this->urlencode($query);
                 }
             } elseif ($access === 'private') {
@@ -7883,22 +7934,23 @@ class htx extends Exchange {
                     $options = $this->safe_dict($this->options, 'broker', array());
                     $id = $this->safe_string($options, 'id', 'AA03022abc');
                     if (!$isArrayParams) {
-                        if ((mb_strpos($pathString, 'cancel') === false) && str_ends_with($pathString, 'order')) {
+                        if ((mb_strpos($pathString, 'cancel') === false) && (mb_strpos($pathString, 'batch') === false) && str_ends_with($pathString, 'order')) {
                             // swap order placement
-                            $channelCode = $this->safe_string($params, 'channel_code');
+                            $channelCode = $this->safe_string($query, 'channel_code');
                             if ($channelCode === null) {
-                                $params['channel_code'] = $id;
+                                $query = $this->extend($query, array( 'channel_code' => $id ));
                             }
                         } elseif (str_ends_with($pathString, 'orders/place')) {
                             // spot order placement
-                            $clientOrderId = $this->safe_string($params, 'client-order-id');
+                            $clientOrderId = $this->safe_string($query, 'client-order-id');
                             if ($clientOrderId === null) {
-                                $params['client-order-id'] = $id . $this->uuid();
+                                $query = $this->extend($query, array( 'client-order-id' => $id . $this->uuid() ));
                             }
                         }
                     }
                 }
-                $timestamp = $this->ymdhms($this->nonce(), 'T');
+                $signMs = $this->nonce();
+                $timestamp = $this->ymdhms($signMs, 'T');
                 $request = array(
                     'SignatureMethod' => 'HmacSHA256',
                     'SignatureVersion' => '2',
@@ -7925,9 +7977,11 @@ class htx extends Exchange {
                     } else {
                         $bodyRequest = $query;
                     }
-                    $signedBody = $this->json($bodyRequest);
-                    if (!$isArrayParams && (strlen($signedBody) === 2)) {
+                    $bodyJson = $this->json($bodyRequest);
+                    if (!$isArrayParams && (strlen($bodyJson) === 2)) {
                         $signedBody = '{}';
+                    } else {
+                        $signedBody = $bodyJson;
                     }
                     $signedHeaders = array(
                         'Content-Type' => 'application/json',
@@ -7952,31 +8006,32 @@ class htx extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }
-        if (is_array($response) && array_key_exists('status' ?? '', $response)) {
+        $status = $this->safe_string($response, 'status');
+        if ($status !== null) {
             //
             //     {"status":"error","err-code":"o-amount-min-error","err-msg":"limit order amount error, min: `0.001`","data":null}
             //     {"status":"ok","data":{"errors":[{"order_id":"1349442392365359104","err_code":1061,"err_msg":"The order does not exist."}],"successes":""},"ts":1741773744526}
             //
-            $status = $this->safe_string($response, 'status');
             if ($status === 'error') {
-                $code = $this->safe_string_2($response, 'err-code', 'err_code');
+                $codeError = $this->safe_string_2($response, 'err-code', 'err_code');
                 $feedback = $this->id . ' ' . $body;
                 $this->throw_broadly_matched_exception($this->exceptions['broad'], $body, $feedback);
-                $this->throw_exactly_matched_exception($this->exceptions['exact'], $code, $feedback);
+                $this->throw_exactly_matched_exception($this->exceptions['exact'], $codeError, $feedback);
                 $message = $this->safe_string_2($response, 'err-msg', 'err_msg');
                 $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
                 throw new ExchangeError($feedback);
             }
         }
-        if (is_array($response) && array_key_exists('code' ?? '', $response)) {
+        $responseCode = $this->safe_string($response, 'code');
+        if ($responseCode !== null) {
             // {code: '1003', message: 'invalid signature'}
             $feedback = $this->id . ' ' . $body;
-            $code = $this->safe_string($response, 'code');
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $code, $feedback);
+            $codeError = $responseCode;
+            $this->throw_exactly_matched_exception($this->exceptions['exact'], $codeError, $feedback);
         }
         $data = $this->safe_dict($response, 'data');
         $errorsList = $this->safe_list($data, 'errors');
@@ -8020,7 +8075,7 @@ class htx extends Exchange {
         );
         list($request, $paramsUntil) = $this->handle_until_option('end_time', $initialRequest, $paramsMarketType);
         if ($since !== null) {
-            if ($market['linear'] === true) {
+            if ($this->safe_bool($market, 'linear', false)) {
                 $request['start_time'] = $since;
             } else {
                 $request['start_date'] = $since;
@@ -8028,14 +8083,16 @@ class htx extends Exchange {
         }
         $response = null;
         if ($marketType === 'swap') {
-            if ($market['linear'] === true) {
-                list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchFundingHistory', $paramsUntil);
-                $request['margin_mode'] = ($marginMode === null) ? 'cross' : $marginMode;
-                $request['contract_code'] = $market['id'];
+            if ($this->safe_bool($market, 'linear', false)) {
+                list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchFundingHistory', $paramsUntil, 'cross');
+                $linearRequest = array(
+                    'margin_mode' => $marginMode,
+                    'contract_code' => $market['id'],
+                );
                 if ($limit !== null) {
-                    $request['limit'] = $limit;
+                    $linearRequest['limit'] = $limit;
                 }
-                $response = Async\await($this->contractPrivateGetV5AccountBills($this->extend($request, $paramsMarginMode)));
+                $response = Async\await($this->contractPrivateGetV5AccountBills($this->extend($this->extend($request, $linearRequest), $paramsMarginMode)));
                 //
                 //     {
                 //         "code": 200,
@@ -8115,16 +8172,15 @@ class htx extends Exchange {
         $request = array(
             'lever_rate' => $leverage,
         );
-        if ($marketType === 'future' && ($market['inverse'] === true)) {
+        if ($marketType === 'future' && ($this->safe_bool($market, 'inverse', false))) {
             $request['symbol'] = $market['settleId'];
         } else {
             $request['contract_code'] = $market['id'];
         }
         $response = null;
-        if ($market['linear'] === true) {
-            $marginModeAndParams = $this->handle_margin_mode_and_params('setLeverage', $params);
-            $marginMode = $marginModeAndParams[0];
-            $request['margin_mode'] = ($marginMode === null) ? 'cross' : $marginMode;
+        if ($this->safe_bool($market, 'linear', false)) {
+            list($marginMode) = $this->handle_margin_mode_and_params('setLeverage', $params, 'cross');
+            $request['margin_mode'] = $marginMode;
             $response = Async\await($this->contractPrivatePostV5PositionLever($this->extend($request, $query)));
             //
             //     {
@@ -8270,7 +8326,7 @@ class htx extends Exchange {
         //     }
         //
         $marketResolved = $this->safe_market($this->safe_string($position, 'contract_code'));
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $contracts = $this->safe_string($position, 'volume');
         $contractSize = $this->safe_number($marketResolved, 'contractSize');
         $contractSizeString = $this->number_to_string($contractSize);
@@ -8295,7 +8351,7 @@ class htx extends Exchange {
         $lastPrice = $this->safe_string($position, 'last_price');
         $faceValue = Precise::string_mul($contracts, $contractSizeString);
         $notional = null;
-        if ($marketResolved['linear'] === true) {
+        if ($this->safe_bool($marketResolved, 'linear', false)) {
             $notional = Precise::string_mul($faceValue, $lastPrice);
         } else {
             $notional = Precise::string_div($faceValue, $lastPrice);
@@ -8521,19 +8577,18 @@ class htx extends Exchange {
         }
         $market = $this->market($symbol);
         list($marginModeOption, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchPosition', $params);
-        $marginMode = ($marginModeOption === null) ? 'cross' : $marginModeOption;
         list($marketType, $query) = $this->handle_market_type_and_params('fetchPosition', $market, $paramsMarginMode);
         $request = array();
-        if (($market['future'] === true) && ($market['inverse'] === true)) {
+        if (($this->safe_bool($market, 'future', false)) && ($this->safe_bool($market, 'inverse', false))) {
             $request['symbol'] = $market['settleId'];
         } else {
-            if (($market['linear'] !== true) && ($marginMode === 'cross')) {
+            if ((!$this->safe_bool($market, 'linear', false)) && (($marginModeOption === null) || ($marginModeOption === 'cross'))) {
                 $request['margin_account'] = 'USDT'; // only allowed value
             }
             $request['contract_code'] = $market['id'];
         }
         $response = null;
-        if ($market['linear'] === true) {
+        if ($this->safe_bool($market, 'linear', false)) {
             $response = Async\await($this->contractPrivateGetV5TradePositionOpens($this->extend($request, $query)));
             //
             //     {
@@ -8647,12 +8702,13 @@ class htx extends Exchange {
             //
         }
         $data = $this->safe_value($response, 'data');
-        if ($market['linear'] === true) {
-            $linearPosition = $this->safe_dict($data, 0, array());
-            return $this->parse_position($linearPosition, $market);
+        if ($this->safe_bool($market, 'linear', false)) {
+            $positionRows = $this->safe_list($response, 'data', array());
+            $positionRow = $this->safe_dict($positionRows, 0, array());
+            return $this->parse_position($positionRow, $market);
         }
         $account = null;
-        if ($marginMode === 'cross') {
+        if (($marginModeOption === null) || ($marginModeOption === 'cross')) {
             $account = $data;
         } else {
             $account = $this->safe_dict($data, 0);
@@ -8660,7 +8716,7 @@ class htx extends Exchange {
         $omitted = $this->omit($account, array( 'positions' ));
         $positions = $this->safe_list($account, 'positions', array());
         $position = null;
-        if (($market['future'] === true) && ($market['inverse'] === true)) {
+        if (($this->safe_bool($market, 'future', false)) && ($this->safe_bool($market, 'inverse', false))) {
             $marketId = $this->safe_string($market, 'id');
             for ($i = 0; $i < count($positions); $i++) {
                 $entry = $positions[$i];
@@ -8942,12 +8998,12 @@ class htx extends Exchange {
             $request['size'] = $limit;
         }
         $response = null;
-        if ($market['future'] === true) {
+        if ($this->safe_bool($market, 'future', false)) {
             $request['contract_type'] = $this->safe_string($market['info'], 'contract_type');
             $request['symbol'] = $market['baseId'];  // currency code on coin-m futures
             // coin-m futures
             $response = Async\await($this->contractPublicGetApiV1ContractHisOpenInterest($this->extend($request, $params)));
-        } elseif ($market['linear'] === true) {
+        } elseif ($this->safe_bool($market, 'linear', false)) {
             $request['contract_type'] = 'swap';
             $request['contract_code'] = $market['id'];
             $request['contract_code'] = $market['id'];
@@ -9019,7 +9075,7 @@ class htx extends Exchange {
         //    }
         //
         $data = $this->safe_dict($response, 'data');
-        $tick = $this->safe_list($data, 'tick');
+        $tick = $this->safe_list($data, 'tick', array());
         return $this->parse_open_interests_history($tick, $market, $since, $limit);
     }
 
@@ -9120,22 +9176,22 @@ class htx extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['contract'] !== true) {
+        if (!$this->safe_bool($market, 'contract', false)) {
             throw new BadRequest($this->id . ' fetchOpenInterest() supports contract markets only');
         }
-        if ($market['option'] === true) {
+        if ($this->safe_bool($market, 'option', false)) {
             throw new NotSupported($this->id . ' fetchOpenInterest() does not currently support option markets');
         }
         $request = array(
             'contract_code' => $market['id'],
         );
         $response = null;
-        if ($market['future'] === true) {
+        if ($this->safe_bool($market, 'future', false)) {
             $request['contract_type'] = $this->safe_string($market['info'], 'contract_type');
             $request['symbol'] = $market['baseId'];
             // COIN-M futures
             $response = Async\await($this->contractPublicGetApiV1ContractOpenInterest($this->extend($request, $params)));
-        } elseif ($market['linear'] === true) {
+        } elseif ($this->safe_bool($market, 'linear', false)) {
             // USDT-M swaps
             $response = Async\await($this->contractPublicGetV5MarketOpenInterest($this->extend($request, $params)));
         } else {
@@ -9198,7 +9254,7 @@ class htx extends Exchange {
         //     }
         //
         $timestamp = $this->safe_integer($response, 'ts');
-        if ($market['linear'] === true) {
+        if ($this->safe_bool($market, 'linear', false)) {
             $result = $this->safe_dict($response, 'data', array());
             return $this->extend($this->parse_open_interest($result, $market), array(
                 'timestamp' => $timestamp,
@@ -9509,13 +9565,13 @@ class htx extends Exchange {
         }
         $market = $this->market($symbol);
         $request = array();
-        if ($market['future'] === true) {
+        if ($this->safe_bool($market, 'future', false)) {
             $request['symbol'] = $market['baseId'];
         } else {
             $request['contract_code'] = $market['id'];
         }
         if ($limit !== null) {
-            if (($market['linear'] === true) && ($market['swap'] === true)) {
+            if (($this->safe_bool($market, 'linear', false)) && ($this->safe_bool($market, 'swap', false))) {
                 $request['limit'] = $limit;
             } else {
                 $request['page_size'] = $limit;
@@ -9526,8 +9582,8 @@ class htx extends Exchange {
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('end_time', $request, $params);
         $response = null;
-        if ($market['swap'] === true) {
-            if ($market['linear'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
+            if ($this->safe_bool($market, 'linear', false)) {
                 $response = Async\await($this->contractPublicGetV5MarketSettlementHistory($this->extend($requestUntil, $paramsUntil)));
             } else {
                 $response = Async\await($this->contractPublicGetSwapApiV1SwapSettlementRecords($this->extend($requestUntil, $paramsUntil)));
@@ -9604,13 +9660,13 @@ class htx extends Exchange {
         //         "ts": 1781853150623
         //     }
         //
-        if ($market['linear'] === true) {
+        if ($this->safe_bool($market, 'linear', false)) {
             $dataLinear = $this->safe_list($response, 'data', array());
             $settlementsLinear = $this->parse_settlements($dataLinear, $market);
             return $this->sort_by($settlementsLinear, 'timestamp');
         }
         $data = $this->safe_dict($response, 'data');
-        $settlementRecord = $this->safe_list($data, 'settlement_record');
+        $settlementRecord = $this->safe_list($data, 'settlement_record', array());
         $settlements = $this->parse_settlements($settlementRecord, $market);
         return $this->sort_by($settlements, 'timestamp');
     }
@@ -9708,6 +9764,7 @@ class htx extends Exchange {
         $chains = $this->safe_list($fee, 'chains', array());
         $code = $this->safe_string($currency, 'code');
         $result = $this->deposit_withdraw_fee($fee);
+        $networks = array();
         for ($j = 0; $j < count($chains); $j++) {
             $chainEntry = $this->safe_dict($chains, $j);
             $networkId = $this->safe_string($chainEntry, 'chain');
@@ -9729,20 +9786,21 @@ class htx extends Exchange {
                 );
             }
             if ($networkCode !== null) {
-                $result['networks'][$networkCode] = array(
+                $networks[$networkCode] = array(
                     'withdraw' => $withdrawResult,
                     'deposit' => array(
                         'fee' => null,
                         'percentage' => null,
                     ),
                 );
+                $result['networks'] = $networks;
             }
             $this->assign_default_deposit_withdraw_fees($result, $currency);
         }
         return $result;
     }
 
-    public function parse_settlements(mixed $settlements, array $market): array {
+    public function parse_settlements(array $settlements, array $market): array {
         //
         // coin-m swap, fetchSettlementHistory
         //
@@ -9795,9 +9853,8 @@ class htx extends Exchange {
         for ($i = 0; $i < count($settlements); $i++) {
             $settlement = $this->safe_dict($settlements, $i);
             $list = $this->safe_list($settlement, 'list');
-            if ($market['linear'] === true) {
-                $parsedSettlement = $this->parse_settlement($settlement, $market);
-                $result[] = $parsedSettlement;
+            if ($this->safe_bool($market, 'linear', false)) {
+                $result[] = $this->parse_settlement($settlement, $market);
             } elseif ($list !== null) {
                 $timestamp = $this->safe_integer($settlement, 'settlement_time');
                 $timestampDetails = array(
@@ -9810,7 +9867,7 @@ class htx extends Exchange {
                     $result[] = $this->extend($parsedSettlement, $timestampDetails);
                 }
             } else {
-                $result[] = $this->parse_settlement($settlements[$i], $market);
+                $result[] = $this->parse_settlement($settlement, $market);
             }
         }
         return $result;
@@ -9887,7 +9944,7 @@ class htx extends Exchange {
         $market = $this->market($symbol);
         $tradeType = $this->safe_integer_2($params, 'trade_type', 'tradeType', 0);
         $request = array();
-        if ($market['linear'] !== true) {
+        if (!$this->safe_bool($market, 'linear', false)) {
             $request['trade_type'] = $tradeType;
         }
         $paramsOmitted = $this->omit($params, array( 'trade_type', 'tradeType' ));
@@ -9896,8 +9953,8 @@ class htx extends Exchange {
         }
         list($requestUntil, $paramsUntil) = $this->handle_until_option('end_time', $request, $paramsOmitted);
         $response = null;
-        if ($market['swap'] === true) {
-            if ($market['linear'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
+            if ($this->safe_bool($market, 'linear', false)) {
                 $requestUntil['contract_code'] = $market['id'];
                 if ($limit !== null) {
                     $requestUntil['limit'] = $limit;
@@ -9927,11 +9984,11 @@ class htx extends Exchange {
                 $requestUntil['contract'] = $market['id'];
                 $response = Async\await($this->contractPublicGetSwapApiV3SwapLiquidationOrders($this->extend($requestUntil, $paramsUntil)));
             }
-        } elseif ($market['future'] === true) {
+        } elseif ($this->safe_bool($market, 'future', false)) {
             $requestUntil['symbol'] = $market['id'];
             $response = Async\await($this->contractPublicGetApiV3ContractLiquidationOrders($this->extend($requestUntil, $paramsUntil)));
         } else {
-            throw new NotSupported($this->id . ' fetchLiquidations() does not support ' . $market['type'] . ' orders');
+            throw new NotSupported($this->id . ' fetchLiquidations() does not support ' . $this->safe_string($market, 'type', '') . ' orders');
         }
         //
         //     {
@@ -10036,7 +10093,7 @@ class htx extends Exchange {
         }
         $market = $this->market($symbol);
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
-        if ($market['contract'] !== true) {
+        if (!$this->safe_bool($market, 'contract', false)) {
             throw new BadRequest($this->id . ' closePosition() symbol supports contract markets only');
         }
         $request = array(
@@ -10047,7 +10104,7 @@ class htx extends Exchange {
             $request['client_order_id'] = $clientOrderId;
         }
         $response = null;
-        if ($market['linear'] === true) {
+        if ($this->safe_bool($market, 'linear', false)) {
             list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('closePosition', $paramsOmitted, 'cross');
             $request['margin_mode'] = $marginMode;
             $response = Async\await($this->contractPrivatePostV5TradePosition($this->extend($request, $paramsMarginMode)));
@@ -10071,13 +10128,13 @@ class htx extends Exchange {
             $request['volume'] = $this->amount_to_precision($symbol, $amount);
             $request['direction'] = $side;
             $paramsVolume = $this->omit($paramsOmitted, array( 'volume', 'amount' ));
-            if ($market['swap'] === true) {
+            if ($this->safe_bool($market, 'swap', false)) {
                 $response = Async\await($this->contractPrivatePostSwapApiV1SwapLightningClosePosition($this->extend($request, $paramsVolume)));
             } else {  // future
                 $response = Async\await($this->contractPrivatePostApiV1LightningClosePosition($this->extend($request, $paramsVolume)));
             }
         }
-        if ($market['linear'] === true) {
+        if ($this->safe_bool($market, 'linear', false)) {
             $data = $this->safe_dict($response, 'data', array());
             return $this->parse_order($data, $market);
         }
@@ -10117,7 +10174,7 @@ class htx extends Exchange {
         $request = array(
             'position_mode' => $posMode,
         );
-        if (($market !== null) && ($market['inverse'] === true)) {
+        if (($market !== null) && ($this->safe_bool($market, 'inverse', false))) {
             throw new BadRequest($this->id . ' setPositionMode can only be used for linear markets');
         }
         $response = Async\await($this->contractPrivatePostV5PositionMode($this->extend($request, $params)));

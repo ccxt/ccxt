@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.lbank import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction
+from ccxt.base.types import Balances, Bool, Currencies, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -27,7 +27,7 @@ from ccxt.base.precise import Precise
 
 class lbank(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(lbank, self).describe(), {
             'id': 'lbank',
             'name': 'LBank',
@@ -465,64 +465,66 @@ class lbank(Exchange, ImplicitAPI):
         #
         currenciesData = self.safe_list(response, 'data', [])
         grouped = self.group_by(currenciesData, 'assetCode')
-        values = list(grouped.values())
-        return self.parse_currencies(values)
-
-    def parse_currency(self, rawCurrency: list[dict]) -> CurrencyInterface:
-        id = self.safe_string(rawCurrency[0], 'assetCode')  # first member is guaranteed
-        code = self.safe_currency_code(id)
-        networksRaw = rawCurrency
-        networks = {}
-        for j in range(0, len(networksRaw)):
-            networkEntry = self.safe_dict(networksRaw, j)
-            networkId = self.safe_string(networkEntry, 'chain')
-            if networkId is None:
-                networkId = self.safe_string(networkEntry, 'assetCode')  # use type as fallback if networkId is not present
-            networkCode = self.network_id_to_code(networkId, code)
-            if networkCode is not None:
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
+        keys = list(grouped.keys())
+        result = {}
+        for i in range(0, len(keys)):
+            key = keys[i]
+            chains = grouped[key]
+            id = self.safe_string(self.safe_dict(chains, 0, {}), 'assetCode')  # first member is guaranteed
+            code = self.safe_currency_code(id)
+            networks = {}
+            for j in range(0, len(chains)):
+                networkEntry = self.safe_dict(chains, j)
+                networkId = self.safe_string(networkEntry, 'chain')
+                if networkId is None:
+                    networkId = self.safe_string(networkEntry, 'assetCode')  # use type as fallback if networkId is not present
+                networkCode = self.network_id_to_code(networkId, code)
+                if networkCode is not None:
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'limits': {
+                            'withdraw': {
+                                'min': self.safe_number(networkEntry, 'min'),
+                                'max': None,
+                            },
+                            'deposit': {
+                                'min': self.safe_number(networkEntry, 'minTransfer'),
+                                'max': None,
+                            },
+                        },
+                        'active': None,
+                        'deposit': None,
+                        'withdraw': self.safe_bool(networkEntry, 'canWithDraw'),
+                        'fee': self.safe_number(networkEntry, 'fee'),
+                        'precision': self.parse_number(self.parse_precision(self.safe_string(networkEntry, 'transferAmtScale'))),
+                        'info': networkEntry,
+                    }
+            if code is not None:
+                result[code] = self.safe_currency_structure({
+                    'id': id,
+                    'code': code,
+                    'precision': None,
+                    'type': None,
+                    'name': None,
+                    'active': None,
+                    'deposit': None,
+                    'withdraw': None,
+                    'fee': None,
                     'limits': {
                         'withdraw': {
-                            'min': self.safe_number(networkEntry, 'min'),
+                            'min': None,
                             'max': None,
                         },
                         'deposit': {
-                            'min': self.safe_number(networkEntry, 'minTransfer'),
+                            'min': None,
                             'max': None,
                         },
                     },
-                    'active': None,
-                    'deposit': None,
-                    'withdraw': self.safe_bool(networkEntry, 'canWithDraw'),
-                    'fee': self.safe_number(networkEntry, 'fee'),
-                    'precision': self.parse_number(self.parse_precision(self.safe_string(networkEntry, 'transferAmtScale'))),
-                    'info': networkEntry,
-                }
-        return self.safe_currency_structure({
-            'id': id,
-            'code': code,
-            'precision': None,
-            'type': None,
-            'name': None,
-            'active': None,
-            'deposit': None,
-            'withdraw': None,
-            'fee': None,
-            'limits': {
-                'withdraw': {
-                    'min': None,
-                    'max': None,
-                },
-                'deposit': {
-                    'min': None,
-                    'max': None,
-                },
-            },
-            'networks': networks,
-            'info': networksRaw,
-        })
+                    'networks': networks,
+                    'info': chains,
+                })
+        return result
 
     def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
@@ -539,7 +541,9 @@ class lbank(Exchange, ImplicitAPI):
             self.fetch_swap_markets(params),
         ]
         resolvedMarkets = marketsPromises
-        return self.array_concat(resolvedMarkets[0], resolvedMarkets[1])
+        spotMarkets = self.safe_list(resolvedMarkets, 0, [])
+        swapMarkets = self.safe_list(resolvedMarkets, 1, [])
+        return self.array_concat(spotMarkets, swapMarkets)
 
     def fetch_spot_markets(self, params: dict = {}) -> list[Market]:
         response = self.spotPublicGetAccuracy(params)
@@ -667,14 +671,13 @@ class lbank(Exchange, ImplicitAPI):
             quote = self.safe_currency_code(quoteId)
             if (base is None) or (quote is None):
                 continue
-            settle = self.safe_currency_code(settleId)
-            symbol = base + '/' + quote + ':' + settle
+            symbol = base + '/' + quote + ':' + quote
             result.append({
                 'id': marketId,
                 'symbol': symbol,
                 'base': base,
                 'quote': quote,
-                'settle': settle,
+                'settle': quote,
                 'baseId': baseId,
                 'quoteId': quoteId,
                 'settleId': settleId,
@@ -763,7 +766,7 @@ class lbank(Exchange, ImplicitAPI):
         symbol = self.safe_symbol(marketId, market)
         tickerData = self.safe_dict(ticker, 'ticker', {})
         marketResolved = self.safe_market(marketId, market)
-        data = ticker if (marketResolved['contract'] is True) else tickerData
+        data = ticker if (self.safe_bool(marketResolved, 'contract', False)) else tickerData
         return self.safe_ticker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -800,9 +803,10 @@ class lbank(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is True:
-            responseForSwap = self.fetch_tickers([market['symbol']], params)
-            swapTicker = self.safe_dict(responseForSwap, market['symbol'])
+        marketSymbol = self.safe_string(market, 'symbol', '')
+        if self.safe_bool(market, 'swap', False):
+            responseForSwap = self.fetch_tickers([marketSymbol], params)
+            swapTicker = self.safe_dict(responseForSwap, marketSymbol)
             return swapTicker
         request = {
             'symbol': market['id'],
@@ -986,7 +990,7 @@ class lbank(Exchange, ImplicitAPI):
         #
         orderbook = self.safe_dict(response, 'data', {})
         timestamp = self.milliseconds()
-        if market['swap'] is True:
+        if self.safe_bool(market, 'swap', False):
             return self.parse_order_book(orderbook, market['symbol'], timestamp, 'bids', 'asks', 'price', 'volume')
         return self.parse_order_book(orderbook, market['symbol'], timestamp, 'bids', 'asks')
 
@@ -1215,7 +1219,7 @@ class lbank(Exchange, ImplicitAPI):
         #
         return self.parse_ohlcvs(ohlcvs, market, timeframe, sinceResolved, limitResolved)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         #
         # spotPrivatePostUserInfo
         #
@@ -1328,22 +1332,9 @@ class lbank(Exchange, ImplicitAPI):
                 if codeInner is not None:
                     result[codeInner] = account
             return self.safe_balance(result)
-        # from spotPrivatePostSupplementUserInfo
-        isArray = isinstance(data, list)
-        if isArray:
-            for i in range(0, len(data)):
-                item = self.safe_dict(data, i)
-                currencyId = self.safe_string(item, 'coin')
-                codeInner = self.safe_currency_code(currencyId)
-                account = self.account()
-                account['free'] = self.safe_string(item, 'usableAmt')
-                account['used'] = self.safe_string(item, 'freezeAmt')
-                if codeInner is not None:
-                    result[codeInner] = account
-            return self.safe_balance(result)
         return self.safe_balance(result)
 
-    def parse_funding_rate(self, ticker: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, ticker: dict, market: Market = None) -> FundingRate:
         # {
         #     "symbol": "BTCUSDT",
         #     "highestPrice": "69495.5",
@@ -1402,7 +1393,8 @@ class lbank(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        responseForSwap = self.fetch_funding_rates([market['symbol']], params)
+        marketSymbol = self.safe_string(market, 'symbol', '')
+        responseForSwap = self.fetch_funding_rates([marketSymbol], params)
         fundingRate = self.safe_dict(responseForSwap, market['symbol'])
         return fundingRate
 
@@ -1558,9 +1550,10 @@ class lbank(Exchange, ImplicitAPI):
         fees = self.safe_list(response, 'data', [])
         result = {}
         for i in range(0, len(fees)):
-            fee = self.parse_trading_fee(fees[i])
-            symbol = fee['symbol']
-            result[symbol] = fee
+            fee = self.parse_trading_fee(self.extend({}, fees[i]))
+            symbol = self.safe_string(fee, 'symbol')
+            if symbol is not None:
+                result[symbol] = fee
         return result
 
     def create_market_buy_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
@@ -1578,7 +1571,7 @@ class lbank(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         params['createMarketBuyOrderRequiresPrice'] = False
         return self.create_order(symbol, 'market', 'buy', cost, None, params)
@@ -1919,14 +1912,8 @@ class lbank(Exchange, ImplicitAPI):
         result = self.safe_list(response, 'data', [])
         numOrders = len(result)
         if numOrders == 1:
-            return self.parse_order(result[0])
+            return self.parse_order(self.safe_dict(result, 0, {}))
         else:
-            # const parsedOrders = [];
-            # for (let i = 0; i < numOrders; i++) {
-            #     const parsedOrder = this.parseOrder (result[i]);
-            #     parsedOrders.push (parsedOrder);
-            # }
-            # return parsedOrders;
             raise BadRequest(self.id + ' fetchOrder() can only fetch one order at a time')
 
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -1946,7 +1933,7 @@ class lbank(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        sinceValue = self.safe_value(params, 'start_date', since)
+        sinceValue = self.safe_integer(params, 'start_date', since)
         paramsOmitted = self.omit(params, 'start_date')
         request = {
             'symbol': market['id'],
@@ -1961,7 +1948,8 @@ class lbank(Exchange, ImplicitAPI):
             request['size'] = limit
         if sinceValue is not None:
             request['start_date'] = self.ymd(sinceValue, '-')  # max query 2 days ago
-            request['end_date'] = self.ymd(sinceValue + 86400000, '-')  # will cover 2 days
+            endValue = sinceValue + 86400000
+            request['end_date'] = self.ymd(endValue, '-')  # will cover 2 days
         response = self.spotPrivatePostTransactionHistory(self.extend(request, paramsOmitted))
         #
         #      {
@@ -2616,8 +2604,7 @@ class lbank(Exchange, ImplicitAPI):
         withdrawFees = {}
         for i in range(0, len(result)):
             entry = self.safe_dict(result, i)
-            currencyId = self.safe_string(entry, 'coin')
-            code = self.safe_currency_code(currencyId)
+            code = self.safe_currency_code(self.safe_string(entry, 'coin'))
             networkList = self.safe_list(entry, 'networkList', [])
             if code is not None:
                 withdrawFees[code] = {}
@@ -2628,7 +2615,9 @@ class lbank(Exchange, ImplicitAPI):
                     networkCode = self.network_id_to_code(self.safe_string(networkEntry, 'name'), code)
                     if networkCode is not None:
                         if (code is not None) and (networkCode is not None):
-                            withdrawFees[code][networkCode] = fee
+                            feesForCode = {}
+                            feesForCode[networkCode] = fee
+                            withdrawFees[code] = self.extend(self.safe_dict(withdrawFees, code, {}), feesForCode)
         return {
             'withdraw': withdrawFees,
             'deposit': {},
@@ -2674,17 +2663,15 @@ class lbank(Exchange, ImplicitAPI):
             item = self.safe_dict(result, i)
             canWithdraw = self.safe_string(item, 'canWithDraw')
             if canWithdraw == 'true':
-                currencyId = self.safe_string(item, 'assetCode')
-                codeInner = self.safe_currency_code(currencyId)
+                codeInner = self.safe_currency_code(self.safe_string(item, 'assetCode'))
                 network = self.network_id_to_code(self.safe_string(item, 'chain'), codeInner)
                 if network is None:
                     network = codeInner
                 fee = self.safe_string(item, 'fee')
-                if self.safe_value(withdrawFees, codeInner) is None:
-                    if codeInner is not None:
-                        withdrawFees[codeInner] = {}
                 if (codeInner is not None) and (network is not None):
-                    withdrawFees[codeInner][network] = self.parse_number(fee)
+                    feesForCode = {}
+                    feesForCode[network] = self.parse_number(fee)
+                    withdrawFees[codeInner] = self.extend(self.safe_dict(withdrawFees, codeInner, {}), feesForCode)
         return {
             'withdraw': withdrawFees,
             'deposit': {},
@@ -2805,10 +2792,9 @@ class lbank(Exchange, ImplicitAPI):
         result = {}
         for i in range(0, len(response)):
             fee = response[i]
-            canWithdraw = self.safe_bool(fee, 'canWithDraw')
-            if canWithdraw is True:
-                currencyId = self.safe_string(fee, 'assetCode')
-                code = self.safe_currency_code(currencyId)
+            canWithdraw = self.safe_bool(fee, 'canWithDraw', False)
+            if canWithdraw:
+                code = self.safe_currency_code(self.safe_string(fee, 'assetCode'))
                 if (code is not None) and (codes is None or self.in_array(code, codes)):
                     withdrawFee = self.safe_number(fee, 'fee')
                     if withdrawFee is not None:
@@ -2816,11 +2802,12 @@ class lbank(Exchange, ImplicitAPI):
                         if resultValue is None:
                             result[code] = self.deposit_withdraw_fee([fee])
                         else:
-                            resultCodeInfo = result[code]['info']
-                            resultCodeInfo.append(fee)
+                            infoList = self.array_concat(resultValue['info'], [fee])
+                            result[code] = self.extend(resultValue, {'info': infoList})
                         networkCode = self.network_id_to_code(self.safe_string(fee, 'chain'), code)
                         if networkCode is not None:
-                            result[code]['networks'][networkCode] = {
+                            networkFees = {}
+                            networkFees[networkCode] = {
                                 'withdraw': {
                                     'fee': withdrawFee,
                                     'percentage': None,
@@ -2830,11 +2817,15 @@ class lbank(Exchange, ImplicitAPI):
                                     'percentage': None,
                                 },
                             }
+                            networks = self.extend(self.safe_dict(self.safe_dict(result, code, {}), 'networks', {}), networkFees)
+                            result[code] = self.extend(self.safe_dict(result, code, {}), {'networks': networks})
                         else:
-                            result[code]['withdraw'] = {
-                                'fee': withdrawFee,
-                                'percentage': None,
-                            }
+                            result[code] = self.extend(self.safe_dict(result, code, {}), {
+                                'withdraw': {
+                                    'fee': withdrawFee,
+                                    'percentage': None,
+                                },
+                            })
         return result
 
     def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
@@ -2871,15 +2862,16 @@ class lbank(Exchange, ImplicitAPI):
             networkEntry = self.safe_dict(networkList, j)
             networkCode = self.network_id_to_code(self.safe_string(networkEntry, 'name'), code)
             withdrawFee = self.safe_number(networkEntry, 'withdrawFee')
-            isDefault = self.safe_bool(networkEntry, 'isDefault')
+            isDefault = self.safe_bool(networkEntry, 'isDefault', False)
             if withdrawFee is not None:
-                if isDefault is True:
+                if isDefault:
                     result['withdraw'] = {
                         'fee': withdrawFee,
                         'percentage': None,
                     }
                 if networkCode is not None:
-                    result['networks'][networkCode] = {
+                    networkFees = {}
+                    networkFees[networkCode] = {
                         'withdraw': {
                             'fee': withdrawFee,
                             'percentage': None,
@@ -2889,10 +2881,11 @@ class lbank(Exchange, ImplicitAPI):
                             'percentage': None,
                         },
                     }
+                    result['networks'] = self.extend(self.safe_dict(result, 'networks', {}), networkFees)
         return result
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
-        query = self.omit(params, self.extract_params(path))
+        paramsOmitted = self.omit(params, self.extract_params(path))
         apiUrl = self.safe_string(self.urls['api'], 'rest')
         if apiUrl is None:
             raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
@@ -2906,15 +2899,15 @@ class lbank(Exchange, ImplicitAPI):
                 raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
             url = contractUrl + '/' + self.implode_params(path, params)
         if api[1] == 'public':
-            if len(query) > 0:
-                url += '?' + self.urlencode(self.keysort(query))
+            if len(paramsOmitted) > 0:
+                url += '?' + self.urlencode(self.keysort(paramsOmitted))
         else:
             self.check_required_credentials()
             timestamp = str(self.milliseconds())
             echostr = self.uuid22() + self.uuid16()
-            query = self.extend({
+            signedQuery = self.extend({
                 'api_key': self.apiKey,
-            }, query)
+            }, paramsOmitted)
             signatureMethod = None
             if len(self.secret) > 32:
                 signatureMethod = 'RSA'
@@ -2925,28 +2918,25 @@ class lbank(Exchange, ImplicitAPI):
                 'echostr': echostr,
                 'signature_method': finalSig,
                 'timestamp': timestamp,
-            }, query)))
+            }, signedQuery)))
             encoded = self.encode(auth)
-            hash = self.hash(encoded, 'md5')
-            uppercaseHash = hash.upper()
-            sign = None
+            uppercaseHash = self.hash(encoded, 'md5').upper()
+            sign = ''
             if signatureMethod == 'RSA':
                 cacheSecretAsPem = self.safe_bool(self.options, 'cacheSecretAsPem', True)
+                cachedPem = self.safe_string(self.options, 'pem')
                 pem = None
-                if cacheSecretAsPem:
-                    cachedPem = self.safe_string(self.options, 'pem')
-                    if cachedPem is None:
-                        pem = self.convert_secret_to_pem(self.encode(self.secret))
-                        self.options['pem'] = pem
-                    else:
-                        pem = cachedPem
+                if cacheSecretAsPem and (cachedPem is not None):
+                    pem = cachedPem
                 else:
-                    pem = self.convert_secret_to_pem(self.encode(self.secret))
+                    pem = self.convert_secret_to_pem(self.secret)
+                    if cacheSecretAsPem:
+                        self.options['pem'] = pem
                 sign = self.rsa(uppercaseHash, pem, 'sha256')
             elif signatureMethod == 'HmacSHA256':
                 sign = self.hmac(self.encode(uppercaseHash), self.encode(self.secret), hashlib.sha256)
-            query['sign'] = sign
-            bodySigned = self.urlencode(self.keysort(query))
+            signedQuery['sign'] = sign
+            bodySigned = self.urlencode(self.keysort(signedQuery))
             headersSigned = {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'timestamp': timestamp,
@@ -2956,21 +2946,21 @@ class lbank(Exchange, ImplicitAPI):
             return {'url': url, 'method': method, 'body': bodySigned, 'headers': headersSigned}
         return {'url': url, 'method': method, 'body': None, 'headers': None}
 
-    def convert_secret_to_pem(self, secret: object) -> str:
+    def convert_secret_to_pem(self, secret: str) -> str:
         secretLength = len(secret) - 0
         fullLines = self.parse_to_int(secretLength / 64)
         pem = "-----BEGIN PRIVATE KEY-----\n"  # eslint-disable-line
-        for i in range(0, fullLines):
+        for i in range(0, fullLines + 1):
             start = i * 64
             end = self.sum(start, 64)
-            pem += self.secret[start:end] + "\n"  # eslint-disable-line
+            pem += secret[start:end] + "\n"  # eslint-disable-line
         return pem + '-----END PRIVATE KEY-----'
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             raise NullResponse(self.id + ' parseBalance() returned empty response')
-        success = self.safe_value(response, 'result')
-        if (success == 'false') or (success is None) or (success is None) or (success is False):
+        success = self.safe_string(response, 'result')
+        if (success == 'false') or (success is None):
             errorCode = self.safe_string(response, 'error_code')
             message = self.safe_string({
                 '10000': 'Internal error',
@@ -3026,7 +3016,7 @@ class lbank(Exchange, ImplicitAPI):
                 '10701': 'invalid asset code',
                 '10702': 'not allowed deposit',
             }, errorCode, self.json(response))
-            ErrorClass = self.safe_value({
+            self.throw_exactly_matched_exception({
                 '10001': BadRequest,
                 '10002': AuthenticationError,
                 '10003': BadRequest,
@@ -3076,6 +3066,6 @@ class lbank(Exchange, ImplicitAPI):
                 '10601': ExchangeError,  # 'Interface closed unavailable',
                 '10701': BadSymbol,  # 'invalid asset code',
                 '10702': PermissionDenied,  # 'not allowed deposit',
-            }, errorCode, ExchangeError)
-            raise ErrorClass(message)
+            }, errorCode, message)
+            raise ExchangeError(message)
         return None

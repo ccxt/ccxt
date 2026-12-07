@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\cex as Exchange;
 
 class cex extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'cex',
             'name' => 'CEX.IO',
@@ -882,7 +882,7 @@ class cex extends Exchange {
             if ($useKeyAsId) {
                 $market = $this->safe_market($key);
             }
-            $parsed = $this->parse_trading_fee($response[$key], $market);
+            $parsed = $this->parse_trading_fee($this->safe_dict($response, $key, array()), $market);
             $parsedSymbol = $this->safe_string($parsed, 'symbol');
             if ($parsedSymbol !== null) {
                 $result[$parsedSymbol] = $parsed;
@@ -1001,7 +1001,7 @@ class cex extends Exchange {
         return $this->parse_balance($accountBalance);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $result = array(
             'info' => $response,
         );
@@ -1151,7 +1151,7 @@ class cex extends Exchange {
             $this->load_markets();
         }
         $request = array(
-            'orderId' => intval($id),
+            'orderId' => $this->parse_to_int($id),
         );
         $result = $this->fetch_open_orders($symbol, null, null, $this->extend($request, $params));
         $order = $this->safe_dict($result, 0);
@@ -1173,7 +1173,7 @@ class cex extends Exchange {
             $this->load_markets();
         }
         $request = array(
-            'orderId' => intval($id),
+            'orderId' => $this->parse_to_int($id),
         );
         $result = $this->fetch_closed_orders($symbol, null, null, $this->extend($request, $params));
         $order = $this->safe_dict($result, 0);
@@ -1234,7 +1234,7 @@ class cex extends Exchange {
             $marketId = $currency1 . '-' . $currency2;
         }
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $status = $this->parse_order_status($this->safe_string($order, 'status'));
         $fee = array();
         $feeAmount = $this->safe_number($order, 'feeAmount');
@@ -1388,7 +1388,7 @@ class cex extends Exchange {
             $this->load_markets();
         }
         $request = array(
-            'orderId' => intval($id),
+            'orderId' => $this->parse_to_int($id),
             'cancelRequestId' => 'c_' . (string) ($this->milliseconds()),
             'timestamp' => $this->milliseconds(),
         );
@@ -1662,10 +1662,7 @@ class cex extends Exchange {
         }
         $currency = $this->currency($code);
         $fromMain = ($fromAccount === '');
-        $targetAccount = $fromAccount;
-        if ($fromMain) {
-            $targetAccount = $toAccount;
-        }
+        $targetAccount = ($fromMain) ? $toAccount : $fromAccount;
         $guid = $this->safe_string($params, 'guid', $this->uuid());
         $request = array(
             'currency' => $currency['id'],
@@ -1850,7 +1847,7 @@ class cex extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         // in some cases, like from createOrder, exchange returns nested escaped JSON string:
         //      {"ok":"ok","data":{"messageType":"executionReport", "orderRejectReason":"{\"code\":405}"} }
         // and because of `.parseJson` bug, we need extra fix
@@ -1858,7 +1855,7 @@ class cex extends Exchange {
         if ($response === null) {
             if ($body === null) {
                 throw new NullResponse($this->id . ' returned empty response');
-            } elseif ($body[0] === '{') {
+            } elseif (str_starts_with($body, '{')) {
                 $fixed = $this->fix_stringified_json_members($body);
                 $responseFixed = $this->parse_json($fixed);
             } else {

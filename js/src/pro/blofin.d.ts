@@ -2,7 +2,7 @@ import blofinRest from '../blofin.js';
 import type { Int, Market, Trade, OrderBook, Strings, Ticker, Tickers, OHLCV, Balances, Str, Order, Position, FundingRate, List, Dict } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class blofin extends blofinRest {
-    describe(): any;
+    describe(): Dict;
     ping(client: Client): string;
     /**
      * @method
@@ -95,7 +95,6 @@ export default class blofin extends blofinRest {
      */
     watchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
     handleTicker(client: Client, message: Dict): void;
-    parseWsTicker(ticker: Dict, market?: Market): Ticker;
     /**
      * @method
      * @name blofin#watchBidsAsks
@@ -167,7 +166,7 @@ export default class blofin extends blofinRest {
     parseWsBalance(message: Dict): Balances;
     /**
      * @method
-     * @name biofin#watchOrders
+     * @name blofin#watchOrders
      * @description watches information on multiple orders made by the user
      * @see https://docs.blofin.com/index.html#ws-order-channel
      * @see https://docs.blofin.com/index.html#ws-algo-orders-channel
@@ -208,7 +207,6 @@ export default class blofin extends blofinRest {
      */
     watchPositions(symbols?: Strings, since?: Int, limit?: Int, params?: Dict): Promise<Position[]>;
     handlePositions(client: Client, message: Dict): void;
-    parseWsPosition(position: Dict, market?: Market): Position;
     /**
      * @method
      * @name blofin#watchFundingRate
@@ -224,6 +222,7 @@ export default class blofin extends blofinRest {
     unsubscribeMultipleWrapper(channelName: string, callerMethodName: string, symbolsArray: any, params?: Dict): Promise<any>;
     handleUnsubscription(client: Client, message: Dict): void;
     getSubscriptionRequest(args: List): Dict;
-    handleMessage(client: Client, message: any): void;
-    authenticate(params?: Dict): Promise<void>;
+    handleTextMessage(client: Client, message: string): void;
+    handleMessage(client: Client, message: Dict): void;
+    authenticate(params?: Dict): Promise<any>;
 }

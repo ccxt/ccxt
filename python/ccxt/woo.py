@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.woo import ImplicitAPI
 import hashlib
-from ccxt.base.types import Account, ADL, Balances, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, LedgerEntry, Leverage, MarginModification, MarginLoan, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import Account, ADL, Balances, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, LedgerEntry, Leverage, MarginModification, MarginLoan, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import AccountSuspended
@@ -28,7 +28,7 @@ from ccxt.base.precise import Precise
 
 class woo(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(woo, self).describe(), {
             'id': 'woo',
             'name': 'WOO X',
@@ -678,13 +678,12 @@ class woo(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        status = self.safe_string(data, 'status')
-        if status is None:
+        statusCode = self.safe_string(data, 'status')
+        status = 'maintenance'
+        if statusCode is None:
             status = 'error'
-        elif status == '0':
+        elif statusCode == '0':
             status = 'ok'
-        else:
-            status = 'maintenance'
         return {
             'status': status,
             'updated': None,
@@ -923,7 +922,7 @@ class woo(Exchange, ImplicitAPI):
         #         "isMaker": 0
         #     }
         #
-        isFromFetchOrder = ('id' in trade)
+        isFromFetchOrder = (self.safe_string(trade, 'id') is not None)
         timestampString = self.safe_string_2(trade, 'executed_timestamp', 'executedTimestamp')
         timestamp = None
         if timestampString is not None:
@@ -933,14 +932,11 @@ class woo(Exchange, ImplicitAPI):
                 timestamp = self.safe_integer(trade, 'executedTimestamp')
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         price = self.safe_string_2(trade, 'executed_price', 'executedPrice')
         amount = self.safe_string_2(trade, 'executed_quantity', 'executedQuantity')
         order_id = self.safe_string_2(trade, 'order_id', 'orderId')
-        fee = self.parse_token_and_fee_temp(trade, ['fee_asset', 'feeAsset'], ['fee'])
-        feeCost = self.safe_string(fee, 'cost')
-        if (fee is not None) and (feeCost is not None):
-            fee['cost'] = feeCost
+        fee = self.parse_token_and_fee_temp(self.extend({}, trade), ['fee_asset', 'feeAsset'], ['fee'])
         cost = Precise.string_mul(price, amount)
         side = self.safe_string_lower(trade, 'side')
         id = self.safe_string(trade, 'id')
@@ -964,7 +960,7 @@ class woo(Exchange, ImplicitAPI):
             'info': trade,
         }, marketResolved)
 
-    def parse_token_and_fee_temp(self, item: dict, feeTokenKeys: list[str], feeAmountKeys: list[str]):
+    def parse_token_and_fee_temp(self, item: dict, feeTokenKeys: list[str], feeAmountKeys: list[str]) -> dict:
         feeCost = self.safe_string_n(item, feeAmountKeys)
         fee = None
         if feeCost is not None:
@@ -1190,8 +1186,8 @@ class woo(Exchange, ImplicitAPI):
     def parse_currency(self, rawCurrency: dict) -> CurrencyInterface:
         currencyId = self.safe_string(rawCurrency, '_coin_id')
         code = self.safe_currency_code(currencyId)
-        tokensByNetworkId = self.index_by(rawCurrency['_tokens_by_id'], 'network')
-        chainsByNetworkId = self.index_by(rawCurrency['_networks_by_id'], 'network')
+        tokensByNetworkId = self.index_by(self.safe_list(rawCurrency, '_tokens_by_id', []), 'network')
+        chainsByNetworkId = self.index_by(self.safe_list(rawCurrency, '_networks_by_id', []), 'network')
         keys = list(chainsByNetworkId.keys())
         resultingNetworks = {}
         for j in range(0, len(keys)):
@@ -1260,7 +1256,7 @@ class woo(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         return self.create_order(symbol, 'market', 'buy', cost, 1, params)
 
@@ -1278,7 +1274,7 @@ class woo(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' createMarketSellOrderWithCost() supports spot orders only')
         return self.create_order(symbol, 'market', 'sell', cost, 1, params)
 
@@ -1383,10 +1379,10 @@ class woo(Exchange, ImplicitAPI):
         isTrailingAmountOrder = trailingAmount is not None
         isTrailingPercentOrder = trailingPercent is not None
         isTrailing = isTrailingAmountOrder or isTrailingPercentOrder
-        isConditional = isTrailing or triggerPrice is not None or hasStopLoss or hasTakeProfit or (self.safe_value(paramsMarginMode, 'childOrders') is not None)
+        isConditional = isTrailing or triggerPrice is not None or hasStopLoss or hasTakeProfit or (self.safe_list(paramsMarginMode, 'childOrders') is not None)
         isMarket = orderType == 'MARKET'
         timeInForce = self.safe_string_lower(paramsMarginMode, 'timeInForce')
-        postOnly = self.is_post_only(isMarket, None, paramsMarginMode)
+        postOnly = self.is_post_only(isMarket, False, paramsMarginMode)
         clientOrderIdKey = 'clientOrderId'
         if isConditional:
             clientOrderIdKey = 'clientAlgoOrderId'
@@ -1410,7 +1406,7 @@ class woo(Exchange, ImplicitAPI):
             # for market buy it requires the amount of quote currency to spend
             cost = self.safe_string_n(paramsMarginMode, ['cost', 'order_amount', 'orderAmount'])
             isPriceProvided = price is not None
-            if (market['spot'] is True) and (isPriceProvided or (cost is not None)):
+            if (self.safe_bool(market, 'spot', False)) and (isPriceProvided or (cost is not None)):
                 quoteAmount = None
                 if cost is not None:
                     quoteAmount = self.cost_to_precision(symbol, cost)
@@ -1443,13 +1439,7 @@ class woo(Exchange, ImplicitAPI):
                 request['algoType'] = 'STOP'
         elif hasStopLoss or hasTakeProfit:
             request['algoType'] = 'BRACKET'
-            outterOrder = {
-                'symbol': market['id'],
-                'reduceOnly': False,
-                'algoType': 'POSITIONAL_TP_SL',
-                'childOrders': [],
-            }
-            childOrders = outterOrder['childOrders']
+            childOrders = []
             closeSide = 'BUY'
             if orderSide == 'BUY':
                 closeSide = 'SELL'
@@ -1473,6 +1463,12 @@ class woo(Exchange, ImplicitAPI):
                     'reduceOnly': True,
                 }
                 childOrders.append(takeProfitOrder)
+            outterOrder = {
+                'symbol': market['id'],
+                'reduceOnly': False,
+                'algoType': 'POSITIONAL_TP_SL',
+                'childOrders': childOrders,
+            }
             request['childOrders'] = [outterOrder]
         paramsRequest = self.omit(paramsCost, ['clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLoss', 'takeProfit', 'trailingPercent', 'trailingAmount', 'trailingTriggerPrice'])
         response = None
@@ -1513,8 +1509,7 @@ class woo(Exchange, ImplicitAPI):
             #
         data = self.safe_dict(response, 'data', {})
         data = self.safe_dict(self.safe_list(data, 'rows'), 0, data)
-        data['timestamp'] = self.safe_string(response, 'timestamp')
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend(data, {'timestamp': self.safe_string(response, 'timestamp')}), market)
 
     def encode_margin_mode(self, mode: Str) -> Str:
         modes = {
@@ -1580,7 +1575,7 @@ class woo(Exchange, ImplicitAPI):
                 request['callbackRate'] = convertedTrailingPercent
         isTrigger = self.safe_bool_2(params, 'trigger', 'stop', False)
         paramsOmitted = self.omit(params, ['clOrdID', 'clientOrderId', 'client_order_id', 'stopPrice', 'triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'trailingTriggerPrice', 'trailingAmount', 'trailingPercent', 'trigger', 'stop'])
-        isConditional = (isTrigger) or isTrailing or (triggerPrice is not None) or (self.safe_value(paramsOmitted, 'childOrders') is not None)
+        isConditional = (isTrigger) or isTrailing or (triggerPrice is not None) or (self.safe_list(paramsOmitted, 'childOrders') is not None)
         response = None
         if isConditional:
             if isByClientOrder:
@@ -2122,7 +2117,7 @@ class woo(Exchange, ImplicitAPI):
         clientOrderId = self.omit_zero(self.safe_string_2(order, 'clientOrderId', 'clientAlgoOrderId'))  # Somehow, this always returns 0 for limit order
         marketId = self.safe_string(order, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         price = self.safe_string(order, 'price')
         amount = self.safe_string(order, 'quantity')  # This is base amount
         orderType = self.safe_string_lower(order, 'type')
@@ -2297,7 +2292,7 @@ class woo(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise NotSupported(self.id + ' fetchTicker() supports swap markets only, there is no spot ticker endpoint')
         request = {
             'symbol': market['id'],
@@ -2330,8 +2325,9 @@ class woo(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         rows = self.safe_list(data, 'rows', [])
-        first = self.safe_dict(rows, 0)
-        if first is None:
+        first = self.safe_dict(rows, 0, {})
+        numRows = len(rows)
+        if numRows == 0:
             raise BadSymbol(self.id + ' fetchTicker() could not find ticker data for ' + symbol)
         ticker = self.extend({'timestamp': self.safe_integer(response, 'timestamp')}, first)
         return self.parse_ticker(ticker, market)
@@ -2357,7 +2353,7 @@ class woo(Exchange, ImplicitAPI):
                 # type" apart from a malformed request, marketSymbols still enforces that the
                 # rest of the list matches
                 firstMarket = self.market(symbols[0])
-                if firstMarket['swap'] is not True:
+                if not self.safe_bool(firstMarket, 'swap', False):
                     raise NotSupported(self.id + ' fetchTickers() supports swap markets only')
         symbolsNormalized = self.market_symbols(symbols, 'swap', True, True)
         paramsRequest = params
@@ -2698,10 +2694,10 @@ class woo(Exchange, ImplicitAPI):
         #         "timestamp": 1673323746259
         #     }
         #
-        data = self.safe_dict(response, 'data')
+        data = self.safe_dict(response, 'data', {})
         return self.parse_balance(data)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         result = {
             'info': response,
         }
@@ -2749,12 +2745,14 @@ class woo(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         return self.parse_deposit_address(self.extend(data, {'network': self.safe_string(request, 'network')}), currency)
 
-    def get_dedicated_network_id(self, currency: object, params: dict) -> list:
+    def get_dedicated_network_id(self, currency: Currency, params: dict) -> list:
         networkCodeRaw, paramsNetworkCode = self.handle_network_code_and_params(params)
-        networkCode = self.network_id_to_code(networkCodeRaw, currency['code'])
-        networkEntry = None if (networkCode is None) else self.safe_dict(currency['networks'], networkCode)
+        networks = self.safe_dict(currency, 'networks', {})
+        currencyCode = self.safe_string(currency, 'code', '')
+        networkCode = self.network_id_to_code(networkCodeRaw, currencyCode)
+        networkEntry = None if (networkCode is None) else self.safe_dict(networks, networkCode)
         if networkEntry is None:
-            supportedNetworks = list(currency['networks'].keys())
+            supportedNetworks = list(networks.keys())
             raise BadRequest(self.id + '  can not determine a network code, please provide unified "network" param, one from the following: ' + self.json(supportedNetworks))
         currentyNetworkId = self.safe_string(networkEntry, 'currencyNetworkId')
         return [currentyNetworkId, paramsNetworkCode]
@@ -2771,7 +2769,7 @@ class woo(Exchange, ImplicitAPI):
             'tag': self.safe_string(depositEntry, 'extra'),
         }
 
-    def get_asset_history_rows(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> object:
+    def get_asset_history_rows(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[dict]:
         if self.markets is None:
             self.load_markets()
         request = {}
@@ -2827,7 +2825,8 @@ class woo(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return [currency, self.safe_list(data, 'rows', [])]
+        rows = self.safe_list(data, 'rows', [])
+        return rows
 
     def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
@@ -2841,9 +2840,10 @@ class woo(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
-        currencyRows = self.get_asset_history_rows(code, since, limit, params)
-        currency = self.safe_value(currencyRows, 0)
-        rows = self.safe_list(currencyRows, 1)
+        rows = self.get_asset_history_rows(code, since, limit, params)
+        currency = None
+        if code is not None:
+            currency = self.currency(code)
         return self.parse_ledger(rows, currency, since, limit, params)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
@@ -2904,7 +2904,7 @@ class woo(Exchange, ImplicitAPI):
         }
         return self.safe_string(types, type, type)
 
-    def get_currency_from_chaincode(self, networkizedCode: object, currency: object) -> CurrencyInterface:
+    def get_currency_from_chaincode(self, networkizedCode: str, currency: Currency = None) -> CurrencyInterface:
         if currency is not None:
             return currency
         else:
@@ -2913,7 +2913,7 @@ class woo(Exchange, ImplicitAPI):
             firstPart = self.safe_string(parts, 0)
             currencyId = self.safe_string(parts, 1, firstPart)
             if partsLength > 2:
-                currencyId += '_' + self.safe_string(parts, 2)
+                currencyId = self.safe_string(parts, 1, '') + '_' + self.safe_string(parts, 2, '')
             return self.safe_currency(currencyId)
 
     def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -2965,9 +2965,10 @@ class woo(Exchange, ImplicitAPI):
         request = {
             'type': 'BALANCE',
         }
-        currencyRows = self.get_asset_history_rows(code, since, limit, self.extend(request, params))
-        currency = self.safe_value(currencyRows, 0)
-        rows = self.safe_list(currencyRows, 1, [])
+        rows = self.get_asset_history_rows(code, since, limit, self.extend(request, params))
+        currency = None
+        if code is not None:
+            currency = self.currency(code)
         return self.parse_transactions(rows, currency, since, limit, self.omit(params, 'tokenSide'))
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
@@ -2993,9 +2994,9 @@ class woo(Exchange, ImplicitAPI):
         #         "confirmedNumber": null
         #     }
         #
-        networkizedCode = self.safe_string(transaction, 'token')
+        networkizedCode = self.safe_string(transaction, 'token', '')
         currencyDefined = self.get_currency_from_chaincode(networkizedCode, currency)
-        code = currencyDefined['code']
+        code = self.safe_string(currencyDefined, 'code')
         movementDirection = self.safe_string_lower_n(transaction, ['token_side', 'tokenSide', 'type'])
         if movementDirection == 'withdraw':
             movementDirection = 'withdrawal'
@@ -3266,7 +3267,7 @@ class woo(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        symbolResolved = self.market(symbol)['symbol'] if (symbol is not None) else None
+        symbolResolved = self.safe_string(self.market(symbol), 'symbol') if (symbol is not None) else None
         currency = self.currency(code)
         request = {
             'token': currency['id'],  # interest token that you want to repay
@@ -3300,29 +3301,30 @@ class woo(Exchange, ImplicitAPI):
             'info': info,
         }
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
 
     def sign(self, path: str, section: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         requestHeaders = None
         requestBody = None
-        version = self.safe_string(section, 0)
-        access = self.safe_string(section, 1)
+        version = section[0]
+        access = section[1]
         pathWithParams = self.implode_params(path, params)
         baseApiUrl = self.safe_string(self.urls['api'], access)
         if baseApiUrl is None:
             raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
-        url = self.implode_hostname(baseApiUrl)
-        url += '/' + version + '/'
+        urlPrefix = self.implode_hostname(baseApiUrl) + '/' + version + '/'
         paramsSorted = self.keysort(self.omit(params, self.extract_params(path)))
+        url = urlPrefix
         if access == 'public':
-            url += 'public/' + pathWithParams
+            publicUrl = urlPrefix + 'public/' + pathWithParams
+            url = publicUrl
             if len(paramsSorted) > 0:
-                url += '?' + self.urlencode(paramsSorted)
+                url = publicUrl + '?' + self.urlencode(paramsSorted)
         elif access == 'pub':
-            url += pathWithParams
+            url = urlPrefix + pathWithParams
             if len(paramsSorted) > 0:
-                url += '?' + self.urlencode(paramsSorted)
+                url = urlPrefix + pathWithParams + '?' + self.urlencode(paramsSorted)
         else:
             self.check_required_credentials()
             if method == 'POST' and (path == 'trade/algoOrder' or path == 'trade/order'):
@@ -3338,46 +3340,48 @@ class woo(Exchange, ImplicitAPI):
             paramsSigned = self.keysort(paramsSorted)
             auth = ''
             ts = str(self.nonce())
-            url += pathWithParams
-            requestHeaders = {
+            authBase = ts + method + '/' + version + '/' + pathWithParams
+            url = urlPrefix + pathWithParams
+            signedHeaders = {
                 'x-api-key': self.apiKey,
                 'x-api-timestamp': ts,
             }
             if version == 'v3':
-                auth = ts + method + '/' + version + '/' + pathWithParams
+                auth = authBase
                 if method == 'POST' or method == 'PUT':
-                    requestBody = self.json(paramsSigned)
-                    auth += requestBody
-                    requestHeaders['content-type'] = 'application/json'
+                    jsonBody = self.json(paramsSigned)
+                    requestBody = jsonBody
+                    auth = authBase + jsonBody
+                    signedHeaders['content-type'] = 'application/json'
                 else:
                     if len(paramsSigned) > 0:
                         query = self.urlencode(paramsSigned)
-                        url += '?' + query
-                        auth += '?' + query
+                        url = urlPrefix + pathWithParams + '?' + query
+                        auth = authBase + '?' + query
             else:
-                auth = self.urlencode(paramsSigned)
+                encodedParams = self.urlencode(paramsSigned)
+                auth = encodedParams
                 if method == 'POST' or method == 'PUT' or method == 'DELETE':
-                    requestBody = auth
+                    requestBody = encodedParams
                 else:
                     if len(paramsSigned) > 0:
-                        url += '?' + auth
-                auth += '|' + ts
-                requestHeaders['content-type'] = 'application/x-www-form-urlencoded'
-            requestHeaders['x-api-signature'] = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
-        headersResult = requestHeaders
-        bodyResult = requestBody
-        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
+                        url = urlPrefix + pathWithParams + '?' + encodedParams
+                auth = encodedParams + '|' + ts
+                signedHeaders['content-type'] = 'application/x-www-form-urlencoded'
+            signedHeaders['x-api-signature'] = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
+            requestHeaders = signedHeaders
+        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
         #     400 Bad Request {"success":false,"code":-1012,"message":"Amount is required for buy market orders when margin disabled."}
         #                     {"code":"-1011","message":"The system is under maintenance.","success":false}
         #
-        success = self.safe_bool(response, 'success')
+        success = self.safe_bool(response, 'success', False)
         errorCode = self.safe_string(response, 'code')
-        if success is not True:
+        if not success:
             feedback = self.id + ' ' + self.json(response)
             self.throw_broadly_matched_exception(self.exceptions['broad'], body, feedback)
             self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
@@ -3481,7 +3485,7 @@ class woo(Exchange, ImplicitAPI):
         rows = self.safe_list(data, 'rows', [])
         return self.parse_incomes(rows, market, since, limit)
 
-    def parse_funding_rate(self, fundingRate: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, fundingRate: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "symbol": "PERP_BTC_USDT",
@@ -3646,7 +3650,7 @@ class woo(Exchange, ImplicitAPI):
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a symbol argument')
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol')
         request = {
             'symbol': market['id'],
         }
@@ -3693,7 +3697,7 @@ class woo(Exchange, ImplicitAPI):
         sorted = self.sort_by(rates, 'timestamp')
         return self.filter_by_symbol_since_limit(sorted, symbolValue, since, limit)
 
-    def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         set hedged to True or False for a market
 
@@ -3738,7 +3742,7 @@ class woo(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         response = None
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             response = self.v3PrivateGetAccountInfo(params)
             #
             #     {
@@ -3769,7 +3773,7 @@ class woo(Exchange, ImplicitAPI):
             #         "timestamp": 1752645129054
             #     }
             #
-        elif market['swap'] is True:
+        elif self.safe_bool(market, 'swap', False):
             request = {
                 'symbol': market['id'],
             }
@@ -3817,7 +3821,8 @@ class woo(Exchange, ImplicitAPI):
             #     }
             #
         else:
-            raise NotSupported(self.id + ' fetchLeverage() is not supported for ' + market['type'] + ' markets')
+            marketType = self.safe_string(market, 'type', '')
+            raise NotSupported(self.id + ' fetchLeverage() is not supported for ' + marketType + ' markets')
         data = self.safe_dict(response, 'data', {})
         return self.parse_leverage(data, market)
 
@@ -3880,7 +3885,8 @@ class woo(Exchange, ImplicitAPI):
             request['marginMode'] = self.encode_margin_mode(marginMode)
             return self.v3PrivatePutFuturesLeverage(self.extend(request, paramsMarginMode))
         else:
-            raise NotSupported(self.id + ' fetchLeverage() is not supported for ' + self.safe_string(market, 'type') + ' markets')
+            marketType = self.safe_string(market, 'type', '')
+            raise NotSupported(self.id + ' setLeverage() is not supported for ' + marketType + ' markets')
 
     def add_margin(self, symbol: str, amount: float, params: dict = {}) -> MarginModification:
         """
@@ -4270,11 +4276,11 @@ class woo(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         request = {}
-        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         if since is not None:
-            requestUntil['startTime'] = since
+            request['startTime'] = since
         if limit is not None:
-            requestUntil['size'] = limit
+            request['size'] = limit
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         response = self.v3PrivateGetConvertTrades(self.extend(requestUntil, paramsUntil))
         #
         #     {

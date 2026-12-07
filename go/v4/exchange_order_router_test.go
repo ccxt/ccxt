@@ -967,7 +967,7 @@ type orderRouterStubVenue struct {
 	fillRatio  float64
 	failCreate bool
 	features   map[string]any
-	markets    *sync.Map
+	markets    map[string]any
 	balanceFn  func() (Balances, error)
 	// a queue of orders FetchOrder hands back, one per poll; empty means the
 	// created order comes back closed on the first read
@@ -989,8 +989,8 @@ type orderRouterStubVenue struct {
 }
 
 func newOrderRouterStubVenue(fillRatio float64, failCreate bool) *orderRouterStubVenue {
-	markets := &sync.Map{}
-	markets.Store("BTC/USDT", routerStubMarket())
+	markets := map[string]any{}
+	markets["BTC/USDT"] = routerStubMarket()
 	return &orderRouterStubVenue{
 		calls:      []string{},
 		fillRatio:  fillRatio,
@@ -1049,7 +1049,7 @@ func (this *orderRouterStubVenue) LoadMarkets(params ...any) (map[string]MarketI
 	return map[string]MarketInterface{}, nil
 }
 
-func (this *orderRouterStubVenue) GetMarkets() *sync.Map {
+func (this *orderRouterStubVenue) GetMarkets() map[string]any {
 	return this.markets
 }
 
@@ -1057,12 +1057,14 @@ func (this *orderRouterStubVenue) GetFeatures() map[string]any {
 	return this.features
 }
 
-func (this *orderRouterStubVenue) AmountToPrecision(symbol any, amount any) *string {
-	return SafeStringPtr(strconv.FormatFloat(routerToNumber(amount, 0), 'f', -1, 64))
+func (this *orderRouterStubVenue) AmountToPrecision(symbol *string, amount any) *string {
+	formatted := strconv.FormatFloat(routerToNumber(amount, 0), 'f', -1, 64)
+	return &formatted
 }
 
-func (this *orderRouterStubVenue) PriceToPrecision(symbol any, price any) *string {
-	return SafeStringPtr(strconv.FormatFloat(routerToNumber(price, 0), 'f', -1, 64))
+func (this *orderRouterStubVenue) PriceToPrecision(symbol *string, price any) *string {
+	formatted := strconv.FormatFloat(routerToNumber(price, 0), 'f', -1, 64)
+	return &formatted
 }
 
 func (this *orderRouterStubVenue) FetchBalance(params ...any) (Balances, error) {

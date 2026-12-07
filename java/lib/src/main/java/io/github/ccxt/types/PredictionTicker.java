@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 // Native dedicated prediction-market type. Standalone typed mirror (does NOT extend Ticker); holds its own copy of the base
@@ -38,29 +39,33 @@ public final class PredictionTicker extends TypedMap {
     @SuppressWarnings("unchecked")
     public PredictionTicker(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.high = TypeHelper.safeFloat(data, "high");
-        this.low = TypeHelper.safeFloat(data, "low");
-        this.bid = TypeHelper.safeFloat(data, "bid");
-        this.bidVolume = TypeHelper.safeFloat(data, "bidVolume");
-        this.ask = TypeHelper.safeFloat(data, "ask");
-        this.askVolume = TypeHelper.safeFloat(data, "askVolume");
-        this.open = TypeHelper.safeFloat(data, "open");
-        this.close = TypeHelper.safeFloat(data, "close");
-        this.last = TypeHelper.safeFloat(data, "last");
-        this.change = TypeHelper.safeFloat(data, "change");
-        this.percentage = TypeHelper.safeFloat(data, "percentage");
-        this.average = TypeHelper.safeFloat(data, "average");
-        this.quoteVolume = TypeHelper.safeFloat(data, "quoteVolume");
-        this.baseVolume = TypeHelper.safeFloat(data, "baseVolume");
-        this.outcome = TypeHelper.safeString(data, "outcome");
-        this.outcomeId = TypeHelper.safeString(data, "outcomeId");
-        this.label = TypeHelper.safeString(data, "label");
-        this.market = TypeHelper.safeString(data, "market");
-        this.eventId = TypeHelper.safeString(data, "event");
-        this.openInterest = TypeHelper.safeFloat(data, "openInterest");
-        this.info = TypeHelper.getInfo(data);
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.high = TypeHelper.safeFloat(this.raw, "high");
+        this.low = TypeHelper.safeFloat(this.raw, "low");
+        this.bid = TypeHelper.safeFloat(this.raw, "bid");
+        this.bidVolume = TypeHelper.safeFloat(this.raw, "bidVolume");
+        this.ask = TypeHelper.safeFloat(this.raw, "ask");
+        this.askVolume = TypeHelper.safeFloat(this.raw, "askVolume");
+        this.open = TypeHelper.safeFloat(this.raw, "open");
+        this.close = TypeHelper.safeFloat(this.raw, "close");
+        this.last = TypeHelper.safeFloat(this.raw, "last");
+        this.change = TypeHelper.safeFloat(this.raw, "change");
+        this.percentage = TypeHelper.safeFloat(this.raw, "percentage");
+        this.average = TypeHelper.safeFloat(this.raw, "average");
+        this.quoteVolume = TypeHelper.safeFloat(this.raw, "quoteVolume");
+        this.baseVolume = TypeHelper.safeFloat(this.raw, "baseVolume");
+        this.outcome = this.raw.get("outcome") instanceof String s && !s.isEmpty() ? s : null;
+        this.outcomeId = this.raw.get("outcomeId") instanceof String s && !s.isEmpty() ? s : null;
+        this.label = this.raw.get("label") instanceof String s && !s.isEmpty() ? s : null;
+        this.market = this.raw.get("market") instanceof String s && !s.isEmpty() ? s : null;
+        this.eventId = this.raw.get("event") instanceof String s && !s.isEmpty() ? s : null;
+        this.openInterest = TypeHelper.safeFloat(this.raw, "openInterest");
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

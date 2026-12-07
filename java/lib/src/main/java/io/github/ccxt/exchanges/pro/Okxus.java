@@ -4,11 +4,11 @@
 package io.github.ccxt.exchanges.pro;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
 import java.util.HashMap;
+import java.util.Map;
 
 public class Okxus extends io.github.ccxt.exchanges.Okxus
 {
@@ -20,7 +20,7 @@ public class Okxus extends io.github.ccxt.exchanges.Okxus
        super(options);
    }
 
-    public Object describe()
+    public Map<String, Object> describe()
     {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{
             put( "id", "okxus" );
