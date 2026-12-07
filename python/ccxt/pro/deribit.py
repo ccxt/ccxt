@@ -15,7 +15,7 @@ from ccxt.base.errors import NotSupported
 
 class deribit(ccxt.async_support.deribit):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(deribit, self).describe(), {
             'has': {
                 'ws': True,
@@ -75,7 +75,7 @@ class deribit(ccxt.async_support.deribit):
             },
         })
 
-    def request_id(self) -> float:
+    def request_id(self) -> int:
         requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
         self.options['requestId'] = requestId
         return requestId
@@ -95,7 +95,7 @@ class deribit(ccxt.async_support.deribit):
         currencies = self.safe_list(self.options, 'currencies', [])
         channels = []
         for i in range(0, len(currencies)):
-            currencyCode = self.safe_string(currencies, i)
+            currencyCode = self.safe_string(currencies, i, '')
             channels.append('user.portfolio.' + currencyCode)
         subscribe = {
             'jsonrpc': '2.0',
@@ -184,12 +184,13 @@ class deribit(ccxt.async_support.deribit):
             await self.load_markets()
         if interval == 'raw':
             await self.authenticate()
-        channel = 'ticker.' + market['id'] + '.' + interval
+        marketId = self.safe_string(market, 'id', '')
+        channel = 'ticker.' + marketId + '.' + interval
         message = {
             'jsonrpc': '2.0',
             'method': 'public/subscribe',
             'params': {
-                'channels': ['ticker.' + market['id'] + '.' + interval],
+                'channels': ['ticker.' + marketId + '.' + interval],
             },
             'id': self.request_id(),
         }
@@ -218,9 +219,9 @@ class deribit(ccxt.async_support.deribit):
         if interval == 'raw':
             await self.authenticate()
         channels = []
-        for i in range(0, len((symbolsNormalized))):
-            market = self.market((symbolsNormalized)[i])
-            channels.append('ticker.' + market['id'] + '.' + interval)
+        for i in range(0, len(symbolsNormalized)):
+            market = self.market(symbolsNormalized[i])
+            channels.append('ticker.' + self.safe_string(market, 'id', '') + '.' + interval)
         message = {
             'jsonrpc': '2.0',
             'method': 'public/subscribe',
@@ -293,9 +294,9 @@ class deribit(ccxt.async_support.deribit):
         symbolsNormalized = self.market_symbols(symbols, None, False)
         url = self.urls['api']['ws']
         channels = []
-        for i in range(0, len((symbolsNormalized))):
-            market = self.market((symbolsNormalized)[i])
-            channels.append('quote.' + market['id'])
+        for i in range(0, len(symbolsNormalized)):
+            market = self.market(symbolsNormalized[i])
+            channels.append('quote.' + self.safe_string(market, 'id', ''))
         message = {
             'jsonrpc': '2.0',
             'method': 'public/subscribe',
@@ -335,7 +336,7 @@ class deribit(ccxt.async_support.deribit):
         params = self.safe_dict(message, 'params', {})
         data = self.safe_dict(params, 'data', {})
         ticker = self.parse_ws_bid_ask(data)
-        symbol = ticker['symbol']
+        symbol = self.safe_string(ticker, 'symbol')
         self.bidsasks[symbol] = ticker
         messageHash = self.safe_string(params, 'channel')
         client.resolve(ticker, messageHash)
@@ -421,7 +422,6 @@ class deribit(ccxt.async_support.deribit):
         channel = self.safe_string(params, 'channel', '')
         parts = channel.split('.')
         marketId = self.safe_string(parts, 1)
-        interval = self.safe_string(parts, 2)
         symbol = self.safe_symbol(marketId)
         market = self.safe_market(marketId)
         trades = self.safe_list(params, 'data', [])
@@ -430,10 +430,10 @@ class deribit(ccxt.async_support.deribit):
             self.trades[symbol] = ArrayCache(limit)
         stored = self.trades[symbol]
         for i in range(0, len(trades)):
-            trade = trades[i]
-            parsed = self.parse_trade(trade, market)
+            parsed = self.parse_trade(self.safe_dict(trades, i, {}), market)
             stored.append(parsed)
         self.trades[symbol] = stored
+        interval = self.safe_string(parts, 2, '')
         messageHash = 'trades|' + symbol + '|' + interval
         client.resolve(self.trades[symbol], messageHash)
 
@@ -515,7 +515,7 @@ class deribit(ccxt.async_support.deribit):
         for i in range(0, len(parsed)):
             trade = parsed[i]
             cachedTrades.append(trade)
-            symbol = trade['symbol']
+            symbol = self.safe_string(trade, 'symbol')
             marketIds[symbol] = True
         client.resolve(cachedTrades, channel)
 
@@ -552,13 +552,11 @@ class deribit(ccxt.async_support.deribit):
         useDepthEndpoint, paramsUseDepthEndpoint = self.handle_option_bool_and_params(paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', False)
         depth, paramsDepth = self.handle_option_string_and_params(paramsUseDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20')
         group, paramsGroup = self.handle_option_string_and_params(paramsDepth, 'watchOrderBookForSymbols', 'group', 'none')
-        descriptor = interval
         if useDepthEndpoint:
-            descriptor = group + '.' + depth + '.' + interval
-        paramsResolved = paramsUseDepthEndpoint
-        if useDepthEndpoint:
-            paramsResolved = paramsGroup
-        orderbook = await self.watch_multiple_wrapper('book', descriptor, symbols, paramsResolved)
+            depthDescriptor = group + '.' + depth + '.' + interval
+            depthOrderbook = await self.watch_multiple_wrapper('book', depthDescriptor, symbols, paramsGroup)
+            return depthOrderbook.limit()
+        orderbook = await self.watch_multiple_wrapper('book', interval, symbols, paramsUseDepthEndpoint)
         return orderbook.limit()
 
     def handle_order_book(self, client: Client, message: dict):
@@ -615,13 +613,10 @@ class deribit(ccxt.async_support.deribit):
         partsLength = len(parts)
         isDetailed = partsLength == 5
         if isDetailed:
-            group = self.safe_string(parts, 2)
-            depth = self.safe_string(parts, 3)
-            interval = self.safe_string(parts, 4)
-            descriptor = group + '.' + depth + '.' + interval
+            interval = self.safe_string(parts, 4, '')
+            descriptor = self.safe_string(parts, 2, '') + '.' + self.safe_string(parts, 3, '') + '.' + interval
         else:
-            interval = self.safe_string(parts, 2)
-            descriptor = interval
+            descriptor = self.safe_string(parts, 2, '')
         marketId = self.safe_string(data, 'instrument_name')
         symbol = self.safe_symbol(marketId)
         timestamp = self.safe_integer(data, 'timestamp')
@@ -645,17 +640,19 @@ class deribit(ccxt.async_support.deribit):
         asks = self.safe_list(data, 'asks', [])
         cleanedBids = []
         for i in range(0, len(bids)):
-            cleanedBids.append([bids[i][1], bids[i][2]])
+            bid = self.safe_list(bids, i, [])
+            cleanedBids.append([bid[1], bid[2]])
         cleanedAsks = []
         for i in range(0, len(asks)):
-            cleanedAsks.append([asks[i][1], asks[i][2]])
+            ask = self.safe_list(asks, i, [])
+            cleanedAsks.append([ask[1], ask[2]])
         data['bids'] = cleanedBids
         data['asks'] = cleanedAsks
         return data
 
     def handle_delta(self, bookside: object, delta: object):
-        price = delta[1]
-        amount = delta[2]
+        price = self.safe_number(delta, 1)
+        amount = self.safe_number(delta, 2)
         action = self.safe_string(delta, 0)
         if action == 'new' or action == 'change':
             bookside.storeArray([price, amount, 1])
@@ -743,11 +740,12 @@ class deribit(ccxt.async_support.deribit):
             self.orders = ArrayCacheBySymbolById(limit)
         params = self.safe_dict(message, 'params', {})
         channel = self.safe_string(params, 'channel', '')
-        data = self.safe_value(params, 'data', {})
+        dataList = self.safe_list(params, 'data')
         orders = []
-        if isinstance(data, list):
-            orders = self.parse_orders(data)
+        if dataList is not None:
+            orders = self.parse_orders(dataList)
         else:
+            data = self.safe_dict(params, 'data', {})
             order = self.parse_order(data)
             orders = [order]
         cachedOrders = self.orders
@@ -772,7 +770,8 @@ class deribit(ccxt.async_support.deribit):
             await self.load_markets()
         symbolValue = self.symbol(symbol)
         ohlcvs = await self.watch_ohlcv_for_symbols([[symbolValue, timeframe]], since, limit, params)
-        return ohlcvs[symbolValue][timeframe]
+        bySymbol = ohlcvs[symbolValue]
+        return bySymbol[timeframe]
 
     async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}):
         """
@@ -821,7 +820,7 @@ class deribit(ccxt.async_support.deribit):
         marketId = self.safe_string(parts, 2)
         rawTimeframe = self.safe_string(parts, 3)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         wsOptions = self.safe_dict(self.options, 'ws', {})
         timeframes = self.safe_dict(wsOptions, 'timeframes', {})
         unifiedTimeframe = self.find_timeframe(rawTimeframe, timeframes)
@@ -836,7 +835,7 @@ class deribit(ccxt.async_support.deribit):
         stored.append(parsed)
         self.ohlcvs[symbol][unifiedTimeframe] = stored
         resolveData = [symbol, unifiedTimeframe, stored]
-        messageHash = 'chart.trades|' + symbol + '|' + rawTimeframe
+        messageHash = 'chart.trades|' + symbol + '|' + self.safe_string(parts, 3, '')
         client.resolve(resolveData, messageHash)
 
     def parse_ws_ohlcv(self, ohlcv: object, market: Market = None) -> list:
@@ -867,26 +866,29 @@ class deribit(ccxt.async_support.deribit):
         rawSubscriptions = []
         messageHashes = []
         isOHLCV = (channelName == 'chart.trades')
-        symbols = self.get_list_from_object_values(symbolsArray, 0) if isOHLCV else symbolsArray
-        self.market_symbols(symbols, None, False)
+        symbols = self.get_list_from_array_index(symbolsArray, 0) if isOHLCV else symbolsArray
+        marketSymbols = self.market_symbols(symbols, None, False)
         if symbolsArray is None:
             raise ArgumentsRequired(self.id + ' watchMultipleWrapper() symbolsArray is required')
-        for i in range(0, len(symbolsArray)):
+        for i in range(0, len(marketSymbols)):
             if symbolsArray is None:
                 raise ArgumentsRequired(self.id + ' watchMultipleWrapper() symbolsArray is required')
-            current = symbolsArray[i]
             market = None
-            currentDescriptor = None
+            currentDescriptor = ''
             if isOHLCV:
-                market = self.market(current[0])
-                unifiedTf = current[1]
-                currentDescriptor = self.safe_string(self.timeframes, unifiedTf, unifiedTf)
+                currentPair = self.safe_list(symbolsArray, i, [])
+                market = self.market(self.safe_string(currentPair, 0))
+                unifiedTf = self.safe_string(currentPair, 1)
+                exchangeTf = self.safe_string(self.timeframes, unifiedTf, unifiedTf)
+                if exchangeTf is not None:
+                    currentDescriptor = exchangeTf
             else:
-                market = self.market(current)
-                currentDescriptor = channelDescriptor
-            message = channelName + '.' + market['id'] + '.' + currentDescriptor
+                market = self.market(self.safe_string(symbolsArray, i))
+                if channelDescriptor is not None:
+                    currentDescriptor = channelDescriptor
+            message = channelName + '.' + self.safe_string(market, 'id', '') + '.' + currentDescriptor
             rawSubscriptions.append(message)
-            messageHashes.append(channelName + '|' + market['symbol'] + '|' + currentDescriptor)
+            messageHashes.append(channelName + '|' + self.safe_string(market, 'symbol', '') + '|' + currentDescriptor)
         request = {
             'jsonrpc': '2.0',
             'method': 'public/subscribe',

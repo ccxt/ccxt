@@ -21,7 +21,7 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class backpack extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'backpack',
             'name' => 'Backpack',
@@ -554,9 +554,7 @@ class backpack extends Exchange {
          * @param {boolean} [$params->stock] return tokenized $stock assets only
          * @return {array} an associative dictionary of $currencies
          */
-        $selection = $this->handle_stock_params('fetchCurrencies', $params);
-        $stock = $this->safe_bool($selection, 0, false);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stock, $query) = $this->handle_option_bool_and_params($params, 'fetchCurrencies', 'stock', false);
         $response = Async\await($this->publicGetApiV1Assets($query));
         //
         //     [
@@ -583,9 +581,10 @@ class backpack extends Exchange {
         //
         $currencies = array();
         for ($i = 0; $i < count($response); $i++) {
-            $currency = $this->parse_currency($response[$i]);
-            if (($stock !== true) || ($this->safe_string($currency, 'type') === 'stock')) {
-                $currencies[$currency['code']] = $currency;
+            $currency = $this->parse_currency($this->safe_dict($response, $i, array()));
+            if (!$stock || ($this->safe_string($currency, 'type') === 'stock')) {
+                $currencyCode = $this->safe_string($currency, 'code', '');
+                $currencies[$currencyCode] = $currency;
             }
         }
         return $currencies;
@@ -630,7 +629,9 @@ class backpack extends Exchange {
         $deposit = null;
         $withdraw = null;
         if ($this->is_empty($parsedNetworks)) { // if networks are not provided
-            $active = ($stock) ? null : false;
+            if (!$stock) {
+                $active = false;
+            }
             $deposit = false;
             $withdraw = false;
         }
@@ -678,17 +679,22 @@ class backpack extends Exchange {
         if ($this->safe_bool($this->options, 'adjustForTimeDifference', false)) {
             Async\await($this->load_time_difference());
         }
-        $selection = $this->handle_stock_params('fetchMarkets', $params);
-        $stock = $this->safe_bool($selection, 0, false);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stock, $query) = $this->handle_option_bool_and_params($params, 'fetchMarkets', 'stock', false);
         $marketType = $this->safe_string($query, 'marketType');
-        $defaultTypes = ($marketType === null) ? array( 'SPOT', 'PERP', 'RFQ' ) : array( $marketType );
+        $defaultTypes = array();
+        if ($marketType !== null) {
+            $defaultTypes[] = $marketType;
+        } else {
+            $defaultTypes[] = 'SPOT';
+            $defaultTypes[] = 'PERP';
+            $defaultTypes[] = 'RFQ';
+        }
         $requestedTypes = $this->safe_list($query, 'marketType', $defaultTypes);
         $aliases = array( 'spot' => 'SPOT', 'swap' => 'PERP', 'stock' => 'RFQ' );
         $supportedTypes = array( 'SPOT', 'PERP', 'RFQ' );
         $marketTypes = array();
         for ($i = 0; $i < count($requestedTypes); $i++) {
-            $requestedType = $requestedTypes[$i];
+            $requestedType = $this->safe_string($requestedTypes, $i, '');
             $normalizedType = $this->safe_string($aliases, $requestedType, $requestedType);
             if (!$this->in_array($normalizedType, $supportedTypes)) {
                 throw new BadRequest($this->id . ' fetchMarkets() unsupported marketType ' . $requestedType);
@@ -711,7 +717,7 @@ class backpack extends Exchange {
         $markets = array();
         $marketIds = array();
         for ($i = 0; $i < count($response); $i++) {
-            $rawMarket = $response[$i];
+            $rawMarket = $this->safe_dict($response, $i, array());
             $rawType = $this->safe_string($rawMarket, 'marketType', '');
             if (!$this->in_array($rawType, $marketTypes)) {
                 continue;
@@ -725,7 +731,7 @@ class backpack extends Exchange {
                     continue;
                 }
                 $marketIds[$marketId] = true;
-                if (($stock !== true) || ($market['stock'] === true)) {
+                if (!$stock || $this->safe_bool($market, 'stock', false)) {
                     $markets[] = $market;
                 }
             }
@@ -930,7 +936,11 @@ class backpack extends Exchange {
                 if ($sessionsLength > 0) {
                     $amountPrecision = $this->parse_number($stepSize);
                     $minQuantity = $this->parse_number($minimum);
-                    $maxQuantity = ($unbounded) ? null : $this->parse_number($maximum);
+                    if ($unbounded) {
+                        $maxQuantity = null;
+                    } else {
+                        $maxQuantity = $this->parse_number($maximum);
+                    }
                 }
             }
         } elseif ($typeOfMarket === 'swap') {
@@ -939,8 +949,8 @@ class backpack extends Exchange {
             $inverse = false;
             $settleId = $this->safe_string($market, 'quoteSymbol');
             $settle = $this->safe_currency_code($settleId);
-            $symbol .= ':' . $settle;
-            $contractSize = 1;
+            $symbol = $base . '/' . $quote . ':' . $quote; // settle is the quote currency
+            $contractSize = $this->parse_number('1');
         } else {
             return null;
         }
@@ -1016,7 +1026,10 @@ class backpack extends Exchange {
         if (($market !== null) && $stock && !$this->safe_bool($market, 'stock', false)) {
             throw new BadSymbol($this->id . ' ' . $methodName . '() requires a stock market');
         }
-        return array( $stock, $query );
+        if ($stock === true) {
+            return array( true, $query );
+        }
+        return array( false, $query );
     }
 
     public function fetch_securities($params = array()): PromiseInterface {
@@ -1038,11 +1051,11 @@ class backpack extends Exchange {
         return $response;
     }
 
-    public function fetch_stock_indicative_quote(string $symbol, string $side, float $amount, $params = array()): PromiseInterface {
+    public function fetch_stock_indicative_quote(?string $symbol, string $side, float $amount, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_stock_indicative_quote(...))($symbol, $side, $amount, $params);
     }
 
-    private function do_fetch_stock_indicative_quote(string $symbol, string $side, float $amount, $params = array()) {
+    private function do_fetch_stock_indicative_quote(?string $symbol, string $side, float $amount, $params = array()) {
         /**
          * @ignore
          * fetches a size-specific indicative stock quote without submitting or accepting an RFQ
@@ -1058,20 +1071,19 @@ class backpack extends Exchange {
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('fetchStockIndicativeQuote', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('fetchStockIndicativeQuote', $params, $market);
         if ($market['stock'] !== true) {
             throw new BadSymbol($this->id . ' fetchStockIndicativeQuote() requires a stock market');
         }
         if (($side !== 'buy') && ($side !== 'sell')) {
             throw new BadRequest($this->id . ' fetchStockIndicativeQuote() requires buy or sell');
         }
-        if (($amount === null) || !Precise::string_gt($this->number_to_string($amount), '0')) {
+        $amountString = $this->number_to_string($amount);
+        if (($amountString === null) || !Precise::string_gt($amountString, '0')) {
             throw new InvalidOrder($this->id . ' fetchStockIndicativeQuote() requires a positive base share quantity');
         }
         $request = array( 'symbol' => $market['baseId'], 'side' => $this->encode_order_side($side), 'quantity' => $this->number_to_string($amount) );
-        $requestMethod = 'publicGetApiV1StockIndicativeQuote';
-        return Async\await($this->$requestMethod($this->extend($query, $request)));
+        return Async\await($this->publicGetApiV1StockIndicativeQuote($this->extend($query, $request)));
     }
 
     public function rfq_conversion_market(string $fromCode, string $toCode): array {
@@ -1087,8 +1099,12 @@ class backpack extends Exchange {
         if ($fromIsStock === $toIsStock) {
             throw new NotSupported($this->id . ' conversion requires exactly one stock currency');
         }
-        $stockCode = ($fromIsStock) ? $fromCode : $toCode;
-        $quoteCode = ($fromIsStock) ? $toCode : $fromCode;
+        $stockCode = $fromCode;
+        $quoteCode = $toCode;
+        if (!$fromIsStock) {
+            $stockCode = $toCode;
+            $quoteCode = $fromCode;
+        }
         $symbol = $stockCode . '.RFQ/' . $quoteCode;
         $market = $this->safe_dict($this->markets, $symbol);
         if (($market === null) || ($this->safe_string($market, 'executionModel') !== 'rfq') || !$this->safe_bool($market, 'stock', false)) {
@@ -1118,7 +1134,7 @@ class backpack extends Exchange {
         $fee = $this->safe_dict($order, 'fee');
         $timestamp = $this->safe_integer($order, 'timestamp');
         return array(
-            'info' => $order['info'],
+            'info' => $this->safe_dict($order, 'info'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'id' => $this->safe_string($order, 'id'),
@@ -1154,10 +1170,11 @@ class backpack extends Exchange {
         }
         Async\await($this->load_markets());
         $market = $this->rfq_conversion_market($fromCode, $toCode);
-        $fromIsBase = $fromCode === $market['base'];
+        $marketSymbol = $this->safe_string($market, 'symbol');
+        $fromIsBase = $fromCode === $this->safe_string($market, 'base');
         $side = ($fromIsBase) ? 'sell' : 'buy';
         if (!$fromIsBase) {
-            $initialQuote = Async\await($this->fetch_stock_indicative_quote($market['symbol'], $side, 1, array( 'stock' => true )));
+            $initialQuote = Async\await($this->fetch_stock_indicative_quote($marketSymbol, $side, 1, array( 'stock' => true )));
             $initialPrice = $this->safe_string($initialQuote, 'price');
             if (!$this->safe_bool($initialQuote, 'available', false) || ($initialPrice === null)) {
                 throw new InvalidOrder($this->id . ' fetchConvertQuote() stock indicative quote unavailable => ' . $this->safe_string($initialQuote, 'reason', 'priceUnavailable'));
@@ -1170,7 +1187,7 @@ class backpack extends Exchange {
                 throw new InvalidOrder($this->id . ' fetchConvertQuote() price must be positive');
             }
             $rawQuantity = Precise::string_div($amountString, $priceParam, 18);
-            $preciseQuantity = $this->amount_to_precision($market['symbol'], $this->parse_number($rawQuantity));
+            $preciseQuantity = $this->amount_to_precision($marketSymbol, $this->parse_number($rawQuantity));
             if ($preciseQuantity === null) {
                 throw new InvalidOrder($this->id . ' fetchConvertQuote() could not determine a stock quantity');
             }
@@ -1179,7 +1196,7 @@ class backpack extends Exchange {
                 throw new InvalidOrder($this->id . ' fetchConvertQuote() amount is too small for one stock increment');
             }
         }
-        $quote = Async\await($this->fetch_stock_indicative_quote($market['symbol'], $side, $this->parse_number($amountString), array( 'stock' => true )));
+        $quote = Async\await($this->fetch_stock_indicative_quote($marketSymbol, $side, $this->parse_number($amountString), array( 'stock' => true )));
         if (!$this->safe_bool($quote, 'available', false) || ($this->safe_string($quote, 'price') === null)) {
             throw new InvalidOrder($this->id . ' fetchConvertQuote() stock indicative quote unavailable => ' . $this->safe_string($quote, 'reason', 'priceUnavailable'));
         }
@@ -1193,7 +1210,7 @@ class backpack extends Exchange {
                     throw new InvalidOrder($this->id . ' fetchConvertQuote() amount is too small for one stock increment');
                 }
                 $amountString = $reducedQuantity;
-                $quote = Async\await($this->fetch_stock_indicative_quote($market['symbol'], $side, $this->parse_number($amountString), array( 'stock' => true )));
+                $quote = Async\await($this->fetch_stock_indicative_quote($marketSymbol, $side, $this->parse_number($amountString), array( 'stock' => true )));
                 if (!$this->safe_bool($quote, 'available', false) || ($this->safe_string($quote, 'price') === null)) {
                     throw new InvalidOrder($this->id . ' fetchConvertQuote() stock indicative quote unavailable => ' . $this->safe_string($quote, 'reason', 'priceUnavailable'));
                 }
@@ -1245,18 +1262,18 @@ class backpack extends Exchange {
          */
         Async\await($this->load_markets());
         $market = $this->rfq_conversion_market($fromCode, $toCode);
-        $selection = $this->handle_stock_params('createConvertTrade', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('createConvertTrade', $params, $market);
         $quoteId = $this->safe_string($query, 'quoteId');
         if ($quoteId !== null) {
             $acceptParams = $this->omit($query, array( 'quoteId', 'price', 'baseAmount', 'clientOrderId' ));
-            $accepted = Async\await($this->accept_rfq_quote($id, $quoteId, $market['symbol'], $acceptParams));
+            $accepted = Async\await($this->accept_rfq_quote($id, $quoteId, $this->safe_symbol(null, $market), $acceptParams));
             return $this->parse_conversion($accepted, $this->currency($fromCode), $this->currency($toCode));
         }
-        if (($amount === null) || !Precise::string_gt($this->number_to_string($amount), '0')) {
+        $amountString = $this->number_to_string($amount);
+        if (($amountString === null) || !Precise::string_gt($amountString, '0')) {
             throw new ArgumentsRequired($this->id . ' createConvertTrade() requires a positive amount');
         }
-        $fromIsBase = $fromCode === $market['base'];
+        $fromIsBase = $fromCode === $this->safe_string($market, 'base');
         $side = ($fromIsBase) ? 'sell' : 'buy';
         $quantity = $this->number_to_string($amount);
         $price = $this->safe_number($query, 'price');
@@ -1266,7 +1283,7 @@ class backpack extends Exchange {
                 $quantity = $this->number_to_string($baseAmount);
             } else {
                 if (($price === null) || !Precise::string_gt($this->number_to_string($price), '0')) {
-                    $indicative = Async\await($this->fetch_stock_indicative_quote($market['symbol'], $side, 1, array( 'stock' => true )));
+                    $indicative = Async\await($this->fetch_stock_indicative_quote($this->safe_symbol(null, $market), $side, 1, array( 'stock' => true )));
                     if (!$this->safe_bool($indicative, 'available', false)) {
                         throw new InvalidOrder($this->id . ' createConvertTrade() stock indicative quote unavailable => ' . $this->safe_string($indicative, 'reason', 'priceUnavailable'));
                     }
@@ -1276,14 +1293,14 @@ class backpack extends Exchange {
                     throw new InvalidOrder($this->id . ' createConvertTrade() buying stock requires a positive price bound');
                 }
                 $rawQuantity = Precise::string_div($this->number_to_string($amount), $this->number_to_string($price), 18);
-                $preciseQuantity = $this->amount_to_precision($market['symbol'], $this->parse_number($rawQuantity));
+                $preciseQuantity = $this->amount_to_precision($this->safe_symbol(null, $market), $this->parse_number($rawQuantity));
                 if ($preciseQuantity === null) {
                     throw new InvalidOrder($this->id . ' createConvertTrade() could not determine a stock quantity');
                 }
                 $quantity = $preciseQuantity;
             }
             if (($price === null) || !Precise::string_gt($this->number_to_string($price), '0')) {
-                $indicative = Async\await($this->fetch_stock_indicative_quote($market['symbol'], $side, $this->parse_number($quantity), array( 'stock' => true )));
+                $indicative = Async\await($this->fetch_stock_indicative_quote($this->safe_symbol(null, $market), $side, $this->parse_number($quantity), array( 'stock' => true )));
                 if (!$this->safe_bool($indicative, 'available', false)) {
                     throw new InvalidOrder($this->id . ' createConvertTrade() stock indicative quote unavailable => ' . $this->safe_string($indicative, 'reason', 'priceUnavailable'));
                 }
@@ -1318,7 +1335,7 @@ class backpack extends Exchange {
         if ($clientOrderId !== null) {
             $orderParams['clientOrderId'] = $clientOrderId;
         }
-        $order = Async\await($this->create_rfq_order($market['symbol'], 'market', $side, $this->parse_number($quantity), $price, $this->extend($orderParams, array( 'stock' => true ))));
+        $order = Async\await($this->create_rfq_order($this->safe_symbol(null, $market), 'market', $side, $this->parse_number($quantity), $price, $this->extend($orderParams, array( 'stock' => true ))));
         return $this->parse_conversion($order, $this->currency($fromCode), $this->currency($toCode));
     }
 
@@ -1331,12 +1348,12 @@ class backpack extends Exchange {
          * @param {array} [$market] resolved $market
          * @return {array} $market data parameters
          */
-        $selection = $this->handle_stock_params($methodName, $params, $market);
-        $stock = $this->safe_bool($selection, 0, false);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stockValue, $query) = $this->handle_stock_params($methodName, $params, $market);
+        $stock = ($stockValue === true);
         $request = $this->extend(array(), $query);
         $source = $this->safe_string($query, 'source');
-        $isRfq = ($market !== null) && ($this->safe_string($market['info'], 'marketType') === 'RFQ');
+        $marketInfo = $this->safe_dict($market, 'info', array());
+        $isRfq = ($market !== null) && ($this->safe_string($marketInfo, 'marketType') === 'RFQ');
         if ($source === null) {
             $source = ($isRfq) ? 'External' : 'Venue';
         }
@@ -1347,7 +1364,7 @@ class backpack extends Exchange {
             if (!$stock) {
                 throw new BadRequest($this->id . ' ' . $methodName . '() External provider data requires a stock market symbol or params.stock=true when no symbol is provided');
             }
-            if (($market !== null) && ($market['stock'] !== true)) {
+            if (($market !== null) && !$this->safe_bool($market, 'stock', false)) {
                 throw new BadSymbol($this->id . ' ' . $methodName . '() External data requires a stock market');
             }
             $request['source'] = $source;
@@ -1367,11 +1384,11 @@ class backpack extends Exchange {
             }
         }
         if ($market !== null) {
-            $marketId = $market['id'];
-            if ($this->safe_string($market['info'], 'marketType') === 'RFQ') {
-                $marketId = $market['baseId'] . '_' . $market['quoteId'];
+            if ($isRfq) {
+                $request['symbol'] = $this->safe_string($market, 'baseId', '') . '_' . $this->safe_string($market, 'quoteId', '');
+            } else {
+                $request['symbol'] = $this->safe_string($market, 'id');
             }
-            $request['symbol'] = $marketId;
         }
         return $request;
     }
@@ -1385,11 +1402,10 @@ class backpack extends Exchange {
          */
         $result = array();
         for ($i = 0; $i < count($entries); $i++) {
-            $entry = $entries[$i];
-            $symbol = $this->safe_string($entry, 'symbol');
+            $symbol = $this->safe_string($entries[$i], 'symbol');
             $market = $this->safe_dict($this->markets, $symbol);
             if ($this->safe_bool($market, 'stock', false)) {
-                $result[] = $entry;
+                $result[] = $entries[$i];
             }
         }
         return $result;
@@ -1428,21 +1444,21 @@ class backpack extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $selection = $this->handle_stock_params('fetchTickers', $params);
-        $stockOnly = $this->safe_bool($selection, 0, false);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stockOnly, $query) = $this->handle_option_bool_and_params($params, 'fetchTickers', 'stock', false);
         $source = $this->safe_string($query, 'source', 'Venue');
         $symbolsLength = 0;
         if ($symbols !== null) {
             $symbolsLength = count($symbols);
         }
-        $symbolsNormalized = ($symbolsLength === 0) ? null : $this->market_symbols($symbols, null, false);
-        $symbolsResolved = ($symbolsNormalized === null) ? is_array($this->markets) ? array_keys($this->markets) : array() : $symbolsNormalized;
+        $symbolsResolved = is_array($this->markets) ? array_keys($this->markets) : array();
+        if ($symbolsLength !== 0) {
+            $symbolsResolved = $this->market_symbols($symbols, null, false);
+        }
         $hasRfqSymbol = false;
         $hasStockSymbol = false;
         if ($symbols !== null) {
             for ($i = 0; $i < count($symbolsResolved); $i++) {
-                $market = $this->market($symbolsResolved[$i]);
+                $market = $this->market($this->safe_string($symbolsResolved, $i));
                 if ($market['stock'] === true) {
                     $hasStockSymbol = true;
                 }
@@ -1451,7 +1467,7 @@ class backpack extends Exchange {
                 }
             }
         }
-        $stockExplicitlyDisabled = $this->safe_value_2($params, 'stock', 'defaultStock') === false;
+        $stockExplicitlyDisabled = !$this->safe_bool_2($params, 'stock', 'defaultStock', true);
         $needsExternalRfqTickers = ($source === 'Venue') && ($this->safe_string($query, 'source') === null) && $hasRfqSymbol && !$stockExplicitlyDisabled;
         $requestParams = $query;
         if (($source === 'External') && ($stockOnly || $hasStockSymbol) && !$stockExplicitlyDisabled) {
@@ -1480,7 +1496,7 @@ class backpack extends Exchange {
             if (($ticker !== null) && (($source !== 'External') || ($market['stock'] === true))) {
                 $result[$marketSymbol] = $ticker;
             } elseif ($marketIsRfq) {
-                $underlyingId = $market['baseId'] . '_' . $market['quoteId'];
+                $underlyingId = $this->safe_string($market, 'baseId', '') . '_' . $this->safe_string($market, 'quoteId', '');
                 $useExternal = ($source === 'External') || $needsExternalRfqTickers;
                 $tickerSource = ($useExternal) ? $externalResponseById : $responseById;
                 $underlyingTicker = $this->safe_dict($tickerSource, $underlyingId);
@@ -1537,7 +1553,6 @@ class backpack extends Exchange {
         //
         $marketId = $this->safe_string($ticker, 'symbol');
         $marketResolved = ($market === null) ? $this->safe_market($marketId) : $market;
-        $symbol = $marketResolved['symbol'];
         $open = $this->safe_string($ticker, 'firstPrice');
         $last = $this->safe_string($ticker, 'lastPrice');
         $high = $this->safe_string($ticker, 'high');
@@ -1552,7 +1567,7 @@ class backpack extends Exchange {
         }
         $change = $this->safe_string($ticker, 'priceChange');
         $parsedTicker = $this->safe_ticker(array(
-            'symbol' => $symbol,
+            'symbol' => $this->safe_string($marketResolved, 'symbol'),
             'timestamp' => null,
             'datetime' => null,
             'high' => $high,
@@ -1599,8 +1614,7 @@ class backpack extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('fetchOrderBook', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('fetchOrderBook', $params, $market);
         $source = $this->safe_string($query, 'source', 'Venue');
         if (($source !== 'Venue') || ($this->safe_string($market['info'], 'marketType') === 'RFQ')) {
             throw new NotSupported($this->id . ' fetchOrderBook() requires a venue order-book market; use fetchStockIndicativeQuote() for size-specific RFQ prices');
@@ -1636,11 +1650,11 @@ class backpack extends Exchange {
         return $orderbook;
     }
 
-    public function fetch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+    public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_ohlcv(...))($symbol, $timeframe, $since, $limit, $params);
     }
 
-    private function do_fetch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
+    private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetches venue or external stock candlestick data for the underlying $market
          *
@@ -1663,36 +1677,34 @@ class backpack extends Exchange {
         }
         $market = $this->market($symbol);
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-        $duration = $this->parse_timeframe($timeframe);
+        $duration = $this->parse_timeframe($timeframe) * 1000;
         $dataRequest = $this->stock_data_request('fetchOHLCV', $params, $market);
-        $request = array( 'symbol' => $dataRequest['symbol'], 'interval' => $interval );
+        $request = array( 'symbol' => $this->safe_string($dataRequest, 'symbol'), 'interval' => $interval );
         list($until, $paramsUntil) = $this->handle_option_integer_and_params($this->omit($dataRequest, 'symbol'), 'fetchOHLCV', 'until');
-        if ($until !== null) {
-            $request['endTime'] = $this->parse_to_int($until / 1000); // convert milliseconds to seconds
+        $windowLimit = 100;
+        if ($limit !== null) {
+            $windowLimit = $this->parse_to_int(min($limit, 2000));
         }
-        $defaultLimit = 100;
-        $limitResolved = $limit;
-        if (($since === null) && ($limit === null)) {
-            $limitResolved = $defaultLimit;
+        $limitResolved = null;
+        if ($limit !== null) {
+            $limitResolved = $windowLimit;
         }
-        $windowLimit = ($limit === null) ? $defaultLimit : $limit;
-        $startTime = null;
-        if ($since === null) {
-            $endTime = $this->seconds();
-            if ($until !== null && $until !== null && $until !== 0) {
-                $endTime = $this->parse_to_int($until / 1000);
-            }
-            $startTime = $endTime - ($windowLimit * $duration);
-        } else {
-            $startTime = $this->parse_to_int($since / 1000); // convert milliseconds to seconds
+        $now = $this->milliseconds();
+        $windowLength = $windowLimit * $duration;
+        $untilResolved = ($until !== null) ? $until : $now;
+        $defaultStart = $untilResolved - $windowLength;
+        $startSeconds = $this->parse_to_int($defaultStart / 1000); // convert milliseconds to seconds
+        if ($since !== null) {
+            $startSeconds = $this->parse_to_int($since / 1000);
         }
-        $request['startTime'] = $startTime;
-        if ($until === null) {
-            $currentMs = $this->seconds(); // default to current time in seconds
-            $windowEnd = $this->sum($startTime, $windowLimit * $duration);
-            $minTimestamp = min($currentMs, $windowEnd);
-            $request['endTime'] = $this->parse_to_int($minTimestamp); // default to current time in seconds if until is not specified
+        $endSeconds = $this->parse_to_int($untilResolved / 1000);
+        if (($since !== null) && ($until === null)) {
+            $windowEnd = $this->parse_to_int($this->sum($since, $windowLength));
+            $cappedEnd = ($windowEnd > $now) ? $now : $windowEnd;
+            $endSeconds = $this->parse_to_int($cappedEnd / 1000);
         }
+        $request['startTime'] = $startSeconds;
+        $request['endTime'] = $endSeconds;
         $price = $this->safe_string($paramsUntil, 'price');
         $paramsOmitted = ($price !== null) ? $this->omit($paramsUntil, 'price') : $paramsUntil;
         if ($price !== null) {
@@ -1748,7 +1760,7 @@ class backpack extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             throw new BadRequest($this->id . ' fetchFundingRate() symbol does not support market ' . $symbol);
         }
         $request = array(
@@ -1759,7 +1771,7 @@ class backpack extends Exchange {
         return $this->parse_funding_rate($data, $market);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //     {
         //         "fundingRate": "0.0001",
@@ -1813,7 +1825,7 @@ class backpack extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             throw new BadRequest($this->id . ' fetchOpenInterest() symbol does not support market ' . $symbol);
         }
         $request = array(
@@ -1838,8 +1850,8 @@ class backpack extends Exchange {
         $openInterest = $this->safe_number($interest, 'openInterest');
         return $this->safe_open_interest(array(
             'symbol' => $this->safe_string($market, 'symbol'),
-            'openInterestAmount' => null,
-            'openInterestValue' => $openInterest,
+            'openInterestAmount' => $openInterest,
+            'openInterestValue' => null,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'info' => $interest,
@@ -1926,8 +1938,7 @@ class backpack extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('fetchTrades', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('fetchTrades', $params, $market);
         if (($this->safe_string($query, 'source', 'Venue') !== 'Venue') || ($this->safe_string($market['info'], 'marketType') === 'RFQ')) {
             throw new NotSupported($this->id . ' fetchTrades() only supports venue order-book trades; use fetchMyTrades() for RFQ fills');
         }
@@ -1970,7 +1981,7 @@ class backpack extends Exchange {
          * @param {string} [$params->sortDirection] Asc or Desc
          * @param {boolean} [$params->deferredSettlement] selects deferred or immediate RFQ settlement records
          * @param {string} [$params->fillType] User or CollateralConversion for RFQs, additional exchange-specific types for venue fills
-         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=$trade-structure $trade structures~
+         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1979,11 +1990,10 @@ class backpack extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $request['symbol'] = $market['id'];
+            $request['symbol'] = $this->safe_string($market, 'id');
         }
-        $selection = $this->handle_stock_params('fetchMyTrades', $params, $market);
-        $stock = $this->safe_bool($selection, 0, false);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stockValue, $query) = $this->handle_stock_params('fetchMyTrades', $params, $market);
+        $stock = ($stockValue === true);
         $rfq = $this->safe_bool($query, 'rfq', false) || ($this->safe_string($this->safe_dict($market, 'info'), 'marketType') === 'RFQ');
         $aggregate = $stock && ($market === null) && !$rfq;
         if ($rfq && ($market !== null) && ($this->safe_string($market['info'], 'marketType') !== 'RFQ')) {
@@ -1994,7 +2004,7 @@ class backpack extends Exchange {
         if ($rfq || $aggregate) {
             $rfqRequest = array();
             if ($market !== null) {
-                $rfqRequest['symbol'] = $market['id'];
+                $rfqRequest['symbol'] = $this->safe_string($market, 'id');
             }
             if ($limit !== null) {
                 $rfqRequest['limit'] = min($limit, 1000);
@@ -2012,10 +2022,9 @@ class backpack extends Exchange {
             }
             $filtered = array();
             for ($i = 0; $i < count($rfqTrades); $i++) {
-                $trade = $rfqTrades[$i];
-                $timestamp = $this->safe_integer($trade, 'timestamp');
+                $timestamp = $this->safe_integer($rfqTrades[$i], 'timestamp');
                 if (($until === null) || (($timestamp !== null) && ($timestamp <= $until))) {
-                    $filtered[] = $trade;
+                    $filtered[] = $rfqTrades[$i];
                 }
             }
             $sorted = $this->sort_by($filtered, 'timestamp');
@@ -2194,9 +2203,7 @@ class backpack extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $selection = $this->handle_stock_params('fetchBalance', $params);
-        $stock = $this->safe_bool($selection, 0, false);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stock, $query) = $this->handle_option_bool_and_params($params, 'fetchBalance', 'stock', false);
         $response = Async\await($this->privateGetApiV1Capital($query));
         if ($stock) {
             $securities = $this->safe_list($this->options, 'securities');
@@ -2217,7 +2224,7 @@ class backpack extends Exchange {
         return $this->parse_balance($response);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         //
         //     {
         //         "USDC": {
@@ -2552,7 +2559,7 @@ class backpack extends Exchange {
 
     private function do_create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
-         * creates a venue order or bounded requester RFQ for a tokenized stock
+         * creates a venue order or bounded requester RFQ for a tokenized $stock
          *
          * @see https://docs.backpack.exchange/#tag/Order/operation/execute_order
          * @see https://docs.backpack.exchange/#tag/RFQ/operation/submit_rfq
@@ -2564,7 +2571,7 @@ class backpack extends Exchange {
          * @param {float} [$price] limit $price, ignored for venue $market orders but an optional execution bound for $market RFQs
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {float} [$params->cost] venue $market orders only, quote-currency cost instead of $amount
-         * @param {boolean} [$params->stock] selects tokenized stock spot or RFQ execution; inferred from $symbol when omitted
+         * @param {boolean} [$params->stock] selects tokenized $stock spot or RFQ execution; inferred from $symbol when omitted
          * @param {string} [$params->executionMode] RFQ only, Immediate (default) or AwaitAccept for manually accepted limit RFQs
          * @param {int} [$params->orderExpiryTime] RFQ only, resting Immediate RFQ expiry in milliseconds
          * @param {int} [$params->clientOrderId] a unique id for the order
@@ -2589,13 +2596,11 @@ class backpack extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('createOrder', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
-        $orderParams = $this->extend($query, array( 'stock' => $this->safe_bool($selection, 0, false) ));
+        list($stock, $query) = $this->handle_stock_params('createOrder', $params, $market);
+        $orderParams = $this->extend($query, array( 'stock' => $stock ));
         if ($this->safe_string($market['info'], 'marketType') === 'RFQ') {
             $rfqResponse = Async\await($this->create_rfq_order($symbol, $type, $side, $amount, $price, $orderParams));
-            $rfqOrder = $this->safe_dict(array( 'order' => $rfqResponse ), 'order');
-            return $rfqOrder;
+            return $rfqResponse;
         }
         $orderRequest = $this->create_order_request($symbol, $type, $side, $amount, $price, $orderParams);
         $response = Async\await($this->privatePostApiV1Order($orderRequest));
@@ -2626,8 +2631,8 @@ class backpack extends Exchange {
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('createRfqOrder', $params, $market);
-        $paramsResolved = $this->safe_dict($selection, 1, array());
+        list(, $rfqParams) = $this->handle_stock_params('createRfqOrder', $params, $market);
+        $paramsResolved = $rfqParams;
         if ($this->safe_string($market['info'], 'marketType') !== 'RFQ') {
             throw new BadSymbol($this->id . ' createRfqOrder() requires an RFQ market');
         }
@@ -2637,7 +2642,8 @@ class backpack extends Exchange {
         if (($side !== 'buy') && ($side !== 'sell')) {
             throw new InvalidOrder($this->id . ' createOrder() requires buy or sell');
         }
-        if (($amount === null) || !Precise::string_gt($this->number_to_string($amount), '0')) {
+        $amountString = $this->number_to_string($amount);
+        if (($amountString === null) || !Precise::string_gt($amountString, '0')) {
             throw new InvalidOrder($this->id . ' createOrder() RFQs require a positive base quantity');
         }
         $unsupported = array( 'cost', 'quoteQuantity', 'postOnly', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopLoss', 'takeProfit', 'reduceOnly', 'timeInForce', 'selfTradePrevention' );
@@ -2724,8 +2730,7 @@ class backpack extends Exchange {
          */
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('acceptRfqQuote', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('acceptRfqQuote', $params, $market);
         if ($this->safe_string($market['info'], 'marketType') !== 'RFQ') {
             throw new BadSymbol($this->id . ' acceptRfqQuote() requires an RFQ market');
         }
@@ -2749,14 +2754,11 @@ class backpack extends Exchange {
          * @param {boolean} [$params->stock] selects tokenized $stock spot execution for all $orders, otherwise inferred per symbol
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
-        $selection = $this->handle_stock_params('createOrders', $params);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stock, $query) = $this->handle_option_bool_and_params($params, 'createOrders', 'stock', false);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $ordersRequests = array();
-        $stockOption = $this->safe_value_2($params, 'stock', 'defaultStock');
-        $stock = $this->safe_bool($selection, 0, false);
         for ($i = 0; $i < count($orders); $i++) {
             $rawOrder = $this->safe_dict($orders, $i);
             $marketId = $this->safe_string($rawOrder, 'symbol');
@@ -2766,7 +2768,7 @@ class backpack extends Exchange {
             $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $baseParams = array();
-            if ($stock || ($stockOption === false)) {
+            if ($stock || !$this->safe_bool_2($params, 'stock', 'defaultStock', true)) {
                 $baseParams['stock'] = $stock;
             }
             $baseQuery = $this->extend($baseParams, $query);
@@ -2797,8 +2799,7 @@ class backpack extends Exchange {
             throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('createOrder', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('createOrder', $params, $market);
         if ($this->safe_string($market['info'], 'marketType') === 'RFQ') {
             throw new NotSupported($this->id . ' createOrders() does not support RFQ batches; use createOrder()');
         }
@@ -2913,11 +2914,10 @@ class backpack extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $request['symbol'] = $market['id'];
+            $request['symbol'] = $this->safe_string($market, 'id');
         }
-        $selection = $this->handle_stock_params('fetchOpenOrders', $params, $market);
-        $stock = $this->safe_bool($selection, 0, false);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stockValue, $query) = $this->handle_stock_params('fetchOpenOrders', $params, $market);
+        $stock = ($stockValue === true);
         $rfq = $this->safe_bool($query, 'rfq', false) || ($this->safe_string($this->safe_dict($market, 'info'), 'marketType') === 'RFQ');
         if ($rfq && ($market !== null) && ($this->safe_string($market['info'], 'marketType') !== 'RFQ')) {
             throw new BadSymbol($this->id . ' fetchOpenOrders() rfq requires an RFQ market symbol');
@@ -2963,13 +2963,12 @@ class backpack extends Exchange {
             throw new ArgumentsRequired($this->id . ' fetchOpenOrder() requires a symbol argument');
         }
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('fetchOpenOrder', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('fetchOpenOrder', $params, $market);
         if ($this->safe_string($market['info'], 'marketType') === 'RFQ') {
             $rfqResponse = Async\await($this->privateGetApiV1Rfqs($this->extend($query, array( 'symbol' => $market['id'], 'rfqId' => $id ))));
             for ($i = 0; $i < count($rfqResponse); $i++) {
-                $order = $this->parse_order($rfqResponse[$i], $market);
-                if ($order['id'] === $id) {
+                $order = $this->parse_order($this->safe_dict($rfqResponse, $i, array()), $market);
+                if ($this->safe_string($order, 'id') === $id) {
                     return $order;
                 }
             }
@@ -3006,8 +3005,7 @@ class backpack extends Exchange {
         }
         Async\await($this->load_markets());
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('fetchOrder', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stockSelected, $query) = $this->handle_stock_params('fetchOrder', $params, $market);
         $rfq = $this->safe_string($market['info'], 'marketType') === 'RFQ';
         $request = array( 'symbol' => $market['id'] );
         if ($rfq) {
@@ -3022,12 +3020,12 @@ class backpack extends Exchange {
             $response = Async\await($this->privateGetWapiV1HistoryOrders($this->extend($query, $request)));
         }
         for ($i = 0; $i < count($response); $i++) {
-            $order = $this->parse_order($response[$i], $market);
-            if ($order['id'] === $id) {
+            $order = $this->parse_order($this->safe_dict($response, $i, array()), $market);
+            if ($this->safe_string($order, 'id') === $id) {
                 return $order;
             }
         }
-        $openOrderParams = $this->extend($query, array( 'stock' => $this->safe_bool($selection, 0, false) ));
+        $openOrderParams = $this->extend($query, array( 'stock' => $stockSelected ));
         return Async\await($this->fetch_open_order($id, $symbol, $openOrderParams));
     }
 
@@ -3056,8 +3054,7 @@ class backpack extends Exchange {
             throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
         }
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('cancelOrder', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('cancelOrder', $params, $market);
         if ($this->safe_string($market['info'], 'marketType') === 'RFQ') {
             $clientOrderId = $this->safe_integer($query, 'clientOrderId');
             $rfqRequest = array();
@@ -3100,8 +3097,7 @@ class backpack extends Exchange {
             throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument');
         }
         $market = $this->market($symbol);
-        $selection = $this->handle_stock_params('cancelAllOrders', $params, $market);
-        $query = $this->safe_dict($selection, 1, array());
+        list(, $query) = $this->handle_stock_params('cancelAllOrders', $params, $market);
         if ($this->safe_string($market['info'], 'marketType') === 'RFQ') {
             throw new NotSupported($this->id . ' cancelAllOrders() does not support RFQs; cancel each RFQ explicitly with cancelOrder()');
         }
@@ -3141,14 +3137,13 @@ class backpack extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $request['symbol'] = $market['id'];
+            $request['symbol'] = $this->safe_string($market, 'id');
         }
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $selection = $this->handle_stock_params('fetchOrders', $params, $market);
-        $stock = $this->safe_bool($selection, 0, false);
-        $query = $this->safe_dict($selection, 1, array());
+        list($stockValue, $query) = $this->handle_stock_params('fetchOrders', $params, $market);
+        $stock = ($stockValue === true);
         $rfq = $this->safe_bool($query, 'rfq', false) || ($this->safe_string($this->safe_dict($market, 'info'), 'marketType') === 'RFQ');
         if ($rfq && ($market !== null) && ($this->safe_string($market['info'], 'marketType') !== 'RFQ')) {
             throw new BadSymbol($this->id . ' fetchOrders() rfq requires an RFQ market symbol');
@@ -3408,21 +3403,21 @@ class backpack extends Exchange {
         $marketId = $this->safe_string($position, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
         $symbol = $marketResolved['symbol'];
-        $entryPrice = $this->safe_string($position, 'entryPrice');
-        $markPrice = $this->safe_string($position, 'markPrice');
+        $entryPrice = $this->safe_number($position, 'entryPrice');
+        $markPrice = $this->safe_number($position, 'markPrice');
         $netCost = $this->safe_string($position, 'netCost');
-        $hedged = false;
-        $side = 'long';
-        if (Precise::string_lt($netCost, '0')) {
-            $side = 'short';
+        $hedged = null;
+        $side = null;
+        if ($netCost !== null) {
+            $hedged = false;
+            $side = 'long';
+            if (Precise::string_lt($netCost, '0')) {
+                $side = 'short';
+            }
         }
-        if ($netCost === null) {
-            $hedged = null;
-            $side = null;
-        }
-        $unrealizedPnl = $this->safe_string($position, 'pnlUnrealized');
-        $realizedPnl = $this->safe_string($position, 'pnlRealized');
-        $liquidationPrice = $this->safe_string($position, 'estLiquidationPrice');
+        $unrealizedPnl = $this->safe_number($position, 'pnlUnrealized');
+        $realizedPnl = $this->safe_number($position, 'pnlRealized');
+        $liquidationPrice = $this->safe_number($position, 'estLiquidationPrice');
         return $this->safe_position(array(
             'info' => $position,
             'id' => $id,
@@ -3432,18 +3427,18 @@ class backpack extends Exchange {
             'lastUpdateTimestamp' => null,
             'hedged' => $hedged,
             'side' => $side,
-            'contracts' => $this->safe_string($position, 'netExposureQuantity'),
+            'contracts' => $this->safe_number($position, 'netExposureQuantity'),
             'contractSize' => null,
             'entryPrice' => $entryPrice,
             'markPrice' => $markPrice,
             'lastPrice' => null,
-            'notional' => Precise::string_abs($netCost),
+            'notional' => $this->parse_number(Precise::string_abs($netCost)),
             'leverage' => null,
             'collateral' => null,
             'initialMargin' => null,
-            'initialMarginPercentage' => $this->safe_string($position, 'imf'),
+            'initialMarginPercentage' => $this->safe_number($position, 'imf'),
             'maintenanceMargin' => null,
-            'maintenanceMarginPercentage' => $this->safe_string($position, 'mmf'),
+            'maintenanceMarginPercentage' => $this->safe_number($position, 'mmf'),
             'realizedPnl' => $realizedPnl,
             'unrealizedPnl' => $unrealizedPnl,
             'liquidationPrice' => $liquidationPrice,
@@ -3479,7 +3474,7 @@ class backpack extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $request['symbol'] = $market['id'];
+            $request['symbol'] = $this->safe_string($market, 'id');
         }
         if ($limit !== null) {
             $request['limit'] = $limit;
@@ -3517,7 +3512,7 @@ class backpack extends Exchange {
         );
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         $timeDifference = $this->safe_integer($this->options, 'timeDifference');
         if ($timeDifference === null) {
             throw new ExchangeError($this->id . ' nonce() requires a numeric options["timeDifference"]');
@@ -3532,20 +3527,20 @@ class backpack extends Exchange {
         if ($apiUrl === null) {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
-        $requestParams = (gettype($params) === 'array' && array_keys($params) === array_keys(array_keys($params))) ? $params : $this->omit($params, array( 'stock', 'defaultStock', 'rfq', 'callerMethodName' ));
-        $sortedParams = (gettype($requestParams) === 'array' && array_keys($requestParams) === array_keys(array_keys($requestParams))) ? $requestParams : $this->keysort($requestParams);
-        $headersSigned = null;
+        $sortedParams = (gettype($params) === 'array' && array_keys($params) === array_keys(array_keys($params))) ? $params : $this->keysort($this->omit($params, array( 'stock', 'defaultStock', 'rfq', 'callerMethodName' )));
+        $headersSigned = array();
         $bodySigned = null;
         if ($apiName === 'private') {
             $this->check_required_credentials();
-            $ts = (string) $this->nonce();
+            $ts = $this->number_to_string($this->nonce());
             $recvWindow = $this->safe_string_2($this->options, 'recvWindow', 'X-Window', '5000');
             $optionInstructions = $this->safe_dict($this->options, 'instructions', array());
             $optionPathInstructions = $this->safe_dict($optionInstructions, $path, array());
             $instruction = $this->safe_string($optionPathInstructions, $method, '');
             $payload = '';
             if (($path === 'api/v1/orders') && ($method === 'POST')) { // for createOrders
-                $payload = $this->generate_batch_payload($sortedParams, $ts, $recvWindow, $instruction);
+                $batchParams = (gettype($sortedParams) === 'array' && array_keys($sortedParams) === array_keys(array_keys($sortedParams))) ? $sortedParams : array();
+                $payload = $this->generate_batch_payload($batchParams, $ts, $recvWindow, $instruction);
             } else {
                 $queryString = $this->urlencode($sortedParams);
                 if (strlen($queryString) > 0) {
@@ -3583,21 +3578,22 @@ class backpack extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
     }
 
-    public function generate_batch_payload(mixed $params, string $ts, string $recvWindow, string $instruction): string {
+    public function generate_batch_payload(array $params, string $ts, string $recvWindow, string $instruction): string {
         $payload = '';
-        for ($i = 0; $i < count($params); $i++) {
+        $paramsLength = count($params);
+        for ($i = 0; $i < $paramsLength; $i++) {
             $order = $this->safe_dict($params, $i, array());
             $sortedOrder = $this->keysort($order);
             $orderQuery = $this->urlencode($sortedOrder);
             $payload .= 'instruction=' . $instruction . '&' . $orderQuery . '&';
-            if ($i === (strlen($params) - 1)) {
+            if ($i === ($paramsLength - 1)) {
                 $payload .= 'timestamp=' . $ts . '&window=' . $recvWindow;
             }
         }
         return $payload;
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

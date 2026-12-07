@@ -15,7 +15,7 @@ from ccxt.base.precise import Precise
 
 class derive(ccxt.async_support.derive):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(derive, self).describe(), {
             'has': {
                 'ws': True,
@@ -54,11 +54,12 @@ class derive(ccxt.async_support.derive):
             },
         })
 
-    def request_id(self, url: str) -> float:
+    def request_id(self, url: str) -> int:
         options = self.safe_dict(self.options, 'requestId', {})
         previousValue = self.safe_integer(options, url, 0)
         newValue = self.sum(previousValue, 1)
-        self.options['requestId'][url] = newValue
+        options[url] = newValue
+        self.options['requestId'] = options
         return newValue
 
     async def watch_public(self, messageHash: str, message: dict, subscription: dict):
@@ -88,7 +89,8 @@ class derive(ccxt.async_support.derive):
             await self.load_markets()
         limitResolved = 10 if (limit is None) else limit
         market = self.market(symbol)
-        topic = 'orderbook.' + market['id'] + '.10.' + self.number_to_string(limitResolved)
+        marketId = self.safe_string(market, 'id', '')
+        topic = 'orderbook.' + marketId + '.10.' + self.number_to_string(limitResolved)
         request = {
             'method': 'subscribe',
             'params': {
@@ -126,7 +128,7 @@ class derive(ccxt.async_support.derive):
         data = self.safe_dict(params, 'data', {})
         marketId = self.safe_string(data, 'instrument_name')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         topic = self.safe_string(params, 'channel')
         if not (symbol in self.orderbooks):
             defaultLimit = self.safe_integer(self.options, 'watchOrderBookLimit', 1000)
@@ -152,7 +154,8 @@ class derive(ccxt.async_support.derive):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        topic = 'ticker_slim.' + market['id'] + '.100'  # v3 removed the fat ticker channel, ticker_slim is the only ticker feed
+        marketId = self.safe_string(market, 'id', '')
+        topic = 'ticker_slim.' + marketId + '.100'  # v3 removed the fat ticker channel, ticker_slim is the only ticker feed
         request = {
             'method': 'subscribe',
             'params': {
@@ -181,7 +184,8 @@ class derive(ccxt.async_support.derive):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        topic = 'ticker_slim.' + market['id'] + '.100'
+        marketId = self.safe_string(market, 'id', '')
+        topic = 'ticker_slim.' + marketId + '.100'
         messageHash = 'unwatch' + topic
         request = {
             'method': 'unsubscribe',
@@ -213,8 +217,10 @@ class derive(ccxt.async_support.derive):
         messageHashes = []
         for i in range(0, len(symbolsResolved)):
             market = self.market(symbolsResolved[i])
-            topics.append('ticker_slim.' + market['id'] + '.100')
-            messageHashes.append('bidask:' + market['symbol'])
+            marketId = self.safe_string(market, 'id', '')
+            marketSymbol = self.safe_string(market, 'symbol', '')
+            topics.append('ticker_slim.' + marketId + '.100')
+            messageHashes.append('bidask:' + marketSymbol)
         url = self.urls['api']['ws']
         requestId = self.request_id(url)
         request = {
@@ -231,7 +237,8 @@ class derive(ccxt.async_support.derive):
         ticker = await self.watch_multiple(url, messageHashes, self.extend(request, params), messageHashes, subscription)
         if self.newUpdates:
             result = {}
-            result[ticker['symbol']] = ticker
+            tickerSymbol = self.safe_string(ticker, 'symbol', '')
+            result[tickerSymbol] = ticker
             return result
         return self.filter_by_array(self.bidsasks, 'symbol', symbolsResolved)
 
@@ -279,7 +286,7 @@ class derive(ccxt.async_support.derive):
         marketId = self.safe_string(parts, 1)
         market = self.safe_market(marketId)
         ticker = self.parse_ticker(data, market)
-        tickerSymbol = ticker['symbol']
+        tickerSymbol = self.safe_string(ticker, 'symbol')
         if tickerSymbol is not None:
             self.tickers[tickerSymbol] = ticker
             bidAsk = self.safe_ticker({
@@ -307,11 +314,11 @@ class derive(ccxt.async_support.derive):
         """
         if self.markets is None:
             await self.load_markets()
-        limit = self.safe_integer(params, 'limit')
-        if limit is None:
-            limit = 10
+        limitRaw = self.safe_integer(params, 'limit')
+        limit = 10 if (limitRaw is None) else limitRaw
         market = self.market(symbol)
-        topic = 'orderbook.' + market['id'] + '.10.' + self.number_to_string(limit)
+        marketId = self.safe_string(market, 'id', '')
+        topic = 'orderbook.' + marketId + '.10.' + str(limit)
         messageHash = 'unwatch' + topic
         request = {
             'method': 'unsubscribe',
@@ -336,7 +343,8 @@ class derive(ccxt.async_support.derive):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        topic = 'trades.' + market['id']
+        marketId = self.safe_string(market, 'id', '')
+        topic = 'trades.' + marketId
         messageHah = 'unwatch' + topic
         request = {
             'method': 'unsubscribe',
@@ -370,22 +378,24 @@ class derive(ccxt.async_support.derive):
         symbol = market['symbol']
         if symbol in self.orderbooks:
             del self.orderbooks[symbol]
-        self.clean_unsubscription(client, topic, 'unwatch' + topic)
+        unwatchHash = 'unwatch' + topic
+        self.clean_unsubscription(client, topic, unwatchHash)
 
     def handle_trades_un_subscription(self, client: Client, topic: str):
         parsedTopic = topic.split('.')
         marketId = self.safe_string(parsedTopic, 1)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         if symbol in self.trades:
             del self.trades[symbol]
-        self.clean_unsubscription(client, topic, 'unwatch' + topic)
+        unwatchHash = 'unwatch' + topic
+        self.clean_unsubscription(client, topic, unwatchHash)
 
     def handle_ticker_un_subscription(self, client: Client, topic: str):
         parsedTopic = topic.split('.')
         marketId = self.safe_string(parsedTopic, 1)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         if symbol in self.tickers:
             del self.tickers[symbol]
         if symbol in self.bidsasks:
@@ -395,15 +405,18 @@ class derive(ccxt.async_support.derive):
         if bidAskHash in client.futures:
             error = UnsubscribeError(self.id + ' ' + bidAskHash)
             client.reject(error, bidAskHash)
-        self.clean_unsubscription(client, topic, 'unwatch' + topic)
+        unwatchHash = 'unwatch' + topic
+        self.clean_unsubscription(client, topic, unwatchHash)
 
     def handle_orders_un_subscription(self, client: Client, topic: str):
         self.orders = None
-        self.clean_unsubscription(client, topic, 'unwatch' + topic, True)
+        unwatchHash = 'unwatch' + topic
+        self.clean_unsubscription(client, topic, unwatchHash, True)
 
     def handle_my_trades_un_subscription(self, client: Client, topic: str):
         self.myTrades = None
-        self.clean_unsubscription(client, topic, 'unwatch' + topic, True)
+        unwatchHash = 'unwatch' + topic
+        self.clean_unsubscription(client, topic, unwatchHash, True)
 
     def handle_un_subscribe(self, client: Client, message: dict) -> dict:
         #
@@ -450,7 +463,8 @@ class derive(ccxt.async_support.derive):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        topic = 'trades.' + market['id']
+        marketId = self.safe_string(market, 'id', '')
+        topic = 'trades.' + marketId
         request = {
             'method': 'subscribe',
             'params': {
@@ -474,18 +488,18 @@ class derive(ccxt.async_support.derive):
         #
         #
         params = self.safe_dict(message, 'params')
-        data = self.safe_dict(params, 'data', {})
+        data = self.safe_list(params, 'data', [])
         topic = self.safe_string(params, 'channel', '')
         parsedTopic = topic.split('.')
         marketId = self.safe_string(parsedTopic, 1)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         tradesArray = self.safe_value(self.trades, symbol)
         if tradesArray is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             tradesArray = ArrayCache(limit)
         for i in range(0, len(data)):
-            trade = self.parse_trade(data[i])
+            trade = self.parse_trade(self.safe_dict(data, i, {}))
             tradesArray.append(trade)
         self.trades[symbol] = tradesArray
         client.resolve(tradesArray, topic)
@@ -551,10 +565,12 @@ class derive(ccxt.async_support.derive):
         if self.markets is None:
             await self.load_markets()
         subaccountId, paramsDeriveSubaccountId = self.handleDeriveSubaccountId('watchOrders', params)
-        topic = self.number_to_string(subaccountId) + '.orders'
+        subaccountIdString = self.number_to_string(subaccountId)
+        topic = subaccountIdString + '.orders'
         messageHash = topic
-        symbolResolved = self.symbol(symbol) if (symbol is not None) else symbol
-        if symbolResolved is not None:
+        symbolResolved = None
+        if symbol is not None:
+            symbolResolved = self.symbol(symbol)
             messageHash += ':' + symbolResolved
         request = {
             'method': 'subscribe',
@@ -662,7 +678,8 @@ class derive(ccxt.async_support.derive):
         if self.markets is None:
             await self.load_markets()
         subaccountId, paramsDeriveSubaccountId = self.handleDeriveSubaccountId('unWatchOrders', params)
-        topic = self.number_to_string(subaccountId) + '.orders'
+        subaccountIdString = self.number_to_string(subaccountId)
+        topic = subaccountIdString + '.orders'
         messageHash = 'unwatch' + topic
         request = {
             'method': 'unsubscribe',
@@ -694,10 +711,12 @@ class derive(ccxt.async_support.derive):
         if self.markets is None:
             await self.load_markets()
         subaccountId, paramsDeriveSubaccountId = self.handleDeriveSubaccountId('watchMyTrades', params)
-        topic = self.number_to_string(subaccountId) + '.trades'
+        subaccountIdString = self.number_to_string(subaccountId)
+        topic = subaccountIdString + '.trades'
         messageHash = topic
-        symbolResolved = self.symbol(symbol) if (symbol is not None) else symbol
-        if symbolResolved is not None:
+        symbolResolved = None
+        if symbol is not None:
+            symbolResolved = self.symbol(symbol)
             messageHash += ':' + symbolResolved
         request = {
             'method': 'subscribe',
@@ -730,7 +749,7 @@ class derive(ccxt.async_support.derive):
         topic = self.safe_string(params, 'channel')
         rawTrades = self.safe_list(params, 'data', [])
         for i in range(0, len(rawTrades)):
-            trade = self.parse_trade(rawTrades[i])
+            trade = self.parse_trade(self.safe_dict(rawTrades, i, {}))
             myTrades.append(trade)
             client.resolve(myTrades, topic)
             if topic is not None:
@@ -751,7 +770,8 @@ class derive(ccxt.async_support.derive):
         if self.markets is None:
             await self.load_markets()
         subaccountId, paramsDeriveSubaccountId = self.handleDeriveSubaccountId('unWatchMyTrades', params)
-        topic = self.number_to_string(subaccountId) + '.trades'
+        subaccountIdString = self.number_to_string(subaccountId)
+        topic = subaccountIdString + '.trades'
         messageHash = 'unwatch' + topic
         request = {
             'method': 'unsubscribe',
@@ -787,6 +807,8 @@ class derive(ccxt.async_support.derive):
             self.balance = emptyBalances
         # the balance state and the snapshot are tracked per subaccount, mirroring the subaccount-scoped channel and fetchBalance (params.subaccount_id)
         subaccountIdKey = self.number_to_string(subaccountId)
+        if subaccountIdKey is None:
+            raise ExchangeError(self.id + ' watchBalance() could not resolve the subaccount id')
         if fetchSnapshot and not (subaccountIdKey in self.balance):
             snapshotRequest = {
                 'subaccount_id': subaccountId,
@@ -796,7 +818,8 @@ class derive(ccxt.async_support.derive):
             emptyBalance = {}  # hoisted: an inline literal on the right side of a property assignment derails the rust transpiler
             seeded = self.extend(snapshot, emptyBalance)  # the extra extend keeps the csharp assignment dictionary-typed (CS0266 otherwise)
             self.balance[subaccountIdKey] = seeded
-        topic = self.number_to_string(subaccountId) + '.balances'
+        subaccountIdString = self.number_to_string(subaccountId)
+        topic = subaccountIdString + '.balances'
         request = {
             'method': 'subscribe',
             'params': {
@@ -831,15 +854,13 @@ class derive(ccxt.async_support.derive):
         symbolsResolved = self.market_symbols(symbols, None, True)
         fetchSnapshot, paramsSnapshot = self.handle_option_bool_and_params(params, 'watchPositions', 'fetchPositionsSnapshot', True)
         subaccountId, paramsDeriveSubaccountId = self.handleDeriveSubaccountId('watchPositions', paramsSnapshot)
-        if self.positions is None:
-            emptyCaches = {}
-            self.positions = emptyCaches
+        if self.is_empty(self.positionsByType):
             emptySnapshots = {}
             self.options['loadedPositionsSnapshots'] = emptySnapshots
         # the cache and the snapshot are tracked per subaccount, so subaccounts holding the same instrument and side do not overwrite each other
         subaccountIdKey = self.number_to_string(subaccountId)
-        if not (subaccountIdKey in self.positions):
-            self.positions[subaccountIdKey] = ArrayCacheBySymbolBySide()
+        if not (subaccountIdKey in self.positionsByType):
+            self.positionsByType[subaccountIdKey] = ArrayCacheBySymbolBySide()
         loadedSnapshots = self.safe_dict(self.options, 'loadedPositionsSnapshots', {})
         if fetchSnapshot and not (subaccountIdKey in loadedSnapshots):
             snapshotRequest = {
@@ -847,12 +868,14 @@ class derive(ccxt.async_support.derive):
             }
             snapshotParams = self.extend(snapshotRequest, paramsDeriveSubaccountId)
             positionsSnapshot = await self.fetch_positions(None, snapshotParams)
-            cache = self.positions[subaccountIdKey]
+            cache = self.safe_value(self.positionsByType, subaccountIdKey)
             for i in range(0, len(positionsSnapshot)):
-                cache.append(positionsSnapshot[i])
+                snapshotPosition = self.safe_dict(positionsSnapshot, i)
+                cache.append(snapshotPosition)
             loadedSnapshots[subaccountIdKey] = True
             self.options['loadedPositionsSnapshots'] = loadedSnapshots
-        topic = self.number_to_string(subaccountId) + '.balances'
+        subaccountIdString = self.number_to_string(subaccountId)
+        topic = subaccountIdString + '.balances'
         messageHash = 'positions:' + topic
         request = {
             'method': 'subscribe',
@@ -870,17 +893,17 @@ class derive(ccxt.async_support.derive):
         newPositions = await self.watch_private(messageHash, message, subscription)
         if self.newUpdates:
             return newPositions
-        return self.filter_by_symbols_since_limit(self.positions[subaccountIdKey], symbolsResolved, since, limit, True)
+        return self.filter_by_symbols_since_limit(self.safe_value(self.positionsByType, subaccountIdKey), symbolsResolved, since, limit, True)
 
     def handle_position_delta(self, subaccountIdKey: str, entry: dict) -> Position:
         marketId = self.safe_string(entry, 'name')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         newSize = self.safe_string(entry, 'new_balance', '0')
         isShort = Precise.string_lt(newSize, '0')
         side = 'short' if isShort else 'long'
         contracts = Precise.string_abs(newSize)
-        cache = self.positions[subaccountIdKey]
+        cache = self.safe_value(self.positionsByType, subaccountIdKey)
         symbolPositions = self.safe_dict(cache.hashmap, symbol, {})
         # a fill through zero flattens the opposite side first
         oppositeSide = 'long' if isShort else 'short'
@@ -927,7 +950,7 @@ class derive(ccxt.async_support.derive):
         #     }
         #
         params = self.safe_dict(message, 'params')
-        topic = self.safe_string(params, 'channel')
+        topic = self.safe_string(params, 'channel', '')
         topicParts = topic.split('.')
         subaccountIdKey = self.safe_string(topicParts, 0)
         data = self.safe_list(params, 'data', [])
@@ -941,7 +964,7 @@ class derive(ccxt.async_support.derive):
             name = self.safe_string(entry, 'name', '')
             if name.find('-') >= 0:
                 # position deltas carry instrument names and do not belong into the balance structure
-                if (self.positions is not None) and (subaccountIdKey in self.positions):
+                if subaccountIdKey in self.positionsByType:
                     position = self.handle_position_delta(subaccountIdKey, entry)
                     positionUpdates.append(position)
                 continue
@@ -960,7 +983,7 @@ class derive(ccxt.async_support.derive):
             updated = True
         if updated:
             self.balance[subaccountIdKey] = self.safe_balance(subBalance)
-            client.resolve(self.balance[subaccountIdKey], topic)
+            client.resolve(self.safe_value(self.balance, subaccountIdKey), topic)
         positionUpdatesLength = len(positionUpdates)
         if positionUpdatesLength > 0:
             client.resolve(positionUpdates, 'positions:' + topic)
@@ -1017,7 +1040,7 @@ class derive(ccxt.async_support.derive):
                         event = 'mytrades'
                 else:
                     event = self.safe_string(parsedChannel, 0)
-        method = None if (event is None) else self.safe_value(methods, event)
+        method = self.safe_value(methods, event)
         if method is not None:
             method(client, message)
             return

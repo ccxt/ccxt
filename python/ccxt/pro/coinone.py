@@ -5,14 +5,14 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache
-from ccxt.base.types import Bool, Int, Market, OrderBook, Ticker, Trade
+from ccxt.base.types import Int, Market, OrderBook, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import AuthenticationError
 
 
 class coinone(ccxt.async_support.coinone):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(coinone, self).describe(), {
             'has': {
                 'ws': True,
@@ -111,7 +111,8 @@ class coinone(ccxt.async_support.coinone):
         quote = self.safe_currency_code(quoteId)
         if (base is None) or (quote is None):
             return
-        symbol = self.symbol(base + '/' + quote)
+        marketSymbol = base + '/' + quote
+        symbol = self.symbol(marketSymbol)
         timestamp = self.safe_integer(data, 'timestamp')
         orderbook = self.safe_value(self.orderbooks, symbol)
         if orderbook is None:
@@ -232,7 +233,8 @@ class coinone(ccxt.async_support.coinone):
         quote = self.safe_currency_code(quoteId)
         symbol = None
         if (base is not None) and (quote is not None):
-            symbol = self.symbol(base + '/' + quote)
+            marketSymbol = base + '/' + quote
+            symbol = self.symbol(marketSymbol)
         return self.safe_ticker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -306,7 +308,7 @@ class coinone(ccxt.async_support.coinone):
         #
         data = self.safe_dict(message, 'data', {})
         trade = self.parse_ws_trade(data)
-        symbol = trade['symbol']
+        symbol = self.safe_string(trade, 'symbol', '')
         stored = self.safe_value(self.trades, symbol)
         if stored is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
@@ -359,7 +361,7 @@ class coinone(ccxt.async_support.coinone):
             'fee': None,
         }, marketResolved)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     {
         #         "response_type": "ERROR",
@@ -393,7 +395,7 @@ class coinone(ccxt.async_support.coinone):
             keys = list(methods.keys())
             for i in range(0, len(keys)):
                 key = keys[i]
-                if topic.find(keys[i]) >= 0:
+                if topic.find(key) >= 0:
                     method = methods[key]
                     method(client, message)
                     return

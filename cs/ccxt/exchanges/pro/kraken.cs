@@ -115,7 +115,7 @@ public partial class kraken : ccxt.kraken
         });
     }
 
-    public virtual List<object> orderRequestWs(string method, string? symbol, string? type, IDictionary<string, object> request, double? amount, double? price = null, object parameters = null)
+    public virtual List<object> orderRequestWs(string method, string? symbol, string? type, IDictionary<string, object> request, IDictionary<string, object> orderParams, double? amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         bool isLimitOrder = type.EndsWith("limit"); // supporting limit, stop-loss-limit, take-profit-limit, etc
@@ -125,7 +125,7 @@ public partial class kraken : ccxt.kraken
             {
                 throw new ArgumentsRequired ((this.id + " limit orders require a price argument")) ;
             }
-            ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["limit_price"] = this.parseToNumeric(this.priceToPrecision(symbol, price));
+            orderParams["limit_price"] = this.parseToNumeric(this.priceToPrecision(symbol, price));
         }
         bool isMarket = ((type == "market"));
         IList<object> postOnlyparamsPostOnlyVariable = (IList<object>)this.handlePostOnly(isMarket, false, parameters);
@@ -133,17 +133,17 @@ public partial class kraken : ccxt.kraken
         IDictionary<string, object> paramsPostOnly = ((IDictionary<string, object>)postOnlyparamsPostOnlyVariable[1]);
         if (postOnly)
         {
-            ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["post_only"] = true;
+            orderParams["post_only"] = true;
         }
         string? clientOrderId = this.safeString(paramsPostOnly, "clientOrderId");
         if ((clientOrderId != null))
         {
-            ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["cl_ord_id"] = clientOrderId;
+            orderParams["cl_ord_id"] = clientOrderId;
         }
         string? cost = this.safeString(paramsPostOnly, "cost");
         if ((cost != null))
         {
-            ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["order_qty"] = this.parseToNumeric(this.costToPrecision(symbol, cost));
+            orderParams["order_qty"] = this.parseToNumeric(this.costToPrecision(symbol, cost));
         }
         IDictionary<string, object> stopLoss = this.safeDict(paramsPostOnly, "stopLoss", new Dictionary<string, object>() {});
         IDictionary<string, object> takeProfit = this.safeDict(paramsPostOnly, "takeProfit", new Dictionary<string, object>() {});
@@ -193,90 +193,96 @@ public partial class kraken : ccxt.kraken
         }
         if ((method == "createOrderWs"))
         {
-            bool? reduceOnly = this.safeBool(paramsPostOnly, "reduceOnly");
+            bool? reduceOnly = this.safeBool(paramsPostOnly, "reduceOnly", false);
             if ((reduceOnly == true))
             {
-                ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["reduce_only"] = true;
+                orderParams["reduce_only"] = true;
             }
             string? timeInForce = this.safeStringLower(paramsPostOnly, "timeInForce");
             if ((timeInForce != null))
             {
-                ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["time_in_force"] = timeInForce;
+                orderParams["time_in_force"] = timeInForce;
             }
-            if (isStopLossPriceOrder || isTakeProfitPriceOrder || isTrailingAmountOrder || isTrailingPercentOrder || isTrailingLimitAmountOrder || isTrailingLimitPercentOrder)
-            {
-                ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["triggers"] = new Dictionary<string, object>() {};
-            }
+            Dictionary<string, object> triggers = new Dictionary<string, object>() {};
+            Dictionary<string, object> conditional = new Dictionary<string, object>() {};
             if (isPresetStopLoss || isPresetTakeProfit)
             {
-                ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["conditional"] = new Dictionary<string, object>() {};
                 if (isPresetStopLoss)
                 {
-                    ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "conditional"))["order_type"] = "stop-loss";
-                    ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "conditional"))["trigger_price"] = this.parseToNumeric(this.priceToPrecision(symbol, presetStopLoss));
+                    conditional["order_type"] = "stop-loss";
+                    conditional["trigger_price"] = this.parseToNumeric(this.priceToPrecision(symbol, presetStopLoss));
                 } else if (isPresetTakeProfit)
                 {
-                    ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "conditional"))["order_type"] = "take-profit";
-                    ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "conditional"))["trigger_price"] = this.parseToNumeric(this.priceToPrecision(symbol, presetTakeProfit));
+                    conditional["order_type"] = "take-profit";
+                    conditional["trigger_price"] = this.parseToNumeric(this.priceToPrecision(symbol, presetTakeProfit));
                 }
                 if ((presetStopLossLimit != null))
                 {
-                    ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "conditional"))["order_type"] = "stop-loss-limit";
-                    ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "conditional"))["limit_price"] = this.parseToNumeric(this.priceToPrecision(symbol, presetStopLossLimit));
+                    conditional["order_type"] = "stop-loss-limit";
+                    conditional["limit_price"] = this.parseToNumeric(this.priceToPrecision(symbol, presetStopLossLimit));
                 } else if ((presetTakeProfitLimit != null))
                 {
-                    ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "conditional"))["order_type"] = "take-profit-limit";
-                    ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "conditional"))["limit_price"] = this.parseToNumeric(this.priceToPrecision(symbol, presetTakeProfitLimit));
+                    conditional["order_type"] = "take-profit-limit";
+                    conditional["limit_price"] = this.parseToNumeric(this.priceToPrecision(symbol, presetTakeProfitLimit));
                 }
             } else if (isStopLossPriceOrder || isTakeProfitPriceOrder)
             {
                 if (isStopLossPriceOrder)
                 {
-                    ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "triggers"))["price"] = this.parseToNumeric(this.priceToPrecision(symbol, stopLossPrice));
+                    triggers["price"] = this.parseToNumeric(this.priceToPrecision(symbol, stopLossPrice));
                     if (isLimitOrder)
                     {
-                        ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["order_type"] = "stop-loss-limit";
+                        orderParams["order_type"] = "stop-loss-limit";
                     } else
                     {
-                        ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["order_type"] = "stop-loss";
+                        orderParams["order_type"] = "stop-loss";
                     }
                 } else
                 {
-                    ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "triggers"))["price"] = this.parseToNumeric(this.priceToPrecision(symbol, takeProfitPrice));
+                    triggers["price"] = this.parseToNumeric(this.priceToPrecision(symbol, takeProfitPrice));
                     if (isLimitOrder)
                     {
-                        ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["order_type"] = "take-profit-limit";
+                        orderParams["order_type"] = "take-profit-limit";
                     } else
                     {
-                        ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["order_type"] = "take-profit";
+                        orderParams["order_type"] = "take-profit";
                     }
                 }
             } else if (isTrailingAmountOrder || isTrailingPercentOrder || isTrailingLimitAmountOrder || isTrailingLimitPercentOrder)
             {
-                ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "triggers"))["price_type"] = priceType;
+                triggers["price_type"] = priceType;
                 if (!isLimitOrder && (isTrailingAmountOrder || isTrailingPercentOrder))
                 {
-                    ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["order_type"] = "trailing-stop";
+                    orderParams["order_type"] = "trailing-stop";
                     if (isTrailingAmountOrder)
                     {
-                        ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "triggers"))["price"] = this.parseToNumeric(trailingAmountString);
+                        triggers["price"] = this.parseToNumeric(trailingAmountString);
                     } else
                     {
-                        ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "triggers"))["price"] = this.parseToNumeric(trailingPercentString);
+                        triggers["price"] = this.parseToNumeric(trailingPercentString);
                     }
                 } else
                 {
                     // trailing limit orders are not conventionally supported because the static limit_price_type param is not available for trailing-stop-limit orders
-                    ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["limit_price_type"] = priceType;
-                    ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["order_type"] = "trailing-stop-limit";
+                    orderParams["limit_price_type"] = priceType;
+                    orderParams["order_type"] = "trailing-stop-limit";
                     if (isTrailingLimitAmountOrder)
                     {
-                        ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "triggers"))["price"] = this.parseToNumeric(trailingLimitAmountString);
+                        triggers["price"] = this.parseToNumeric(trailingLimitAmountString);
                     } else
                     {
-                        ((IDictionary<string,object>)getValue((request != null && request.ContainsKey("params") ? request["params"] : null), "triggers"))["price"] = this.parseToNumeric(trailingLimitPercentString);
+                        triggers["price"] = this.parseToNumeric(trailingLimitPercentString);
                     }
                 }
+            }
+            // attach after the writes so a copy-semantics port sees the filled dict
+            if (isStopLossPriceOrder || isTakeProfitPriceOrder || isTrailingAmountOrder || isTrailingPercentOrder || isTrailingLimitAmountOrder || isTrailingLimitPercentOrder)
+            {
+                orderParams["triggers"] = triggers;
+            }
+            if (isPresetStopLoss || isPresetTakeProfit)
+            {
+                orderParams["conditional"] = conditional;
             }
         } else if ((method == "editOrderWs"))
         {
@@ -288,48 +294,49 @@ public partial class kraken : ccxt.kraken
             {
                 if (isStopLossPriceOrder)
                 {
-                    ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["trigger_price"] = this.parseToNumeric(this.priceToPrecision(symbol, stopLossPrice));
+                    orderParams["trigger_price"] = this.parseToNumeric(this.priceToPrecision(symbol, stopLossPrice));
                 } else
                 {
-                    ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["trigger_price"] = this.parseToNumeric(this.priceToPrecision(symbol, takeProfitPrice));
+                    orderParams["trigger_price"] = this.parseToNumeric(this.priceToPrecision(symbol, takeProfitPrice));
                 }
             } else if (isTrailingAmountOrder || isTrailingPercentOrder || isTrailingLimitAmountOrder || isTrailingLimitPercentOrder)
             {
-                ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["trigger_price_type"] = priceType;
+                orderParams["trigger_price_type"] = priceType;
                 if (!isLimitOrder && (isTrailingAmountOrder || isTrailingPercentOrder))
                 {
                     if (isTrailingAmountOrder)
                     {
-                        ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["trigger_price"] = this.parseToNumeric(trailingAmountString);
+                        orderParams["trigger_price"] = this.parseToNumeric(trailingAmountString);
                     } else
                     {
-                        ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["trigger_price"] = this.parseToNumeric(trailingPercentString);
+                        orderParams["trigger_price"] = this.parseToNumeric(trailingPercentString);
                     }
                 } else
                 {
-                    ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["limit_price_type"] = priceType;
+                    orderParams["limit_price_type"] = priceType;
                     if (isTrailingLimitAmountOrder)
                     {
-                        ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["trigger_price"] = this.parseToNumeric(trailingLimitAmountString);
+                        orderParams["trigger_price"] = this.parseToNumeric(trailingLimitAmountString);
                     } else
                     {
-                        ((IDictionary<string,object>)(request != null && request.ContainsKey("params") ? request["params"] : null))["trigger_price"] = this.parseToNumeric(trailingLimitPercentString);
+                        orderParams["trigger_price"] = this.parseToNumeric(trailingLimitPercentString);
                     }
                 }
             }
         }
         bool isCreateOrder = ((method == "createOrderWs"));
-        object paramsCreate = paramsPostOnly;
+        IDictionary<string, object> paramsCreate = paramsPostOnly;
         if (isCreateOrder)
         {
             paramsCreate = this.omit(paramsPostOnly, new List<object>() {"reduceOnly", "timeInForce"});
         }
-        object paramsPreset = paramsCreate;
+        IDictionary<string, object> paramsPreset = paramsCreate;
         if (isCreateOrder && (isPresetStopLoss || isPresetTakeProfit))
         {
             paramsPreset = this.omit(paramsCreate, new List<object>() {"stopLoss", "takeProfit"});
         }
-        object paramsOmitted = this.omit(paramsPreset, new List<object>() {"clientOrderId", "cost", "offset", "stopLossPrice", "takeProfitPrice", "trailingAmount", "trailingPercent", "trailingLimitAmount", "trailingLimitPercent"});
+        Dictionary<string, object> paramsOmitted = this.omit(paramsPreset, new List<object>() {"clientOrderId", "cost", "offset", "stopLossPrice", "takeProfitPrice", "trailingAmount", "trailingPercent", "trailingLimitAmount", "trailingLimitPercent"});
+        request["params"] = orderParams;
         return new List<object>() {request, paramsOmitted};
     }
 
@@ -346,27 +353,28 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CreateOrderWs(string symbol, string type, string side, double amount, double? price = null, object parameters = null)
+    public async override Task<ccxt.Order> CreateOrderWs(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         string? token = await this.authenticate();
         Dictionary<string, object> market = this.market(symbol);
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "privateV2"));
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("privateV2") ? this.urlsApiSections["ws"]["privateV2"] : null));
         Int64 requestId = this.requestId();
         string messageHash = this.numberToString(requestId);
+        Dictionary<string, object> orderParams = new Dictionary<string, object>() {
+            { "order_type", type },
+            { "side", side },
+            { "order_qty", this.parseToNumeric(this.amountToPrecision(symbol, amount)) },
+            { "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null) },
+            { "token", token },
+        };
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "method", "add_order" },
-            { "params", new Dictionary<string, object>() {
-                { "order_type", type },
-                { "side", side },
-                { "order_qty", this.parseToNumeric(this.amountToPrecision(symbol, amount)) },
-                { "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null) },
-                { "token", token },
-            } },
+            { "params", orderParams },
             { "req_id", requestId },
         };
-        var requestValueparamsValueVariable = this.orderRequestWs("createOrderWs", symbol, type, request, amount, price, parameters);
+        var requestValueparamsValueVariable = this.orderRequestWs("createOrderWs", symbol, type, request, orderParams, amount, price, parameters);
         Dictionary<string, object> requestValue = (Dictionary<string, object>)requestValueparamsValueVariable[0];
         IDictionary<string, object> paramsValue = ((IDictionary<string, object>)requestValueparamsValueVariable[1]);
         return ccxt.BaseExchange.ToOrder(await this.watch(url, messageHash, this.extend(requestValue, paramsValue), messageHash));
@@ -420,24 +428,25 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> EditOrderWs(string id, string symbol, string type, string side, double? amount = null, double? price = null, object parameters = null)
+    public async override Task<ccxt.Order> EditOrderWs(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         string? token = await this.authenticate();
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "privateV2"));
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("privateV2") ? this.urlsApiSections["ws"]["privateV2"] : null));
         Int64 requestId = this.requestId();
         string messageHash = this.numberToString(requestId);
+        Dictionary<string, object> orderParams = new Dictionary<string, object>() {
+            { "order_id", id },
+            { "order_qty", this.parseToNumeric(this.amountToPrecision(symbol, amount)) },
+            { "token", token },
+        };
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "method", "amend_order" },
-            { "params", new Dictionary<string, object>() {
-                { "order_id", id },
-                { "order_qty", this.parseToNumeric(this.amountToPrecision(symbol, amount)) },
-                { "token", token },
-            } },
+            { "params", orderParams },
             { "req_id", requestId },
         };
-        var requestValueparamsValueVariable = this.orderRequestWs("editOrderWs", symbol, type, request, amount, price, parameters);
+        var requestValueparamsValueVariable = this.orderRequestWs("editOrderWs", symbol, type, request, orderParams, amount, price, parameters);
         Dictionary<string, object> requestValue = (Dictionary<string, object>)requestValueparamsValueVariable[0];
         IDictionary<string, object> paramsValue = ((IDictionary<string, object>)requestValueparamsValueVariable[1]);
         return ccxt.BaseExchange.ToOrder(await this.watch(url, messageHash, this.extend(requestValue, paramsValue), messageHash));
@@ -453,7 +462,7 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> CancelOrdersWs(IList<object> ids, string symbol = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> CancelOrdersWs(IList<object> ids, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol != null))
@@ -462,7 +471,7 @@ public partial class kraken : ccxt.kraken
         }
         await this.loadMarkets();
         string? token = await this.authenticate();
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "privateV2"));
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("privateV2") ? this.urlsApiSections["ws"]["privateV2"] : null));
         Int64 requestId = this.requestId();
         string messageHash = this.numberToString(requestId);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -486,7 +495,7 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CancelOrderWs(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> CancelOrderWs(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol != null))
@@ -495,7 +504,7 @@ public partial class kraken : ccxt.kraken
         }
         await this.loadMarkets();
         string? token = await this.authenticate();
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "privateV2"));
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("privateV2") ? this.urlsApiSections["ws"]["privateV2"] : null));
         Int64 requestId = this.requestId();
         string messageHash = this.numberToString(requestId);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -536,7 +545,7 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> CancelAllOrdersWs(string symbol = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> CancelAllOrdersWs(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol != null))
@@ -545,7 +554,7 @@ public partial class kraken : ccxt.kraken
         }
         await this.loadMarkets();
         string? token = await this.authenticate();
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "privateV2"));
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("privateV2") ? this.urlsApiSections["ws"]["privateV2"] : null));
         Int64 requestId = this.requestId();
         string messageHash = this.numberToString(requestId);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -709,7 +718,7 @@ public partial class kraken : ccxt.kraken
         {
             this.ohlcvs[(string)symbol] = new Dictionary<string, object>() {};
         }
-        Int64? interval = this.safeInteger(first, "interval");
+        string? interval = this.safeString(first, "interval");
         string timeframe = this.findTimeframe(interval);
         string? messageHash = this.getMessageHash("ohlcv", null, symbol);
         ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe));
@@ -718,9 +727,9 @@ public partial class kraken : ccxt.kraken
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
             stored = new ArrayCacheByTimestamp(limit);
-            ((IDictionary<string,object>)(this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null))[timeframe] = stored;
+            (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)[timeframe] = stored;
         }
-        int ohlcvsLength = (data?.Count ?? 0);
+        int ohlcvsLength = data.Count;
         for (int i = 0; i < ohlcvsLength; i++)
         {
             IDictionary<string, object> candle = this.safeDict(data, i);
@@ -751,7 +760,7 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> WatchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> WatchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
@@ -769,12 +778,12 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchTickers(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
-        object ticker = await this.watchMultiHelper("ticker", "ticker", symbolsNormalized, null, parameters);
+        Dictionary<string, object> ticker = await this.watchMultiHelperTyped<Dictionary<string, object>>("ticker", "ticker", symbolsNormalized, null, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -797,13 +806,13 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchBidsAsks(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
-        ((IDictionary<string,object>)parameters)["event_trigger"] = "bbo";
-        object ticker = await this.watchMultiHelper("bidask", "ticker", symbolsNormalized, null, parameters);
+        parameters["event_trigger"] = "bbo";
+        Dictionary<string, object> ticker = await this.watchMultiHelperTyped<Dictionary<string, object>>("bidask", "ticker", symbolsNormalized, null, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -828,10 +837,10 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return await this.WatchTradesForSymbols(new List<object>() {symbol},ccxt.BaseExchange.ToInt64Arg(since),ccxt.BaseExchange.ToInt64Arg(limit), parameters);
+        return await this.WatchTradesForSymbols(new List<object>() {symbol}, since, limit, parameters);
     }
 
     /**
@@ -845,16 +854,16 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object trades = await this.watchMultiHelper("trade", "trade", symbols, null, parameters);
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchMultiHelper("trade", "trade", symbols, null, parameters));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
             IDictionary<string, object> first = this.safeDict(trades, 0);
             string? tradeSymbol = this.safeString(first, "symbol");
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, tradeSymbol, limit));
+            limitResolved = trades.getLimit(tradeSymbol, limit);
         }
         return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
@@ -868,7 +877,7 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchTrades(string? symbol, object parameters = null)
+    public async override Task<object> unWatchTrades(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         return await this.unWatchTradesForSymbols(new List<object>() {symbol}, parameters);
@@ -883,7 +892,7 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchTradesForSymbols(IList<object> symbols, object parameters = null)
+    public async override Task<object> unWatchTradesForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
@@ -891,7 +900,7 @@ public partial class kraken : ccxt.kraken
         List<object> unsubMessageHashes = new List<object>() {};
         for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
         {
-            unsubMessageHashes.Add(("unsubscribe:" + this.getMessageHash("trade", null, symbolsNormalized[i])));
+            unsubMessageHashes.Add(("unsubscribe:" + this.getMessageHash("trade", null, this.symbol(symbolsNormalized[i]))));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "method", "unsubscribe" },
@@ -902,7 +911,7 @@ public partial class kraken : ccxt.kraken
             { "req_id", this.requestId() },
         };
         request["params"] = this.deepExtend(request["params"], parameters);
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "publicV2"));
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("publicV2") ? this.urlsApiSections["ws"]["publicV2"] : null));
         // kraken acknowledges each symbol separately, see handleUnsubscriptionStatus
         return await this.watchMultiple(url, unsubMessageHashes, request, unsubMessageHashes);
     }
@@ -917,10 +926,10 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        return await this.WatchOrderBookForSymbols(new List<object>() {symbol},ccxt.BaseExchange.ToInt64Arg(limit), parameters);
+        return await this.WatchOrderBookForSymbols(new List<object>() {symbol}, limit, parameters);
     }
 
     /**
@@ -933,7 +942,7 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> requiredParams = new Dictionary<string, object>() {};
@@ -950,7 +959,7 @@ public partial class kraken : ccxt.kraken
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchMultiHelper("orderbook", "book", symbols, new Dictionary<string, object>() {
             { "limit", limit },
         }, this.extend(requiredParams, parameters)));
-        return ccxt.BaseExchange.ToOrderBookSnapshot((orderbook as IOrderBook).limit());
+        return (orderbook as IOrderBook).limit().Copy();
     }
 
     /**
@@ -965,7 +974,7 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -974,7 +983,7 @@ public partial class kraken : ccxt.kraken
         string name = "ohlc";
         Dictionary<string, object> market = this.market(symbol);
         string? symbolValue = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "publicV2"));
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("publicV2") ? this.urlsApiSections["ws"]["publicV2"] : null));
         Int64 requestId = this.requestId();
         string? messageHash = this.getMessageHash("ohlcv", null, symbolValue);
         Dictionary<string, object> subscribe = new Dictionary<string, object>() {
@@ -991,7 +1000,7 @@ public partial class kraken : ccxt.kraken
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ohlcv.getLimit(symbolValue, limit));
+            limitResolved = ohlcv.getLimit(symbolValue, limit);
         }
         return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limitResolved, "timestamp", true));
     }
@@ -1006,7 +1015,7 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchOHLCV(object symbol, string timeframe = null, object parameters = null)
+    public async override Task<object> unWatchOHLCV(string? symbol, string timeframe = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -1026,15 +1035,15 @@ public partial class kraken : ccxt.kraken
             { "req_id", this.requestId() },
         };
         Dictionary<string, object> request = this.deepExtend(unsubscribe, parameters);
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "publicV2"));
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("publicV2") ? this.urlsApiSections["ws"]["publicV2"] : null));
         return await this.watch(url, unsubMessageHash, request, unsubMessageHash);
     }
 
-    public async override Task<IDictionary<string, object>> loadMarkets(bool? reload = null, object parameters = null)
+    public async override Task<IDictionary<string, object>> loadMarkets(bool? reload = null, IDictionary<string, object> parameters = null)
     {
         reload ??= false;
         parameters ??= new Dictionary<string, object>();
-        object markets = await base.loadMarkets(reload, parameters);
+        IDictionary<string, object> markets = await base.loadMarkets(reload, parameters);
         IDictionary<string, object> marketsByWsName = this.safeDict(this.options, "marketsByWsName");
         if (((marketsByWsName == null)) || reload == true)
         {
@@ -1053,7 +1062,7 @@ public partial class kraken : ccxt.kraken
             }
             this.options["marketsByWsName"] = marketsByWsName;
         }
-        return ((IDictionary<string, object>)((object)(markets)));
+        return markets;
     }
 
     public override object ping(WebSocketClient client)
@@ -1070,7 +1079,7 @@ public partial class kraken : ccxt.kraken
         return request;
     }
 
-    public virtual object handlePong(WebSocketClient client, Dictionary<string, object> message)
+    public virtual Dictionary<string, object> handlePong(WebSocketClient client, Dictionary<string, object> message)
     {
         client.lastPong = this.milliseconds();
         return message;
@@ -1081,7 +1090,7 @@ public partial class kraken : ccxt.kraken
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         string eventVar = "heartbeat";
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "publicV2"));
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("publicV2") ? this.urlsApiSections["ws"]["publicV2"] : null));
         return await this.watch(url, eventVar);
     }
 
@@ -1186,12 +1195,12 @@ public partial class kraken : ccxt.kraken
             // size the book from the subscribed depth (10 by default), not from
             // the level count of this snapshot: a thin market's snapshot can
             // carry fewer levels than the subscription and must not cap the book
-            Int64? limit = this.safeInteger(subscription, "limit", 10);
+            Int64? limit = this.parseToInt(this.safeInteger(subscription, "limit", 10));
             int asksLength = a.Count;
-            Int64? depth = (((limit == null || asksLength > limit))) ? asksLength : limit;
+            Int64? depth = this.parseToInt((((limit == null || asksLength > limit))) ? asksLength : limit);
             IDictionary<string, object> depths = this.safeDict(this.options, "wsOrderBookDepths", new Dictionary<string, object>() {});
             Int64? storedDepth = this.safeInteger(depths, symbol);
-            if (!((this.orderbooks != null && this.orderbooks.ContainsKey(symbol))) || ((storedDepth != depth)))
+            if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))) || ((storedDepth != depth)))
             {
                 // rebuild only on the first snapshot or when the depth changes,
                 // e.g. a re-subscription with a different limit
@@ -1203,17 +1212,19 @@ public partial class kraken : ccxt.kraken
             // updates after a reconnect snapshot (a new object would orphan them)
             orderbook = this.getOrderBook(this.orderbooks, symbol);
             (orderbook as IOrderBook).reset(new Dictionary<string, object>() {});
-            List<object> keys = new List<object>() {"asks", "bids"};
-            for (int i = 0; i < (keys?.Count ?? 0); i++)
+            ccxt.pro.IAsks snapshotStoredAsks = orderbook?.asks;
+            ccxt.pro.IBids snapshotStoredBids = orderbook?.bids;
+            List<object> snapshotAsks = this.safeList(first, "asks", new List<object>() {});
+            int snapshotAsksLength = snapshotAsks.Count;
+            if (snapshotAsksLength > 0)
             {
-                string? key = ((string)keys[i]);
-                object bookside = getValue(orderbook, key);
-                List<object> deltas = this.safeList(first, key, new List<object>() {});
-                int deltasLength = deltas.Count;
-                if (deltasLength > 0)
-                {
-                    this.customHandleDeltas(bookside, deltas);
-                }
+                this.customHandleDeltas(snapshotStoredAsks, snapshotAsks);
+            }
+            List<object> snapshotBids = this.safeList(first, "bids", new List<object>() {});
+            int snapshotBidsLength = snapshotBids.Count;
+            if (snapshotBidsLength > 0)
+            {
+                this.customHandleDeltas(snapshotStoredBids, snapshotBids);
             }
             ((IDictionary<string,object>)orderbook)["symbol"] = symbol;
         }
@@ -1231,14 +1242,24 @@ public partial class kraken : ccxt.kraken
                 // const checkBids = bids.map ((elem) => [ elem['price'], elem['qty'] ]);
                 for (int i = 0; i < 10; i++)
                 {
-                    object currentAsk = this.safeValue(checkAsks, i, new Dictionary<string, object>() {});
-                    string formattedAsk = (this.formatNumber(getValue(currentAsk, 0)) + this.formatNumber(getValue(currentAsk, 1)));
+                    List<object> currentAsk = this.safeList(checkAsks, i, new List<object>() {});
+                    int currentAskLength = currentAsk.Count;
+                    string formattedAsk = "";
+                    if (currentAskLength > 1)
+                    {
+                        formattedAsk = (this.formatNumber(this.safeString(currentAsk, 0, "")) + this.formatNumber(this.safeString(currentAsk, 1, "")));
+                    }
                     payloadArray.Add(formattedAsk);
                 }
                 for (int i = 0; i < 10; i++)
                 {
-                    object currentBid = this.safeValue(checkBids, i, new Dictionary<string, object>() {});
-                    string formattedBid = (this.formatNumber(getValue(currentBid, 0)) + this.formatNumber(getValue(currentBid, 1)));
+                    List<object> currentBid = this.safeList(checkBids, i, new List<object>() {});
+                    int currentBidLength = currentBid.Count;
+                    string formattedBid = "";
+                    if (currentBidLength > 1)
+                    {
+                        formattedBid = (this.formatNumber(this.safeString(currentBid, 0, "")) + this.formatNumber(this.safeString(currentBid, 1, "")));
+                    }
                     payloadArray.Add(formattedBid);
                 }
             }
@@ -1281,7 +1302,7 @@ public partial class kraken : ccxt.kraken
         return ((string?)((object)(joinedResult)));
     }
 
-    public virtual object handleSystemStatus(WebSocketClient client, Dictionary<string, object> message)
+    public virtual Dictionary<string, object> handleSystemStatus(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         // todo: answer the question whether handleSystemStatus should be renamed
@@ -1315,14 +1336,14 @@ public partial class kraken : ccxt.kraken
     public async virtual Task<string?> authenticate(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "private"));
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("private") ? this.urlsApiSections["ws"]["private"] : null));
         var client = this.client(url);
         string authenticated = "authenticated";
-        object subscription = this.safeValue(client.subscriptions, authenticated);
+        IDictionary<string, object> subscription = this.safeDict(client.subscriptions, authenticated);
         Int64 now = this.seconds();
         Int64? start = this.safeInteger(subscription, "start");
         Int64? expires = this.safeInteger(subscription, "expires", -1);
-        bool expired = ((start != null)) && ((expires >= 0)) && ((start == null || start <= ((now - expires))));
+        bool expired = ((start != null)) && (expires.GetValueOrDefault() >= 0) && ((start <= (now - expires)));
         if (((subscription == null)) || expired)
         {
             // single-flight leader election, see
@@ -1333,7 +1354,7 @@ public partial class kraken : ccxt.kraken
             // mint a separate token. client.futures is the flight registry
             // itself, namespaced away from the real subscription keys on the
             // same client that already caches the token, and settlement goes
-            // through client.resolve () / ((WebSocketClient)client).reject () so every write to
+            // through client.resolve () / client.reject () so every write to
             // that map stays behind the client's own lock
             string messageHash = "authenticateFlight";
             if ((client.futures != null && client.futures.ContainsKey(messageHash)))
@@ -1358,13 +1379,14 @@ public partial class kraken : ccxt.kraken
                 //         }
                 //     }
                 //
-                subscription = this.safeDict(response, "result");
+                subscription = this.extend(this.safeDict(response, "result"), new Dictionary<string, object>() {
+                    { "start", now },
+                });
                 string? token = this.safeString(subscription, "token");
                 if ((token == null))
                 {
                     throw new AuthenticationError ((this.id + " authenticate() received an empty token")) ;
                 }
-                ((IDictionary<string,object>)subscription)["start"] = now;
                 ((IDictionary<string,object>)client.subscriptions)[authenticated] = subscription;
                 // settle the flight and wake every waiter - resolve () also
                 // clears the registry entry, so the next refresh re-leads
@@ -1378,24 +1400,25 @@ public partial class kraken : ccxt.kraken
             // rethrows the leader's own failure and attaches the handler that
             // keeps an alone leader's rejection from killing the process
             await future;
-            subscription = this.safeDict(client.subscriptions, authenticated);
+            return this.safeString(this.safeDict(client.subscriptions, authenticated), "token");
         }
         return this.safeString(subscription, "token");
     }
 
-    public async virtual Task<IList<object>> watchPrivate(string? name, string? symbol = null, object since = null, object limit = null, object parameters = null)
+    public async virtual Task<IList<object>> watchPrivate(string name, string? symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         string? token = await this.authenticate();
         string subscriptionHash = "executions";
-        object messageHash = name;
-        string? symbolResolved = ((symbol != null)) ? this.symbol(symbol) : null;
-        if ((symbolResolved != null))
+        string messageHash = name;
+        string? symbolResolved = null;
+        if ((symbol != null))
         {
-            messageHash = add(messageHash, (":" + symbolResolved));
+            symbolResolved = this.symbol(symbol);
+            messageHash = ((name + ":") + symbolResolved);
         }
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "privateV2"));
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("privateV2") ? this.urlsApiSections["ws"]["privateV2"] : null));
         Int64 requestId = this.requestId();
         Dictionary<string, object> subscribe = new Dictionary<string, object>() {
             { "method", "subscribe" },
@@ -1410,7 +1433,7 @@ public partial class kraken : ccxt.kraken
             subscribe["params"] = this.deepExtend(subscribe["params"], parameters);
         }
         ccxt.pro.ArrayCache result = ((ccxt.pro.ArrayCache)await this.watch(url, messageHash, subscribe, subscriptionHash));
-        object limitResolved = limit;
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
             limitResolved = result.getLimit(symbolResolved, limit);
@@ -1429,14 +1452,14 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        ((IDictionary<string,object>)parameters)["snap_trades"] = true;
+        parameters["snap_trades"] = true;
         return ccxt.BaseExchange.ToTradeList(await this.watchPrivate("myTrades", symbol, since, limit, parameters));
     }
 
-    public virtual void handleMyTrades(WebSocketClient client, Dictionary<string, object> message, object subscription = null)
+    public virtual void handleMyTrades(WebSocketClient client, Dictionary<string, object> message, IDictionary<string, object>? subscription = null)
     {
         //
         //     {
@@ -1470,7 +1493,7 @@ public partial class kraken : ccxt.kraken
         //     }
         //
         List<object> allTrades = this.safeList(message, "data", new List<object>() {});
-        int allTradesLength = (allTrades?.Count ?? 0);
+        int allTradesLength = allTrades.Count;
         if (allTradesLength > 0)
         {
             if ((this.myTrades == null))
@@ -1480,13 +1503,16 @@ public partial class kraken : ccxt.kraken
             }
             ccxt.pro.ArrayCache stored = this.myTrades;
             Dictionary<string, object> symbols = new Dictionary<string, object>() {};
-            for (int i = 0; i < (allTrades?.Count ?? 0); i++)
+            for (int i = 0; i < allTrades.Count; i++)
             {
                 IDictionary<string, object> trade = this.safeDict(allTrades, i, new Dictionary<string, object>() {});
                 ccxt.Trade parsed = this.parseWsTrade(trade);
                 stored.append(ccxt.BaseExchange.FromTrade(parsed));
-                string symbol = parsed.symbol;
-                symbols[(string)symbol] = true;
+                string? symbol = parsed.symbol;
+                if ((symbol != null))
+                {
+                    symbols[(string)symbol] = true;
+                }
             }
             string name = "myTrades";
             client.resolve(this.myTrades, name);
@@ -1499,7 +1525,7 @@ public partial class kraken : ccxt.kraken
         }
     }
 
-    public override ccxt.Trade parseWsTrade(object trade, object market = null)
+    public override ccxt.Trade parseWsTrade(object trade, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1531,9 +1557,9 @@ public partial class kraken : ccxt.kraken
             symbol = this.safeString(market, "symbol");
         }
         Dictionary<string, object> fee = null;
-        if ((trade != null && ((IDictionary<string, object>)trade).ContainsKey("fees")))
+        List<object> fees = this.safeList(trade, "fees");
+        if ((fees != null))
         {
-            List<object> fees = this.safeList(trade, "fees", new List<object>() {});
             IDictionary<string, object> firstFee = this.safeDict(fees, 0, new Dictionary<string, object>() {});
             fee = new Dictionary<string, object>() {
                 { "cost", this.safeNumber(firstFee, "qty") },
@@ -1575,7 +1601,7 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] maximum number of orderic to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         return ccxt.BaseExchange.ToOrderList(await this.watchPrivate("orders", symbol, since, limit, this.extend(parameters, new Dictionary<string, object>() {             { "snap_orders", true },         })));
@@ -1611,7 +1637,7 @@ public partial class kraken : ccxt.kraken
         //     }
         //
         List<object> allOrders = this.safeList(message, "data", new List<object>() {});
-        int allOrdersLength = (allOrders?.Count ?? 0);
+        int allOrdersLength = allOrders.Count;
         if (allOrdersLength > 0)
         {
             Int64? limit = this.safeInteger(this.options, "ordersLimit", 1000);
@@ -1621,7 +1647,7 @@ public partial class kraken : ccxt.kraken
             }
             ccxt.pro.ArrayCache stored = this.orders;
             Dictionary<string, object> symbols = new Dictionary<string, object>() {};
-            for (int i = 0; i < (allOrders?.Count ?? 0); i++)
+            for (int i = 0; i < allOrders.Count; i++)
             {
                 IDictionary<string, object> order = this.safeDict(allOrders, i, new Dictionary<string, object>() {});
                 string? id = this.safeString(order, "order_id");
@@ -1632,13 +1658,13 @@ public partial class kraken : ccxt.kraken
                 Dictionary<string, object> newOrder = ccxt.BaseExchange.FromOrder(parsed);
                 if ((previousOrder != null))
                 {
-                    Dictionary<string, object> newRawOrder = this.extend((previousOrder != null && previousOrder.ContainsKey("info") ? previousOrder["info"] : null), (newOrder != null && newOrder.ContainsKey("info") ? newOrder["info"] : null));
+                    Dictionary<string, object> newRawOrder = this.extend((previousOrder != null && previousOrder.ContainsKey("info") ? previousOrder["info"] : null), (((object)parsed.info)));
                     newOrder = ccxt.BaseExchange.FromOrder(this.parseWsOrder(newRawOrder));
                 }
                 int length = (stored?.Count ?? 0);
                 if ((length == limit) && ((previousOrder == null)))
                 {
-                    object first = (stored != null && 0 < stored.Count ? stored[0] : null);
+                    IDictionary<string, object> first = this.safeDict(stored, 0);
                     IDictionary<string, object> symbolsByOrderId = this.safeDict(this.options, "symbolsByOrderId", new Dictionary<string, object>() {});
                     string? firstId = this.safeString(first, "id");
                     if (((firstId != null)) && (((firstId != null) && symbolsByOrderId.ContainsKey(firstId))))
@@ -1736,7 +1762,7 @@ public partial class kraken : ccxt.kraken
         });
     }
 
-    public async virtual Task<object> watchMultiHelper(string unifiedName, object channelName, object symbols = null, object subscriptionArgs = null, object parameters = null)
+    public async virtual Task<object> watchMultiHelper(string unifiedName, string channelName, IList<object>? symbols = null, object subscriptionArgs = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
@@ -1767,8 +1793,13 @@ public partial class kraken : ccxt.kraken
             { "req_id", this.requestId() },
         };
         request["params"] = this.deepExtend(request["params"], parameters);
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "publicV2"));
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("publicV2") ? this.urlsApiSections["ws"]["publicV2"] : null));
         return await this.watchMultiple(url, messageHashes, request, messageHashes, subscriptionArgs);
+    }
+
+    protected async Task<T> watchMultiHelperTyped<T>(string unifiedName, string channelName, IList<object>? symbols = null, object subscriptionArgs = null, IDictionary<string, object>? parameters = null)
+    {
+        return (T)(await this.watchMultiHelper(unifiedName, channelName, symbols, subscriptionArgs, parameters));
     }
 
     /**
@@ -1779,13 +1810,13 @@ public partial class kraken : ccxt.kraken
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> WatchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> WatchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         string? token = await this.authenticate();
         string messageHash = "balances";
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "privateV2"));
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("privateV2") ? this.urlsApiSections["ws"]["privateV2"] : null));
         Int64 requestId = this.requestId();
         Dictionary<string, object> subscribe = new Dictionary<string, object>() {
             { "method", "subscribe" },
@@ -1833,38 +1864,39 @@ public partial class kraken : ccxt.kraken
             this.balance = new Dictionary<string, object>() {};
         }
         this.balance[type] = this.safeDict(this.balance, type, new Dictionary<string, object>() {});
-        ((IDictionary<string,object>)(this.balance != null && this.balance.ContainsKey(type) ? this.balance[type] : null))["info"] = message;
+        IDictionary<string, object> balance = this.safeDict(this.balance, type, new Dictionary<string, object>() {});
+        balance["info"] = message;
         List<object> data = this.safeList(message, "data", new List<object>() {});
-        for (int i = 0; i < (data?.Count ?? 0); i++)
+        for (int i = 0; i < data.Count; i++)
         {
             string? currencyId = this.safeString(data[i], "asset");
             string code = this.safeCurrencyCode(currencyId);
             Dictionary<string, object> account = this.account();
             string? eq = this.safeString(data[i], "balance");
             account["total"] = eq;
-            ((IDictionary<string,object>)(this.balance != null && this.balance.ContainsKey(type) ? this.balance[type] : null))[code] = account;
+            balance[(string)code] = account;
         }
-        this.balance[type] = this.safeBalance((this.balance != null && this.balance.ContainsKey(type) ? this.balance[type] : null));
+        this.balance[type] = this.safeBalance(balance);
         string? channel = this.safeString(message, "channel");
-        client.resolve((this.balance != null && this.balance.ContainsKey(type) ? this.balance[type] : null), channel);
+        client.resolve((this.balance != null && type != null && this.balance.ContainsKey(type) ? this.balance[type] : null), channel);
     }
 
-    public virtual string? getMessageHash(object unifiedElementName, object subChannelName = null, object symbol = null)
+    public virtual string? getMessageHash(string unifiedElementName, string? subChannelName = null, string? symbol = null)
     {
         // unifiedElementName can be : orderbook, trade, ticker, bidask ...
         // subChannelName only applies to channel that needs specific variation (i.e. depth_50, depth_100..) to be selected
         bool withSymbol = (symbol != null);
-        object messageHash = unifiedElementName;
+        string messageHash = unifiedElementName;
         if (!withSymbol)
         {
-            messageHash = add(messageHash, "s");
+            messageHash = (messageHash == null ? null : messageHash + "s");
         } else
         {
-            messageHash = add(messageHash, ("@" + (symbol)));
+            messageHash = (messageHash == null ? null : messageHash + (string)(object)(("@" + symbol)));
         }
         if ((subChannelName != null))
         {
-            messageHash = add(messageHash, ("#" + (subChannelName)));
+            messageHash = (messageHash == null ? null : messageHash + (string)(object)(("#" + subChannelName)));
         }
         return ((string?)((object)(messageHash)));
     }
@@ -1901,7 +1933,7 @@ public partial class kraken : ccxt.kraken
         }
     }
 
-    public virtual object handleUnsubscriptionStatus(WebSocketClient client, Dictionary<string, object> message)
+    public virtual Dictionary<string, object> handleUnsubscriptionStatus(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         // one acknowledgement per symbol in the unsubscribe request
@@ -1925,13 +1957,14 @@ public partial class kraken : ccxt.kraken
                 { "topic", "trades" },
                 { "symbols", new List<object>() {symbol} },
             });
-            this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash));
+            string unsubHash = ("unsubscribe:" + subMessageHash);
+            this.cleanUnsubscription(client, subMessageHash, unsubHash);
         } else if (channel == "ohlc")
         {
-            Int64? interval = this.safeInteger(result, "interval");
+            string? interval = this.safeString(result, "interval");
             string? timeframe = this.findTimeframe(interval);
             string? subMessageHash = this.getMessageHash("ohlcv", null, symbol);
-            string unsubMessageHash = ("unsubscribe:" + this.getMessageHash("ohlcv", this.numberToString(interval), symbol));
+            string unsubMessageHash = ("unsubscribe:" + this.getMessageHash("ohlcv", interval, symbol));
             this.cleanCache(new Dictionary<string, object>() {
                 { "topic", "ohlcv" },
                 { "symbolsAndTimeframes", new List<object>() {new List<object>() {symbol, timeframe}} },
@@ -1941,7 +1974,7 @@ public partial class kraken : ccxt.kraken
         return message;
     }
 
-    public virtual bool? handleErrorMessage(WebSocketClient client, Dictionary<string, object> message)
+    public virtual bool handleErrorMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //     {
@@ -1966,26 +1999,24 @@ public partial class kraken : ccxt.kraken
         if ((errorMessage != null))
         {
             string? requestId = this.safeString2(message, "reqid", "req_id");
-            object broad = getValue((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("ws") ? ((IDictionary<string, object>)this.exceptions)["ws"] : null), "broad");
-            string? broadKey = this.findBroadlyMatchedKey(broad, errorMessage);
-            object exception = null;
-            if ((broadKey == null))
-            {
-                exception = new ExchangeError(                errorMessage); // c# requirement to convert the errorMessage to string
-            } else
-            {
-                exception = this.newException(getValue(broad, broadKey), errorMessage);
-            }
             if ((requestId != null))
             {
-                client.reject(exception, requestId);
+                IDictionary<string, object> broad = this.safeDict((this.exceptions != null && this.exceptions.ContainsKey("ws") ? this.exceptions["ws"] : null), "broad");
+                try
+                {
+                    this.throwBroadlyMatchedException(this.exceptionsWsBroad, errorMessage, errorMessage);
+                    throw new ExchangeError (errorMessage) ;
+                } catch(Exception e)
+                {
+                    client.reject(e, requestId);
+                }
             }
-            return ((bool?)((object)(false)));
+            return false;
         }
-        return ((bool?)((object)(true)));
+        return true;
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         string? channel = this.safeString(message, "channel");
         if ((channel != null))
@@ -2012,7 +2043,7 @@ public partial class kraken : ccxt.kraken
                 DynamicInvoker.InvokeMethod(method, new object[] { client, message});
             }
         }
-        if ((this.handleErrorMessage(client, (Dictionary<string, object>)message) == true))
+        if ((this.handleErrorMessage(client, message) == true))
         {
             string? eventVar = this.safeString2(message, "event", "method");
             Dictionary<string, object> methods = new Dictionary<string, object>() {

@@ -1,9 +1,11 @@
 import bitstampRest from '../bitstamp.js';
-import type { Int, Str, OrderBook, Order, Trade, Dict, NullableDict, Market, Bool, FundingRate } from '../base/types.js';
+import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
+import type { Int, Str, OrderBook, Order, Trade, Dict, NullableDict, Market, FundingRate } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class bitstamp extends bitstampRest {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name bitstamp#watchOrderBook
@@ -38,8 +40,8 @@ export default class bitstamp extends bitstampRest {
     unWatchChannel(channel: string, subHash: string, topic: string, symbols: string[], params?: Dict): Promise<any>;
     handleOrderBook(client: Client, message: Dict): void;
     handleBookDelta(orderbook: WsOrderBook, delta: any): void;
-    handleBidAsks(bookSide: any, bidAsks: any[]): void;
-    getCacheIndex(orderbook: any, deltas: any): number;
+    handleBidAsks(bookSide: OrderBookSide, bidAsks: any[]): void;
+    getCacheIndex(orderbook: NullableDict, deltas: any[]): number;
     /**
      * @method
      * @name bitstamp#watchTrades
@@ -133,9 +135,9 @@ export default class bitstamp extends bitstampRest {
      * @param {string[]} symbols the symbols to remove from the cache
      * @returns {object} the new cache holding the remaining entries
      */
-    pruneCachedBySymbols(newCache: any, cache: any, symbols: string[]): any;
+    pruneCachedBySymbols(newCache: ArrayCacheBySymbolById, cache: ArrayCache, symbols: string[]): ArrayCache;
     handleSubject(client: Client, message: Dict): void;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
     authenticate(params?: Dict): Promise<void>;
     subscribePrivate(subscription: Dict, messageHash: string, params?: Dict): Promise<any>;

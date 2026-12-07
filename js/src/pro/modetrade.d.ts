@@ -1,9 +1,9 @@
 import modetradeRest from '../modetrade.js';
-import type { Balances, Dict, Int, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, Market, NullableDict } from '../base/types.js';
+import type { Balances, Dict, Int, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, Market, NullableDict, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class modetrade extends modetradeRest {
-    describe(): any;
-    requestId(url: string): number;
+    describe(): Dict;
+    requestId(url: string): int;
     watchPublic(messageHash: string, message: Dict): Promise<any>;
     /**
      * @method
@@ -114,7 +114,7 @@ export default class modetrade extends modetradeRest {
     watchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     parseWsOrder(order: Dict, market?: Market): Order;
     handleOrderUpdate(client: Client, message: Dict): void;
-    handleOrder(client: Client, message: Dict, topic: Str): void;
+    handleOrder(client: Client, message: Dict, topic: string): void;
     handleMyTrade(client: Client, message: Dict): void;
     /**
      * @method

@@ -9,7 +9,7 @@ import { AuthenticationError, RateLimitExceeded, BadRequest, BadSymbol, Exchange
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
 import { ecdsa, eddsa } from './base/functions/crypto.js';
-import type { Balances, Currency, CurrencyInterface, FundingRateHistory, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, Leverage, Currencies, TradingFees, OrderRequest, Dict, int, LedgerEntry, FundingRate, FundingRates, FundingHistory, MarginMode, MarginModes, MarginModification, OpenInterest, OpenInterests, Position, NullableDict, FeeString, Status, Endpoint, List } from './base/types.js';
+import type { Balances, Currency, CurrencyInterface, FundingRateHistory, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction, Leverage, Currencies, TradingFees, OrderRequest, Dict, int, LedgerEntry, FundingRate, FundingRates, FundingHistory, MarginMode, MarginModes, MarginModification, OpenInterest, OpenInterests, Position, NullableDict, FeeString, Status, Endpoint, List, Bool } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -18,7 +18,7 @@ import type { Balances, Currency, CurrencyInterface, FundingRateHistory, Int, Ma
  * @augments Exchange
  */
 export default class woofipro extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'woofipro',
             'name': 'WOOFI PRO',
@@ -601,7 +601,7 @@ export default class woofipro extends Exchange {
         }
         const settleId = this.safeString (parts, 2);
         const settle = this.safeCurrencyCode (settleId);
-        const symbol = base + '/' + quote + ':' + settle;
+        const symbol = base + '/' + quote + ':' + quote;
         return this.safeMarketStructure ({
             'id': marketId,
             'symbol': symbol,
@@ -750,7 +750,8 @@ export default class woofipro extends Exchange {
             if (parsed === undefined) {
                 throw new ExchangeError (this.id + ' fetchCurrencies() could not resolve parsed');
             }
-            result[parsed['code']] = parsed;
+            const parsedCode: string = this.safeString (parsed, 'code', '');
+            result[parsedCode] = parsed;
         }
         return result;
     }
@@ -815,7 +816,7 @@ export default class woofipro extends Exchange {
         });
     }
 
-    parseTokenAndFeeTemp (item: Dict, feeTokenKey: string, feeAmountKey: string) {
+    parseTokenAndFeeTemp (item: Dict, feeTokenKey: string, feeAmountKey: string): FeeString {
         const feeCost = this.safeString (item, feeAmountKey);
         let fee: FeeString = undefined;
         if (feeCost !== undefined) {
@@ -857,16 +858,15 @@ export default class woofipro extends Exchange {
         //         "is_maker": "1"
         //     }
         //
-        const isFromFetchOrder = ('id' in trade);
+        const isFromFetchOrder = (this.safeString (trade, 'id') !== undefined);
         const timestamp = this.safeInteger (trade, 'executed_timestamp');
         const marketId = this.safeString (trade, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const price = this.safeString (trade, 'executed_price');
         const amount = this.safeString (trade, 'executed_quantity');
         const order_id = this.safeString (trade, 'order_id');
-        const fee = this.parseTokenAndFeeTemp (trade, 'fee_asset', 'fee');
-        const cost = Precise.stringMul (price, amount);
+        const fee = this.parseTokenAndFeeTemp (this.extend ({}, trade), 'fee_asset', 'fee');
         const side = this.safeStringLower (trade, 'side');
         const id = this.safeString (trade, 'id');
         let takerOrMaker: Str = undefined;
@@ -882,7 +882,7 @@ export default class woofipro extends Exchange {
             'side': side,
             'price': price,
             'amount': amount,
-            'cost': cost,
+            'cost': Precise.stringMul (price, amount),
             'order': order_id,
             'takerOrMaker': takerOrMaker,
             'type': undefined,
@@ -934,7 +934,7 @@ export default class woofipro extends Exchange {
         return this.parseTrades (rows, market, since, limit);
     }
 
-    override parseFundingRate (fundingRate: any, market: Market = undefined): FundingRate {
+    override parseFundingRate (fundingRate: NullableDict, market: Market = undefined): FundingRate {
         //
         //         {
         //             "symbol":"PERP_AAVE_USDT",
@@ -1720,7 +1720,7 @@ export default class woofipro extends Exchange {
         const clientOrderId = this.omitZero (this.safeString2 (order, 'client_order_id', 'clientOrderId')); // Somehow, this always returns 0 for limit order
         const marketId = this.safeString (order, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const price = this.safeString2 (order, 'order_price', 'price');
         const amount = this.safeString2 (order, 'order_quantity', 'quantity'); // This is base amount
         const cost = this.safeString2 (order, 'order_amount', 'amount'); // This is quote amount
@@ -1733,8 +1733,7 @@ export default class woofipro extends Exchange {
         const side = this.safeStringLower (order, 'side');
         const filled = this.safeStringN (order, [ 'total_executed_quantity', 'totalExecutedQuantity', 'executed_quantity', 'executed' ]);
         const average = this.omitZero (this.safeString2 (order, 'average_executed_price', 'averageExecutedPrice'));
-        const remaining = Precise.stringSub (amount, filled);
-        const fee = this.safeValue2 (order, 'total_fee', 'totalFee');
+        const fee = this.safeNumber2 (order, 'total_fee', 'totalFee');
         const feeCurrency = this.safeString2 (order, 'fee_asset', 'feeAsset');
         const transactions = this.safeList (order, 'Transactions');
         const triggerPrice = this.safeNumber (order, 'triggerPrice');
@@ -1774,7 +1773,7 @@ export default class woofipro extends Exchange {
             'average': average,
             'amount': amount,
             'filled': filled,
-            'remaining': remaining, // TO_DO
+            'remaining': Precise.stringSub (amount, filled), // TO_DO
             'cost': cost,
             'trades': transactions,
             'fee': {
@@ -1858,10 +1857,11 @@ export default class woofipro extends Exchange {
         const hasStopLoss = (stopLoss !== undefined);
         const hasTakeProfit = (takeProfit !== undefined);
         const algoType = this.safeString (params, 'algoType');
-        const isConditional = triggerPrice !== undefined || hasStopLoss || hasTakeProfit || (this.safeValue (params, 'childOrders') !== undefined);
+        const paramsChildOrders = this.safeList (params, 'childOrders');
+        const isConditional = triggerPrice !== undefined || hasStopLoss || hasTakeProfit || (paramsChildOrders !== undefined);
         const isMarket = orderType === 'MARKET';
         const timeInForce = this.safeStringLower (params, 'timeInForce');
-        const postOnly = this.isPostOnly (isMarket, undefined, params);
+        const postOnly = this.isPostOnly (isMarket, false, params);
         const orderQtyKey = isConditional ? 'quantity' : 'order_quantity';
         const priceKey = isConditional ? 'price' : 'order_price';
         const typeKey = isConditional ? 'type' : 'order_type';
@@ -1962,7 +1962,8 @@ export default class woofipro extends Exchange {
         const triggerPrice = this.safeString2 (params, 'triggerPrice', 'stopPrice');
         const stopLoss = this.safeDict (params, 'stopLoss');
         const takeProfit = this.safeDict (params, 'takeProfit');
-        const isConditional = triggerPrice !== undefined || stopLoss !== undefined || takeProfit !== undefined || (this.safeList (params, 'childOrders') !== undefined);
+        const paramsChildOrders = this.safeList (params, 'childOrders');
+        const isConditional = triggerPrice !== undefined || stopLoss !== undefined || takeProfit !== undefined || (paramsChildOrders !== undefined);
         let response: NullableDict = undefined;
         if (isConditional) {
             response = await this.v1PrivatePostAlgoOrder (request);
@@ -2022,13 +2023,14 @@ export default class woofipro extends Exchange {
             const marketId = this.safeString (rawOrder, 'symbol');
             const type = this.safeString (rawOrder, 'type');
             const side = this.safeString (rawOrder, 'side');
-            const amount = this.safeValue (rawOrder, 'amount');
-            const price = this.safeValue (rawOrder, 'price');
+            const amount = this.safeNumber (rawOrder, 'amount');
+            const price = this.safeNumber (rawOrder, 'price');
             const orderParams = this.safeDict (rawOrder, 'params', {});
             const triggerPrice = this.safeString2 (orderParams, 'triggerPrice', 'stopPrice');
             const stopLoss = this.safeDict (orderParams, 'stopLoss');
             const takeProfit = this.safeDict (orderParams, 'takeProfit');
-            const isConditional = triggerPrice !== undefined || stopLoss !== undefined || takeProfit !== undefined || (this.safeList (orderParams, 'childOrders') !== undefined);
+            const paramsChildOrders = this.safeList (orderParams, 'childOrders');
+            const isConditional = triggerPrice !== undefined || stopLoss !== undefined || takeProfit !== undefined || (paramsChildOrders !== undefined);
             if (isConditional) {
                 throw new NotSupported (this.id + ' createOrders() only support non-stop order');
             }
@@ -2091,7 +2093,8 @@ export default class woofipro extends Exchange {
         if (triggerPrice !== undefined) {
             request['triggerPrice'] = this.priceToPrecision (symbol, triggerPrice);
         }
-        const isConditional = (triggerPrice !== undefined) || (this.safeValue (params, 'childOrders') !== undefined);
+        const paramsChildOrders = this.safeList (params, 'childOrders');
+        const isConditional = (triggerPrice !== undefined) || (paramsChildOrders !== undefined);
         const orderQtyKey = isConditional ? 'quantity' : 'order_quantity';
         const priceKey = isConditional ? 'price' : 'order_price';
         if (price !== undefined) {
@@ -2111,7 +2114,7 @@ export default class woofipro extends Exchange {
             const orderType = type.toUpperCase ();
             const timeInForce = this.safeStringLower (paramsOmitted, 'timeInForce');
             const isMarket = orderType === 'MARKET';
-            const postOnly = this.isPostOnly (isMarket, undefined, paramsOmitted);
+            const postOnly = this.isPostOnly (isMarket, false, paramsOmitted);
             if (postOnly) {
                 request['order_type'] = 'POST_ONLY';
             } else if (timeInForce === 'fok') {
@@ -2243,7 +2246,7 @@ export default class woofipro extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const clientOrderIds = this.safeListN (params, [ 'clOrdIDs', 'clientOrderIds', 'client_order_ids' ]);
+        const clientOrderIds: Strings = this.safeListN (params, [ 'clOrdIDs', 'clientOrderIds', 'client_order_ids' ]);
         const paramsOmitted: Dict = this.omit (params, [ 'clOrdIDs', 'clientOrderIds', 'client_order_ids' ]);
         const request: Dict = {};
         let response: NullableDict = undefined;
@@ -2390,9 +2393,11 @@ export default class woofipro extends Exchange {
         //     }
         // }
         //
-        const orders = this.safeDict (response, 'data', response);
-        const parsedOrders = (orders === undefined) ? {} : orders;
-        return this.parseOrder (parsedOrders, market);
+        let parsedOrders: NullableDict = this.safeDict (response, 'data', response);
+        if (parsedOrders === undefined) {
+            parsedOrders = {};
+        }
+        return this.parseOrder (this.extend ({}, parsedOrders), market);
     }
 
     /**
@@ -2654,7 +2659,7 @@ export default class woofipro extends Exchange {
         return this.parseTrades (trades, market, since, limit, paramsUntil);
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         const result: Dict = {
             'info': response,
         };
@@ -2700,11 +2705,11 @@ export default class woofipro extends Exchange {
         //     }
         // }
         //
-        const data = this.safeDict (response, 'data');
+        const data = this.safeDict (response, 'data', {});
         return this.parseBalance (data);
     }
 
-    async getAssetHistoryRows (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<any> {
+    async getAssetHistoryRows (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dict[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -2712,7 +2717,7 @@ export default class woofipro extends Exchange {
         let currency: Currency = undefined;
         if (code !== undefined) {
             currency = this.currency (code);
-            request['balance_token'] = currency['id'];
+            request['balance_token'] = this.safeString (currency, 'id');
         }
         if (since !== undefined) {
             request['start_t'] = since;
@@ -2752,7 +2757,8 @@ export default class woofipro extends Exchange {
         // }
         //
         const data = this.safeDict (response, 'data', {});
-        return [ currency, this.safeList (data, 'rows', []) ];
+        const rows: Dict[] = this.safeList (data, 'rows', []);
+        return rows;
     }
 
     override parseLedgerEntry (item: Dict, currency: Currency = undefined): LedgerEntry {
@@ -2803,9 +2809,11 @@ export default class woofipro extends Exchange {
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
     override async fetchLedger (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<LedgerEntry[]> {
-        const currencyRows = await this.getAssetHistoryRows (code, since, limit, params);
-        const currency = this.safeValue (currencyRows, 0);
-        const rows = this.safeList (currencyRows, 1);
+        const rows = await this.getAssetHistoryRows (code, since, limit, params);
+        let currency: Currency = undefined;
+        if (code !== undefined) {
+            currency = this.currency (code);
+        }
         return this.parseLedger (rows, currency, since, limit, params);
     }
 
@@ -2904,9 +2912,11 @@ export default class woofipro extends Exchange {
      */
     override async fetchDepositsWithdrawals (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Transaction[]> {
         const request: Dict = {};
-        const currencyRows = await this.getAssetHistoryRows (code, since, limit, this.extend (request, params));
-        const currency = this.safeValue (currencyRows, 0);
-        const rows = this.safeList (currencyRows, 1);
+        const rows = await this.getAssetHistoryRows (code, since, limit, this.extend (request, params));
+        let currency: Currency = undefined;
+        if (code !== undefined) {
+            currency = this.currency (code);
+        }
         //
         //     {
         //         "rows":[],
@@ -2918,11 +2928,7 @@ export default class woofipro extends Exchange {
         //         "success":true
         //     }
         //
-        let rowsList: Dict[] = [];
-        if (rows !== undefined) {
-            rowsList = rows;
-        }
-        return this.parseTransactions (rowsList, currency, since, limit, params);
+        return this.parseTransactions (rows, currency, since, limit, params);
     }
 
     async getWithdrawNonce (params: Dict = {}): Promise<Num> {
@@ -2947,8 +2953,8 @@ export default class woofipro extends Exchange {
 
     signHash (hash: string, privateKey: string): string {
         const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
-        const r = signature['r'];
-        const s = signature['s'];
+        const r = this.safeString (signature, 'r', '');
+        const s = this.safeString (signature, 's', '');
         const v = this.intToBase16 (this.sum (27, signature['v']));
         return '0x' + r.padStart (64, '0') + s.padStart (64, '0') + v;
     }
@@ -3011,7 +3017,7 @@ export default class woofipro extends Exchange {
             'chainId': this.parseToInt (chainId),
             'receiver': address,
             'token': codeUpper,
-            'amount': amount.toString (),
+            'amount': this.numberToString (amount),
             'withdrawNonce': withdrawNonce,
             'timestamp': nonce,
         };
@@ -3100,7 +3106,8 @@ export default class woofipro extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const marginModes = await this.fetchMarginModes ([ market['symbol'] ], params);
+        const marketSymbol: string = this.safeString (market, 'symbol', '');
+        const marginModes = await this.fetchMarginModes ([ marketSymbol ], params);
         const marginMode = this.safeDict (marginModes, market['symbol']);
         if (marginMode === undefined) {
             throw new BadSymbol (this.id + ' fetchMarginMode() did not return a margin mode for ' + market['symbol']);
@@ -3484,7 +3491,7 @@ export default class woofipro extends Exchange {
         return this.parsePositions (positions, symbols);
     }
 
-    override nonce (): number {
+    override nonce (): int {
         return this.milliseconds ();
     }
 
@@ -3512,9 +3519,16 @@ export default class woofipro extends Exchange {
                 if (!isSandboxMode) {
                     const brokerId = this.safeString (this.options, 'brokerId', 'CCXT');
                     if (path === 'batch-order') {
-                        const ordersList = this.safeList (requestParams, 'orders', []);
+                        const ordersList: Dict[] = this.safeList (requestParams, 'orders', []);
+                        const taggedOrders: Dict[] = [];
+                        let hasOrders = false;
                         for (let i = 0; i < ordersList.length; i++) {
-                            requestParams['orders'][i]['order_tag'] = brokerId;
+                            const orderRow = this.extend (ordersList[i], { 'order_tag': brokerId });
+                            taggedOrders.push (orderRow);
+                            hasOrders = true;
+                        }
+                        if (hasOrders) {
+                            requestParams['orders'] = taggedOrders;
                         }
                     } else {
                         requestParams['order_tag'] = brokerId;
@@ -3525,11 +3539,9 @@ export default class woofipro extends Exchange {
             let auth = '';
             const ts = this.nonce ().toString ();
             url += pathWithParams;
-            let apiKey = this.apiKey;
-            if (apiKey.indexOf ('ed25519:') < 0) {
-                apiKey = 'ed25519:' + apiKey;
-            }
-            requestHeaders = {
+            const hasKeyPrefix = this.apiKey.indexOf ('ed25519:') >= 0;
+            const apiKey = (hasKeyPrefix) ? this.apiKey : ('ed25519:' + this.apiKey);
+            const authHeaders: Dict = {
                 'orderly-account-id': this.accountId,
                 'orderly-key': apiKey,
                 'orderly-timestamp': ts,
@@ -3538,32 +3550,30 @@ export default class woofipro extends Exchange {
             if (method === 'POST' || method === 'PUT') {
                 requestBody = this.json (requestParams);
                 auth += requestBody;
-                requestHeaders['content-type'] = 'application/json';
+                authHeaders['content-type'] = 'application/json';
             } else {
                 if (Object.keys (requestParams).length > 0) {
                     url += '?' + this.urlencode (requestParams);
                     auth += '?' + this.rawencode (requestParams);
                 }
-                requestHeaders['content-type'] = 'application/x-www-form-urlencoded';
+                authHeaders['content-type'] = 'application/x-www-form-urlencoded';
                 if (method === 'DELETE') {
                     requestBody = '';
                 }
             }
             let secret = this.secret;
-            const rawSecret: string = this.secret;
-            if (rawSecret.indexOf ('ed25519:') >= 0) {
-                const parts = rawSecret.split ('ed25519:');
+            if (this.secret.indexOf ('ed25519:') >= 0) {
+                const parts = this.secret.split ('ed25519:');
                 secret = parts[1];
             }
             const signature = eddsa (this.encode (auth), this.base58ToBinary (secret), ed25519);
-            requestHeaders['orderly-signature'] = this.urlencodeBase64 (this.base64ToBinary (signature));
+            authHeaders['orderly-signature'] = this.urlencodeBase64 (this.base64ToBinary (signature));
+            requestHeaders = authHeaders;
         }
-        const bodyResult = requestBody;
-        const headersResult = requestHeaders;
-        return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult };
+        return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -3571,9 +3581,9 @@ export default class woofipro extends Exchange {
         //     400 Bad Request {"success":false,"code":-1012,"message":"Amount is required for buy market orders when margin disabled."}
         //                     {"code":"-1011","message":"The system is under maintenance.","success":false}
         //
-        const success = this.safeBool (response, 'success');
+        const success = this.safeBool (response, 'success', false);
         const errorCode = this.safeString (response, 'code');
-        if (success !== true) {
+        if (!success) {
             const feedback = this.id + ' ' + this.json (response);
             this.throwBroadlyMatchedException (this.exceptions['broad'], body, feedback);
             this.throwExactlyMatchedException (this.exceptions['exact'], errorCode, feedback);

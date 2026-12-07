@@ -7,7 +7,7 @@
 //  ---------------------------------------------------------------------------
 import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/bitget.js';
-import { ExchangeError, ExchangeNotAvailable, NotSupported, OnMaintenance, ArgumentsRequired, BadRequest, AccountSuspended, InvalidAddress, PermissionDenied, DDoSProtection, InsufficientFunds, InvalidNonce, CancelPending, InvalidOrder, OrderNotFound, AuthenticationError, RequestTimeout, BadSymbol, RateLimitExceeded, RestrictedLocation } from './base/errors.js';
+import { ExchangeError, ExchangeNotAvailable, NotSupported, OnMaintenance, ArgumentsRequired, BadRequest, AccountSuspended, InvalidAddress, PermissionDenied, DDoSProtection, InsufficientFunds, InvalidNonce, CancelPending, InvalidOrder, OrderNotFound, AuthenticationError, RequestTimeout, BadSymbol, RateLimitExceeded, RestrictedLocation, MarketClosed } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
 //  ---------------------------------------------------------------------------
@@ -1615,6 +1615,7 @@ export default class bitget extends Exchange {
                     'invalid start time': BadRequest, // start time is a date 30 days ago; or start time is a date in the future
                     'invalid end time': BadRequest, // end time is a date 30 days ago; or end time is a date in the future
                     '20003': ExchangeError, // operation failed, {"status":"error","ts":1595730308979,"err_code":"bad-request","err_msg":"20003"}
+                    '25102': MarketClosed, // {"code":"25102","msg":"The symbol is currently suspended. Please refer to official announcements for the specific reopening time.","requestTime":1796138515891,"data":null}
                     '01001': ExchangeError, // order failed, {"status":"fail","err_code":"01001","err_msg":"系统异常，请稍后重试"}
                     '40085': PermissionDenied, // {"code":"40085","msg":"You are in Unified Account mode, and the Classic Account API is not supported at this time","requestTime":1790329761103,"data":null}
                     '40024': RestrictedLocation, // {"code":"40024","msg":"The currency is a regional currency and does not meet the purchase conditions.","requestTime":1765282460733,"data":null}
@@ -2054,8 +2055,8 @@ export default class bitget extends Exchange {
         }
         let productType = this.safeString2(paramsSubType, 'productType', 'category', defaultProductType);
         if ((productType === undefined) && (market !== undefined)) {
-            const settle = market['settle'];
-            if (market['spot'] === true) {
+            const settle = this.safeString(market, 'settle');
+            if (this.safeBool(market, 'spot', false)) {
                 let marginMode = undefined;
                 [marginMode, paramsSubType] = this.handleMarginModeAndParams('handleProductTypeAndParams', paramsSubType);
                 if (marginMode !== undefined) {
@@ -2093,7 +2094,8 @@ export default class bitget extends Exchange {
     async handleUTAAndParams(params, methodName, defaultValue = false) {
         const [uta, paramsUta] = this.handleOptionAndParams(params, methodName, 'uta');
         if (uta !== undefined) {
-            return [uta, paramsUta];
+            const utaFlag = this.safeBool([uta], 0);
+            return [(utaFlag === true), paramsUta];
         }
         if (this.checkRequiredCredentials(false)) {
             // use the api to determine if the account is uta or not
@@ -2153,7 +2155,7 @@ export default class bitget extends Exchange {
         }
         const [stock, paramsStock] = this.handleOptionBoolAndParams(params, 'fetchMarkets', 'stock', false);
         const [uta, paramsUTA] = await this.handleUTAAndParams(paramsStock, 'fetchMarkets', false);
-        if ((stock === true) || (uta === true)) {
+        if (stock || (uta === true)) {
             return await this.fetchUtaMarkets(paramsUTA);
         }
         return await this.fetchDefaultMarkets(paramsUTA);
@@ -2308,8 +2310,8 @@ export default class bitget extends Exchange {
                 continue;
             }
             const parsedMarket = this.parseMarket(market);
-            if ((parsedMarket !== undefined) && parsedMarket['spot']) {
-                const marketId = parsedMarket['id'];
+            if ((parsedMarket !== undefined) && this.safeBool(parsedMarket, 'spot', false)) {
+                const marketId = this.safeString(parsedMarket, 'id', '');
                 const instrument = this.safeDict(spotInstruments, marketId);
                 if (instrument !== undefined) {
                     // only the stock flag is needed, read it directly instead of re-parsing the whole instrument
@@ -2394,7 +2396,7 @@ export default class bitget extends Exchange {
             if (symbolType === 'perpetual') {
                 type = 'swap';
                 swap = true;
-                symbol = symbol + ':' + settle;
+                symbol = base + '/' + quote + ':' + settle;
             }
             else if (symbolType === 'delivery') {
                 expiry = this.safeInteger(market, 'deliveryTime');
@@ -2404,27 +2406,32 @@ export default class bitget extends Exchange {
                 const yearPart = this.safeString(expiryParts, 0, '');
                 const dayPart = this.safeString(expiryParts, 2, '');
                 const year = yearPart.slice(2, 4);
-                const month = this.safeString(expiryParts, 1);
+                const month = expiryParts[1];
                 const day = dayPart.slice(0, 2);
-                const expiryString = year + month + day;
+                const monthDay = month + day;
+                const expiryString = year + monthDay;
                 type = 'future';
                 future = true;
-                symbol = symbol + ':' + settle + '-' + expiryString;
+                symbol = base + '/' + quote + ':' + settle + '-' + expiryString;
             }
             contract = true;
             inverse = (base === settle);
             linear = !inverse;
-            const priceDecimals = this.safeInteger(market, 'pricePlace');
-            const amountDecimals = this.safeInteger(market, 'volumePlace');
-            const priceStep = this.safeString(market, 'priceEndStep');
-            const amountStep = this.safeString(market, 'sizeMultiplier');
-            const precise = new Precise(priceStep);
-            precise.decimals = Math.max(precise.decimals, priceDecimals);
+            const pricePlaces = this.safeInteger(market, 'pricePlace');
+            const volumePlaces = this.safeInteger(market, 'volumePlace');
+            const priceEndStep = this.safeString(market, 'priceEndStep');
+            const sizeMultiplier = this.safeString(market, 'sizeMultiplier');
+            const precise = new Precise(priceEndStep);
+            if (pricePlaces !== undefined) {
+                precise.decimals = Math.max(precise.decimals, pricePlaces);
+            }
             precise.reduce();
             const priceString = precise.toString();
             pricePrecision = this.parseNumber(priceString);
-            const preciseAmount = new Precise(amountStep);
-            preciseAmount.decimals = Math.max(preciseAmount.decimals, amountDecimals);
+            const preciseAmount = new Precise(sizeMultiplier);
+            if (volumePlaces !== undefined) {
+                preciseAmount.decimals = Math.max(preciseAmount.decimals, volumePlaces);
+            }
             preciseAmount.reduce();
             const amountString = preciseAmount.toString();
             amountPrecision = this.parseNumber(amountString);
@@ -2684,7 +2691,7 @@ export default class bitget extends Exchange {
             if (symbolType === 'perpetual') {
                 type = 'swap';
                 swap = true;
-                symbol = symbol + ':' + settle;
+                symbol = base + '/' + quote + ':' + settle;
             }
             else if (symbolType === 'delivery') {
                 expiry = this.safeInteger(market, 'deliveryTime');
@@ -2694,12 +2701,13 @@ export default class bitget extends Exchange {
                 const yearPart = this.safeString(expiryParts, 0, '');
                 const dayPart = this.safeString(expiryParts, 2, '');
                 const year = yearPart.slice(2, 4);
-                const month = this.safeString(expiryParts, 1);
+                const month = expiryParts[1];
                 const day = dayPart.slice(0, 2);
-                const expiryString = year + month + day;
+                const monthDay = month + day;
+                const expiryString = year + monthDay;
                 type = 'future';
                 future = true;
-                symbol = symbol + ':' + settle + '-' + expiryString;
+                symbol = base + '/' + quote + ':' + settle + '-' + expiryString;
             }
             contract = true;
             inverse = (base === settle);
@@ -2828,15 +2836,11 @@ export default class bitget extends Exchange {
         const code = this.safeCurrencyCode(id);
         const chains = this.safeList(entry, 'chains', []);
         const networks = {};
-        let withdraw = undefined;
-        let deposit = undefined;
+        let withdraw = false;
+        let deposit = false;
         const chainsLength = chains.length;
-        if (chainsLength === 0) {
-            withdraw = false;
-            deposit = false;
-        }
         for (let j = 0; j < chainsLength; j++) {
-            const chain = this.safeDict(chains, j);
+            const chain = this.safeDict(chains, j, {});
             const networkId = this.safeString(chain, 'chain');
             let network = this.networkIdToCode(networkId, code);
             if (network === undefined) {
@@ -2847,8 +2851,8 @@ export default class bitget extends Exchange {
             const rechargeableString = this.safeString(chain, 'rechargeable');
             const withdrawable = (withdrawableString === 'true');
             const rechargeable = (rechargeableString === 'true');
-            withdraw = (withdraw === undefined) ? withdrawable : (withdraw || withdrawable);
-            deposit = (deposit === undefined) ? rechargeable : (deposit || rechargeable);
+            withdraw = withdraw || withdrawable;
+            deposit = deposit || rechargeable;
             const withdrawMinScale = this.safeString(chain, 'withdrawMinScale');
             const precision = this.parsePrecision(withdrawMinScale);
             networks[network] = {
@@ -2928,7 +2932,7 @@ export default class bitget extends Exchange {
         let response = undefined;
         let marginMode = undefined;
         let productType = undefined;
-        let uta = undefined;
+        let uta = false;
         let paramsMarginMode = undefined;
         [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('fetchMarketLeverageTiers', params, 'isolated');
         [productType, paramsMarginMode] = this.handleProductTypeAndParams(market, paramsMarginMode);
@@ -2943,7 +2947,7 @@ export default class bitget extends Exchange {
             request['category'] = productType;
             response = await this.publicUtaGetV3MarketPositionTier(this.extend(request, paramsMarginMode));
         }
-        else if ((market['swap'] === true) || (market['future'] === true)) {
+        else if ((this.safeBool(market, 'swap', false)) || (this.safeBool(market, 'future', false))) {
             request['productType'] = productType;
             request['symbol'] = market['id'];
             response = await this.publicMixGetV2MixMarketQueryPositionLever(this.extend(request, paramsMarginMode));
@@ -3092,7 +3096,7 @@ export default class bitget extends Exchange {
         const tiers = [];
         let minNotional = 0;
         for (let i = 0; i < info.length; i++) {
-            const item = info[i];
+            const item = this.safeDict(info, i, {});
             const minimumNotional = this.safeNumber2(item, 'startUnit', 'minTierValue');
             if (minimumNotional !== undefined) {
                 minNotional = minimumNotional;
@@ -3657,7 +3661,7 @@ export default class bitget extends Exchange {
         const isStock = market['stock'];
         const paramsStock = this.omit(paramsProductType, 'stock');
         const [uta, paramsUTA] = await this.handleUTAAndParams(paramsStock, 'fetchOrderBook', false);
-        const isStockSpot = isStock && market['spot'];
+        const isStockSpot = isStock && (market['spot'] === true);
         const isStockOrUta = (isStockSpot || (uta === true));
         if (isStockSpot) {
             if (limit !== undefined) {
@@ -3672,7 +3676,7 @@ export default class bitget extends Exchange {
             request['category'] = productType;
             response = await this.publicUtaGetV3MarketOrderbook(this.extend(request, paramsUTA));
         }
-        else if (market['spot'] === true) {
+        else if (this.safeBool(market, 'spot', false)) {
             response = await this.publicSpotGetV2SpotMarketOrderbook(this.extend(request, paramsUTA));
         }
         else {
@@ -3883,12 +3887,12 @@ export default class bitget extends Exchange {
         const isStock = market['stock'];
         const paramsStock = this.omit(paramsProductType, 'stock');
         const [uta, paramsUTA] = await this.handleUTAAndParams(paramsStock, 'fetchTicker', false);
-        const isStockOrUta = ((isStock && market['spot']) || (uta === true));
+        const isStockOrUta = ((isStock && (market['spot'] === true)) || (uta === true));
         if (isStockOrUta) {
             request['category'] = productType;
             response = await this.publicUtaGetV3MarketTickers(this.extend(request, paramsUTA));
         }
-        else if (market['spot'] === true) {
+        else if (this.safeBool(market, 'spot', false)) {
             response = await this.publicSpotGetV2SpotMarketTickers(this.extend(request, paramsUTA));
         }
         else {
@@ -4019,7 +4023,7 @@ export default class bitget extends Exchange {
         //     }
         //
         const data = this.safeList(response, 'data', []);
-        return this.parseTicker(data[0], market);
+        return this.parseTicker(this.safeDict(data, 0, {}), market);
     }
     /**
      * @method
@@ -4039,7 +4043,7 @@ export default class bitget extends Exchange {
             'symbol': market['id'],
         };
         let response = undefined;
-        if (market['spot'] === true) {
+        if (this.safeBool(market, 'spot', false)) {
             throw new NotSupported(this.id + ' fetchMarkPrice() is not supported for spot markets');
         }
         else {
@@ -4048,7 +4052,7 @@ export default class bitget extends Exchange {
             response = await this.publicMixGetV2MixMarketSymbolPrice(this.extend(request, paramsProductType));
         }
         const data = this.safeList(response, 'data', []);
-        return this.parseTicker(data[0], market);
+        return this.parseTicker(this.safeDict(data, 0, {}), market);
     }
     /**
      * @method
@@ -4099,7 +4103,7 @@ export default class bitget extends Exchange {
             if (isStock) {
                 request['category'] = 'SPOT';
             }
-            else if (!('category' in request)) {
+            else {
                 request['category'] = productType;
             }
             response = await this.publicUtaGetV3MarketTickers(this.extend(request, paramsUTA));
@@ -4111,12 +4115,12 @@ export default class bitget extends Exchange {
             request['productType'] = productType;
             response = await this.publicMixGetV2MixMarketTickers(this.extend(request, paramsUTA));
         }
-        let symbolsResolved = symbols;
+        const symbolsResolved = [];
         if (isStock && (symbols === undefined)) {
             // for returning only tokenized stock symbols
-            symbolsResolved = [];
-            for (let i = 0; i < this.symbols.length; i++) {
-                const symbol = this.symbols[i];
+            const allSymbols = this.symbols;
+            for (let i = 0; i < allSymbols.length; i++) {
+                const symbol = allSymbols[i];
                 const entry = this.market(symbol);
                 const isStockMarket = this.safeBool(entry, 'stock', false);
                 if (isStockMarket) {
@@ -4244,7 +4248,10 @@ export default class bitget extends Exchange {
         //     }
         //
         const data = this.safeList(response, 'data', []);
-        return this.parseTickers(data, symbolsResolved);
+        if (isStock && (symbols === undefined)) {
+            return this.parseTickers(data, symbolsResolved);
+        }
+        return this.parseTickers(data, symbols);
     }
     parseTrade(trade, market = undefined) {
         //
@@ -4369,22 +4376,23 @@ export default class bitget extends Exchange {
         const posMode = this.safeString(trade, 'posMode');
         const category = this.safeString(trade, 'category');
         const isFeeStructure = (posMode !== undefined) || (category !== undefined);
-        const feeStructure = isFeeStructure ? feeDetail[0] : feeDetail;
+        const feeStructure = isFeeStructure ? this.safeValue(feeDetail, 0) : feeDetail;
         if (feeStructure !== undefined) {
             const feeCoin = this.safeString(feeStructure, 'feeCoin');
             const currencyCode = this.safeCurrencyCode(feeCoin);
+            const feeCostString = this.safeString2(feeStructure, 'totalFee', 'fee');
+            // classic endpoints return a negative totalFee together with a deduction flag
+            // uta endpoints return a positive fee and no deduction flag, so it is used as is
+            const deductionString = this.safeString(feeStructure, 'deduction');
+            const shouldNegate = (deductionString !== undefined) && (deductionString !== 'yes');
+            let feeCostSigned = feeCostString;
+            if (shouldNegate) {
+                feeCostSigned = Precise.stringNeg(feeCostString);
+            }
             fee = {
                 'currency': currencyCode,
+                'cost': feeCostSigned,
             };
-            const feeCostString = this.safeString2(feeStructure, 'totalFee', 'fee');
-            const deductionString = this.safeString(feeStructure, 'deduction');
-            const deduction = (deductionString === 'yes');
-            if (deduction) {
-                fee['cost'] = feeCostString;
-            }
-            else {
-                fee['cost'] = Precise.stringNeg(feeCostString);
-            }
         }
         return this.safeTrade({
             'info': trade,
@@ -4430,7 +4438,7 @@ export default class bitget extends Exchange {
         [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchTrades', 'paginate', false);
         const market = this.market(symbol);
         const isStock = market['stock'];
-        const isStockSpot = isStock && market['spot'];
+        const isStockSpot = isStock && (market['spot'] === true);
         paramsPaginate = this.omit(paramsPaginate, 'stock');
         if (paginate) {
             if (isStockSpot) {
@@ -4441,14 +4449,14 @@ export default class bitget extends Exchange {
         let request = {
             'symbol': market['id'],
         };
-        let uta = undefined;
+        let uta = false;
         [uta, paramsPaginate] = await this.handleUTAAndParams(paramsPaginate, 'fetchTrades', false);
         const isStockOrUta = (isStockSpot || (uta === true));
         if (limit !== undefined) {
             if (isStockOrUta) {
                 request['limit'] = Math.min(limit, 100);
             }
-            else if (market['contract'] === true) {
+            else if (this.safeBool(market, 'contract', false)) {
                 request['limit'] = Math.min(limit, 1000);
             }
             else {
@@ -4480,7 +4488,7 @@ export default class bitget extends Exchange {
             request['category'] = productType;
             response = await this.publicUtaGetV3MarketFills(this.extend(request, paramsPaginate));
         }
-        else if (market['spot'] === true) {
+        else if (this.safeBool(market, 'spot', false)) {
             const spotOptions = this.safeDict(options, 'spot', {});
             const defaultSpotMethod = this.safeString(spotOptions, 'method', 'publicSpotGetV2SpotMarketFillsHistory');
             const spotMethod = this.safeString(paramsPaginate, 'method', defaultSpotMethod);
@@ -4590,7 +4598,7 @@ export default class bitget extends Exchange {
         const request = {
             'symbol': market['id'],
         };
-        let uta = undefined;
+        let uta = false;
         let paramsUTA = undefined;
         [uta, paramsUTA] = await this.handleUTAAndParams(params, 'fetchTradingFee', false);
         if (uta === true) {
@@ -4614,7 +4622,7 @@ export default class bitget extends Exchange {
         }
         let marginMode = undefined;
         [marginMode, paramsUTA] = this.handleMarginModeAndParams('fetchTradingFee', paramsUTA);
-        if (market['spot'] === true) {
+        if (this.safeBool(market, 'spot', false)) {
             if (marginMode !== undefined) {
                 request['businessType'] = 'margin';
             }
@@ -4664,7 +4672,7 @@ export default class bitget extends Exchange {
         let paramsMarginMode = undefined;
         [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('fetchTradingFees', params);
         [marketType, paramsMarginMode] = this.handleMarketTypeAndParams('fetchTradingFees', undefined, paramsMarginMode);
-        let uta = undefined;
+        let uta = false;
         [uta, paramsMarginMode] = await this.handleUTAAndParams(paramsMarginMode, 'fetchTradingFees', false);
         if (uta === true) {
             const utaMargin = this.safeBool(paramsMarginMode, 'margin', false);
@@ -4704,7 +4712,7 @@ export default class bitget extends Exchange {
             const rows = this.safeList(utaResponse, 'data', []);
             const utaResult = {};
             for (let i = 0; i < rows.length; i++) {
-                const entry = rows[i];
+                const entry = this.safeDict(rows, i, {});
                 const entryMarketId = this.safeString(entry, 'symbol');
                 if ((entryMarketId === undefined) || (this.markets_by_id === undefined) || !(entryMarketId in this.markets_by_id)) {
                     continue; // skip ids missing from the loaded market map, a raw id must not become a unified symbol key
@@ -4731,7 +4739,7 @@ export default class bitget extends Exchange {
         else if ((marketType === 'swap') || (marketType === 'future')) {
             let productType = undefined;
             [productType, paramsMarginMode] = this.handleProductTypeAndParams(undefined, paramsMarginMode);
-            paramsMarginMode['productType'] = productType;
+            paramsMarginMode = this.extend(paramsMarginMode, { 'productType': productType });
             response = await this.publicMixGetV2MixMarketContracts(paramsMarginMode);
         }
         else {
@@ -4811,7 +4819,7 @@ export default class bitget extends Exchange {
         const data = this.safeList(response, 'data', []);
         const result = {};
         for (let i = 0; i < data.length; i++) {
-            const entry = data[i];
+            const entry = this.safeDict(data, i, {});
             const marketId = this.safeString(entry, 'symbol');
             const symbol = this.safeSymbol(marketId, undefined, undefined, marketType);
             const market = this.market(symbol);
@@ -4843,8 +4851,8 @@ export default class bitget extends Exchange {
         //         "1399132.341"
         //     ]
         //
-        const inverse = this.safeBool(market, 'inverse');
-        const volumeIndex = (inverse === true) ? 6 : 5;
+        const inverse = this.safeBool(market, 'inverse', false);
+        const volumeIndex = inverse ? 6 : 5;
         return [
             this.safeInteger(ohlcv, 0),
             this.safeNumber(ohlcv, 1),
@@ -4903,19 +4911,19 @@ export default class bitget extends Exchange {
             'symbol': market['id'],
         };
         const isStock = market['stock'];
-        const isStockSpot = isStock && market['spot'];
+        const isStockSpot = isStock && (market['spot'] === true);
         const paramsStock = this.omit(paramsUTA, 'stock');
         let marketType = undefined;
         let timeframes = undefined;
         const timeframesOption = this.handleOption('fetchOHLCV', 'timeframes');
         const isStockOrUta = (isStockSpot || (uta === true));
         if (isStockOrUta) {
-            timeframes = timeframesOption['uta'];
+            timeframes = this.safeDict(timeframesOption, 'uta');
             request['interval'] = this.safeString(timeframes, timeframe, timeframe);
         }
         else {
-            marketType = (market['spot'] === true) ? 'spot' : 'swap';
-            timeframes = timeframesOption[marketType];
+            marketType = (this.safeBool(market, 'spot', false)) ? 'spot' : 'swap';
+            timeframes = this.safeDict(timeframesOption, marketType);
             request['granularity'] = this.safeString(timeframes, timeframe, timeframe);
         }
         const msInDay = 86400000;
@@ -4929,7 +4937,7 @@ export default class bitget extends Exchange {
         // - https://www.bitget.com/api-doc/spot/market/Get-Candle-Data#request-parameters
         // - https://www.bitget.com/api-doc/contract/market/Get-Candle-Data#description
         let key = 'swap';
-        if (market['spot'] === true) {
+        if (this.safeBool(market, 'spot', false)) {
             key = 'spot';
         }
         const ohlcOptions = this.safeDict(this.options['fetchOHLCV'], key, {});
@@ -4948,13 +4956,14 @@ export default class bitget extends Exchange {
         let historicalEndpointNeeded = (useHistoryEndpoint === true);
         // exchange aligns from endTime, so it's important, not startTime
         // startTime is supported only on "recent" endpoint, not on "historical" endpoint
-        let calculatedStartTime = undefined;
-        let calculatedEndTime = undefined;
+        // the end time stays at now when neither since nor until is given, hasEndTime tells both cases apart
+        const hasEndTime = (since !== undefined) || (until !== undefined);
+        let calculatedEndTime = now;
         if (since !== undefined) {
-            calculatedStartTime = since;
             request['startTime'] = since;
             if (until === undefined) {
-                calculatedEndTime = this.sum(since, recentDuration);
+                const sinceEndTime = this.sum(since, recentDuration);
+                calculatedEndTime = sinceEndTime;
                 if (since > now - recentDuration) {
                     calculatedEndTime = now;
                 }
@@ -4970,7 +4979,6 @@ export default class bitget extends Exchange {
             request['endTime'] = untilEndTime;
             if (since === undefined) {
                 const untilStartTime = untilEndTime - recentDuration;
-                calculatedStartTime = untilStartTime;
                 // we do not need to set "startTime" here
                 if ((recentEndpointAvailableDays !== undefined) && (untilStartTime <= now - (recentEndpointAvailableDays - 1) * msInDay)) {
                     historicalEndpointNeeded = true;
@@ -4982,15 +4990,16 @@ export default class bitget extends Exchange {
             const historicalLimit = (recentLimit > maxLimitForHistoryEndpoint) ? maxLimitForHistoryEndpoint : recentLimit;
             limitResolved = historicalLimit;
             const historicalDuration = historicalLimit * duration;
-            calculatedStartTime = calculatedEndTime - historicalDuration;
-            request['startTime'] = calculatedStartTime;
-            // for contract, maximum 90 days allowed between start-end times
-            if (market['spot'] !== true) {
-                const maxDistanceForContracts = 90 * msInDay;
-                // endTime - startTime is historicalDuration here; an undefined endTime never passed this check
-                if ((calculatedEndTime !== undefined) && (historicalDuration > maxDistanceForContracts)) {
-                    calculatedEndTime = this.sum(calculatedStartTime, maxDistanceForContracts);
-                    request['endTime'] = calculatedEndTime;
+            if (hasEndTime) {
+                const historicalStartTime = calculatedEndTime - historicalDuration;
+                request['startTime'] = historicalStartTime;
+                // for contract, maximum 90 days allowed between start-end times
+                if (!this.safeBool(market, 'spot', false)) {
+                    const maxDistanceForContracts = 90 * msInDay;
+                    // endTime - startTime is historicalDuration here
+                    if (historicalDuration > maxDistanceForContracts) {
+                        request['endTime'] = this.sum(historicalStartTime, maxDistanceForContracts);
+                    }
                 }
             }
         }
@@ -5020,7 +5029,7 @@ export default class bitget extends Exchange {
                 response = await this.publicUtaGetV3MarketCandles(this.extend(request, paramsProductType));
             }
         }
-        else if (market['spot'] === true) {
+        else if (this.safeBool(market, 'spot', false)) {
             // checks if we need history endpoint
             if (historicalEndpointNeeded) {
                 response = await this.publicSpotGetV2SpotMarketHistoryCandles(this.extend(request, paramsProductType));
@@ -5064,10 +5073,8 @@ export default class bitget extends Exchange {
                 }
             }
         }
-        if (response === '') {
-            return []; // happens when a new token is listed
-        }
         //  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
+        // an empty-string response (a newly listed token) reads as no candles below
         let candles = [];
         if (Array.isArray(response)) {
             candles = response;
@@ -5103,7 +5110,7 @@ export default class bitget extends Exchange {
         let marginMode = undefined;
         let response = undefined;
         const [stock, paramsStock] = this.handleOptionBoolAndParams(params, 'fetchBalance', 'stock', false);
-        let uta = undefined;
+        let uta = false;
         let paramsUTA = undefined;
         [uta, paramsUTA] = await this.handleUTAAndParams(paramsStock, 'fetchBalance', false);
         const isStock = (stock === true);
@@ -5277,7 +5284,7 @@ export default class bitget extends Exchange {
         //     }
         //
         const data = this.safeList(response, 'data', []);
-        return this.parseBalance(data);
+        return this.parseBalanceList(data);
     }
     parseUtaBalance(balance, response = undefined) {
         const info = (response !== undefined) ? response : balance;
@@ -5320,7 +5327,7 @@ export default class bitget extends Exchange {
         }
         return this.safeBalance(result);
     }
-    parseBalance(balance) {
+    parseBalanceList(balance) {
         const result = { 'info': balance };
         //
         // spot
@@ -5668,20 +5675,21 @@ export default class bitget extends Exchange {
                 'currency': marketResolved['settle'],
             };
         }
-        const feeDetail = this.safeValue(order, 'feeDetail');
         const category = this.safeString(order, 'category');
         const uta = (category !== undefined);
         if (uta) {
+            const feeDetail = this.safeValue(order, 'feeDetail');
             const feeResult = this.safeDict(feeDetail, 0, {});
             const utaFee = this.safeString(feeResult, 'fee');
             fee = {
-                'cost': this.parseNumber(Precise.stringNeg(utaFee)),
+                'cost': this.parseNumber(utaFee),
                 'currency': marketResolved['settle'],
             };
         }
         else {
-            if (feeDetail !== undefined) {
-                const parsedFeeDetail = JSON.parse(feeDetail);
+            const feeDetailStr = this.safeString(order, 'feeDetail');
+            if (feeDetailStr !== undefined) {
+                const parsedFeeDetail = JSON.parse(feeDetailStr);
                 const feeValues = Object.values(parsedFeeDetail);
                 let feeObject = undefined;
                 for (let i = 0; i < feeValues.length; i++) {
@@ -5745,7 +5753,7 @@ export default class bitget extends Exchange {
         }
         const orderType = this.safeString(order, 'orderType');
         const isBuyMarket = (side === 'buy') && (orderType === 'market');
-        if ((marketResolved['spot'] === true) && isBuyMarket) {
+        if ((this.safeBool(marketResolved, 'spot', false)) && isBuyMarket) {
             // as noted in top comment, for 'buy market' the 'size' field is COST, not AMOUNT
             size = this.safeString(order, 'baseVolume');
         }
@@ -5794,7 +5802,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['spot'] !== true) {
+        if (!this.safeBool(market, 'spot', false)) {
             throw new NotSupported(this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         const req = {
@@ -5856,7 +5864,7 @@ export default class bitget extends Exchange {
         const marginParams = this.handleMarginModeAndParams('createOrder', params);
         const marginMode = marginParams[0];
         const isStock = market['stock'];
-        const isStockSpot = isStock && market['spot'];
+        const isStockSpot = isStock && (market['spot'] === true);
         const paramsStock = this.omit(params, 'stock');
         const triggerPrice = this.safeNumber2(paramsStock, 'stopPrice', 'triggerPrice');
         const stopLossTriggerPrice = this.safeNumber(paramsStock, 'stopLossPrice');
@@ -5893,7 +5901,7 @@ export default class bitget extends Exchange {
         }
         else {
             const request = this.createOrderRequest(symbol, type, side, amount, price, paramsUTA);
-            if (market['spot'] === true) {
+            if (this.safeBool(market, 'spot', false)) {
                 if (isTriggerOrder) {
                     response = await this.privateSpotPostV2SpotTradePlacePlanOrder(request);
                 }
@@ -5931,7 +5939,7 @@ export default class bitget extends Exchange {
         //     }
         //
         const data = this.safeDict(response, 'data', {});
-        return this.parseOrder(data, market);
+        return this.parseOrder(this.extend({}, data), market);
     }
     createUtaOrderRequest(symbol, type, side, amount, price = undefined, params = {}) {
         if (type === undefined) {
@@ -6249,11 +6257,8 @@ export default class bitget extends Exchange {
                 }
             }
             if (!isStopLossOrTakeProfitTrigger) {
-                if (marginMode === undefined) {
-                    marginMode = 'cross';
-                }
                 let marginModeRequest = 'isolated';
-                if (marginMode === 'cross') {
+                if ((marginMode === undefined) || (marginMode === 'cross')) {
                     marginModeRequest = 'crossed';
                 }
                 request['marginMode'] = marginModeRequest;
@@ -6347,8 +6352,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets();
         }
         const ordersRequests = [];
-        const firstOrder = this.safeDict(orders, 0);
-        let symbol = this.safeString(firstOrder, 'symbol');
+        let symbol = undefined;
         let marginMode = undefined;
         for (let i = 0; i < orders.length; i++) {
             const rawOrder = this.safeDict(orders, i);
@@ -6417,15 +6421,14 @@ export default class bitget extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let uta = undefined;
+        let uta = false;
         let paramsUTA = undefined;
         [uta, paramsUTA] = await this.handleUTAAndParams(params, 'createOrders', false);
         if (uta === true) {
             return await this.createUtaOrders(orders, paramsUTA);
         }
         const ordersRequests = [];
-        const firstOrder = this.safeDict(orders, 0);
-        let symbol = this.safeString(firstOrder, 'symbol');
+        let symbol = undefined;
         let marginMode = undefined;
         for (let i = 0; i < orders.length; i++) {
             const rawOrder = this.safeDict(orders, i);
@@ -6464,12 +6467,9 @@ export default class bitget extends Exchange {
             'orderList': ordersRequests,
         };
         let response = undefined;
-        if ((market['swap'] === true) || (market['future'] === true)) {
-            if (marginMode === undefined) {
-                marginMode = 'cross';
-            }
+        if ((this.safeBool(market, 'swap', false)) || (this.safeBool(market, 'future', false))) {
             let marginModeRequest = 'isolated';
-            if (marginMode === 'cross') {
+            if ((marginMode === undefined) || (marginMode === 'cross')) {
                 marginModeRequest = 'crossed';
             }
             request['marginMode'] = marginModeRequest;
@@ -6593,7 +6593,7 @@ export default class bitget extends Exchange {
         let paramsOmitted = this.omit(params, ['stopPrice', 'triggerType', 'stopLossPrice', 'takeProfitPrice', 'stopLoss', 'takeProfit', 'clientOrderId', 'trailingTriggerPrice', 'trailingPercent']);
         let response = undefined;
         let productType = undefined;
-        let uta = undefined;
+        let uta = false;
         [productType, paramsOmitted] = this.handleProductTypeAndParams(market, paramsOmitted);
         [uta, paramsOmitted] = await this.handleUTAAndParams(paramsOmitted, 'editOrder', false);
         if (uta === true) {
@@ -6635,7 +6635,7 @@ export default class bitget extends Exchange {
                 response = await this.privateUtaPostV3TradeModifyOrder(this.extend(request, paramsOmitted));
             }
         }
-        else if (market['spot'] === true) {
+        else if (this.safeBool(market, 'spot', false)) {
             const cost = this.safeString(paramsOmitted, 'cost');
             paramsOmitted = this.omit(paramsOmitted, 'cost');
             const editMarketBuyOrderRequiresPrice = this.safeBool(this.options, 'editMarketBuyOrderRequiresPrice', true);
@@ -6677,8 +6677,8 @@ export default class bitget extends Exchange {
             }
         }
         else {
-            if ((market['swap'] !== true) && (market['future'] !== true)) {
-                throw new NotSupported(this.id + ' editOrder() does not support ' + market['type'] + ' orders');
+            if ((!this.safeBool(market, 'swap', false)) && (!this.safeBool(market, 'future', false))) {
+                throw new NotSupported(this.id + ' editOrder() does not support ' + this.safeString(market, 'type', '') + ' orders');
             }
             request['symbol'] = market['id'];
             request['productType'] = productType;
@@ -6762,7 +6762,7 @@ export default class bitget extends Exchange {
         //     }
         //
         const data = this.safeDict(response, 'data', {});
-        return this.parseOrder(data, market);
+        return this.parseOrder(this.extend({}, data), market);
     }
     /**
      * @method
@@ -6801,19 +6801,19 @@ export default class bitget extends Exchange {
         let paramsMarginMode = undefined;
         [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('cancelOrder', params);
         const isStock = market['stock'];
-        const isStockSpot = isStock && market['spot'];
+        const isStockSpot = isStock && (market['spot'] === true);
         paramsMarginMode = this.omit(paramsMarginMode, 'stock');
         const request = {};
-        const trailing = this.safeBool(paramsMarginMode, 'trailing');
+        const trailing = this.safeBool(paramsMarginMode, 'trailing', false);
         const trigger = this.safeBool2(paramsMarginMode, 'stop', 'trigger');
         paramsMarginMode = this.omit(paramsMarginMode, ['stop', 'trigger', 'trailing']);
-        if (!((market['spot'] === true) && (trigger === true))) {
+        if (!((this.safeBool(market, 'spot', false)) && (trigger === true))) {
             request['symbol'] = market['id'];
         }
-        let uta = undefined;
+        let uta = false;
         [uta, paramsMarginMode] = await this.handleUTAAndParams(paramsMarginMode, 'cancelOrder', false);
         const isStockOrUta = (isStockSpot || (uta === true));
-        const isPlanOrder = (trigger === true) || (trailing === true);
+        const isPlanOrder = (trigger === true) || trailing;
         const isContract = (market['swap'] === true) || (market['future'] === true);
         const isContractTriggerEndpoint = isContract && isPlanOrder && !isStockOrUta;
         const clientOrderId = this.safeString2(paramsMarginMode, 'clientOrderId', 'clientOid');
@@ -6853,11 +6853,11 @@ export default class bitget extends Exchange {
                 response = await this.privateUtaPostV3TradeCancelOrder(this.extend(request, paramsMarginMode));
             }
         }
-        else if ((market['swap'] === true) || (market['future'] === true)) {
+        else if ((this.safeBool(market, 'swap', false)) || (this.safeBool(market, 'future', false))) {
             let productType = undefined;
             [productType, paramsMarginMode] = this.handleProductTypeAndParams(market, paramsMarginMode);
             request['productType'] = productType;
-            if (trailing === true) {
+            if (trailing) {
                 const planType = this.safeString(paramsMarginMode, 'planType', 'track_plan');
                 request['planType'] = planType;
                 response = await this.privateMixPostV2MixOrderCancelPlanOrder(this.extend(request, paramsMarginMode));
@@ -6869,7 +6869,7 @@ export default class bitget extends Exchange {
                 response = await this.privateMixPostV2MixOrderCancelOrder(this.extend(request, paramsMarginMode));
             }
         }
-        else if (market['spot'] === true) {
+        else if (this.safeBool(market, 'spot', false)) {
             if (marginMode !== undefined) {
                 if (marginMode === 'isolated') {
                     response = await this.privateMarginPostV2MarginIsolatedCancelOrder(this.extend(request, paramsMarginMode));
@@ -6888,7 +6888,7 @@ export default class bitget extends Exchange {
             }
         }
         else {
-            throw new NotSupported(this.id + ' cancelOrder() does not support ' + market['type'] + ' orders');
+            throw new NotSupported(this.id + ' cancelOrder() does not support ' + this.safeString(market, 'type', '') + ' orders');
         }
         //
         // spot, swap, future, spot margin and tokenized stock
@@ -6948,13 +6948,13 @@ export default class bitget extends Exchange {
         }
         else {
             if (isStockOrUta && (trigger === true)) {
-                order = response;
+                order = this.extend({}, response);
             }
             else {
                 order = data;
             }
         }
-        return this.parseOrder(order, market);
+        return this.parseOrder(this.extend({}, order), market);
     }
     async cancelUtaOrders(ids, symbol = undefined, params = {}) {
         if (symbol === undefined) {
@@ -6964,10 +6964,10 @@ export default class bitget extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const productType = this.handleProductTypeAndParams(market, params)[0];
+        const [productType] = this.handleProductTypeAndParams(market, params);
         const requestList = [];
         for (let i = 0; i < ids.length; i++) {
-            const individualId = ids[i];
+            const individualId = this.safeString(ids, i);
             const order = {
                 'orderId': individualId,
                 'symbol': market['id'],
@@ -7018,7 +7018,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        let uta = undefined;
+        let uta = false;
         let paramsUTA = undefined;
         [uta, paramsUTA] = await this.handleUTAAndParams(params, 'cancelOrders', false);
         if (uta === true) {
@@ -7030,7 +7030,7 @@ export default class bitget extends Exchange {
         paramsUTA = this.omit(paramsUTA, ['stop', 'trigger']);
         const orderIdList = [];
         for (let i = 0; i < ids.length; i++) {
-            const individualId = ids[i];
+            const individualId = this.safeString(ids, i);
             const orderId = {
                 'orderId': individualId,
             };
@@ -7039,14 +7039,14 @@ export default class bitget extends Exchange {
         const request = {
             'symbol': market['id'],
         };
-        if ((market['spot'] === true) && (marginMode === undefined)) {
+        if ((this.safeBool(market, 'spot', false)) && (marginMode === undefined)) {
             request['orderList'] = orderIdList;
         }
         else {
             request['orderIdList'] = orderIdList;
         }
         let response = undefined;
-        if (market['spot'] === true) {
+        if (this.safeBool(market, 'spot', false)) {
             if (marginMode !== undefined) {
                 if (marginMode === 'cross') {
                     response = await this.privateMarginPostV2MarginCrossedBatchCancelOrder(this.extend(request, paramsUTA));
@@ -7125,7 +7125,7 @@ export default class bitget extends Exchange {
         const trigger = this.safeBool2(paramsMarginMode, 'stop', 'trigger');
         paramsMarginMode = this.omit(paramsMarginMode, ['stop', 'trigger']);
         let response = undefined;
-        let uta = undefined;
+        let uta = false;
         [uta, paramsMarginMode] = await this.handleUTAAndParams(paramsMarginMode, 'cancelAllOrders', false);
         if (uta === true) {
             if (productType === 'SPOT') {
@@ -7151,7 +7151,7 @@ export default class bitget extends Exchange {
             //     }
             //
         }
-        else if (market['spot'] === true) {
+        else if (this.safeBool(market, 'spot', false)) {
             if (marginMode !== undefined) {
                 throw new NotSupported(this.id + ' cancelAllOrders() does not support margin markets, you can use cancelOrders() instead');
             }
@@ -7260,17 +7260,17 @@ export default class bitget extends Exchange {
         if (uta === true) {
             response = await this.privateUtaGetV3TradeOrderInfo(this.extend(request, paramsUTA));
         }
-        else if (market['spot'] === true) {
+        else if (this.safeBool(market, 'spot', false)) {
             response = await this.privateSpotGetV2SpotTradeOrderInfo(this.extend(request, paramsUTA));
         }
-        else if ((market['swap'] === true) || (market['future'] === true)) {
+        else if ((this.safeBool(market, 'swap', false)) || (this.safeBool(market, 'future', false))) {
             request['symbol'] = market['id'];
             const [productType, paramsProductType] = this.handleProductTypeAndParams(market, paramsUTA);
             request['productType'] = productType;
             response = await this.privateMixGetV2MixOrderDetail(this.extend(request, paramsProductType));
         }
         else {
-            throw new NotSupported(this.id + ' fetchOrder() does not support ' + market['type'] + ' orders');
+            throw new NotSupported(this.id + ' fetchOrder() does not support ' + this.safeString(market, 'type', '') + ' orders');
         }
         //
         // spot
@@ -7389,7 +7389,7 @@ export default class bitget extends Exchange {
         const data = this.safeDict(response, 'data');
         if ((data !== undefined)) {
             if (!Array.isArray(data)) {
-                return this.parseOrder(data, market);
+                return this.parseOrder(this.extend({}, data), market);
             }
         }
         const dataList = this.safeList(response, 'data', []);
@@ -7398,7 +7398,7 @@ export default class bitget extends Exchange {
             throw new OrderNotFound(this.id + ' fetchOrder() could not find order id ' + id + ' in ' + this.json(response));
         }
         const first = this.safeDict(dataList, 0, {});
-        return this.parseOrder(first, market);
+        return this.parseOrder(this.extend({}, first), market);
         // const first = this.safeDict (data, 0, data);
         // return this.parseOrder (first, market);
     }
@@ -7436,15 +7436,16 @@ export default class bitget extends Exchange {
         let marginMode = undefined;
         let paramsMarginMode = undefined;
         [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('fetchOpenOrders', params);
-        let uta = undefined;
+        let uta = false;
         [uta, paramsMarginMode] = await this.handleUTAAndParams(paramsMarginMode, 'fetchOpenOrders', false);
         if (symbol !== undefined) {
             market = this.market(symbol);
             request['symbol'] = market['id'];
             const defaultType = this.safeString2(this.options, 'fetchOpenOrders', 'defaultType', 'spot');
             let marketType = defaultType;
-            if ('type' in market) {
-                marketType = market['type'];
+            const marketTypeValue = this.safeString(market, 'type');
+            if (marketTypeValue !== undefined) {
+                marketType = marketTypeValue;
             }
             type = this.safeString(paramsMarginMode, 'type', marketType);
         }
@@ -7474,7 +7475,7 @@ export default class bitget extends Exchange {
             return await this.fetchPaginatedCallCursor('fetchOpenOrders', symbol, since, limit, paramsMarginMode, cursorReceived, cursorSent);
         }
         let response = undefined;
-        const trailing = this.safeBool(paramsMarginMode, 'trailing');
+        const trailing = this.safeBool(paramsMarginMode, 'trailing', false);
         const trigger = this.safeBool2(paramsMarginMode, 'stop', 'trigger');
         const planTypeValue = this.safeString(paramsMarginMode, 'planType');
         const planTypeDefined = (planTypeValue !== undefined);
@@ -7538,7 +7539,7 @@ export default class bitget extends Exchange {
         }
         else {
             request['productType'] = productType;
-            if (trailing === true) {
+            if (trailing) {
                 const planType = this.safeString(paramsMarginMode, 'planType', 'track_plan');
                 request['planType'] = planType;
                 response = await this.privateMixGetV2MixOrderOrdersPlanPending(this.extend(request, paramsMarginMode));
@@ -7914,7 +7915,7 @@ export default class bitget extends Exchange {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async fetchCanceledAndClosedOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        let uta = undefined;
+        let uta = false;
         let paramsUTA = undefined;
         [uta, paramsUTA] = await this.handleUTAAndParams(params, 'fetchCanceledAndClosedOrders', false);
         if (uta === true) {
@@ -7948,7 +7949,7 @@ export default class bitget extends Exchange {
             return await this.fetchPaginatedCallCursor('fetchCanceledAndClosedOrders', symbol, since, limit, paramsUTA, cursorReceived, 'idLessThan');
         }
         let response = undefined;
-        const trailing = this.safeBool(paramsUTA, 'trailing');
+        const trailing = this.safeBool(paramsUTA, 'trailing', false);
         const trigger = this.safeBool2(paramsUTA, 'stop', 'trigger');
         paramsUTA = this.omit(paramsUTA, ['stop', 'trigger', 'trailing']);
         [request, paramsUTA] = this.handleUntilOption('endTime', request, paramsUTA);
@@ -8005,7 +8006,7 @@ export default class bitget extends Exchange {
             request['productType'] = productType;
             const planTypeValue = this.safeString(paramsUTA, 'planType');
             const planTypeDefined = (planTypeValue !== undefined);
-            if (trailing === true) {
+            if (trailing) {
                 const planType = this.safeString(paramsUTA, 'planType', 'track_plan');
                 request['planType'] = planType;
                 response = await this.privateMixGetV2MixOrderOrdersPlanHistory(this.extend(request, paramsUTA));
@@ -8369,14 +8370,15 @@ export default class bitget extends Exchange {
             await this.loadMarkets();
         }
         const symbol = this.safeString(params, 'symbol');
-        let paramsOmitted = this.omit(params, 'symbol');
+        const paramsNoSymbol = this.omit(params, 'symbol');
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
         let marketType = undefined;
-        [marketType, paramsOmitted] = this.handleMarketTypeAndParams('fetchLedger', market, paramsOmitted);
-        let uta = undefined;
+        let paramsOmitted = undefined;
+        [marketType, paramsOmitted] = this.handleMarketTypeAndParams('fetchLedger', market, paramsNoSymbol);
+        let uta = false;
         [uta, paramsOmitted] = await this.handleUTAAndParams(paramsOmitted, 'fetchLedger', false);
         let paginate = false;
         [paginate, paramsOmitted] = this.handleOptionBoolAndParams(paramsOmitted, 'fetchLedger', 'paginate', false);
@@ -8545,12 +8547,13 @@ export default class bitget extends Exchange {
         //         }
         //     }
         //
-        const data = this.safeValue(response, 'data');
         if ((marketType === 'swap') || (marketType === 'future')) {
+            const data = this.safeDict(response, 'data', {});
             const bills = this.safeList(data, 'bills', []);
             return this.parseLedger(bills, currency, since, limit);
         }
-        return this.parseLedger(data, currency, since, limit);
+        const rows = this.safeList(response, 'data', []);
+        return this.parseLedger(rows, currency, since, limit);
     }
     parseLedgerEntry(item, currency = undefined) {
         //
@@ -8861,7 +8864,7 @@ export default class bitget extends Exchange {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     async fetchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        let uta = undefined;
+        let uta = false;
         let paramsUTA = undefined;
         [uta, paramsUTA] = await this.handleUTAAndParams(params, 'fetchMyTrades', false);
         if ((uta !== true) && (symbol === undefined)) {
@@ -8890,7 +8893,7 @@ export default class bitget extends Exchange {
                 cursorReceived = 'cursor';
                 cursorSent = 'cursor';
             }
-            else if (market['spot'] === true) {
+            else if (this.safeBool(market, 'spot', false)) {
                 if (marginMode !== undefined) {
                     cursorReceived = 'minId';
                     cursorSent = 'idLessThan';
@@ -8908,7 +8911,7 @@ export default class bitget extends Exchange {
         }
         else {
             request['symbol'] = market['id'];
-            if (market['spot'] === true) {
+            if (this.safeBool(market, 'spot', false)) {
                 if (marginMode !== undefined) {
                     if (since === undefined) {
                         request['startTime'] = this.milliseconds() - 7776000000;
@@ -9062,12 +9065,12 @@ export default class bitget extends Exchange {
         //         }
         //     }
         //
-        const data = this.safeValue(response, 'data');
+        const data = this.safeDict(response, 'data', {});
         if (uta === true) {
             const fills = this.safeList(data, 'list', []);
             return this.parseTrades(fills, market, since, limit);
         }
-        else if (((market['swap'] === true) || (market['future'] === true))) {
+        else if (((this.safeBool(market, 'swap', false)) || (this.safeBool(market, 'future', false)))) {
             const fills = this.safeList(data, 'fillList', []);
             return this.parseTrades(fills, market, since, limit);
         }
@@ -9075,7 +9078,7 @@ export default class bitget extends Exchange {
             const fills = this.safeList(data, 'fills', []);
             return this.parseTrades(fills, market, since, limit);
         }
-        return this.parseTrades(data, market, since, limit);
+        return this.parseTrades(this.safeList(response, 'data', []), market, since, limit);
     }
     /**
      * @method
@@ -9098,7 +9101,6 @@ export default class bitget extends Exchange {
             'symbol': market['id'],
         };
         let response = undefined;
-        let result = undefined;
         const [uta, paramsUTA] = await this.handleUTAAndParams(paramsProductType, 'fetchPosition', false);
         if (uta === true) {
             request['category'] = productType;
@@ -9142,7 +9144,8 @@ export default class bitget extends Exchange {
             //     }
             //
             const data = this.safeDict(response, 'data', {});
-            result = this.safeList(data, 'list', []);
+            const utaPositionRows = this.safeList(data, 'list', []);
+            return this.parsePosition(this.safeDict(utaPositionRows, 0, {}), market);
         }
         else {
             request['marginCoin'] = market['settleId'];
@@ -9178,10 +9181,9 @@ export default class bitget extends Exchange {
             //         ]
             //     }
             //
-            result = this.safeList(response, 'data', []);
+            const singlePositionRows = this.safeList(response, 'data', []);
+            return this.parsePosition(this.safeDict(singlePositionRows, 0, {}), market);
         }
-        const first = this.safeDict(result, 0, {});
-        return this.parsePosition(first, market);
     }
     /**
      * @method
@@ -9231,7 +9233,7 @@ export default class bitget extends Exchange {
         const request = {};
         let response = undefined;
         let isHistory = false;
-        let uta = undefined;
+        let uta = false;
         [uta, paramsPaginate] = await this.handleUTAAndParams(paramsPaginate, 'fetchPositions', false);
         if (uta === true) {
             request['category'] = productType;
@@ -9382,7 +9384,7 @@ export default class bitget extends Exchange {
         }
         const result = [];
         for (let i = 0; i < position.length; i++) {
-            const parsedPosition = this.parsePosition(position[i], market);
+            const parsedPosition = this.parsePosition(this.safeDict(position, i, {}), market);
             result.push(parsedPosition);
         }
         const symbolsNormalized = this.marketSymbols(symbols);
@@ -9520,7 +9522,7 @@ export default class bitget extends Exchange {
         //
         const marketId = this.safeString(position, 'symbol');
         const marketResolved = this.safeMarket(marketId, market, undefined, 'contract');
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeIntegerN(position, ['cTime', 'ctime', 'createdTime']);
         let marginMode = this.safeString(position, 'marginMode');
         let collateral = undefined;
@@ -9653,9 +9655,9 @@ export default class bitget extends Exchange {
             'symbol': market['id'],
         };
         let productType = undefined;
-        let uta = undefined;
+        let uta = false;
         let response = undefined;
-        let result = undefined;
+        let result = [];
         let paramsProductType = undefined;
         [productType, paramsProductType] = this.handleProductTypeAndParams(market, params);
         [uta, paramsProductType] = await this.handleUTAAndParams(paramsProductType, 'fetchFundingRateHistory', false);
@@ -9747,7 +9749,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['swap'] !== true) {
+        if (!this.safeBool(market, 'swap', false)) {
             throw new BadSymbol(this.id + ' fetchFundingRate() supports swap contracts only');
         }
         let productType = undefined;
@@ -9756,7 +9758,7 @@ export default class bitget extends Exchange {
         const request = {
             'symbol': market['id'],
         };
-        let uta = undefined;
+        let uta = false;
         let response = undefined;
         [uta, paramsProductType] = await this.handleUTAAndParams(paramsProductType, 'fetchFundingRate', false);
         if (uta === true) {
@@ -9822,7 +9824,7 @@ export default class bitget extends Exchange {
             }
         }
         const data = this.safeList(response, 'data', []);
-        return this.parseFundingRate(data[0], market);
+        return this.parseFundingRate(this.safeDict(data, 0, {}), market);
     }
     /**
      * @method
@@ -10060,7 +10062,7 @@ export default class bitget extends Exchange {
             return await this.fetchPaginatedCallCursor('fetchFundingHistory', symbol, since, limit, paramsPaginate, 'endId', 'idLessThan');
         }
         const market = this.market(symbol);
-        if (market['swap'] !== true) {
+        if (!this.safeBool(market, 'swap', false)) {
             throw new BadSymbol(this.id + ' fetchFundingHistory() supports swap contracts only');
         }
         const [productType, paramsProductType] = this.handleProductTypeAndParams(market, paramsPaginate);
@@ -10131,9 +10133,14 @@ export default class bitget extends Exchange {
             //
         }
         const data = this.safeDict(response, 'data', {});
-        let bills = this.safeList2(data, 'bills', 'list', []);
-        if (uta === true) {
-            bills = this.filterByArray(bills, 'type', ['CONTRACT_MAIN_SETTLE_FEE_USER_IN', 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT'], false);
+        const rawBills = this.safeList2(data, 'bills', 'list', []);
+        const bills = [];
+        for (let i = 0; i < rawBills.length; i++) {
+            const bill = this.safeDict(rawBills, i, {});
+            const billType = this.safeString(bill, 'type', '');
+            if ((uta !== true) || (billType === 'CONTRACT_MAIN_SETTLE_FEE_USER_IN') || (billType === 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT')) {
+                bills.push(bill);
+            }
         }
         return this.parseFundingHistories(bills, market, since, limit);
     }
@@ -10264,7 +10271,8 @@ export default class bitget extends Exchange {
      * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
     async reduceMargin(symbol, amount, params = {}) {
-        if (amount > 0) {
+        const amountString = this.numberToString(amount);
+        if (Precise.stringGt(amountString, '0')) {
             throw new BadRequest(this.id + ' reduceMargin() amount parameter must be a negative value');
         }
         const holdSide = this.safeString(params, 'holdSide');
@@ -10390,7 +10398,7 @@ export default class bitget extends Exchange {
             'symbol': market['id'],
             'leverage': this.numberToString(leverage),
         };
-        let uta = undefined;
+        let uta = false;
         let response = {};
         [uta, paramsProductType] = await this.handleUTAAndParams(paramsProductType, 'setLeverage', false);
         if (uta === true) {
@@ -10558,7 +10566,7 @@ export default class bitget extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['contract'] !== true) {
+        if (!this.safeBool(market, 'contract', false)) {
             throw new BadRequest(this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const [productType, paramsProductType] = this.handleProductTypeAndParams(market, params);
@@ -10847,17 +10855,19 @@ export default class bitget extends Exchange {
         //
         const chains = this.safeList(fee, 'chains', []);
         const chainsLength = chains.length;
+        const networks = {};
+        const withdraw = {
+            'fee': undefined,
+            'percentage': undefined,
+        };
         const result = {
             'info': fee,
-            'withdraw': {
-                'fee': undefined,
-                'percentage': undefined,
-            },
+            'withdraw': withdraw,
             'deposit': {
                 'fee': undefined,
                 'percentage': undefined,
             },
-            'networks': {},
+            'networks': networks,
         };
         for (let i = 0; i < chainsLength; i++) {
             const chain = this.safeDict(chains, i);
@@ -10865,14 +10875,14 @@ export default class bitget extends Exchange {
             const currencyCode = this.safeString(currency, 'code');
             const networkCode = this.networkIdToCode(networkId, currencyCode);
             if (networkCode !== undefined) {
-                result['networks'][networkCode] = {
+                networks[networkCode] = {
                     'deposit': { 'fee': undefined, 'percentage': undefined },
                     'withdraw': { 'fee': this.safeNumber(chain, 'withdrawFee'), 'percentage': false },
                 };
             }
             if (chainsLength === 1) {
-                result['withdraw']['fee'] = this.safeNumber(chain, 'withdrawFee');
-                result['withdraw']['percentage'] = false;
+                withdraw['fee'] = this.safeNumber(chain, 'withdrawFee');
+                withdraw['percentage'] = false;
             }
         }
         return result;
@@ -11164,7 +11174,8 @@ export default class bitget extends Exchange {
             requestUntil['startTime'] = since;
         }
         else {
-            requestUntil['startTime'] = this.milliseconds() - 7776000000;
+            const defaultStart = this.milliseconds() - 7776000000;
+            requestUntil['startTime'] = defaultStart;
         }
         if (limit !== undefined) {
             requestUntil['limit'] = limit;
@@ -11744,7 +11755,7 @@ export default class bitget extends Exchange {
         }
         const data = this.safeDict(response, 'data', {});
         const order = this.safeList2(data, 'successList', 'list', []);
-        return this.parseOrder(order[0], market);
+        return this.parseOrder(this.extend({}, this.safeDict(order, 0, {})), market);
     }
     /**
      * @method
@@ -12353,7 +12364,7 @@ export default class bitget extends Exchange {
             request['period'] = timeframe;
         }
         let response = undefined;
-        if ((market['swap'] === true) || (market['future'] === true)) {
+        if ((this.safeBool(market, 'swap', false)) || (this.safeBool(market, 'future', false))) {
             response = await this.publicMixGetV2MixMarketAccountLongShort(this.extend(request, params));
             //
             //     {
@@ -12469,9 +12480,7 @@ export default class bitget extends Exchange {
         let url = this.implodeHostname(apiUrl) + payload;
         const query = this.omit(params, this.extractParams(path));
         if (!signed && (method === 'GET')) {
-            const keys = Object.keys(query);
-            const keysLength = keys.length;
-            if (keysLength > 0) {
+            if (Object.keys(query).length > 0) {
                 url = url + '?' + this.urlencode(query);
             }
         }
@@ -12479,7 +12488,7 @@ export default class bitget extends Exchange {
         let requestHeaders = undefined;
         if (signed) {
             this.checkRequiredCredentials();
-            const timestamp = this.nonce().toString();
+            const timestamp = this.numberToString(this.nonce());
             let auth = timestamp + method + payload;
             if (method === 'POST') {
                 requestBody = this.json(params);

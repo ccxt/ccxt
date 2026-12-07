@@ -114,7 +114,7 @@ public partial class hyperliquid : PredictionExchange
                 { "defaultType", "prediction" },
                 { "loadAllOutcomes", true },
                 { "sandboxMode", false },
-                { "outcomeQuoteCurrency", "USDH" },
+                { "outcomeQuoteCurrency", "USDC" },
                 { "defaultSlippage", 0.05 },
                 { "zeroAddress", "0x0000000000000000000000000000000000000000" },
                 { "builderFee", true },
@@ -161,7 +161,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {int} side outcome side, 0 = YES, 1 = NO
      * @returns {int} the outcome side encoding
      */
-    public virtual object outcomeEncoding(object outcomeId, object side)
+    public virtual object outcomeEncoding(object outcomeId, Int64 side)
     {
         Int64? outcomeIdInt = this.parseToInt(outcomeId);
         return this.sum((10 * outcomeIdInt), side);
@@ -188,9 +188,9 @@ public partial class hyperliquid : PredictionExchange
      * @param {int} encoding outcome side encoding
      * @returns {string} the coin name
      */
-    public virtual string outcomeCoin(object encoding)
+    public virtual string? outcomeCoin(object encoding)
     {
-        return ("#" + encoding.ToString());
+        return ("#" + ((object)this.parseToInt(encoding)).ToString());
     }
 
     /**
@@ -201,9 +201,9 @@ public partial class hyperliquid : PredictionExchange
      * @param {int} encoding outcome side encoding
      * @returns {string} the token name
      */
-    public virtual string outcomeToken(object encoding)
+    public virtual string? outcomeToken(object encoding)
     {
-        return ("+" + encoding.ToString());
+        return ("+" + ((object)this.parseToInt(encoding)).ToString());
     }
 
     /**
@@ -228,8 +228,8 @@ public partial class hyperliquid : PredictionExchange
             int colonIndex = (part?.IndexOf(":", StringComparison.Ordinal) ?? -1);
             if (colonIndex > -1)
             {
-                string? key = slice(part, 0, colonIndex);
-                string? value = slice(part, (colonIndex + 1L), null);
+                string? key = ((part == null) ? null : part.Substring(0, Math.Max(Math.Min((colonIndex < 0 ? part.Length + (colonIndex) : colonIndex), part.Length), 0)));
+                string? value = ((part == null) ? null : part.Substring(Math.Max(Math.Min(((colonIndex + 1) < 0 ? part.Length + ((colonIndex + 1)) : (colonIndex + 1)), part.Length), 0)));
                 result[(string)key] = value;
             }
         }
@@ -246,32 +246,33 @@ public partial class hyperliquid : PredictionExchange
      * @param {int} outcomeId integer outcome id
      * @returns {string} the outcome
      */
-    public virtual string? buildOutcomeSymbol(IDictionary<string, object> desc, string? side, object outcomeId)
+    public virtual string? buildOutcomeSymbol(IDictionary<string, object> desc, Int64? side, object outcomeId)
     {
         string? underlying = this.safeString(desc, "underlying", ("OUTCOME" + outcomeId.ToString()));
-        string? targetPrice = this.safeString(desc, "targetPrice");
+        string? targetPrice = this.safeString(desc, "targetPrice", "");
         string? expiry = this.safeString(desc, "expiry", "");
         // Parse expiry: "20260503-0600" → "20260503"
-        object expiryDate = "";
+        string? expiryDate = "";
         if (expiry != "")
         {
-            expiryDate = getValue(expiry.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>(), 0);
+            List<object> expiryParts = expiry.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
+            expiryDate = ((string)(expiryParts != null && 0 < expiryParts.Count ? expiryParts[0] : null));
         }
         string label = "NO";
-        if (isEqual(side, 0))
+        if ((side == 0))
         {
             label = "YES";
         }
-        object bs = underlying.ToUpper();
-        if (((targetPrice != null)) && (targetPrice != ""))
+        string bs = underlying.ToUpper();
+        if (targetPrice != "")
         {
-            bs = add(add(bs, "_ABOVE_"), targetPrice);
+            bs = ((bs + "_ABOVE_") + targetPrice);
         }
-        if (((expiryDate != null)) && (!(expiryDate is "")))
+        if (expiryDate != "")
         {
-            bs = add(add(bs, "_"), expiryDate);
+            bs = ((bs + "_") + expiryDate);
         }
-        return ((string?)((object)(add(add(bs, ":"), label))));
+        return ((bs + ":") + label);
     }
 
     /**
@@ -280,35 +281,37 @@ public partial class hyperliquid : PredictionExchange
      * @name hyperliquid#buildOutcomeParentSymbol
      * @description builds a market id (parent outcome without YES/NO) from a parsed description, e.g. BTC_ABOVE_78213_20260503 for priceBinary outcomes or OUTCOME_9345 for non-priceBinary outcomes using the name field
      * @param {object} desc parsed outcome description
-     * @param {int} outcomeId integer outcome id
+     * @param {string} outcomeId outcome id
      * @param {string} [name] outcome name
      * @param {object} [question] linked question object from outcomeMeta
      * @returns {string} the parent market outcome
      */
-    public virtual string? buildOutcomeParentSymbol(IDictionary<string, object> desc, object outcomeId, object name = null, IDictionary<string, object>? question = null)
+    public virtual string? buildOutcomeParentSymbol(IDictionary<string, object> desc, string outcomeId, object name = null, IDictionary<string, object>? question = null)
     {
         name ??= "";
         question ??= new Dictionary<string, object>();
-        string? underlying = this.safeString(desc, "underlying");
-        if (((underlying != null)) && (underlying != ""))
+        string? underlying = this.safeString(desc, "underlying", "");
+        if (underlying != "")
         {
-            string? targetPrice = this.safeString(desc, "targetPrice");
+            string? targetPrice = this.safeString(desc, "targetPrice", "");
             string? expiry = this.safeString(desc, "expiry", "");
-            object expiryDate = "";
+            string? expiryDate = "";
             if (expiry != "")
             {
-                expiryDate = getValue(expiry.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>(), 0);
+                List<object> expiryParts = expiry.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
+                expiryDate = ((string)(expiryParts != null && 0 < expiryParts.Count ? expiryParts[0] : null));
             }
-            object bs = underlying.ToUpper();
-            if (((targetPrice != null)) && (targetPrice != ""))
+            string targetPart = "";
+            if (targetPrice != "")
             {
-                bs = add(add(bs, "_ABOVE_"), targetPrice);
+                targetPart = ("_ABOVE_" + targetPrice);
             }
-            if (((expiryDate != null)) && (!(expiryDate is "")))
+            string expiryPart = "";
+            if (expiryDate != "")
             {
-                bs = add(add(bs, "_"), expiryDate);
+                expiryPart = ("_" + expiryDate);
             }
-            return ((string?)((object)(bs)));
+            return ((underlying.ToUpper() + targetPart) + expiryPart);
         }
         string? questionDescription = this.safeString(question, "description");
         if (((questionDescription != null)) && (questionDescription != ""))
@@ -319,10 +322,16 @@ public partial class hyperliquid : PredictionExchange
             {
                 string? questionUnderlying = this.safeString(questionDesc, "underlying");
                 string? questionExpiry = this.safeString(questionDesc, "expiry", "");
-                object expiryDate = "";
+                string? questionExpiryDate = "";
                 if (questionExpiry != "")
                 {
-                    expiryDate = getValue(questionExpiry.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>(), 0);
+                    List<object> questionExpiryParts = questionExpiry.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
+                    questionExpiryDate = ((string)(questionExpiryParts != null && 0 < questionExpiryParts.Count ? questionExpiryParts[0] : null));
+                }
+                string questionExpiryPart = "";
+                if (questionExpiryDate != "")
+                {
+                    questionExpiryPart = ("_" + questionExpiryDate);
                 }
                 string? thresholdsRaw = this.safeString(questionDesc, "priceThresholds", "");
                 string? indexStr = this.safeString(desc, "index");
@@ -344,35 +353,26 @@ public partial class hyperliquid : PredictionExchange
                     Int64? index = this.parseToInt(indexStr);
                     if (thresholdsLength > 0)
                     {
-                        string? bucketLabel = null;
+                        string bucketLabel = "";
                         if ((index == null || index <= 0))
                         {
                             bucketLabel = ("BELOW_" + ((thresholds != null && 0 < thresholds.Count ? thresholds[0] : null)));
-                        } else if ((index >= thresholdsLength))
+                        } else if (index >= thresholdsLength)
                         {
                             int lastIdx = (thresholdsLength - 1);
                             bucketLabel = ("ABOVE_" + ((thresholds != null && lastIdx < thresholds.Count ? thresholds[lastIdx] : null)));
                         } else
                         {
-                            bucketLabel = ((("BETWEEN_" + (getValue(thresholds, (index - 1)))) + "_") + ((thresholds != null && index != null && index < thresholds.Count ? thresholds[(int)index] : null)));
+                            bucketLabel = ((("BETWEEN_" + ((thresholds != null && (index - 1) != null && (index - 1) < thresholds.Count ? thresholds[(int)(index - 1)] : null))) + "_") + ((thresholds != null && index != null && index < thresholds.Count ? thresholds[(int)index] : null)));
                         }
-                        object bs = ((questionUnderlying.ToUpper() + "_") + bucketLabel);
-                        if (((expiryDate != null)) && (!(expiryDate is "")))
-                        {
-                            bs = add(add(bs, "_"), expiryDate);
-                        }
-                        return ((string?)((object)(bs)));
+                        string upperUnderlying = questionUnderlying.ToUpper();
+                        return (((upperUnderlying + "_") + bucketLabel) + questionExpiryPart);
                     }
                 }
                 bool isFallbackLike = (rawDescription == "other") || (nameLower.IndexOf("fallback", StringComparison.Ordinal) >= 0) || (nameLower.IndexOf("other", StringComparison.Ordinal) >= 0);
                 if (((questionUnderlying != null) && questionUnderlying != "") && isFallbackLike)
                 {
-                    object bs = (questionUnderlying.ToUpper() + "_OTHER");
-                    if (((expiryDate != null)) && (!(expiryDate is "")))
-                    {
-                        bs = add(add(bs, "_"), expiryDate);
-                    }
-                    return ((string?)((object)(bs)));
+                    return ((questionUnderlying.ToUpper() + "_OTHER") + questionExpiryPart);
                 }
             }
         }
@@ -400,17 +400,17 @@ public partial class hyperliquid : PredictionExchange
                 }
                 if (((outcomeSlug != null)) && (outcomeSlug != ""))
                 {
-                    return ((((questionSlug + "_") + outcomeSlug) + "_") + outcomeId.ToString());
+                    return ((string?)((object)(((((questionSlug + "_") + outcomeSlug) + "_") + outcomeId))));
                 }
-                return ((questionSlug + "_") + outcomeId.ToString());
+                return ((string?)((object)(((questionSlug + "_") + outcomeId))));
             }
         }
         // Fallback: use name slugified, or OUTCOME-<id>
-        if (((name != null)) && (!(name is "")))
+        if (!(name is ""))
         {
-            return ((this.shortenSlug(name) + "_") + outcomeId.ToString());
+            return ((string?)((object)(((this.shortenSlug(name) + "_") + outcomeId))));
         }
-        return ("OUTCOME_" + outcomeId.ToString());
+        return ("OUTCOME_" + outcomeId);
     }
 
     /**
@@ -422,7 +422,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {object} [params] extra parameters
      * @returns {Market[]} array of market structures
      */
-    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(object parameters = null)
+    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         //
         // outcomeMeta response:
@@ -454,7 +454,7 @@ public partial class hyperliquid : PredictionExchange
         // }
         //
         parameters ??= new Dictionary<string, object>();
-        object response = await this.publicPostInfo(this.extend(new Dictionary<string, object>() {
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(new Dictionary<string, object>() {
             { "type", "outcomeMeta" },
         }, parameters));
         List<object> outcomesList = this.safeList(response, "outcomes", new List<object>() {});
@@ -494,7 +494,7 @@ public partial class hyperliquid : PredictionExchange
             IDictionary<string, object> outcomeInfo = this.safeDict(outcomesList, i, new Dictionary<string, object>() {});
             Int64? outcomeId = this.safeInteger(outcomeInfo, "outcome", i);
             IDictionary<string, object> linkedQuestion = this.safeDict(outcomesToQuestions, ((object)outcomeId).ToString(), new Dictionary<string, object>() {});
-            Dictionary<string, object> market = this.parseOutcomeMarket(outcomeInfo, outcomeId, linkedQuestion);
+            Dictionary<string, object> market = this.parseOutcomeMarket(outcomeInfo, ((object)outcomeId).ToString(), outcomeId, linkedQuestion);
             markets.Add(market);
             // Build outcomes dictionary from market outcomes
             List<object> marketOutcomes = this.safeList(market, "outcomes", new List<object>() {});
@@ -522,22 +522,23 @@ public partial class hyperliquid : PredictionExchange
      * @name hyperliquid#parseOutcomeMarket
      * @description parses a single binary outcome market into a CCXT market structure with outcomes[]
      * @param {object} outcomeInfo raw entry from outcomeMeta outcomes array
+     * @param {string} outcomeKey outcome id as a string
      * @param {int} outcomeId integer outcome id
      * @param {object} [question] linked question object from outcomeMeta questions array
      * @returns {object} a [market structure](https://docs.ccxt.com/#/?id=market-structure)
      */
-    public virtual Dictionary<string, object> parseOutcomeMarket(IDictionary<string, object> outcomeInfo, object outcomeId, IDictionary<string, object>? question = null)
+    public virtual Dictionary<string, object> parseOutcomeMarket(IDictionary<string, object> outcomeInfo, string outcomeKey, Int64? outcomeId, IDictionary<string, object>? question = null)
     {
         question ??= new Dictionary<string, object>();
         string? description = this.safeString(outcomeInfo, "description", "");
         string? name = this.safeString(outcomeInfo, "name", "");
         List<object> sideSpecs = this.safeList(outcomeInfo, "sideSpecs", new List<object>() {});
         Dictionary<string, object> desc = this.parseOutcomeDescription(description);
-        object parentSymbol = this.buildOutcomeParentSymbol(desc, outcomeId, name, question);
+        string parentSymbol = this.buildOutcomeParentSymbol(desc, outcomeKey, name, question);
         object yesEncoding = this.outcomeEncoding(outcomeId, 0);
         object noEncoding = this.outcomeEncoding(outcomeId, 1);
-        string? yesOutcomeSymbol = ((string)add(parentSymbol, ":YES"));
-        string? noOutcomeSymbol = ((string)add(parentSymbol, ":NO"));
+        string yesOutcomeSymbol = (parentSymbol + ":YES");
+        string noOutcomeSymbol = (parentSymbol + ":NO");
         // Parse expiry from description
         string? expiry = this.safeString(desc, "expiry");
         Int64? expiryMs = null;
@@ -547,15 +548,17 @@ public partial class hyperliquid : PredictionExchange
             // e.g. "20260503-0600" → "2026-05-03T06:00:00Z"
             List<object> expParts = expiry.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
             int expPartsLength = expParts.Count;
-            if (expPartsLength >= 1 && (((string)(expParts != null && 0 < expParts.Count ? expParts[0] : null)).Length == 8))
+            string? ymd = ((string)(expParts != null && 0 < expParts.Count ? expParts[0] : null));
+            if (expPartsLength >= 1 && (ymd.Length == 8))
             {
-                string? ymd = ((string)(expParts != null && 0 < expParts.Count ? expParts[0] : null));
-                object hm = "0000";
+                string? hm = "0000";
                 if (expPartsLength >= 2)
                 {
-                    hm = (expParts != null && 1 < expParts.Count ? expParts[1] : null);
+                    hm = ((string)(expParts != null && 1 < expParts.Count ? expParts[1] : null));
                 }
-                string isoStr = (((((((((((ymd == null) ? null : ymd.Substring(0, Math.Min(4, ymd.Length))) + "-") + ((ymd == null) ? null : ymd.Substring(Math.Min(4, ymd.Length), Math.Min(6, ymd.Length) - Math.Min(4, ymd.Length)))) + "-") + ((ymd == null) ? null : ymd.Substring(Math.Min(6, ymd.Length), Math.Min(8, ymd.Length) - Math.Min(6, ymd.Length)))) + "T") + ((hm == null) ? null : ((string)hm).Substring(0, Math.Min(2, ((string)hm).Length)))) + ":") + ((hm == null) ? null : ((string)hm).Substring(Math.Min(2, ((string)hm).Length), Math.Min(4, ((string)hm).Length) - Math.Min(2, ((string)hm).Length)))) + ":00Z");
+                string isoStr = (((((((((((ymd == null) ? null : ymd.Substring(0, Math.Min(4, ymd.Length))) + "-") + ((ymd == null) ? null : ymd.Substring(Math.Min(4, ymd.Length), Math.Min(6, ymd.Length) - Math.Min(4, ymd.Length)))) + "-")
+                    + ((ymd == null) ? null : ymd.Substring(Math.Min(6, ymd.Length), Math.Min(8, ymd.Length) - Math.Min(6, ymd.Length)))) + "T") + ((hm == null) ? null : hm.Substring(0, Math.Min(2, hm.Length)))) + ":")
+                    + ((hm == null) ? null : hm.Substring(Math.Min(2, hm.Length), Math.Min(4, hm.Length) - Math.Min(2, hm.Length)))) + ":00Z");
                 expiryMs = this.parse8601(isoStr);
                 expiryDatetime = isoStr;
             }
@@ -563,12 +566,13 @@ public partial class hyperliquid : PredictionExchange
         // Side labels from sideSpecs (e.g. "Yes"/"No", but use YES/NO normalised)
         string? yesLabel = this.safeStringUpper(this.safeDict(sideSpecs, 0, new Dictionary<string, object>() {}), "name", "YES");
         string? noLabel = this.safeStringUpper(this.safeDict(sideSpecs, 1, new Dictionary<string, object>() {}), "name", "NO");
-        string? quoteCurrency = this.safeString(this.options, "outcomeQuoteCurrency", "USDH");
-        int szDecimals = 4; // outcomes use 4 decimal places
+        string? quoteCurrency = this.safeString(outcomeInfo, "quoteToken", this.safeString(this.options, "outcomeQuoteCurrency", "USDC"));
+        string szDecimals = "4"; // outcomes use 4 decimal places
         bool active = true;
+        // outcome prices trade on a 0.00001 grid between 0.00001 and 0.99999
         Dictionary<string, object> outcomePrecision = new Dictionary<string, object>() {
-            { "amount", this.parseNumber(this.parsePrecision(szDecimals.ToString())) },
-            { "price", 0.0001 },
+            { "amount", this.parseNumber(this.parsePrecision(szDecimals)) },
+            { "price", this.parseNumber("0.00001") },
         };
         List<object> outcomes = new List<object>() {new Dictionary<string, object>() {
     { "id", this.outcomeCoin(yesEncoding) },
@@ -610,12 +614,12 @@ public partial class hyperliquid : PredictionExchange
     } },
 }};
         Dictionary<string, object> marketRow = this.safeMarketStructure(new Dictionary<string, object>() {
-            { "id", outcomeId.ToString() },
+            { "id", outcomeKey },
             { "market", parentSymbol },
-            { "base", getValue(((string)parentSymbol).Split(new [] {"/"}, StringSplitOptions.None).ToList<object>(), 0) },
+            { "base", this.safeString(parentSymbol.Split(new [] {"/"}, StringSplitOptions.None).ToList<object>(), 0) },
             { "quote", quoteCurrency },
             { "settle", null },
-            { "baseId", outcomeId.ToString() },
+            { "baseId", outcomeKey },
             { "quoteId", quoteCurrency },
             { "settleId", null },
             { "type", "prediction" },
@@ -652,8 +656,8 @@ public partial class hyperliquid : PredictionExchange
                     { "max", null },
                 } },
                 { "price", new Dictionary<string, object>() {
-                    { "min", 0.0001 },
-                    { "max", 0.9999 },
+                    { "min", this.parseNumber("0.00001") },
+                    { "max", this.parseNumber("0.99999") },
                 } },
                 { "cost", new Dictionary<string, object>() {
                     { "min", this.parseNumber("1") },
@@ -683,9 +687,9 @@ public partial class hyperliquid : PredictionExchange
      * @param {int} szDecimals the number of size decimals
      * @returns {float} the price tick size
      */
-    public virtual object calculatePricePrecision(object midPx, object szDecimals)
+    public virtual object calculatePricePrecision(double midPx, object szDecimals)
     {
-        if (isLessThanOrEqual(midPx, 0))
+        if ((!(midPx > 0)))
         {
             return 0.0001;
         }
@@ -694,17 +698,17 @@ public partial class hyperliquid : PredictionExchange
         string? intPart = ((string)(parts != null && 0 < parts.Count ? parts[0] : null));
         int intPartLength = intPart.Length;
         Int64? szDecimalsInt = this.parseToInt(szDecimals);
-        object maxDecimals = ((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? (hx4x.GetType() == typeof(Int64) ? (object)((Int64)hx4x - (Int64)hx4y) : hx4x.GetType() == typeof(double) ? (object)((double)hx4x - Convert.ToDouble(hx4y)) : null) : null))(8, szDecimalsInt);
+        Int64? maxDecimals = this.parseToInt((8 - szDecimalsInt));
         // significantDigits - intPartLength, with significantDigits = max (5, intPartLength)
         int digitsLeft = 0;
         if (intPartLength <= 5)
         {
             digitsLeft = (5 - intPartLength);
         }
-        object cappedDecimals = (isLessThan(maxDecimals, digitsLeft)) ? maxDecimals : digitsLeft;
+        Int64? cappedDecimals = (((maxDecimals == null || maxDecimals < digitsLeft))) ? maxDecimals : digitsLeft;
         // appends max (1, cappedDecimals) - 1 zeros
         string zeros = "";
-        for (int zi = 1; isLessThan(zi, cappedDecimals); zi++)
+        for (int zi = 1; zi < cappedDecimals; zi++)
         {
             zeros = (zeros + "0");
         }
@@ -720,7 +724,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
-    public async override Task<ccxt.PredictionTicker> FetchTicker(string outcome, object parameters = null)
+    public async override Task<ccxt.PredictionTicker> FetchTicker(string outcome, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
@@ -731,7 +735,7 @@ public partial class hyperliquid : PredictionExchange
             { "type", "l2Book" },
             { "coin", coin },
         };
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, parameters));
         //
         //     {
         //         "coin": "#10",
@@ -746,7 +750,7 @@ public partial class hyperliquid : PredictionExchange
         IDictionary<string, object> tickerData = this.safeDict(new Dictionary<string, object>() {
             { "book", response },
         }, "book", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPredictionTicker(this.parsePredictionTicker(tickerData, outcomeObj));
+        return new ccxt.PredictionTicker(this.parsePredictionTicker(tickerData, outcomeObj));
     }
 
     /**
@@ -758,7 +762,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
-    public async override Task<ccxt.PredictionTickers> FetchTickers(IList<object> outcomes = null, object parameters = null)
+    public async override Task<ccxt.PredictionTickers> FetchTickers(IList<object> outcomes = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> requestedOutcomeSymbols = new Dictionary<string, object>() {};
@@ -779,21 +783,17 @@ public partial class hyperliquid : PredictionExchange
             // no filter — warm the whole outcome set so identities resolve from the cache
             await this.loadOutcomes();
         }
-        object response = await this.publicPostInfo(this.extend(new Dictionary<string, object>() {
+        Dictionary<string, object> allMidsResponse = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(new Dictionary<string, object>() {
             { "type", "allMids" },
         }, parameters));
+        object allMids = this.infoDict(allMidsResponse);
         //
         // { "mids": { "#10": "0.45", "#11": "0.55", ... } }
         //
-        object allMids = new Dictionary<string, object>() {};
-        if ((!(response is string)) && !((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
-        {
-            allMids = response;
-        }
         IDictionary<string, object> mids = this.safeDict(allMids, "mids", allMids);
         Dictionary<string, object> tickers = new Dictionary<string, object>() {};
-        object outcomesMap = ((this.outcomes != null)) ? this.outcomes : new Dictionary<string, object>() {};
-        List<object> outcomeHandles = new List<object>(((IDictionary<string,object>)outcomesMap).Keys);
+        Dictionary<string, object> outcomesMap = ((Dictionary<string, object>)(((this.outcomes != null)) ? this.outcomes : new Dictionary<string, object>() {}));
+        List<object> outcomeHandles = new List<object>(outcomesMap.Keys);
         for (int i = 0; i < outcomeHandles.Count; i++)
         {
             string? outcomeHandle = ((string)outcomeHandles[i]);
@@ -813,10 +813,10 @@ public partial class hyperliquid : PredictionExchange
             Dictionary<string, object> ticker = this.parsePredictionTicker(new Dictionary<string, object>() {
                 { "levels", new List<object>() {new List<object>() {}, new List<object>() {}} },
                 { "mid", mid },
-            }, ((object)outcomeObj));
+            }, outcomeObj);
             tickers[(string)outcomeHandle] = ticker;
         }
-        return ccxt.BaseExchange.ToPredictionTickers(tickers);
+        return new ccxt.PredictionTickers(tickers);
     }
 
     /**
@@ -828,7 +828,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {object} [market] the market the ticker belongs to
      * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
-    public override Dictionary<string, object> parsePredictionTicker(object raw, object market = null)
+    public override Dictionary<string, object> parsePredictionTicker(IDictionary<string, object> raw, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -857,7 +857,7 @@ public partial class hyperliquid : PredictionExchange
         object mid = this.safeNumber(raw, "mid");
         if ((mid == null) && (bid != null) && (ask != null))
         {
-            mid = divide(this.sum(bid, ask), 2);
+            mid = ((bid.Value + ask.Value) / 2);
         }
         // day volume lives on the parent market's ctx; resolve it from the outcome's parent market
         string? parentSymbol = this.safeString(mkt, "market");
@@ -905,7 +905,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
      */
-    public async override Task<ccxt.PredictionOrderBook> FetchOrderBook(string outcome, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.PredictionOrderBook> FetchOrderBook(string outcome, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
@@ -915,7 +915,7 @@ public partial class hyperliquid : PredictionExchange
             { "type", "l2Book" },
             { "coin", this.safeString(info, "coinName") },
         };
-        object response = await this.publicPostInfo(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, parameters));
         //
         //     {
         //         "coin": "#10",
@@ -946,7 +946,7 @@ public partial class hyperliquid : PredictionExchange
             { "bids", bids },
             { "asks", asks },
         }, this.safeString(outcomeObj, "outcome", outcome), timestamp);
-        return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(ccxt.BaseExchange.FromOrderBook(orderbook), outcomeObj));
+        return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(ccxt.BaseExchange.FromOrderBook(orderbook), outcomeObj));
     }
 
     /**
@@ -962,7 +962,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {int} [params.until] end timestamp in ms
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string outcome, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string outcome, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -973,7 +973,7 @@ public partial class hyperliquid : PredictionExchange
         Dictionary<string, object> market = this.market(this.safeString(outcomeObj, "market"));
         IDictionary<string, object> info = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
         Int64? until = this.safeInteger(parameters, "until", this.milliseconds());
-        object startTime = since;
+        Int64? startTime = since;
         if ((since == null))
         {
             int tf = this.parseTimeframe(timeframeVar);
@@ -999,8 +999,9 @@ public partial class hyperliquid : PredictionExchange
                 { "endTime", until },
             } },
         };
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)this.omit(parameters, "until"));
-        object response = await this.publicPostInfo(this.extend(request, paramsOmitted));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, "until");
+        List<object> candlesResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsOmitted));
+        List<object> candles = this.infoList(candlesResponse);
         //
         //     [
         //         {
@@ -1017,11 +1018,6 @@ public partial class hyperliquid : PredictionExchange
         //         }
         //     ]
         //
-        object candles = new List<object>() {};
-        if (((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
-        {
-            candles = response;
-        }
         return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(candles, market,timeframeVar, since, limit));
     }
 
@@ -1034,7 +1030,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {object} [market] the market the candle belongs to
      * @returns {int[]} a candle ordered as timestamp, open, high, low, close, volume
      */
-    public override IList<object> parseOHLCV(object ohlcv, object market = null)
+    public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1062,7 +1058,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {string} [params.user] wallet address (defaults to this.walletAddress)
      * @returns {Balances} balance structure
      */
-    public async override Task<ccxt.Balances> FetchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IList<object> userAddressparamsPublicAddressVariable = (IList<object>)this.handlePublicAddress("fetchBalance", parameters);
@@ -1072,7 +1068,7 @@ public partial class hyperliquid : PredictionExchange
             { "type", "spotClearinghouseState" },
             { "user", userAddress },
         };
-        object response = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        Dictionary<string, object> response = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
         //
         //     {
         //         "balances": [
@@ -1113,7 +1109,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {string} [params.user] wallet address
      * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    public async override Task<List<ccxt.PredictionPosition>> FetchPositions(IList<object> outcomes = null, object parameters = null)
+    public async override Task<List<ccxt.PredictionPosition>> FetchPositions(IList<object> outcomes = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> requestedOutcomeSymbols = new Dictionary<string, object>() {};
@@ -1144,20 +1140,16 @@ public partial class hyperliquid : PredictionExchange
         // outcome positions are spot token balances under the "+<encoding>" coin form; they carry
         // the size (total) and entry notional (entryNtl). hyperliquid does not return the position
         // value / entry price / pnl, so they are computed from the current mid prices
-        List<object> promises = new List<object> {this.publicPostInfo(this.extend(request, paramsPublicAddress)), this.publicPostInfo(new Dictionary<string, object>() {
+        List<Task<object>> promises = new List<Task<object>> {this.publicPostInfo(this.extend(request, paramsPublicAddress)), this.publicPostInfo(new Dictionary<string, object>() {
     { "type", "allMids" },
 })};
-        List<object> results = await promiseAll(promises);
+        List<object> results = new List<object>(await Task.WhenAll(promises));
         IDictionary<string, object> response = this.safeDict(results, 0);
-        object midsResponse = (results != null && 1 < results.Count ? results[1] : null);
+        IDictionary<string, object> midsResponse = this.safeDict(results, 1);
         List<object> balances = this.safeList(response, "balances", new List<object>() {});
-        object allMids = new Dictionary<string, object>() {};
-        if ((!(midsResponse is string)) && !((midsResponse is IList<object>) || (midsResponse.GetType().IsGenericType && midsResponse.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
-        {
-            allMids = midsResponse;
-        }
+        object allMids = this.infoDict(midsResponse);
         IDictionary<string, object> mids = this.safeDict(allMids, "mids", allMids);
-        List<object> positions = new List<object>() {};
+        List<ccxt.PredictionPosition> positions = new List<ccxt.PredictionPosition>() {};
         for (int i = 0; i < balances.Count; i++)
         {
             IDictionary<string, object> balance = this.safeDict(balances, i, new Dictionary<string, object>() {});
@@ -1186,9 +1178,9 @@ public partial class hyperliquid : PredictionExchange
             Dictionary<string, object> enriched = this.extend(balance, new Dictionary<string, object>() {
                 { "markPx", this.safeString(mids, tradeCoin) },
             });
-            positions.Add(this.parsePredictionPosition(enriched, outcomeObj));
+            positions.Add(new ccxt.PredictionPosition(this.parsePredictionPosition(enriched, outcomeObj)));
         }
-        return ccxt.BaseExchange.ToPredictionPositionList(positions);
+        return positions;
     }
 
     /**
@@ -1200,7 +1192,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {object} [market] the outcome object the position belongs to
      * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    public override Dictionary<string, object> parsePredictionPosition(object position, object market = null)
+    public override Dictionary<string, object> parsePredictionPosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
     {
         // `position` is a spotClearinghouseState balance entry ({ coin, total, hold, entryNtl })
         // enriched with the current mid price (markPx); hyperliquid does not return the position
@@ -1260,9 +1252,9 @@ public partial class hyperliquid : PredictionExchange
     public virtual IDictionary<string, object> findOutcomeInMarket(IDictionary<string, object> market, string? sideHint = null)
     {
         List<object> outcomesList = this.safeList(market, "outcomes", new List<object>() {});
-        string? normalizedHint = ((sideHint != null) && (sideHint != "")) ? sideHint.ToUpper() : null;
-        if ((normalizedHint != null))
+        if ((sideHint != null) && (sideHint != ""))
         {
+            string normalizedHint = sideHint.ToUpper();
             for (int i = 0; i < outcomesList.Count; i++)
             {
                 IDictionary<string, object> oc = this.safeDict(outcomesList, i, new Dictionary<string, object>() {});
@@ -1288,14 +1280,14 @@ public partial class hyperliquid : PredictionExchange
 
     public virtual string? parseOutcomeInputSideHint(string? outcomeInput)
     {
-        if (((outcomeInput == null)) || ((outcomeInput == "")))
+        if ((outcomeInput == ""))
         {
             return null;
         }
         int colonIndex = outcomeInput.IndexOf(":", StringComparison.Ordinal);
         if (colonIndex > -1 && (colonIndex < (outcomeInput.Length - 1)))
         {
-            string side = ((string)slice(outcomeInput, (colonIndex + 1L), null)).ToUpper();
+            string side = ((string)((outcomeInput == null) ? null : outcomeInput.Substring(Math.Max(Math.Min(((colonIndex + 1) < 0 ? outcomeInput.Length + ((colonIndex + 1)) : (colonIndex + 1)), outcomeInput.Length), 0)))).ToUpper();
             if (side == "YES" || side == "NO")
             {
                 return side;
@@ -1350,17 +1342,17 @@ public partial class hyperliquid : PredictionExchange
         }
         for (int i = 0; i < (candidates?.Count ?? 0); i++)
         {
-            object key = candidates[i];
-            if (inOp(this.outcomes, key))
+            string? key = ((string)candidates[i]);
+            if ((this.outcomes != null && key != null && this.outcomes.ContainsKey(key)))
             {
                 return this.safeDict(this.outcomes, key, new Dictionary<string, object>() {});
             }
-            if (inOp(this.outcomes_by_id, key))
+            if ((this.outcomes_by_id != null && key != null && this.outcomes_by_id.ContainsKey(key)))
             {
                 return this.safeDict(this.outcomes_by_id, key, new Dictionary<string, object>() {});
             }
         }
-        if ((((this.markets != null)) && ((this.markets != null && this.markets.ContainsKey(outcomeInput)))) || (((this.markets_by_id != null)) && ((this.markets_by_id != null && this.markets_by_id.ContainsKey(outcomeInput)))))
+        if ((((this.markets != null)) && ((this.markets != null && outcomeInput != null && this.markets.ContainsKey(outcomeInput)))) || (((this.markets_by_id != null)) && ((this.markets_by_id != null && this.markets_by_id.ContainsKey(outcomeInput)))))
         {
             Dictionary<string, object> market = this.safeMarket(outcomeInput);
             string? sideHintOrDefault = "YES";
@@ -1396,7 +1388,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {string} [params.vaultAddress] optional subaccount/vault address to trade on behalf of (master signer must be authorized)
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public async override Task<ccxt.PredictionOrder> CreateOrder(string outcome, string type, string side, double amount, double? price = null, object parameters = null)
+    public async override Task<ccxt.PredictionOrder> CreateOrder(string outcome, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.initializeClient();
@@ -1478,7 +1470,7 @@ public partial class hyperliquid : PredictionExchange
             string? wallet = this.safeStringLower(this.options, "builder", "0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6");
             // feeInt defaults to 0: the builder is attached for statistics purposes only and the
             // user is not charged; set options.feeInt (tenths of a bp) together with feeRate to charge
-            object feeInt = this.safeInteger(this.options, "feeInt", 0);
+            Int64? feeInt = this.safeInteger(this.options, "feeInt", 0);
             if (!(this.safeBool(this.options, "builderFee", true) == true))
             {
                 feeInt = 0;
@@ -1521,7 +1513,27 @@ public partial class hyperliquid : PredictionExchange
         {
             orderStatus = "open";
         }
-        return ccxt.BaseExchange.ToPredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", oid },             { "clientOrderId", clientOrderId },             { "info", response },             { "timestamp", null },             { "datetime", null },             { "status", orderStatus },             { "outcome", this.safeString(outcomeObj, "outcome", outcome) },             { "outcomeId", this.safeString(outcomeObj, "id") },             { "label", this.safeString(outcomeObj, "label") },             { "market", this.safeString(outcomeObj, "market") },             { "type", type },             { "side", side },             { "price", price },             { "amount", amount },             { "filled", this.safeNumber(filled, "totalSz") },             { "remaining", null },             { "cost", null },             { "fee", null },             { "trades", new List<object>() {} },         }, market));
+        return new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {
+            { "id", oid },
+            { "clientOrderId", clientOrderId },
+            { "info", response },
+            { "timestamp", null },
+            { "datetime", null },
+            { "status", orderStatus },
+            { "outcome", this.safeString(outcomeObj, "outcome", outcome) },
+            { "outcomeId", this.safeString(outcomeObj, "id") },
+            { "label", this.safeString(outcomeObj, "label") },
+            { "market", this.safeString(outcomeObj, "market") },
+            { "type", type },
+            { "side", side },
+            { "price", price },
+            { "amount", amount },
+            { "filled", this.safeNumber(filled, "totalSz") },
+            { "remaining", null },
+            { "cost", null },
+            { "fee", null },
+            { "trades", new List<object>() {} },
+        }, market));
     }
 
     /**
@@ -1536,12 +1548,12 @@ public partial class hyperliquid : PredictionExchange
      * @param {string} [params.vaultAddress] optional subaccount/vault address to cancel on behalf of
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public async override Task<ccxt.PredictionOrder> CancelOrder(string id, string outcome = null, object parameters = null)
+    public async override Task<ccxt.PredictionOrder> CancelOrder(string id, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> orders = ccxt.BaseExchange.FromPredictionOrderList(await this.CancelOrders(new List<object>() {id},outcome, parameters));
-        IDictionary<string, object> first = this.safeDict(orders, 0);
-        return ccxt.BaseExchange.ToPredictionOrder(first);
+        List<ccxt.PredictionOrder> orders = await this.CancelOrders(new List<object>() {id},outcome, parameters);
+        ccxt.PredictionOrder first = (orders != null && orders.Count > 0) ? orders[0] : default(ccxt.PredictionOrder);
+        return first;
     }
 
     /**
@@ -1554,7 +1566,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public async override Task<List<ccxt.PredictionOrder>> CancelOrders(IList<object> ids, string outcome = null, object parameters = null)
+    public async override Task<List<ccxt.PredictionOrder>> CancelOrders(IList<object> ids, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
@@ -1568,22 +1580,21 @@ public partial class hyperliquid : PredictionExchange
         IDictionary<string, object> outcomeInfo = this.safeDict(outcomeObj, "info", new Dictionary<string, object>() {});
         Int64? assetId = this.safeInteger(outcomeInfo, "assetId");
         Int64? nonce = this.incrementingNonce();
-        object clientOrderId = this.safeValue2(parameters, "clientOrderId", "client_id");
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"clientOrderId", "client_id"}));
+        List<object> clientOrderIds = this.safeStringList(parameters, new List<object>() {"clientOrderId", "client_id"});
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"clientOrderId", "client_id"});
         List<object> cancelReq = new List<object>() {};
         Dictionary<string, object> cancelAction = new Dictionary<string, object>() {
             { "type", "cancel" },
             { "cancels", new List<object>() {} },
         };
-        if ((clientOrderId != null))
+        if ((clientOrderIds != null))
         {
-            object cloids = ((clientOrderId is IList<object>) || (clientOrderId.GetType().IsGenericType && clientOrderId.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) ? clientOrderId : new List<object>() {clientOrderId};
             cancelAction["type"] = "cancelByCloid";
-            for (int i = 0; i < getArrayLength(cloids); i++)
+            for (int i = 0; i < (clientOrderIds?.Count ?? 0); i++)
             {
                 cancelReq.Add(new Dictionary<string, object>() {
                     { "asset", assetId },
-                    { "cloid", getValue(cloids, i) },
+                    { "cloid", clientOrderIds[i] },
                 });
             }
         } else
@@ -1615,27 +1626,21 @@ public partial class hyperliquid : PredictionExchange
         IDictionary<string, object> data = this.safeDict(innerResponse, "data");
         List<object> statuses = this.safeList(data, "statuses", new List<object>() {});
         string? outcomeSymbol = this.safeString(outcomeObj, "outcome", outcome);
-        object requestIds = ids;
-        if ((clientOrderId != null))
+        IList<object> requestIds = ids;
+        if ((clientOrderIds != null))
         {
-            if (((clientOrderId is IList<object>) || (clientOrderId.GetType().IsGenericType && clientOrderId.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
-            {
-                requestIds = clientOrderId;
-            } else
-            {
-                requestIds = new List<object>() {clientOrderId};
-            }
+            requestIds = clientOrderIds;
         }
-        List<object> orders = new List<object>() {};
+        List<ccxt.PredictionOrder> orders = new List<ccxt.PredictionOrder>() {};
         for (int i = 0; i < statuses.Count; i++)
         {
-            object status = statuses[i];
+            IDictionary<string, object> status = this.safeDict(statuses, i);
             string? error = this.safeString(status, "error");
             if ((error != null))
             {
                 throw new OrderNotFound (((((this.id + " cancelOrders() failed for ") + this.safeString(requestIds, i, this.safeString(requestIds, 0))) + ": ") + error)) ;
             }
-            bool success = ((status is "success")) || ((this.safeString(status, "status") == "success"));
+            bool success = ((this.safeString(statuses, i) == "success")) || ((this.safeString(status, "status") == "success"));
             if (!success)
             {
                 throw new ExchangeError (((this.id + " cancelOrders() received an unexpected status: ") + this.json(status))) ;
@@ -1643,7 +1648,7 @@ public partial class hyperliquid : PredictionExchange
             string? requestId = this.safeString(requestIds, i, this.safeString(requestIds, 0));
             Dictionary<string, object> order = new Dictionary<string, object>() {
                 { "id", requestId },
-                { "clientOrderId", ((clientOrderId != null)) ? requestId : null },
+                { "clientOrderId", ((clientOrderIds != null)) ? requestId : null },
                 { "info", status },
                 { "status", "canceled" },
                 { "outcome", outcomeSymbol },
@@ -1653,9 +1658,9 @@ public partial class hyperliquid : PredictionExchange
                 { "timestamp", null },
                 { "datetime", null },
             };
-            orders.Add(this.safePredictionOrder(order));
+            orders.Add(new ccxt.PredictionOrder(this.safePredictionOrder(order)));
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(orders);
+        return orders;
     }
 
     /**
@@ -1671,34 +1676,30 @@ public partial class hyperliquid : PredictionExchange
      * @param {string} [params.method] 'openOrders' | 'frontendOpenOrders' (default)
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public async override Task<List<ccxt.PredictionOrder>> FetchOpenOrders(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.PredictionOrder>> FetchOpenOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IList<object> userAddressparamsPublicAddressVariable = (IList<object>)this.handlePublicAddress("fetchOpenOrders", parameters);
         var userAddress = userAddressparamsPublicAddressVariable[0];
         IDictionary<string, object> paramsPublicAddress = ((IDictionary<string, object>)userAddressparamsPublicAddressVariable[1]);
-        (string?, object) methodparamsMethodVariable = this.handleOptionStringAndParams(paramsPublicAddress, "fetchOpenOrders", "method", "frontendOpenOrders");
+        (string?, IDictionary<string, object>) methodparamsMethodVariable = this.handleOptionStringAndParams(paramsPublicAddress, "fetchOpenOrders", "method", "frontendOpenOrders");
         string? method = methodparamsMethodVariable.Item1;
-        IDictionary<string, object> paramsMethod = ((IDictionary<string, object>)methodparamsMethodVariable.Item2);
+        IDictionary<string, object> paramsMethod = (methodparamsMethodVariable.Item2);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "type", method },
             { "user", userAddress },
         };
-        object response = await this.publicPostInfo(this.extend(request, paramsMethod));
+        List<object> rawOrdersResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsMethod));
+        List<object> rawOrders = this.infoList(rawOrdersResponse);
         List<object> ordersWithStatus = new List<object>() {};
-        object rawOrders = new List<object>() {};
-        if (((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        for (int i = 0; i < (rawOrders?.Count ?? 0); i++)
         {
-            rawOrders = response;
-        }
-        for (int i = 0; i < getArrayLength(rawOrders); i++)
-        {
-            object order = getValue(rawOrders, i);
+            IDictionary<string, object> order = ((IDictionary<string, object>)rawOrders[i]);
             ordersWithStatus.Add(this.extend(order, new Dictionary<string, object>() {
                 { "ccxtStatus", "open" },
             }));
         }
-        IList<object> parsed = this.parsePredictionOrders(ordersWithStatus, null, since);
+        List<ccxt.PredictionOrder> parsed = this.parsePredictionOrders(ordersWithStatus, null, since);
         string? outcomeHandle = null;
         if ((outcome != null))
         {
@@ -1706,7 +1707,7 @@ public partial class hyperliquid : PredictionExchange
             IDictionary<string, object> outcomeObj = this.outcome(outcome);
             outcomeHandle = this.safeString(outcomeObj, "outcome");
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(this.filterByOutcomeSinceLimit(parsed, outcomeHandle, since, limit));
+        return this.filterByOutcomeSinceLimit(parsed, outcomeHandle, since, limit);
     }
 
     /**
@@ -1721,7 +1722,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {string} [params.user] wallet address
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public async override Task<List<ccxt.PredictionOrder>> FetchOrders(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.PredictionOrder>> FetchOrders(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IList<object> userAddressparamsPublicAddressVariable = (IList<object>)this.handlePublicAddress("fetchOrders", parameters);
@@ -1731,17 +1732,13 @@ public partial class hyperliquid : PredictionExchange
             { "type", "historicalOrders" },
             { "user", userAddress },
         };
-        object response = await this.publicPostInfo(this.extend(request, paramsPublicAddress));
+        List<object> historicalOrdersResponse = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsPublicAddress));
+        List<object> historicalOrders = this.infoList(historicalOrdersResponse);
         // Deduplicate by oid keeping most recent statusTimestamp
         Dictionary<string, object> deduped = new Dictionary<string, object>() {};
-        object historicalOrders = new List<object>() {};
-        if (((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        for (int i = 0; i < (historicalOrders?.Count ?? 0); i++)
         {
-            historicalOrders = response;
-        }
-        for (int i = 0; i < getArrayLength(historicalOrders); i++)
-        {
-            object raw = getValue(historicalOrders, i);
+            IDictionary<string, object> raw = this.safeDict(historicalOrders, i);
             object entry = this.safeDict(raw, "order");
             if ((entry == null))
             {
@@ -1765,7 +1762,7 @@ public partial class hyperliquid : PredictionExchange
             }
         }
         List<object> dedupedValues = new List<object>(deduped.Values);
-        IList<object> parsed = this.parsePredictionOrders(dedupedValues, null, since);
+        List<ccxt.PredictionOrder> parsed = this.parsePredictionOrders(dedupedValues, null, since);
         string? outcomeHandle = null;
         if ((outcome != null))
         {
@@ -1773,7 +1770,7 @@ public partial class hyperliquid : PredictionExchange
             IDictionary<string, object> outcomeObj = this.outcome(outcome);
             outcomeHandle = this.safeString(outcomeObj, "outcome");
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(this.filterByOutcomeSinceLimit(parsed, outcomeHandle, since, limit));
+        return this.filterByOutcomeSinceLimit(parsed, outcomeHandle, since, limit);
     }
 
     /**
@@ -1788,7 +1785,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {string} [params.clientOrderId] fetch by client order id instead
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public async virtual Task<ccxt.PredictionOrder> FetchOrder(string id, string outcome = null, object parameters = null)
+    public async virtual Task<ccxt.PredictionOrder> FetchOrder(string id, string outcome = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IList<object> userAddressparamsAddressVariable = (IList<object>)this.handlePublicAddress("fetchOrder", parameters);
@@ -1799,7 +1796,7 @@ public partial class hyperliquid : PredictionExchange
             { "type", "orderStatus" },
             { "user", userAddress },
         };
-        object paramsValue = paramsAddress;
+        IDictionary<string, object> paramsValue = paramsAddress;
         if ((clientOrderId != null))
         {
             paramsValue = this.omit(paramsAddress, "clientOrderId");
@@ -1809,14 +1806,10 @@ public partial class hyperliquid : PredictionExchange
             bool isCloid = id.Length >= 34;
             request["oid"] = isCloid ? id : this.parseToNumeric(id);
         }
-        object response = await this.publicPostInfo(this.extend(request, paramsValue));
-        object orderStatus = new Dictionary<string, object>() {};
-        if ((!(response is string)) && !((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
-        {
-            orderStatus = response;
-        }
+        Dictionary<string, object> orderStatusResponse = await this.callAsync<Dictionary<string, object>>("publicPostInfo", this.extend(request, paramsValue));
+        object orderStatus = this.infoDict(orderStatusResponse);
         IDictionary<string, object> orderWrapper = this.safeDict(orderStatus, "order", orderStatus);
-        Dictionary<string, object> parsed = this.parsePredictionOrder(orderWrapper, null);
+        Dictionary<string, object> parsed = this.parsePredictionOrder(this.extend(new Dictionary<string, object>() {}, orderWrapper), null);
         if ((outcome != null))
         {
             await this.loadOutcome(outcome);
@@ -1827,7 +1820,7 @@ public partial class hyperliquid : PredictionExchange
                 throw new OrderNotFound (((((this.id + " fetchOrder() order ") + id) + " is not in outcome ") + expected)) ;
             }
         }
-        return ccxt.BaseExchange.ToPredictionOrder(parsed);
+        return new ccxt.PredictionOrder(parsed);
     }
 
     /**
@@ -1839,7 +1832,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {object} [market] the market the order belongs to
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public override Dictionary<string, object> parsePredictionOrder(object order, object market = null)
+    public override Dictionary<string, object> parsePredictionOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         // from frontendOpenOrders:
@@ -1865,7 +1858,7 @@ public partial class hyperliquid : PredictionExchange
         string? coin = this.safeString(entry, "coin");
         IDictionary<string, object> outcomeObj = this.safeOutcome(coin, market);
         string? marketSymbol = this.safeString(outcomeObj, "outcome");
-        object resolvedMarket = market;
+        IDictionary<string, object> resolvedMarket = market;
         if ((marketSymbol != null) && marketSymbol != "")
         {
             resolvedMarket = this.safeMarket(marketSymbol, market);
@@ -1961,7 +1954,7 @@ public partial class hyperliquid : PredictionExchange
             { "fok", "FOK" },
             { "alo", "PO" },
         };
-        string? tifLower = ((timeInForce != null) && !(timeInForce == "")) ? timeInForce.ToLower() : null;
+        string? tifLower = ((timeInForce != null) && (timeInForce != "")) ? timeInForce.ToLower() : null;
         return this.safeString(statuses, tifLower, timeInForce);
     }
 
@@ -1976,7 +1969,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public async override Task<List<ccxt.PredictionTrade>> FetchTrades(string outcome, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.PredictionTrade>> FetchTrades(string outcome, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadOutcome(outcome);
@@ -1987,16 +1980,9 @@ public partial class hyperliquid : PredictionExchange
             { "coin", this.safeString(info, "coinName") },
         };
         // recentTrades returns the coin's most recent public trades (newest first)
-        object response = await this.publicPostInfo(this.extend(request, parameters));
-        object trades = new List<object>() {};
-        if (((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
-        {
-            trades = response;
-        } else if (!(response is string))
-        {
-            trades = this.toArray(response);
-        }
-        return ccxt.BaseExchange.ToPredictionTradeList(this.parsePredictionTrades(trades, outcomeObj, since, limit));
+        List<object> response = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, parameters));
+        List<object> trades = this.infoList(response);
+        return this.parsePredictionTrades(trades, outcomeObj, since, limit);
     }
 
     /**
@@ -2012,7 +1998,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {int} [params.until] end timestamp in ms
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public async override Task<List<ccxt.PredictionTrade>> FetchMyTrades(string outcome = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.PredictionTrade>> FetchMyTrades(string outcome = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string? outcomeHandle = null;
@@ -2046,19 +2032,12 @@ public partial class hyperliquid : PredictionExchange
         {
             request["endTime"] = until;
         }
-        object response = await this.publicPostInfo(this.extend(request, paramsOmitted));
-        object fills = new List<object>() {};
-        if (((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
-        {
-            fills = response;
-        } else if (!(response is string))
-        {
-            fills = this.toArray(response);
-        }
+        List<object> response = await this.callAsync<List<object>>("publicPostInfo", this.extend(request, paramsOmitted));
+        List<object> fills = this.infoList(response);
         // parse without an outcome fallback — fills span every market the wallet traded, so a
         // requested-outcome fallback would mislabel fills whose market is no longer listed
-        IList<object> parsedTrades = this.parsePredictionTrades(fills, null);
-        return ccxt.BaseExchange.ToPredictionTradeList(this.filterByOutcomeSinceLimit(parsedTrades, outcomeHandle, since, limit));
+        List<ccxt.PredictionTrade> parsedTrades = this.parsePredictionTrades(fills, null);
+        return this.filterByOutcomeSinceLimit(parsedTrades, outcomeHandle, since, limit);
     }
 
     /**
@@ -2070,7 +2049,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {object} [market] the market the trade belongs to
      * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public override Dictionary<string, object> parsePredictionTrade(object trade, object market = null)
+    public override Dictionary<string, object> parsePredictionTrade(IDictionary<string, object> trade, IDictionary<string, object> market = null)
     {
         //
         // {
@@ -2097,7 +2076,7 @@ public partial class hyperliquid : PredictionExchange
         string? coin = this.safeString(trade, "coin");
         IDictionary<string, object> outcomeObj = this.safeOutcome(coin, market);
         string? marketSymbol = this.safeString(outcomeObj, "outcome");
-        object resolvedMarket = market;
+        IDictionary<string, object> resolvedMarket = market;
         if ((marketSymbol != null) && marketSymbol != "")
         {
             resolvedMarket = this.safeMarket(marketSymbol, market);
@@ -2159,7 +2138,7 @@ public partial class hyperliquid : PredictionExchange
      * @param {string[]} [params.queries] multiple query strings (alternative to query)
      * @returns {PredictionEvent[]} array of event structures
      */
-    public async override Task<List<ccxt.PredictionEvent>> FetchEvents(object parameters = null)
+    public async override Task<List<ccxt.PredictionEvent>> FetchEvents(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.requireEventQuery(parameters);
@@ -2169,7 +2148,7 @@ public partial class hyperliquid : PredictionExchange
         // outcome cache (hyperliquid re-assigns outcome ids over time; a fresh fetch could
         // disagree with a previously warmed cache within the same session)
         IDictionary<string, object> marketsDict = await this.loadMarkets();
-        IList<object> marketValues = this.toArray(marketsDict);
+        IList<object> marketValues = (marketsDict == null ? null : new List<object>(marketsDict.Values));
         // Group markets by parentSymbol
         Dictionary<string, object> groupMap = new Dictionary<string, object>() {};
         if ((queries == null))
@@ -2185,7 +2164,7 @@ public partial class hyperliquid : PredictionExchange
         int lowerQueriesLength = (lowerQueries?.Count ?? 0);
         for (int i = 0; i < (marketValues?.Count ?? 0); i++)
         {
-            object mkt = marketValues[i];
+            IDictionary<string, object> mkt = ((IDictionary<string, object>)marketValues[i]);
             if (!(this.safeBool(mkt, "prediction", false) == true))
             {
                 continue;
@@ -2254,7 +2233,7 @@ public partial class hyperliquid : PredictionExchange
         for (int gi = 0; gi < groupKeys.Count; gi++)
         {
             string? key = ((string)groupKeys[gi]);
-            object groupMarkets = (key != null && groupMap.ContainsKey(key) ? groupMap[key] : null);
+            List<object> groupMarkets = this.safeList(groupMap, key);
             Dictionary<string, object> eventVar = this.parseEvent(new Dictionary<string, object>() {
                 { "parentSymbol", key },
                 { "markets", groupMarkets },
@@ -2263,7 +2242,7 @@ public partial class hyperliquid : PredictionExchange
         }
         // applyEventFetchParams caches via setEvents (keyed by id/slug/handle) before filtering,
         // so getEvent() resolves these events by any of the three keys
-        return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(events, parameters, queries));
+        return this.applyEventFetchParams(events, parameters, queries);
     }
 
     /**
@@ -2280,7 +2259,7 @@ public partial class hyperliquid : PredictionExchange
         IList<object> markets = (IList<object>)(this.safeList(raw, "markets", new List<object>() {}));
         // Extract info from first market
         int marketsLength = (markets?.Count ?? 0);
-        object firstMarket = (marketsLength > 0) ? (markets != null && 0 < markets.Count ? markets[0] : null) : new Dictionary<string, object>() {};
+        IDictionary<string, object> firstMarket = (marketsLength > 0) ? this.safeDict(markets, 0) : new Dictionary<string, object>() {};
         IDictionary<string, object> firstInfo = this.safeDict(firstMarket, "info", new Dictionary<string, object>() {});
         IDictionary<string, object> desc = this.safeDict(firstInfo, "parsedDescription", new Dictionary<string, object>() {});
         string? underlying = this.safeString(desc, "underlying");
@@ -2292,15 +2271,17 @@ public partial class hyperliquid : PredictionExchange
         {
             List<object> parts = expiryRaw.Split(new [] {"-"}, StringSplitOptions.None).ToList<object>();
             int partsLength = parts.Count;
-            if (partsLength >= 1 && (((string)(parts != null && 0 < parts.Count ? parts[0] : null)).Length == 8))
+            string? ymd = ((string)(parts != null && 0 < parts.Count ? parts[0] : null));
+            if (partsLength >= 1 && (ymd.Length == 8))
             {
-                string? ymd = ((string)(parts != null && 0 < parts.Count ? parts[0] : null));
-                object hm = "0000";
+                string? hm = "0000";
                 if (partsLength >= 2)
                 {
-                    hm = (parts != null && 1 < parts.Count ? parts[1] : null);
+                    hm = ((string)(parts != null && 1 < parts.Count ? parts[1] : null));
                 }
-                string isoStr = (((((((((((ymd == null) ? null : ymd.Substring(0, Math.Min(4, ymd.Length))) + "-") + ((ymd == null) ? null : ymd.Substring(Math.Min(4, ymd.Length), Math.Min(6, ymd.Length) - Math.Min(4, ymd.Length)))) + "-") + ((ymd == null) ? null : ymd.Substring(Math.Min(6, ymd.Length), Math.Min(8, ymd.Length) - Math.Min(6, ymd.Length)))) + "T") + ((hm == null) ? null : ((string)hm).Substring(0, Math.Min(2, ((string)hm).Length)))) + ":") + ((hm == null) ? null : ((string)hm).Substring(Math.Min(2, ((string)hm).Length), Math.Min(4, ((string)hm).Length) - Math.Min(2, ((string)hm).Length)))) + ":00Z");
+                string isoStr = (((((((((((ymd == null) ? null : ymd.Substring(0, Math.Min(4, ymd.Length))) + "-") + ((ymd == null) ? null : ymd.Substring(Math.Min(4, ymd.Length), Math.Min(6, ymd.Length) - Math.Min(4, ymd.Length)))) + "-")
+                    + ((ymd == null) ? null : ymd.Substring(Math.Min(6, ymd.Length), Math.Min(8, ymd.Length) - Math.Min(6, ymd.Length)))) + "T") + ((hm == null) ? null : hm.Substring(0, Math.Min(2, hm.Length)))) + ":")
+                    + ((hm == null) ? null : hm.Substring(Math.Min(2, hm.Length), Math.Min(4, hm.Length) - Math.Min(2, hm.Length)))) + ":00Z");
                 expiryMs = this.parse8601(isoStr);
                 expiryDatetime = isoStr;
             }
@@ -2341,7 +2322,7 @@ public partial class hyperliquid : PredictionExchange
         });
     }
 
-    public override string? amountToPrecision(object outcome, object amount)
+    public override string? amountToPrecision(string outcome, object amount)
     {
         Dictionary<string, object> market = this.market(outcome);
         double? prec = this.safeNumber(this.safeDict(market, "precision", new Dictionary<string, object>() {}), "amount", 0.0001);
@@ -2358,11 +2339,11 @@ public partial class hyperliquid : PredictionExchange
         return this.decimalToPrecision(amount, 1, decimals, 2, this.paddingMode);
     }
 
-    public override string? priceToPrecision(object outcome, object price)
+    public override string? priceToPrecision(string outcome, object price)
     {
         Dictionary<string, object> market = this.market(outcome);
-        double? prec = this.safeNumber(this.safeDict(market, "precision", new Dictionary<string, object>() {}), "price", 0.0001);
-        int decimals = 4;
+        double? prec = this.safeNumber(this.safeDict(market, "precision", new Dictionary<string, object>() {}), "price", 0.00001);
+        int decimals = 5;
         if ((prec == null))
         {
             throw new ExchangeError ((this.id + " priceToPrecision() missing prec")) ;
@@ -2379,13 +2360,13 @@ public partial class hyperliquid : PredictionExchange
         return ((string?)((object)(("0x" + (this.hash(message, keccak, "hex"))))));
     }
 
-    public virtual Dictionary<string, object> signHash(object hash, object privateKey)
+    public virtual Dictionary<string, object> signHash(string? hash, string? privateKey)
     {
-        Dictionary<string, object> signature = ecdsa(((hash == null) ? null : ((string)hash).Substring(Math.Max(((string)hash).Length - 64, 0))), ((privateKey == null) ? null : ((string)privateKey).Substring(Math.Max(((string)privateKey).Length - 64, 0))), secp256k1, null);
+        Dictionary<string, object> signature = ecdsa(((hash == null) ? null : hash.Substring(Math.Max(hash.Length - 64, 0))), ((privateKey == null) ? null : privateKey.Substring(Math.Max(privateKey.Length - 64, 0))), secp256k1, null);
         // assign to a bare local before padStart — `expr['key'].padStart()` leaks an undefined
         // padStart() call in the PHP transpiler (it only rewrites padStart on a bare identifier)
-        string? rRaw = ((string)(signature != null && signature.ContainsKey("r") ? signature["r"] : null));
-        string? sRaw = ((string)(signature != null && signature.ContainsKey("s") ? signature["s"] : null));
+        string? rRaw = this.safeString(signature, "r", "");
+        string? sRaw = this.safeString(signature, "s", "");
         string r = (rRaw as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0"));
         string s = (sRaw as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0"));
         return new Dictionary<string, object>() {
@@ -2395,9 +2376,9 @@ public partial class hyperliquid : PredictionExchange
         };
     }
 
-    public virtual Dictionary<string, object> signMessage(object message, object privateKey)
+    public virtual Dictionary<string, object> signMessage(object message, string privateKey)
     {
-        return this.signHash(this.hashMessage(message), ((privateKey == null) ? null : ((string)privateKey).Substring(Math.Max(((string)privateKey).Length - 64, 0))));
+        return this.signHash(this.hashMessage(message), ((privateKey == null) ? null : privateKey.Substring(Math.Max(privateKey.Length - 64, 0))));
     }
 
     public virtual Dictionary<string, object> constructPhantomAgent(object hash, bool? isTestnet = null)
@@ -2414,24 +2395,25 @@ public partial class hyperliquid : PredictionExchange
         };
     }
 
-    public virtual object actionHash(object action, object vaultAddress, object nonce)
+    public virtual object actionHash(IDictionary<string, object> action, object vaultAddress, object nonce)
     {
-        object dataBinary = this.packb(action);
-        object dataHex = this.binaryToBase16(dataBinary);
-        object data = dataHex;
-        data = add(data, ("00000" + this.intToBase16(nonce)));
+        byte[] dataBinary = this.packb(action);
+        string dataHex = this.binaryToBase16(dataBinary);
+        string data = dataHex;
+        data = data + ("00000" + this.intToBase16(nonce));
         if ((vaultAddress == null))
         {
-            data = add(data, "00");
+            data = data + "00";
         } else
         {
-            data = add(data, "01");
-            data = add(data, vaultAddress);
+            string vaultHex = ((string)vaultAddress).ToLower();
+            data = data + "01";
+            data = data + vaultHex;
         }
         return this.hash(this.base16ToBinary(data), keccak, "binary");
     }
 
-    public virtual Dictionary<string, object> signL1Action(object action, object nonce, object vaultAddress = null)
+    public virtual Dictionary<string, object> signL1Action(IDictionary<string, object> action, Int64? nonce, object vaultAddress = null)
     {
         this.checkRequiredCredentials();
         object hash = this.actionHash(action, vaultAddress, nonce);
@@ -2457,7 +2439,7 @@ public partial class hyperliquid : PredictionExchange
         return this.signMessage(msg, this.privateKey);
     }
 
-    public virtual object signUserSignedAction(object messageTypes, object message)
+    public virtual Dictionary<string, object> signUserSignedAction(IDictionary<string, object> messageTypes, IDictionary<string, object> message)
     {
         string? zeroAddress = this.safeString(this.options, "zeroAddress");
         int chainId = 421614;
@@ -2472,7 +2454,7 @@ public partial class hyperliquid : PredictionExchange
         return signature;
     }
 
-    public virtual object buildApproveBuilderFeeSig(object message)
+    public virtual Dictionary<string, object> buildApproveBuilderFeeSig(IDictionary<string, object> message)
     {
         Dictionary<string, object> messageTypes = new Dictionary<string, object>() {
             { "HyperliquidTransaction:ApproveBuilderFee", new List<object>() {new Dictionary<string, object>() {
@@ -2511,7 +2493,7 @@ public partial class hyperliquid : PredictionExchange
             { "builder", builder },
             { "nonce", nonce },
         };
-        object sig = this.buildApproveBuilderFeeSig(payload);
+        Dictionary<string, object> sig = this.buildApproveBuilderFeeSig(payload);
         Dictionary<string, object> action = new Dictionary<string, object>() {
             { "hyperliquidChain", payload["hyperliquidChain"] },
             { "signatureChainId", "0x66eee" },
@@ -2559,14 +2541,14 @@ public partial class hyperliquid : PredictionExchange
         return null;
     }
 
-    public virtual List<object> handlePublicAddress(string? methodName, object parameters)
+    public virtual List<object> handlePublicAddress(string? methodName, IDictionary<string, object> parameters)
     {
-        (string?, object) userAuxparamsUserVariable = this.handleOptionStringAndParams2(parameters, methodName, "user", "subAccountAddress");
+        (string?, IDictionary<string, object>) userAuxparamsUserVariable = this.handleOptionStringAndParams2(parameters, methodName, "user", "subAccountAddress");
         string? userAux = userAuxparamsUserVariable.Item1;
-        IDictionary<string, object> paramsUser = ((IDictionary<string, object>)userAuxparamsUserVariable.Item2);
-        (string?, object) userparamsAddressVariable = this.handleOptionStringAndParams(paramsUser, methodName, "address", userAux);
+        IDictionary<string, object> paramsUser = (userAuxparamsUserVariable.Item2);
+        (string?, IDictionary<string, object>) userparamsAddressVariable = this.handleOptionStringAndParams(paramsUser, methodName, "address", userAux);
         string? user = userparamsAddressVariable.Item1;
-        IDictionary<string, object> paramsAddress = ((IDictionary<string, object>)userparamsAddressVariable.Item2);
+        IDictionary<string, object> paramsAddress = (userparamsAddressVariable.Item2);
         if ((user != null) && !(user == ""))
         {
             return new List<object>() {user, paramsAddress};
@@ -2584,22 +2566,21 @@ public partial class hyperliquid : PredictionExchange
         {
             return null;
         }
-        object normalized = address;
-        if (((string)normalized).StartsWith("0x") || ((string)normalized).StartsWith("0X"))
+        if (address.StartsWith("0x") || address.StartsWith("0X"))
         {
-            normalized = ((normalized == null) ? null : ((string)normalized).Substring(Math.Min(2, ((string)normalized).Length)));
+            return ((string)((address == null) ? null : address.Substring(Math.Min(2, address.Length)))).ToLower();
         }
-        return ((string)normalized).ToLower();
+        return address.ToLower();
     }
 
-    public override Dictionary<string, object> sign(string path, object api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
     {
         api ??= new List<object>();
         method ??= "POST";
         parameters ??= new Dictionary<string, object>();
-        object apiGroup = getValue(api, 0);
+        string? apiGroup = ((string)(api != null && 0 < api.Count ? api[0] : null));
         bool? sandboxMode = this.safeBool(this.options, "sandboxMode", false);
-        object baseUrl = null;
+        string baseUrl = null;
         if ((sandboxMode == true))
         {
             IDictionary<string, object> testUrls = this.safeDict(this.urls, "test", new Dictionary<string, object>() {});
@@ -2609,7 +2590,7 @@ public partial class hyperliquid : PredictionExchange
             IDictionary<string, object> apiUrls = this.safeDict(this.urls, "api", new Dictionary<string, object>() {});
             baseUrl = this.safeString(apiUrls, apiGroup, this.safeString(apiUrls, "public", ""));
         }
-        object url = add(add(baseUrl, "/"), path);
+        string url = ((baseUrl + "/") + path);
         Dictionary<string, object> headersValue = null;
         string? bodyValue = null;
         if ((method == "POST"))
@@ -2627,19 +2608,19 @@ public partial class hyperliquid : PredictionExchange
         };
     }
 
-    public override object handleErrors(object code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
-            return null;
+            return ((bool?)((object)(null)));
         }
         string? status = this.safeString(response, "status", "");
         if (status == "err")
         {
             string? message = this.safeString(response, "response", body);
-            string feedback = ((this.id + " ") + (body));
-            this.throwExactlyMatchedException((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("exact") ? ((IDictionary<string, object>)this.exceptions)["exact"] : null), message, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("broad") ? ((IDictionary<string, object>)this.exceptions)["broad"] : null), message, feedback);
+            string feedback = ((this.id + " ") + body);
+            this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
             throw new ExchangeError (feedback) ;
         }
         // Check for error statuses in order responses
@@ -2651,27 +2632,63 @@ public partial class hyperliquid : PredictionExchange
             string? message = this.safeString(statuses[i], "error");
             if ((message != null))
             {
-                string feedback = ((this.id + " ") + (body));
-                this.throwExactlyMatchedException((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("exact") ? ((IDictionary<string, object>)this.exceptions)["exact"] : null), message, feedback);
-                this.throwBroadlyMatchedException((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("broad") ? ((IDictionary<string, object>)this.exceptions)["broad"] : null), message, feedback);
+                string feedback = ((this.id + " ") + body);
+                this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
                 throw new ExchangeError (feedback) ;
             }
         }
-        return null;
+        return ((bool?)((object)(null)));
     }
 
-    public override object calculateRateLimiterCost(object api, object method, object path, object parameters, object config = null)
+    public override object calculateRateLimiterCost(IList<object> api, string method, string? path, object parameters, IDictionary<string, object> config = null)
     {
         config ??= new Dictionary<string, object>();
-        if ((((IDictionary<string, object>)config).ContainsKey("byType")) && (inOp(parameters, "type")))
+        if (config.ContainsKey("byType"))
         {
-            object type = getValue(parameters, "type");
-            object byType = ((IDictionary<string,object>)config)["byType"];
-            if (inOp(byType, type))
+            string? type = this.safeString(parameters, "type");
+            IDictionary<string, object> byType = this.safeDict(config, "byType", new Dictionary<string, object>() {});
+            if ((type != null))
             {
-                return getValue(byType, type);
+                if (((type != null) && byType.ContainsKey(type)))
+                {
+                    return this.safeInteger(byType, type);
+                }
             }
         }
         return this.safeValue(config, "cost", 1);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @description narrows an info endpoint response for a request type that answers with a JSON array
+     * @param {object|object[]|string} response the info endpoint response
+     * @returns {object[]} the response array, or an empty array for any other response
+     */
+    public virtual List<object> infoList(object response)
+    {
+        IList<object> result = new List<object>() {};
+        if ((response is IList<object> hxList108472))
+        {
+            result = hxList108472;
+        }
+        return ((List<object>)((object)(result)));
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @description narrows an info endpoint response for a request type that answers with a JSON object
+     * @param {object|object[]|string} response the info endpoint response
+     * @returns {object} the response object, or an empty object for any other response
+     */
+    public virtual object infoDict(object response)
+    {
+        if ((!(response is string)) && !((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        {
+            return response;
+        }
+        return new Dictionary<string, object>() {};
     }
 }

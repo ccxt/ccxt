@@ -1482,9 +1482,7 @@ class bybit extends bybit$1["default"] {
         const paginationCursor = this.safeString2(result, 'nextPageCursor', 'cursor');
         const dataLength = data.length;
         if ((paginationCursor !== undefined) && (dataLength > 0)) {
-            const first = data[0];
-            first['nextPageCursor'] = paginationCursor;
-            data[0] = first;
+            data[0] = this.extend(data[0], { 'nextPageCursor': paginationCursor });
         }
         return data;
     }
@@ -1573,8 +1571,10 @@ class bybit extends bybit$1["default"] {
             //
             const result = this.safeDict(response, 'result', {});
             const accountResult = this.safeDict(accountInfo, 'result', {});
-            this.options['enableUnifiedMargin'] = this.safeInteger(result, 'unified') === 1;
-            this.options['enableUnifiedAccount'] = this.safeInteger(result, 'uta') === 1;
+            const unified = this.safeInteger(result, 'unified');
+            const uta = this.safeInteger(result, 'uta');
+            this.options['enableUnifiedMargin'] = unified === 1;
+            this.options['enableUnifiedAccount'] = uta === 1;
             this.options['unifiedMarginStatus'] = this.safeInteger(accountResult, 'unifiedMarginStatus', 6); // default to uta 2.0 pro if not found
         }
         return [this.options['enableUnifiedMargin'], this.options['enableUnifiedAccount']];
@@ -1592,70 +1592,67 @@ class bybit extends bybit$1["default"] {
     }
     createExpiredOptionMarket(symbol) {
         // support expired option contracts
-        let quote = undefined;
-        let settle = undefined;
+        let quote = 'USDC';
         const optionParts = symbol.split('-');
         const symbolBase = symbol.split('/');
-        let base = undefined;
         let expiry = undefined;
-        if (symbol.indexOf('/') > -1) {
-            base = this.safeString(symbolBase, 0);
+        const hasSlash = symbol.indexOf('/') > -1;
+        let baseName = this.safeString(optionParts, 0, '');
+        if (hasSlash) {
+            baseName = this.safeString(symbolBase, 0, '');
             expiry = this.safeString(optionParts, 1);
             const symbolQuoteAndSettle = this.safeString(symbolBase, 1);
             if (symbolQuoteAndSettle === undefined) {
                 throw new errors.ExchangeError(this.id + ' createExpiredOptionMarket() missing symbolQuoteAndSettle');
             }
             const splitQuote = symbolQuoteAndSettle.split(':');
-            const quoteAndSettle = this.safeString(splitQuote, 0);
-            quote = quoteAndSettle;
-            settle = quoteAndSettle;
+            quote = this.safeString(splitQuote, 0, '');
         }
         else {
-            base = this.safeString(optionParts, 0);
             expiry = this.convertMarketIdExpireDate(this.safeString(optionParts, 1));
             if (symbol.endsWith('-USDT')) {
                 quote = 'USDT';
-                settle = 'USDT';
-            }
-            else {
-                quote = 'USDC';
-                settle = 'USDC';
             }
         }
-        const strike = this.safeString(optionParts, 2);
-        const optionType = this.safeString(optionParts, 3);
+        const strike = this.safeString(optionParts, 2, '');
+        const optionType = this.safeString(optionParts, 3, '');
+        if (expiry === undefined) {
+            throw new errors.BadSymbol(this.id + ' createExpiredOptionMarket() missing expiry');
+        }
         const datetime = this.convertExpireDate(expiry);
-        const timestamp = this.parse8601(datetime);
         let amountPrecision = undefined;
         let pricePrecision = undefined;
         // hard coded amount and price precisions from fetchOptionMarkets
-        if (base === 'BTC') {
+        if (baseName === 'BTC') {
             amountPrecision = this.parseNumber('0.01');
             pricePrecision = this.parseNumber('5');
         }
-        else if (base === 'ETH') {
+        else if (baseName === 'ETH') {
             amountPrecision = this.parseNumber('0.1');
             pricePrecision = this.parseNumber('0.1');
         }
-        else if (base === 'SOL') {
+        else if (baseName === 'SOL') {
             amountPrecision = this.parseNumber('1');
             pricePrecision = this.parseNumber('0.01');
         }
         const convertedExpireDate = this.convertExpireDateToMarketIdDate(expiry);
+        if (convertedExpireDate === undefined) {
+            throw new errors.BadSymbol(this.id + ' createExpiredOptionMarket() invalid expiry');
+        }
         return {
-            'id': base + '-' + convertedExpireDate + '-' + strike + '-' + optionType,
-            'symbol': base + '/' + quote + ':' + settle + '-' + expiry + '-' + strike + '-' + optionType,
-            'base': base,
+            'id': baseName + '-' + convertedExpireDate + '-' + strike + '-' + optionType,
+            'symbol': baseName + '/' + quote + ':' + quote + '-' + expiry + '-' + strike + '-' + optionType,
+            'base': baseName,
             'quote': quote,
-            'settle': settle,
-            'baseId': base,
+            'settle': quote,
+            'baseId': baseName,
             'quoteId': quote,
-            'settleId': settle,
+            'settleId': quote,
             'active': false,
             'type': 'option',
-            'subType': (base === settle) ? 'inverse' : 'linear',
-            'linear': (base !== settle),
-            'inverse': (base === settle),
+            'subType': (baseName === quote) ? 'inverse' : 'linear',
+            'linear': (baseName !== quote),
+            'inverse': (baseName === quote),
             'spot': false,
             'swap': false,
             'future': false,
@@ -1663,7 +1660,7 @@ class bybit extends bybit$1["default"] {
             'margin': false,
             'contract': true,
             'contractSize': this.parseNumber('1'),
-            'expiry': timestamp,
+            'expiry': this.parse8601(datetime),
             'expiryDatetime': datetime,
             'optionType': (optionType === 'C') ? 'call' : 'put',
             'strike': this.parseNumber(strike),
@@ -1696,7 +1693,7 @@ class bybit extends bybit$1["default"] {
         }
         return super.safeMarket(marketId, market, delimiter, marketType);
     }
-    getBybitType(method, market, params = {}) {
+    getBybitType(method, market = undefined, params = {}) {
         const [type, paramsMarketType] = this.handleMarketTypeAndParams(method, market, params);
         const [subType, paramsSubType] = this.handleSubTypeAndParams(method, market, paramsMarketType);
         if (type === 'option' || type === 'spot') {
@@ -1955,7 +1952,7 @@ class bybit extends bybit$1["default"] {
             types = this.safeList(this.options, 'fetchMarkets', defaultTypes);
         }
         for (let i = 0; i < types.length; i++) {
-            const marketType = types[i];
+            const marketType = this.safeString(types, i);
             if (marketType === 'spot') {
                 promisesUnresolved.push(this.fetchSpotMarkets(params));
             }
@@ -1995,7 +1992,7 @@ class bybit extends bybit$1["default"] {
         // return this.arrayConcat (spotMarkets, derivativeMarkets);
         return result;
     }
-    async fetchSpotMarkets(params) {
+    async fetchSpotMarkets(params = {}) {
         const request = {
             'category': 'spot',
         };
@@ -2042,8 +2039,6 @@ class bybit extends bybit$1["default"] {
         const responseResult = this.safeDict(response, 'result', {});
         const markets = this.safeList(responseResult, 'list', []);
         const result = [];
-        const takerFee = this.parseNumber('0.001');
-        const makerFee = this.parseNumber('0.001');
         for (let i = 0; i < markets.length; i++) {
             const market = markets[i];
             const id = this.safeString(market, 'symbol');
@@ -2061,7 +2056,6 @@ class bybit extends bybit$1["default"] {
             const priceFilter = this.safeDict(market, 'priceFilter');
             const quotePrecision = this.safeNumber(lotSizeFilter, 'quotePrecision');
             const marginTrading = this.safeString(market, 'marginTrading', 'none');
-            const allowsMargin = marginTrading !== 'none';
             result.push(this.safeMarketStructure({
                 'id': id,
                 'symbol': symbol,
@@ -2073,7 +2067,7 @@ class bybit extends bybit$1["default"] {
                 'settleId': undefined,
                 'type': 'spot',
                 'spot': true,
-                'margin': allowsMargin,
+                'margin': (marginTrading !== 'none'),
                 'swap': false,
                 'future': false,
                 'option': false,
@@ -2081,8 +2075,8 @@ class bybit extends bybit$1["default"] {
                 'contract': false,
                 'linear': undefined,
                 'inverse': undefined,
-                'taker': takerFee,
-                'maker': makerFee,
+                'taker': this.parseNumber('0.001'),
+                'maker': this.parseNumber('0.001'),
                 'contractSize': undefined,
                 'expiry': undefined,
                 'expiryDatetime': undefined,
@@ -2217,7 +2211,6 @@ class bybit extends bybit$1["default"] {
             const inverseFutures = (contractType === 'InverseFutures');
             const linearFutures = (contractType === 'LinearFutures');
             const linearPerpetual = (contractType === 'LinearPerpetual');
-            const inversePerpetual = (contractType === 'InversePerpetual');
             const id = this.safeString(market, 'symbol');
             const baseId = this.safeString(market, 'baseCoin');
             const quoteId = this.safeString(market, 'quoteCoin');
@@ -2243,7 +2236,7 @@ class bybit extends bybit$1["default"] {
             const priceFilter = this.safeDict(market, 'priceFilter', {});
             const leverage = this.safeDict(market, 'leverageFilter', {});
             const status = this.safeString(market, 'status');
-            const swap = linearPerpetual || inversePerpetual;
+            const swap = linearPerpetual || (contractType === 'InversePerpetual');
             const future = inverseFutures || linearFutures;
             let type = undefined;
             if (swap) {
@@ -2261,11 +2254,18 @@ class bybit extends bybit$1["default"] {
                 }
             }
             const expiryDatetime = this.iso8601(expiry);
-            symbol = symbol + ':' + settle;
+            symbol = base + '/' + quote + ':' + settle;
             if (expiry !== undefined) {
-                symbol = symbol + '-' + this.yymmdd(expiry);
+                symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd(expiry);
             }
             const contractSize = inverse ? this.safeNumber2(lotSizeFilter, 'minTradingQty', 'minOrderQty') : this.parseNumber('1');
+            const costLimits = {
+                'min': undefined,
+                'max': undefined,
+            };
+            if (linear) {
+                costLimits['min'] = this.safeNumber(lotSizeFilter, 'minNotionalValue'); // https://bybit-exchange.github.io/docs/v5/market/instrument
+            }
             const parsedMarket = this.safeMarketStructure({
                 'id': id,
                 'symbol': symbol,
@@ -2309,10 +2309,7 @@ class bybit extends bybit$1["default"] {
                         'min': this.safeNumber(priceFilter, 'minPrice'),
                         'max': this.safeNumber(priceFilter, 'maxPrice'),
                     },
-                    'cost': {
-                        'min': linear ? this.safeNumber(lotSizeFilter, 'minNotionalValue') : undefined, // https://bybit-exchange.github.io/docs/v5/market/instrument
-                        'max': undefined,
-                    },
+                    'cost': costLimits,
                 },
                 'created': this.safeInteger(market, 'launchTime'),
                 'info': market,
@@ -2416,8 +2413,8 @@ class bybit extends bybit$1["default"] {
                 throw new errors.ExchangeError(this.id + ' method() missing id');
             }
             const splitId = id.split('-');
-            const strike = this.safeString(splitId, 2);
-            const optionLetter = this.safeString(splitId, 3);
+            const strike = this.safeString(splitId, 2, '');
+            const optionLetter = this.safeString(splitId, 3, '');
             const isActive = (status === 'Trading');
             const isInverse = base === settle;
             const loadExpiredOptions = this.handleOption('fetchMarkets', 'loadExpiredOptions');
@@ -2709,7 +2706,7 @@ class bybit extends bybit$1["default"] {
                 else if (this.safeString(market, 'type') !== currentType) {
                     throw new errors.BadRequest(this.id + ' fetchTickers can only accept a list of symbols of the same type');
                 }
-                if (market['option'] === true) {
+                if (this.safeBool(market, 'option', false)) {
                     const marketBase = this.safeString(market, 'base');
                     if (code !== undefined && code !== marketBase) {
                         throw new errors.BadRequest(this.id + ' fetchTickers the base currency must be the same for all symbols, this endpoint only supports one base currency at a time. Read more about it here: https://bybit-exchange.github.io/docs/v5/market/tickers');
@@ -2780,7 +2777,19 @@ class bybit extends bybit$1["default"] {
         //     }
         //
         const result = this.safeDict(response, 'result', {});
-        const tickerList = this.safeList(result, 'list', []);
+        let tickerList = this.safeList(result, 'list', []);
+        if (category === 'spot') {
+            // bybit.id lists spot tickers for pairs that are not in its spot instruments; such a ticker would
+            // resolve to the only market with the same id, a contract (BTCUSD -> BTC/USD:BTC), so it is skipped
+            const spotTickers = [];
+            for (let i = 0; i < tickerList.length; i++) {
+                const tickerMarket = this.safeMarket(this.safeString(tickerList[i], 'symbol'), undefined, undefined, 'spot');
+                if (!this.safeBool(tickerMarket, 'contract', false)) {
+                    spotTickers.push(tickerList[i]);
+                }
+            }
+            tickerList = spotTickers;
+        }
         return this.parseTickers(tickerList, parsedSymbols);
     }
     /**
@@ -2809,8 +2818,8 @@ class bybit extends bybit$1["default"] {
         //         "2.4343353100000003"
         //     ]
         //
-        const isInverse = this.safeBool(market, 'inverse');
-        const volumeIndex = (isInverse === true) ? 6 : 5;
+        const isInverse = this.safeBool(market, 'inverse', false);
+        const volumeIndex = isInverse ? 6 : 5;
         return [
             this.safeInteger(ohlcv, 0),
             this.safeNumber(ohlcv, 1),
@@ -2872,17 +2881,17 @@ class bybit extends bybit$1["default"] {
         [request, paramsUntil] = this.handleUntilOption('end', request, paramsPaginate);
         request['interval'] = this.safeString(this.timeframes, timeframe, timeframe);
         let response;
-        if (market['spot'] === true) {
+        if (this.safeBool(market, 'spot', false)) {
             request['category'] = 'spot';
             response = await this.publicGetV5MarketKline(this.extend(request, paramsUntil));
         }
         else {
             const price = this.safeString(paramsUntil, 'price');
             const paramsOmitted = this.omit(paramsUntil, 'price');
-            if (market['linear'] === true) {
+            if (this.safeBool(market, 'linear', false)) {
                 request['category'] = 'linear';
             }
-            else if (market['inverse'] === true) {
+            else if (this.safeBool(market, 'inverse', false)) {
                 request['category'] = 'inverse';
             }
             else {
@@ -3025,10 +3034,14 @@ class bybit extends bybit$1["default"] {
         const request = {};
         const symbolsNormalized = this.marketSymbols(symbols);
         if (symbolsNormalized !== undefined) {
-            market = this.market(symbolsNormalized[0]);
-            const symbolsLength = symbolsNormalized.length;
-            if (symbolsLength === 1) {
-                request['symbol'] = market['id'];
+            const normalizedLength = symbolsNormalized.length;
+            if (normalizedLength > 0) {
+                const symbolMarket = this.market(symbolsNormalized[0]);
+                market = symbolMarket;
+                const symbolsLength = symbolsNormalized.length;
+                if (symbolsLength === 1) {
+                    request['symbol'] = symbolMarket['id'];
+                }
             }
         }
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchFundingRates', market, params);
@@ -3077,10 +3090,11 @@ class bybit extends bybit$1["default"] {
         const data = this.safeDict(response, 'result', {});
         const tickerList = this.safeList(data, 'list', []);
         const timestamp = this.safeInteger(response, 'time');
+        const rows = [];
         for (let i = 0; i < tickerList.length; i++) {
-            tickerList[i]['timestamp'] = timestamp; // will be removed inside the parser
+            rows.push(this.extend(tickerList[i], { 'timestamp': timestamp })); // will be removed inside the parser
         }
-        return this.parseFundingRates(tickerList, symbolsNormalized);
+        return this.parseFundingRates(rows, symbolsNormalized);
     }
     /**
      * @method
@@ -3116,7 +3130,7 @@ class bybit extends bybit$1["default"] {
         };
         const market = this.market(symbol);
         const fundingTimeFrameMins = this.safeInteger(market['info'], 'fundingInterval');
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         request['symbol'] = market['id'];
         const [type, paramsValue] = this.getBybitType('fetchFundingRateHistory', market, paramsPaginate);
         if (type === 'spot' || type === 'option') {
@@ -3339,13 +3353,18 @@ class bybit extends bybit$1["default"] {
         }
         const category = this.safeString(trade, 'category');
         if (category !== undefined) {
-            marketType = (category === 'spot') ? 'spot' : 'contract';
+            if (category === 'spot') {
+                marketType = 'spot';
+            }
+            else {
+                marketType = 'contract';
+            }
         }
         if (market !== undefined) {
-            marketType = this.safeString(market, 'type');
+            marketType = this.safeString(market, 'type', marketType);
         }
         const marketResolved = this.safeMarket(marketId, market, undefined, marketType);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const amountString = this.safeStringN(trade, ['execQty', 'orderQty', 'size']);
         const priceString = this.safeStringN(trade, ['execPrice', 'orderPrice', 'price']);
         const costString = this.safeString(trade, 'execValue');
@@ -3385,26 +3404,31 @@ class bybit extends bybit$1["default"] {
         if (feeCostString !== undefined) {
             const feeRateString = this.safeString(trade, 'feeRate');
             let feeCurrencyCode = undefined;
-            if (marketResolved['spot'] === true) {
+            if (this.safeBool(marketResolved, 'spot', false)) {
                 if (Precise["default"].stringGt(feeCostString, '0')) {
                     if (side === 'buy') {
-                        feeCurrencyCode = marketResolved['base'];
+                        feeCurrencyCode = this.safeString(marketResolved, 'base');
                     }
                     else {
-                        feeCurrencyCode = marketResolved['quote'];
+                        feeCurrencyCode = this.safeString(marketResolved, 'quote');
                     }
                 }
                 else {
                     if (side === 'buy') {
-                        feeCurrencyCode = marketResolved['quote'];
+                        feeCurrencyCode = this.safeString(marketResolved, 'quote');
                     }
                     else {
-                        feeCurrencyCode = marketResolved['base'];
+                        feeCurrencyCode = this.safeString(marketResolved, 'base');
                     }
                 }
             }
             else {
-                feeCurrencyCode = (marketResolved['inverse'] === true) ? marketResolved['base'] : marketResolved['settle'];
+                if (this.safeBool(marketResolved, 'inverse', false)) {
+                    feeCurrencyCode = this.safeString(marketResolved, 'base');
+                }
+                else {
+                    feeCurrencyCode = this.safeString(marketResolved, 'settle');
+                }
             }
             fee = {
                 'cost': feeCostString,
@@ -3510,21 +3534,21 @@ class bybit extends bybit$1["default"] {
             'symbol': market['id'],
         };
         let defaultLimit = 25;
-        if (market['spot'] === true) {
+        if (this.safeBool(market, 'spot', false)) {
             // limit: [1, 50]. Default: 1
             defaultLimit = 50;
             request['category'] = 'spot';
         }
         else {
-            if (market['option'] === true) {
+            if (this.safeBool(market, 'option', false)) {
                 // limit: [1, 25]. Default: 1
                 request['category'] = 'option';
             }
-            else if (market['linear'] === true) {
+            else if (this.safeBool(market, 'linear', false)) {
                 // limit: [1, 500]. Default: 25
                 request['category'] = 'linear';
             }
-            else if (market['inverse'] === true) {
+            else if (this.safeBool(market, 'inverse', false)) {
                 // limit: [1, 500]. Default: 25
                 request['category'] = 'inverse';
             }
@@ -3750,8 +3774,10 @@ class bybit extends bybit$1["default"] {
             await this.loadMarkets();
         }
         const request = {};
-        const [enableUnifiedMargin, enableUnifiedAccount] = await this.isUnifiedEnabled();
-        const isUnifiedAccount = (enableUnifiedMargin === true) || (enableUnifiedAccount === true);
+        const unifiedEnabled = await this.isUnifiedEnabled();
+        const enableUnifiedMargin = this.safeBool(unifiedEnabled, 0, false);
+        const enableUnifiedAccount = this.safeBool(unifiedEnabled, 1, false);
+        const isUnifiedAccount = enableUnifiedMargin || enableUnifiedAccount;
         // don't use getBybitType here
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchBalance', undefined, params);
         let type = marketType;
@@ -4071,7 +4097,7 @@ class bybit extends bybit$1["default"] {
             marketType = isContract ? 'contract' : 'spot';
         }
         const marketResolved = this.safeMarket(marketId, market, undefined, marketType);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger2(order, 'createdTime', 'createdAt');
         const marketUnit = this.safeString(order, 'marketUnit'); // '' is filtered by safeString, do not force a default:
         // bybit's spot Market Buy qty is quote-denominated unless marketUnit is explicitly 'baseCoin',
@@ -4120,7 +4146,7 @@ class bybit extends bybit$1["default"] {
         const triggerDirection = this.safeString(order, 'triggerDirection');
         const isAscending = (triggerDirection === '1');
         const isStopOrderType2 = (triggerPrice !== undefined) && reduceOnly;
-        if ((stopLossPrice === undefined) && (isStopOrderType2 === true)) {
+        if ((stopLossPrice === undefined) && isStopOrderType2) {
             // check if order is stop order type 2 - stopLossPrice
             if (isAscending && (side === 'buy')) {
                 // stopLoss order against short position
@@ -4131,7 +4157,7 @@ class bybit extends bybit$1["default"] {
                 stopLossPrice = triggerPrice;
             }
         }
-        if ((takeProfitPrice === undefined) && (isStopOrderType2 === true)) {
+        if ((takeProfitPrice === undefined) && isStopOrderType2) {
             // check if order is stop order type 2 - takeProfitPrice
             if (isAscending && (side === 'sell')) {
                 // takeprofit order against a long position
@@ -4185,7 +4211,7 @@ class bybit extends bybit$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['spot'] !== true) {
+        if (!this.safeBool(market, 'spot', false)) {
             throw new errors.NotSupported(this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         const req = {
@@ -4208,12 +4234,12 @@ class bybit extends bybit$1["default"] {
             await this.loadMarkets();
         }
         const types = await this.isUnifiedEnabled();
-        const enableUnifiedAccount = types[1];
+        const enableUnifiedAccount = this.safeBool(types, 1, false);
         if (enableUnifiedAccount !== true) {
             throw new errors.NotSupported(this.id + ' createMarketSellOrderWithCost() supports UTA accounts only');
         }
         const market = this.market(symbol);
-        if (market['spot'] !== true) {
+        if (!this.safeBool(market, 'spot', false)) {
             throw new errors.NotSupported(this.id + ' createMarketSellOrderWithCost() supports spot orders only');
         }
         const req = {
@@ -4263,14 +4289,14 @@ class bybit extends bybit$1["default"] {
         }
         const market = this.market(symbol);
         const parts = await this.isUnifiedEnabled();
-        const enableUnifiedAccount = parts[1];
+        const enableUnifiedAccount = this.safeBool(parts, 1, false);
         const isTrailingOrder = this.safeString2(params, 'trailingAmount', 'trailingStop') !== undefined;
         const isStopLossOrder = this.safeString(params, 'stopLossPrice') !== undefined;
         const isTakeProfitOrder = this.safeString(params, 'takeProfitPrice') !== undefined;
         const orderRequest = this.createOrderRequest(symbol, type, side, amount, price, params, enableUnifiedAccount);
         const switchToOco = (isStopLossOrder && isTakeProfitOrder) || this.safeBool(params, 'tradingStopEndpoint', false);
         let defaultMethod = undefined;
-        if ((isTrailingOrder || (switchToOco)) && (market['spot'] !== true)) {
+        if ((isTrailingOrder || (switchToOco)) && (!this.safeBool(market, 'spot', false))) {
             defaultMethod = 'privatePostV5PositionTradingStop';
         }
         else {
@@ -4307,7 +4333,7 @@ class bybit extends bybit$1["default"] {
             throw new errors.ArgumentsRequired(this.id + ' requires a side argument');
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const lowerCaseType = type.toLowerCase();
         const request = {
             'symbol': market['id'],
@@ -4335,10 +4361,10 @@ class bybit extends bybit$1["default"] {
             // 'orderIv': '0', // Implied volatility; parameters are passed according to the real value; for example, for 10%, 0.1 is passed
         };
         const hedged = this.safeBool(params, 'hedged', false);
-        const reduceOnly = this.safeBool(params, 'reduceOnly');
-        let triggerPrice = this.safeValue2(params, 'triggerPrice', 'stopPrice');
-        const stopLossTriggerPrice = this.safeValue(params, 'stopLossPrice');
-        const takeProfitTriggerPrice = this.safeValue(params, 'takeProfitPrice');
+        const reduceOnly = this.safeBool(params, 'reduceOnly', false);
+        let triggerPrice = this.safeString2(params, 'triggerPrice', 'stopPrice');
+        const stopLossTriggerPrice = this.safeString(params, 'stopLossPrice');
+        const takeProfitTriggerPrice = this.safeString(params, 'takeProfitPrice');
         const stopLoss = this.safeValue(params, 'stopLoss');
         const takeProfit = this.safeValue(params, 'takeProfit');
         const trailingTriggerPrice = this.safeString2(params, 'trailingTriggerPrice', 'activePrice', this.numberToString(price));
@@ -4368,14 +4394,11 @@ class bybit extends bybit$1["default"] {
             throw new errors.ArgumentsRequired(this.id + ' createOrder requires a price argument for limit orders');
         }
         // workaround, bcz for some langs we have to allow 0.0 as input (bcz of type)
-        let amountValue = undefined;
-        if (Precise["default"].stringGt(this.numberToString(amount), '0')) {
-            amountValue = amount;
-        }
-        const amountString = (amountValue !== undefined) ? this.getAmount(symbolValue, amountValue) : undefined;
+        const amountIsPositive = Precise["default"].stringGt(this.numberToString(amount), '0');
+        const amountString = amountIsPositive ? this.getAmount(symbolValue, amount) : undefined;
         const priceString = (price !== undefined) ? this.getPrice(symbolValue, this.numberToString(price)) : undefined;
         if (endpointIsTradingStop) {
-            if (hasStopLoss || hasTakeProfit || isTriggerOrder || (market['spot'] === true)) {
+            if (hasStopLoss || hasTakeProfit || isTriggerOrder || (this.safeBool(market, 'spot', false))) {
                 throw new errors.InvalidOrder(this.id + ' the API endpoint used only supports contract trailingAmount, stopLossPrice and takeProfitPrice orders');
             }
             if (isStopLossOrder || isTakeProfitOrder) {
@@ -4451,7 +4474,7 @@ class bybit extends bybit$1["default"] {
             else if (timeInForce === 'ioc') {
                 request['timeInForce'] = 'IOC';
             }
-            if (market['spot'] === true) {
+            if (this.safeBool(market, 'spot', false)) {
                 // only works for spot market
                 if (triggerPrice !== undefined) {
                     request['orderFilter'] = 'StopOrder';
@@ -4464,7 +4487,7 @@ class bybit extends bybit$1["default"] {
             if (clientOrderId !== undefined) {
                 request['orderLinkId'] = clientOrderId;
             }
-            else if (market['option'] === true) {
+            else if (this.safeBool(market, 'option', false)) {
                 // mandatory field for options
                 request['orderLinkId'] = this.uuid16();
             }
@@ -4480,7 +4503,7 @@ class bybit extends bybit$1["default"] {
         // if the cost is inferable, let's keep the old logic and ignore marketUnit, to minimize the impact of the changes
         const isMarketBuyAndCostInferable = (lowerCaseType === 'market') && (side === 'buy') && ((price !== undefined) || (cost !== undefined));
         const isMarketOrder = lowerCaseType === 'market';
-        if ((market['spot'] === true) && isMarketOrder && isUTA && !isMarketBuyAndCostInferable) {
+        if ((this.safeBool(market, 'spot', false)) && isMarketOrder && isUTA && !isMarketBuyAndCostInferable) {
             // UTA account can specify the cost of the order on both sides
             if ((cost !== undefined) || (price !== undefined)) {
                 request['marketUnit'] = 'quoteCoin';
@@ -4489,8 +4512,7 @@ class bybit extends bybit$1["default"] {
                     orderCost = cost;
                 }
                 else {
-                    const quoteAmount = Precise["default"].stringMul(amountString, priceString);
-                    orderCost = quoteAmount;
+                    orderCost = Precise["default"].stringMul(amountString, priceString);
                 }
                 request['qty'] = this.getCost(symbolValue, orderCost);
             }
@@ -4499,7 +4521,7 @@ class bybit extends bybit$1["default"] {
                 request['qty'] = amountString;
             }
         }
-        else if ((market['spot'] === true) && isMarketOrder && (side === 'buy')) {
+        else if ((this.safeBool(market, 'spot', false)) && isMarketOrder && (side === 'buy')) {
             // classic accounts
             // for market buy it requires the amount of quote currency to spend
             let createMarketBuyOrderRequiresPrice = true;
@@ -4509,7 +4531,10 @@ class bybit extends bybit$1["default"] {
                     throw new errors.InvalidOrder(this.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
                 }
                 else {
-                    const quoteAmount = Precise["default"].stringMul(this.numberToString(amountValue), priceString);
+                    let quoteAmount = undefined;
+                    if (amountIsPositive) {
+                        quoteAmount = Precise["default"].stringMul(this.numberToString(amount), priceString);
+                    }
                     let costRequest = quoteAmount;
                     if (cost !== undefined) {
                         costRequest = cost;
@@ -4543,7 +4568,7 @@ class bybit extends bybit$1["default"] {
         else if (isTriggerOrder && !endpointIsTradingStop) {
             const triggerDirection = this.safeString(query, 'triggerDirection');
             query = this.omit(query, ['triggerPrice', 'stopPrice', 'triggerDirection']);
-            if (market['spot'] === true) {
+            if (this.safeBool(market, 'spot', false)) {
                 if (triggerDirection !== undefined) {
                     throw new errors.NotSupported(this.id + ' createOrder() : trigger order does not support triggerDirection for spot markets yet');
                 }
@@ -4575,9 +4600,9 @@ class bybit extends bybit$1["default"] {
         }
         if ((hasStopLoss || hasTakeProfit) && !endpointIsTradingStop) {
             if (hasStopLoss) {
-                const slTriggerPrice = this.safeValue2(stopLoss, 'triggerPrice', 'stopPrice', stopLoss);
+                const slTriggerPrice = this.safeString2(stopLoss, 'triggerPrice', 'stopPrice', stopLoss);
                 request['stopLoss'] = this.getPrice(symbolValue, slTriggerPrice);
-                const slLimitPrice = this.safeValue(stopLoss, 'price');
+                const slLimitPrice = this.safeString(stopLoss, 'price');
                 if (slLimitPrice !== undefined) {
                     request['tpslMode'] = 'Partial';
                     request['slOrderType'] = 'Limit';
@@ -4585,19 +4610,19 @@ class bybit extends bybit$1["default"] {
                 }
                 else {
                     // for spot market, we need to add this
-                    if (market['spot'] === true) {
+                    if (this.safeBool(market, 'spot', false)) {
                         request['slOrderType'] = 'Market';
                     }
                 }
                 // for spot market, we need to add this
-                if ((market['spot'] === true) && isMarketOrder) {
+                if ((this.safeBool(market, 'spot', false)) && isMarketOrder) {
                     throw new errors.InvalidOrder(this.id + ' createOrder(): attached stopLoss is not supported for spot market orders');
                 }
             }
             if (hasTakeProfit) {
-                const tpTriggerPrice = this.safeValue2(takeProfit, 'triggerPrice', 'stopPrice', takeProfit);
+                const tpTriggerPrice = this.safeString2(takeProfit, 'triggerPrice', 'stopPrice', takeProfit);
                 request['takeProfit'] = this.getPrice(symbolValue, tpTriggerPrice);
-                const tpLimitPrice = this.safeValue(takeProfit, 'price');
+                const tpLimitPrice = this.safeString(takeProfit, 'price');
                 if (tpLimitPrice !== undefined) {
                     request['tpslMode'] = 'Partial';
                     request['tpOrderType'] = 'Limit';
@@ -4605,23 +4630,23 @@ class bybit extends bybit$1["default"] {
                 }
                 else {
                     // for spot market, we need to add this
-                    if (market['spot'] === true) {
+                    if (this.safeBool(market, 'spot', false)) {
                         request['tpOrderType'] = 'Market';
                     }
                 }
                 // for spot market, we need to add this
-                if ((market['spot'] === true) && isMarketOrder) {
+                if ((this.safeBool(market, 'spot', false)) && isMarketOrder) {
                     throw new errors.InvalidOrder(this.id + ' createOrder(): attached takeProfit is not supported for spot market orders');
                 }
             }
         }
-        if ((market['spot'] !== true) && (hedged)) {
-            if (reduceOnly === true) {
+        if ((!this.safeBool(market, 'spot', false)) && (hedged)) {
+            if (reduceOnly) {
                 query = this.omit(query, 'reduceOnly');
             }
             // a reduce-only order closes the position on the opposite side
             let isBuyPosition = false;
-            if (reduceOnly === true) {
+            if (reduceOnly) {
                 isBuyPosition = side === 'sell';
             }
             else {
@@ -4646,7 +4671,7 @@ class bybit extends bybit$1["default"] {
             await this.loadMarkets();
         }
         const accounts = await this.isUnifiedEnabled();
-        const isUta = accounts[1];
+        const isUta = this.safeBool(accounts, 1, false);
         const ordersRequests = [];
         const orderSymbols = [];
         for (let i = 0; i < orders.length; i++) {
@@ -4655,8 +4680,8 @@ class bybit extends bybit$1["default"] {
             orderSymbols.push(marketId);
             const type = this.safeString(rawOrder, 'type');
             const side = this.safeString(rawOrder, 'side');
-            const amount = this.safeValue(rawOrder, 'amount');
-            const price = this.safeValue(rawOrder, 'price');
+            const amount = this.safeNumber(rawOrder, 'amount');
+            const price = this.safeNumber(rawOrder, 'price');
             const orderParams = this.safeDict(rawOrder, 'params', {});
             const orderRequest = this.createOrderRequest(marketId, type, side, amount, price, orderParams, isUta);
             delete orderRequest['category'];
@@ -4679,11 +4704,14 @@ class bybit extends bybit$1["default"] {
         const retInfo = this.safeDict(response, 'retExtInfo', {});
         const codes = this.safeList(retInfo, 'list', []);
         // extend the error with the unsuccessful orders
-        for (let i = 0; i < codes.length; i++) {
-            const code = codes[i];
-            const retCode = this.safeInteger(code, 'code');
+        const rows = [];
+        for (let i = 0; i < data.length; i++) {
+            const retCode = this.safeInteger(this.safeDict(codes, i), 'code');
             if (retCode !== 0) {
-                data[i] = this.extend(data[i], code);
+                rows.push(this.extend(data[i], this.safeDict(codes, i, {})));
+            }
+            else {
+                rows.push(data[i]);
             }
         }
         //
@@ -4723,7 +4751,7 @@ class bybit extends bybit$1["default"] {
         //     "time":1698075516029
         // }
         //
-        return this.parseOrders(data);
+        return this.parseOrders(rows);
     }
     editOrderRequest(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
         if (type === undefined) {
@@ -4878,8 +4906,8 @@ class bybit extends bybit$1["default"] {
             const id = this.safeString(rawOrder, 'id');
             const type = this.safeString(rawOrder, 'type');
             const side = this.safeString(rawOrder, 'side');
-            const amount = this.safeValue(rawOrder, 'amount');
-            const price = this.safeValue(rawOrder, 'price');
+            const amount = this.safeNumber(rawOrder, 'amount');
+            const price = this.safeNumber(rawOrder, 'price');
             const orderParams = this.safeDict(rawOrder, 'params', {});
             const orderRequest = this.editOrderRequest(id, symbol, type, side, amount, price, orderParams);
             delete orderRequest['category'];
@@ -4902,11 +4930,14 @@ class bybit extends bybit$1["default"] {
         const retInfo = this.safeDict(response, 'retExtInfo', {});
         const codes = this.safeList(retInfo, 'list', []);
         // extend the error with the unsuccessful orders
-        for (let i = 0; i < codes.length; i++) {
-            const code = codes[i];
-            const retCode = this.safeInteger(code, 'code');
+        const rows = [];
+        for (let i = 0; i < data.length; i++) {
+            const retCode = this.safeInteger(this.safeDict(codes, i), 'code');
             if (retCode !== 0) {
-                data[i] = this.extend(data[i], code);
+                rows.push(this.extend(data[i], this.safeDict(codes, i, {})));
+            }
+            else {
+                rows.push(data[i]);
             }
         }
         //
@@ -4944,7 +4975,7 @@ class bybit extends bybit$1["default"] {
         //     "time": 1672222808060
         // }
         //
-        return this.parseOrders(data);
+        return this.parseOrders(rows);
     }
     cancelOrderRequest(id, symbol = undefined, params = {}) {
         const market = this.market(symbol);
@@ -4955,7 +4986,7 @@ class bybit extends bybit$1["default"] {
             // conditional orders
             // 'orderFilter': '', // Valid for spot only. Order,tpslOrder. If not passed, Order by default
         };
-        if (market['spot'] === true) {
+        if (this.safeBool(market, 'spot', false)) {
             // only works for spot market
             const isTrigger = this.safeBool2(params, 'stop', 'trigger', false);
             request['orderFilter'] = (isTrigger) ? 'StopOrder' : 'Order';
@@ -4963,7 +4994,7 @@ class bybit extends bybit$1["default"] {
         if (id !== undefined) { // The user can also use argument params["orderLinkId"]
             request['orderId'] = id;
         }
-        const paramsOmitted = (market['spot'] === true) ? this.omit(params, ['stop', 'trigger']) : params;
+        const paramsOmitted = (this.safeBool(market, 'spot', false)) ? this.omit(params, ['stop', 'trigger']) : params;
         const [category, paramsCategory] = this.getBybitType('cancelOrderRequest', market, paramsOmitted);
         request['category'] = category;
         return this.extend(request, paramsCategory);
@@ -5026,7 +5057,7 @@ class bybit extends bybit$1["default"] {
         }
         const market = this.market(symbol);
         const types = await this.isUnifiedEnabled();
-        const enableUnifiedAccount = types[1];
+        const enableUnifiedAccount = this.safeBool(types, 1, false);
         if (enableUnifiedAccount !== true) {
             throw new errors.NotSupported(this.id + ' cancelOrders() supports UTA accounts only');
         }
@@ -5144,7 +5175,7 @@ class bybit extends bybit$1["default"] {
             await this.loadMarkets();
         }
         const types = await this.isUnifiedEnabled();
-        const enableUnifiedAccount = types[1];
+        const enableUnifiedAccount = this.safeBool(types, 1, false);
         if (enableUnifiedAccount !== true) {
             throw new errors.NotSupported(this.id + ' cancelOrdersForSymbols() supports UTA accounts only');
         }
@@ -5156,8 +5187,8 @@ class bybit extends bybit$1["default"] {
             const order = this.safeDict(orders, i);
             const symbol = this.safeString(order, 'symbol');
             const market = this.market(symbol);
-            let currentCategory = undefined;
-            [currentCategory, query] = this.getBybitType('cancelOrders', market, query);
+            const [currentCategory, currentQuery] = this.getBybitType('cancelOrders', market, query);
+            query = currentQuery;
             if (currentCategory === 'inverse') {
                 throw new errors.NotSupported(this.id + ' cancelOrdersForSymbols does not allow inverse orders');
             }
@@ -5240,13 +5271,16 @@ class bybit extends bybit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const [enableUnifiedMargin, enableUnifiedAccount] = await this.isUnifiedEnabled();
-        const isUnifiedAccount = (enableUnifiedMargin === true) || (enableUnifiedAccount === true);
+        const unifiedEnabled = await this.isUnifiedEnabled();
+        const enableUnifiedMargin = this.safeBool(unifiedEnabled, 0, false);
+        const enableUnifiedAccount = this.safeBool(unifiedEnabled, 1, false);
+        const isUnifiedAccount = enableUnifiedMargin || enableUnifiedAccount;
         let market = undefined;
         const request = {};
         if (symbol !== undefined) {
-            market = this.market(symbol);
-            request['symbol'] = market['id'];
+            const symbolMarket = this.market(symbol);
+            market = symbolMarket;
+            request['symbol'] = symbolMarket['id'];
         }
         const [type, paramsValue] = this.getBybitType('cancelAllOrders', market, params);
         request['category'] = type;
@@ -5296,7 +5330,7 @@ class bybit extends bybit$1["default"] {
         //
         const result = this.safeDict(response, 'result', {});
         const orders = this.safeList(result, 'list');
-        if (!Array.isArray(orders)) {
+        if (orders === undefined) {
             return [this.safeOrder({ 'info': response })];
         }
         return this.parseOrders(orders, market);
@@ -5319,7 +5353,7 @@ class bybit extends bybit$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['spot'] === true) {
+        if (this.safeBool(market, 'spot', false)) {
             throw new errors.NotSupported(this.id + ' fetchOrder() is not supported for spot markets');
         }
         const request = {
@@ -5352,8 +5386,10 @@ class bybit extends bybit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const [enableUnifiedMargin, enableUnifiedAccount] = await this.isUnifiedEnabled();
-        const isUnifiedAccount = (enableUnifiedMargin === true) || (enableUnifiedAccount === true);
+        const unifiedEnabled = await this.isUnifiedEnabled();
+        const enableUnifiedMargin = this.safeBool(unifiedEnabled, 0, false);
+        const enableUnifiedAccount = this.safeBool(unifiedEnabled, 1, false);
+        const isUnifiedAccount = enableUnifiedMargin || enableUnifiedAccount;
         if (!isUnifiedAccount) {
             return await this.fetchOrderClassic(id, symbol, params);
         }
@@ -5466,8 +5502,9 @@ class bybit extends bybit$1["default"] {
         const request = {};
         let market = undefined;
         if (symbol !== undefined) {
-            market = this.market(symbol);
-            request['symbol'] = market['id'];
+            const symbolMarket = this.market(symbol);
+            market = symbolMarket;
+            request['symbol'] = symbolMarket['id'];
         }
         const [type, paramsValue] = this.getBybitType('fetchOrdersClassic', market, paramsPaginate);
         if (type === 'spot') {
@@ -5646,8 +5683,9 @@ class bybit extends bybit$1["default"] {
         const request = {};
         let market = undefined;
         if (symbol !== undefined) {
-            market = this.market(symbol);
-            request['symbol'] = market['id'];
+            const symbolMarket = this.market(symbol);
+            market = symbolMarket;
+            request['symbol'] = symbolMarket['id'];
         }
         const [type, paramsValue] = this.getBybitType('fetchCanceledAndClosedOrders', market, paramsPaginate);
         request['category'] = type;
@@ -5820,8 +5858,9 @@ class bybit extends bybit$1["default"] {
         const request = {};
         let market = undefined;
         if (symbol !== undefined) {
-            market = this.market(symbol);
-            request['symbol'] = market['id'];
+            const symbolMarket = this.market(symbol);
+            market = symbolMarket;
+            request['symbol'] = symbolMarket['id'];
         }
         const [type, paramsValue] = this.getBybitType('fetchOpenOrders', market, paramsPaginate);
         if (type === 'linear' || type === 'inverse') {
@@ -5960,8 +5999,9 @@ class bybit extends bybit$1["default"] {
         };
         let market = undefined;
         if (symbol !== undefined) {
-            market = this.market(symbol);
-            request['symbol'] = market['id'];
+            const symbolMarket = this.market(symbol);
+            market = symbolMarket;
+            request['symbol'] = symbolMarket['id'];
         }
         const [type, paramsValue] = this.getBybitType('fetchMyTrades', market, paramsPaginate);
         request['category'] = type;
@@ -6082,7 +6122,7 @@ class bybit extends bybit$1["default"] {
         const chains = this.safeList(result, 'chains', []);
         const coin = this.safeString(result, 'coin');
         const currencyFromResponse = this.currency(coin);
-        const parsed = this.parseDepositAddresses(chains, [currencyFromResponse['code']], false, {
+        const parsed = this.parseDepositAddresses(chains, [this.safeString(currencyFromResponse, 'code', '')], false, {
             'currency': currencyFromResponse['code'],
         });
         return this.indexBy(parsed, 'network');
@@ -6103,7 +6143,7 @@ class bybit extends bybit$1["default"] {
         const currency = this.currency(code);
         const [networkCode, paramsOmited] = this.handleNetworkCodeAndParams(params);
         const indexedAddresses = await this.fetchDepositAddressesByNetwork(code, paramsOmited);
-        const selectedNetworkCode = this.selectNetworkKeyFromNetworks(currency['code'], networkCode, indexedAddresses, true);
+        const selectedNetworkCode = this.selectNetworkKeyFromNetworks(this.safeString(currency, 'code', ''), networkCode, indexedAddresses, true);
         return this.safeDict(indexedAddresses, selectedNetworkCode);
     }
     /**
@@ -6402,10 +6442,11 @@ class bybit extends bybit$1["default"] {
         // 'limit': 0, Limit for data size per page. [1, 50]. Default: 20
         // 'cursor': '', Cursor. Used for pagination
         };
-        const enableUnified = await this.isUnifiedEnabled();
+        const unifiedEnabled = await this.isUnifiedEnabled();
+        const enableUnified = this.safeBool(unifiedEnabled, 1, false);
         let currency = undefined;
         let currencyKey = 'coin';
-        if (enableUnified[1] === true) {
+        if (enableUnified) {
             currencyKey = 'currency';
             if (since !== undefined) {
                 request['startTime'] = since;
@@ -6425,7 +6466,7 @@ class bybit extends bybit$1["default"] {
         }
         const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchLedger', undefined, paramsPaginate);
         let response;
-        if (enableUnified[1] === true) {
+        if (enableUnified) {
             const unifiedMarginStatus = this.safeInteger(this.options, 'unifiedMarginStatus', 5); // 3/4 uta 1.0, 5/6 uta 2.0
             if (subType === 'inverse' && (unifiedMarginStatus < 5)) {
                 response = await this.privateGetV5AccountContractTransactionLog(this.extend(request, paramsSubType));
@@ -6670,7 +6711,7 @@ class bybit extends bybit$1["default"] {
     async withdraw(code, amount, address, params = {}) {
         const [tagWithdrawTag, paramsWithdrawTag] = this.handleParamString(params, 'tag');
         const accounts = await this.isUnifiedEnabled();
-        const isUta = accounts[1];
+        const isUta = this.safeBool(accounts, 1, false);
         const [accountTypeOption, paramsAccountType] = this.handleOptionStringAndParams(paramsWithdrawTag, 'withdraw', 'accountType');
         const defaultAccountType = (isUta === true) ? 'UTA' : 'SPOT';
         const accountType = (accountTypeOption === undefined) ? defaultAccountType : accountTypeOption;
@@ -6776,8 +6817,7 @@ class bybit extends bybit$1["default"] {
         const result = this.safeDict(response, 'result', {});
         const positions = this.safeList2(result, 'list', 'dataList', []);
         const timestamp = this.safeInteger(response, 'time');
-        const first = this.safeDict(positions, 0, {});
-        const position = this.parsePosition(first, market);
+        const position = this.parsePosition(this.safeDict(positions, 0, {}), market);
         position['timestamp'] = timestamp;
         position['datetime'] = this.iso8601(timestamp);
         return position;
@@ -6804,28 +6844,22 @@ class bybit extends bybit$1["default"] {
         if (paginate) {
             return await this.fetchPaginatedCallCursor('fetchPositions', symbols, undefined, undefined, paramsPaginate, 'nextPageCursor', 'cursor', undefined, 200);
         }
+        const symbolsNormalized = this.marketSymbols(symbols);
         let symbol = undefined;
-        let symbolsNormalized = undefined;
-        if ((symbols !== undefined) && Array.isArray(symbols)) {
-            const symbolsLength = symbols.length;
+        if (symbolsNormalized !== undefined) {
+            const symbolsLength = symbolsNormalized.length;
             if (symbolsLength > 1) {
                 throw new errors.ArgumentsRequired(this.id + ' fetchPositions() does not accept an array with more than one symbol');
             }
-            else if (symbolsLength === 1) {
-                symbol = symbols[0];
-            }
-            symbolsNormalized = this.marketSymbols(symbols);
-        }
-        else if (symbols !== undefined) {
-            symbol = symbols;
-            symbolsNormalized = [this.symbol(symbol)];
+            symbol = this.safeString(symbolsNormalized, 0);
         }
         const request = {};
         let market = undefined;
         if (symbol !== undefined) {
-            market = this.market(symbol);
-            symbol = market['symbol'];
-            request['symbol'] = market['id'];
+            const symbolMarket = this.market(symbol);
+            market = symbolMarket;
+            symbol = this.safeString(symbolMarket, 'symbol');
+            request['symbol'] = symbolMarket['id'];
         }
         const [type, paramsValue] = this.getBybitType('fetchPositions', market, paramsPaginate);
         if (type === 'linear' || type === 'inverse') {
@@ -6888,12 +6922,17 @@ class bybit extends bybit$1["default"] {
         const positions = this.addPaginationCursorToResult(response);
         const results = [];
         for (let i = 0; i < positions.length; i++) {
-            let rawPosition = positions[i];
+            const rawPosition = positions[i];
             if (('data' in rawPosition) && ('is_valid' in rawPosition)) {
                 // futures only
-                rawPosition = this.safeDict(rawPosition, 'data');
+                const futuresData = this.safeDict(rawPosition, 'data', {});
+                const futuresPosition = this.parsePosition(futuresData);
+                results.push(futuresPosition);
             }
-            results.push(this.parsePosition(rawPosition));
+            else {
+                const parsedPosition = this.parsePosition(this.safeDict(positions, i, {}));
+                results.push(parsedPosition);
+            }
         }
         return this.filterByArrayPositions(results, 'symbol', symbolsNormalized);
     }
@@ -7061,7 +7100,7 @@ class bybit extends bybit$1["default"] {
         let notional = undefined;
         const contractSize = this.safeString(marketResolved, 'contractSize');
         const markPrice = this.safeString(position, 'markPrice');
-        if (marketResolved['inverse'] === true) {
+        if (this.safeBool(marketResolved, 'inverse', false)) {
             notional = Precise["default"].stringDiv(Precise["default"].stringMul(size, contractSize), markPrice);
         }
         else {
@@ -7103,7 +7142,7 @@ class bybit extends bybit$1["default"] {
             else {
                 const bustPrice = this.omitZero(this.safeString(position, 'bustPrice'));
                 const closingFee = this.omitZero(this.safeString(position, 'occClosingFee'));
-                if (marketResolved['linear'] === true) {
+                if (this.safeBool(marketResolved, 'linear', false)) {
                     // derived from the following formula:
                     //  (Entry price - Bust price) * Contracts = Collateral
                     //  (Entry price - Liq price) * Contracts = Collateral - Maintenance Margin
@@ -7189,7 +7228,7 @@ class bybit extends bybit$1["default"] {
         }
         const market = this.market(symbol);
         const position = await this.fetchPosition(symbol, params);
-        return this.parseLeverage(position, market);
+        return this.parseLeverage(this.extend({}, position), market);
     }
     parseLeverage(leverage, market = undefined) {
         const marketId = this.safeString(leverage, 'symbol');
@@ -7218,8 +7257,10 @@ class bybit extends bybit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const [enableUnifiedMargin, enableUnifiedAccount] = await this.isUnifiedEnabled();
-        const isUnifiedAccount = (enableUnifiedMargin === true) || (enableUnifiedAccount === true);
+        const unifiedEnabled = await this.isUnifiedEnabled();
+        const enableUnifiedMargin = this.safeBool(unifiedEnabled, 0, false);
+        const enableUnifiedAccount = this.safeBool(unifiedEnabled, 1, false);
+        const isUnifiedAccount = enableUnifiedMargin || enableUnifiedAccount;
         let market = undefined;
         let response;
         const marginModes = {
@@ -7270,16 +7311,18 @@ class bybit extends bybit$1["default"] {
                 const leverage = this.safeString(paramsType, 'leverage');
                 let paramsOmitted = undefined;
                 if (leverage === undefined) {
-                    sellLeverage = this.safeString2(paramsType, 'sell_leverage', 'sellLeverage');
-                    buyLeverage = this.safeString2(paramsType, 'buy_leverage', 'buyLeverage');
-                    if (sellLeverage === undefined && buyLeverage === undefined) {
+                    const sellLeverageRaw = this.safeString2(paramsType, 'sell_leverage', 'sellLeverage');
+                    const buyLeverageRaw = this.safeString2(paramsType, 'buy_leverage', 'buyLeverage');
+                    if (sellLeverageRaw === undefined && buyLeverageRaw === undefined) {
                         throw new errors.ArgumentsRequired(this.id + ' setMarginMode() requires a leverage parameter or sell_leverage and buy_leverage parameters');
                     }
-                    if (buyLeverage === undefined) {
-                        buyLeverage = sellLeverage;
+                    sellLeverage = sellLeverageRaw;
+                    buyLeverage = buyLeverageRaw;
+                    if (buyLeverageRaw === undefined) {
+                        buyLeverage = sellLeverageRaw;
                     }
-                    if (sellLeverage === undefined) {
-                        sellLeverage = buyLeverage;
+                    if (sellLeverageRaw === undefined) {
+                        sellLeverage = buyLeverageRaw;
                     }
                     paramsOmitted = this.omit(paramsType, ['buy_leverage', 'sell_leverage', 'sellLeverage', 'buyLeverage']);
                 }
@@ -7332,10 +7375,10 @@ class bybit extends bybit$1["default"] {
         };
         request['buyLeverage'] = leverageString;
         request['sellLeverage'] = leverageString;
-        if (market['linear'] === true) {
+        if (this.safeBool(market, 'linear', false)) {
             request['category'] = 'linear';
         }
-        else if (market['inverse'] === true) {
+        else if (this.safeBool(market, 'inverse', false)) {
             request['category'] = 'inverse';
         }
         else {
@@ -7407,7 +7450,7 @@ class bybit extends bybit$1["default"] {
         }
         const market = this.market(symbol);
         let subType = 'inverse';
-        if (market['linear'] === true) {
+        if (this.safeBool(market, 'linear', false)) {
             subType = 'linear';
         }
         const category = this.safeString(params, 'category', subType);
@@ -7488,7 +7531,7 @@ class bybit extends bybit$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['contract'] !== true) {
+        if (!this.safeBool(market, 'contract', false)) {
             throw new errors.BadRequest(this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const timeframe = this.safeString(params, 'interval', '1h');
@@ -7498,7 +7541,7 @@ class bybit extends bybit$1["default"] {
             throw new errors.BadRequest(this.id + ' fetchOpenInterest() cannot use the ' + timeframe + ' timeframe');
         }
         let subType = 'inverse';
-        if (market['linear'] === true) {
+        if (this.safeBool(market, 'linear', false)) {
             subType = 'linear';
         }
         const category = this.safeString(params, 'category', subType);
@@ -7535,7 +7578,11 @@ class bybit extends bybit$1["default"] {
         const id = this.safeString(result, 'symbol');
         const safeMarketObj = this.safeMarket(id, market, undefined, 'contract');
         const data = this.addPaginationCursorToResult(response);
-        return this.parseOpenInterest(data[0], safeMarketObj);
+        const dataLength = data.length;
+        if (dataLength > 0) {
+            return this.parseOpenInterest(data[0], safeMarketObj);
+        }
+        return this.parseOpenInterest(undefined, safeMarketObj);
     }
     /**
      * @method
@@ -7558,14 +7605,14 @@ class bybit extends bybit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const paginate = this.safeBool(params, 'paginate');
-        if (paginate === true) {
+        const paginate = this.safeBool(params, 'paginate', false);
+        if (paginate) {
             const paramsPaginate = this.omit(params, 'paginate');
             paramsPaginate['timeframe'] = timeframe;
             return await this.fetchPaginatedCallCursor('fetchOpenInterestHistory', symbol, since, limit, paramsPaginate, 'nextPageCursor', 'cursor', undefined, 200);
         }
         const market = this.market(symbol);
-        if ((market['spot'] === true) || (market['option'] === true)) {
+        if ((this.safeBool(market, 'spot', false)) || (this.safeBool(market, 'option', false))) {
             throw new errors.BadRequest(this.id + ' fetchOpenInterestHistory() symbol does not support market ' + symbol);
         }
         ({
@@ -7756,12 +7803,14 @@ class bybit extends bybit$1["default"] {
         };
         const sinceResolved = (since === undefined) ? this.milliseconds() - 2592000000 : since; // last 30 days
         request['startTime'] = sinceResolved;
-        let endTime = this.safeInteger2(params, 'until', 'endTime');
+        const endTime = this.safeInteger2(params, 'until', 'endTime');
         const paramsOmitted = this.omit(params, ['until']);
         if (endTime === undefined) {
-            endTime = sinceResolved + 2592000000; // since + 30 days
+            request['endTime'] = sinceResolved + 2592000000; // since + 30 days
         }
-        request['endTime'] = endTime;
+        else {
+            request['endTime'] = endTime;
+        }
         const response = await this.privateGetV5SpotMarginTradeInterestRateHistory(this.extend(request, paramsOmitted));
         //
         //   {
@@ -8076,10 +8125,10 @@ class bybit extends bybit$1["default"] {
         const request = {
             'symbol': market['id'],
         };
-        if (market['linear'] === true) {
+        if (this.safeBool(market, 'linear', false)) {
             request['category'] = 'linear';
         }
-        else if (market['inverse'] === true) {
+        else if (this.safeBool(market, 'inverse', false)) {
             request['category'] = 'inverse';
         }
         const response = await this.publicGetV5MarketRiskLimit(this.extend(request, params));
@@ -8123,9 +8172,8 @@ class bybit extends bybit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let market = undefined;
-        market = this.market(symbol);
-        if ((market['spot'] === true) || (market['option'] === true)) {
+        const market = this.market(symbol);
+        if ((this.safeBool(market, 'spot', false)) || (this.safeBool(market, 'option', false))) {
             throw new errors.BadRequest(this.id + ' fetchMarketLeverageTiers() symbol does not support market ' + symbol);
         }
         market['id'];
@@ -8142,7 +8190,7 @@ class bybit extends bybit$1["default"] {
         const marketId = this.safeString(fee, 'symbol');
         let defaultType = 'contract';
         if (market !== undefined) {
-            defaultType = this.safeString(market, 'type');
+            defaultType = this.safeString(market, 'type', 'contract');
         }
         const symbol = this.safeSymbol(marketId, market, undefined, defaultType);
         return {
@@ -8231,12 +8279,13 @@ class bybit extends bybit$1["default"] {
         //         "time": 1676360412576
         //     }
         //
-        let fees = this.safeDict(response, 'result', {});
-        fees = this.safeList(fees, 'list', []);
+        const feeRates = this.safeDict(response, 'result', {});
+        const fees = this.safeList(feeRates, 'list', []);
         const result = {};
         for (let i = 0; i < fees.length; i++) {
-            const fee = this.parseTradingFee(fees[i]);
-            const symbol = fee['symbol'];
+            const feeRow = this.safeDict(fees, i, {});
+            const fee = this.parseTradingFee(feeRow);
+            const symbol = this.safeString(fee, 'symbol');
             if (symbol !== undefined) {
                 result[symbol] = fee;
             }
@@ -8278,6 +8327,7 @@ class bybit extends bybit$1["default"] {
             },
             'networks': {},
         };
+        const networks = {};
         if (chainsLength !== 0) {
             for (let i = 0; i < chainsLength; i++) {
                 const chain = this.safeDict(chains, i);
@@ -8285,17 +8335,20 @@ class bybit extends bybit$1["default"] {
                 const currencyCode = this.safeString(currency, 'code');
                 const networkCode = this.networkIdToCode(networkId, currencyCode);
                 if (networkCode !== undefined) {
-                    result['networks'][networkCode] = {
+                    networks[networkCode] = {
                         'deposit': { 'fee': undefined, 'percentage': undefined },
                         'withdraw': { 'fee': this.safeNumber(chain, 'withdrawFee'), 'percentage': false },
                     };
                 }
                 if (chainsLength === 1) {
-                    result['withdraw']['fee'] = this.safeNumber(chain, 'withdrawFee');
-                    result['withdraw']['percentage'] = false;
+                    result['withdraw'] = {
+                        'fee': this.safeNumber(chain, 'withdrawFee'),
+                        'percentage': false,
+                    };
                 }
             }
         }
+        result['networks'] = networks;
         return result;
     }
     /**
@@ -8367,8 +8420,9 @@ class bybit extends bybit$1["default"] {
         const request = {};
         let market = undefined;
         if (symbol !== undefined) {
-            market = this.market(symbol);
-            request['symbol'] = market['id'];
+            const symbolMarket = this.market(symbol);
+            market = symbolMarket;
+            request['symbol'] = symbolMarket['id'];
         }
         const [type, paramsValue] = this.getBybitType('fetchSettlementHistory', market, params);
         if (type === 'spot') {
@@ -8424,8 +8478,9 @@ class bybit extends bybit$1["default"] {
         const request = {};
         let market = undefined;
         if (symbol !== undefined) {
-            market = this.market(symbol);
-            request['symbol'] = market['id'];
+            const symbolMarket = this.market(symbol);
+            market = symbolMarket;
+            request['symbol'] = symbolMarket['id'];
         }
         const [type, paramsValue] = this.getBybitType('fetchMySettlementHistory', market, params);
         if (type === 'spot') {
@@ -8528,7 +8583,8 @@ class bybit extends bybit$1["default"] {
         //
         const result = [];
         for (let i = 0; i < settlements.length; i++) {
-            result.push(this.parseSettlement(settlements[i], market));
+            const settlementRow = this.extend({}, settlements[i]);
+            result.push(this.parseSettlement(settlementRow, market));
         }
         return result;
     }
@@ -8652,7 +8708,7 @@ class bybit extends bybit$1["default"] {
         const timestamp = this.safeInteger(response, 'time');
         const result = this.safeDict(response, 'result', {});
         const data = this.safeList(result, 'list', []);
-        const greeks = this.parseGreeks(data[0], market);
+        const greeks = this.parseGreeks(this.safeDict(data, 0, {}), market);
         return this.extend(greeks, {
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
@@ -8678,12 +8734,11 @@ class bybit extends bybit$1["default"] {
             'category': 'option',
             'baseCoin': baseCoin,
         };
-        let market = undefined;
         if (symbolsNormalized !== undefined) {
             const symbolsLength = symbolsNormalized.length;
             if (symbolsLength === 1) {
-                market = this.market(symbolsNormalized[0]);
-                request['symbol'] = market['id'];
+                const symbolMarket = this.market(symbolsNormalized[0]);
+                request['symbol'] = symbolMarket['id'];
             }
         }
         const response = await this.publicGetV5MarketTickers(this.extend(request, params));
@@ -8812,8 +8867,9 @@ class bybit extends bybit$1["default"] {
         };
         let market = undefined;
         if (symbol !== undefined) {
-            market = this.market(symbol);
-            request['symbol'] = market['id'];
+            const symbolMarket = this.market(symbol);
+            market = symbolMarket;
+            request['symbol'] = symbolMarket['id'];
         }
         const [type, paramsValue] = this.getBybitType('fetchMyLiquidations', market, paramsPaginate);
         request['category'] = type;
@@ -8939,11 +8995,19 @@ class bybit extends bybit$1["default"] {
         const lastIndex = total - 1;
         const last = this.safeDict(result, lastIndex, {});
         const cursorValue = this.safeString(first, 'nextPageCursor');
-        last['info'] = {
-            'nextPageCursor': cursorValue,
-        };
-        result[lastIndex] = last;
-        return this.toArray(result);
+        const lastRow = this.extend(last, {
+            'info': {
+                'nextPageCursor': cursorValue,
+            },
+        });
+        const rows = [];
+        for (let i = 0; i < lastIndex; i++) {
+            rows.push(this.safeDict(result, i, {}));
+        }
+        if (total > 0) {
+            rows.push(lastRow);
+        }
+        return rows;
     }
     /**
      * @method
@@ -8960,11 +9024,10 @@ class bybit extends bybit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let market = undefined;
         let symbol = undefined;
         if (symbols !== undefined) {
-            market = this.market(symbols[0]);
-            if (market['spot'] === true) {
+            const market = this.market(symbols[0]);
+            if (this.safeBool(market, 'spot', false)) {
                 throw new errors.NotSupported(this.id + ' fetchLeverageTiers() is not supported for spot market');
             }
             symbol = this.safeString(market, 'symbol');
@@ -8996,13 +9059,15 @@ class bybit extends bybit$1["default"] {
         for (let i = 0; i < keys.length; i++) {
             const marketId = keys[i];
             const entry = grouped[marketId];
+            const normalizedEntry = [];
             for (let j = 0; j < entry.length; j++) {
-                const id = this.safeInteger(entry[j], 'id');
-                entry[j]['id'] = id;
+                const item = this.extend({}, entry[j]);
+                item['id'] = this.safeInteger(item, 'id');
+                normalizedEntry.push(item);
             }
             const market = this.safeMarket(marketId, undefined, undefined, 'contract');
-            const symbol = market['symbol'];
-            tiers[symbol] = this.parseMarketLeverageTiers(this.sortBy(entry, 'id'), market);
+            const symbol = this.safeString(market, 'symbol', '');
+            tiers[symbol] = this.parseMarketLeverageTiers(this.sortBy(normalizedEntry, 'id'), market);
         }
         return tiers;
     }
@@ -9021,24 +9086,23 @@ class bybit extends bybit$1["default"] {
         //  ]
         //
         const tiers = [];
+        let minNotional = this.parseNumber('0');
         for (let i = 0; i < info.length; i++) {
             const tier = this.safeDict(info, i);
             const marketId = this.safeString(tier, 'symbol');
             const marketResolved = this.safeMarket(marketId, market, undefined, 'contract');
-            let minNotional = this.parseNumber('0');
-            if (i !== 0) {
-                minNotional = this.safeNumber(info[i - 1], 'riskLimitValue');
-            }
+            const tierMaxNotional = this.safeNumber(tier, 'riskLimitValue');
             tiers.push({
                 'tier': this.safeInteger(tier, 'id'),
                 'symbol': this.safeSymbol(marketId, marketResolved),
                 'currency': marketResolved['settle'],
                 'minNotional': minNotional,
-                'maxNotional': this.safeNumber(tier, 'riskLimitValue'),
+                'maxNotional': tierMaxNotional,
                 'maintenanceMarginRate': this.safeNumber(tier, 'maintenanceMargin'),
                 'maxLeverage': this.safeNumber(tier, 'maxLeverage'),
                 'info': tier,
             });
+            minNotional = tierMaxNotional;
         }
         return tiers;
     }
@@ -9067,8 +9131,9 @@ class bybit extends bybit$1["default"] {
         };
         let market = undefined;
         if (symbol !== undefined) {
-            market = this.market(symbol);
-            request['symbol'] = market['id'];
+            const symbolMarket = this.market(symbol);
+            market = symbolMarket;
+            request['symbol'] = symbolMarket['id'];
         }
         const [type, paramsValue] = this.getBybitType('fetchFundingHistory', market, paramsPaginate);
         request['category'] = type;
@@ -9127,8 +9192,8 @@ class bybit extends bybit$1["default"] {
         const marketId = this.safeString(income, 'symbol');
         const marketResolved = this.safeMarket(marketId, market, undefined, 'contract');
         let code = 'USDT';
-        if (marketResolved['inverse'] === true) {
-            code = marketResolved['quote'];
+        if (this.safeBool(marketResolved, 'inverse', false)) {
+            code = this.safeString(marketResolved, 'quote', 'USDT');
         }
         const timestamp = this.safeInteger(income, 'execTime');
         return {
@@ -9420,8 +9485,10 @@ class bybit extends bybit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const [enableUnifiedMargin, enableUnifiedAccount] = await this.isUnifiedEnabled();
-        const isUnifiedAccount = (enableUnifiedMargin === true) || (enableUnifiedAccount === true);
+        const unifiedEnabled = await this.isUnifiedEnabled();
+        const enableUnifiedMargin = this.safeBool(unifiedEnabled, 0, false);
+        const enableUnifiedAccount = this.safeBool(unifiedEnabled, 1, false);
+        const isUnifiedAccount = enableUnifiedMargin || enableUnifiedAccount;
         let accountTypeDefault = 'eb_convert_spot';
         if (isUnifiedAccount) {
             accountTypeDefault = 'eb_convert_uta';
@@ -9470,9 +9537,9 @@ class bybit extends bybit$1["default"] {
         for (let i = 0; i < coins.length; i++) {
             const entry = coins[i];
             const id = this.safeString(entry, 'coin');
-            const disableFrom = this.safeBool(entry, 'disableFrom');
-            const disableTo = this.safeBool(entry, 'disableTo');
-            const inactive = (disableFrom === true) || (disableTo === true);
+            const disableFrom = this.safeBool(entry, 'disableFrom', false);
+            const disableTo = this.safeBool(entry, 'disableTo', false);
+            const inactive = disableFrom || disableTo;
             const code = this.safeCurrencyCode(id);
             if (code !== undefined) {
                 result[code] = {
@@ -9523,8 +9590,10 @@ class bybit extends bybit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const [enableUnifiedMargin, enableUnifiedAccount] = await this.isUnifiedEnabled();
-        const isUnifiedAccount = (enableUnifiedMargin === true) || (enableUnifiedAccount === true);
+        const unifiedEnabled = await this.isUnifiedEnabled();
+        const enableUnifiedMargin = this.safeBool(unifiedEnabled, 0, false);
+        const enableUnifiedAccount = this.safeBool(unifiedEnabled, 1, false);
+        const isUnifiedAccount = enableUnifiedMargin || enableUnifiedAccount;
         let accountTypeDefault = 'eb_convert_spot';
         if (isUnifiedAccount) {
             accountTypeDefault = 'eb_convert_uta';
@@ -9615,8 +9684,10 @@ class bybit extends bybit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const [enableUnifiedMargin, enableUnifiedAccount] = await this.isUnifiedEnabled();
-        const isUnifiedAccount = (enableUnifiedMargin === true) || (enableUnifiedAccount === true);
+        const unifiedEnabled = await this.isUnifiedEnabled();
+        const enableUnifiedMargin = this.safeBool(unifiedEnabled, 0, false);
+        const enableUnifiedAccount = this.safeBool(unifiedEnabled, 1, false);
+        const isUnifiedAccount = enableUnifiedMargin || enableUnifiedAccount;
         let accountTypeDefault = 'eb_convert_spot';
         if (isUnifiedAccount) {
             accountTypeDefault = 'eb_convert_uta';
@@ -10044,18 +10115,19 @@ class bybit extends bybit$1["default"] {
         if (apiUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
-        let url = this.implodeHostname(apiUrl) + '/' + path;
+        const baseUrl = this.implodeHostname(apiUrl) + '/' + path;
+        let url = baseUrl;
         if (apiName === 'public') {
             if (Object.keys(params).length > 0) {
-                url += '?' + this.rawencode(params);
+                url = this.implodeHostname(apiUrl) + '/' + path + '?' + this.rawencode(params);
             }
         }
         else if (apiName === 'private') {
             this.checkRequiredCredentials();
-            const isOpenapi = url.indexOf('openapi') >= 0;
-            const isV3UnifiedMargin = url.indexOf('unified/v3') >= 0;
-            const isV3Contract = url.indexOf('contract/v3') >= 0;
-            const isV5UnifiedAccount = url.indexOf('v5') >= 0;
+            const isOpenapi = baseUrl.indexOf('openapi') >= 0;
+            const isV3UnifiedMargin = baseUrl.indexOf('unified/v3') >= 0;
+            const isV3Contract = baseUrl.indexOf('contract/v3') >= 0;
+            const isV5UnifiedAccount = baseUrl.indexOf('v5') >= 0;
             const timestamp = this.nonce().toString();
             if (isOpenapi) {
                 if (Object.keys(params).length > 0) {
@@ -10080,14 +10152,14 @@ class bybit extends bybit$1["default"] {
                     'Content-Type': 'application/json',
                     'X-BAPI-API-KEY': this.apiKey,
                     'X-BAPI-TIMESTAMP': timestamp,
-                    'X-BAPI-RECV-WINDOW': this.options['recvWindow'].toString(),
+                    'X-BAPI-RECV-WINDOW': this.safeString(this.options, 'recvWindow', ''),
                 };
                 if (isV3UnifiedMargin || isV3Contract) {
                     requestHeaders['X-BAPI-SIGN-TYPE'] = '2';
                 }
                 const query = this.extend({}, params);
                 const queryEncoded = this.rawencode(query);
-                const auth_base = timestamp.toString() + this.apiKey + this.options['recvWindow'].toString();
+                const auth_base = timestamp + this.apiKey + this.safeString(this.options, 'recvWindow', '');
                 let authFull = undefined;
                 if (method === 'POST') {
                     requestBody = this.json(query);
@@ -10095,7 +10167,7 @@ class bybit extends bybit$1["default"] {
                 }
                 else {
                     authFull = auth_base + queryEncoded;
-                    url += '?' + queryEncoded;
+                    url = this.implodeHostname(apiUrl) + '/' + path + '?' + queryEncoded;
                 }
                 let signature = undefined;
                 if (this.secret.indexOf('PRIVATE KEY') > -1) {
@@ -10104,7 +10176,7 @@ class bybit extends bybit$1["default"] {
                 else {
                     signature = this.hmac(this.encode(authFull), this.encode(this.secret), sha2_js.sha256);
                 }
-                requestHeaders['X-BAPI-SIGN'] = signature;
+                requestHeaders = this.extend(requestHeaders, { 'X-BAPI-SIGN': signature });
             }
             else {
                 const query = this.extend(params, {
@@ -10114,15 +10186,12 @@ class bybit extends bybit$1["default"] {
                 });
                 const sortedQuery = this.keysort(query);
                 const auth = this.rawencode(sortedQuery, true);
-                let signature = undefined;
+                let signature = this.hmac(this.encode(auth), this.encode(this.secret), sha2_js.sha256);
                 if (this.secret.indexOf('PRIVATE KEY') > -1) {
                     signature = rsa.rsa(auth, this.secret, sha2_js.sha256);
                 }
-                else {
-                    signature = this.hmac(this.encode(auth), this.encode(this.secret), sha2_js.sha256);
-                }
                 if (method === 'POST') {
-                    const isSpot = url.indexOf('spot') >= 0;
+                    const isSpot = baseUrl.indexOf('spot') >= 0;
                     const extendedQuery = this.extend(query, {
                         'sign': signature,
                     });
@@ -10140,8 +10209,7 @@ class bybit extends bybit$1["default"] {
                     }
                 }
                 else {
-                    url += '?' + this.rawencode(sortedQuery, true);
-                    url += '&sign=' + signature;
+                    url = baseUrl + '?' + this.rawencode(sortedQuery, true) + '&sign=' + signature;
                 }
             }
         }
@@ -10155,7 +10223,7 @@ class bybit extends bybit$1["default"] {
         const headersResolved = requestHeaders;
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -10187,12 +10255,9 @@ class bybit extends bybit$1["default"] {
                 // {"ret_code":30084,"ret_msg":"Isolated not modified","ext_code":"","ext_info":"","result":null,"time_now":"1642005219.937988","rate_limit_status":73,"rate_limit_reset_ms":1642005219894,"rate_limit":75}
                 return undefined;
             }
-            let feedback = undefined;
+            let feedback = this.id + ' ' + body;
             if (errorCode === '10005' && url.indexOf('order') < 0) {
                 feedback = this.id + ' private api uses /user/v3/private/query-api to check if you have a unified account. The API key of user id must own one of permissions: "Account Transfer", "Subaccount Transfer", "Withdrawal" ' + body;
-            }
-            else {
-                feedback = this.id + ' ' + body;
             }
             if (body.indexOf('Withdraw address chain or destination tag are not equal') > -1) {
                 feedback = feedback + '; You might also need to ensure the address is whitelisted';

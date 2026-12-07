@@ -12,10 +12,13 @@ use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
 
+use const ccxt\ROUND;
+use const ccxt\DECIMAL_PLACES;
 use const ccxt\TICK_SIZE;
+use const ccxt\PAD_WITH_ZERO;
 
 class zaif extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'zaif',
             'name' => 'Zaif',
@@ -277,7 +280,9 @@ class zaif extends Exchange {
         if ($name === null) {
             throw new ExchangeError($this->id . ' parseMarket() missing name');
         }
-        list($baseId, $quoteId) = explode('/', $name);
+        $nameParts = explode('/', $name);
+        $baseId = $this->safe_string($nameParts, 0);
+        $quoteId = $this->safe_string($nameParts, 1);
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
         if (($base === null) || ($quote === null)) {
@@ -335,7 +340,7 @@ class zaif extends Exchange {
         ));
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $balances = $this->safe_dict($response, 'return', array());
         $deposit = $this->safe_dict($balances, 'deposit');
         $result = array(
@@ -607,7 +612,7 @@ class zaif extends Exchange {
         $data = $this->safe_dict($response, 'return', array());
         return $this->safe_order(array(
             'info' => $response,
-            'id' => (string) $data['order_id'],
+            'id' => $this->number_to_string($data['order_id']),
         ), $market);
     }
 
@@ -734,7 +739,7 @@ class zaif extends Exchange {
         }
         $response = Async\await($this->privatePostActiveOrders($this->extend($request, $params)));
         $data = $this->safe_dict($response, 'return', array());
-        return $this->parse_orders($data, $market, $since, $limit);
+        return $this->parse_orders($this->add_key_in_array_items($data, 'id'), $market, $since, $limit);
     }
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -779,7 +784,7 @@ class zaif extends Exchange {
         }
         $response = Async\await($this->privatePostTradeHistory($this->extend($request, $params)));
         $data = $this->safe_dict($response, 'return', array());
-        return $this->parse_orders($data, $market, $since, $limit);
+        return $this->parse_orders($this->add_key_in_array_items($data, 'id'), $market, $since, $limit);
     }
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): PromiseInterface {
@@ -887,9 +892,7 @@ class zaif extends Exchange {
     }
 
     public function custom_nonce(): string {
-        $num = $this->number_to_string($this->milliseconds() / 1000);
-        $nonce = floatval($num);
-        return sprintf('%.8f', $nonce);
+        return $this->decimal_to_precision($this->milliseconds() / 1000, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO);
     }
 
     public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
@@ -928,7 +931,7 @@ class zaif extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }

@@ -5,7 +5,7 @@
 
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.backpack import ImplicitAPI
-from ccxt.base.types import Balances, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, Transaction, FundingRateHistory, MarketInterface
+from ccxt.base.types import Balances, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, Transaction, FundingRateHistory, MarketInterface
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
@@ -27,7 +27,7 @@ from ccxt.base.precise import Precise
 
 class backpack(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(backpack, self).describe(), {
             'id': 'backpack',
             'name': 'Backpack',
@@ -555,9 +555,7 @@ class backpack(Exchange, ImplicitAPI):
         :param boolean [params.stock]: return tokenized stock assets only
         :returns dict: an associative dictionary of currencies
         """
-        selection = self.handle_stock_params('fetchCurrencies', params)
-        stock = self.safe_bool(selection, 0, False)
-        query = self.safe_dict(selection, 1, {})
+        stock, query = self.handle_option_bool_and_params(params, 'fetchCurrencies', 'stock', False)
         response = self.publicGetApiV1Assets(query)
         #
         #     [
@@ -584,9 +582,10 @@ class backpack(Exchange, ImplicitAPI):
         #
         currencies = {}
         for i in range(0, len(response)):
-            currency = self.parse_currency(response[i])
-            if (stock is not True) or (self.safe_string(currency, 'type') == 'stock'):
-                currencies[currency['code']] = currency
+            currency = self.parse_currency(self.safe_dict(response, i, {}))
+            if not stock or (self.safe_string(currency, 'type') == 'stock'):
+                currencyCode = self.safe_string(currency, 'code', '')
+                currencies[currencyCode] = currency
         return currencies
 
     def parse_currency(self, rawCurrency: dict) -> CurrencyInterface:
@@ -626,7 +625,8 @@ class backpack(Exchange, ImplicitAPI):
         deposit = None
         withdraw = None
         if self.is_empty(parsedNetworks):  # if networks are not provided
-            active = None if (stock) else False
+            if not stock:
+                active = False
             deposit = False
             withdraw = False
         return self.safe_currency_structure({
@@ -667,17 +667,21 @@ class backpack(Exchange, ImplicitAPI):
         """
         if self.safe_bool(self.options, 'adjustForTimeDifference', False):
             self.load_time_difference()
-        selection = self.handle_stock_params('fetchMarkets', params)
-        stock = self.safe_bool(selection, 0, False)
-        query = self.safe_dict(selection, 1, {})
+        stock, query = self.handle_option_bool_and_params(params, 'fetchMarkets', 'stock', False)
         marketType = self.safe_string(query, 'marketType')
-        defaultTypes = ['SPOT', 'PERP', 'RFQ'] if (marketType is None) else [marketType]
+        defaultTypes = []
+        if marketType is not None:
+            defaultTypes.append(marketType)
+        else:
+            defaultTypes.append('SPOT')
+            defaultTypes.append('PERP')
+            defaultTypes.append('RFQ')
         requestedTypes = self.safe_list(query, 'marketType', defaultTypes)
         aliases = {'spot': 'SPOT', 'swap': 'PERP', 'stock': 'RFQ'}
         supportedTypes = ['SPOT', 'PERP', 'RFQ']
         marketTypes = []
         for i in range(0, len(requestedTypes)):
-            requestedType = requestedTypes[i]
+            requestedType = self.safe_string(requestedTypes, i, '')
             normalizedType = self.safe_string(aliases, requestedType, requestedType)
             if not self.in_array(normalizedType, supportedTypes):
                 raise BadRequest(self.id + ' fetchMarkets() unsupported marketType ' + requestedType)
@@ -695,7 +699,7 @@ class backpack(Exchange, ImplicitAPI):
         markets = []
         marketIds = {}
         for i in range(0, len(response)):
-            rawMarket = response[i]
+            rawMarket = self.safe_dict(response, i, {})
             rawType = self.safe_string(rawMarket, 'marketType', '')
             if not self.in_array(rawType, marketTypes):
                 continue
@@ -707,7 +711,7 @@ class backpack(Exchange, ImplicitAPI):
                 if (marketId is None) or (marketId in marketIds):
                     continue
                 marketIds[marketId] = True
-                if (stock is not True) or (market['stock'] is True):
+                if not stock or self.safe_bool(market, 'stock', False):
                     markets.append(market)
         if includeRfq:
             for i in range(0, len(securities)):
@@ -898,15 +902,18 @@ class backpack(Exchange, ImplicitAPI):
                 if sessionsLength > 0:
                     amountPrecision = self.parse_number(stepSize)
                     minQuantity = self.parse_number(minimum)
-                    maxQuantity = None if (unbounded) else self.parse_number(maximum)
+                    if unbounded:
+                        maxQuantity = None
+                    else:
+                        maxQuantity = self.parse_number(maximum)
         elif typeOfMarket == 'swap':
             type = 'swap'
             linear = True
             inverse = False
             settleId = self.safe_string(market, 'quoteSymbol')
             settle = self.safe_currency_code(settleId)
-            symbol += ':' + settle
-            contractSize = 1
+            symbol = base + '/' + quote + ':' + quote  # settle is the quote currency
+            contractSize = self.parse_number('1')
         else:
             return None
         orderBookState = self.safe_string(market, 'orderBookState')
@@ -979,7 +986,9 @@ class backpack(Exchange, ImplicitAPI):
         stock, query = self.handle_option_bool_and_params(params, methodName, 'stock', defaultStock)
         if (market is not None) and stock and not self.safe_bool(market, 'stock', False):
             raise BadSymbol(self.id + ' ' + methodName + '() requires a stock market')
-        return [stock, query]
+        if stock is True:
+            return [True, query]
+        return [False, query]
 
     def fetch_securities(self, params: dict = {}) -> list[dict]:
         """
@@ -995,7 +1004,7 @@ class backpack(Exchange, ImplicitAPI):
         self.options['securities'] = response
         return response
 
-    def fetch_stock_indicative_quote(self, symbol: str, side: OrderSide, amount: float, params: dict = {}) -> dict:
+    def fetch_stock_indicative_quote(self, symbol: Str, side: OrderSide, amount: float, params: dict = {}) -> dict:
         """
  @ignore
         fetches a size-specific indicative stock quote without submitting or accepting an RFQ
@@ -1011,17 +1020,16 @@ class backpack(Exchange, ImplicitAPI):
         """
         self.load_markets()
         market = self.market(symbol)
-        selection = self.handle_stock_params('fetchStockIndicativeQuote', params, market)
-        query = self.safe_dict(selection, 1, {})
+        _, query = self.handle_stock_params('fetchStockIndicativeQuote', params, market)
         if market['stock'] is not True:
             raise BadSymbol(self.id + ' fetchStockIndicativeQuote() requires a stock market')
         if (side != 'buy') and (side != 'sell'):
             raise BadRequest(self.id + ' fetchStockIndicativeQuote() requires buy or sell')
-        if (amount is None) or not Precise.string_gt(self.number_to_string(amount), '0'):
+        amountString = self.number_to_string(amount)
+        if (amountString is None) or not Precise.string_gt(amountString, '0'):
             raise InvalidOrder(self.id + ' fetchStockIndicativeQuote() requires a positive base share quantity')
         request = {'symbol': market['baseId'], 'side': self.encode_order_side(side), 'quantity': self.number_to_string(amount)}
-        requestMethod = 'publicGetApiV1StockIndicativeQuote'
-        return getattr(self, requestMethod)(self.extend(query, request))
+        return self.publicGetApiV1StockIndicativeQuote(self.extend(query, request))
 
     def rfq_conversion_market(self, fromCode: str, toCode: str) -> MarketInterface:
         """
@@ -1035,8 +1043,11 @@ class backpack(Exchange, ImplicitAPI):
         toIsStock = toCode.endswith('.US') or toCode.endswith('.HK')
         if fromIsStock == toIsStock:
             raise NotSupported(self.id + ' conversion requires exactly one stock currency')
-        stockCode = fromCode if (fromIsStock) else toCode
-        quoteCode = toCode if (fromIsStock) else fromCode
+        stockCode = fromCode
+        quoteCode = toCode
+        if not fromIsStock:
+            stockCode = toCode
+            quoteCode = fromCode
         symbol = stockCode + '.RFQ/' + quoteCode
         market = self.safe_dict(self.markets, symbol)
         if (market is None) or (self.safe_string(market, 'executionModel') != 'rfq') or not self.safe_bool(market, 'stock', False):
@@ -1063,7 +1074,7 @@ class backpack(Exchange, ImplicitAPI):
         fee = self.safe_dict(order, 'fee')
         timestamp = self.safe_integer(order, 'timestamp')
         return {
-            'info': order['info'],
+            'info': self.safe_dict(order, 'info'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'id': self.safe_string(order, 'id'),
@@ -1093,10 +1104,11 @@ class backpack(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchConvertQuote() requires a positive amount')
         self.load_markets()
         market = self.rfq_conversion_market(fromCode, toCode)
-        fromIsBase = fromCode == market['base']
+        marketSymbol = self.safe_string(market, 'symbol')
+        fromIsBase = fromCode == self.safe_string(market, 'base')
         side = 'sell' if (fromIsBase) else 'buy'
         if not fromIsBase:
-            initialQuote = self.fetch_stock_indicative_quote(market['symbol'], side, 1, {'stock': True})
+            initialQuote = self.fetch_stock_indicative_quote(marketSymbol, side, 1, {'stock': True})
             initialPrice = self.safe_string(initialQuote, 'price')
             if not self.safe_bool(initialQuote, 'available', False) or (initialPrice is None):
                 raise InvalidOrder(self.id + ' fetchConvertQuote() stock indicative quote unavailable: ' + self.safe_string(initialQuote, 'reason', 'priceUnavailable'))
@@ -1106,13 +1118,13 @@ class backpack(Exchange, ImplicitAPI):
             if not Precise.string_gt(priceParam, '0'):
                 raise InvalidOrder(self.id + ' fetchConvertQuote() price must be positive')
             rawQuantity = Precise.string_div(amountString, priceParam, 18)
-            preciseQuantity = self.amount_to_precision(market['symbol'], self.parse_number(rawQuantity))
+            preciseQuantity = self.amount_to_precision(marketSymbol, self.parse_number(rawQuantity))
             if preciseQuantity is None:
                 raise InvalidOrder(self.id + ' fetchConvertQuote() could not determine a stock quantity')
             amountString = preciseQuantity
             if not Precise.string_gt(amountString, '0'):
                 raise InvalidOrder(self.id + ' fetchConvertQuote() amount is too small for one stock increment')
-        quote = self.fetch_stock_indicative_quote(market['symbol'], side, self.parse_number(amountString), {'stock': True})
+        quote = self.fetch_stock_indicative_quote(marketSymbol, side, self.parse_number(amountString), {'stock': True})
         if not self.safe_bool(quote, 'available', False) or (self.safe_string(quote, 'price') is None):
             raise InvalidOrder(self.id + ' fetchConvertQuote() stock indicative quote unavailable: ' + self.safe_string(quote, 'reason', 'priceUnavailable'))
         if not fromIsBase:
@@ -1124,7 +1136,7 @@ class backpack(Exchange, ImplicitAPI):
                 if (reducedQuantity is None) or not Precise.string_gt(reducedQuantity, '0'):
                     raise InvalidOrder(self.id + ' fetchConvertQuote() amount is too small for one stock increment')
                 amountString = reducedQuantity
-                quote = self.fetch_stock_indicative_quote(market['symbol'], side, self.parse_number(amountString), {'stock': True})
+                quote = self.fetch_stock_indicative_quote(marketSymbol, side, self.parse_number(amountString), {'stock': True})
                 if not self.safe_bool(quote, 'available', False) or (self.safe_string(quote, 'price') is None):
                     raise InvalidOrder(self.id + ' fetchConvertQuote() stock indicative quote unavailable: ' + self.safe_string(quote, 'reason', 'priceUnavailable'))
             finalQuoteQuantity = self.safe_string(quote, 'quoteQuantity')
@@ -1167,16 +1179,16 @@ class backpack(Exchange, ImplicitAPI):
         """
         self.load_markets()
         market = self.rfq_conversion_market(fromCode, toCode)
-        selection = self.handle_stock_params('createConvertTrade', params, market)
-        query = self.safe_dict(selection, 1, {})
+        _, query = self.handle_stock_params('createConvertTrade', params, market)
         quoteId = self.safe_string(query, 'quoteId')
         if quoteId is not None:
             acceptParams = self.omit(query, ['quoteId', 'price', 'baseAmount', 'clientOrderId'])
-            accepted = self.accept_rfq_quote(id, quoteId, market['symbol'], acceptParams)
+            accepted = self.accept_rfq_quote(id, quoteId, self.safe_symbol(None, market), acceptParams)
             return self.parse_conversion(accepted, self.currency(fromCode), self.currency(toCode))
-        if (amount is None) or not Precise.string_gt(self.number_to_string(amount), '0'):
+        amountString = self.number_to_string(amount)
+        if (amountString is None) or not Precise.string_gt(amountString, '0'):
             raise ArgumentsRequired(self.id + ' createConvertTrade() requires a positive amount')
-        fromIsBase = fromCode == market['base']
+        fromIsBase = fromCode == self.safe_string(market, 'base')
         side = 'sell' if (fromIsBase) else 'buy'
         quantity = self.number_to_string(amount)
         price = self.safe_number(query, 'price')
@@ -1186,19 +1198,19 @@ class backpack(Exchange, ImplicitAPI):
                 quantity = self.number_to_string(baseAmount)
             else:
                 if (price is None) or not Precise.string_gt(self.number_to_string(price), '0'):
-                    indicative = self.fetch_stock_indicative_quote(market['symbol'], side, 1, {'stock': True})
+                    indicative = self.fetch_stock_indicative_quote(self.safe_symbol(None, market), side, 1, {'stock': True})
                     if not self.safe_bool(indicative, 'available', False):
                         raise InvalidOrder(self.id + ' createConvertTrade() stock indicative quote unavailable: ' + self.safe_string(indicative, 'reason', 'priceUnavailable'))
                     price = self.safe_number(indicative, 'price')
                 if (price is None) or not Precise.string_gt(self.number_to_string(price), '0'):
                     raise InvalidOrder(self.id + ' createConvertTrade() buying stock requires a positive price bound')
                 rawQuantity = Precise.string_div(self.number_to_string(amount), self.number_to_string(price), 18)
-                preciseQuantity = self.amount_to_precision(market['symbol'], self.parse_number(rawQuantity))
+                preciseQuantity = self.amount_to_precision(self.safe_symbol(None, market), self.parse_number(rawQuantity))
                 if preciseQuantity is None:
                     raise InvalidOrder(self.id + ' createConvertTrade() could not determine a stock quantity')
                 quantity = preciseQuantity
             if (price is None) or not Precise.string_gt(self.number_to_string(price), '0'):
-                indicative = self.fetch_stock_indicative_quote(market['symbol'], side, self.parse_number(quantity), {'stock': True})
+                indicative = self.fetch_stock_indicative_quote(self.safe_symbol(None, market), side, self.parse_number(quantity), {'stock': True})
                 if not self.safe_bool(indicative, 'available', False):
                     raise InvalidOrder(self.id + ' createConvertTrade() stock indicative quote unavailable: ' + self.safe_string(indicative, 'reason', 'priceUnavailable'))
                 price = self.safe_number(indicative, 'price')
@@ -1223,7 +1235,7 @@ class backpack(Exchange, ImplicitAPI):
         orderParams = self.omit(query, ['price', 'baseAmount', 'quoteId', 'clientOrderId'])
         if clientOrderId is not None:
             orderParams['clientOrderId'] = clientOrderId
-        order = self.create_rfq_order(market['symbol'], 'market', side, self.parse_number(quantity), price, self.extend(orderParams, {'stock': True}))
+        order = self.create_rfq_order(self.safe_symbol(None, market), 'market', side, self.parse_number(quantity), price, self.extend(orderParams, {'stock': True}))
         return self.parse_conversion(order, self.currency(fromCode), self.currency(toCode))
 
     def stock_data_request(self, methodName: str, params: dict, market: Market = None) -> dict:
@@ -1235,12 +1247,12 @@ class backpack(Exchange, ImplicitAPI):
         :param dict [market]: resolved market
         :returns dict: market data parameters
         """
-        selection = self.handle_stock_params(methodName, params, market)
-        stock = self.safe_bool(selection, 0, False)
-        query = self.safe_dict(selection, 1, {})
+        stockValue, query = self.handle_stock_params(methodName, params, market)
+        stock = (stockValue is True)
         request = self.extend({}, query)
         source = self.safe_string(query, 'source')
-        isRfq = (market is not None) and (self.safe_string(market['info'], 'marketType') == 'RFQ')
+        marketInfo = self.safe_dict(market, 'info', {})
+        isRfq = (market is not None) and (self.safe_string(marketInfo, 'marketType') == 'RFQ')
         if source is None:
             source = 'External' if (isRfq) else 'Venue'
         if (source != 'Venue') and (source != 'External'):
@@ -1248,7 +1260,7 @@ class backpack(Exchange, ImplicitAPI):
         if source == 'External':
             if not stock:
                 raise BadRequest(self.id + ' ' + methodName + '() External provider data requires a stock market symbol or params.stock=true when no symbol is provided')
-            if (market is not None) and (market['stock'] is not True):
+            if (market is not None) and not self.safe_bool(market, 'stock', False):
                 raise BadSymbol(self.id + ' ' + methodName + '() External data requires a stock market')
             request['source'] = source
             if methodName == 'fetchOHLCV':
@@ -1263,13 +1275,13 @@ class backpack(Exchange, ImplicitAPI):
                     raise BadRequest(self.id + ' ' + methodName + '() External tickers require interval=1d')
                 request['interval'] = interval
         if market is not None:
-            marketId = market['id']
-            if self.safe_string(market['info'], 'marketType') == 'RFQ':
-                marketId = market['baseId'] + '_' + market['quoteId']
-            request['symbol'] = marketId
+            if isRfq:
+                request['symbol'] = self.safe_string(market, 'baseId', '') + '_' + self.safe_string(market, 'quoteId', '')
+            else:
+                request['symbol'] = self.safe_string(market, 'id')
         return request
 
-    def filter_stock_structures(self, entries: list) -> list:
+    def filter_stock_structures(self, entries: list[dict]) -> list:
         """
  @ignore
         filters parsed account structures by securities metadata, never by RFQ execution alone
@@ -1278,11 +1290,10 @@ class backpack(Exchange, ImplicitAPI):
         """
         result = []
         for i in range(0, len(entries)):
-            entry = entries[i]
-            symbol = self.safe_string(entry, 'symbol')
+            symbol = self.safe_string(entries[i], 'symbol')
             market = self.safe_dict(self.markets, symbol)
             if self.safe_bool(market, 'stock', False):
-                result.append(entry)
+                result.append(entries[i])
         return result
 
     def parse_market_type(self, type: Str) -> Str:
@@ -1312,25 +1323,24 @@ class backpack(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        selection = self.handle_stock_params('fetchTickers', params)
-        stockOnly = self.safe_bool(selection, 0, False)
-        query = self.safe_dict(selection, 1, {})
+        stockOnly, query = self.handle_option_bool_and_params(params, 'fetchTickers', 'stock', False)
         source = self.safe_string(query, 'source', 'Venue')
         symbolsLength = 0
         if symbols is not None:
             symbolsLength = len(symbols)
-        symbolsNormalized = None if (symbolsLength == 0) else self.market_symbols(symbols, None, False)
-        symbolsResolved = list(self.markets.keys()) if (symbolsNormalized is None) else symbolsNormalized
+        symbolsResolved = list(self.markets.keys())
+        if symbolsLength != 0:
+            symbolsResolved = self.market_symbols(symbols, None, False)
         hasRfqSymbol = False
         hasStockSymbol = False
         if symbols is not None:
             for i in range(0, len(symbolsResolved)):
-                market = self.market(symbolsResolved[i])
+                market = self.market(self.safe_string(symbolsResolved, i))
                 if market['stock'] is True:
                     hasStockSymbol = True
                 if self.safe_string(market['info'], 'marketType') == 'RFQ':
                     hasRfqSymbol = True
-        stockExplicitlyDisabled = self.safe_value_2(params, 'stock', 'defaultStock') is False
+        stockExplicitlyDisabled = not self.safe_bool_2(params, 'stock', 'defaultStock', True)
         needsExternalRfqTickers = (source == 'Venue') and (self.safe_string(query, 'source') is None) and hasRfqSymbol and not stockExplicitlyDisabled
         requestParams = query
         if (source == 'External') and (stockOnly or hasStockSymbol) and not stockExplicitlyDisabled:
@@ -1356,7 +1366,7 @@ class backpack(Exchange, ImplicitAPI):
             if (ticker is not None) and ((source != 'External') or (market['stock'] is True)):
                 result[marketSymbol] = ticker
             elif marketIsRfq:
-                underlyingId = market['baseId'] + '_' + market['quoteId']
+                underlyingId = self.safe_string(market, 'baseId', '') + '_' + self.safe_string(market, 'quoteId', '')
                 useExternal = (source == 'External') or needsExternalRfqTickers
                 tickerSource = externalResponseById if (useExternal) else responseById
                 underlyingTicker = self.safe_dict(tickerSource, underlyingId)
@@ -1403,7 +1413,6 @@ class backpack(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(ticker, 'symbol')
         marketResolved = self.safe_market(marketId) if (market is None) else market
-        symbol = marketResolved['symbol']
         open = self.safe_string(ticker, 'firstPrice')
         last = self.safe_string(ticker, 'lastPrice')
         high = self.safe_string(ticker, 'high')
@@ -1417,7 +1426,7 @@ class backpack(Exchange, ImplicitAPI):
             percentage = Precise.string_mul(self.safe_string(ticker, 'priceChangePercent'), '100')
         change = self.safe_string(ticker, 'priceChange')
         parsedTicker = self.safe_ticker({
-            'symbol': symbol,
+            'symbol': self.safe_string(marketResolved, 'symbol'),
             'timestamp': None,
             'datetime': None,
             'high': high,
@@ -1458,8 +1467,7 @@ class backpack(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        selection = self.handle_stock_params('fetchOrderBook', params, market)
-        query = self.safe_dict(selection, 1, {})
+        _, query = self.handle_stock_params('fetchOrderBook', params, market)
         source = self.safe_string(query, 'source', 'Venue')
         if (source != 'Venue') or (self.safe_string(market['info'], 'marketType') == 'RFQ'):
             raise NotSupported(self.id + ' fetchOrderBook() requires a venue order-book market; use fetchStockIndicativeQuote() for size-specific RFQ prices')
@@ -1488,7 +1496,7 @@ class backpack(Exchange, ImplicitAPI):
             orderbook['asks'] = self.array_slice(orderbook['asks'], 0, limit)
         return orderbook
 
-    def fetch_ohlcv(self, symbol: str, timeframe='1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
+    def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
         fetches venue or external stock candlestick data for the underlying market
 
@@ -1510,31 +1518,30 @@ class backpack(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
-        duration = self.parse_timeframe(timeframe)
+        duration = self.parse_timeframe(timeframe) * 1000
         dataRequest = self.stock_data_request('fetchOHLCV', params, market)
-        request = {'symbol': dataRequest['symbol'], 'interval': interval}
+        request = {'symbol': self.safe_string(dataRequest, 'symbol'), 'interval': interval}
         until, paramsUntil = self.handle_option_integer_and_params(self.omit(dataRequest, 'symbol'), 'fetchOHLCV', 'until')
-        if until is not None:
-            request['endTime'] = self.parse_to_int(until / 1000)  # convert milliseconds to seconds
-        defaultLimit = 100
-        limitResolved = limit
-        if (since is None) and (limit is None):
-            limitResolved = defaultLimit
-        windowLimit = defaultLimit if (limit is None) else limit
-        startTime = None
-        if since is None:
-            endTime = self.seconds()
-            if until is not None and until is not None and until != 0:
-                endTime = self.parse_to_int(until / 1000)
-            startTime = endTime - (windowLimit * duration)
-        else:
-            startTime = self.parse_to_int(since / 1000)  # convert milliseconds to seconds
-        request['startTime'] = startTime
-        if until is None:
-            currentMs = self.seconds()  # default to current time in seconds
-            windowEnd = self.sum(startTime, windowLimit * duration)
-            minTimestamp = min(currentMs, windowEnd)
-            request['endTime'] = self.parse_to_int(minTimestamp)  # default to current time in seconds if until is not specified
+        windowLimit = 100
+        if limit is not None:
+            windowLimit = self.parse_to_int(min(limit, 2000))
+        limitResolved = None
+        if limit is not None:
+            limitResolved = windowLimit
+        now = self.milliseconds()
+        windowLength = windowLimit * duration
+        untilResolved = until if (until is not None) else now
+        defaultStart = untilResolved - windowLength
+        startSeconds = self.parse_to_int(defaultStart / 1000)  # convert milliseconds to seconds
+        if since is not None:
+            startSeconds = self.parse_to_int(since / 1000)
+        endSeconds = self.parse_to_int(untilResolved / 1000)
+        if (since is not None) and (until is None):
+            windowEnd = self.parse_to_int(self.sum(since, windowLength))
+            cappedEnd = now if (windowEnd > now) else windowEnd
+            endSeconds = self.parse_to_int(cappedEnd / 1000)
+        request['startTime'] = startSeconds
+        request['endTime'] = endSeconds
         price = self.safe_string(paramsUntil, 'price')
         paramsOmitted = self.omit(paramsUntil, 'price') if (price is not None) else paramsUntil
         if price is not None:
@@ -1582,7 +1589,7 @@ class backpack(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             raise BadRequest(self.id + ' fetchFundingRate() symbol does not support market ' + symbol)
         request = {
             'symbol': market['id'],
@@ -1591,7 +1598,7 @@ class backpack(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 0, {})
         return self.parse_funding_rate(data, market)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "fundingRate": "0.0001",
@@ -1639,7 +1646,7 @@ class backpack(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             raise BadRequest(self.id + ' fetchOpenInterest() symbol does not support market ' + symbol)
         request = {
             'symbol': market['id'],
@@ -1662,8 +1669,8 @@ class backpack(Exchange, ImplicitAPI):
         openInterest = self.safe_number(interest, 'openInterest')
         return self.safe_open_interest({
             'symbol': self.safe_string(market, 'symbol'),
-            'openInterestAmount': None,
-            'openInterestValue': openInterest,
+            'openInterestAmount': openInterest,
+            'openInterestValue': None,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'info': interest,
@@ -1735,8 +1742,7 @@ class backpack(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        selection = self.handle_stock_params('fetchTrades', params, market)
-        query = self.safe_dict(selection, 1, {})
+        _, query = self.handle_stock_params('fetchTrades', params, market)
         if (self.safe_string(query, 'source', 'Venue') != 'Venue') or (self.safe_string(market['info'], 'marketType') == 'RFQ'):
             raise NotSupported(self.id + ' fetchTrades() only supports venue order-book trades; use fetchMyTrades() for RFQ fills')
         request = {
@@ -1779,10 +1785,9 @@ class backpack(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            request['symbol'] = market['id']
-        selection = self.handle_stock_params('fetchMyTrades', params, market)
-        stock = self.safe_bool(selection, 0, False)
-        query = self.safe_dict(selection, 1, {})
+            request['symbol'] = self.safe_string(market, 'id')
+        stockValue, query = self.handle_stock_params('fetchMyTrades', params, market)
+        stock = (stockValue is True)
         rfq = self.safe_bool(query, 'rfq', False) or (self.safe_string(self.safe_dict(market, 'info'), 'marketType') == 'RFQ')
         aggregate = stock and (market is None) and not rfq
         if rfq and (market is not None) and (self.safe_string(market['info'], 'marketType') != 'RFQ'):
@@ -1792,7 +1797,7 @@ class backpack(Exchange, ImplicitAPI):
         if rfq or aggregate:
             rfqRequest = {}
             if market is not None:
-                rfqRequest['symbol'] = market['id']
+                rfqRequest['symbol'] = self.safe_string(market, 'id')
             if limit is not None:
                 rfqRequest['limit'] = min(limit, 1000)
             rfqParams = self.omit(accountParams, ['assetClass', 'marketType', 'from', 'to'])
@@ -1806,10 +1811,9 @@ class backpack(Exchange, ImplicitAPI):
                 rfqTrades = self.filter_stock_structures(rfqTrades)
             filtered = []
             for i in range(0, len(rfqTrades)):
-                trade = rfqTrades[i]
-                timestamp = self.safe_integer(trade, 'timestamp')
+                timestamp = self.safe_integer(rfqTrades[i], 'timestamp')
                 if (until is None) or ((timestamp is not None) and (timestamp <= until)):
-                    filtered.append(trade)
+                    filtered.append(rfqTrades[i])
             sorted = self.sort_by(filtered, 'timestamp')
             return self.filter_by_since_limit(sorted, since, limit)
         if since is not None:
@@ -1958,9 +1962,7 @@ class backpack(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        selection = self.handle_stock_params('fetchBalance', params)
-        stock = self.safe_bool(selection, 0, False)
-        query = self.safe_dict(selection, 1, {})
+        stock, query = self.handle_option_bool_and_params(params, 'fetchBalance', 'stock', False)
         response = self.privateGetApiV1Capital(query)
         if stock:
             securities = self.safe_list(self.options, 'securities')
@@ -1976,7 +1978,7 @@ class backpack(Exchange, ImplicitAPI):
             return self.parse_balance(balances)
         return self.parse_balance(response)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         #
         #     {
         #         "USDC": {
@@ -2301,13 +2303,11 @@ class backpack(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        selection = self.handle_stock_params('createOrder', params, market)
-        query = self.safe_dict(selection, 1, {})
-        orderParams = self.extend(query, {'stock': self.safe_bool(selection, 0, False)})
+        stock, query = self.handle_stock_params('createOrder', params, market)
+        orderParams = self.extend(query, {'stock': stock})
         if self.safe_string(market['info'], 'marketType') == 'RFQ':
             rfqResponse = self.create_rfq_order(symbol, type, side, amount, price, orderParams)
-            rfqOrder = self.safe_dict({'order': rfqResponse}, 'order')
-            return rfqOrder
+            return rfqResponse
         orderRequest = self.create_order_request(symbol, type, side, amount, price, orderParams)
         response = self.privatePostApiV1Order(orderRequest)
         return self.parse_order(response, market)
@@ -2332,15 +2332,16 @@ class backpack(Exchange, ImplicitAPI):
         """
         self.load_markets()
         market = self.market(symbol)
-        selection = self.handle_stock_params('createRfqOrder', params, market)
-        paramsResolved = self.safe_dict(selection, 1, {})
+        _, rfqParams = self.handle_stock_params('createRfqOrder', params, market)
+        paramsResolved = rfqParams
         if self.safe_string(market['info'], 'marketType') != 'RFQ':
             raise BadSymbol(self.id + ' createRfqOrder() requires an RFQ market')
         if (type != 'market') and (type != 'limit'):
             raise InvalidOrder(self.id + ' createOrder() RFQs support market or limit orders only')
         if (side != 'buy') and (side != 'sell'):
             raise InvalidOrder(self.id + ' createOrder() requires buy or sell')
-        if (amount is None) or not Precise.string_gt(self.number_to_string(amount), '0'):
+        amountString = self.number_to_string(amount)
+        if (amountString is None) or not Precise.string_gt(amountString, '0'):
             raise InvalidOrder(self.id + ' createOrder() RFQs require a positive base quantity')
         unsupported = ['cost', 'quoteQuantity', 'postOnly', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopLoss', 'takeProfit', 'reduceOnly', 'timeInForce', 'selfTradePrevention']
         for i in range(0, len(unsupported)):
@@ -2406,8 +2407,7 @@ class backpack(Exchange, ImplicitAPI):
         """
         self.load_markets()
         market = self.market(symbol)
-        selection = self.handle_stock_params('acceptRfqQuote', params, market)
-        query = self.safe_dict(selection, 1, {})
+        _, query = self.handle_stock_params('acceptRfqQuote', params, market)
         if self.safe_string(market['info'], 'marketType') != 'RFQ':
             raise BadSymbol(self.id + ' acceptRfqQuote() requires an RFQ market')
         request = {'rfqId': id, 'quoteId': quoteId}
@@ -2425,13 +2425,10 @@ class backpack(Exchange, ImplicitAPI):
         :param boolean [params.stock]: selects tokenized stock spot execution for all orders, otherwise inferred per symbol
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        selection = self.handle_stock_params('createOrders', params)
-        query = self.safe_dict(selection, 1, {})
+        stock, query = self.handle_option_bool_and_params(params, 'createOrders', 'stock', False)
         if self.markets is None:
             self.load_markets()
         ordersRequests = []
-        stockOption = self.safe_value_2(params, 'stock', 'defaultStock')
-        stock = self.safe_bool(selection, 0, False)
         for i in range(0, len(orders)):
             rawOrder = self.safe_dict(orders, i)
             marketId = self.safe_string(rawOrder, 'symbol')
@@ -2441,7 +2438,7 @@ class backpack(Exchange, ImplicitAPI):
             price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             baseParams = {}
-            if stock or (stockOption is False):
+            if stock or not self.safe_bool_2(params, 'stock', 'defaultStock', True):
                 baseParams['stock'] = stock
             baseQuery = self.extend(baseParams, query)
             extendedParams = self.extend(baseQuery, orderParams)
@@ -2467,8 +2464,7 @@ class backpack(Exchange, ImplicitAPI):
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
         market = self.market(symbol)
-        selection = self.handle_stock_params('createOrder', params, market)
-        query = self.safe_dict(selection, 1, {})
+        _, query = self.handle_stock_params('createOrder', params, market)
         if self.safe_string(market['info'], 'marketType') == 'RFQ':
             raise NotSupported(self.id + ' createOrders() does not support RFQ batches; use createOrder()')
         request = {
@@ -2561,10 +2557,9 @@ class backpack(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            request['symbol'] = market['id']
-        selection = self.handle_stock_params('fetchOpenOrders', params, market)
-        stock = self.safe_bool(selection, 0, False)
-        query = self.safe_dict(selection, 1, {})
+            request['symbol'] = self.safe_string(market, 'id')
+        stockValue, query = self.handle_stock_params('fetchOpenOrders', params, market)
+        stock = (stockValue is True)
         rfq = self.safe_bool(query, 'rfq', False) or (self.safe_string(self.safe_dict(market, 'info'), 'marketType') == 'RFQ')
         if rfq and (market is not None) and (self.safe_string(market['info'], 'marketType') != 'RFQ'):
             raise BadSymbol(self.id + ' fetchOpenOrders() rfq requires an RFQ market symbol')
@@ -2599,13 +2594,12 @@ class backpack(Exchange, ImplicitAPI):
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchOpenOrder() requires a symbol argument')
         market = self.market(symbol)
-        selection = self.handle_stock_params('fetchOpenOrder', params, market)
-        query = self.safe_dict(selection, 1, {})
+        _, query = self.handle_stock_params('fetchOpenOrder', params, market)
         if self.safe_string(market['info'], 'marketType') == 'RFQ':
             rfqResponse = self.privateGetApiV1Rfqs(self.extend(query, {'symbol': market['id'], 'rfqId': id}))
             for i in range(0, len(rfqResponse)):
-                order = self.parse_order(rfqResponse[i], market)
-                if order['id'] == id:
+                order = self.parse_order(self.safe_dict(rfqResponse, i, {}), market)
+                if self.safe_string(order, 'id') == id:
                     return order
             raise OrderNotFound(self.id + ' fetchOpenOrder() RFQ ' + id + ' not found')
         request = {
@@ -2633,8 +2627,7 @@ class backpack(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchOrder() requires a symbol argument')
         self.load_markets()
         market = self.market(symbol)
-        selection = self.handle_stock_params('fetchOrder', params, market)
-        query = self.safe_dict(selection, 1, {})
+        stockSelected, query = self.handle_stock_params('fetchOrder', params, market)
         rfq = self.safe_string(market['info'], 'marketType') == 'RFQ'
         request = {'symbol': market['id']}
         if rfq:
@@ -2647,10 +2640,10 @@ class backpack(Exchange, ImplicitAPI):
         else:
             response = self.privateGetWapiV1HistoryOrders(self.extend(query, request))
         for i in range(0, len(response)):
-            order = self.parse_order(response[i], market)
-            if order['id'] == id:
+            order = self.parse_order(self.safe_dict(response, i, {}), market)
+            if self.safe_string(order, 'id') == id:
                 return order
-        openOrderParams = self.extend(query, {'stock': self.safe_bool(selection, 0, False)})
+        openOrderParams = self.extend(query, {'stock': stockSelected})
         return self.fetch_open_order(id, symbol, openOrderParams)
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -2672,8 +2665,7 @@ class backpack(Exchange, ImplicitAPI):
         if symbol is None:
             raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
         market = self.market(symbol)
-        selection = self.handle_stock_params('cancelOrder', params, market)
-        query = self.safe_dict(selection, 1, {})
+        _, query = self.handle_stock_params('cancelOrder', params, market)
         if self.safe_string(market['info'], 'marketType') == 'RFQ':
             clientOrderId = self.safe_integer(query, 'clientOrderId')
             rfqRequest = {}
@@ -2707,8 +2699,7 @@ class backpack(Exchange, ImplicitAPI):
         if symbol is None:
             raise ArgumentsRequired(self.id + ' cancelAllOrders() requires a symbol argument')
         market = self.market(symbol)
-        selection = self.handle_stock_params('cancelAllOrders', params, market)
-        query = self.safe_dict(selection, 1, {})
+        _, query = self.handle_stock_params('cancelAllOrders', params, market)
         if self.safe_string(market['info'], 'marketType') == 'RFQ':
             raise NotSupported(self.id + ' cancelAllOrders() does not support RFQs; cancel each RFQ explicitly with cancelOrder()')
         request = {
@@ -2741,12 +2732,11 @@ class backpack(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            request['symbol'] = market['id']
+            request['symbol'] = self.safe_string(market, 'id')
         if limit is not None:
             request['limit'] = limit
-        selection = self.handle_stock_params('fetchOrders', params, market)
-        stock = self.safe_bool(selection, 0, False)
-        query = self.safe_dict(selection, 1, {})
+        stockValue, query = self.handle_stock_params('fetchOrders', params, market)
+        stock = (stockValue is True)
         rfq = self.safe_bool(query, 'rfq', False) or (self.safe_string(self.safe_dict(market, 'info'), 'marketType') == 'RFQ')
         if rfq and (market is not None) and (self.safe_string(market['info'], 'marketType') != 'RFQ'):
             raise BadSymbol(self.id + ' fetchOrders() rfq requires an RFQ market symbol')
@@ -2988,19 +2978,19 @@ class backpack(Exchange, ImplicitAPI):
         marketId = self.safe_string(position, 'symbol')
         marketResolved = self.safe_market(marketId, market)
         symbol = marketResolved['symbol']
-        entryPrice = self.safe_string(position, 'entryPrice')
-        markPrice = self.safe_string(position, 'markPrice')
+        entryPrice = self.safe_number(position, 'entryPrice')
+        markPrice = self.safe_number(position, 'markPrice')
         netCost = self.safe_string(position, 'netCost')
-        hedged = False
-        side = 'long'
-        if Precise.string_lt(netCost, '0'):
-            side = 'short'
-        if netCost is None:
-            hedged = None
-            side = None
-        unrealizedPnl = self.safe_string(position, 'pnlUnrealized')
-        realizedPnl = self.safe_string(position, 'pnlRealized')
-        liquidationPrice = self.safe_string(position, 'estLiquidationPrice')
+        hedged = None
+        side = None
+        if netCost is not None:
+            hedged = False
+            side = 'long'
+            if Precise.string_lt(netCost, '0'):
+                side = 'short'
+        unrealizedPnl = self.safe_number(position, 'pnlUnrealized')
+        realizedPnl = self.safe_number(position, 'pnlRealized')
+        liquidationPrice = self.safe_number(position, 'estLiquidationPrice')
         return self.safe_position({
             'info': position,
             'id': id,
@@ -3010,18 +3000,18 @@ class backpack(Exchange, ImplicitAPI):
             'lastUpdateTimestamp': None,
             'hedged': hedged,
             'side': side,
-            'contracts': self.safe_string(position, 'netExposureQuantity'),
+            'contracts': self.safe_number(position, 'netExposureQuantity'),
             'contractSize': None,
             'entryPrice': entryPrice,
             'markPrice': markPrice,
             'lastPrice': None,
-            'notional': Precise.string_abs(netCost),
+            'notional': self.parse_number(Precise.string_abs(netCost)),
             'leverage': None,
             'collateral': None,
             'initialMargin': None,
-            'initialMarginPercentage': self.safe_string(position, 'imf'),
+            'initialMarginPercentage': self.safe_number(position, 'imf'),
             'maintenanceMargin': None,
-            'maintenanceMarginPercentage': self.safe_string(position, 'mmf'),
+            'maintenanceMarginPercentage': self.safe_number(position, 'mmf'),
             'realizedPnl': realizedPnl,
             'unrealizedPnl': unrealizedPnl,
             'liquidationPrice': liquidationPrice,
@@ -3051,7 +3041,7 @@ class backpack(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            request['symbol'] = market['id']
+            request['symbol'] = self.safe_string(market, 'id')
         if limit is not None:
             request['limit'] = limit
         response = self.privateGetWapiV1HistoryFunding(self.extend(request, params))
@@ -3085,7 +3075,7 @@ class backpack(Exchange, ImplicitAPI):
             'rate': rate,
         }
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         timeDifference = self.safe_integer(self.options, 'timeDifference')
         if timeDifference is None:
             raise ExchangeError(self.id + ' nonce() requires a numeric options["timeDifference"]')
@@ -3097,20 +3087,20 @@ class backpack(Exchange, ImplicitAPI):
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
             raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
-        requestParams = params if isinstance(params, list) else self.omit(params, ['stock', 'defaultStock', 'rfq', 'callerMethodName'])
-        sortedParams = requestParams if isinstance(requestParams, list) else self.keysort(requestParams)
-        headersSigned = None
+        sortedParams = params if isinstance(params, list) else self.keysort(self.omit(params, ['stock', 'defaultStock', 'rfq', 'callerMethodName']))
+        headersSigned = {}
         bodySigned = None
         if apiName == 'private':
             self.check_required_credentials()
-            ts = str(self.nonce())
+            ts = self.number_to_string(self.nonce())
             recvWindow = self.safe_string_2(self.options, 'recvWindow', 'X-Window', '5000')
             optionInstructions = self.safe_dict(self.options, 'instructions', {})
             optionPathInstructions = self.safe_dict(optionInstructions, path, {})
             instruction = self.safe_string(optionPathInstructions, method, '')
             payload = ''
             if (path == 'api/v1/orders') and (method == 'POST'):  # for createOrders
-                payload = self.generate_batch_payload(sortedParams, ts, recvWindow, instruction)
+                batchParams = sortedParams if isinstance(sortedParams, list) else []
+                payload = self.generate_batch_payload(batchParams, ts, recvWindow, instruction)
             else:
                 queryString = self.urlencode(sortedParams)
                 if len(queryString) > 0:
@@ -3140,18 +3130,19 @@ class backpack(Exchange, ImplicitAPI):
             bodyResolved = bodySigned
         return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
 
-    def generate_batch_payload(self, params: object, ts: str, recvWindow: str, instruction: str) -> str:
+    def generate_batch_payload(self, params: list[object], ts: str, recvWindow: str, instruction: str) -> str:
         payload = ''
-        for i in range(0, len(params)):
+        paramsLength = len(params)
+        for i in range(0, paramsLength):
             order = self.safe_dict(params, i, {})
             sortedOrder = self.keysort(order)
             orderQuery = self.urlencode(sortedOrder)
             payload += 'instruction=' + instruction + '&' + orderQuery + '&'
-            if i == (len(params) - 1):
+            if i == (paramsLength - 1):
                 payload += 'timestamp=' + ts + '&window=' + recvWindow
         return payload
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #

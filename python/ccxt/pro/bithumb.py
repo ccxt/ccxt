@@ -5,7 +5,7 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById
-from ccxt.base.types import Balances, Bool, Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
@@ -14,7 +14,7 @@ from ccxt.base.errors import BadRequest
 
 class bithumb(ccxt.async_support.bithumb):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bithumb, self).describe(), {
             'has': {
                 'ws': True,
@@ -75,14 +75,16 @@ class bithumb(ccxt.async_support.bithumb):
             await self.load_markets()
         generation, paramsGeneration = self.handle_option_integer_and_params(params, 'watchTicker', 'generation', 2)
         isGenerationTwo = (generation == 2)
-        url = self.urls['api']['ws']['publicGen2'] if isGenerationTwo else self.urls['api']['ws']['public']
+        urlsApi = self.safe_dict(self.urls, 'api', {})
+        wsUrls = self.safe_dict(urlsApi, 'ws', {})
+        url = self.safe_string(wsUrls, 'publicGen2', '') if isGenerationTwo else self.safe_string(wsUrls, 'public', '')
         market = self.market(symbol)
         messageHash = 'ticker:' + market['symbol']
         tickTypes = self.safe_string(paramsGeneration, 'tickTypes', '24H')
         paramsOmitted = self.omit(paramsGeneration, 'tickTypes')
         request = {
             'type': 'ticker',
-            'symbols': [market['base'] + '_' + market['quote']],
+            'symbols': [self.safe_string(market, 'base', '') + '_' + self.safe_string(market, 'quote', '')],
             'tickTypes': [tickTypes],
         }
         if isGenerationTwo:
@@ -118,9 +120,13 @@ class bithumb(ccxt.async_support.bithumb):
         symbolsLength = 0 if (symbolsNormalized is None) else len(symbolsNormalized)
         if isGenerationTwo and (symbolsLength == 0):
             raise ArgumentsRequired(self.id + ' watchTickers() requires symbols for the generation 2 API')
-        symbolsResolved = self.symbols if (symbolsNormalized is None) else symbolsNormalized
+        symbolsResolved = self.symbols
+        if symbolsNormalized is not None:
+            symbolsResolved = symbolsNormalized
         symbolsLengthDefined = len(symbolsResolved)
-        url = self.urls['api']['ws']['publicGen2'] if isGenerationTwo else self.urls['api']['ws']['public']
+        urlsApi = self.safe_dict(self.urls, 'api', {})
+        wsUrls = self.safe_dict(urlsApi, 'ws', {})
+        url = self.safe_string(wsUrls, 'publicGen2', '') if isGenerationTwo else self.safe_string(wsUrls, 'public', '')
         streamMarketIds = []
         messageHashes = []
         for i in range(0, symbolsLengthDefined):
@@ -130,7 +136,7 @@ class bithumb(ccxt.async_support.bithumb):
             if isGenerationTwo:
                 streamMarketId = self.getGen2MarketId(market)
             else:
-                streamMarketId = (market['base'] + '_' + market['quote'])
+                streamMarketId = self.safe_string(market, 'base', '') + '_' + self.safe_string(market, 'quote', '')
             streamMarketIds.append(streamMarketId)
             messageHashes.append('ticker:' + market['symbol'])
         tickTypes = self.safe_string(paramsGeneration, 'tickTypes', '24H')
@@ -225,19 +231,14 @@ class bithumb(ccxt.async_support.bithumb):
         #
         content = self.safe_dict(message, 'content')
         isGenerationTwo = (content is None)
-        tickerMessage = None
-        if isGenerationTwo:
-            tickerMessage = message
-        else:
-            tickerMessage = content
+        tickerMessage = message
+        if not isGenerationTwo:
+            tickerMessage = self.safe_dict(message, 'content', {})
         marketId = self.safe_string_2(tickerMessage, 'symbol', 'code')
         if marketId is None:
             return
-        symbol = None
-        if isGenerationTwo:
-            symbol = self.safe_symbol(marketId, None, '-')
-        else:
-            symbol = self.safe_symbol(marketId, None, '_')
+        delimiter = '-' if isGenerationTwo else '_'
+        symbol = self.safe_symbol(marketId, None, delimiter)
         if symbol is None:
             return
         ticker = self.parse_ws_ticker(tickerMessage)
@@ -306,8 +307,7 @@ class bithumb(ccxt.async_support.bithumb):
         #
         code = self.safe_string(ticker, 'code')
         if code is not None:
-            ticker['market'] = self.safe_string(ticker, 'market', code)
-            return self.parse_ticker(ticker, market)
+            return self.parse_ticker(self.extend(ticker, {'market': self.safe_string(ticker, 'market', code)}), market)
         date = self.safe_string(ticker, 'date', '')
         time = self.safe_string(ticker, 'time', '')
         kstDatetime = date[0:4] + '-' + date[4:6] + '-' + date[6:8] + 'T' + time[0:2] + ':' + time[2:4] + ':' + time[4:6]
@@ -358,13 +358,15 @@ class bithumb(ccxt.async_support.bithumb):
             await self.load_markets()
         generation, paramsGeneration = self.handle_option_integer_and_params(params, 'watchOrderBook', 'generation', 2)
         isGenerationTwo = (generation == 2)
-        url = self.urls['api']['ws']['publicGen2'] if isGenerationTwo else self.urls['api']['ws']['public']
+        urlsApi = self.safe_dict(self.urls, 'api', {})
+        wsUrls = self.safe_dict(urlsApi, 'ws', {})
+        url = self.safe_string(wsUrls, 'publicGen2', '') if isGenerationTwo else self.safe_string(wsUrls, 'public', '')
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         messageHash = 'orderbook' + ':' + symbolValue
         request = {
             'type': 'orderbookdepth',
-            'symbols': [market['base'] + '_' + market['quote']],
+            'symbols': [self.safe_string(market, 'base', '') + '_' + self.safe_string(market, 'quote', '')],
         }
         if isGenerationTwo:
             marketIdRequest = self.getGen2MarketId(market)
@@ -460,11 +462,9 @@ class bithumb(ccxt.async_support.bithumb):
         orderbook = self.orderbooks[symbol]
         units = self.safe_list(message, 'orderbook_units', [])
         gen2TimestampStr = self.safe_string_2(message, 'timestamp', 'datetime')
-        timestamp = None
+        timestamp = self.milliseconds()
         if gen2TimestampStr is not None:
             timestamp = self.parse_to_int(gen2TimestampStr[0:13])
-        if timestamp is None:
-            timestamp = self.milliseconds()
         bidsSnapshot = []
         asksSnapshot = []
         for i in range(0, len(units)):
@@ -500,10 +500,6 @@ class bithumb(ccxt.async_support.bithumb):
         orderbookSide = orderbook[side]
         orderbookSide.storeArray(bidAsk)
 
-    def handle_book_deltas(self, orderbook: object, deltas: object):
-        for i in range(0, len(deltas)):
-            self.handle_book_delta(orderbook, deltas[i])
-
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
@@ -522,13 +518,15 @@ class bithumb(ccxt.async_support.bithumb):
             await self.load_markets()
         generation, paramsGeneration = self.handle_option_integer_and_params(params, 'watchTrades', 'generation', 2)
         isGenerationTwo = (generation == 2)
-        url = self.urls['api']['ws']['publicGen2'] if isGenerationTwo else self.urls['api']['ws']['public']
+        urlsApi = self.safe_dict(self.urls, 'api', {})
+        wsUrls = self.safe_dict(urlsApi, 'ws', {})
+        url = self.safe_string(wsUrls, 'publicGen2', '') if isGenerationTwo else self.safe_string(wsUrls, 'public', '')
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         messageHash = 'trade:' + symbolValue
         request = {
             'type': 'transaction',
-            'symbols': [market['base'] + '_' + market['quote']],
+            'symbols': [self.safe_string(market, 'base', '') + '_' + self.safe_string(market, 'quote', '')],
         }
         if isGenerationTwo:
             marketIdRequest = self.getGen2MarketId(market)
@@ -588,9 +586,7 @@ class bithumb(ccxt.async_support.bithumb):
         #     }
         #
         content = self.safe_dict(message, 'content')
-        rawTrades = self.safe_list(content, 'list')
-        if rawTrades is None:
-            rawTrades = [message]
+        rawTrades = self.safe_list(content, 'list', [message])
         for i in range(0, len(rawTrades)):
             rawTrade = rawTrades[i]
             marketId = self.safe_string_2(rawTrade, 'symbol', 'code')
@@ -679,7 +675,7 @@ class bithumb(ccxt.async_support.bithumb):
             'fee': None,
         }, market)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    {
         #        "status" : "5100",
@@ -727,7 +723,9 @@ class bithumb(ccxt.async_support.bithumb):
         if generation != 2:
             raise BadRequest(self.id + ' watchBalance() is only supported for the generation 2 API')
         await self.authenticate()
-        url = self.urls['api']['ws']['privateGen2']
+        urlsApi = self.safe_dict(self.urls, 'api', {})
+        wsUrls = self.safe_dict(urlsApi, 'ws', {})
+        url = self.safe_string(wsUrls, 'privateGen2', '')
         messageHash = 'myAsset'
         request = self.build_gen2_subscription_request(messageHash, {'type': messageHash})
         balance = await self.watch(url, messageHash, request, messageHash)
@@ -811,7 +809,9 @@ class bithumb(ccxt.async_support.bithumb):
                 },
             }
             self.options['ws'] = wsOptions
-        url = self.urls['api']['ws']['privateGen2']
+        urlsApi = self.safe_dict(self.urls, 'api', {})
+        wsUrls = self.safe_dict(urlsApi, 'ws', {})
+        url = self.safe_string(wsUrls, 'privateGen2', '')
         client = self.client(url)
         return client
 
@@ -835,7 +835,9 @@ class bithumb(ccxt.async_support.bithumb):
         if generation != 2:
             raise BadRequest(self.id + ' watchOrders() is only supported for the generation 2 API')
         await self.authenticate()
-        url = self.urls['api']['ws']['privateGen2']
+        urlsApi = self.safe_dict(self.urls, 'api', {})
+        wsUrls = self.safe_dict(urlsApi, 'ws', {})
+        url = self.safe_string(wsUrls, 'privateGen2', '')
         messageHash = 'myOrder'
         codes = self.safe_list(params, 'codes', [])
         request = self.build_gen2_subscription_request(messageHash, {'type': messageHash, 'codes': codes})
@@ -843,7 +845,7 @@ class bithumb(ccxt.async_support.bithumb):
         if symbol is not None:
             market = self.market(symbol)
             symbolResolved = self.safe_string(market, 'symbol')
-            messageHash = messageHash + ':' + symbolResolved
+            messageHash = messageHash + ':' + self.safe_string(market, 'symbol', '')
         orders = await self.watch(url, messageHash, request, messageHash)
         limitResolved = limit
         if self.newUpdates:
@@ -877,7 +879,6 @@ class bithumb(ccxt.async_support.bithumb):
         #
         messageHash = 'myOrder'
         parsed = self.parse_ws_order(message)
-        symbol = self.safe_string(parsed, 'symbol')
         # const orderId = this.safeString (parsed, 'id');
         if self.orders is None:
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
@@ -885,8 +886,7 @@ class bithumb(ccxt.async_support.bithumb):
         cachedOrders = self.orders
         cachedOrders.append(parsed)
         client.resolve(cachedOrders, messageHash)
-        symbolSpecificMessageHash = messageHash + ':' + symbol
-        client.resolve(cachedOrders, symbolSpecificMessageHash)
+        client.resolve(cachedOrders, messageHash + ':' + self.safe_string(parsed, 'symbol', ''))
 
     def parse_ws_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -977,16 +977,14 @@ class bithumb(ccxt.async_support.bithumb):
             'trades': None,
         }, market)
 
-    def handle_message(self, client: Client, message: object):
-        if isinstance(message, str):
-            content = message.lower()
-            if content == 'pong':
-                self.handle_pong(client, message)
-                return
-            if content == 'ping':
-                self.handle_ping(client, message)
-                return
-            return
+    def handle_text_message(self, client: Client, message: str):
+        content = message.lower()
+        if content == 'pong':
+            self.handle_pong(client, message)
+        elif content == 'ping':
+            self.handle_ping(client, message)
+
+    def handle_message(self, client: Client, message: dict):
         status = self.safe_string(message, 'status')
         if status == 'UP':
             self.handle_pong(client, message)

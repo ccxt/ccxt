@@ -27,7 +27,7 @@ async def test_fetch_leverage_tiers(exchange, skipped_properties, symbol):
     tier_keys = list(tiers.keys())
     test_shared_methods.assert_non_emtpy_array(exchange, skipped_properties, method, tier_keys, symbol)
     for i in range(0, len(tier_keys)):
-        tiers_for_symbol = tiers[tier_keys[i]]
+        tiers_for_symbol = exchange.safe_list(tiers, tier_keys[i], [])
         test_shared_methods.assert_non_emtpy_array(exchange, skipped_properties, method, tiers_for_symbol, symbol)
         for j in range(0, len(tiers_for_symbol)):
             test_leverage_tier(exchange, skipped_properties, method, tiers_for_symbol[j])

@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\bitget as Exchange;
 
 class bitget extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitget',
             'name' => 'Bitget',
@@ -1608,6 +1608,7 @@ class bitget extends Exchange {
                     'invalid start time' => '\\ccxt\\BadRequest', // start time is a date 30 days ago; or start time is a date in the future
                     'invalid end time' => '\\ccxt\\BadRequest', // end time is a date 30 days ago; or end time is a date in the future
                     '20003' => '\\ccxt\\ExchangeError', // operation failed, {"status":"error","ts":1595730308979,"err_code":"bad-request","err_msg":"20003"}
+                    '25102' => '\\ccxt\\MarketClosed', // {"code":"25102","msg":"The symbol is currently suspended. Please refer to official announcements for the specific reopening time.","requestTime":1796138515891,"data":null}
                     '01001' => '\\ccxt\\ExchangeError', // order failed, {"status":"fail","err_code":"01001","err_msg":"系统异常，请稍后重试"}
                     '40085' => '\\ccxt\\PermissionDenied', // {"code":"40085","msg":"You are in Unified Account mode, and the Classic Account API is not supported at this time","requestTime":1790329761103,"data":null}
                     '40024' => '\\ccxt\\RestrictedLocation', // {"code":"40024","msg":"The currency is a regional currency and does not meet the purchase conditions.","requestTime":1765282460733,"data":null}
@@ -2047,8 +2048,8 @@ class bitget extends Exchange {
         }
         $productType = $this->safe_string_2($paramsSubType, 'productType', 'category', $defaultProductType);
         if (($productType === null) && ($market !== null)) {
-            $settle = $market['settle'];
-            if ($market['spot'] === true) {
+            $settle = $this->safe_string($market, 'settle');
+            if ($this->safe_bool($market, 'spot', false)) {
                 $marginMode = null;
                 list($marginMode, $paramsSubType) = $this->handle_margin_mode_and_params('handleProductTypeAndParams', $paramsSubType);
                 if ($marginMode !== null) {
@@ -2080,7 +2081,8 @@ class bitget extends Exchange {
     public function handle_uta_and_params(array $params, ?string $methodName, bool $defaultValue = false): array {
         list($uta, $paramsUta) = $this->handle_option_and_params($params, $methodName, 'uta');
         if ($uta !== null) {
-            return array( $uta, $paramsUta );
+            $utaFlag = $this->safe_bool(array( $uta ), 0);
+            return array( ($utaFlag === true), $paramsUta );
         }
         if ($this->check_required_credentials(false)) {
             // use the api to determine if the account is uta or not
@@ -2141,7 +2143,7 @@ class bitget extends Exchange {
         }
         list($stock, $paramsStock) = $this->handle_option_bool_and_params($params, 'fetchMarkets', 'stock', false);
         list($uta, $paramsUTA) = $this->handle_uta_and_params($paramsStock, 'fetchMarkets', false);
-        if (($stock === true) || ($uta === true)) {
+        if ($stock || ($uta === true)) {
             return $this->fetch_uta_markets($paramsUTA);
         }
         return $this->fetch_default_markets($paramsUTA);
@@ -2293,8 +2295,8 @@ class bitget extends Exchange {
                 continue;
             }
             $parsedMarket = $this->parse_market($market);
-            if (($parsedMarket !== null) && $parsedMarket['spot']) {
-                $marketId = $parsedMarket['id'];
+            if (($parsedMarket !== null) && $this->safe_bool($parsedMarket, 'spot', false)) {
+                $marketId = $this->safe_string($parsedMarket, 'id', '');
                 $instrument = $this->safe_dict($spotInstruments, $marketId);
                 if ($instrument !== null) {
                     // only the stock flag is needed, read it directly instead of re-parsing the whole instrument
@@ -2375,7 +2377,7 @@ class bitget extends Exchange {
             if ($symbolType === 'perpetual') {
                 $type = 'swap';
                 $swap = true;
-                $symbol = $symbol . ':' . $settle;
+                $symbol = $base . '/' . $quote . ':' . $settle;
             } elseif ($symbolType === 'delivery') {
                 $expiry = $this->safe_integer($market, 'deliveryTime');
                 $expiryIso = $this->iso8601($expiry);
@@ -2384,27 +2386,32 @@ class bitget extends Exchange {
                 $yearPart = $this->safe_string($expiryParts, 0, '');
                 $dayPart = $this->safe_string($expiryParts, 2, '');
                 $year = mb_substr($yearPart, 2, 4 - 2);
-                $month = $this->safe_string($expiryParts, 1);
+                $month = $expiryParts[1];
                 $day = mb_substr($dayPart, 0, 2 - 0);
-                $expiryString = $year . $month . $day;
+                $monthDay = $month . $day;
+                $expiryString = $year . $monthDay;
                 $type = 'future';
                 $future = true;
-                $symbol = $symbol . ':' . $settle . '-' . $expiryString;
+                $symbol = $base . '/' . $quote . ':' . $settle . '-' . $expiryString;
             }
             $contract = true;
             $inverse = ($base === $settle);
             $linear = !$inverse;
-            $priceDecimals = $this->safe_integer($market, 'pricePlace');
-            $amountDecimals = $this->safe_integer($market, 'volumePlace');
-            $priceStep = $this->safe_string($market, 'priceEndStep');
-            $amountStep = $this->safe_string($market, 'sizeMultiplier');
-            $precise = new Precise($priceStep);
-            $precise->decimals = max($precise->decimals, $priceDecimals);
+            $pricePlaces = $this->safe_integer($market, 'pricePlace');
+            $volumePlaces = $this->safe_integer($market, 'volumePlace');
+            $priceEndStep = $this->safe_string($market, 'priceEndStep');
+            $sizeMultiplier = $this->safe_string($market, 'sizeMultiplier');
+            $precise = new Precise($priceEndStep);
+            if ($pricePlaces !== null) {
+                $precise->decimals = max($precise->decimals, $pricePlaces);
+            }
             $precise->reduce();
             $priceString = (string) $precise;
             $pricePrecision = $this->parse_number($priceString);
-            $preciseAmount = new Precise($amountStep);
-            $preciseAmount->decimals = max($preciseAmount->decimals, $amountDecimals);
+            $preciseAmount = new Precise($sizeMultiplier);
+            if ($volumePlaces !== null) {
+                $preciseAmount->decimals = max($preciseAmount->decimals, $volumePlaces);
+            }
             $preciseAmount->reduce();
             $amountString = (string) $preciseAmount;
             $amountPrecision = $this->parse_number($amountString);
@@ -2662,7 +2669,7 @@ class bitget extends Exchange {
             if ($symbolType === 'perpetual') {
                 $type = 'swap';
                 $swap = true;
-                $symbol = $symbol . ':' . $settle;
+                $symbol = $base . '/' . $quote . ':' . $settle;
             } elseif ($symbolType === 'delivery') {
                 $expiry = $this->safe_integer($market, 'deliveryTime');
                 $expiryIso = $this->iso8601($expiry);
@@ -2671,12 +2678,13 @@ class bitget extends Exchange {
                 $yearPart = $this->safe_string($expiryParts, 0, '');
                 $dayPart = $this->safe_string($expiryParts, 2, '');
                 $year = mb_substr($yearPart, 2, 4 - 2);
-                $month = $this->safe_string($expiryParts, 1);
+                $month = $expiryParts[1];
                 $day = mb_substr($dayPart, 0, 2 - 0);
-                $expiryString = $year . $month . $day;
+                $monthDay = $month . $day;
+                $expiryString = $year . $monthDay;
                 $type = 'future';
                 $future = true;
-                $symbol = $symbol . ':' . $settle . '-' . $expiryString;
+                $symbol = $base . '/' . $quote . ':' . $settle . '-' . $expiryString;
             }
             $contract = true;
             $inverse = ($base === $settle);
@@ -2807,15 +2815,11 @@ class bitget extends Exchange {
         $code = $this->safe_currency_code($id);
         $chains = $this->safe_list($entry, 'chains', array());
         $networks = array();
-        $withdraw = null;
-        $deposit = null;
+        $withdraw = false;
+        $deposit = false;
         $chainsLength = count($chains);
-        if ($chainsLength === 0) {
-            $withdraw = false;
-            $deposit = false;
-        }
         for ($j = 0; $j < $chainsLength; $j++) {
-            $chain = $this->safe_dict($chains, $j);
+            $chain = $this->safe_dict($chains, $j, array());
             $networkId = $this->safe_string($chain, 'chain');
             $network = $this->network_id_to_code($networkId, $code);
             if ($network === null) {
@@ -2826,8 +2830,8 @@ class bitget extends Exchange {
             $rechargeableString = $this->safe_string($chain, 'rechargeable');
             $withdrawable = ($withdrawableString === 'true');
             $rechargeable = ($rechargeableString === 'true');
-            $withdraw = ($withdraw === null) ? $withdrawable : ($withdraw || $withdrawable);
-            $deposit = ($deposit === null) ? $rechargeable : ($deposit || $rechargeable);
+            $withdraw = $withdraw || $withdrawable;
+            $deposit = $deposit || $rechargeable;
             $withdrawMinScale = $this->safe_string($chain, 'withdrawMinScale');
             $precision = $this->parse_precision($withdrawMinScale);
             $networks[$network] = array(
@@ -2908,7 +2912,7 @@ class bitget extends Exchange {
         $response = null;
         $marginMode = null;
         $productType = null;
-        $uta = null;
+        $uta = false;
         $paramsMarginMode = null;
         list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchMarketLeverageTiers', $params, 'isolated');
         list($productType, $paramsMarginMode) = $this->handle_product_type_and_params($market, $paramsMarginMode);
@@ -2922,7 +2926,7 @@ class bitget extends Exchange {
             $request['symbol'] = $market['id'];
             $request['category'] = $productType;
             $response = $this->publicUtaGetV3MarketPositionTier($this->extend($request, $paramsMarginMode));
-        } elseif (($market['swap'] === true) || ($market['future'] === true)) {
+        } elseif (($this->safe_bool($market, 'swap', false)) || ($this->safe_bool($market, 'future', false))) {
             $request['productType'] = $productType;
             $request['symbol'] = $market['id'];
             $response = $this->publicMixGetV2MixMarketQueryPositionLever($this->extend($request, $paramsMarginMode));
@@ -3069,7 +3073,7 @@ class bitget extends Exchange {
         $tiers = array();
         $minNotional = 0;
         for ($i = 0; $i < count($info); $i++) {
-            $item = $info[$i];
+            $item = $this->safe_dict($info, $i, array());
             $minimumNotional = $this->safe_number_2($item, 'startUnit', 'minTierValue');
             if ($minimumNotional !== null) {
                 $minNotional = $minimumNotional;
@@ -3641,7 +3645,7 @@ class bitget extends Exchange {
         $isStock = $market['stock'];
         $paramsStock = $this->omit($paramsProductType, 'stock');
         list($uta, $paramsUTA) = $this->handle_uta_and_params($paramsStock, 'fetchOrderBook', false);
-        $isStockSpot = $isStock && $market['spot'];
+        $isStockSpot = $isStock && ($market['spot'] === true);
         $isStockOrUta = ($isStockSpot || ($uta === true));
         if ($isStockSpot) {
             if ($limit !== null) {
@@ -3654,7 +3658,7 @@ class bitget extends Exchange {
         } elseif ($uta === true) {
             $request['category'] = $productType;
             $response = $this->publicUtaGetV3MarketOrderbook($this->extend($request, $paramsUTA));
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $response = $this->publicSpotGetV2SpotMarketOrderbook($this->extend($request, $paramsUTA));
         } else {
             $request['productType'] = $productType;
@@ -3865,11 +3869,11 @@ class bitget extends Exchange {
         $isStock = $market['stock'];
         $paramsStock = $this->omit($paramsProductType, 'stock');
         list($uta, $paramsUTA) = $this->handle_uta_and_params($paramsStock, 'fetchTicker', false);
-        $isStockOrUta = (($isStock && $market['spot']) || ($uta === true));
+        $isStockOrUta = (($isStock && ($market['spot'] === true)) || ($uta === true));
         if ($isStockOrUta) {
             $request['category'] = $productType;
             $response = $this->publicUtaGetV3MarketTickers($this->extend($request, $paramsUTA));
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $response = $this->publicSpotGetV2SpotMarketTickers($this->extend($request, $paramsUTA));
         } else {
             $request['productType'] = $productType;
@@ -3999,7 +4003,7 @@ class bitget extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_ticker($data[0], $market);
+        return $this->parse_ticker($this->safe_dict($data, 0, array()), $market);
     }
 
     public function fetch_mark_price(string $symbol, $params = array()): array {
@@ -4020,7 +4024,7 @@ class bitget extends Exchange {
             'symbol' => $market['id'],
         );
         $response = null;
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             throw new NotSupported($this->id . ' fetchMarkPrice() is not supported for spot markets');
         } else {
             list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $params);
@@ -4028,7 +4032,7 @@ class bitget extends Exchange {
             $response = $this->publicMixGetV2MixMarketSymbolPrice($this->extend($request, $paramsProductType));
         }
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_ticker($data[0], $market);
+        return $this->parse_ticker($this->safe_dict($data, 0, array()), $market);
     }
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
@@ -4079,7 +4083,7 @@ class bitget extends Exchange {
             }
             if ($isStock) {
                 $request['category'] = 'SPOT';
-            } elseif (!(is_array($request) && array_key_exists('category' ?? '', $request))) {
+            } else {
                 $request['category'] = $productType;
             }
             $response = $this->publicUtaGetV3MarketTickers($this->extend($request, $paramsUTA));
@@ -4089,12 +4093,12 @@ class bitget extends Exchange {
             $request['productType'] = $productType;
             $response = $this->publicMixGetV2MixMarketTickers($this->extend($request, $paramsUTA));
         }
-        $symbolsResolved = $symbols;
+        $symbolsResolved = array();
         if ($isStock && ($symbols === null)) {
             // for returning only tokenized stock symbols
-            $symbolsResolved = array();
-            for ($i = 0; $i < count($this->symbols); $i++) {
-                $symbol = $this->symbols[$i];
+            $allSymbols = $this->symbols;
+            for ($i = 0; $i < count($allSymbols); $i++) {
+                $symbol = $allSymbols[$i];
                 $entry = $this->market($symbol);
                 $isStockMarket = $this->safe_bool($entry, 'stock', false);
                 if ($isStockMarket) {
@@ -4222,7 +4226,10 @@ class bitget extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_tickers($data, $symbolsResolved);
+        if ($isStock && ($symbols === null)) {
+            return $this->parse_tickers($data, $symbolsResolved);
+        }
+        return $this->parse_tickers($data, $symbols);
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
@@ -4348,21 +4355,23 @@ class bitget extends Exchange {
         $posMode = $this->safe_string($trade, 'posMode');
         $category = $this->safe_string($trade, 'category');
         $isFeeStructure = ($posMode !== null) || ($category !== null);
-        $feeStructure = $isFeeStructure ? $feeDetail[0] : $feeDetail;
+        $feeStructure = $isFeeStructure ? $this->safe_value($feeDetail, 0) : $feeDetail;
         if ($feeStructure !== null) {
             $feeCoin = $this->safe_string($feeStructure, 'feeCoin');
             $currencyCode = $this->safe_currency_code($feeCoin);
+            $feeCostString = $this->safe_string_2($feeStructure, 'totalFee', 'fee');
+            // classic endpoints return a negative totalFee together with a deduction flag
+            // uta endpoints return a positive fee and no deduction flag, so it is used as is
+            $deductionString = $this->safe_string($feeStructure, 'deduction');
+            $shouldNegate = ($deductionString !== null) && ($deductionString !== 'yes');
+            $feeCostSigned = $feeCostString;
+            if ($shouldNegate) {
+                $feeCostSigned = Precise::string_neg($feeCostString);
+            }
             $fee = array(
                 'currency' => $currencyCode,
+                'cost' => $feeCostSigned,
             );
-            $feeCostString = $this->safe_string_2($feeStructure, 'totalFee', 'fee');
-            $deductionString = $this->safe_string($feeStructure, 'deduction');
-            $deduction = ($deductionString === 'yes');
-            if ($deduction) {
-                $fee['cost'] = $feeCostString;
-            } else {
-                $fee['cost'] = Precise::string_neg($feeCostString);
-            }
         }
         return $this->safe_trade(array(
             'info' => $trade,
@@ -4409,7 +4418,7 @@ class bitget extends Exchange {
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchTrades', 'paginate', false);
         $market = $this->market($symbol);
         $isStock = $market['stock'];
-        $isStockSpot = $isStock && $market['spot'];
+        $isStockSpot = $isStock && ($market['spot'] === true);
         $paramsPaginate = $this->omit($paramsPaginate, 'stock');
         if ($paginate) {
             if ($isStockSpot) {
@@ -4420,13 +4429,13 @@ class bitget extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        $uta = null;
+        $uta = false;
         list($uta, $paramsPaginate) = $this->handle_uta_and_params($paramsPaginate, 'fetchTrades', false);
         $isStockOrUta = ($isStockSpot || ($uta === true));
         if ($limit !== null) {
             if ($isStockOrUta) {
                 $request['limit'] = min($limit, 100);
-            } elseif ($market['contract'] === true) {
+            } elseif ($this->safe_bool($market, 'contract', false)) {
                 $request['limit'] = min($limit, 1000);
             } else {
                 $request['limit'] = $limit;
@@ -4455,7 +4464,7 @@ class bitget extends Exchange {
             }
             $request['category'] = $productType;
             $response = $this->publicUtaGetV3MarketFills($this->extend($request, $paramsPaginate));
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $spotOptions = $this->safe_dict($options, 'spot', array());
             $defaultSpotMethod = $this->safe_string($spotOptions, 'method', 'publicSpotGetV2SpotMarketFillsHistory');
             $spotMethod = $this->safe_string($paramsPaginate, 'method', $defaultSpotMethod);
@@ -4563,7 +4572,7 @@ class bitget extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        $uta = null;
+        $uta = false;
         $paramsUTA = null;
         list($uta, $paramsUTA) = $this->handle_uta_and_params($params, 'fetchTradingFee', false);
         if ($uta === true) {
@@ -4587,7 +4596,7 @@ class bitget extends Exchange {
         }
         $marginMode = null;
         list($marginMode, $paramsUTA) = $this->handle_margin_mode_and_params('fetchTradingFee', $paramsUTA);
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             if ($marginMode !== null) {
                 $request['businessType'] = 'margin';
             } else {
@@ -4636,7 +4645,7 @@ class bitget extends Exchange {
         $paramsMarginMode = null;
         list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchTradingFees', $params);
         list($marketType, $paramsMarginMode) = $this->handle_market_type_and_params('fetchTradingFees', null, $paramsMarginMode);
-        $uta = null;
+        $uta = false;
         list($uta, $paramsMarginMode) = $this->handle_uta_and_params($paramsMarginMode, 'fetchTradingFees', false);
         if ($uta === true) {
             $utaMargin = $this->safe_bool($paramsMarginMode, 'margin', false);
@@ -4673,7 +4682,7 @@ class bitget extends Exchange {
             $rows = $this->safe_list($utaResponse, 'data', array());
             $utaResult = array();
             for ($i = 0; $i < count($rows); $i++) {
-                $entry = $rows[$i];
+                $entry = $this->safe_dict($rows, $i, array());
                 $entryMarketId = $this->safe_string($entry, 'symbol');
                 if (($entryMarketId === null) || ($this->markets_by_id === null) || !(is_array($this->markets_by_id) && array_key_exists($entryMarketId ?? '', $this->markets_by_id))) {
                     continue; // skip ids missing from the loaded market map, a raw id must not become a unified symbol key
@@ -4698,7 +4707,7 @@ class bitget extends Exchange {
         } elseif (($marketType === 'swap') || ($marketType === 'future')) {
             $productType = null;
             list($productType, $paramsMarginMode) = $this->handle_product_type_and_params(null, $paramsMarginMode);
-            $paramsMarginMode['productType'] = $productType;
+            $paramsMarginMode = $this->extend($paramsMarginMode, array( 'productType' => $productType ));
             $response = $this->publicMixGetV2MixMarketContracts($paramsMarginMode);
         } else {
             throw new NotSupported($this->id . ' does not support ' . $marketType . ' market');
@@ -4777,7 +4786,7 @@ class bitget extends Exchange {
         $data = $this->safe_list($response, 'data', array());
         $result = array();
         for ($i = 0; $i < count($data); $i++) {
-            $entry = $data[$i];
+            $entry = $this->safe_dict($data, $i, array());
             $marketId = $this->safe_string($entry, 'symbol');
             $symbol = $this->safe_symbol($marketId, null, null, $marketType);
             $market = $this->market($symbol);
@@ -4811,8 +4820,8 @@ class bitget extends Exchange {
         //         "1399132.341"
         //     ]
         //
-        $inverse = $this->safe_bool($market, 'inverse');
-        $volumeIndex = ($inverse === true) ? 6 : 5;
+        $inverse = $this->safe_bool($market, 'inverse', false);
+        $volumeIndex = $inverse ? 6 : 5;
         return array(
             $this->safe_integer($ohlcv, 0),
             $this->safe_number($ohlcv, 1),
@@ -4872,18 +4881,18 @@ class bitget extends Exchange {
             'symbol' => $market['id'],
         );
         $isStock = $market['stock'];
-        $isStockSpot = $isStock && $market['spot'];
+        $isStockSpot = $isStock && ($market['spot'] === true);
         $paramsStock = $this->omit($paramsUTA, 'stock');
         $marketType = null;
         $timeframes = null;
         $timeframesOption = $this->handle_option('fetchOHLCV', 'timeframes');
         $isStockOrUta = ($isStockSpot || ($uta === true));
         if ($isStockOrUta) {
-            $timeframes = $timeframesOption['uta'];
+            $timeframes = $this->safe_dict($timeframesOption, 'uta');
             $request['interval'] = $this->safe_string($timeframes, $timeframe, $timeframe);
         } else {
-            $marketType = ($market['spot'] === true) ? 'spot' : 'swap';
-            $timeframes = $timeframesOption[$marketType];
+            $marketType = ($this->safe_bool($market, 'spot', false)) ? 'spot' : 'swap';
+            $timeframes = $this->safe_dict($timeframesOption, $marketType);
             $request['granularity'] = $this->safe_string($timeframes, $timeframe, $timeframe);
         }
         $msInDay = 86400000;
@@ -4897,7 +4906,7 @@ class bitget extends Exchange {
         // - https://www.bitget.com/api-doc/spot/market/Get-Candle-Data#request-parameters
         // - https://www.bitget.com/api-doc/contract/market/Get-Candle-Data#description
         $key = 'swap';
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             $key = 'spot';
         }
         $ohlcOptions = $this->safe_dict($this->options['fetchOHLCV'], $key, array());
@@ -4916,13 +4925,14 @@ class bitget extends Exchange {
         $historicalEndpointNeeded = ($useHistoryEndpoint === true);
         // exchange aligns from endTime, so it's important, not startTime
         // startTime is supported only on "recent" endpoint, not on "historical" endpoint
-        $calculatedStartTime = null;
-        $calculatedEndTime = null;
+        // the end time stays at now when neither since nor until is given, hasEndTime tells both cases apart
+        $hasEndTime = ($since !== null) || ($until !== null);
+        $calculatedEndTime = $now;
         if ($since !== null) {
-            $calculatedStartTime = $since;
             $request['startTime'] = $since;
             if ($until === null) {
-                $calculatedEndTime = $this->sum($since, $recentDuration);
+                $sinceEndTime = $this->sum($since, $recentDuration);
+                $calculatedEndTime = $sinceEndTime;
                 if ($since > $now - $recentDuration) {
                     $calculatedEndTime = $now;
                 }
@@ -4938,7 +4948,6 @@ class bitget extends Exchange {
             $request['endTime'] = $untilEndTime;
             if ($since === null) {
                 $untilStartTime = $untilEndTime - $recentDuration;
-                $calculatedStartTime = $untilStartTime;
                 // we do not need to set "startTime" here
                 if (($recentEndpointAvailableDays !== null) && ($untilStartTime <= $now - ($recentEndpointAvailableDays - 1) * $msInDay)) {
                     $historicalEndpointNeeded = true;
@@ -4950,15 +4959,16 @@ class bitget extends Exchange {
             $historicalLimit = ($recentLimit > $maxLimitForHistoryEndpoint) ? $maxLimitForHistoryEndpoint : $recentLimit;
             $limitResolved = $historicalLimit;
             $historicalDuration = $historicalLimit * $duration;
-            $calculatedStartTime = $calculatedEndTime - $historicalDuration;
-            $request['startTime'] = $calculatedStartTime;
-            // for contract, maximum 90 days allowed between start-end times
-            if ($market['spot'] !== true) {
-                $maxDistanceForContracts = 90 * $msInDay;
-                // endTime - startTime is historicalDuration here; an undefined endTime never passed this check
-                if (($calculatedEndTime !== null) && ($historicalDuration > $maxDistanceForContracts)) {
-                    $calculatedEndTime = $this->sum($calculatedStartTime, $maxDistanceForContracts);
-                    $request['endTime'] = $calculatedEndTime;
+            if ($hasEndTime) {
+                $historicalStartTime = $calculatedEndTime - $historicalDuration;
+                $request['startTime'] = $historicalStartTime;
+                // for contract, maximum 90 days allowed between start-end times
+                if (!$this->safe_bool($market, 'spot', false)) {
+                    $maxDistanceForContracts = 90 * $msInDay;
+                    // endTime - startTime is historicalDuration here
+                    if ($historicalDuration > $maxDistanceForContracts) {
+                        $request['endTime'] = $this->sum($historicalStartTime, $maxDistanceForContracts);
+                    }
                 }
             }
         }
@@ -4985,7 +4995,7 @@ class bitget extends Exchange {
             } else {
                 $response = $this->publicUtaGetV3MarketCandles($this->extend($request, $paramsProductType));
             }
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             // checks if we need history endpoint
             if ($historicalEndpointNeeded) {
                 $response = $this->publicSpotGetV2SpotMarketHistoryCandles($this->extend($request, $paramsProductType));
@@ -5023,10 +5033,8 @@ class bitget extends Exchange {
                 }
             }
         }
-        if ($response === '') {
-            return array(); // happens when a new token is listed
-        }
         //  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
+        // an empty-string response (a newly listed token) reads as no candles below
         $candles = array();
         if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
             $candles = $response;
@@ -5062,7 +5070,7 @@ class bitget extends Exchange {
         $marginMode = null;
         $response = null;
         list($stock, $paramsStock) = $this->handle_option_bool_and_params($params, 'fetchBalance', 'stock', false);
-        $uta = null;
+        $uta = false;
         $paramsUTA = null;
         list($uta, $paramsUTA) = $this->handle_uta_and_params($paramsStock, 'fetchBalance', false);
         $isStock = ($stock === true);
@@ -5230,7 +5238,7 @@ class bitget extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_balance($data);
+        return $this->parse_balance_list($data);
     }
 
     public function parse_uta_balance(array $balance, ?array $response = null): array {
@@ -5275,7 +5283,7 @@ class bitget extends Exchange {
         return $this->safe_balance($result);
     }
 
-    public function parse_balance(mixed $balance): array {
+    public function parse_balance_list(array $balance): array {
         $result = array( 'info' => $balance );
         //
         // spot
@@ -5623,19 +5631,20 @@ class bitget extends Exchange {
                 'currency' => $marketResolved['settle'],
             );
         }
-        $feeDetail = $this->safe_value($order, 'feeDetail');
         $category = $this->safe_string($order, 'category');
         $uta = ($category !== null);
         if ($uta) {
+            $feeDetail = $this->safe_value($order, 'feeDetail');
             $feeResult = $this->safe_dict($feeDetail, 0, array());
             $utaFee = $this->safe_string($feeResult, 'fee');
             $fee = array(
-                'cost' => $this->parse_number(Precise::string_neg($utaFee)),
+                'cost' => $this->parse_number($utaFee),
                 'currency' => $marketResolved['settle'],
             );
         } else {
-            if ($feeDetail !== null) {
-                $parsedFeeDetail = json_decode($feeDetail, $as_associative_array = true);
+            $feeDetailStr = $this->safe_string($order, 'feeDetail');
+            if ($feeDetailStr !== null) {
+                $parsedFeeDetail = json_decode($feeDetailStr, $as_associative_array = true);
                 $feeValues = is_array($parsedFeeDetail) ? array_values($parsedFeeDetail) : array();
                 $feeObject = null;
                 for ($i = 0; $i < count($feeValues); $i++) {
@@ -5697,7 +5706,7 @@ class bitget extends Exchange {
         }
         $orderType = $this->safe_string($order, 'orderType');
         $isBuyMarket = ($side === 'buy') && ($orderType === 'market');
-        if (($marketResolved['spot'] === true) && $isBuyMarket) {
+        if (($this->safe_bool($marketResolved, 'spot', false)) && $isBuyMarket) {
             // as noted in top comment, for 'buy market' the 'size' field is COST, not AMOUNT
             $size = $this->safe_string($order, 'baseVolume');
         }
@@ -5747,7 +5756,7 @@ class bitget extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['spot'] !== true) {
+        if (!$this->safe_bool($market, 'spot', false)) {
             throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         $req = array(
@@ -5810,7 +5819,7 @@ class bitget extends Exchange {
         $marginParams = $this->handle_margin_mode_and_params('createOrder', $params);
         $marginMode = $marginParams[0];
         $isStock = $market['stock'];
-        $isStockSpot = $isStock && $market['spot'];
+        $isStockSpot = $isStock && ($market['spot'] === true);
         $paramsStock = $this->omit($params, 'stock');
         $triggerPrice = $this->safe_number_2($paramsStock, 'stopPrice', 'triggerPrice');
         $stopLossTriggerPrice = $this->safe_number($paramsStock, 'stopLossPrice');
@@ -5844,7 +5853,7 @@ class bitget extends Exchange {
             }
         } else {
             $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $paramsUTA);
-            if ($market['spot'] === true) {
+            if ($this->safe_bool($market, 'spot', false)) {
                 if ($isTriggerOrder) {
                     $response = $this->privateSpotPostV2SpotTradePlacePlanOrder($request);
                 } elseif ($marginMode === 'isolated') {
@@ -5876,7 +5885,7 @@ class bitget extends Exchange {
         //     }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function create_uta_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
@@ -6177,11 +6186,8 @@ class bitget extends Exchange {
                 }
             }
             if (!$isStopLossOrTakeProfitTrigger) {
-                if ($marginMode === null) {
-                    $marginMode = 'cross';
-                }
                 $marginModeRequest = 'isolated';
-                if ($marginMode === 'cross') {
+                if (($marginMode === null) || ($marginMode === 'cross')) {
                     $marginModeRequest = 'crossed';
                 }
                 $request['marginMode'] = $marginModeRequest;
@@ -6266,8 +6272,7 @@ class bitget extends Exchange {
             $this->load_markets();
         }
         $ordersRequests = array();
-        $firstOrder = $this->safe_dict($orders, 0);
-        $symbol = $this->safe_string($firstOrder, 'symbol');
+        $symbol = null;
         $marginMode = null;
         for ($i = 0; $i < count($orders); $i++) {
             $rawOrder = $this->safe_dict($orders, $i);
@@ -6335,15 +6340,14 @@ class bitget extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $uta = null;
+        $uta = false;
         $paramsUTA = null;
         list($uta, $paramsUTA) = $this->handle_uta_and_params($params, 'createOrders', false);
         if ($uta === true) {
             return $this->create_uta_orders($orders, $paramsUTA);
         }
         $ordersRequests = array();
-        $firstOrder = $this->safe_dict($orders, 0);
-        $symbol = $this->safe_string($firstOrder, 'symbol');
+        $symbol = null;
         $marginMode = null;
         for ($i = 0; $i < count($orders); $i++) {
             $rawOrder = $this->safe_dict($orders, $i);
@@ -6380,12 +6384,9 @@ class bitget extends Exchange {
             'orderList' => $ordersRequests,
         );
         $response = null;
-        if (($market['swap'] === true) || ($market['future'] === true)) {
-            if ($marginMode === null) {
-                $marginMode = 'cross';
-            }
+        if (($this->safe_bool($market, 'swap', false)) || ($this->safe_bool($market, 'future', false))) {
             $marginModeRequest = 'isolated';
-            if ($marginMode === 'cross') {
+            if (($marginMode === null) || ($marginMode === 'cross')) {
                 $marginModeRequest = 'crossed';
             }
             $request['marginMode'] = $marginModeRequest;
@@ -6506,7 +6507,7 @@ class bitget extends Exchange {
         $paramsOmitted = $this->omit($params, array( 'stopPrice', 'triggerType', 'stopLossPrice', 'takeProfitPrice', 'stopLoss', 'takeProfit', 'clientOrderId', 'trailingTriggerPrice', 'trailingPercent' ));
         $response = null;
         $productType = null;
-        $uta = null;
+        $uta = false;
         list($productType, $paramsOmitted) = $this->handle_product_type_and_params($market, $paramsOmitted);
         list($uta, $paramsOmitted) = $this->handle_uta_and_params($paramsOmitted, 'editOrder', false);
         if ($uta === true) {
@@ -6543,7 +6544,7 @@ class bitget extends Exchange {
                 }
                 $response = $this->privateUtaPostV3TradeModifyOrder($this->extend($request, $paramsOmitted));
             }
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $cost = $this->safe_string($paramsOmitted, 'cost');
             $paramsOmitted = $this->omit($paramsOmitted, 'cost');
             $editMarketBuyOrderRequiresPrice = $this->safe_bool($this->options, 'editMarketBuyOrderRequiresPrice', true);
@@ -6580,8 +6581,8 @@ class bitget extends Exchange {
                 $response = $this->privateSpotPostV2SpotTradeCancelReplaceOrder($this->extend($request, $paramsOmitted));
             }
         } else {
-            if (($market['swap'] !== true) && ($market['future'] !== true)) {
-                throw new NotSupported($this->id . ' editOrder() does not support ' . $market['type'] . ' orders');
+            if ((!$this->safe_bool($market, 'swap', false)) && (!$this->safe_bool($market, 'future', false))) {
+                throw new NotSupported($this->id . ' editOrder() does not support ' . $this->safe_string($market, 'type', '') . ' orders');
             }
             $request['symbol'] = $market['id'];
             $request['productType'] = $productType;
@@ -6661,7 +6662,7 @@ class bitget extends Exchange {
         //     }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -6701,19 +6702,19 @@ class bitget extends Exchange {
         $paramsMarginMode = null;
         list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('cancelOrder', $params);
         $isStock = $market['stock'];
-        $isStockSpot = $isStock && $market['spot'];
+        $isStockSpot = $isStock && ($market['spot'] === true);
         $paramsMarginMode = $this->omit($paramsMarginMode, 'stock');
         $request = array();
-        $trailing = $this->safe_bool($paramsMarginMode, 'trailing');
+        $trailing = $this->safe_bool($paramsMarginMode, 'trailing', false);
         $trigger = $this->safe_bool_2($paramsMarginMode, 'stop', 'trigger');
         $paramsMarginMode = $this->omit($paramsMarginMode, array( 'stop', 'trigger', 'trailing' ));
-        if (!(($market['spot'] === true) && ($trigger === true))) {
+        if (!(($this->safe_bool($market, 'spot', false)) && ($trigger === true))) {
             $request['symbol'] = $market['id'];
         }
-        $uta = null;
+        $uta = false;
         list($uta, $paramsMarginMode) = $this->handle_uta_and_params($paramsMarginMode, 'cancelOrder', false);
         $isStockOrUta = ($isStockSpot || ($uta === true));
-        $isPlanOrder = ($trigger === true) || ($trailing === true);
+        $isPlanOrder = ($trigger === true) || $trailing;
         $isContract = ($market['swap'] === true) || ($market['future'] === true);
         $isContractTriggerEndpoint = $isContract && $isPlanOrder && !$isStockOrUta;
         $clientOrderId = $this->safe_string_2($paramsMarginMode, 'clientOrderId', 'clientOid');
@@ -6747,11 +6748,11 @@ class bitget extends Exchange {
             } else {
                 $response = $this->privateUtaPostV3TradeCancelOrder($this->extend($request, $paramsMarginMode));
             }
-        } elseif (($market['swap'] === true) || ($market['future'] === true)) {
+        } elseif (($this->safe_bool($market, 'swap', false)) || ($this->safe_bool($market, 'future', false))) {
             $productType = null;
             list($productType, $paramsMarginMode) = $this->handle_product_type_and_params($market, $paramsMarginMode);
             $request['productType'] = $productType;
-            if ($trailing === true) {
+            if ($trailing) {
                 $planType = $this->safe_string($paramsMarginMode, 'planType', 'track_plan');
                 $request['planType'] = $planType;
                 $response = $this->privateMixPostV2MixOrderCancelPlanOrder($this->extend($request, $paramsMarginMode));
@@ -6760,7 +6761,7 @@ class bitget extends Exchange {
             } else {
                 $response = $this->privateMixPostV2MixOrderCancelOrder($this->extend($request, $paramsMarginMode));
             }
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             if ($marginMode !== null) {
                 if ($marginMode === 'isolated') {
                     $response = $this->privateMarginPostV2MarginIsolatedCancelOrder($this->extend($request, $paramsMarginMode));
@@ -6775,7 +6776,7 @@ class bitget extends Exchange {
                 }
             }
         } else {
-            throw new NotSupported($this->id . ' cancelOrder() does not support ' . $market['type'] . ' orders');
+            throw new NotSupported($this->id . ' cancelOrder() does not support ' . $this->safe_string($market, 'type', '') . ' orders');
         }
         //
         // spot, swap, future, spot margin and tokenized stock
@@ -6834,12 +6835,12 @@ class bitget extends Exchange {
             $order = $this->safe_dict($orderInfo, 0, array());
         } else {
             if ($isStockOrUta && ($trigger === true)) {
-                $order = $response;
+                $order = $this->extend(array(), $response);
             } else {
                 $order = $data;
             }
         }
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function cancel_uta_orders(array $ids, ?string $symbol = null, $params = array()): array {
@@ -6850,10 +6851,10 @@ class bitget extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $productType = $this->handle_product_type_and_params($market, $params)[0];
+        list($productType) = $this->handle_product_type_and_params($market, $params);
         $requestList = array();
         for ($i = 0; $i < count($ids); $i++) {
-            $individualId = $ids[$i];
+            $individualId = $this->safe_string($ids, $i);
             $order = array(
                 'orderId' => $individualId,
                 'symbol' => $market['id'],
@@ -6905,7 +6906,7 @@ class bitget extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $uta = null;
+        $uta = false;
         $paramsUTA = null;
         list($uta, $paramsUTA) = $this->handle_uta_and_params($params, 'cancelOrders', false);
         if ($uta === true) {
@@ -6917,7 +6918,7 @@ class bitget extends Exchange {
         $paramsUTA = $this->omit($paramsUTA, array( 'stop', 'trigger' ));
         $orderIdList = array();
         for ($i = 0; $i < count($ids); $i++) {
-            $individualId = $ids[$i];
+            $individualId = $this->safe_string($ids, $i);
             $orderId = array(
                 'orderId' => $individualId,
             );
@@ -6926,13 +6927,13 @@ class bitget extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        if (($market['spot'] === true) && ($marginMode === null)) {
+        if (($this->safe_bool($market, 'spot', false)) && ($marginMode === null)) {
             $request['orderList'] = $orderIdList;
         } else {
             $request['orderIdList'] = $orderIdList;
         }
         $response = null;
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             if ($marginMode !== null) {
                 if ($marginMode === 'cross') {
                     $response = $this->privateMarginPostV2MarginCrossedBatchCancelOrder($this->extend($request, $paramsUTA));
@@ -7008,7 +7009,7 @@ class bitget extends Exchange {
         $trigger = $this->safe_bool_2($paramsMarginMode, 'stop', 'trigger');
         $paramsMarginMode = $this->omit($paramsMarginMode, array( 'stop', 'trigger' ));
         $response = null;
-        $uta = null;
+        $uta = false;
         list($uta, $paramsMarginMode) = $this->handle_uta_and_params($paramsMarginMode, 'cancelAllOrders', false);
         if ($uta === true) {
             if ($productType === 'SPOT') {
@@ -7033,7 +7034,7 @@ class bitget extends Exchange {
             //         }
             //     }
             //
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             if ($marginMode !== null) {
                 throw new NotSupported($this->id . ' cancelAllOrders() does not support margin markets, you can use cancelOrders() instead');
             } else {
@@ -7136,15 +7137,15 @@ class bitget extends Exchange {
         list($uta, $paramsUTA) = $this->handle_uta_and_params($paramsOmitted, 'fetchOrder', false);
         if ($uta === true) {
             $response = $this->privateUtaGetV3TradeOrderInfo($this->extend($request, $paramsUTA));
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $response = $this->privateSpotGetV2SpotTradeOrderInfo($this->extend($request, $paramsUTA));
-        } elseif (($market['swap'] === true) || ($market['future'] === true)) {
+        } elseif (($this->safe_bool($market, 'swap', false)) || ($this->safe_bool($market, 'future', false))) {
             $request['symbol'] = $market['id'];
             list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $paramsUTA);
             $request['productType'] = $productType;
             $response = $this->privateMixGetV2MixOrderDetail($this->extend($request, $paramsProductType));
         } else {
-            throw new NotSupported($this->id . ' fetchOrder() does not support ' . $market['type'] . ' orders');
+            throw new NotSupported($this->id . ' fetchOrder() does not support ' . $this->safe_string($market, 'type', '') . ' orders');
         }
         //
         // spot
@@ -7263,7 +7264,7 @@ class bitget extends Exchange {
         $data = $this->safe_dict($response, 'data');
         if (($data !== null)) {
             if ((gettype($data) !== 'array' || array_keys($data) !== array_keys(array_keys($data)))) {
-                return $this->parse_order($data, $market);
+                return $this->parse_order($this->extend(array(), $data), $market);
             }
         }
         $dataList = $this->safe_list($response, 'data', array());
@@ -7272,7 +7273,7 @@ class bitget extends Exchange {
             throw new OrderNotFound($this->id . ' fetchOrder() could not find order id ' . $id . ' in ' . $this->json($response));
         }
         $first = $this->safe_dict($dataList, 0, array());
-        return $this->parse_order($first, $market);
+        return $this->parse_order($this->extend(array(), $first), $market);
         // const first = this.safeDict (data, 0, data);
         // return this.parseOrder (first, market);
     }
@@ -7311,15 +7312,16 @@ class bitget extends Exchange {
         $marginMode = null;
         $paramsMarginMode = null;
         list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchOpenOrders', $params);
-        $uta = null;
+        $uta = false;
         list($uta, $paramsMarginMode) = $this->handle_uta_and_params($paramsMarginMode, 'fetchOpenOrders', false);
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
             $defaultType = $this->safe_string_2($this->options, 'fetchOpenOrders', 'defaultType', 'spot');
             $marketType = $defaultType;
-            if (is_array($market) && array_key_exists('type' ?? '', $market)) {
-                $marketType = $market['type'];
+            $marketTypeValue = $this->safe_string($market, 'type');
+            if ($marketTypeValue !== null) {
+                $marketType = $marketTypeValue;
             }
             $type = $this->safe_string($paramsMarginMode, 'type', $marketType);
         } else {
@@ -7346,7 +7348,7 @@ class bitget extends Exchange {
             return $this->fetch_paginated_call_cursor('fetchOpenOrders', $symbol, $since, $limit, $paramsMarginMode, $cursorReceived, $cursorSent);
         }
         $response = null;
-        $trailing = $this->safe_bool($paramsMarginMode, 'trailing');
+        $trailing = $this->safe_bool($paramsMarginMode, 'trailing', false);
         $trigger = $this->safe_bool_2($paramsMarginMode, 'stop', 'trigger');
         $planTypeValue = $this->safe_string($paramsMarginMode, 'planType');
         $planTypeDefined = ($planTypeValue !== null);
@@ -7403,7 +7405,7 @@ class bitget extends Exchange {
             }
         } else {
             $request['productType'] = $productType;
-            if ($trailing === true) {
+            if ($trailing) {
                 $planType = $this->safe_string($paramsMarginMode, 'planType', 'track_plan');
                 $request['planType'] = $planType;
                 $response = $this->privateMixGetV2MixOrderOrdersPlanPending($this->extend($request, $paramsMarginMode));
@@ -7777,7 +7779,7 @@ class bitget extends Exchange {
          * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
          * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
-        $uta = null;
+        $uta = false;
         $paramsUTA = null;
         list($uta, $paramsUTA) = $this->handle_uta_and_params($params, 'fetchCanceledAndClosedOrders', false);
         if ($uta === true) {
@@ -7810,7 +7812,7 @@ class bitget extends Exchange {
             return $this->fetch_paginated_call_cursor('fetchCanceledAndClosedOrders', $symbol, $since, $limit, $paramsUTA, $cursorReceived, 'idLessThan');
         }
         $response = null;
-        $trailing = $this->safe_bool($paramsUTA, 'trailing');
+        $trailing = $this->safe_bool($paramsUTA, 'trailing', false);
         $trigger = $this->safe_bool_2($paramsUTA, 'stop', 'trigger');
         $paramsUTA = $this->omit($paramsUTA, array( 'stop', 'trigger', 'trailing' ));
         list($request, $paramsUTA) = $this->handle_until_option('endTime', $request, $paramsUTA);
@@ -7863,7 +7865,7 @@ class bitget extends Exchange {
             $request['productType'] = $productType;
             $planTypeValue = $this->safe_string($paramsUTA, 'planType');
             $planTypeDefined = ($planTypeValue !== null);
-            if ($trailing === true) {
+            if ($trailing) {
                 $planType = $this->safe_string($paramsUTA, 'planType', 'track_plan');
                 $request['planType'] = $planType;
                 $response = $this->privateMixGetV2MixOrderOrdersPlanHistory($this->extend($request, $paramsUTA));
@@ -8225,14 +8227,15 @@ class bitget extends Exchange {
             $this->load_markets();
         }
         $symbol = $this->safe_string($params, 'symbol');
-        $paramsOmitted = $this->omit($params, 'symbol');
+        $paramsNoSymbol = $this->omit($params, 'symbol');
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
         $marketType = null;
-        list($marketType, $paramsOmitted) = $this->handle_market_type_and_params('fetchLedger', $market, $paramsOmitted);
-        $uta = null;
+        $paramsOmitted = null;
+        list($marketType, $paramsOmitted) = $this->handle_market_type_and_params('fetchLedger', $market, $paramsNoSymbol);
+        $uta = false;
         list($uta, $paramsOmitted) = $this->handle_uta_and_params($paramsOmitted, 'fetchLedger', false);
         $paginate = false;
         list($paginate, $paramsOmitted) = $this->handle_option_bool_and_params($paramsOmitted, 'fetchLedger', 'paginate', false);
@@ -8397,12 +8400,13 @@ class bitget extends Exchange {
         //         }
         //     }
         //
-        $data = $this->safe_value($response, 'data');
         if (($marketType === 'swap') || ($marketType === 'future')) {
+            $data = $this->safe_dict($response, 'data', array());
             $bills = $this->safe_list($data, 'bills', array());
             return $this->parse_ledger($bills, $currency, $since, $limit);
         }
-        return $this->parse_ledger($data, $currency, $since, $limit);
+        $rows = $this->safe_list($response, 'data', array());
+        return $this->parse_ledger($rows, $currency, $since, $limit);
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -8716,7 +8720,7 @@ class bitget extends Exchange {
          * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
          * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
          */
-        $uta = null;
+        $uta = false;
         $paramsUTA = null;
         list($uta, $paramsUTA) = $this->handle_uta_and_params($params, 'fetchMyTrades', false);
         if (($uta !== true) && ($symbol === null)) {
@@ -8744,7 +8748,7 @@ class bitget extends Exchange {
             if ($uta === true) {
                 $cursorReceived = 'cursor';
                 $cursorSent = 'cursor';
-            } elseif ($market['spot'] === true) {
+            } elseif ($this->safe_bool($market, 'spot', false)) {
                 if ($marginMode !== null) {
                     $cursorReceived = 'minId';
                     $cursorSent = 'idLessThan';
@@ -8760,7 +8764,7 @@ class bitget extends Exchange {
             $response = $this->privateUtaGetV3TradeFills($this->extend($request, $paramsUTA));
         } else {
             $request['symbol'] = $market['id'];
-            if ($market['spot'] === true) {
+            if ($this->safe_bool($market, 'spot', false)) {
                 if ($marginMode !== null) {
                     if ($since === null) {
                         $request['startTime'] = $this->milliseconds() - 7776000000;
@@ -8911,18 +8915,18 @@ class bitget extends Exchange {
         //         }
         //     }
         //
-        $data = $this->safe_value($response, 'data');
+        $data = $this->safe_dict($response, 'data', array());
         if ($uta === true) {
             $fills = $this->safe_list($data, 'list', array());
             return $this->parse_trades($fills, $market, $since, $limit);
-        } elseif ((($market['swap'] === true) || ($market['future'] === true))) {
+        } elseif ((($this->safe_bool($market, 'swap', false)) || ($this->safe_bool($market, 'future', false)))) {
             $fills = $this->safe_list($data, 'fillList', array());
             return $this->parse_trades($fills, $market, $since, $limit);
         } elseif ($marginMode !== null) {
             $fills = $this->safe_list($data, 'fills', array());
             return $this->parse_trades($fills, $market, $since, $limit);
         }
-        return $this->parse_trades($data, $market, $since, $limit);
+        return $this->parse_trades($this->safe_list($response, 'data', array()), $market, $since, $limit);
     }
 
     public function fetch_position(string $symbol, $params = array()): array {
@@ -8946,7 +8950,6 @@ class bitget extends Exchange {
             'symbol' => $market['id'],
         );
         $response = null;
-        $result = null;
         list($uta, $paramsUTA) = $this->handle_uta_and_params($paramsProductType, 'fetchPosition', false);
         if ($uta === true) {
             $request['category'] = $productType;
@@ -8990,7 +8993,8 @@ class bitget extends Exchange {
             //     }
             //
             $data = $this->safe_dict($response, 'data', array());
-            $result = $this->safe_list($data, 'list', array());
+            $utaPositionRows = $this->safe_list($data, 'list', array());
+            return $this->parse_position($this->safe_dict($utaPositionRows, 0, array()), $market);
         } else {
             $request['marginCoin'] = $market['settleId'];
             $request['productType'] = $productType;
@@ -9025,10 +9029,9 @@ class bitget extends Exchange {
             //         ]
             //     }
             //
-            $result = $this->safe_list($response, 'data', array());
+            $singlePositionRows = $this->safe_list($response, 'data', array());
+            return $this->parse_position($this->safe_dict($singlePositionRows, 0, array()), $market);
         }
-        $first = $this->safe_dict($result, 0, array());
-        return $this->parse_position($first, $market);
     }
 
     public function fetch_positions(?array $symbols = null, $params = array()): array {
@@ -9078,7 +9081,7 @@ class bitget extends Exchange {
         $request = array();
         $response = null;
         $isHistory = false;
-        $uta = null;
+        $uta = false;
         list($uta, $paramsPaginate) = $this->handle_uta_and_params($paramsPaginate, 'fetchPositions', false);
         if ($uta === true) {
             $request['category'] = $productType;
@@ -9221,7 +9224,7 @@ class bitget extends Exchange {
         }
         $result = array();
         for ($i = 0; $i < count($position); $i++) {
-            $parsedPosition = $this->parse_position($position[$i], $market);
+            $parsedPosition = $this->parse_position($this->safe_dict($position, $i, array()), $market);
             $result[] = $parsedPosition;
         }
         $symbolsNormalized = $this->market_symbols($symbols);
@@ -9360,7 +9363,7 @@ class bitget extends Exchange {
         //
         $marketId = $this->safe_string($position, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market, null, 'contract');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer_n($position, array( 'cTime', 'ctime', 'createdTime' ));
         $marginMode = $this->safe_string($position, 'marginMode');
         $collateral = null;
@@ -9491,9 +9494,9 @@ class bitget extends Exchange {
             'symbol' => $market['id'],
         );
         $productType = null;
-        $uta = null;
+        $uta = false;
         $response = null;
-        $result = null;
+        $result = array();
         $paramsProductType = null;
         list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $params);
         list($uta, $paramsProductType) = $this->handle_uta_and_params($paramsProductType, 'fetchFundingRateHistory', false);
@@ -9585,7 +9588,7 @@ class bitget extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadSymbol($this->id . ' fetchFundingRate() supports swap contracts only');
         }
         $productType = null;
@@ -9594,7 +9597,7 @@ class bitget extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        $uta = null;
+        $uta = false;
         $response = null;
         list($uta, $paramsProductType) = $this->handle_uta_and_params($paramsProductType, 'fetchFundingRate', false);
         if ($uta === true) {
@@ -9658,7 +9661,7 @@ class bitget extends Exchange {
             }
         }
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_funding_rate($data[0], $market);
+        return $this->parse_funding_rate($this->safe_dict($data, 0, array()), $market);
     }
 
     public function fetch_funding_rates(?array $symbols = null, $params = array()): array {
@@ -9778,7 +9781,7 @@ class bitget extends Exchange {
         return $this->fetch_funding_rates($symbols, $paramsExtended);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         // fetchFundingRate: publicMixGetV2MixMarketCurrentFundRate, publicUtaGetV3MarketCurrentFundRate
         //
@@ -9897,7 +9900,7 @@ class bitget extends Exchange {
             return $this->fetch_paginated_call_cursor('fetchFundingHistory', $symbol, $since, $limit, $paramsPaginate, 'endId', 'idLessThan');
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadSymbol($this->id . ' fetchFundingHistory() supports swap contracts only');
         }
         list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $paramsPaginate);
@@ -9967,9 +9970,14 @@ class bitget extends Exchange {
             //
         }
         $data = $this->safe_dict($response, 'data', array());
-        $bills = $this->safe_list_2($data, 'bills', 'list', array());
-        if ($uta === true) {
-            $bills = $this->filter_by_array($bills, 'type', array( 'CONTRACT_MAIN_SETTLE_FEE_USER_IN', 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT' ), false);
+        $rawBills = $this->safe_list_2($data, 'bills', 'list', array());
+        $bills = array();
+        for ($i = 0; $i < count($rawBills); $i++) {
+            $bill = $this->safe_dict($rawBills, $i, array());
+            $billType = $this->safe_string($bill, 'type', '');
+            if (($uta !== true) || ($billType === 'CONTRACT_MAIN_SETTLE_FEE_USER_IN') || ($billType === 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT')) {
+                $bills[] = $bill;
+            }
         }
         return $this->parse_funding_histories($bills, $market, $since, $limit);
     }
@@ -10105,7 +10113,8 @@ class bitget extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
          */
-        if ($amount > 0) {
+        $amountString = $this->number_to_string($amount);
+        if (Precise::string_gt($amountString, '0')) {
             throw new BadRequest($this->id . ' reduceMargin() amount parameter must be a negative value');
         }
         $holdSide = $this->safe_string($params, 'holdSide');
@@ -10235,7 +10244,7 @@ class bitget extends Exchange {
             'symbol' => $market['id'],
             'leverage' => $this->number_to_string($leverage),
         );
-        $uta = null;
+        $uta = false;
         $response = array();
         list($uta, $paramsProductType) = $this->handle_uta_and_params($paramsProductType, 'setLeverage', false);
         if ($uta === true) {
@@ -10330,7 +10339,7 @@ class bitget extends Exchange {
         return $response;
     }
 
-    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()) {
+    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): array {
         /**
          * set $hedged to true or false for a $market
          *
@@ -10404,7 +10413,7 @@ class bitget extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['contract'] !== true) {
+        if (!$this->safe_bool($market, 'contract', false)) {
             throw new BadRequest($this->id . ' fetchOpenInterest() supports contract markets only');
         }
         list($productType, $paramsProductType) = $this->handle_product_type_and_params($market, $params);
@@ -10697,17 +10706,19 @@ class bitget extends Exchange {
         //
         $chains = $this->safe_list($fee, 'chains', array());
         $chainsLength = count($chains);
+        $networks = array();
+        $withdraw = array(
+            'fee' => null,
+            'percentage' => null,
+        );
         $result = array(
             'info' => $fee,
-            'withdraw' => array(
-                'fee' => null,
-                'percentage' => null,
-            ),
+            'withdraw' => $withdraw,
             'deposit' => array(
                 'fee' => null,
                 'percentage' => null,
             ),
-            'networks' => array(),
+            'networks' => $networks,
         );
         for ($i = 0; $i < $chainsLength; $i++) {
             $chain = $this->safe_dict($chains, $i);
@@ -10715,14 +10726,14 @@ class bitget extends Exchange {
             $currencyCode = $this->safe_string($currency, 'code');
             $networkCode = $this->network_id_to_code($networkId, $currencyCode);
             if ($networkCode !== null) {
-                $result['networks'][$networkCode] = array(
+                $networks[$networkCode] = array(
                     'deposit' => array( 'fee' => null, 'percentage' => null ),
                     'withdraw' => array( 'fee' => $this->safe_number($chain, 'withdrawFee'), 'percentage' => false ),
                 );
             }
             if ($chainsLength === 1) {
-                $result['withdraw']['fee'] = $this->safe_number($chain, 'withdrawFee');
-                $result['withdraw']['percentage'] = false;
+                $withdraw['fee'] = $this->safe_number($chain, 'withdrawFee');
+                $withdraw['percentage'] = false;
             }
         }
         return $result;
@@ -11020,7 +11031,8 @@ class bitget extends Exchange {
         if ($since !== null) {
             $requestUntil['startTime'] = $since;
         } else {
-            $requestUntil['startTime'] = $this->milliseconds() - 7776000000;
+            $defaultStart = $this->milliseconds() - 7776000000;
+            $requestUntil['startTime'] = $defaultStart;
         }
         if ($limit !== null) {
             $requestUntil['limit'] = $limit;
@@ -11603,7 +11615,7 @@ class bitget extends Exchange {
         }
         $data = $this->safe_dict($response, 'data', array());
         $order = $this->safe_list_2($data, 'successList', 'list', array());
-        return $this->parse_order($order[0], $market);
+        return $this->parse_order($this->extend(array(), $this->safe_dict($order, 0, array())), $market);
     }
 
     public function close_all_positions($params = array()): array {
@@ -12218,7 +12230,7 @@ class bitget extends Exchange {
             $request['period'] = $timeframe;
         }
         $response = null;
-        if (($market['swap'] === true) || ($market['future'] === true)) {
+        if (($this->safe_bool($market, 'swap', false)) || ($this->safe_bool($market, 'future', false))) {
             $response = $this->publicMixGetV2MixMarketAccountLongShort($this->extend($request, $params));
             //
             //     {
@@ -12268,7 +12280,7 @@ class bitget extends Exchange {
         );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($response === null) || ($response === null)) {
             return null; // fallback to default error handler
         }
@@ -12316,7 +12328,7 @@ class bitget extends Exchange {
         return null;
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         $timeDifference = $this->safe_integer($this->options, 'timeDifference');
         if ($timeDifference === null) {
             throw new ExchangeError($this->id . ' nonce() requires a numeric options["timeDifference"]');
@@ -12337,9 +12349,7 @@ class bitget extends Exchange {
         $url = $this->implode_hostname($apiUrl) . $payload;
         $query = $this->omit($params, $this->extract_params($path));
         if (!$signed && ($method === 'GET')) {
-            $keys = is_array($query) ? array_keys($query) : array();
-            $keysLength = count($keys);
-            if ($keysLength > 0) {
+            if (count($query) > 0) {
                 $url = $url . '?' . $this->urlencode($query);
             }
         }
@@ -12347,7 +12357,7 @@ class bitget extends Exchange {
         $requestHeaders = null;
         if ($signed) {
             $this->check_required_credentials();
-            $timestamp = (string) $this->nonce();
+            $timestamp = $this->number_to_string($this->nonce());
             $auth = $timestamp . $method . $payload;
             if ($method === 'POST') {
                 $requestBody = $this->json($params);

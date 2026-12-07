@@ -103,13 +103,15 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         return requestId;
     }
     getWsUrl(isPrivate = false) {
-        if (this.isNativeDeribitCredentials()) {
+        if (this.isNativeDeribitCredentials() === true) {
             return 'wss://www.deribit.com/ws/api/v2';
         }
         if (isPrivate) {
-            return this.urls['api']['wsPrivate'];
+            return this.safeString(this.urls['api'], 'wsPrivate', '');
         }
-        return this.urls['api']['ws'];
+        else {
+            return this.safeString(this.urls['api'], 'ws', '');
+        }
     }
     ping(client) {
         const refreshAt = this.safeInteger(this.options, 'wsAuthRefreshAt');
@@ -125,7 +127,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
                 'client_id': this.apiKey,
                 'client_secret': this.secret,
             };
-            if (!this.isNativeDeribitCredentials()) {
+            if (this.isNativeDeribitCredentials() === false) {
                 params = {
                     'grant_type': 'coinbase_cdp',
                     'token': this.createAuthToken(this.seconds(), undefined, undefined, this.isEddsaSecret()),
@@ -183,7 +185,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const extendedRequest = this.deepExtend(request, paramsResolved);
         const channelsLength = channels.length;
         if (channelsLength === 1) {
-            return await this.watch(url, messageHashes[0], extendedRequest, channels[0], extendedRequest);
+            return await this.watch(url, this.safeString(messageHashes, 0, ''), extendedRequest, this.safeString(channels, 0, ''), extendedRequest);
         }
         return await this.watchMultiple(url, messageHashes, extendedRequest, channels, extendedRequest);
     }
@@ -212,7 +214,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const unWatchMessageHashes = [];
         const channelsLength = channels.length;
         for (let i = 0; i < channelsLength; i++) {
-            unWatchMessageHashes.push('unsubscribe:' + channels[i]);
+            unWatchMessageHashes.push('unsubscribe:' + this.safeString(channels, i, ''));
         }
         const request = {
             'jsonrpc': '2.0',
@@ -225,7 +227,9 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const client = this.client(url);
         this.watchMultiple(url, unWatchMessageHashes, this.deepExtend(request, paramsResolved), unWatchMessageHashes);
         for (let i = 0; i < channelsLength; i++) {
-            this.cleanUnsubscription(client, channels[i], unWatchMessageHashes[i]);
+            const channel = this.safeString(channels, i, '');
+            const unWatchHash = this.safeString(unWatchMessageHashes, i, '');
+            this.cleanUnsubscription(client, channel, unWatchHash);
         }
         return true;
     }
@@ -242,14 +246,14 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
      */
     async watchBalance(params = {}) {
         const paramsResolved = this.handleRouteAndParams('watchBalance', params);
-        const [currency, paramsCurrency] = this.handleOptionAndParams(paramsResolved, 'watchBalance', 'currency', 'any');
+        const [currency, paramsCurrency] = this.handleOptionStringAndParams(paramsResolved, 'watchBalance', 'currency', 'any');
         const channel = 'user.portfolio.' + currency;
         return await this.subscribe([channel], ['balance'], true, paramsCurrency);
     }
     handleBalance(client, message) {
         const params = this.safeDict(message, 'params', {});
         const data = this.safeDict(params, 'data', {});
-        const parsed = this.parseBalance(data);
+        const parsed = this.parseBalanceList(data, [data]);
         this.balance = this.deepExtend(this.balance, parsed);
         client.resolve(this.balance, 'balance');
     }
@@ -272,13 +276,13 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const [interval, paramsInterval] = this.handleOptionAndParams(paramsResolved, 'watchMyTrades', 'interval', 'raw');
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(paramsResolved, 'watchMyTrades', 'interval', 'raw');
         let channel = 'user.trades.any.any.' + interval;
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            symbolResolved = market['symbol'];
-            channel = 'user.trades.' + market['id'] + '.' + interval;
+            symbolResolved = this.safeString(market, 'symbol');
+            channel = 'user.trades.' + this.safeString(market, 'id', '') + '.' + interval;
         }
         const trades = await this.subscribe([channel], [channel], true, paramsInterval);
         return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limit, true);
@@ -296,13 +300,13 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
      */
     async unWatchMyTrades(symbol = undefined, params = {}) {
         const paramsResolved = this.handleRouteAndParams('unWatchMyTrades', params);
-        const [interval, paramsInterval] = this.handleOptionAndParams(paramsResolved, 'watchMyTrades', 'interval', 'raw');
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(paramsResolved, 'watchMyTrades', 'interval', 'raw');
         let channel = 'user.trades.any.any.' + interval;
         if (symbol !== undefined) {
             if (this.markets === undefined) {
                 await this.loadMarkets();
             }
-            channel = 'user.trades.' + this.marketId(symbol) + '.' + interval;
+            channel = 'user.trades.' + this.safeString(this.market(symbol), 'id', '') + '.' + interval;
         }
         return await this.unSubscribe([channel], true, paramsInterval);
     }
@@ -340,13 +344,13 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const [interval, paramsInterval] = this.handleOptionAndParams(paramsResolved, 'watchOrders', 'interval', 'raw');
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(paramsResolved, 'watchOrders', 'interval', 'raw');
         let channel = 'user.orders.any.any.' + interval;
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             const market = this.market(symbol);
-            symbolResolved = market['symbol'];
-            channel = 'user.orders.' + market['id'] + '.' + interval;
+            symbolResolved = this.safeString(market, 'symbol');
+            channel = 'user.orders.' + this.safeString(market, 'id', '') + '.' + interval;
         }
         const orders = await this.subscribe([channel], [channel], true, paramsInterval);
         let limitResolved = limit;
@@ -374,11 +378,11 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             await this.loadMarkets();
         }
         const symbolsResolved = this.marketSymbols(symbols, undefined, false);
-        const [interval, paramsInterval] = this.handleOptionAndParams(paramsResolved, 'watchOrders', 'interval', 'raw');
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(paramsResolved, 'watchOrders', 'interval', 'raw');
         const channels = [];
         const symbolsLength = symbolsResolved.length;
         for (let i = 0; i < symbolsLength; i++) {
-            channels.push('user.orders.' + this.marketId(symbolsResolved[i]) + '.' + interval);
+            channels.push('user.orders.' + this.safeString(this.market(this.safeString(symbolsResolved, i, '')), 'id', '') + '.' + interval);
         }
         const orders = await this.subscribe(channels, channels, true, paramsInterval);
         let limitResolved = limit;
@@ -401,13 +405,13 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
      */
     async unWatchOrders(symbol = undefined, params = {}) {
         const paramsResolved = this.handleRouteAndParams('unWatchOrders', params);
-        const [interval, paramsInterval] = this.handleOptionAndParams(paramsResolved, 'watchOrders', 'interval', 'raw');
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(paramsResolved, 'watchOrders', 'interval', 'raw');
         let channel = 'user.orders.any.any.' + interval;
         if (symbol !== undefined) {
             if (this.markets === undefined) {
                 await this.loadMarkets();
             }
-            channel = 'user.orders.' + this.marketId(symbol) + '.' + interval;
+            channel = 'user.orders.' + this.safeString(this.market(symbol), 'id', '') + '.' + interval;
         }
         return await this.unSubscribe([channel], true, paramsInterval);
     }
@@ -418,12 +422,13 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         }
         const params = this.safeDict(message, 'params', {});
         const channel = this.safeString(params, 'channel');
-        const data = this.safeValue(params, 'data', {});
+        const dataList = this.safeList(params, 'data');
         let orders = [];
-        if (Array.isArray(data)) {
-            orders = this.parseOrders(data);
+        if (dataList !== undefined) {
+            orders = this.parseOrders(dataList);
         }
         else {
+            const data = this.safeDict(params, 'data', {});
             orders = [this.parseOrder(data)];
         }
         const ordersLength = orders.length;
@@ -452,7 +457,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             await this.loadMarkets();
         }
         const symbolsResolved = this.marketSymbols(symbols);
-        const [interval, paramsInterval] = this.handleOptionAndParams(paramsResolved, 'watchPositions', 'interval', 'raw');
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(paramsResolved, 'watchPositions', 'interval', 'raw');
         const channels = [];
         let symbolsLength = 0;
         if (symbolsResolved !== undefined) {
@@ -460,7 +465,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         }
         if ((symbolsResolved !== undefined) && (symbolsLength > 0)) {
             for (let i = 0; i < symbolsLength; i++) {
-                channels.push('user.changes.' + this.marketId(symbolsResolved[i]) + '.' + interval);
+                channels.push('user.changes.' + this.safeString(this.market(this.safeString(symbolsResolved, i, '')), 'id', '') + '.' + interval);
             }
         }
         else {
@@ -489,7 +494,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             await this.loadMarkets();
         }
         const symbolsResolved = this.marketSymbols(symbols);
-        const [interval, paramsInterval] = this.handleOptionAndParams(paramsResolved, 'watchPositions', 'interval', 'raw');
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(paramsResolved, 'watchPositions', 'interval', 'raw');
         const channels = [];
         let symbolsLength = 0;
         if (symbolsResolved !== undefined) {
@@ -497,7 +502,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         }
         if ((symbolsResolved !== undefined) && (symbolsLength > 0)) {
             for (let i = 0; i < symbolsLength; i++) {
-                channels.push('user.changes.' + this.marketId(symbolsResolved[i]) + '.' + interval);
+                channels.push('user.changes.' + this.safeString(this.market(this.safeString(symbolsResolved, i, '')), 'id', '') + '.' + interval);
             }
         }
         else {
@@ -516,7 +521,16 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const positions = this.parsePositions(rawPositions);
         const positionsLength = positions.length;
         for (let i = 0; i < positionsLength; i++) {
-            this.positions.append(positions[i]);
+            const position = positions[i];
+            if (this.safeString(position, 'side') === undefined) {
+                // flat (direction: zero) position, the cache is keyed by side so reset both sides
+                const shortPosition = this.extend(position, { 'side': 'short' });
+                this.positions.append(shortPosition);
+                const longPosition = this.extend(position, { 'side': 'long' });
+                this.positions.append(longPosition);
+                continue;
+            }
+            this.positions.append(position);
         }
         client.resolve(this.positions, channel);
     }
@@ -534,7 +548,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
     async watchFundingRate(symbol, params = {}) {
         const paramsResolved = this.handleRouteAndParams('watchFundingRate', params);
         const ticker = await this.watchTicker(symbol, paramsResolved);
-        return this.parseFundingRate(ticker['info'], this.market(symbol));
+        return this.parseFundingRate(this.extend({}, ticker['info']), this.market(symbol));
     }
     /**
      * @method
@@ -562,7 +576,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         for (let i = 0; i < tickerSymbolsLength; i++) {
             const symbol = tickerSymbols[i];
             const ticker = tickers[symbol];
-            result[symbol] = this.parseFundingRate(ticker['info'], this.market(symbol));
+            result[symbol] = this.parseFundingRate(this.extend({}, ticker['info']), this.market(symbol));
         }
         return result;
     }
@@ -614,9 +628,9 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const [interval, paramsInterval] = this.handleOptionAndParams(paramsResolved, 'watchTicker', 'interval', '100ms');
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(paramsResolved, 'watchTicker', 'interval', '100ms');
         const isPrivate = interval === 'raw';
-        const channel = 'ticker.' + market['id'] + '.' + interval;
+        const channel = 'ticker.' + this.safeString(market, 'id', '') + '.' + interval;
         return await this.subscribe([channel], [channel], isPrivate, paramsInterval);
     }
     /**
@@ -652,13 +666,13 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             await this.loadMarkets();
         }
         const symbolsResolved = this.marketSymbols(symbols, undefined, false);
-        const [interval, paramsInterval] = this.handleOptionAndParams(paramsResolved, 'watchTickers', 'interval', '100ms');
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(paramsResolved, 'watchTickers', 'interval', '100ms');
         const isPrivate = interval === 'raw';
         const channels = [];
         const symbolsLength = symbolsResolved.length;
         for (let i = 0; i < symbolsLength; i++) {
-            const market = this.market(symbolsResolved[i]);
-            channels.push('ticker.' + market['id'] + '.' + interval);
+            const market = this.market(this.safeString(symbolsResolved, i, ''));
+            channels.push('ticker.' + this.safeString(market, 'id', '') + '.' + interval);
         }
         const ticker = await this.subscribe(channels, channels, isPrivate, paramsInterval);
         if (this.newUpdates) {
@@ -688,11 +702,11 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             await this.loadMarkets();
         }
         const symbolsResolved = this.marketSymbols(symbols, undefined, false);
-        const [interval, paramsInterval] = this.handleOptionAndParams(paramsResolved, 'watchTickers', 'interval', '100ms');
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(paramsResolved, 'watchTickers', 'interval', '100ms');
         const channels = [];
         const symbolsLength = symbolsResolved.length;
         for (let i = 0; i < symbolsLength; i++) {
-            channels.push('ticker.' + this.marketId(symbolsResolved[i]) + '.' + interval);
+            channels.push('ticker.' + this.safeString(this.market(this.safeString(symbolsResolved, i, '')), 'id', '') + '.' + interval);
         }
         return await this.unSubscribe(channels, interval === 'raw', paramsInterval);
     }
@@ -778,13 +792,16 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const channels = [];
         const symbolsLength = symbolsResolved.length;
         for (let i = 0; i < symbolsLength; i++) {
-            const market = this.market(symbolsResolved[i]);
-            channels.push('quote.' + market['id']);
+            const market = this.market(this.safeString(symbolsResolved, i, ''));
+            channels.push('quote.' + this.safeString(market, 'id', ''));
         }
         const ticker = await this.subscribe(channels, channels, false, paramsResolved);
         if (this.newUpdates) {
             const result = {};
-            result[ticker['symbol']] = ticker;
+            const tickerSymbol = this.safeString(ticker, 'symbol');
+            if (tickerSymbol !== undefined) {
+                result[tickerSymbol] = ticker;
+            }
             return result;
         }
         return this.filterByArray(this.bidsasks, 'symbol', symbolsResolved);
@@ -809,7 +826,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const channels = [];
         const symbolsLength = symbolsResolved.length;
         for (let i = 0; i < symbolsLength; i++) {
-            channels.push('quote.' + this.marketId(symbolsResolved[i]));
+            channels.push('quote.' + this.safeString(this.market(this.safeString(symbolsResolved, i, '')), 'id', ''));
         }
         return await this.unSubscribe(channels, false, paramsResolved);
     }
@@ -826,7 +843,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const params = this.safeDict(message, 'params', {});
         const data = this.safeDict(params, 'data', {});
         const ticker = this.parseWsBidAsk(data);
-        const symbol = ticker['symbol'];
+        const symbol = this.safeString(ticker, 'symbol');
         this.bidsasks[symbol] = ticker;
         const channel = this.safeString(params, 'channel');
         client.resolve(ticker, channel);
@@ -867,7 +884,8 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         }
         const symbolResolved = this.symbol(symbol);
         const ohlcvs = await this.watchOHLCVForSymbols([[symbolResolved, timeframe]], since, limit, paramsResolved);
-        return ohlcvs[symbolResolved][timeframe];
+        const bySymbol = ohlcvs[symbolResolved];
+        return bySymbol[timeframe];
     }
     /**
      * @method
@@ -894,10 +912,10 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const channels = [];
         for (let i = 0; i < symbolsAndTimeframesLength; i++) {
             const current = symbolsAndTimeframes[i];
-            const market = this.market(current[0]);
-            const currentTimeframe = current[1];
+            const currentTimeframe = this.safeString(current, 1, '');
             const resolution = this.safeString(this.timeframes, currentTimeframe, currentTimeframe);
-            channels.push('chart.trades.' + market['id'] + '.' + resolution);
+            const market = this.market(this.safeString(current, 0));
+            channels.push('chart.trades.' + this.safeString(market, 'id', '') + '.' + resolution);
         }
         const resolved = await this.subscribe(channels, channels, false, paramsResolved);
         const symbol = this.safeString(resolved, 0);
@@ -946,10 +964,10 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const symbolsAndTimeframesLength = symbolsAndTimeframes.length;
         for (let i = 0; i < symbolsAndTimeframesLength; i++) {
             const current = symbolsAndTimeframes[i];
-            const market = this.market(current[0]);
-            const timeframe = current[1];
+            const timeframe = this.safeString(current, 1, '');
             const resolution = this.safeString(this.timeframes, timeframe, timeframe);
-            channels.push('chart.trades.' + market['id'] + '.' + resolution);
+            const market = this.market(this.safeString(current, 0));
+            channels.push('chart.trades.' + this.safeString(market, 'id', '') + '.' + resolution);
         }
         return await this.unSubscribe(channels, false, paramsResolved);
     }
@@ -959,7 +977,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const parts = messageHash.split('.');
         const marketId = this.safeString(parts, 2);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const resolution = this.safeString(parts, 3);
         const wsOptions = this.safeDict(this.options, 'ws', {});
         const timeframes = this.safeDict(wsOptions, 'timeframes', {});
@@ -1022,13 +1040,13 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             await this.loadMarkets();
         }
         const symbolsResolved = this.marketSymbols(symbols, undefined, false);
-        const [interval, paramsInterval] = this.handleOptionAndParams(paramsResolved, 'watchTradesForSymbols', 'interval', '100ms');
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(paramsResolved, 'watchTradesForSymbols', 'interval', '100ms');
         const isPrivate = interval === 'raw';
         const channels = [];
         const symbolsLength = symbolsResolved.length;
         for (let i = 0; i < symbolsLength; i++) {
-            const market = this.market(symbolsResolved[i]);
-            channels.push('trades.' + market['id'] + '.' + interval);
+            const market = this.market(this.safeString(symbolsResolved, i, ''));
+            channels.push('trades.' + this.safeString(market, 'id', '') + '.' + interval);
         }
         const trades = await this.subscribe(channels, channels, isPrivate, paramsInterval);
         let limitResolved = limit;
@@ -1071,11 +1089,11 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             await this.loadMarkets();
         }
         const symbolsResolved = this.marketSymbols(symbols, undefined, false);
-        const [interval, paramsInterval] = this.handleOptionAndParams(paramsResolved, 'watchTradesForSymbols', 'interval', '100ms');
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(paramsResolved, 'watchTradesForSymbols', 'interval', '100ms');
         const channels = [];
         const symbolsLength = symbolsResolved.length;
         for (let i = 0; i < symbolsLength; i++) {
-            channels.push('trades.' + this.marketId(symbolsResolved[i]) + '.' + interval);
+            channels.push('trades.' + this.safeString(this.market(this.safeString(symbolsResolved, i, '')), 'id', '') + '.' + interval);
         }
         return await this.unSubscribe(channels, interval === 'raw', paramsInterval);
     }
@@ -1086,8 +1104,8 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const parts = channel.split('.');
         const marketId = this.safeString(parts, 1);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
-        if (!(symbol in this.trades)) {
+        const symbol = this.safeString(market, 'symbol', '');
+        if (symbol !== undefined && !(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
             const tradesArrayCache = new Cache.ArrayCache(limit);
             this.trades[symbol] = tradesArrayCache;
@@ -1095,12 +1113,11 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const tradesArray = this.trades[symbol];
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
-            const trade = this.parseTrade(data[i], market);
+            const trade = this.parseTrade(this.safeDict(data, i, {}), market);
             tradesArray.append(trade);
         }
         this.trades[symbol] = tradesArray;
         client.resolve(tradesArray, channel);
-        return message;
     }
     /**
      * @method
@@ -1137,22 +1154,22 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const [interval, paramsInterval] = this.handleOptionAndParams(paramsResolved, 'watchOrderBookForSymbols', 'interval', '100ms');
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(paramsResolved, 'watchOrderBookForSymbols', 'interval', '100ms');
         const isPrivate = interval === 'raw';
-        const [useDepthEndpoint, paramsDepthEndpoint] = this.handleOptionAndParams(paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
+        const [useDepthEndpoint, paramsDepthEndpoint] = this.handleOptionBoolAndParams(paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
         let paramsChannel = paramsDepthEndpoint;
-        let descriptor = interval;
+        let descriptor = '.' + interval;
         if (useDepthEndpoint) {
-            const [depth, paramsDepth] = this.handleOptionAndParams(paramsDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
-            const [group, paramsGroup] = this.handleOptionAndParams(paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
+            const [depth, paramsDepth] = this.handleOptionStringAndParams(paramsDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
+            const [groupKey, paramsGroup] = this.handleOptionStringAndParams(paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
             paramsChannel = paramsGroup;
-            descriptor = group + '.' + depth + '.' + interval;
+            descriptor = '.' + groupKey + '.' + depth + '.' + interval;
         }
         const channels = [];
         const symbolsLength = symbols.length;
         for (let i = 0; i < symbolsLength; i++) {
-            const market = this.market(symbols[i]);
-            channels.push('book.' + market['id'] + '.' + descriptor);
+            const market = this.market(this.safeString(symbols, i, ''));
+            channels.push('book.' + this.safeString(market, 'id', '') + descriptor);
         }
         const orderbook = await this.subscribe(channels, channels, isPrivate, paramsChannel);
         return orderbook.limit();
@@ -1188,20 +1205,20 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const [interval, paramsInterval] = this.handleOptionAndParams(paramsResolved, 'watchOrderBookForSymbols', 'interval', '100ms');
-        const [useDepthEndpoint, paramsDepthEndpoint] = this.handleOptionAndParams(paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
+        const [interval, paramsInterval] = this.handleOptionStringAndParams(paramsResolved, 'watchOrderBookForSymbols', 'interval', '100ms');
+        const [useDepthEndpoint, paramsDepthEndpoint] = this.handleOptionBoolAndParams(paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
         let paramsChannel = paramsDepthEndpoint;
-        let descriptor = interval;
+        let descriptor = '.' + interval;
         if (useDepthEndpoint) {
-            const [depth, paramsDepth] = this.handleOptionAndParams(paramsDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
-            const [group, paramsGroup] = this.handleOptionAndParams(paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
+            const [depth, paramsDepth] = this.handleOptionStringAndParams(paramsDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
+            const [groupKey, paramsGroup] = this.handleOptionStringAndParams(paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
             paramsChannel = paramsGroup;
-            descriptor = group + '.' + depth + '.' + interval;
+            descriptor = '.' + groupKey + '.' + depth + '.' + interval;
         }
         const channels = [];
         const symbolsLength = symbols.length;
         for (let i = 0; i < symbolsLength; i++) {
-            channels.push('book.' + this.marketId(symbols[i]) + '.' + descriptor);
+            channels.push('book.' + this.safeString(this.market(this.safeString(symbols, i, '')), 'id', '') + descriptor);
         }
         return await this.unSubscribe(channels, interval === 'raw', paramsChannel);
     }
@@ -1213,24 +1230,32 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const symbol = this.safeSymbol(marketId);
         const timestamp = this.safeInteger(data, 'timestamp');
         const channel = this.safeString(params, 'channel');
+        if (channel === undefined) {
+            throw new errors.ExchangeError(this.id + ' order book update has no channel');
+        }
         const channelParts = channel.split('.');
         const channelPartsLength = channelParts.length;
         const isGrouped = channelPartsLength === 5;
         if (!(symbol in this.orderbooks)) {
             const limit = this.safeInteger(this.options, 'watchOrderBookLimit', 1000);
-            this.orderbooks[symbol] = isGrouped ? this.orderBook({}, limit) : this.countedOrderBook({}, limit);
+            if (isGrouped) {
+                this.orderbooks[symbol] = this.orderBook({}, limit);
+            }
+            else {
+                this.orderbooks[symbol] = this.countedOrderBook({}, limit);
+            }
         }
         const orderbook = this.orderbooks[symbol];
-        if (!isGrouped && (type !== 'snapshot') && (orderbook['nonce'] === undefined)) {
+        const nonce = this.safeInteger(orderbook, 'nonce');
+        if (!isGrouped && (type !== 'snapshot') && (nonce === undefined)) {
             return;
         }
         if (isGrouped) {
-            const parsedSnapshot = this.parseOrderBook(data, symbol, timestamp, 'bids', 'asks');
-            orderbook.reset(parsedSnapshot);
+            orderbook.reset(this.parseOrderBook(data, symbol, timestamp, 'bids', 'asks'));
         }
         else {
             const previousChangeId = this.safeInteger(data, 'prev_change_id');
-            if ((type !== 'snapshot') && (orderbook['nonce'] !== undefined) && (previousChangeId !== orderbook['nonce'])) {
+            if ((type !== 'snapshot') && (nonce !== undefined) && (previousChangeId !== nonce)) {
                 // drop the stale book and reject only this channels future
                 delete this.orderbooks[symbol];
                 if (channel in client.subscriptions) {
@@ -1289,7 +1314,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
     handleDeltas(bookside, deltas) {
         const deltasLength = deltas.length;
         for (let i = 0; i < deltasLength; i++) {
-            this.handleDelta(bookside, deltas[i]);
+            this.handleDelta(bookside, this.safeList(deltas, i));
         }
     }
     handleErrorMessage(client, message) {
@@ -1377,7 +1402,12 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
                 this.handleAuthenticationMessage(client, message);
                 return;
             }
-            client.resolve(this.safeValue(message, 'result', message), requestId);
+            if ('result' in message) {
+                client.resolve(this.safeValue(message, 'result'), requestId);
+            }
+            else {
+                client.resolve(message, requestId);
+            }
         }
     }
     handleAuthenticationMessage(client, message) {
@@ -1419,14 +1449,15 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         const client = this.client(url);
         const messageHash = 'authenticated';
         let future = this.safeValue(client.subscriptions, messageHash);
-        if (future !== undefined) {
+        let subscribed = (future !== undefined);
+        if (subscribed) {
             const refreshAt = this.safeInteger(this.options, 'wsAuthRefreshAt');
             if ((refreshAt !== undefined) && (this.milliseconds() >= refreshAt) && !(messageHash in client.futures)) {
                 delete client.subscriptions[messageHash];
-                future = undefined;
+                subscribed = false;
             }
         }
-        if (future === undefined) {
+        if (!subscribed) {
             this.checkRequiredCredentials();
             const requestId = this.requestId();
             this.options['wsAuthRequestId'] = requestId;
@@ -1435,7 +1466,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
                 'client_id': this.apiKey,
                 'client_secret': this.secret,
             };
-            if (!this.isNativeDeribitCredentials()) {
+            if (this.isNativeDeribitCredentials() === false) {
                 paramsAuth = {
                     'grant_type': 'coinbase_cdp',
                     'token': this.createAuthToken(this.seconds(), undefined, undefined, this.isEddsaSecret()),
@@ -1491,7 +1522,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price at which the order is to be fulfilled
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -1508,10 +1539,11 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             'amount': this.parseNumber(this.getOrderAmount(market, amount)),
             'type': type,
         };
-        const triggerPrice = this.safeNumberN(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price']);
+        const triggerPrice = this.safeNumberN(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price', 'trigger_price']);
         if (triggerPrice !== undefined) {
             request['type'] = (type === 'limit') ? 'stop_limit' : 'stop_market';
             request['trigger_price'] = triggerPrice;
+            request['trigger'] = this.safeString(paramsResolved, 'trigger', 'last_price');
         }
         if (type === 'limit') {
             if (price === undefined) {
@@ -1520,11 +1552,9 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             request['price'] = this.parseNumber(this.priceToPrecision(symbol, price));
         }
         const postOnly = this.safeBool2(paramsResolved, 'postOnly', 'post_only');
-        if (this.isNativeDeribitCredentials()) {
-            const reduceOnly = this.safeBool2(paramsResolved, 'reduceOnly', 'reduce_only');
-            if (reduceOnly !== undefined) {
-                request['reduce_only'] = reduceOnly;
-            }
+        const reduceOnly = this.safeBool2(paramsResolved, 'reduceOnly', 'reduce_only');
+        if (reduceOnly !== undefined) {
+            request['reduce_only'] = reduceOnly;
         }
         if (postOnly !== undefined) {
             request['post_only'] = postOnly;
@@ -1550,10 +1580,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
                 request['label'] = brokerId + '-' + this.uuid22();
             }
         }
-        let paramsRequest = this.omit(paramsResolved, ['clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'tif', 'triggerPrice', 'stopPrice', 'stop_price']);
-        if (this.isNativeDeribitCredentials()) {
-            paramsRequest = this.omit(paramsRequest, ['reduceOnly', 'reduce_only']);
-        }
+        const paramsRequest = this.omit(paramsResolved, ['clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'tif', 'triggerPrice', 'stopPrice', 'stop_price', 'reduceOnly', 'reduce_only']);
         const result = await this.requestWs('private/' + side, this.extend(request, paramsRequest), true);
         const order = this.safeDict(result, 'order', {});
         order['trades'] = this.safeList(result, 'trades', []);
@@ -1569,7 +1596,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
      * @param {string} symbol unified market symbol
      * @param {string} type not used by coinbaseinternational editOrderWs
      * @param {string} side not used by coinbaseinternational editOrderWs
-     * @param {float} [amount] new order amount, in contracts for native Deribit derivatives
+     * @param {float} [amount] new order amount, in contracts for derivatives
      * @param {float} [price] new order price
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
@@ -1620,7 +1647,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             market = this.market(symbol);
         }
         const result = await this.requestWs('private/cancel', this.extend({ 'order_id': id }, paramsResolved), true);
-        return this.parseOrder(result, market);
+        return this.parseOrder(this.extend({}, result), market);
     }
     /**
      * @method
@@ -1672,7 +1699,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             market = this.market(symbol);
         }
         const result = await this.requestWs('private/get_order_state', this.extend({ 'order_id': id }, paramsResolved), true);
-        return this.parseOrder(result, market);
+        return this.parseOrder(this.extend({}, result), market);
     }
     /**
      * @method
@@ -1751,7 +1778,8 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         let balance = { 'info': result };
         const summariesLength = summaries.length;
         for (let i = 0; i < summariesLength; i++) {
-            balance = this.deepExtend(balance, this.parseBalance(summaries[i]));
+            const summary = this.safeDict(summaries, i, {});
+            balance = this.deepExtend(balance, this.parseBalanceList(summary, [summary]));
         }
         return this.safeBalance(balance);
     }
@@ -1804,7 +1832,7 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
         }
         const symbolsResolved = this.marketSymbols(symbols);
         const result = await this.requestWs('private/get_positions', paramsResolved, true);
-        const positions = this.parsePositions(result);
+        const positions = this.parsePositions(this.toArray(result));
         return this.filterByArrayPositions(positions, 'symbol', symbolsResolved);
     }
     /**
@@ -1918,7 +1946,6 @@ class coinbaseinternational extends coinbaseinternational$1["default"] {
             'params': paramsResolved,
         };
         await client.send(request);
-        return undefined;
     }
 }
 

@@ -15,7 +15,8 @@ type OrderBookInterface interface {
 	Limit() OrderBookInterface
 	Update(snapshot any) any
 	Reset(optionalArgs ...any) any
-	GetCache() *any
+	GetCache() []any
+	AppendCache(message map[string]any)
 	SetCache(cache any)
 	GetNonce() any
 	GetAsks() IOrderBookSide
@@ -23,16 +24,23 @@ type OrderBookInterface interface {
 	GetValue(key string, defaultValue any) any
 	ToMap() map[string]any
 	Copy() OrderBookInterface
+	SetTimestamp(timestamp *int64)
+	SetDatetime(datetime *string)
+	SetNonce(nonce *int64)
+	SetSymbol(symbol *string)
+	SetMaxTimestamp(maxTimestamp *string)
+	Fields() *WsOrderBook
 }
 
 type WsOrderBook struct {
-	Cache     any            `json:"-"`
-	Asks      IOrderBookSide `json:"asks"`
-	Bids      IOrderBookSide `json:"bids"`
-	Timestamp *int64         `json:"timestamp"`
-	Datetime  any            `json:"datetime"`
-	Nonce     any            `json:"nonce"`
-	Symbol    string         `json:"symbol"`
+	Cache        any            `json:"-"`
+	Asks         IOrderBookSide `json:"asks"`
+	Bids         IOrderBookSide `json:"bids"`
+	Timestamp    *int64         `json:"timestamp"`
+	Datetime     any            `json:"datetime"`
+	Nonce        *int64         `json:"nonce"`
+	Symbol       string         `json:"symbol"`
+	MaxTimestamp *string        `json:"maxTimestamp,omitempty"`
 	// prediction-market identity (nil for crypto exchanges — omitted from the
 	// json form then, matching the js/python/php/c#/java serializations)
 	Outcome   any `json:"outcome,omitempty"`
@@ -60,7 +68,7 @@ func (this *WsOrderBook) ToMap() map[string]any {
 		"bids":      this.Bids.GetDataCopy(),
 		"timestamp": int64OrNil(this.Timestamp),
 		"datetime":  this.Datetime,
-		"nonce":     this.Nonce,
+		"nonce":     int64OrNil(this.Nonce),
 		"symbol":    strOrNil(this.Symbol),
 	}
 	// prediction-market identity — only present on prediction books
@@ -75,7 +83,7 @@ func (this *WsOrderBook) ToMap() map[string]any {
 func (this *WsOrderBook) GetValue(key string, defaultValue any) any {
 	switch key {
 	case "nonce":
-		return this.Nonce
+		return int64OrNil(this.Nonce)
 	case "cache":
 		return this.Cache
 	case "asks":
@@ -88,6 +96,11 @@ func (this *WsOrderBook) GetValue(key string, defaultValue any) any {
 		return this.Datetime
 	case "symbol":
 		return this.Symbol
+	case "maxTimestamp":
+		if this.MaxTimestamp == nil {
+			return nil
+		}
+		return *this.MaxTimestamp
 	case "outcome":
 		return this.Outcome
 	case "outcomeId":
@@ -122,7 +135,7 @@ func NewWsOrderBook(snapshot any, depth any) *WsOrderBook {
 		Bids:      NewBids(bids, depth),
 		Timestamp: timestamp,
 		Datetime:  datetime,
-		Nonce:     SafeInteger(snapshotMap, "nonce", nil),
+		Nonce:     SafeInt64Typed(snapshotMap, "nonce"),
 		Symbol:    SafeString(snapshotMap, "symbol", "").(string),
 	}
 }
@@ -142,17 +155,11 @@ func (this *WsOrderBook) Update(snapshot any) any {
 	if !ok {
 		return this
 	}
-	// ws messages are parsed with encoding/json, so numeric fields arrive as
-	// float64 / json.Number / string depending on the transport — normalize both
-	// sides through ParseInt, ignoring the MinInt64 "not a number" sentinel so a
-	// non-numeric value never masquerades as an older nonce
-	snapshotNonce := SafeValue(snapshotMap, "nonce", nil)
-	if snapshotNonce != nil && this.Nonce != nil {
-		newNonce := ParseInt(snapshotNonce)
-		currentNonce := ParseInt(this.Nonce)
-		if newNonce != math.MinInt64 && currentNonce != math.MinInt64 && newNonce <= currentNonce {
-			return this
-		}
+	// the snapshot nonce may arrive as float64 / json.Number / string: read it as int64;
+	// a non-numeric value reads nil and never masquerades as an older nonce
+	snapshotNonce := SafeInt64Typed(snapshotMap, "nonce")
+	if snapshotNonce != nil && this.Nonce != nil && *snapshotNonce <= *this.Nonce {
+		return this
 	}
 
 	return this.Reset(snapshot)
@@ -184,7 +191,7 @@ func (this *WsOrderBook) Reset(optionalArgs ...any) any {
 	for _, bid := range bids {
 		this.Bids.StoreArray(bid)
 	}
-	this.Nonce = SafeInteger(snapshotMap, "nonce", nil)
+	this.Nonce = SafeInt64Typed(snapshotMap, "nonce")
 	if ts, ok := SafeInt64(snapshotMap, "timestamp", nil).(int64); ok {
 		this.Timestamp = &ts
 		this.Datetime = Iso8601(ts)
@@ -202,9 +209,16 @@ func (this *WsOrderBook) Reset(optionalArgs ...any) any {
 	return this
 }
 
-// Might need if IndexedOrder and CountedOrderBook access the cache
-func (this *WsOrderBook) GetCache() *any {
-	return &this.Cache
+// GetCache returns the buffered deltas; a cache that is not a list reads as an empty (nil) list.
+func (this *WsOrderBook) GetCache() []any {
+	cache, _ := this.Cache.([]any)
+	return cache
+}
+
+// AppendCache buffers a delta like AppendToArray did; a scalar pointer is stored as its value
+// (every reader derefs it), so the cached elements never hold a Go pointer.
+func (this *WsOrderBook) AppendCache(message map[string]any) {
+	this.Cache = append(this.GetCache(), message)
 }
 
 func (this *WsOrderBook) SetCache(cache any) {
@@ -229,7 +243,7 @@ func (this *WsOrderBook) String() string {
 	}
 
 	if this.Nonce != nil {
-		result.WriteString(fmt.Sprintf(" Nonce:%d", this.Nonce))
+		result.WriteString(fmt.Sprintf(" Nonce:%d", *this.Nonce))
 	}
 
 	result.WriteString(fmt.Sprintf(" Cache:%v", this.Cache))
@@ -252,31 +266,17 @@ func (this *WsOrderBook) String() string {
 }
 
 func normalizeToFloat64SliceSlice(value any) [][]float64 {
-	// bid/ask levels may carry typed pointers from the Safe* accessors
-	raw, ok := derefScalar(value).([]any)
+	raw, ok := value.([]any)
 	if !ok {
 		return [][]float64{}
 	}
 	result := make([][]float64, 0, len(raw))
 	for _, row := range raw {
-		rowArr, ok := derefScalar(row).([]any)
-		if !ok {
+		rowArr := listValueToTypedSlice(row)
+		if rowArr == nil {
 			continue
 		}
-		floatRow := make([]float64, 0, len(rowArr))
-		for _, num := range rowArr {
-			num = derefScalar(num)
-			if f, ok := num.(float64); ok {
-				floatRow = append(floatRow, f)
-			} else if i, ok := num.(int); ok {
-				floatRow = append(floatRow, float64(i))
-			} else if i64, ok := num.(int64); ok {
-				floatRow = append(floatRow, float64(i64))
-			} else if f32, ok := num.(float32); ok {
-				floatRow = append(floatRow, float64(f32))
-			}
-		}
-		result = append(result, floatRow)
+		result = append(result, parseOrderBookEntryRow(rowArr))
 	}
 	return result
 }
@@ -338,21 +338,15 @@ func resetRows(side IOrderBookSide, snapshot any) ([]any, []any) {
 }
 
 func toAnyRows(rows any) [][]any {
-	value := reflect.ValueOf(derefScalar(rows))
-	if !value.IsValid() || ((value.Kind() != reflect.Slice) && (value.Kind() != reflect.Array)) {
+	items := listValueToTypedSlice(rows)
+	if items == nil {
 		return [][]any{}
 	}
-	out := make([][]any, value.Len())
-	for i := range out {
-		row := reflect.ValueOf(derefScalar(value.Index(i).Interface()))
-		if !row.IsValid() || ((row.Kind() != reflect.Slice) && (row.Kind() != reflect.Array)) {
-			continue
+	out := make([][]any, len(items))
+	for i, item := range items {
+		if cells := listValueToTypedSlice(item); cells != nil {
+			out[i] = cells
 		}
-		cells := make([]any, row.Len())
-		for j := range cells {
-			cells[j] = row.Index(j).Interface()
-		}
-		out[i] = cells
 	}
 	return out
 }
@@ -413,7 +407,7 @@ func NewCountedOrderBook(snapshot any, depth any) *CountedOrderBook {
 			Bids:      NewCountedBids(bids, depth),
 			Timestamp: timestamp,
 			Datetime:  datetime,
-			Nonce:     SafeInteger(snapshotMap, "nonce", nil),
+			Nonce:     SafeInt64Typed(snapshotMap, "nonce"),
 			Symbol:    SafeString(snapshotMap, "symbol", "").(string),
 		},
 	}
@@ -425,7 +419,7 @@ func (this *CountedOrderBook) ToMap() map[string]any {
 		"bids":      this.Bids.GetDataCopy(),
 		"timestamp": int64OrNil(this.Timestamp),
 		"datetime":  this.Datetime,
-		"nonce":     this.Nonce,
+		"nonce":     int64OrNil(this.Nonce),
 		"symbol":    strOrNil(this.Symbol),
 	}
 }
@@ -459,7 +453,7 @@ func NewIndexedOrderBook(snapshot any, depth any) *IndexedOrderBook {
 			Bids:      NewIndexedBids(bids, depth),
 			Timestamp: timestamp,
 			Datetime:  datetime,
-			Nonce:     SafeInteger(snapshotMap, "nonce", nil),
+			Nonce:     SafeInt64Typed(snapshotMap, "nonce"),
 			Symbol:    SafeString(snapshotMap, "symbol", "").(string),
 		},
 	}
@@ -471,7 +465,7 @@ func (this *IndexedOrderBook) ToMap() map[string]any {
 		"bids":      this.Bids.GetDataCopy(),
 		"timestamp": int64OrNil(this.Timestamp),
 		"datetime":  this.Datetime,
-		"nonce":     this.Nonce,
+		"nonce":     int64OrNil(this.Nonce),
 		"symbol":    strOrNil(this.Symbol),
 	}
 }
@@ -493,11 +487,11 @@ func (this *WsOrderBook) Copy() OrderBookInterface {
 	var copy OrderBookInterface
 	switch this.Asks.(type) {
 	case *CountedOrderBookSide:
-		copy = NewCountedOrderBook(snapshot, this.Asks.GetValue("Depth", nil))
+		copy = NewCountedOrderBook(snapshot, this.Asks.GetDepth())
 	case *IndexedOrderBookSide:
-		copy = NewIndexedOrderBook(snapshot, this.Asks.GetValue("Depth", nil))
+		copy = NewIndexedOrderBook(snapshot, this.Asks.GetDepth())
 	default:
-		copy = NewWsOrderBook(snapshot, this.Asks.GetValue("Depth", nil))
+		copy = NewWsOrderBook(snapshot, this.Asks.GetDepth())
 	}
 
 	var ob *WsOrderBook
@@ -521,8 +515,47 @@ func (this *WsOrderBook) Copy() OrderBookInterface {
 	return copy
 }
 
+// field setters: a nil pointer is a no-op, like AddElementToObject on a typed-nil Safe* result
+func (this *WsOrderBook) SetTimestamp(timestamp *int64) {
+	if timestamp != nil {
+		ts := *timestamp
+		this.Timestamp = &ts
+	}
+}
+
+func (this *WsOrderBook) SetDatetime(datetime *string) {
+	if datetime != nil {
+		this.Datetime = *datetime
+	}
+}
+
+func (this *WsOrderBook) SetNonce(nonce *int64) {
+	if nonce != nil {
+		n := *nonce
+		this.Nonce = &n
+	}
+}
+
+func (this *WsOrderBook) SetSymbol(symbol *string) {
+	if symbol != nil {
+		this.Symbol = *symbol
+	}
+}
+
+func (this *WsOrderBook) SetMaxTimestamp(maxTimestamp *string) {
+	if maxTimestamp != nil {
+		v := *maxTimestamp
+		this.MaxTimestamp = &v
+	}
+}
+
+// Fields exposes the book's own fields (Counted/Indexed books promote it from the embedded *WsOrderBook)
+func (this *WsOrderBook) Fields() *WsOrderBook {
+	return this
+}
+
 func (this *WsOrderBook) GetNonce() any {
-	return this.Nonce
+	return int64OrNil(this.Nonce)
 }
 
 // GetAsks / GetBids answer the same side GetValue(book, "asks"|"bids") reads
@@ -533,13 +566,6 @@ func (this *WsOrderBook) GetBids() IOrderBookSide {
 	return this.Bids
 }
 
-// OrderBookTyped unboxes a stored ws order book; anything else reads as nil
-func OrderBookTyped(v any) OrderBookInterface {
-	if ob, ok := v.(OrderBookInterface); ok {
-		return ob
-	}
-	return nil
-}
 func (this *CountedOrderBook) Limit() OrderBookInterface {
 	return this.WsOrderBook.Limit()
 }
@@ -549,8 +575,11 @@ func (this *CountedOrderBook) Update(snapshot any) any {
 func (this *CountedOrderBook) Reset(optionalArgs ...any) any {
 	return this.WsOrderBook.Reset(optionalArgs...)
 }
-func (this *CountedOrderBook) GetCache() *any {
+func (this *CountedOrderBook) GetCache() []any {
 	return this.WsOrderBook.GetCache()
+}
+func (this *CountedOrderBook) AppendCache(message map[string]any) {
+	this.WsOrderBook.AppendCache(message)
 }
 func (this *CountedOrderBook) SetCache(cache any) {
 	this.WsOrderBook.SetCache(cache)
@@ -567,8 +596,11 @@ func (this *IndexedOrderBook) Update(snapshot any) any {
 func (this *IndexedOrderBook) Reset(optionalArgs ...any) any {
 	return this.WsOrderBook.Reset(optionalArgs...)
 }
-func (this *IndexedOrderBook) GetCache() *any {
+func (this *IndexedOrderBook) GetCache() []any {
 	return this.WsOrderBook.GetCache()
+}
+func (this *IndexedOrderBook) AppendCache(message map[string]any) {
+	this.WsOrderBook.AppendCache(message)
 }
 func (this *IndexedOrderBook) SetCache(cache any) {
 	this.WsOrderBook.SetCache(cache)

@@ -1,6 +1,5 @@
 package tests.base;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.types.Pair;
@@ -27,23 +26,23 @@ public class TestHandleMethods extends BaseTest
             Map<String, Object> initialParams = new HashMap<String, Object>() {{
                 put( "defaultType", "valueFromParam" );
             }};
-            Object market = exchange.safeMarket("TEST1/TEST2", (Map<String, Object>) null, (String) null, (String) null);
-            Helpers.addElementToObject(market, "type", "spot");
+            Map<String, Object> market = exchange.safeMarket("TEST1/TEST2", (Map<String, Object>) null, (String) null, (String) null);
+            ((Map<String, Object>)market).put("type", "spot");
             //
             // ########### test different variations ###########
             //
             // case #1, should prevail: param
             //
-            Pair<String, Map<String, Object>> marketType1params1Variable = exchange.handleMarketTypeAndParams("fetchX", Helpers.toMapArg(market), initialParams, "valueDefault");
+            Pair<String, Map<String, Object>> marketType1params1Variable = exchange.handleMarketTypeAndParams("fetchX", market, initialParams, "valueDefault");
             String marketType1 = marketType1params1Variable.first();
             Map<String, Object> params1 = marketType1params1Variable.second();
-            Assert(initialParams.containsKey("defaultType"));
+            Assert((initialParams != null && initialParams.containsKey("defaultType")));
             Assert(!(((Map<?, ?>)params1).containsKey("defaultType")));
             Assert(java.util.Objects.equals(marketType1, "valueFromParam"));
             //
             // case #2, should prevail: market.type
             //
-            Pair<String, Map<String, Object>> marketType2params2Variable = exchange.handleMarketTypeAndParams("fetchX", Helpers.toMapArg(market), new HashMap<String, Object>() {{}}, "valueDefault");
+            Pair<String, Map<String, Object>> marketType2params2Variable = exchange.handleMarketTypeAndParams("fetchX", market, new HashMap<String, Object>() {{}}, "valueDefault");
             String marketType2 = marketType2params2Variable.first();
             Map<String, Object> params2 = marketType2params2Variable.second();
             Assert(java.util.Objects.equals(marketType2, "spot"));
@@ -71,7 +70,7 @@ public class TestHandleMethods extends BaseTest
             //
             // case #6, should prevail: spot (because hardcoded in base)
             //
-            Helpers.addElementToObject(exchange.options, "defaultType", null);
+            exchange.options.remove("defaultType");
             Pair<String, Map<String, Object>> marketType6params6Variable = exchange.handleMarketTypeAndParams("fetchY", (Map<String, Object>) null, new HashMap<String, Object>() {{}}, (String) null);
             String marketType6 = marketType6params6Variable.first();
             Map<String, Object> params6 = marketType6params6Variable.second();

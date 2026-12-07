@@ -5,7 +5,7 @@
 
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.pacifica import ImplicitAPI
-from ccxt.base.types import Balances, Currency, FundingHistory, Int, LedgerEntry, Leverage, MarginMode, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import Balances, Bool, Currency, FundingHistory, Int, LedgerEntry, Leverage, MarginMode, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -25,7 +25,7 @@ from ccxt.base.precise import Precise
 
 class pacifica(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(pacifica, self).describe(), {
             'id': 'pacifica',
             'name': 'Pacifica',
@@ -731,7 +731,7 @@ class pacifica(Exchange, ImplicitAPI):
         settle = self.safe_currency_code(settleId)
         symbol = base + '/' + quote
         if isSwap:
-            symbol = symbol + ':' + settle
+            symbol = base + '/' + quote + ':' + quote
         fees = self.safe_dict(self.fees, type, {})
         taker = self.safe_number(fees, 'taker')
         maker = self.safe_number(fees, 'maker')
@@ -885,9 +885,8 @@ class pacifica(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         userAccount, paramsOriginAndSingleAddress = self.handle_origin_and_single_address('fetchLeverage', params)
-        cacheAddress = self.walletAddress
         settings = None
-        if userAccount == cacheAddress:
+        if userAccount == self.walletAddress:
             settings = self.handle_option('fetchLeverage', 'settings')
         else:
             request = {
@@ -965,7 +964,8 @@ class pacifica(Exchange, ImplicitAPI):
         #   "error": null,
         #   "code": null
         # }
-        return self.parse_account_settings(self.safe_list(response, 'data', []))
+        settings = self.safe_list(response, 'data', [])
+        return self.parse_account_settings(settings)
 
     def load_account_settings(self, refresh: bool = False, params: dict = {}):
         settings = self.handle_option('loadAccountSettings', 'settings')
@@ -979,11 +979,12 @@ class pacifica(Exchange, ImplicitAPI):
         if settingsLen == 0:
             return {}
         settingsBySymbol = {}
-        for i in range(0, len(settings)):
-            marketId = settings[i]['symbol']
+        for i in range(0, settingsLen):
+            setting = settings[i]
+            marketId = self.safe_string(setting, 'symbol')
             market = self.safe_market(marketId)
-            symbol = market['symbol']
-            settingsBySymbol[symbol] = settings[i]
+            symbol = self.safe_string(market, 'symbol', '')
+            settingsBySymbol[symbol] = setting
         return settingsBySymbol
 
     def fetch_margin_mode(self, symbol: str, params: dict = {}) -> MarginMode:
@@ -999,9 +1000,8 @@ class pacifica(Exchange, ImplicitAPI):
         """
         self.load_account_settings()
         userAccount, paramsOriginAndSingleAddress = self.handle_origin_and_single_address('fetchMarginMode', params)
-        cacheAddress = self.walletAddress
         settings = None
-        if userAccount == cacheAddress:
+        if userAccount == self.walletAddress:
             settings = self.handle_option('fetchMarginMode', 'settings')
         else:
             request = {
@@ -1147,7 +1147,7 @@ class pacifica(Exchange, ImplicitAPI):
         result = self.safe_list(response, 'data', [])
         return self.parse_funding_rates(result, symbols)
 
-    def parse_funding_rate(self, info: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, info: dict, market: Market = None) -> FundingRate:
         #
         #      {
         #         "funding": "0.00010529",
@@ -1164,7 +1164,7 @@ class pacifica(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(info, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         funding = self.safe_number(info, 'funding')
         markPx = self.safe_number(info, 'mark')
         oraclePx = self.safe_number(info, 'oracle')
@@ -1208,8 +1208,6 @@ class pacifica(Exchange, ImplicitAPI):
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
-        if since is None:
-            raise ArgumentsRequired(self.id + ' fetchOHLCV() requires a "since" argument')
         defaultMaxLimit = 3950  # 4000 by docs, but in fact >~3960 returns error
         if self.markets is None:
             self.load_markets()
@@ -1217,22 +1215,26 @@ class pacifica(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
             return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, defaultMaxLimit)
+        limitValue = defaultMaxLimit if (limit is None) else limit
         tf = self.safe_string(self.timeframes, timeframe, timeframe)
+        nowMs = self.milliseconds()
+        duration = self.parse_timeframe(tf) * 1000
         request = {
             'symbol': market['id'],
             'interval': tf,
-            'start_time': since,
         }
         requestUntil, paramsUntil = self.handle_until_option('end_time', request, paramsPaginate)
-        nowMillis = self.milliseconds()
-        requestedUntil = self.safe_integer(requestUntil, 'end_time')
-        if requestedUntil is None:
-            durationMillis = self.parse_timeframe(tf) * 1000
-            candleCount = defaultMaxLimit if (limit is None) else limit
-            if since is not None:
-                windowEnd = self.parse_to_int(self.sum(since - 1, candleCount * durationMillis))
-                until = nowMillis if (windowEnd > nowMillis) else windowEnd
-                requestUntil['end_time'] = until
+        untilEnd = self.safe_integer(requestUntil, 'end_time')
+        startTime = self.parse_to_int(nowMs - limitValue * duration)
+        if untilEnd is not None:
+            startTime = self.parse_to_int(untilEnd - limitValue * duration)
+        if since is not None:
+            startTime = self.parse_to_int(since)
+        if untilEnd is None:
+            windowEnd = self.parse_to_int(self.sum(startTime - 1, limitValue * duration))
+            until = nowMs if (windowEnd > nowMs) else windowEnd
+            requestUntil['end_time'] = until
+        requestUntil['start_time'] = startTime
         response = self.publicGetKline(self.extend(requestUntil, paramsUntil))
         #
         # {
@@ -1420,7 +1422,7 @@ class pacifica(Exchange, ImplicitAPI):
         amount = self.safe_string(trade, 'amount')
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         id = self.safe_string(trade, 'history_id')
         side = self.safe_string(trade, 'side')
         if side == 'open_long':
@@ -1553,7 +1555,7 @@ class pacifica(Exchange, ImplicitAPI):
             'symbol': market['id'],
             'side': self.map_side(side),
         }
-        operationType = None
+        operationType = 'create_order'
         reduceOnly = self.safe_bool_2(params, 'reduceOnly', 'reduce_only', False)
         orderType = type.upper()
         triggerPrice = self.safe_string(params, 'triggerPrice')
@@ -1669,8 +1671,7 @@ class pacifica(Exchange, ImplicitAPI):
             side = self.safe_string(order, 'side')
             price = self.safe_string(order, 'price')
             type = self.safe_string(order, 'type', 'limit')
-            orderParams = self.safe_dict(order, 'params', {})
-            orderParams['timestamp'] = timestamp
+            orderParams = self.extend(self.safe_dict(order, 'params', {}), {'timestamp': timestamp})
             amount = self.safe_string(order, 'amount')
             amountNumber = self.parse_number(amount)
             priceNumber = self.parse_number(price)
@@ -1788,10 +1789,10 @@ class pacifica(Exchange, ImplicitAPI):
             ordersToReturn.append(self.safe_order({'info': order, 'status': status, 'symbol': symbol}))
         return ordersToReturn
 
-    def cancel_orders_request(self, ids: list[Str], symbol: Str = None, params: dict = {}) -> dict:
+    def cancel_orders_request(self, ids: list[str], symbol: Str = None, params: dict = {}) -> dict:
         actions = []
         for i in range(0, len(ids)):
-            id = ids[i]
+            id = self.safe_string(ids, i)
             request = self.cancel_order_request(id, symbol, params)
             action = {
                 'type': 'Cancel',
@@ -1905,11 +1906,9 @@ class pacifica(Exchange, ImplicitAPI):
     def cancel_order_request(self, id: object, symbol: Str = None, params: dict = {}) -> dict:
         market = self.market(symbol)
         isStopOrder = self.safe_bool_2(params, 'trigger', 'stop', False)
-        operationType = None
+        operationType = 'cancel_order'
         if isStopOrder:
             operationType = 'cancel_stop_order'
-        else:
-            operationType = 'cancel_order'
         clientOrderId = self.safe_string(params, 'clientOrderId')
         sigPayload = {
             'symbol': market['id'],
@@ -2105,7 +2104,7 @@ class pacifica(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(ticker, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(ticker, 'timestamp')
         return self.safe_ticker({
             'symbol': symbol,
@@ -2297,10 +2296,7 @@ class pacifica(Exchange, ImplicitAPI):
         dataLength = len(data)
         if hasMore:
             if (paginationCursor is not None) and (dataLength > 0):
-                first = data[0]
-                first['next_cursor'] = paginationCursor
-                first['has_more'] = hasMore
-                data[0] = first
+                data[0] = self.extend(data[0], {'next_cursor': paginationCursor, 'has_more': hasMore})
         return data
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -2372,10 +2368,9 @@ class pacifica(Exchange, ImplicitAPI):
         # return last state, history_id is the per-event sequence, created_at can tie within a millisecond
         sorted = self.sort_by(data, 'history_id', True)
         lastIdx = len(sorted)
-        lastInfo = {}
         if lastIdx > 0:
-            lastInfo = sorted[0]
-        return self.parse_order(lastInfo, market)
+            return self.parse_order(self.safe_dict(sorted, 0, {}), market)
+        return self.parse_order({}, market)
 
     def parse_order_status(self, status: Str) -> Str:
         statuses = {
@@ -2397,9 +2392,9 @@ class pacifica(Exchange, ImplicitAPI):
             'TOB': 'TOB',
             'ALO': 'ALO',
         }
-        tif = None
-        if tifRaw is not None:
-            tif = tifRaw.upper()
+        if tifRaw is None:
+            return 'GTC'
+        tif = tifRaw.upper()
         return self.safe_string(tifMap, tif, 'GTC')
 
     def map_side(self, sideRaw: Str) -> Str:
@@ -2509,7 +2504,7 @@ class pacifica(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string_2(order, 'symbol', 's')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer_2(order, 'created_at', 'ct')
         status = self.safe_string_2(order, 'order_status', 'os', 'open')  # open if method is fetchOpenOrders
         side = self.safe_string(order, 'side', 'd')
@@ -2604,7 +2599,8 @@ class pacifica(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         result = []
         for i in range(0, len(data)):
-            result.append(self.parse_position(data[i], None))
+            parsedPosition = self.parse_position(self.safe_dict(data, i, {}), None)
+            result.append(parsedPosition)
         return self.filter_by_array_positions(result, 'symbol', symbolsNormalized)
 
     def parse_position(self, position: dict, market: Market = None) -> Position:
@@ -2623,12 +2619,12 @@ class pacifica(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(position, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         margin = self.safe_string(position, 'margin')
         rawIsolated = self.safe_bool(position, 'isolated')
-        isIsolated = (margin is not None and margin != '0')
+        isIsolated = (margin is not None) and (margin != '0')
         if rawIsolated is not None:
-            isIsolated = rawIsolated
+            isIsolated = (rawIsolated is True)
         marginMode = 'isolated' if isIsolated else 'cross'
         side = self.safe_string(position, 'side')
         if side is not None:
@@ -2704,7 +2700,7 @@ class pacifica(Exchange, ImplicitAPI):
         """
         operationType = 'update_leverage'
         if symbol is None:
-            raise ArgumentsRequired(self.id + ' setMarginMode() requires a symbol argument')
+            raise ArgumentsRequired(self.id + ' setLeverage() requires a symbol argument')
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
@@ -3089,6 +3085,7 @@ class pacifica(Exchange, ImplicitAPI):
         }
         eventType = self.safe_string(transaction, 'event_type')
         amount = self.safe_string(transaction, 'amount')
+        currencyCode = self.safe_currency_code('USDC', currency)
         return {
             'info': transaction,
             'id': None,
@@ -3104,7 +3101,7 @@ class pacifica(Exchange, ImplicitAPI):
             'tagFrom': None,
             'type': self.safe_string(types, eventType),
             'amount': self.parse_number(Precise.string_abs(amount)),
-            'currency': self.safe_currency_code('USDC', currency),
+            'currency': currencyCode,
             'status': None,
             'updated': None,
             'comment': None,
@@ -3179,7 +3176,7 @@ class pacifica(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(income, 'created_at')
         marketId = self.safe_string(income, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         amount = self.safe_string(income, 'payout')
         code = self.safe_currency_code('USDC')
         rate = self.safe_number(income, 'rate')
@@ -3291,7 +3288,8 @@ class pacifica(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' createSubAccount() requires a "subAccountAddress"!')
         if subAccountPrivateKey is None:
             raise ArgumentsRequired(self.id + ' createSubAccount() requires a "subAccountPrivateKey"!')
-        timestamp, paramsTimestamp = self.handle_param_integer(paramsSubAccountPrivateKey, 'timestamp', self.milliseconds())
+        timestamp = self.safe_integer(paramsSubAccountPrivateKey, 'timestamp', self.milliseconds())
+        paramsTimestamp = self.omit(paramsSubAccountPrivateKey, 'timestamp')
         expiryWindow, paramsExpiryWindow = self.handle_option_integer_and_params_2(paramsTimestamp, 'createSubAccount', 'expiryWindow', 'expiry_window', 5000)
         subaccountSignatureHeader = {
             'timestamp': timestamp,
@@ -3441,7 +3439,7 @@ class pacifica(Exchange, ImplicitAPI):
             return [address1, paramsAccount]
         raise ArgumentsRequired(self.id + ' ' + methodName + '() requires address either as "exchange.walletAddress = ..." or as parameter or "address" in params')
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
@@ -3487,11 +3485,10 @@ class pacifica(Exchange, ImplicitAPI):
         host = self.implode_hostname(baseApiUrl)
         url = host + '/api/' + self.version + '/' + self.implode_params(path, params)
         paramsOmitted = self.omit(params, self.extract_params(path))
-        paramsLen = len(paramsOmitted)
         headersValue = {
             'Content-Type': 'application/json',
         }
-        if (method == 'GET') and (paramsLen > 0):
+        if (method == 'GET') and (len(paramsOmitted) > 0):
             url += '?' + self.urlencode(paramsOmitted)
             headersValue['Accept'] = '*/*'
         if method == 'POST':
@@ -3500,7 +3497,7 @@ class pacifica(Exchange, ImplicitAPI):
             headersValue['PF-API-KEY'] = self.options['apiKey']
         return {'url': url, 'method': method, 'body': requestBody, 'headers': headersValue}
 
-    def calculate_rate_limiter_cost(self, api: list[str], method: object, path: object, params: object, config: dict = {}):
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: object, config: dict = {}):
         cost = self.safe_string(config, 'cost', '1')
         costNumber = self.parse_number(cost)
         # 1 is normal POST/GET, 0.5 is cancels, 3-12 is heavy GET
@@ -3517,22 +3514,26 @@ class pacifica(Exchange, ImplicitAPI):
     def sort_json_keys(self, value: object) -> object:
         if self.is_dictionary(value):
             result = {}
-            keys = list(value.keys())
+            valueCopy = self.extend({}, value)
+            keys = list(valueCopy.keys())
             sortedKeys = self.sort(keys)
             for i in range(0, len(sortedKeys)):
-                key = sortedKeys[i]
-                result[key] = self.sort_json_keys(value[key])
+                key = self.safe_string(sortedKeys, i, '')
+                result[key] = self.sort_json_keys(valueCopy[key])
             return result
         elif isinstance(value, list):
-            result = []
+            sortedList = []
             for i in range(0, len(value)):
-                result.append(self.sort_json_keys(value[i]))
-            return result
+                sortedList.append(self.sort_json_keys(value[i]))
+            return sortedList
         else:
             return value
 
     def prepare_message(self, header: dict, payload: dict) -> str:
-        if header['type'] is None or header['timestamp'] is None or header['expiry_window'] is None:
+        headerType = self.safe_string(header, 'type')
+        headerTimestamp = self.safe_integer(header, 'timestamp')
+        headerExpiryWindow = self.safe_integer(header, 'expiry_window')
+        if headerType is None or headerTimestamp is None or headerExpiryWindow is None:
             raise ArgumentsRequired(self.id + ' prepareMessage() requires type, timestamp, expiry_window in header')
         data = self.extend(header, {'data': payload})
         sorted = self.sort_json_keys(data)
@@ -3548,7 +3549,7 @@ class pacifica(Exchange, ImplicitAPI):
         signatureBase58 = self.binary_to_base58(signatureBinary)
         return signatureBase58
 
-    def post_action_request(self, operationType: Str, sigPayload: dict, params: dict) -> dict:
+    def post_action_request(self, operationType: str, sigPayload: dict, params: dict) -> dict:
         self.check_required_credentials()  # check credentials every post action
         if operationType == 'None':
             raise ArgumentsRequired(self.id + ' action: ' + operationType + ' postActionRequest() requires "operationType"')

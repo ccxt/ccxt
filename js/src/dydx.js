@@ -525,6 +525,9 @@ export default class dydx extends Exchange {
         }
         const settleId = 'USDC';
         const settle = this.safeCurrencyCode(settleId);
+        if (settle === undefined) {
+            return undefined;
+        }
         const symbol = base + '/' + quote + ':' + settle;
         const contract = true;
         const swap = true;
@@ -763,12 +766,18 @@ export default class dydx extends Exchange {
             request['limit'] = Math.min(limit, 1000);
         }
         if (since !== undefined) {
-            request['fromIso'] = this.iso8601(since);
+            request['fromISO'] = this.iso8601(since);
         }
         const until = this.safeInteger(params, 'until');
         const paramsOmitted = this.omit(params, 'until');
         if (until !== undefined) {
-            request['toIso'] = this.iso8601(until);
+            request['toISO'] = this.iso8601(until);
+        }
+        else if (since !== undefined) {
+            // the indexer returns the newest candles in the range, so the range ends where the limit does
+            const duration = this.parseTimeframe(timeframe) * 1000;
+            const count = (limit !== undefined) ? Math.min(limit, 1000) : 1000;
+            request['toISO'] = this.iso8601(this.sum(since, duration * count));
         }
         const response = await this.indexerGetCandlesPerpetualMarketsMarket(this.extend(request, paramsOmitted));
         //
@@ -1093,7 +1102,6 @@ export default class dydx extends Exchange {
         //
         const marketId = this.safeString(position, 'market');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
         const side = this.safeStringLower(position, 'side');
         let quantity = this.safeString(position, 'size');
         if (side !== 'long') {
@@ -1103,7 +1111,7 @@ export default class dydx extends Exchange {
         return this.safePosition({
             'info': position,
             'id': undefined,
-            'symbol': symbol,
+            'symbol': this.safeString(marketResolved, 'symbol'),
             'entryPrice': this.safeNumber(position, 'entryPrice'),
             'markPrice': undefined,
             'notional': undefined,
@@ -1196,8 +1204,8 @@ export default class dydx extends Exchange {
     }
     signHash(hash, privateKey) {
         const signature = ecdsa(hash.slice(-64), privateKey.slice(-64), secp256k1, undefined);
-        const r = signature['r'];
-        const s = signature['s'];
+        const r = this.safeString(signature, 'r', '');
+        const s = this.safeString(signature, 's', '');
         return {
             'r': r.padStart(64, '0'),
             's': s.padStart(64, '0'),
@@ -1229,23 +1237,30 @@ export default class dydx extends Exchange {
     signDydxTx(privateKey, message, memo, chainId, account, authenticators, fee = undefined) {
         const [encodedTx, signDoc] = this.encodeDydxTxForSigning(message, memo, chainId, account, authenticators, fee);
         const signature = this.signHash(encodedTx, privateKey);
-        return this.encodeDydxTxRaw(signDoc, signature['r'] + signature['s']);
+        const signatureR = this.safeString(signature, 'r', '');
+        const signatureS = this.safeString(signature, 's', '');
+        return this.encodeDydxTxRaw(signDoc, signatureR + signatureS);
     }
     retrieveCredentials() {
         let credentials = this.safeDict(this.options, 'dydxCredentials');
         if (credentials !== undefined) {
-            return credentials;
+            return this.safeDict(this.options, 'dydxCredentials', {});
         }
-        let privateKey = this.safeString(this.options, 'privateKey');
-        if (privateKey === undefined) {
+        const privateKeyOption = this.safeString(this.options, 'privateKey');
+        if (privateKeyOption !== undefined) {
+            credentials = this.retrieveDydxCredentials(privateKeyOption);
+        }
+        else {
             const signature = this.signOnboardingAction();
-            privateKey = this.hashMessage(this.base16ToBinary(signature['r'] + signature['s']));
+            credentials = this.retrieveDydxCredentials(this.hashMessage(this.base16ToBinary(this.safeString(signature, 'r', '') + this.safeString(signature, 's', ''))));
         }
-        credentials = this.retrieveDydxCredentials(privateKey);
-        credentials['privateKey'] = this.binaryToBase16(credentials['privateKey']);
-        credentials['publicKey'] = this.binaryToBase16(credentials['publicKey']);
+        const derived = this.extend({}, credentials);
+        credentials = {
+            'privateKey': this.binaryToBase16(derived['privateKey']),
+            'publicKey': this.binaryToBase16(derived['publicKey']),
+        };
         this.options['dydxCredentials'] = credentials;
-        return credentials;
+        return this.safeDict(this.options, 'dydxCredentials', {});
     }
     async fetchDydxAccount() {
         // required in js
@@ -1278,9 +1293,10 @@ export default class dydx extends Exchange {
         //
         const response = await this.nodeRestGetCosmosAuthV1beta1AccountInfoDydxAddress(request);
         const account = this.safeDict(response, 'info', {});
+        const pubKey = this.safeDict(account, 'pub_key', {});
         account['pub_key'] = {
             // encode with binary key would fail in python
-            'key': account['pub_key']['key'],
+            'key': pubKey['key'],
         };
         this.options['dydxAccount'] = account;
         return this.safeDict(this.options, 'dydxAccount', {});
@@ -1316,7 +1332,7 @@ export default class dydx extends Exchange {
         const isConditional = triggerPrice !== undefined || stopLossPrice !== undefined || takeProfitPrice !== undefined;
         const isMarket = orderType === 'MARKET';
         const timeInForce = this.safeStringUpper(paramsSubAccountId, 'timeInForce', 'GTT');
-        const postOnly = this.isPostOnly(isMarket, undefined, paramsSubAccountId);
+        const postOnly = this.isPostOnly(isMarket, false, paramsSubAccountId);
         const amountStr = this.amountToPrecision(symbol, amount);
         const priceStr = this.priceToPrecision(symbol, price);
         const marketInfo = this.safeDict(market, 'info', {});
@@ -1330,6 +1346,7 @@ export default class dydx extends Exchange {
         let conditionalType = 0;
         let conditionalOrderTriggerSubticks = '0';
         let orderFlag = undefined;
+        let isShortTerm = false;
         let timeInForceNumber = undefined;
         if (timeInForce === 'FOK') {
             throw new InvalidOrder(this.id + ' timeInForce fok has been deprecated');
@@ -1337,6 +1354,7 @@ export default class dydx extends Exchange {
         if (orderType === 'MARKET') {
             // short-term
             orderFlag = 0;
+            isShortTerm = true;
             clientMetadata = 1; // STOP_MARKET / TAKE_PROFIT_MARKET
             if (timeInForce !== undefined) {
                 // default is ioc
@@ -1347,6 +1365,7 @@ export default class dydx extends Exchange {
             if (timeInForce === 'GTT') {
                 // long-term
                 orderFlag = 64;
+                isShortTerm = false;
                 if (postOnly) {
                     timeInForceNumber = 2;
                 }
@@ -1356,6 +1375,7 @@ export default class dydx extends Exchange {
             }
             else {
                 orderFlag = 0;
+                isShortTerm = true;
                 if (timeInForce === 'IOC') {
                     timeInForceNumber = 1;
                 }
@@ -1367,6 +1387,7 @@ export default class dydx extends Exchange {
         if (isConditional) {
             // conditional
             orderFlag = 32;
+            isShortTerm = false;
             if (stopLossPrice !== undefined) {
                 conditionalType = 1;
                 conditionalOrderTriggerSubticks = this.priceToPrecision(symbol, stopLossPrice);
@@ -1381,8 +1402,9 @@ export default class dydx extends Exchange {
         let goodTillBlock = this.safeInteger(paramsSubAccountId, 'goodTillBlock');
         let goodTillBlockTime = undefined;
         const goodTillBlockTimeInSeconds = 2592000;
-        const [goodTillBlockTimeInSecondsOption, paramsGoodTillBlockTimeInSeconds] = this.handleOptionIntegerAndParams(paramsSubAccountId, 'createOrder', 'goodTillBlockTimeInSeconds', goodTillBlockTimeInSeconds); // default is 30 days
-        if (orderFlag === 0) {
+        // default is 30 days
+        const [goodTillBlockTimeInSecondsOption, paramsGoodTillBlockTimeInSeconds] = this.handleOptionIntegerAndParams(paramsSubAccountId, 'createOrder', 'goodTillBlockTimeInSeconds', goodTillBlockTimeInSeconds);
+        if (isShortTerm) {
             if (goodTillBlock === undefined) {
                 // short term order
                 if (latestBlockHeight === undefined) {
@@ -1431,19 +1453,26 @@ export default class dydx extends Exchange {
         const paramsOmitted = this.omit(paramsGoodTillBlockTimeInSeconds, ['reduceOnly', 'reduce_only', 'clientOrderId', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLoss', 'takeProfit', 'latestBlockHeight', 'goodTillBlock', 'goodTillBlockTimeInSeconds', 'subaccountId']);
         const walletAddress = this.getWalletAddress();
         const clobPairId = this.safeInteger(marketInfo, 'clobPairId', 0);
-        const subaccountIdValue = (subaccountIdOption === undefined) ? 0 : subaccountIdOption;
+        let subaccountIdValue = 0;
+        if (subaccountIdOption !== undefined) {
+            subaccountIdValue = subaccountIdOption;
+        }
         const clientOrderIdValue = (clientOrderId === undefined) ? 0 : clientOrderId;
-        const orderFlagValue = (orderFlag === undefined) ? 0 : orderFlag;
+        let orderFlagValue = 0;
+        if (orderFlag !== undefined) {
+            orderFlagValue = orderFlag;
+        }
         const clobPairIdValue = (clobPairId === undefined) ? 0 : clobPairId;
         const orderId = this.createOrderIdFromParts(walletAddress, subaccountIdValue, clientOrderIdValue, orderFlagValue, clobPairIdValue);
         return [orderId, this.extend(signingPayload, paramsOmitted)];
     }
     createOrderIdFromParts(address, subAccountNumber, clientOrderId, orderFlags, clobPairId) {
         const nameSp = this.safeString(this.options, 'namespace', '0f9da948-a6fb-4c45-9edc-4685c3f3317d');
-        const prefixAddress = address + '-' + subAccountNumber.toString();
-        const prefix = this.uuid5(nameSp, prefixAddress);
-        const orderInfo = prefix + '-' + this.numberToString(clientOrderId) + '-' + this.numberToString(clobPairId) + '-' + this.numberToString(orderFlags);
-        return this.uuid5(nameSp, orderInfo);
+        const clientOrderIdString = this.numberToString(clientOrderId);
+        const clobPairIdString = this.numberToString(clobPairId);
+        const orderFlagsString = this.numberToString(orderFlags);
+        const subAccountString = this.numberToString(subAccountNumber);
+        return this.uuid5(nameSp, this.uuid5(nameSp, address + '-' + subAccountString) + '-' + clientOrderIdString + '-' + clobPairIdString + '-' + orderFlagsString);
     }
     async fetchLatestBlockHeight(params = {}) {
         const response = await this.nodeRpcGetAbciInfo(params);
@@ -1504,7 +1533,8 @@ export default class dydx extends Exchange {
         const orderId = orderRequestRes[0];
         const orderRequest = orderRequestRes[1];
         const chainName = this.safeString(this.options, 'chainName');
-        const signedTx = this.signDydxTx(credentials['privateKey'], orderRequest, '', chainName, account, undefined);
+        const privateKey = this.safeString(credentials, 'privateKey', '');
+        const signedTx = this.signDydxTx(privateKey, orderRequest, '', chainName, account, undefined);
         const request = {
             'tx': signedTx,
         };
@@ -1524,10 +1554,13 @@ export default class dydx extends Exchange {
         // }
         //
         const result = this.safeDict(response, 'result');
+        const requestValue = this.safeDict(orderRequest, 'value', {});
+        const requestOrder = this.safeDict(requestValue, 'order', {});
+        const requestOrderId = this.safeDict(requestOrder, 'orderId', {});
         return this.safeOrder({
             'info': result,
             'id': orderId,
-            'clientOrderId': orderRequest['value']['order']['orderId']['clientId'],
+            'clientOrderId': this.safeString(requestOrderId, 'clientId'),
         });
     }
     /**
@@ -1560,19 +1593,19 @@ export default class dydx extends Exchange {
         if (clientOrderId === undefined) {
             throw new ArgumentsRequired(this.id + ' cancelOrder() requires a clientOrderId parameter, cancelling using id is not currently supported.');
         }
-        const idString = id.toString();
+        const idString = this.numberToString(id);
         if (idString.indexOf('-') > -1) {
             throw new NotSupported(this.id + ' cancelOrder() cancelling using id is not currently supported, please use provide the clientOrderId parameter.');
         }
         const goodTillBlockOption = this.safeInteger(paramsOmitted, 'goodTillBlock');
         let goodTillBlock = goodTillBlockOption;
         const goodTillBlockTimeInSeconds = 2592000;
-        const [goodTillBlockTimeInSecondsOption, paramsGoodTillBlockTimeInSeconds] = this.handleOptionIntegerAndParams(paramsOmitted, 'cancelOrder', 'goodTillBlockTimeInSeconds', goodTillBlockTimeInSeconds); // default is 30 days
+        // default is 30 days
+        const [goodTillBlockTimeInSecondsOption, paramsGoodTillBlockTimeInSeconds] = this.handleOptionIntegerAndParams(paramsOmitted, 'cancelOrder', 'goodTillBlockTimeInSeconds', goodTillBlockTimeInSeconds);
         let goodTillBlockTime = undefined;
         const defaultOrderFlags = (isTrigger) ? 32 : 64;
         const orderFlags = this.safeInteger(paramsGoodTillBlockTimeInSeconds, 'orderFlags', defaultOrderFlags);
-        const subAccountId = 0;
-        const subAccountIdOption = this.handleOptionIntegerAndParams(paramsGoodTillBlockTimeInSeconds, 'cancelOrder', 'subAccountId', subAccountId)[0];
+        const [subAccountIdOption] = this.handleOptionIntegerAndParams(paramsGoodTillBlockTimeInSeconds, 'cancelOrder', 'subAccountId', 0);
         if (orderFlags !== 0 && orderFlags !== 64 && orderFlags !== 32) {
             throw new InvalidOrder(this.id + ' invalid orderFlags, allowed values are (0, 64, 32).');
         }
@@ -1593,6 +1626,7 @@ export default class dydx extends Exchange {
         }
         const credentials = this.retrieveCredentials();
         const account = await this.fetchDydxAccount();
+        const marketInfo = this.safeDict(market, 'info', {});
         const cancelPayload = {
             'orderId': {
                 'subaccountId': {
@@ -1601,7 +1635,7 @@ export default class dydx extends Exchange {
                 },
                 'clientId': clientOrderId,
                 'orderFlags': orderFlags,
-                'clobPairId': market['info']['clobPairId'],
+                'clobPairId': marketInfo['clobPairId'],
             },
             'goodTilBlock': goodTillBlock,
             'goodTilBlockTime': goodTillBlockTime,
@@ -1611,7 +1645,8 @@ export default class dydx extends Exchange {
             'value': cancelPayload,
         };
         const chainName = this.safeString(this.options, 'chainName');
-        const signedTx = this.signDydxTx(credentials['privateKey'], signingPayload, '', chainName, account, undefined);
+        const privateKey = this.safeString(credentials, 'privateKey', '');
+        const signedTx = this.signDydxTx(privateKey, signingPayload, '', chainName, account, undefined);
         const request = {
             'tx': signedTx,
         };
@@ -1655,8 +1690,7 @@ export default class dydx extends Exchange {
         if (clientOrderIds === undefined) {
             throw new NotSupported(this.id + ' cancelOrders only support clientOrderIds.');
         }
-        const subAccountId = 0;
-        const [subAccountIdOption, paramsSubAccountId] = this.handleOptionIntegerAndParams(params, 'cancelOrders', 'subAccountId', subAccountId);
+        const [subAccountIdOption, paramsSubAccountId] = this.handleOptionIntegerAndParams(params, 'cancelOrders', 'subAccountId', 0);
         let goodTillBlock = this.safeInteger(paramsSubAccountId, 'goodTillBlock');
         if (goodTillBlock === undefined) {
             const latestBlockHeight = await this.fetchLatestBlockHeight();
@@ -1664,9 +1698,10 @@ export default class dydx extends Exchange {
         }
         const credentials = this.retrieveCredentials();
         const account = await this.fetchDydxAccount();
+        const marketInfo = this.safeDict(market, 'info', {});
         const cancelOrders = {
             'clientIds': clientOrderIds,
-            'clobPairId': market['info']['clobPairId'],
+            'clobPairId': marketInfo['clobPairId'],
         };
         const cancelPayload = {
             'subaccountId': {
@@ -1681,7 +1716,8 @@ export default class dydx extends Exchange {
             'value': cancelPayload,
         };
         const chainName = this.safeString(this.options, 'chainName');
-        const signedTx = this.signDydxTx(credentials['privateKey'], signingPayload, '', chainName, account, undefined);
+        const privateKey = this.safeString(credentials, 'privateKey', '');
+        const signedTx = this.signDydxTx(privateKey, signingPayload, '', chainName, account, undefined);
         const request = {
             'tx': signedTx,
         };
@@ -1827,11 +1863,12 @@ export default class dydx extends Exchange {
         if (code !== undefined) {
             currency = this.currency(code);
         }
-        const response = await this.fetchTransactionsHelper(code, since, limit, this.extend(params, { 'methodName': 'fetchLedger' }));
-        return this.parseLedger(response, currency, since, limit);
+        let rows = [];
+        rows = await this.fetchTransactionsHelper('fetchLedger', code, since, limit, this.omit(params, 'methodName'));
+        return this.parseLedger(rows, currency, since, limit);
     }
     async estimateTxFee(message, memo, account) {
-        const txBytes = this.encodeDydxTxForSimulation(message, memo, account['sequence'], account['pub_key']);
+        const txBytes = this.encodeDydxTxForSimulation(message, memo, this.safeString(account, 'sequence'), this.safeDict(account, 'pub_key', {}));
         const request = {
             'txBytes': txBytes,
         };
@@ -1865,13 +1902,20 @@ export default class dydx extends Exchange {
             gasPrice = this.safeString(feeDenom, 'CHAINTOKEN_GAS_PRICE');
             denom = this.safeString(feeDenom, 'CHAINTOKEN_DENOM');
         }
-        const gasLimit = Math.ceil(this.parseToNumeric(Precise.stringMul(gasUsed, defaultFeeMultiplier)));
+        const gasLimitNum = this.parseNumber(Precise.stringMul(gasUsed, defaultFeeMultiplier));
+        if (gasLimitNum === undefined) {
+            throw new ExchangeError(this.id + ' estimateTxFee() missing gasLimit');
+        }
+        const gasLimit = Math.ceil(gasLimitNum);
         let feeAmount = Precise.stringMul(this.numberToString(gasLimit), gasPrice);
         if (feeAmount === undefined) {
             throw new ExchangeError(this.id + ' estimateTxFee() missing feeAmount');
         }
         if (feeAmount.indexOf('.') >= 0) {
-            feeAmount = this.numberToString(Math.ceil(this.parseToNumeric(feeAmount)));
+            const feeAmountNum = this.parseNumber(feeAmount);
+            if (feeAmountNum !== undefined) {
+                feeAmount = this.numberToString(Math.ceil(feeAmountNum));
+            }
         }
         const feeObj = {
             'amount': feeAmount,
@@ -1916,7 +1960,7 @@ export default class dydx extends Exchange {
         const account = await this.fetchDydxAccount();
         const usd = this.parseToInt(Precise.stringMul(this.numberToString(amount), '1000000'));
         let payload = undefined;
-        let signingPayload = undefined;
+        let signingPayload = {};
         if (fromAccount === 'main') {
             // deposit to subaccount
             if (toSubaccountId === undefined) {
@@ -1958,7 +2002,8 @@ export default class dydx extends Exchange {
         }
         const txFee = await this.estimateTxFee(signingPayload, '', account);
         const chainName = this.safeString(this.options, 'chainName');
-        const signedTx = this.signDydxTx(credentials['privateKey'], signingPayload, '', chainName, account, undefined, txFee);
+        const privateKey = this.safeString(credentials, 'privateKey', '');
+        const signedTx = this.signDydxTx(privateKey, signingPayload, '', chainName, account, undefined, txFee);
         const request = {
             'tx': signedTx,
         };
@@ -2041,7 +2086,7 @@ export default class dydx extends Exchange {
         if (code !== undefined) {
             currency = this.currency(code);
         }
-        const response = await this.fetchTransactionsHelper(code, since, limit, this.extend(params, { 'methodName': 'fetchTransfers' }));
+        const response = await this.fetchTransactionsHelper('fetchTransfers', code, since, limit, this.omit(params, 'methodName'));
         const transferIn = this.filterBy(response, 'type', 'TRANSFER_IN');
         const transferOut = this.filterBy(response, 'type', 'TRANSFER_OUT');
         const rows = this.arrayConcat(transferIn, transferOut);
@@ -2112,7 +2157,8 @@ export default class dydx extends Exchange {
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     async withdraw(code, amount, address, params = {}) {
-        const [tag, paramsWithdrawTag] = this.handleParamString(params, 'tag');
+        const tag = this.safeString(params, 'tag');
+        const paramsWithdrawTag = this.omit(params, 'tag');
         if (code !== 'USDC') {
             throw new NotSupported(this.id + ' withdraw() only support USDC');
         }
@@ -2143,7 +2189,8 @@ export default class dydx extends Exchange {
         };
         const txFee = await this.estimateTxFee(signingPayload, tag, account);
         const chainName = this.safeString(this.options, 'chainName');
-        const signedTx = this.signDydxTx(credentials['privateKey'], signingPayload, tag, chainName, account, undefined, txFee);
+        const privateKey = this.safeString(credentials, 'privateKey', '');
+        const signedTx = this.signDydxTx(privateKey, signingPayload, tag, chainName, account, undefined, txFee);
         const request = {
             'tx': signedTx,
         };
@@ -2186,7 +2233,7 @@ export default class dydx extends Exchange {
         if (code !== undefined) {
             currency = this.currency(code);
         }
-        const response = await this.fetchTransactionsHelper(code, since, limit, this.extend(params, { 'methodName': 'fetchWithdrawals' }));
+        const response = await this.fetchTransactionsHelper('fetchWithdrawals', code, since, limit, this.omit(params, 'methodName'));
         const rows = this.filterBy(response, 'type', 'WITHDRAWAL');
         return this.parseTransactions(rows, currency, since, limit);
     }
@@ -2211,7 +2258,7 @@ export default class dydx extends Exchange {
         if (code !== undefined) {
             currency = this.currency(code);
         }
-        const response = await this.fetchTransactionsHelper(code, since, limit, this.extend(params, { 'methodName': 'fetchDeposits' }));
+        const response = await this.fetchTransactionsHelper('fetchDeposits', code, since, limit, this.omit(params, 'methodName'));
         const rows = this.filterBy(response, 'type', 'DEPOSIT');
         return this.parseTransactions(rows, currency, since, limit);
     }
@@ -2236,16 +2283,14 @@ export default class dydx extends Exchange {
         if (code !== undefined) {
             currency = this.currency(code);
         }
-        const response = await this.fetchTransactionsHelper(code, since, limit, this.extend(params, { 'methodName': 'fetchDepositsWithdrawals' }));
+        const response = await this.fetchTransactionsHelper('fetchDepositsWithdrawals', code, since, limit, this.omit(params, 'methodName'));
         const withdrawals = this.filterBy(response, 'type', 'WITHDRAWAL');
         const deposits = this.filterBy(response, 'type', 'DEPOSIT');
         const rows = this.arrayConcat(withdrawals, deposits);
         return this.parseTransactions(rows, currency, since, limit);
     }
-    async fetchTransactionsHelper(code = undefined, since = undefined, limit = undefined, params = {}) {
-        const methodName = this.safeString(params, 'methodName');
-        const paramsOmitted = this.omit(params, 'methodName');
-        const [userAddress, paramsPublicAddress] = this.handlePublicAddress(methodName, paramsOmitted);
+    async fetchTransactionsHelper(methodName, code = undefined, since = undefined, limit = undefined, params = {}) {
+        const [userAddress, paramsPublicAddress] = this.handlePublicAddress(methodName, params);
         const [subAccountNumber, paramsSubAccountNumber] = this.handleOptionStringAndParams(paramsPublicAddress, methodName, 'subAccountNumber', '0');
         const request = {
             'address': userAddress,
@@ -2431,7 +2476,7 @@ export default class dydx extends Exchange {
         //     }
         // }
         //
-        const data = this.safeDict(response, 'subaccount');
+        const data = this.safeDict(response, 'subaccount', {});
         return this.parseBalance(data);
     }
     parseBalance(response) {
@@ -2457,8 +2502,8 @@ export default class dydx extends Exchange {
         const dydxAccount = this.safeDict(this.options, 'dydxAccount');
         if (dydxAccount !== undefined) {
             // return dydxAccount;
-            const wallet = this.safeString(dydxAccount, 'address');
-            if (wallet !== undefined) {
+            const wallet = this.safeString(dydxAccount, 'address', '');
+            if (wallet !== '') {
                 return wallet;
             }
         }
@@ -2472,13 +2517,12 @@ export default class dydx extends Exchange {
         if (apiUrl === undefined) {
             throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
-        let url = apiUrl;
+        let url = apiUrl + '/' + pathWithParams;
         const paramsOmitted = this.omit(params, this.extractParams(path));
         const paramsSorted = this.keysort(paramsOmitted);
-        url += '/' + pathWithParams;
         if (method === 'GET') {
             if (Object.keys(paramsSorted).length > 0) {
-                url += '?' + this.urlencode(paramsSorted);
+                url = apiUrl + '/' + pathWithParams + '?' + this.urlencode(paramsSorted);
             }
         }
         else {
@@ -2491,7 +2535,7 @@ export default class dydx extends Exchange {
         const bodyResult = requestBody;
         return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if ((response === undefined) || (response === null)) {
             return undefined; // fallback to default error handler
         }
@@ -2523,6 +2567,8 @@ export default class dydx extends Exchange {
         // rewrite testnet parameters
         this.options['chainName'] = 'dydx-testnet-4';
         this.options['chainId'] = 11155111;
-        this.options['feeDenom']['CHAINTOKEN_DENOM'] = 'adv4tnt';
+        const feeDenomDict = this.safeDict(this.options, 'feeDenom', {});
+        feeDenomDict['CHAINTOKEN_DENOM'] = 'adv4tnt';
+        this.options['feeDenom'] = feeDenomDict;
     }
 }

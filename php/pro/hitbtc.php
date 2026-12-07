@@ -16,11 +16,11 @@ use ccxt\pro\ArrayCacheBySymbolById;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class hitbtc extends \ccxt\async\hitbtc {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), $this->describe_data());
     }
 
-    public function describe_data(): mixed {
+    public function describe_data(): array {
         return array(
             'has' => array(
                 'ws' => true,
@@ -102,7 +102,8 @@ class hitbtc extends \ccxt\async\hitbtc {
          * @return {array} response from exchange
          */
         $this->check_required_credentials();
-        $url = $this->urls['api']['ws']['private'];
+        $wsUrls = $this->safe_dict($this->urls['api'], 'ws');
+        $url = $this->safe_string($wsUrls, 'private');
         $messageHash = 'authenticated';
         $client = $this->client($url);
         $future = $client->reusableFuture($messageHash);
@@ -164,11 +165,13 @@ class hitbtc extends \ccxt\async\hitbtc {
         $symbolsNormalized = $this->market_symbols($symbols);
         $isBatch = mb_strpos($name, 'batch') !== false;
         $resolvedPerSymbol = !$isBatch || ($messageHashPrefix === 'orderbooks'); // handleOrderBook resolves only per-symbol hashes, also on the batch channels
-        $url = $this->urls['api']['ws']['public'];
+        $wsUrls = $this->safe_dict($this->urls['api'], 'ws');
+        $url = $this->safe_string($wsUrls, 'public');
         $messageHashes = array();
         if ($symbolsNormalized !== null && $resolvedPerSymbol) {
             for ($i = 0; $i < count($symbolsNormalized); $i++) {
-                $messageHashes[] = $messageHashPrefix . '::' . $symbolsNormalized[$i];
+                $symbolId = $symbolsNormalized[$i];
+                $messageHashes[] = $messageHashPrefix . '::' . $symbolId;
             }
         } else {
             $messageHashes[] = $messageHashPrefix;
@@ -242,11 +245,13 @@ class hitbtc extends \ccxt\async\hitbtc {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $url = $this->urls['api']['ws']['private'];
+        $wsUrls = $this->safe_dict($this->urls['api'], 'ws');
+        $url = $this->safe_string($wsUrls, 'private');
         $splitName = explode('_subscribe', $name);
-        $messageHash = $this->safe_string($splitName, 0, '');
+        $messageHashBase = $this->safe_string($splitName, 0, '');
+        $messageHash = $messageHashBase;
         if ($symbol !== null) {
-            $messageHash = $messageHash . '::' . $symbol;
+            $messageHash = $messageHashBase . '::' . $symbol;
         }
         $requestId = $this->incrementing_nonce();
         $subscribe = array(
@@ -274,8 +279,10 @@ class hitbtc extends \ccxt\async\hitbtc {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $url = $this->urls['api']['ws']['private'];
-        $messageHash = (string) $this->incrementing_nonce();
+        $wsUrls = $this->safe_dict($this->urls['api'], 'ws');
+        $url = $this->safe_string($wsUrls, 'private');
+        $requestId = $this->incrementing_nonce();
+        $messageHash = $this->number_to_string($requestId);
         $subscribe = array(
             'method' => $name,
             'params' => $params,
@@ -378,7 +385,7 @@ class hitbtc extends \ccxt\async\hitbtc {
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_symbol($marketId, $market);
             $item = $data[$marketId];
             $messageHash = 'orderbooks::' . $symbol;
             if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
@@ -411,12 +418,6 @@ class hitbtc extends \ccxt\async\hitbtc {
         $price = $this->safe_number($delta, 0);
         $amount = $this->safe_number($delta, 1);
         $bookside->store($price, $amount);
-    }
-
-    public function handle_deltas(mixed $bookside, array $deltas) {
-        for ($i = 0; $i < count($deltas); $i++) {
-            $this->handle_delta($bookside, $deltas[$i]);
-        }
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -489,8 +490,11 @@ class hitbtc extends \ccxt\async\hitbtc {
             ),
         );
         $newTickers = Async\await($this->subscribe_public($name, 'tickers', $symbolsNormalized, $this->deep_extend($request, $paramsOmitted)));
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        $isBatch = mb_strpos($name, 'batch') !== false;
+        $resolvedPerSymbol = !$isBatch && ($symbolsNormalized !== null);
         if ($this->newUpdates) {
-            if ((gettype($newTickers) !== 'array' || array_keys($newTickers) !== array_keys(array_keys($newTickers)))) {
+            if ($resolvedPerSymbol) {
                 $tickers = array();
                 $newTickersSymbol = $this->safe_string($newTickers, 'symbol');
                 if ($newTickersSymbol !== null) {
@@ -548,10 +552,10 @@ class hitbtc extends \ccxt\async\hitbtc {
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
-            $ticker = $this->parse_ws_ticker($data[$marketId], $market);
+            $symbol = $this->safe_symbol($marketId, $market);
+            $ticker = $this->parse_ws_ticker($this->safe_dict($data, $marketId, array()), $market);
             $this->tickers[$symbol] = $ticker;
-            $result[] = $ticker;
+            $result[$symbol] = $ticker;
             $messageHash = $topic . '::' . $symbol;
             $client->resolve($ticker, $messageHash);
         }
@@ -647,8 +651,10 @@ class hitbtc extends \ccxt\async\hitbtc {
             ),
         );
         $newTickers = Async\await($this->subscribe_public($name, 'bidask', $symbolsNormalized, $this->deep_extend($request, $paramsOmitted)));
+        // a per-symbol hash resolves one ticker, the batch hash resolves the list
+        $isBatch = mb_strpos($name, 'batch') !== false;
         if ($this->newUpdates) {
-            if ((gettype($newTickers) !== 'array' || array_keys($newTickers) !== array_keys(array_keys($newTickers)))) {
+            if (!$isBatch) {
                 $tickers = array();
                 $newTickersSymbol = $this->safe_string($newTickers, 'symbol');
                 if ($newTickersSymbol !== null) {
@@ -682,10 +688,10 @@ class hitbtc extends \ccxt\async\hitbtc {
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
-            $ticker = $this->parse_ws_bid_ask($data[$marketId], $market);
+            $symbol = $this->safe_symbol($marketId, $market);
+            $ticker = $this->parse_ws_bid_ask($this->safe_dict($data, $marketId, array()), $market);
             $this->bidsasks[$symbol] = $ticker;
-            $result[] = $ticker;
+            $result[$symbol] = $ticker;
             $messageHash = $topic . '::' . $symbol;
             $client->resolve($ticker, $messageHash);
         }
@@ -696,7 +702,7 @@ class hitbtc extends \ccxt\async\hitbtc {
         $timestamp = $this->safe_integer($ticker, 't');
         $bidAskSymbol = null;
         if ($market !== null) {
-            $bidAskSymbol = $market['symbol'];
+            $bidAskSymbol = $this->safe_string($market, 'symbol');
         }
         return $this->safe_ticker(array(
             'symbol' => $bidAskSymbol,
@@ -816,13 +822,13 @@ class hitbtc extends \ccxt\async\hitbtc {
             $marketId = $marketIds[$i];
             $market = $this->safe_market($marketId);
             $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_symbol($marketId, $market);
             $stored = $this->safe_value($this->trades, $symbol);
             if ($stored === null) {
                 $stored = new ArrayCache($tradesLimit);
                 $this->trades[$symbol] = $stored;
             }
-            $trades = $this->parse_ws_trades($data[$marketId], $market);
+            $trades = $this->parse_ws_trades($this->safe_list($data, $marketId, array()), $market);
             for ($j = 0; $j < count($trades); $j++) {
                 $stored->append($trades[$j]);
             }
@@ -892,14 +898,15 @@ class hitbtc extends \ccxt\async\hitbtc {
         $period = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $name = 'candles/' . $period;
         $market = $this->market($symbol);
-        $request = array(
-            'params' => array(
-                'symbols' => array( $market['id'] ),
-            ),
+        $subscribeParams = array(
+            'symbols' => array( $market['id'] ),
         );
         if ($limit !== null) {
-            $request['params']['limit'] = $limit;
+            $subscribeParams['limit'] = $limit;
         }
+        $request = array(
+            'params' => $subscribeParams,
+        );
         $ohlcv = Async\await($this->subscribe_public($name, $name, array( $symbol ), $this->deep_extend($request, $params)));
         $limitResolved = $limit;
         if ($this->newUpdates) {
@@ -980,7 +987,7 @@ class hitbtc extends \ccxt\async\hitbtc {
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_symbol($marketId, $market);
             $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
             $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
             if ($stored === null) {
@@ -1128,29 +1135,30 @@ class hitbtc extends \ccxt\async\hitbtc {
             $limit = $this->safe_integer($this->options, 'ordersLimit');
             $this->orders = new ArrayCacheBySymbolById($limit);
         }
-        $data = $this->safe_value($message, 'params', array());
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
+        $dataDict = $this->safe_dict($message, 'params');
+        if ($dataDict !== null) {
+            $this->handle_order_helper($client, $message, $dataDict);
+        } else {
+            $data = $this->safe_list($message, 'params', array());
             for ($i = 0; $i < count($data); $i++) {
                 $order = $data[$i];
                 $this->handle_order_helper($client, $message, $order);
             }
-        } else {
-            $this->handle_order_helper($client, $message, $data);
         }
         return $message;
     }
 
     public function handle_order_helper(Client $client, array $message, array $order) {
-        $orders = $this->orders;
-        if ($orders === null) {
+        if ($this->orders === null) {
             return;
         }
+        $orders = $this->orders;
         $marketId = $this->safe_string_lower_2($order, 'instrument', 'symbol');
         $method = $this->safe_string($message, 'method', '');
         $splitMethod = explode('_order', $method);
         $messageHash = $this->safe_string($splitMethod, 0);
         $symbol = $this->safe_symbol($marketId);
-        $parsed = $this->parse_order($order);
+        $parsed = $this->parse_order($this->extend(array(), $order));
         $orders->append($parsed);
         $client->resolve($orders, $messageHash);
         if ($messageHash !== null) {
@@ -1460,7 +1468,7 @@ class hitbtc extends \ccxt\async\hitbtc {
             $request['symbol'] = $market['id'];
         }
         list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOpenOrdersWs', $market, $params);
-        $marginMode = $this->handle_margin_mode_and_params('fetchOpenOrdersWs', $paramsMarketType)[0];
+        list($marginMode) = $this->handle_margin_mode_and_params('fetchOpenOrdersWs', $paramsMarketType);
         if ($marketType === 'swap') {
             return Async\await($this->trade_request('futures_get_orders', $request));
         } elseif (($marketType === 'margin') || ($marginMode !== null)) {
@@ -1495,7 +1503,7 @@ class hitbtc extends \ccxt\async\hitbtc {
         // in that window invisible to the consumer forever (same class as
         // issue #26773); the free/used/total aggregates are rebuilt from the
         // merged currencies by safeBalance
-        $balance = $this->parse_balance($params);
+        $balance = $this->parseBalanceList($params);
         if ($this->balance === null) {
             $this->balance = array();
         }
@@ -1548,17 +1556,18 @@ class hitbtc extends \ccxt\async\hitbtc {
         //    }
         //
         $messageHash = $this->safe_string($message, 'id');
-        $result = $this->safe_value($message, 'result', array());
-        if ((gettype($result) === 'array' && array_keys($result) === array_keys(array_keys($result)))) {
+        $rows = $this->safe_list($message, 'result');
+        if ($rows === null) {
+            $parsedOrder = $this->parse_ws_order($this->safe_dict($message, 'result', array()));
+            $client->resolve($parsedOrder, $messageHash);
+        } else {
             $parsedOrders = array();
-            for ($i = 0; $i < count($result); $i++) {
-                $parsedOrder = $this->parse_ws_order($result[$i]);
+            $rowsLength = count($rows);
+            for ($i = 0; $i < $rowsLength; $i++) {
+                $parsedOrder = $this->parse_ws_order($this->safe_dict($rows, $i, array()));
                 $parsedOrders[] = $parsedOrder;
             }
             $client->resolve($parsedOrders, $messageHash);
-        } else {
-            $parsedOrder = $this->parse_ws_order($result);
-            $client->resolve($parsedOrder, $messageHash);
         }
         return $message;
     }
@@ -1592,7 +1601,7 @@ class hitbtc extends \ccxt\async\hitbtc {
                 'spot_balance' => array($this, 'handle_balance'),
                 'futures_balance' => array($this, 'handle_balance'),
             );
-            $method = ($channel === null) ? null : $this->safe_value($methods, $channel);
+            $method = $this->safe_value($methods, $channel);
             if ($method !== null) {
                 $method($client, $message);
             }
@@ -1610,10 +1619,11 @@ class hitbtc extends \ccxt\async\hitbtc {
             if (($result === true) && !(is_array($message) && array_key_exists('id' ?? '', $message))) {
                 $this->handle_authenticate($client, $message);
             }
-            if ((gettype($result) === 'array' && array_keys($result) === array_keys(array_keys($result)))) {
+            $rows = $this->safe_list($message, 'result');
+            if ($rows !== null) {
                 // to do improve this, not very reliable right now
-                $first = $this->safe_dict($result, 0, array());
-                $arrayLength = count($result);
+                $first = $this->safe_dict($rows, 0, array());
+                $arrayLength = count($rows);
                 if (($arrayLength === 0) || (is_array($first) && array_key_exists('client_order_id' ?? '', $first))) {
                     $this->handle_order_request($client, $message);
                 }
@@ -1645,7 +1655,7 @@ class hitbtc extends \ccxt\async\hitbtc {
                 $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
                 $messageHashes = $this->safe_list($subscription, 'messageHashes', array());
                 for ($j = 0; $j < count($subMessageHashes); $j++) {
-                    $this->clean_unsubscription($client, $subMessageHashes[$j], $messageHashes[$j]);
+                    $this->clean_unsubscription($client, $this->safe_string($subMessageHashes, $j), $this->safe_string($messageHashes, $j));
                 }
                 $this->clean_cache($subscription);
                 return;
@@ -1660,9 +1670,9 @@ class hitbtc extends \ccxt\async\hitbtc {
         //        "result": true
         //    }
         //
-        $success = $this->safe_bool($message, 'result');
+        $success = $this->safe_bool($message, 'result', false);
         $messageHash = 'authenticated';
-        if ($success === true) {
+        if ($success) {
             $future = $this->safe_value($client->futures, $messageHash);
             $future->resolve(true);
         } else {

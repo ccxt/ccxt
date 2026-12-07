@@ -1,11 +1,12 @@
 package tests.exchange.ws;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import tests.exchange.*;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -14,7 +15,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchOrderBookForSymbols extends BaseTest {
-    public CompletableFuture<Object> testWatchOrderBookForSymbols(Exchange exchange, Object skippedProperties, Object symbols)
+    public CompletableFuture<Object> testWatchOrderBookForSymbols(Exchange exchange, Map<String, Object> skippedProperties, List<String> symbols)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -24,21 +25,22 @@ public class TestWatchOrderBookForSymbols extends BaseTest {
         // loop has to be bounded by the deadline alone. waiting for every requested
         // symbol to be seen would hang forever whenever one of them stays idle.
         Integer maxIdleTime = 5000;
-        Object currentTime = exchange.milliseconds();
-        Object deadline = Helpers.add(currentTime, 15000);
+        Long currentTime = exchange.milliseconds();
+        Long deadline = (currentTime + 15000L);
         Boolean idle = false;
-        while ((Helpers.isLessThan(currentTime, deadline)) && !Boolean.TRUE.equals(idle))
+        while (((deadline != null && (currentTime == null || currentTime < deadline))) && !Boolean.TRUE.equals(idle))
         {
             Object response = null;
             Boolean succeeded = true;
-            Object startTime = exchange.milliseconds();
+            Long startTime = exchange.milliseconds();
             try
             {
-                response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchOrderBookForSymbols", new Object[]{symbols, (Long) null, new HashMap<String, Object>() {{}}})).join();
+                response = (exchange.watchOrderBookForSymbols(symbols, (Long) null, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
                 // interim workaround for InvalidNonce raised by the c# runtime
-                if (!Helpers.isTrue(TestSharedMethods.isTemporaryFailure(e)) && !(Helpers.isInstance(e, InvalidNonce.class)))
+                if (!TestSharedMethods.isTemporaryFailure(eCause) && !((eCause instanceof InvalidNonce)))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -49,8 +51,8 @@ public class TestWatchOrderBookForSymbols extends BaseTest {
             {
                 TestOrderBook.testOrderBook(exchange, skippedProperties, method, response, null);
                 TestSharedMethods.AssertInArray(exchange, skippedProperties, method, response, "symbol", symbols);
-                Object elapsed = Helpers.subtract(currentTime, startTime);
-                if (Helpers.isGreaterThan(elapsed, maxIdleTime))
+                Long elapsed = (currentTime - startTime);
+                if ((elapsed != null && (maxIdleTime == null || elapsed > maxIdleTime)))
                 {
                     idle = true;
                 }
