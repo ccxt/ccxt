@@ -106,10 +106,10 @@ fn materialize_book(v: &Value) -> Value {
     Value::Map(out)
 }
 
-// JSON text -> Value. Parsing is an exchange method in the library now, any venue will do.
+// JSON text -> Value, numbers kept as numbers (the library's own parse_json quotes them, which is
+// meant for exchange responses, not for arguments typed on the command line).
 fn json_parse(text: &str) -> Value {
-    let ex = ccxt::Binance::with_config(ccxt::Config::new());
-    ex.parse_json_value(Value::Str(text.to_string().into()))
+    serde_json::from_str::<serde_json::Value>(text).map(Value::from).unwrap_or(Value::Null)
 }
 
 // ── arg parsing ──────────────────────────────────────────────────────────────
