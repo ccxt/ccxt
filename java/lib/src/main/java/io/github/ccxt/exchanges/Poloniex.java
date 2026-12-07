@@ -14,6 +14,7 @@ import io.github.ccxt.types.Leverage;
 import io.github.ccxt.types.MarginModification;
 import io.github.ccxt.types.MarketInterface;
 import io.github.ccxt.types.OHLCV;
+import io.github.ccxt.types.OpenInterest;
 import io.github.ccxt.types.Order;
 import io.github.ccxt.types.OrderBook;
 import io.github.ccxt.types.Pair;
@@ -98,6 +99,7 @@ public class Poloniex extends PoloniexApi
                 put( "fetchMarkets", true );
                 put( "fetchMyTrades", true );
                 put( "fetchOHLCV", true );
+                put( "fetchOpenInterest", true );
                 put( "fetchOpenInterestHistory", false );
                 put( "fetchOpenOrder", false );
                 put( "fetchOpenOrders", true );
@@ -3578,6 +3580,71 @@ public class Poloniex extends PoloniexApi
             put( "86400000", "24h" );
         }};
         return this.safeString(intervals, interval, interval);
+    }
+
+    /**
+     * @method
+     * @name poloniex#fetchOpenInterest
+     * @description retrieves the open interest of a contract trading pair
+     * @see https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
+     */
+    public CompletableFuture<OpenInterest> fetchOpenInterest(String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenInterestCore(symbol, parameters)).thenApply(OpenInterest::new);
+    }
+
+    private Object fetchOpenInterestCore(String symbol, Map<String, Object> parameters)
+    {
+
+        (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        Map<String, Object> market = this.market(symbol);
+        if (!Boolean.TRUE.equals(this.safeBool(market, "swap", false)))
+        {
+            throw new BadSymbol((this.id + " fetchOpenInterest() supports swap contracts only")) ;
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "symbol", market.get("id") );
+        }};
+        Map<String, Object> response = (this.swapPublicGetV3MarketOpenInterest(this.extend(request, parameters))).join();
+        //
+        //    {
+        //        "code": 200,
+        //        "msg": "Success",
+        //        "data": {
+        //            "s": "BTC_USDT_PERP",
+        //            "oInterest": "110148"
+        //        }
+        //    }
+        //
+        Map<String, Object> data = this.safeDict(response, "data", new HashMap<String, Object>() {{}});
+        return this.parseOpenInterest(data, market);
+
+    }
+
+    public Map<String, Object> parseOpenInterest(Object interest, Map<String, Object> market)
+    {
+        //
+        //    {
+        //        "s": "BTC_USDT_PERP",
+        //        "oInterest": "110148"
+        //    }
+        //
+        String marketId = this.safeString(interest, "s");
+        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
+        // oInterest counts contracts, the unified amount is denominated in the base currency
+        String contractSize = this.safeString(marketResolved, "contractSize");
+        String contracts = this.safeString(interest, "oInterest");
+        return this.safeOpenInterest(new HashMap<String, Object>() {{
+            put( "info", interest );
+            put( "symbol", marketResolved.get("symbol") );
+            put( "openInterestAmount", Poloniex.this.parseNumber(Precise.stringMul(contracts, contractSize)) );
+            put( "openInterestValue", null );
+            put( "timestamp", null );
+            put( "datetime", null );
+        }}, marketResolved);
     }
 
     /**

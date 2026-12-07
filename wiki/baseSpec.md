@@ -4703,6 +4703,7 @@ retrieves the open interest of a contract trading pair
 [pacifica](/exchanges/pacifica.md#fetchopeninterest)
 [paradex](/exchanges/paradex.md#fetchopeninterest)
 [phemex](/exchanges/phemex.md#fetchopeninterest)
+[poloniex](/exchanges/poloniex.md#fetchopeninterest)
 [polymarket](/exchanges/polymarket.md#fetchopeninterest)
 [weex](/exchanges/weex.md#fetchopeninterest)
 [woofipro](/exchanges/woofipro.md#fetchopeninterest)
