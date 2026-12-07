@@ -4752,8 +4752,10 @@ impl Okx {
         m.insert("50026".to_string(), Value::Str("ExchangeNotAvailable".into()));
         m.insert("50027".to_string(), Value::Str("PermissionDenied".into()));
         m.insert("50028".to_string(), Value::Str("ExchangeError".into()));
+        m.insert("50030".to_string(), Value::Str("PermissionDenied".into()));
+        m.insert("50040".to_string(), Value::Str("RateLimitExceeded".into()));
         m.insert("50044".to_string(), Value::Str("BadRequest".into()));
-        m.insert("50061".to_string(), Value::Str("ExchangeError".into()));
+        m.insert("50061".to_string(), Value::Str("RateLimitExceeded".into()));
         m.insert("50062".to_string(), Value::Str("ExchangeError".into()));
         m.insert("50100".to_string(), Value::Str("ExchangeError".into()));
         m.insert("50101".to_string(), Value::Str("AuthenticationError".into()));
@@ -4771,6 +4773,8 @@ impl Okx {
         m.insert("50113".to_string(), Value::Str("AuthenticationError".into()));
         m.insert("50114".to_string(), Value::Str("AuthenticationError".into()));
         m.insert("50115".to_string(), Value::Str("BadRequest".into()));
+        m.insert("50120".to_string(), Value::Str("PermissionDenied".into()));
+        m.insert("50123".to_string(), Value::Str("PermissionDenied".into()));
         m.insert("51000".to_string(), Value::Str("BadRequest".into()));
         m.insert("51001".to_string(), Value::Str("BadSymbol".into()));
         m.insert("51002".to_string(), Value::Str("BadSymbol".into()));
@@ -4861,6 +4865,8 @@ impl Okx {
         m.insert("51162".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("51163".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("51166".to_string(), Value::Str("InvalidOrder".into()));
+        m.insert("51169".to_string(), Value::Str("InvalidOrder".into()));
+        m.insert("51170".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("51174".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("51185".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("51201".to_string(), Value::Str("InvalidOrder".into()));

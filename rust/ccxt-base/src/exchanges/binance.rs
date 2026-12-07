@@ -10038,6 +10038,10 @@ impl Binance {
         let sandboxMode: bool = self.safe_bool_k_opt(&self.options, "sandboxMode", &[Value::Bool(false)]).unwrap_or(false);
         let demoMode: bool = self.safe_bool_k_opt(&self.options, "enableDemoTrading", &[Value::Bool(false)]).unwrap_or(false);
         let isDemoEnv: bool = (demoMode || sandboxMode);
+        let canFetchStockMarkets: bool = (!isDemoEnv) && ((self.apiKey.is_some()) && (self.apiKey.as_deref() != Some("")));
+        if canFetchStockMarkets && self.in_array(Value::Str("spot".into()), &rawFetchMarkets) && self.in_array(Value::Str("stock".into()), &rawFetchMarkets) {
+            panic!("{}", crate::exchange_errors::exchange_error(format!("{}{}", self.id, " fetchMarkets() cannot load spot and stock markets together because they share the same symbol namespace")));
+        }
         let mut fetchMarkets: crate::value::List = std::sync::Arc::new(Vec::new());
         {
                         let mut i: i64 = 0;
@@ -10072,7 +10076,7 @@ impl Binance {
             }  else if (marketType.as_deref() == Some("option")) {
                 promisesRaw.push(self.eapi_public_get_exchange_info(&[&params]).await);
             }  else if (marketType.as_deref() == Some("stock")) {
-                if (!isDemoEnv) && ((self.apiKey.is_some()) && (self.apiKey.as_deref() != Some(""))) {
+                if canFetchStockMarkets {
                     promisesRaw.push(self.sapi_get_equity_market_exchange_info(&[&params]).await);
                 }
             }  else {
