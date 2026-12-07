@@ -15,7 +15,7 @@ import type { Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, Fun
  * @augments Exchange
  */
 export default class weex extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'weex',
             'name': 'Weex',
@@ -712,7 +712,7 @@ export default class weex extends Exchange {
         });
     }
 
-    override nonce (): number {
+    override nonce (): int {
         return this.milliseconds () - this.safeInteger (this.options, 'timeDifference', 0);
     }
 
@@ -892,7 +892,7 @@ export default class weex extends Exchange {
         const networks: Dict = {};
         const chains: Dict[] = this.safeList (rawCurrency, 'networkList', []);
         for (let j = 0; j < chains.length; j++) {
-            const chain = this.safeDict (chains, j);
+            const chain = this.safeDict (chains, j, {});
             const networkId = this.safeString (chain, 'network');
             const networkCode = this.networkIdToCode (networkId, code);
             if (networkCode !== undefined) {
@@ -1069,7 +1069,11 @@ export default class weex extends Exchange {
             amountPrecision = this.parseNumber (amountPrecisionString);
             pricePrecision = this.parseNumber (pricePrecisionString);
         }
-        const fees = this.safeDict (this.fees, isSpot ? 'spot' : 'contract', {});
+        let feesKey: string = 'contract';
+        if (isSpot) {
+            feesKey = 'spot';
+        }
+        const fees = this.safeDict (this.fees, feesKey, {});
         if (id === undefined) {
             throw new ExchangeError (this.id + ' method() missing id');
         }
@@ -1240,7 +1244,7 @@ export default class weex extends Exchange {
         }
         const results: Dict[] = [];
         for (let i = 0; i < response.length; i++) {
-            const rawTicker = response[i];
+            const rawTicker = this.safeDict (response, i, {});
             // book tickers have no markPrice, so resolve the market from the endpoint type to disambiguate the spot/swap market id in parseTicker
             const marketId = this.safeString (rawTicker, 'symbol');
             const tickerMarket = this.safeMarket (marketId, undefined, undefined, marketType);
@@ -1312,7 +1316,7 @@ export default class weex extends Exchange {
         const marketId = this.safeString (ticker, 'symbol');
         const markPrice = this.safeString (ticker, 'markPrice');
         let marketType = 'spot';
-        if ((markPrice !== undefined) || ((market !== undefined) && (market['contract'] === true))) {
+        if ((markPrice !== undefined) || ((market !== undefined) && (this.safeBool (market, 'contract', false)))) {
             // 24hr swap tickers carry markPrice, but book tickers do not, so also honor the market resolved by the caller
             marketType = 'swap';
         }
@@ -1411,7 +1415,7 @@ export default class weex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['contract'] !== true) {
+        if (!this.safeBool (market, 'contract', false)) {
             throw new NotSupported (this.id + ' fetchMarkPrice() supports contract markets only');
         }
         const [ priceType, paramsPriceType ] = this.handleOptionStringAndParams (params, 'fetchMarkPrice', 'priceType', 'MARK'); // the endpoint defaults to INDEX
@@ -1493,7 +1497,7 @@ export default class weex extends Exchange {
             request['limit'] = 200; // default is 15, max is 200
         }
         let response = undefined;
-        if (market['spot'] === true) {
+        if (this.safeBool (market, 'spot', false)) {
             response = await this.publicGetApiV3MarketDepth (this.extend (request, params));
         } else {
             response = await this.contractGetCapiV3MarketDepth (this.extend (request, params));
@@ -1542,7 +1546,7 @@ export default class weex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['spot'] === true) {
+        if (this.safeBool (market, 'spot', false)) {
             return await this.fetchSpotOHLCV (symbol, timeframe, since, limit, params);
         } else {
             return await this.fetchContractOHLCV (symbol, timeframe, since, limit, params);
@@ -1626,17 +1630,20 @@ export default class weex extends Exchange {
             if (priceType !== undefined) {
                 request['priceType'] = priceType;
             }
-            let startTime: Int = since;
-            let endTime: Int = until;
             const now = this.milliseconds ();
+            let startTime: Int = since;
+            let endTime = now;
+            if (until !== undefined) {
+                endTime = until;
+            }
             if ((since === undefined) || (until === undefined)) {
-                const duration = this.parseTimeframe (timeframe) * 1000;
+                const duration = this.parseToInt (this.parseTimeframe (timeframe) * 1000);
                 // the history endpoint returns at most maxHistoricalLimit candles and serves the
                 // newest ones inside the window, so a wider window would silently drop the candles
                 // right after since, keep the window at what one call can return
-                let historyLimit = maxHistoricalLimit;
+                let historyLimit = this.parseToInt (maxHistoricalLimit);
                 if (limit !== undefined && limit !== null && limit !== 0) {
-                    historyLimit = Math.min (limit, maxHistoricalLimit);
+                    historyLimit = this.parseToInt (Math.min (limit, maxHistoricalLimit));
                 }
                 const timeDelta = historyLimit * duration;
                 if ((since === undefined) && (until === undefined)) {
@@ -1653,7 +1660,7 @@ export default class weex extends Exchange {
                 }
             }
             // the endpoint rejects an endTime in the future (-1142), which a recent since would produce
-            if ((endTime !== undefined) && (endTime > now)) {
+            if (endTime > now) {
                 endTime = now;
             }
             request['startTime'] = startTime;
@@ -1709,7 +1716,7 @@ export default class weex extends Exchange {
             request['limit'] = Math.min (limit, 1000);
         }
         let response = undefined;
-        if (market['spot'] === true) {
+        if (this.safeBool (market, 'spot', false)) {
             response = await this.publicGetApiV3MarketTrades (this.extend (request, params));
         } else {
             response = await this.contractGetCapiV3MarketTrades (this.extend (request, params));
@@ -1793,8 +1800,12 @@ export default class weex extends Exchange {
         if (realizedPnl !== undefined) {
             tradeMarketType = 'swap';
         }
-        const marketResolved: Market = this.safeMarket ((market === undefined) ? tradeMarketId : undefined, market, undefined, tradeMarketType);
-        let isSpot: Bool = undefined;
+        let tradeMarketIdArg = tradeMarketId;
+        if (market !== undefined) {
+            tradeMarketIdArg = undefined;
+        }
+        const marketResolved: Market = this.safeMarket (tradeMarketIdArg, market, undefined, tradeMarketType);
+        let isSpot: boolean = false;
         if (market === undefined) {
             isSpot = tradeMarketType === 'spot';
         } else {
@@ -1926,7 +1937,7 @@ export default class weex extends Exchange {
         return this.parseFundingRates (response, symbolsNormalized);
     }
 
-    override parseFundingRate (contract: any, market: Market = undefined): FundingRate {
+    override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
         const marketId = this.safeString (contract, 'symbol');
         const symbol = this.safeSymbol (marketId, market, undefined, 'swap');
         const timestamp = this.safeInteger (contract, 'time');
@@ -1934,8 +1945,7 @@ export default class weex extends Exchange {
         let interval: Str = undefined;
         const collectCycle = this.safeString (contract, 'collectCycle');
         if (collectCycle !== undefined) {
-            interval = Precise.stringDiv (collectCycle, '60');
-            interval = interval + 'h';
+            interval = Precise.stringDiv (collectCycle, '60') + 'h';
         }
         return {
             'info': contract,
@@ -1993,7 +2003,7 @@ export default class weex extends Exchange {
         return this.parseFundingRateHistories (response, market, since, limit) as FundingRateHistory[];
     }
 
-    override parseFundingRateHistory (contract: any, market: Market = undefined): FundingRateHistory {
+    override parseFundingRateHistory (contract: Dict, market: Market = undefined): FundingRateHistory {
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -2084,10 +2094,10 @@ export default class weex extends Exchange {
                 response = await this.contractPrivateGetCapiV3AccountBalance (paramsMarketType);
             }
         }
-        return this.parseBalance (response);
+        return this.parseBalanceList (response);
     }
 
-    override parseBalance (response: any): Balances {
+    parseBalanceList (response: any): Balances {
         const result: Dict = {
             'info': response,
         };
@@ -2210,7 +2220,7 @@ export default class weex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['contract'] === true) {
+        if (this.safeBool (market, 'contract', false)) {
             return await this.createContractOrder (symbol, type, side, amount, price, params);
         } else {
             const sandboxMode = this.safeBool (this.options, 'sandboxMode', false);
@@ -2242,7 +2252,8 @@ export default class weex extends Exchange {
         }
         const market = this.market (symbol);
         const request = this.createSpotOrderRequest (symbol, type, side, amount, price, params);
-        const response = await this.privatePostApiV3Order (request);
+        let response: Dict | undefined = undefined;
+        response = await this.privatePostApiV3Order (request);
         //
         //     {
         //         "symbol": "DOGEUSDT",
@@ -2372,8 +2383,8 @@ export default class weex extends Exchange {
         if (isTrigger && (isStopLoss || isTakeProfit)) {
             throw new BadRequest (this.id + ' createOrder() cannot use the triggerPrice parameter together with the stopLossPrice or takeProfitPrice parameters');
         }
-        const reduceOnly = this.safeBool (query, 'reduceOnly');
-        const isReduceOnly = isStopLoss || isTakeProfit || (reduceOnly === true);
+        const reduceOnly = this.safeBool (query, 'reduceOnly', false);
+        const isReduceOnly = isStopLoss || isTakeProfit || reduceOnly;
         let positionSide = 'LONG';
         if (isReduceOnly) {
             if (side === 'buy') {
@@ -2447,7 +2458,6 @@ export default class weex extends Exchange {
                 throw new BadRequest (this.id + ' createOrder() cannot use both stopLossPrice and takeProfitPrice parameters at the same time');
             }
             request['clientAlgoId'] = clientOrderId;
-            let orderType: Str = undefined;
             if (isStopLoss) {
                 const stopLossPriceType = this.safeString2 (params, 'stopLossPriceType', 'triggerPriceType');
                 if (stopLossPriceType !== undefined) {
@@ -2455,9 +2465,9 @@ export default class weex extends Exchange {
                 }
                 params['triggerPrice'] = this.priceToPrecision (symbol, stopLossPrice);
                 if (isMarketOrder) {
-                    orderType = 'STOP_MARKET';
+                    params['type'] = 'STOP_MARKET';
                 } else {
-                    orderType = 'STOP';
+                    params['type'] = 'STOP';
                 }
             } else if (isTakeProfit) {
                 const takeProfitPriceType = this.safeString2 (params, 'takeProfitPriceType', 'triggerPriceType');
@@ -2466,12 +2476,11 @@ export default class weex extends Exchange {
                 }
                 params['triggerPrice'] = this.priceToPrecision (symbol, takeProfitPrice);
                 if (isMarketOrder) {
-                    orderType = 'TAKE_PROFIT_MARKET';
+                    params['type'] = 'TAKE_PROFIT_MARKET';
                 } else {
-                    orderType = 'TAKE_PROFIT';
+                    params['type'] = 'TAKE_PROFIT';
                 }
             }
-            params['type'] = orderType;
         } else {
             if (!isMarketOrder && timeInForce === undefined) {
                 request['timeInForce'] = 'GTC';
@@ -2964,7 +2973,7 @@ export default class weex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['spot'] !== true) {
+        if (!this.safeBool (market, 'spot', false)) {
             throw new NotSupported (this.id + ' fetchOrders() supports spot markets only');
         }
         const maxLimit = 1000;
@@ -3195,7 +3204,11 @@ export default class weex extends Exchange {
         if (positionSide === undefined) {
             orderMarketType = 'spot';
         }
-        const marketResolved: Market = this.safeMarket ((market === undefined) ? orderMarketId : undefined, market, undefined, orderMarketType);
+        let orderMarketIdArg = orderMarketId;
+        if (market !== undefined) {
+            orderMarketIdArg = undefined;
+        }
+        const marketResolved: Market = this.safeMarket (orderMarketIdArg, market, undefined, orderMarketType);
         const timestamp = this.safeIntegerN (order, [ 'transactTime', 'time', 'createTime' ]);
         const rawStatus = this.safeStringLower2 (order, 'status', 'algoStatus'); // algo (trigger) order payloads carry algoStatus instead of status
         const triggerPrice = this.omitZero (this.safeString2 (order, 'triggerPrice', 'stopPrice'));
@@ -3433,7 +3446,6 @@ export default class weex extends Exchange {
         const accountsByType = this.safeDict (this.options, 'accountsByType', {});
         const accountType = this.safeString (accountsByType, marketType, marketType);
         const request: Dict = {};
-        let items: NullableList = undefined;
         let currency: Currency = undefined;
         if (code !== undefined) {
             currency = this.currency (code);
@@ -3450,7 +3462,8 @@ export default class weex extends Exchange {
             }
             const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, paramsMarketType);
             const contractResponse = await this.contractPrivatePostCapiV3AccountIncome (this.extend (requestUntil, paramsUntil));
-            items = this.safeList (contractResponse, 'items', []);
+            const contractItems: Dict[] = this.safeList (contractResponse, 'items', []);
+            return this.parseLedger (contractItems, currency, since, limit);
         } else if (accountType === 'funding') {
             if (since !== undefined) {
                 request['startTime'] = since;
@@ -3460,7 +3473,8 @@ export default class weex extends Exchange {
             }
             const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, paramsMarketType);
             const fundingResponse = await this.privatePostApiV3AccountFundingBills (this.extend (requestUntil, paramsUntil));
-            items = this.safeList (fundingResponse, 'items', []);
+            const fundingItems: Dict[] = this.safeList (fundingResponse, 'items', []);
+            return this.parseLedger (fundingItems, currency, since, limit);
         } else {
             if (since !== undefined) {
                 request['after'] = since;
@@ -3470,9 +3484,9 @@ export default class weex extends Exchange {
             }
             const [ requestUntil, paramsUntil ] = this.handleUntilOption ('before', request, paramsMarketType);
             const billsResponse = await this.privatePostApiV3AccountBills (this.extend (requestUntil, paramsUntil));
-            items = this.toArray (billsResponse);
+            const billsItems = this.toArray (billsResponse);
+            return this.parseLedger (billsItems, currency, since, limit);
         }
-        return this.parseLedger (items, currency, since, limit);
     }
 
     override parseLedgerEntry (item: Dict, currency: Currency = undefined): LedgerEntry {
@@ -3606,7 +3620,7 @@ export default class weex extends Exchange {
         };
         if (symbol !== undefined) {
             market = this.market (symbol);
-            if (market['swap'] !== true) {
+            if (!this.safeBool (market, 'swap', false)) {
                 throw new NotSupported (this.id + ' fetchFundingHistory() supports swap contracts only');
             }
             request['symbol'] = market['id'];
@@ -3733,16 +3747,17 @@ export default class weex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        const marketSymbol: string = this.safeString (market, 'symbol', '');
         const sandboxMode = this.safeBool (this.options, 'sandboxMode', false);
         if (sandboxMode) {
             // the demo trading API does not provide a single-position endpoint
-            return await this.fetchPositions ([ market['symbol'] ], params);
+            return await this.fetchPositions ([ marketSymbol ], params);
         }
         const request: Dict = {
             'symbol': market['id'],
         };
         const response = await this.contractPrivateGetCapiV3AccountPositionSinglePosition (this.extend (request, params));
-        return this.parsePositions (response, [ market['symbol'] ]);
+        return this.parsePositions (response, [ marketSymbol ]);
     }
 
     override parsePosition (position: Dict, market: Market = undefined): Position {
@@ -3939,7 +3954,7 @@ export default class weex extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['spot'] === true) {
+        if (this.safeBool (market, 'spot', false)) {
             // spot markets return 0 for fees
             throw new NotSupported (this.id + ' fetchTradingFee() is not supported for spot markets');
         }
@@ -4372,8 +4387,7 @@ export default class weex extends Exchange {
             return marketId; // a live market id, not a demo one
         }
         if (marketId.endsWith ('SUSDT')) {
-            const baseLength = marketId.length - 5;
-            return marketId.slice (0, baseLength) + 'USDT';
+            return marketId.slice (0, -5) + 'USDT';
         }
         return marketId;
     }
@@ -4389,7 +4403,7 @@ export default class weex extends Exchange {
         const query = this.omit (params, this.extractParams (path));
         const isBatch = (path.indexOf ('batch') >= 0);
         if (!isBatch && ((method === 'GET') || (method === 'DELETE'))) {
-            if (Object.keys (query).length > 0) {
+            if (!this.isEmpty (query)) {
                 endpoint += '?' + this.urlencode (query);
             }
         }
@@ -4399,7 +4413,7 @@ export default class weex extends Exchange {
         if (hasJsonBody) {
             requestBody = this.json (query);
         }
-        let requestHeaders: NullableDict = undefined;
+        let requestHeaders: Dict = {};
         if (isPrivate) {
             const sandboxMode = this.safeBool (this.options, 'sandboxMode', false);
             if ((sandboxMode) && (path.indexOf ('capi/v3/sim/') !== 0)) {
@@ -4408,9 +4422,9 @@ export default class weex extends Exchange {
             }
             this.checkRequiredCredentials ();
             const timestamp = this.numberToString (this.nonce ());
-            let payload = timestamp + method + '/' + endpoint;
+            let payload: string = timestamp + method + '/' + endpoint;
             if (hasJsonBody) {
-                payload += requestBody;
+                payload = payload + this.json (query);
             }
             const signature = this.hmac (this.encode (payload), this.encode (this.secret), sha256, 'base64');
             requestHeaders = {
@@ -4436,7 +4450,7 @@ export default class weex extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         //
         //     {
         //         "code": -1140,

@@ -6,16 +6,19 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.zaif import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction
+from ccxt.base.types import Balances, Bool, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import BadRequest
+from ccxt.base.decimal_to_precision import ROUND
+from ccxt.base.decimal_to_precision import DECIMAL_PLACES
 from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.decimal_to_precision import PAD_WITH_ZERO
 from ccxt.base.precise import Precise
 
 
 class zaif(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(zaif, self).describe(), {
             'id': 'zaif',
             'name': 'Zaif',
@@ -270,7 +273,9 @@ class zaif(Exchange, ImplicitAPI):
         name = self.safe_string(market, 'name')
         if name is None:
             raise ExchangeError(self.id + ' parseMarket() missing name')
-        baseId, quoteId = name.split('/')
+        nameParts = name.split('/')
+        baseId = self.safe_string(nameParts, 0)
+        quoteId = self.safe_string(nameParts, 1)
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
         if (base is None) or (quote is None):
@@ -326,7 +331,7 @@ class zaif(Exchange, ImplicitAPI):
             'info': market,
         })
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         balances = self.safe_dict(response, 'return', {})
         deposit = self.safe_dict(balances, 'deposit')
         result = {
@@ -559,7 +564,7 @@ class zaif(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'return', {})
         return self.safe_order({
             'info': response,
-            'id': str(data['order_id']),
+            'id': self.number_to_string(data['order_id']),
         }, market)
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -673,7 +678,7 @@ class zaif(Exchange, ImplicitAPI):
             request['currency_pair'] = market['id']
         response = self.privatePostActiveOrders(self.extend(request, params))
         data = self.safe_dict(response, 'return', {})
-        return self.parse_orders(data, market, since, limit)
+        return self.parse_orders(self.add_key_in_array_items(data, 'id'), market, since, limit)
 
     def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -709,7 +714,7 @@ class zaif(Exchange, ImplicitAPI):
             request['count'] = min(limit, 1000)
         response = self.privatePostTradeHistory(self.extend(request, params))
         data = self.safe_dict(response, 'return', {})
-        return self.parse_orders(data, market, since, limit)
+        return self.parse_orders(self.add_key_in_array_items(data, 'id'), market, since, limit)
 
     def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
@@ -806,9 +811,7 @@ class zaif(Exchange, ImplicitAPI):
         }
 
     def custom_nonce(self) -> str:
-        num = self.number_to_string(self.milliseconds() / 1000)
-        nonce = float(num)
-        return format(nonce, '.8f')
+        return self.decimal_to_precision(self.milliseconds() / 1000, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO)
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         apiName = api[0]
@@ -842,7 +845,7 @@ class zaif(Exchange, ImplicitAPI):
             return {'url': url, 'method': method, 'body': bodyEncoded, 'headers': headersSigned}
         return {'url': url, 'method': method, 'body': None, 'headers': None}
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #

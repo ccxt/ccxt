@@ -22,7 +22,7 @@ from ccxt.base.precise import Precise
 
 class cex(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(cex, self).describe(), {
             'id': 'cex',
             'name': 'CEX.IO',
@@ -860,7 +860,7 @@ class cex(Exchange, ImplicitAPI):
             market = None
             if useKeyAsId:
                 market = self.safe_market(key)
-            parsed = self.parse_trading_fee(response[key], market)
+            parsed = self.parse_trading_fee(self.safe_dict(response, key, {}), market)
             parsedSymbol = self.safe_string(parsed, 'symbol')
             if parsedSymbol is not None:
                 result[parsedSymbol] = parsed
@@ -968,7 +968,7 @@ class cex(Exchange, ImplicitAPI):
             accountBalance = self.safe_dict(response, 'data', {})
         return self.parse_balance(accountBalance)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         result = {
             'info': response,
         }
@@ -1105,7 +1105,7 @@ class cex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         request = {
-            'orderId': int(id),
+            'orderId': self.parse_to_int(id),
         }
         result = await self.fetch_open_orders(symbol, None, None, self.extend(request, params))
         order = self.safe_dict(result, 0)
@@ -1125,7 +1125,7 @@ class cex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         request = {
-            'orderId': int(id),
+            'orderId': self.parse_to_int(id),
         }
         result = await self.fetch_closed_orders(symbol, None, None, self.extend(request, params))
         order = self.safe_dict(result, 0)
@@ -1183,7 +1183,7 @@ class cex(Exchange, ImplicitAPI):
         if currency1 is not None and currency2 is not None:
             marketId = currency1 + '-' + currency2
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         status = self.parse_order_status(self.safe_string(order, 'status'))
         fee = {}
         feeAmount = self.safe_number(order, 'feeAmount')
@@ -1329,7 +1329,7 @@ class cex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         request = {
-            'orderId': int(id),
+            'orderId': self.parse_to_int(id),
             'cancelRequestId': 'c_' + str((self.milliseconds())),
             'timestamp': self.milliseconds(),
         }
@@ -1577,9 +1577,7 @@ class cex(Exchange, ImplicitAPI):
             await self.load_markets()
         currency = self.currency(code)
         fromMain = (fromAccount == '')
-        targetAccount = fromAccount
-        if fromMain:
-            targetAccount = toAccount
+        targetAccount = toAccount if (fromMain) else fromAccount
         guid = self.safe_string(params, 'guid', self.uuid())
         request = {
             'currency': currency['id'],
@@ -1750,7 +1748,7 @@ class cex(Exchange, ImplicitAPI):
             return {'url': url, 'method': method, 'body': bodySigned, 'headers': headersSigned}
         return {'url': url, 'method': method, 'body': None, 'headers': None}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         # in some cases, like from createOrder, exchange returns nested escaped JSON string:
         #      {"ok":"ok","data":{"messageType":"executionReport", "orderRejectReason":"{\"code\":405}"} }
         # and because of `.parseJson` bug, we need extra fix
@@ -1758,7 +1756,7 @@ class cex(Exchange, ImplicitAPI):
         if response is None:
             if body is None:
                 raise NullResponse(self.id + ' returned empty response')
-            elif body[0] == '{':
+            elif body.startswith('{'):
                 fixed = self.fix_stringified_json_members(body)
                 responseFixed = self.parse_json(fixed)
             else:

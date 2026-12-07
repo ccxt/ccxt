@@ -12,18 +12,31 @@ public partial class paradex : ccxt.paradex
         return this.deepExtend(base.describe(), new Dictionary<string, object>() {
             { "has", new Dictionary<string, object>() {
                 { "ws", true },
+                { "watchBidsAsks", true },
                 { "watchFundingRate", true },
                 { "watchFundingRates", true },
+                { "watchLiquidations", true },
+                { "watchMarkPrice", true },
+                { "watchMarkPrices", true },
                 { "watchTicker", true },
                 { "watchTickers", true },
                 { "watchOrderBook", true },
+                { "watchOrderBookForSymbols", true },
                 { "watchOrders", true },
                 { "watchMyTrades", true },
                 { "watchPositions", true },
                 { "watchTrades", true },
-                { "watchTradesForSymbols", false },
+                { "watchTradesForSymbols", true },
                 { "watchBalance", true },
                 { "watchOHLCV", false },
+                { "unWatchBidsAsks", true },
+                { "unWatchFundingRate", true },
+                { "unWatchOrderBook", true },
+                { "unWatchOrderBookForSymbols", true },
+                { "unWatchTicker", true },
+                { "unWatchTickers", true },
+                { "unWatchTrades", true },
+                { "unWatchTradesForSymbols", true },
             } },
             { "urls", new Dictionary<string, object>() {
                 { "logo", "https://x.com/tradeparadex/photo" },
@@ -42,25 +55,43 @@ public partial class paradex : ccxt.paradex
                 { "sbe", true },
                 { "sbeSchemaVersion", "3" },
                 { "decompressBinary", false },
+                { "watchOrderBook", new Dictionary<string, object>() {
+                    { "deltas", false },
+                } },
+                { "unsubscribeTimeout", 10000 },
+                { "ws", new Dictionary<string, object>() {
+                    { "cost", 2 },
+                } },
             } },
             { "streaming", new Dictionary<string, object>() {} },
         });
     }
 
-    public virtual object getWsUrl()
+    public virtual string? getWsUrl()
     {
-        object url = getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws");
+        string url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws", "");
         if (!(this.safeBool(this.options, "sbe", true) == true))
         {
             return url;
+        } else
+        {
+            string? schemaVersion = this.safeString(this.options, "sbeSchemaVersion", "3");
+            return ((url + "?sbeSchemaId=1&sbeSchemaVersion=") + schemaVersion);
         }
-        string? schemaVersion = this.safeString(this.options, "sbeSchemaVersion", "3");
-        return add(add(url, "?sbeSchemaId=1&sbeSchemaVersion="), schemaVersion);
     }
 
-    public virtual object getOrderBookChannel(object marketId)
+    public virtual string? getOrderBookChannel(string marketId, bool? deltas = null)
     {
-        return (("order_book." + (marketId)) + ".snapshot@15@100ms");
+        // the docs list the channel as order_book.{market_symbol}.{feed_type}@15@{refresh_rate}, but the deltas feed
+        // takes none of those parameters: it sends one full-depth snapshot on subscribe, then incremental updates
+        // see the order book channel description in https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
+        // do not add @15@{refresh_rate} here, that is the 15-level snapshot form
+        deltas ??= false;
+        if (deltas == true)
+        {
+            return (("order_book." + marketId) + ".deltas");
+        }
+        return (("order_book." + marketId) + ".snapshot@15@100ms");
     }
 
     public virtual Int64 requestId()
@@ -78,7 +109,7 @@ public partial class paradex : ccxt.paradex
      * @param {string} channel the channel to subscribe to
      * @returns {object} the subscribe request
      */
-    public virtual object subscribeRequest(object channel)
+    public virtual Dictionary<string, object> subscribeRequest(object channel)
     {
         return new Dictionary<string, object>() {
             { "jsonrpc", "2.0" },
@@ -90,15 +121,335 @@ public partial class paradex : ccxt.paradex
         };
     }
 
+    /**
+     * @ignore
+     * @method
+     * @name paradex#unsubscribeRequest
+     * @description builds a json-rpc unsubscribe request
+     * @param {string} channel the channel to unsubscribe from
+     * @returns {object} the unsubscribe request
+     */
+    public virtual Dictionary<string, object> unsubscribeRequest(string channel)
+    {
+        return new Dictionary<string, object>() {
+            { "jsonrpc", "2.0" },
+            { "id", this.requestId() },
+            { "method", "unsubscribe" },
+            { "params", new Dictionary<string, object>() {
+                { "channel", channel },
+            } },
+        };
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name paradex#sendRequest
+     * @description sends a json-rpc request and waits for its reply, the reply or an error with its id settles it
+     * @param {string} url the websocket url
+     * @param {object} request the json-rpc request
+     * @param {string} [subscribeHash] the subscription the request opens, the request id when undefined
+     * @returns {object} the reply
+     */
+    public async virtual Task<object> sendRequest(object url, IDictionary<string, object> request, string? subscribeHash = null)
+    {
+        string requestHash = ("request:" + this.safeString(request, "id", ""));
+        Dictionary<string, object> subscription = new Dictionary<string, object>() {
+            { "id", (request != null && request.ContainsKey("id") ? request["id"] : null) },
+            { "messageHashes", new List<object>() {requestHash} },
+        };
+        string? hash = ((subscribeHash == null)) ? requestHash : subscribeHash;
+        return await this.watch(url, requestHash, request, hash, subscription);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name paradex#subscribeChannels
+     * @description subscribes to the channels not subscribed yet on the connection, one request per channel as the server takes one channel per request, and waits for an update on any of the message hashes
+     * @param {string} url the websocket url
+     * @param {string[]} messageHashes the message hashes to wait on
+     * @param {string[]} channels the channels to subscribe to
+     * @param {object} [params] extra parameters merged into each subscribe request
+     * @returns {object} the first update
+     */
+    public async virtual Task<T> subscribeChannels<T>(object url, IList<object> messageHashes, IList<object> channels, IDictionary<string, object>? parameters = null)
+    {
+        // messageHashes[i] is the hash the updates of channels[i] resolve. The channels still to subscribe are
+        // looked up again after each await: another watch may have subscribed one meanwhile, and a reconnect
+        // starts a client without any. Each but the last is sent once the previous one is acknowledged
+        parameters ??= new Dictionary<string, object>();
+        await this.waitForPendingUnsubscribe(url, channels);
+        int channelsLength = (channels?.Count ?? 0);
+        for (int attempt = 0; attempt < channelsLength; attempt++)
+        {
+            List<Int64> pending = this.unsubscribedChannels(url, channels);
+            int pendingLength = (pending?.Count ?? 0);
+            if (pendingLength < 2)
+            {
+                break;
+            }
+            string? channel = this.firstUnsubscribedChannel(url, channels);
+            Dictionary<string, object> pendingRequest = this.subscribeRequest(channel);
+            await this.sendRequest(url, this.deepExtend(pendingRequest, parameters), channel);
+        }
+        // the last one goes with the watch, so that an update sent right after it is not missed
+        List<Int64> missing = this.unsubscribedChannels(url, channels);
+        int missingLength = (missing?.Count ?? 0);
+        if ((missingLength == 0))
+        {
+            return await this.watchMultiple<T>(url, messageHashes, null, channels);
+        }
+        Int64? index = ((Int64?)(missing != null && 0 < missing.Count ? missing[0] : (Int64?)null));
+        Dictionary<string, object> request = this.subscribeRequest((channels != null && index != null && index < channels.Count ? channels[(int)index] : null));
+        // a failed subscribe rejects the watchers of its own channel only
+        Dictionary<string, object> subscription = new Dictionary<string, object>() {
+            { "id", (request != null && request.ContainsKey("id") ? request["id"] : null) },
+            { "messageHashes", new List<object>() {(messageHashes != null && index != null && index < messageHashes.Count ? messageHashes[(int)index] : null)} },
+        };
+        return await this.watchMultiple<T>(url, messageHashes, this.deepExtend(request, parameters), new List<object>() {(channels != null && index != null && index < channels.Count ? channels[(int)index] : null)}, subscription);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name paradex#firstUnsubscribedChannel
+     * @description the first of the channels the client is not subscribed to
+     * @param {string} url the websocket url
+     * @param {string[]} channels the channels to look up
+     * @returns {string} the channel, an empty string when the client is subscribed to all of them
+     */
+    public virtual string? firstUnsubscribedChannel(object url, IList<object> channels)
+    {
+        var client = this.client(url);
+        for (int i = 0; i < (channels?.Count ?? 0); i++)
+        {
+            if (!((client.subscriptions != null && channels[i] is string inOpKey0 && client.subscriptions.ContainsKey(inOpKey0))))
+            {
+                return ((string?)((object)(channels[i])));
+            }
+        }
+        return "";
+    }
+
+    public virtual List<Int64> unsubscribedChannels(object url, IList<object> channels)
+    {
+        var client = this.client(url);
+        List<Int64> result = new List<Int64>() {};
+        for (int i = 0; i < (channels?.Count ?? 0); i++)
+        {
+            if (!((client.subscriptions != null && channels[i] is string inOpKey1 && client.subscriptions.ContainsKey(inOpKey1))))
+            {
+                result.Add(i);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name paradex#sendUnsubscribe
+     * @description sends an unsubscribe or modify request and waits for its reply, which forgets the subscriptions it ends and rejects their watchers
+     * @param {string} url the websocket url
+     * @param {string} unsubHash the message hash the reply resolves
+     * @param {object} request the json-rpc request
+     * @param {object} subscription what the reply cleans up: subscribeHashes, subMessageHashes, prefix, topic and symbols
+     * @param {object} [params] extra parameters merged into the request
+     * @returns {boolean} true once the reply is in
+     */
+    public async virtual Task<object> sendUnsubscribe(object url, string unsubHash, IDictionary<string, object> request, IDictionary<string, object> subscription, IDictionary<string, object> parameters = null)
+    {
+        // an error reply rejects the unwatch only, the watchers keep their subscription
+        parameters ??= new Dictionary<string, object>();
+        Dictionary<string, object> unsubscription = this.extend(subscription, new Dictionary<string, object>() {
+            { "id", (request != null && request.ContainsKey("id") ? request["id"] : null) },
+            { "messageHashes", new List<object>() {unsubHash} },
+        });
+        // a lost acknowledgement is timed out, so that neither the unwatch nor a watch waiting on it can hang
+        var client = this.client(url);
+        Int64? timeout = this.safeInteger(this.options, "unsubscribeTimeout", 10000);
+        this.delay(timeout,  this.expirePendingUnsubscribe, new object[] { client, unsubHash, this.safeString(unsubscription, "id")});
+        return await this.watch(url, unsubHash, this.deepExtend(request, parameters), unsubHash, unsubscription);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name paradex#unsubscribeChannels
+     * @description unsubscribes from a list of channels, one request per channel as the server takes one channel per request, each sent once the previous one is acknowledged, a refused channel does not stop the others
+     * @param {string} url the websocket url
+     * @param {string} topic the cache the replies clear, see cleanCache
+     * @param {string[]} channels the channels to unsubscribe from
+     * @param {string[]} subMessageHashes the message hash the watchers of each channel wait on
+     * @param {string[]} symbols the unified symbol of each channel, empty for an all-markets channel
+     * @param {object} [params] extra parameters merged into each unsubscribe request
+     * @returns {boolean} true once every channel is unsubscribed
+     */
+    public async virtual Task<object> unsubscribeChannels(object url, string topic, IList<object> channels, IList<object> subMessageHashes, IList<object> symbols, IDictionary<string, object> parameters = null)
+    {
+        // a channel the server refuses (not subscribed) does not stop the others, its error is thrown once they are sent
+        parameters ??= new Dictionary<string, object>();
+        for (int i = 0; i < (channels?.Count ?? 0); i++)
+        {
+            string? channel = ((string)(channels != null && i < channels.Count ? channels[i] : null));
+            try
+            {
+                await this.unsubscribeChannelAt(url, topic, channel, subMessageHashes, symbols, i, parameters);
+            } catch(Exception e)
+            {
+                await this.unsubscribeChannelsFrom(url, topic, channels, subMessageHashes, symbols, (i + 1L), parameters);
+                throw e;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name paradex#unsubscribeChannelsFrom
+     * @description unsubscribes from the channels from an index on, after one was refused, their errors are dropped as the first one is thrown
+     * @param {string} url the websocket url
+     * @param {string} topic the cache the replies clear, see cleanCache
+     * @param {string[]} channels the channels to unsubscribe from
+     * @param {string[]} subMessageHashes the message hash the watchers of each channel wait on
+     * @param {string[]} symbols the unified symbol of each channel, empty for an all-markets channel
+     * @param {int} start the index of the first channel to unsubscribe from
+     * @param {object} [params] extra parameters merged into each unsubscribe request
+     * @returns {int} the number of channels refused
+     */
+    public async virtual Task<object> unsubscribeChannelsFrom(object url, string topic, IList<object> channels, IList<object> subMessageHashes, IList<object> symbols, Int64 start, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        Int64? refused = 0;
+        for (int i = 0; i < (channels?.Count ?? 0); i++)
+        {
+            if ((i >= start))
+            {
+                string? channel = ((string)channels[i]);
+                try
+                {
+                    await this.unsubscribeChannelAt(url, topic, channel, subMessageHashes, symbols, i, parameters);
+                } catch(Exception e)
+                {
+                    refused = (refused + 1);
+                }
+            }
+        }
+        return refused;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name paradex#unsubscribeChannelAt
+     * @description unsubscribes from one channel of a list, the reply forgets its subscription and rejects its watchers, the liquidations of a market with its trades
+     * @param {string} url the websocket url
+     * @param {string} topic the cache the reply clears, see cleanCache
+     * @param {string} channel the channel to unsubscribe from
+     * @param {string[]} subMessageHashes the message hash the watchers of each channel wait on
+     * @param {string[]} symbols the unified symbol of each channel, empty for an all-markets channel
+     * @param {int} index the index of the channel to unsubscribe from
+     * @param {object} [params] extra parameters merged into the unsubscribe request
+     * @returns {boolean} true once unsubscribed
+     */
+    public async virtual Task<object> unsubscribeChannelAt(object url, string topic, string channel, IList<object> subMessageHashes, IList<object> symbols, Int64 index, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        string? symbol = this.safeString(symbols, index);
+        List<object> hashes = new List<object>() {(subMessageHashes != null && index < subMessageHashes.Count ? subMessageHashes[(int)index] : null)};
+        List<object> channelSymbols = new List<object>() {};
+        if ((symbol != null))
+        {
+            channelSymbols.Add(symbol);
+            if ((topic == "trades"))
+            {
+                // the liquidations of a market come from its trades channel
+                hashes.Add(("liquidations:" + symbol));
+            }
+        }
+        Dictionary<string, object> subscription = new Dictionary<string, object>() {
+            { "topic", topic },
+            { "subscribeHashes", new List<object>() {channel} },
+            { "subMessageHashes", hashes },
+            { "symbols", channelSymbols },
+        };
+        Dictionary<string, object> request = this.unsubscribeRequest(channel);
+        return await this.sendUnsubscribe(url, ("unsubscribe:" + channel), request, subscription, parameters);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name paradex#waitForPendingUnsubscribe
+     * @description waits for the unsubscribes in flight of any of these subscriptions, a watch made meanwhile would find the subscription still there, send nothing, and be rejected by the reply
+     * @param {string} url the websocket url
+     * @param {string[]} subscribeHashes the subscriptions the watch relies on
+     * @returns {undefined}
+     */
+    public async virtual Task<object> waitForPendingUnsubscribe(object url, IList<object> subscribeHashes)
+    {
+        if (!((this.clients != null && url != null && this.clients.ContainsKey((string)url))))
+        {
+            return null;
+        }
+        var client = this.client(url);
+        List<object> keys = new List<object>(((IDictionary<string,object>)client.subscriptions).Keys);
+        for (int i = 0; i < keys.Count; i++)
+        {
+            string? unsubHash = ((string)keys[i]);
+            if (((unsubHash?.IndexOf("unsubscribe:", StringComparison.Ordinal) ?? -1) != 0))
+            {
+                continue;
+            }
+            IDictionary<string, object> unsubscription = this.safeDict(client.subscriptions, unsubHash);
+            List<object> pendingHashes = this.safeList(unsubscription, "subscribeHashes", new List<object>() {});
+            bool pending = false;
+            for (int j = 0; j < pendingHashes.Count; j++)
+            {
+                if (this.inArray(pendingHashes[j], subscribeHashes))
+                {
+                    pending = true;
+                }
+            }
+            if (pending)
+            {
+                try
+                {
+                    await client.future(unsubHash);
+                } catch(Exception e)
+                {
+                    // the error of the unsubscribe belongs to the unwatch, the watch goes on with the subscriptions as the reply left them
+                    pending = false;
+                }
+            }
+        }
+        return null;
+    }
+
+    public async virtual Task expirePendingUnsubscribe(WebSocketClient client, string unsubHash, string? requestId)
+    {
+        IDictionary<string, object> unsubscription = this.safeDict(client.subscriptions, unsubHash, new Dictionary<string, object>() {});
+        string? pendingId = this.safeString(unsubscription, "id");
+        if ((requestId == pendingId))
+        {
+            var error = new RequestTimeout((((this.id + " ") + unsubHash) + " was not acknowledged"));
+            client.reject(error, unsubHash);
+            // the subscriptions are forgotten, so that the next watch subscribes them again
+            this.cleanUnsubscribed(client, unsubHash, unsubscription);
+        }
+    }
+
     public async virtual Task<object> authenticate(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object url = this.getWsUrl();
+        string? url = this.getWsUrl();
         var client = this.client(url);
         string messageHash = "authenticated";
         var future = client.reusableFuture("authenticated");
-        object authenticated = this.safeValue(client.subscriptions, messageHash);
-        if ((authenticated == null))
+        bool authenticated = (this.safeValue(client.subscriptions, messageHash)) != null;
+        if (!authenticated)
         {
             string? token = await this.authenticateRest();
             Int64 requestId = this.requestId();
@@ -118,7 +469,7 @@ public partial class paradex : ccxt.paradex
         return await (future as Exchange.Future);
     }
 
-    public virtual void handleAuthenticationMessage(WebSocketClient client, object message)
+    public virtual void handleAuthenticationMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //     {
@@ -128,14 +479,14 @@ public partial class paradex : ccxt.paradex
         //     }
         //
         // the future stays resolved, so later private watches on this connection skip the auth request
-        Future future = ((Future)this.safeValue(client.futures, "authenticated"));
+        Future future = client.getFuture("authenticated");
         if ((future != null))
         {
             (future as Future).resolve(true);
         }
     }
 
-    public virtual void handleRequestReply(WebSocketClient client, object message)
+    public virtual void handleRequestReply(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         // auth
@@ -164,6 +515,77 @@ public partial class paradex : ccxt.paradex
         {
             this.handleAuthenticationMessage(client, message);
         }
+        if ((requestId != null))
+        {
+            this.handleUnsubscribeReply(client, requestId);
+            // sendRequest waits on the request id, a request without a subscription of its own is kept under it
+            string requestHash = ("request:" + requestId);
+            if ((client.subscriptions != null && client.subscriptions.ContainsKey(requestHash)))
+            {
+                ((IDictionary<string,object>)client.subscriptions).Remove(requestHash);
+            }
+            client.resolve(message, requestHash);
+        }
+    }
+
+    public virtual void handleUnsubscribeReply(WebSocketClient client, string? requestId)
+    {
+        //
+        // the reply to an unsubscribe, a modify_subscription with remove is acknowledged the same way
+        //
+        //     {
+        //         "jsonrpc": "2.0",
+        //         "id": 2,
+        //         "result": { "channel": "trades.BTC-USD-PERP" }
+        //     }
+        //
+        //     {
+        //         "jsonrpc": "2.0",
+        //         "id": 4,
+        //         "result": { "channel": "markets_summary", "remove": [ "ETH-USD-PERP" ] }
+        //     }
+        //
+        List<object> keys = new List<object>(((IDictionary<string,object>)client.subscriptions).Keys);
+        for (int i = 0; i < keys.Count; i++)
+        {
+            string? unsubHash = ((string)keys[i]);
+            if (((unsubHash?.IndexOf("unsubscribe:", StringComparison.Ordinal) ?? -1) != 0))
+            {
+                continue;
+            }
+            IDictionary<string, object> subscription = this.safeDict(client.subscriptions, unsubHash, new Dictionary<string, object>() {});
+            if ((this.safeString(subscription, "id") == requestId))
+            {
+                this.cleanUnsubscribed(client, unsubHash, subscription);
+            }
+        }
+    }
+
+    public virtual void cleanUnsubscribed(WebSocketClient client, string unsubHash, IDictionary<string, object> subscription)
+    {
+        List<object> subscribeHashes = this.safeList(subscription, "subscribeHashes", new List<object>() {});
+        for (int j = 0; j < subscribeHashes.Count; j++)
+        {
+            string subscribeHash = this.safeString(subscribeHashes, j, "");
+            if ((client.subscriptions != null && subscribeHash != null && client.subscriptions.ContainsKey(subscribeHash)))
+            {
+                ((IDictionary<string,object>)client.subscriptions).Remove(subscribeHash);
+            }
+            // a market moved to the deltas feed goes back to the snapshots on its next watch
+            string requestedHash = (subscribeHash + ":requested");
+            if ((client.subscriptions != null && requestedHash != null && client.subscriptions.ContainsKey(requestedHash)))
+            {
+                ((IDictionary<string,object>)client.subscriptions).Remove(requestedHash);
+            }
+        }
+        bool? prefix = this.safeBool(subscription, "prefix", false);
+        List<object> subMessageHashes = this.safeList(subscription, "subMessageHashes", new List<object>() {});
+        for (int j = 0; j < subMessageHashes.Count; j++)
+        {
+            this.cleanUnsubscription(client, this.safeString(subMessageHashes, j), unsubHash, prefix);
+        }
+        this.cleanCache(subscription);
+        client.resolve(true, unsubHash);
     }
 
     /**
@@ -177,38 +599,197 @@ public partial class paradex : ccxt.paradex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        string messageHash = "trades.";
+        string messageHash = "trades.ALL";
         if ((symbol != null))
         {
             Dictionary<string, object> market = this.market(symbol);
-            messageHash = messageHash + ((market.ContainsKey("id") ? market["id"] : null));
-        } else
-        {
-            messageHash = messageHash + "ALL";
+            string? marketId = this.safeString(market, "id", "");
+            messageHash = ("trades." + marketId);
         }
-        object url = this.getWsUrl();
-        object request = this.subscribeRequest(messageHash);
+        string? url = this.getWsUrl();
+        await this.waitForPendingUnsubscribe(url, new List<object>() {messageHash});
+        Dictionary<string, object> request = this.subscribeRequest(messageHash);
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
-            { "id", getValue(request, "id") },
+            { "id", (request != null && request.ContainsKey("id") ? request["id"] : null) },
             { "messageHashes", new List<object>() {messageHash} },
         };
         ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watch(url, messageHash, this.deepExtend(request, parameters), messageHash, subscription));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)trades.getLimit(symbol, limit));
+            limitResolved = trades.getLimit(symbol, limit);
         }
         return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
-    public virtual object handleTrade(WebSocketClient client, Dictionary<string, object> message)
+    /**
+     * @method
+     * @name paradex#watchTradesForSymbols
+     * @description get the list of most recent trades for a list of symbols
+     * @see https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
+     * @param {string[]} symbols unified symbols of the markets to fetch trades for
+     * @param {int} [since] timestamp in ms of the earliest trade to fetch
+     * @param {int} [limit] the maximum amount of trades to fetch
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
+     */
+    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
+        int symbolsLength = (symbolsNormalized?.Count ?? 0);
+        if ((symbolsLength == 0))
+        {
+            throw new ArgumentsRequired ((this.id + " watchTradesForSymbols() requires a non-empty array of symbols")) ;
+        }
+        List<object> channels = new List<object>() {};
+        List<object> messageHashes = new List<object>() {};
+        for (int i = 0; i < symbolsLength; i++)
+        {
+            Dictionary<string, object> market = this.market((symbolsNormalized != null && i < symbolsNormalized.Count ? symbolsNormalized[i] : null));
+            string? marketId = this.safeString(market, "id", "");
+            channels.Add(("trades." + marketId));
+            messageHashes.Add(("trades." + marketId));
+        }
+        string? url = this.getWsUrl();
+        // handleTrade resolves the channel of each market
+        ccxt.pro.ArrayCache trades = await this.subscribeChannels<ccxt.pro.ArrayCache>(url, messageHashes, channels, parameters);
+        IDictionary<string, object> first = this.safeDict(trades, 0);
+        string? tradeSymbol = this.safeString(first, "symbol");
+        Int64? limitResolved = limit;
+        if (this.newUpdates)
+        {
+            limitResolved = trades.getLimit(tradeSymbol, limit);
+        }
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
+    }
+
+    /**
+     * @method
+     * @name paradex#unWatchTrades
+     * @description unsubscribes from the trades channel of a market
+     * @see https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
+     * @param {string} symbol unified symbol of the market, the all-markets channel when undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true once unsubscribed
+     */
+    public async override Task<object> unWatchTrades(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((symbol != null))
+        {
+            return await this.unWatchTradesForSymbols(new List<object>() {symbol}, parameters);
+        }
+        string channel = "trades.ALL";
+        return await this.unsubscribeChannels(this.getWsUrl(), "trades", new List<object>() {channel}, new List<object>() {channel}, new List<object>() {}, parameters);
+    }
+
+    /**
+     * @method
+     * @name paradex#unWatchTradesForSymbols
+     * @description unsubscribes from the trades channels of a list of markets, the liquidations of those markets end with them
+     * @see https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
+     * @param {string[]} symbols unified symbols of the markets
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true once unsubscribed
+     */
+    public async override Task<object> unWatchTradesForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
+        List<object> channels = new List<object>() {};
+        List<object> subMessageHashes = new List<object>() {};
+        for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
+        {
+            Dictionary<string, object> market = this.market(symbolsNormalized[i]);
+            string? marketId = this.safeString(market, "id", "");
+            channels.Add(("trades." + marketId));
+            subMessageHashes.Add(("trades." + marketId));
+        }
+        // the watchers of a market wait on its channel
+        return await this.unsubscribeChannels(this.getWsUrl(), "trades", channels, subMessageHashes, symbolsNormalized, parameters);
+    }
+
+    /**
+     * @method
+     * @name paradex#watchLiquidations
+     * @description watch the public liquidations of a trading pair, from the liquidation trades of the trades channel
+     * @see https://docs.paradex.trade/ws/web-socket-channels/trades-market-symbol/trades-market-symbol
+     * @param {string} symbol unified CCXT market symbol
+     * @param {int} [since] the earliest time in ms to fetch liquidations for
+     * @param {int} [limit] the maximum number of liquidation structures to retrieve
+     * @param {object} [params] exchange specific parameters
+     * @returns {object[]} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
+     */
+    public async override Task<List<ccxt.Liquidation>> WatchLiquidations(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        string? marketId = this.safeString(market, "id", "");
+        string channel = ("trades." + marketId);
+        string messageHash = ("liquidations:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
+        string? url = this.getWsUrl();
+        ccxt.pro.ArrayCache<ccxt.Liquidation> liquidations = await this.subscribeChannels<ccxt.pro.ArrayCache<ccxt.Liquidation>>(url, new List<object>() {messageHash}, new List<object>() {channel}, parameters);
+        Int64? limitResolved = limit;
+        if (this.newUpdates)
+        {
+            limitResolved = liquidations.getLimit((market.ContainsKey("symbol") ? market["symbol"] : null), limit);
+        }
+        return this.filterBySinceLimit(liquidations, since, limitResolved, "timestamp", true);
+    }
+
+    public virtual Dictionary<string, object> parseWsLiquidation(IDictionary<string, object> liquidation, IDictionary<string, object>? market = null)
+    {
+        //
+        //     {
+        //         "id": "1718179273230201709233240002",
+        //         "market": "XRP-USD-PERP",
+        //         "side": "SELL",
+        //         "size": "120",
+        //         "price": "1.2854",
+        //         "created_at": 1718179273230,
+        //         "trade_type": "LIQUIDATION"
+        //     }
+        //
+        string? marketId = this.safeString(liquidation, "market");
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
+        Int64? timestamp = this.safeInteger(liquidation, "created_at");
+        string? contracts = this.safeString(liquidation, "size");
+        string? price = this.safeString(liquidation, "price");
+        return this.safeLiquidation(new Dictionary<string, object>() {
+            { "info", liquidation },
+            { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
+            { "contracts", this.parseNumber(contracts) },
+            { "contractSize", null },
+            { "price", this.parseNumber(price) },
+            { "side", this.safeStringLower(liquidation, "side") },
+            { "baseValue", this.parseNumber(contracts) },
+            { "quoteValue", this.parseNumber(Precise.stringMul(contracts, price)) },
+            { "timestamp", timestamp },
+            { "datetime", this.iso8601(timestamp) },
+        }, marketResolved);
+    }
+
+    public virtual Dictionary<string, object> handleTrade(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -241,6 +822,23 @@ public partial class paradex : ccxt.paradex
         }
         stored.append(ccxt.BaseExchange.FromTrade(parsedTrade));
         client.resolve(stored, messageHash);
+        if ((this.safeString(data, "trade_type") == "LIQUIDATION"))
+        {
+            // one cache per market, kept in the options next to the request id counter: this.liquidations
+            // is typed as a single cache in some languages and initialized as a map in others
+            ccxt.Liquidation liquidation = new ccxt.Liquidation(this.parseWsLiquidation(data));
+            if ((symbol != null))
+            {
+                ccxt.pro.ArrayCache<ccxt.Liquidation> liquidations = this.liquidationsBySymbol.TryGetValue(symbol, out var existingLiqs) ? existingLiqs : null;
+                if ((liquidations == null))
+                {
+                    liquidations = new ccxt.pro.ArrayCache<ccxt.Liquidation>(this.safeInteger(this.options, "liquidationsLimit", 1000));
+                    this.liquidationsBySymbol[symbol] = liquidations;
+                }
+                liquidations.append(liquidation);
+                client.resolve(liquidations, ("liquidations:" + symbol));
+            }
+        }
         // an SBE frame names its market but not the subscription it was sent for,
         // so the trades.ALL subscription is resolved from the per-market channel too
         bool? isSbe = this.safeBool(message, "sbe", false);
@@ -257,31 +855,157 @@ public partial class paradex : ccxt.paradex
      * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
      * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
+     * @param {int} [limit] above 15 the full-depth deltas feed is used and the whole book is returned, otherwise the 15-level snapshots
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.deltas] true for the full-depth deltas feed, default false (the 15-level snapshots)
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.WatchOrderBookForSymbols(new List<object>() {symbol}, limit, parameters);
+    }
+
+    /**
+     * @method
+     * @name paradex#watchOrderBookForSymbols
+     * @description watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @see https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
+     * @param {string[]} symbols unified array of symbols
+     * @param {int} [limit] above 15 the full-depth deltas feed is used and the whole book is returned, otherwise the 15-level snapshots
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.deltas] true for the full-depth deltas feed, default false (the 15-level snapshots)
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+     */
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbol);
-        string? messageHash = ((string)this.getOrderBookChannel((market.ContainsKey("id") ? market["id"] : null)));
-        object url = this.getWsUrl();
-        object request = this.subscribeRequest(messageHash);
-        Dictionary<string, object> subscription = new Dictionary<string, object>() {
-            { "id", getValue(request, "id") },
-            { "messageHashes", new List<object>() {messageHash} },
-        };
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watch(url, messageHash, this.deepExtend(request, parameters), messageHash, subscription));
-        return ccxt.BaseExchange.ToOrderBookSnapshot((orderbook as IOrderBook).limit());
+        IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
+        int symbolsLength = (symbolsNormalized?.Count ?? 0);
+        if ((symbolsLength == 0))
+        {
+            throw new ArgumentsRequired ((this.id + " watchOrderBookForSymbols() requires a non-empty array of symbols")) ;
+        }
+        (bool?, IDictionary<string, object>) deltasOptionparamsDeltasVariable = this.handleOptionBoolAndParams(parameters, "watchOrderBook", "deltas", false);
+        bool? deltasOption = deltasOptionparamsDeltasVariable.Item1;
+        IDictionary<string, object> paramsDeltas = (deltasOptionparamsDeltasVariable.Item2);
+        bool deltas = ((deltasOption == true)) || (((limit != null)) && ((limit > 15)));
+        string? url = this.getWsUrl();
+        // an unwatch in flight decides which feed each market is on once acknowledged
+        List<object> feeds = new List<object>() {};
+        for (int i = 0; i < symbolsLength; i++)
+        {
+            Dictionary<string, object> feedMarket = this.market((symbolsNormalized != null && i < symbolsNormalized.Count ? symbolsNormalized[i] : null));
+            feeds.Add(this.getOrderBookChannel(this.safeString(feedMarket, "id", ""), true));
+            feeds.Add(this.getOrderBookChannel(this.safeString(feedMarket, "id", ""), false));
+        }
+        await this.waitForPendingUnsubscribe(url, feeds);
+        var client = this.client(url);
+        List<object> channels = new List<object>() {};
+        List<object> messageHashes = new List<object>() {};
+        for (int i = 0; i < symbolsLength; i++)
+        {
+            Dictionary<string, object> market = this.market((symbolsNormalized != null && i < symbolsNormalized.Count ? symbolsNormalized[i] : null));
+            string deltasChannel = this.getOrderBookChannel(this.safeString(market, "id", ""), true);
+            string? snapshotChannel = this.getOrderBookChannel(this.safeString(market, "id", ""), false);
+            // one feed per market on a connection: both send BookEvent frames, which do not name their channel,
+            // and the 15-level snapshots would cut a full-depth book down. The deltas feed is a superset, it stays
+            // the market stays on the deltas feed from the first call that asks for it, a call made while the
+            // snapshot feed is being unsubscribed included
+            string deltasHash = (deltasChannel + ":requested");
+            bool isDeltas = deltas || ((client.subscriptions != null && deltasHash != null && client.subscriptions.ContainsKey(deltasHash)));
+            if (isDeltas)
+            {
+                ((IDictionary<string,object>)client.subscriptions)[deltasHash] = true;
+            }
+            if (isDeltas && ((client.subscriptions != null && snapshotChannel != null && client.subscriptions.ContainsKey(snapshotChannel))))
+            {
+                // the snapshot feed is unsubscribed before the deltas one is subscribed, no snapshot of it
+                // arrives once the reply is in
+                Dictionary<string, object> unsubscribe = this.unsubscribeRequest(snapshotChannel);
+                ((IDictionary<string,object>)client.subscriptions).Remove(snapshotChannel);
+                await this.sendRequest(url, unsubscribe);
+            }
+            string? channel = isDeltas ? deltasChannel : snapshotChannel;
+            channels.Add(channel);
+            messageHashes.Add(("orderbook:" + ((market.ContainsKey("symbol") ? market["symbol"] : null))));
+        }
+        ccxt.pro.IOrderBook orderbook = await this.subscribeChannels<ccxt.pro.IOrderBook>(url, messageHashes, channels, paramsDeltas);
+        return (orderbook as IOrderBook).limit().Copy();
+    }
+
+    /**
+     * @method
+     * @name paradex#unWatchOrderBook
+     * @description unsubscribes from the order book feed of a market
+     * @see https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
+     * @param {string} symbol unified symbol of the market
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.deltas] the feed to unsubscribe from when the market is not watched on this connection, true for the full-depth deltas, default false
+     * @returns {boolean} true once unsubscribed
+     */
+    public async override Task<object> unWatchOrderBook(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.unWatchOrderBookForSymbols(new List<object>() {symbol}, parameters);
+    }
+
+    /**
+     * @method
+     * @name paradex#unWatchOrderBookForSymbols
+     * @description unsubscribes from the order book feeds of a list of markets
+     * @see https://docs.paradex.trade/ws/web-socket-channels/order-book-market-symbol-feed-type-15-refresh-rate-price-tick/order-book-market-symbol-feed-type-15-refresh-rate-price-tick
+     * @param {string[]} symbols unified symbols of the markets
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.deltas] the feed to unsubscribe from when a market is not watched on this connection, true for the full-depth deltas, default false
+     * @returns {boolean} true once unsubscribed
+     */
+    public async override Task<object> unWatchOrderBookForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
+        (bool?, IDictionary<string, object>) deltasOptionparamsDeltasVariable = this.handleOptionBoolAndParams(parameters, "watchOrderBook", "deltas", false);
+        bool? deltasOption = deltasOptionparamsDeltasVariable.Item1;
+        IDictionary<string, object> paramsDeltas = (deltasOptionparamsDeltasVariable.Item2);
+        string? url = this.getWsUrl();
+        var client = this.client(url);
+        List<object> channels = new List<object>() {};
+        List<object> subMessageHashes = new List<object>() {};
+        for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
+        {
+            Dictionary<string, object> market = this.market(symbolsNormalized[i]);
+            // the feed the market is on, a market is on one of them at a time
+            string deltasChannel = this.getOrderBookChannel(this.safeString(market, "id", ""), true);
+            string? snapshotChannel = this.getOrderBookChannel(this.safeString(market, "id", ""), false);
+            string? channel = ((deltasOption == true)) ? deltasChannel : snapshotChannel;
+            // a market switching to the deltas feed is on neither feed until its snapshot unsubscribe is acknowledged
+            string requestedHash = (deltasChannel + ":requested");
+            if (((client.subscriptions != null && deltasChannel != null && client.subscriptions.ContainsKey(deltasChannel))) || ((client.subscriptions != null && requestedHash != null && client.subscriptions.ContainsKey(requestedHash))))
+            {
+                channel = deltasChannel;
+            } else if ((client.subscriptions != null && snapshotChannel != null && client.subscriptions.ContainsKey(snapshotChannel)))
+            {
+                channel = snapshotChannel;
+            }
+            channels.Add(channel);
+            subMessageHashes.Add(("orderbook:" + ((market.ContainsKey("symbol") ? market["symbol"] : null))));
+        }
+        return await this.unsubscribeChannels(url, "orderbook", channels, subMessageHashes, symbolsNormalized, paramsDeltas);
     }
 
     public virtual void handleOrderBook(WebSocketClient client, Dictionary<string, object> message)
     {
+        //
+        // a snapshot, the 15-level feed sends one every 100ms, the deltas feed sends a full-depth one on
+        // subscribe and on a resync
         //
         //     {
         //         "jsonrpc": "2.0",
@@ -311,33 +1035,91 @@ public partial class paradex : ccxt.paradex
         //         }
         //     }
         //
+        // a delta, the levels added or changed, and the levels removed
+        //
+        //     {
+        //         "jsonrpc": "2.0",
+        //         "method": "subscription",
+        //         "params": {
+        //             "channel": "order_book.XRP-USD-PERP.deltas",
+        //             "data": {
+        //                 "seq_no": 1669897428,
+        //                 "market": "XRP-USD-PERP",
+        //                 "last_updated_at": 1792183966700,
+        //                 "update_type": "d",
+        //                 "inserts": [],
+        //                 "updates": [ { "side": "SELL", "price": "1.3908", "size": "6600" } ],
+        //                 "deletes": [ { "side": "SELL", "price": "1.4737", "size": "0" } ]
+        //             }
+        //         }
+        //     }
+        //
         IDictionary<string, object> parameters = this.safeDict(message, "params", new Dictionary<string, object>() {});
         IDictionary<string, object> data = this.safeDict(parameters, "data", new Dictionary<string, object>() {});
         string? marketId = this.safeString(data, "market");
         Dictionary<string, object> market = this.safeMarket(marketId);
+        string? symbol = this.safeString(market, "symbol", "");
         Int64? timestamp = this.safeInteger(data, "last_updated_at");
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
-        {
-            ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook();
-        }
+        Int64? nonce = this.safeInteger(data, "seq_no");
+        string messageHash = ("orderbook:" + symbol);
         // levels go into local arrays first: pushing into orderbookData['bids'] appends to a copy in go
         List<object> bids = new List<object>() {};
         List<object> asks = new List<object>() {};
-        List<object> inserts = this.safeList(data, "inserts");
-        for (int i = 0; i < (((IList<object>)(inserts))?.Count ?? 0); i++)
+        // a level of the deletes is removed whatever size it carries, an SBE delta removes one by a size of 0
+        List<object> levelKeys = new List<object>() {"inserts", "updates", "deletes"};
+        for (int k = 0; k < (levelKeys?.Count ?? 0); k++)
         {
-            IDictionary<string, object> insert = this.safeDict(inserts, i);
-            string? side = this.safeString(insert, "side");
-            string? price = this.safeString(insert, "price");
-            string? size = this.safeString(insert, "size");
-            if (side == "BUY")
+            bool isDelete = ((((object)(levelKeys[k])) is "deletes"));
+            List<object> levels = this.safeList(data, levelKeys[k], new List<object>() {});
+            for (int i = 0; i < levels.Count; i++)
             {
-                bids.Add(new List<object>() {price, size});
-            } else
-            {
-                asks.Add(new List<object>() {price, size});
+                IDictionary<string, object> level = this.safeDict(levels, i);
+                string? price = this.safeString(level, "price");
+                string? size = isDelete ? "0" : this.safeString(level, "size");
+                if ((this.safeString(level, "side") == "BUY"))
+                {
+                    bids.Add(new List<object>() {price, size});
+                } else
+                {
+                    asks.Add(new List<object>() {price, size});
+                }
             }
+        }
+        if ((this.safeString(data, "update_type") == "d"))
+        {
+            string? deltasChannel = this.getOrderBookChannel(this.safeString(data, "market", ""), true);
+            ccxt.pro.IOrderBook stored = this.safeOrderBook(this.orderbooks, symbol);
+            // a delta applies only to the book of the deltas feed
+            if (((stored == null)) || !((client.subscriptions != null && deltasChannel != null && client.subscriptions.ContainsKey(deltasChannel))))
+            {
+                return;
+            }
+            Int64? storedNonce = this.safeInteger(stored, "nonce");
+            // no book to apply it to: before the first snapshot, and between a resync and its snapshot
+            if (((storedNonce == null)) || ((nonce == null)) || ((nonce == null || nonce <= storedNonce)))
+            {
+                return;
+            }
+            if ((storedNonce + 1 != nonce))
+            {
+                // a skipped delta leaves the book wrong, the feed is subscribed again for a fresh snapshot
+                stored["nonce"] = null;
+                this.spawn(this.resubscribeOrderBook, new object[] { client, deltasChannel, messageHash});
+                return;
+            }
+            ccxt.pro.IBids storedBids = stored?.bids;
+            ccxt.pro.IAsks storedAsks = stored?.asks;
+            this.handleBookSideDeltas(storedBids, bids);
+            this.handleBookSideDeltas(storedAsks, asks);
+            stored["nonce"] = nonce;
+            stored["timestamp"] = timestamp;
+            stored["datetime"] = this.iso8601(timestamp);
+            client.resolve(stored, messageHash);
+            return;
+        }
+        if (!(((symbol != null) && (this.orderbooks != null && this.orderbooks.ContainsKey(symbol)))))
+        {
+            ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook();
         }
         Dictionary<string, object> orderbookData = new Dictionary<string, object>() {
             { "bids", bids },
@@ -345,10 +1127,51 @@ public partial class paradex : ccxt.paradex
         };
         ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
         ccxt.OrderBook snapshot = this.parseOrderBook(orderbookData, symbol, timestamp, "bids", "asks");
-        snapshot.nonce = ccxt.BaseExchange.StructInt64(this.safeInteger(data, "seq_no"));
+        snapshot.nonce = ccxt.BaseExchange.StructInt64(nonce);
         (orderbook as IOrderBook).reset(ccxt.BaseExchange.FromOrderBook(snapshot));
-        string? messageHash = this.safeString(parameters, "channel");
+        // a channel override in params still resolves, frames are routed by market and package type
         client.resolve(orderbook, messageHash);
+    }
+
+    public virtual void handleBookSideDeltas(object bookside, IList<object> deltas)
+    {
+        // a size of 0 removes the price level
+        for (int i = 0; i < (deltas?.Count ?? 0); i++)
+        {
+            List<object> bidAsk = this.parseOrderBookBidAsk(deltas[i], 0, 1);
+            (bookside as IOrderBookSide).storeArray(bidAsk);
+        }
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name paradex#resubscribeOrderBook
+     * @description subscribes to an order book deltas feed again, the server sends a fresh full-depth snapshot on subscribe
+     * @param {object} client the websocket client
+     * @param {string} channel the deltas channel
+     * @param {string} messageHash the message hash the book watchers wait on
+     * @returns {boolean} true once both requests are sent
+     */
+    public async virtual Task<bool> resubscribeOrderBook(WebSocketClient client, string channel, string messageHash)
+    {
+        // a subscribe alone is acknowledged without a snapshot, the feed is unsubscribed first. Both requests
+        // keep their ids in the subscriptions, so that an error reply reaches neither an unrelated watcher nor
+        // the whole connection
+        Dictionary<string, object> unsubscribe = this.unsubscribeRequest(channel);
+        Dictionary<string, object> subscribe = this.subscribeRequest(channel);
+        string unsubscribeHash = ("request:" + this.safeString(unsubscribe, "id", ""));
+        ((IDictionary<string,object>)client.subscriptions)[unsubscribeHash] = new Dictionary<string, object>() {
+            { "id", (unsubscribe != null && unsubscribe.ContainsKey("id") ? unsubscribe["id"] : null) },
+            { "messageHashes", new List<object>() {} },
+        };
+        ((IDictionary<string,object>)client.subscriptions)[(string)channel] = new Dictionary<string, object>() {
+            { "id", (subscribe != null && subscribe.ContainsKey("id") ? subscribe["id"] : null) },
+            { "messageHashes", new List<object>() {messageHash} },
+        };
+        await client.send(unsubscribe);
+        await client.send(subscribe);
+        return true;
     }
 
     /**
@@ -360,7 +1183,7 @@ public partial class paradex : ccxt.paradex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> WatchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> WatchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -368,17 +1191,8 @@ public partial class paradex : ccxt.paradex
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        // the per-market channel: the all-markets one carries a summary for every listed
-        // option too, thousands of messages a second, all decoded only to be filtered out
-        string channel = ("markets_summary." + ((market.ContainsKey("id") ? market["id"] : null)));
-        object url = this.getWsUrl();
         string messageHash = ("markets_summary." + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
-        object request = this.subscribeRequest(channel);
-        Dictionary<string, object> subscription = new Dictionary<string, object>() {
-            { "id", getValue(request, "id") },
-            { "messageHashes", new List<object>() {messageHash} },
-        };
-        return ccxt.BaseExchange.ToTicker(await this.watch(url, messageHash, this.deepExtend(request, parameters), channel, subscription));
+        return ccxt.BaseExchange.ToTicker(await this.subscribeMarketsSummary(new List<object>() {(market.ContainsKey("symbol") ? market["symbol"] : null)}, new List<object>() {messageHash}, parameters));
     }
 
     /**
@@ -386,11 +1200,11 @@ public partial class paradex : ccxt.paradex
      * @name paradex#watchTickers
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
      * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
-     * @param {string[]} symbols unified symbol of the market to fetch the ticker for
+     * @param {string[]} [symbols] unified symbols of the markets to fetch the tickers for, all markets when undefined, which is thousands of updates a second
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchTickers(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -398,25 +1212,50 @@ public partial class paradex : ccxt.paradex
             await this.loadMarkets();
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
-        string channel = "markets_summary";
-        object url = this.getWsUrl();
-        List<object> messageHashes = new List<object>() {};
-        if ((symbolsNormalized != null) && ((symbolsNormalized is IList<object>) || (symbolsNormalized.GetType().IsGenericType && symbolsNormalized.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        int symbolsLength = 0;
+        if ((symbolsNormalized != null))
         {
-            for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
+            symbolsLength = (symbolsNormalized?.Count ?? 0);
+        }
+        string channel = "markets_summary";
+        List<object> messageHashes = new List<object>() {};
+        Dictionary<string, object> newTicker = null;
+        if (symbolsLength > 0)
+        {
+            for (int i = 0; i < symbolsLength; i++)
             {
-                string messageHash = ((channel + ".") + (symbolsNormalized[i]));
-                messageHashes.Add(messageHash);
+                messageHashes.Add(((channel + ".") + ((symbolsNormalized != null && i < symbolsNormalized.Count ? symbolsNormalized[i] : null))));
             }
+            newTicker = await this.subscribeMarketsSummary(symbolsNormalized, messageHashes, parameters);
         } else
         {
-            messageHashes.Add(channel);
+            // every listed market, options included
+            string? url = this.getWsUrl();
+            string scopedHash = (channel + ":scoped");
+            await this.waitForPendingUnsubscribe(url, new List<object>() {channel, scopedHash});
+            var client = this.client(url);
+            if ((client.subscriptions != null && client.subscriptions.ContainsKey(scopedHash)))
+            {
+                // a scoped subscription keeps its filter through a plain subscribe, it is unsubscribed first
+                List<object> subscribeHashes = new List<object>(((IDictionary<string,object>)client.subscriptions).Keys);
+                for (int i = 0; i < subscribeHashes.Count; i++)
+                {
+                    string? subscribeHash = this.safeString(subscribeHashes, i, "");
+                    if (((subscribeHash == scopedHash)) || (((subscribeHash?.IndexOf((channel + "."), StringComparison.Ordinal) ?? -1) == 0)))
+                    {
+                        ((IDictionary<string,object>)client.subscriptions).Remove(subscribeHash);
+                    }
+                }
+                Dictionary<string, object> unsubscribe = this.unsubscribeRequest(channel);
+                await this.sendRequest(url, unsubscribe);
+            }
+            Dictionary<string, object> request = this.subscribeRequest(channel);
+            Dictionary<string, object> subscription = new Dictionary<string, object>() {
+                { "id", (request != null && request.ContainsKey("id") ? request["id"] : null) },
+                { "messageHashes", new List<object>() {channel} },
+            };
+            newTicker = await this.watch<Dictionary<string, object>>(url, channel, this.deepExtend(request, parameters), channel, subscription);
         }
-        object request = this.subscribeRequest(channel);
-        Dictionary<string, object> subscription = new Dictionary<string, object>() {
-            { "id", getValue(request, "id") },
-        };
-        object newTicker = await this.watchMultiple(url, messageHashes, this.deepExtend(request, parameters), messageHashes, subscription);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -432,6 +1271,379 @@ public partial class paradex : ccxt.paradex
 
     /**
      * @method
+     * @name paradex#unWatchTicker
+     * @description stops watching the market summary of a market
+     * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
+     * @param {string} symbol unified symbol of the market
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true once unsubscribed
+     */
+    public async override Task<object> unWatchTicker(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.unWatchTickers(new List<object>() {symbol}, parameters);
+    }
+
+    /**
+     * @method
+     * @name paradex#unWatchTickers
+     * @description stops watching the market summaries of a list of markets, they are removed from the scoped subscription in place, the last ones unsubscribe it
+     * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
+     * @param {string[]} [symbols] unified symbols of the markets, the whole channel when undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true once unsubscribed
+     */
+    public async override Task<object> unWatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
+        int symbolsLength = 0;
+        if ((symbolsNormalized != null))
+        {
+            symbolsLength = (symbolsNormalized?.Count ?? 0);
+        }
+        string channel = "markets_summary";
+        string scopedHash = (channel + ":scoped");
+        string? url = this.getWsUrl();
+        var client = this.client(url);
+        List<object> marketIds = new List<object>() {};
+        List<object> removedIds = new List<object>() {};
+        List<object> subscribeHashes = new List<object>() {};
+        List<object> subMessageHashes = new List<object>() {};
+        for (int i = 0; i < symbolsLength; i++)
+        {
+            string? symbol = this.safeString(symbolsNormalized, i);
+            Dictionary<string, object> market = this.market(symbol);
+            string? marketId = this.safeString(market, "id", "");
+            marketIds.Add(marketId);
+            removedIds.Add(marketId);
+            subscribeHashes.Add(((channel + ".") + marketId));
+            subMessageHashes.Add(((channel + ".") + (symbol)));
+        }
+        IList<object> tickerSymbols = ((symbolsNormalized == null)) ? new List<object>() {} : symbolsNormalized;
+        if ((symbolsLength > 0) && ((client.subscriptions != null && client.subscriptions.ContainsKey(channel))))
+        {
+            // the all-markets subscription has no market filter to remove these from, their watchers are ended here
+            for (int i = 0; i < (subMessageHashes?.Count ?? 0); i++)
+            {
+                string? subHash = this.safeString(subMessageHashes, i, "");
+                string unsubscribeHash = ("unsubscribe:" + subHash);
+                this.cleanUnsubscription(client, subHash, unsubscribeHash);
+            }
+            this.cleanCache(new Dictionary<string, object>() {
+                { "topic", "ticker" },
+                { "symbols", tickerSymbols },
+            });
+            return true;
+        }
+        // the markets left in the scoped subscription once these are removed
+        bool othersRemain = false;
+        List<object> keys = new List<object>(((IDictionary<string,object>)client.subscriptions).Keys);
+        for (int i = 0; i < keys.Count; i++)
+        {
+            string? key = this.safeString(keys, i, "");
+            if ((((key?.IndexOf((channel + "."), StringComparison.Ordinal) ?? -1) == 0)) && !this.inArray(key, subscribeHashes))
+            {
+                othersRemain = true;
+            }
+        }
+        if (((symbolsLength == 0)) || (((client.subscriptions != null && client.subscriptions.ContainsKey(scopedHash))) && !othersRemain))
+        {
+            // a scoped subscription without markets stays open with an empty filter, it is unsubscribed instead
+            Dictionary<string, object> channelSubscription = new Dictionary<string, object>() {
+                { "topic", "ticker" },
+                { "subscribeHashes", new List<object>() {channel, scopedHash} },
+                { "subMessageHashes", new List<object>() {channel} },
+                { "prefix", true },
+                { "symbols", tickerSymbols },
+            };
+            Dictionary<string, object> unsubscribe = this.unsubscribeRequest(channel);
+            return await this.sendUnsubscribe(url, ("unsubscribe:" + channel), unsubscribe, channelSubscription, parameters);
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "jsonrpc", "2.0" },
+            { "id", this.requestId() },
+            { "method", "modify_subscription" },
+            { "params", new Dictionary<string, object>() {
+                { "channel", channel },
+                { "remove", removedIds },
+            } },
+        };
+        Dictionary<string, object> subscription = new Dictionary<string, object>() {
+            { "topic", "ticker" },
+            { "subscribeHashes", subscribeHashes },
+            { "subMessageHashes", subMessageHashes },
+            { "symbols", tickerSymbols },
+        };
+        string unsubHash = ((("unsubscribe:" + channel) + ":") + String.Join(",", marketIds.ToArray()));
+        return await this.sendUnsubscribe(url, unsubHash, request, subscription, parameters);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name paradex#subscribeMarketsSummary
+     * @description watches the market summaries of a list of markets over one scoped subscription, the markets not in it yet are added in place
+     * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
+     * @param {string[]} symbols unified symbols of the markets
+     * @param {string[]} messageHashes the message hashes to wait on
+     * @param {object} [params] extra parameters merged into the request
+     * @returns {object} the first [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure} updated
+     */
+    public async virtual Task<Dictionary<string, object>> subscribeMarketsSummary(IList<object> symbols, IList<object> messageHashes, IDictionary<string, object>? parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        string? url = this.getWsUrl();
+        string channel = "markets_summary";
+        List<object> pendingHashes = new List<object>() {channel, (channel + ":scoped")};
+        for (int i = 0; i < (symbols?.Count ?? 0); i++)
+        {
+            Dictionary<string, object> market = this.market(symbols[i]);
+            string? pendingId = this.safeString(market, "id", "");
+            pendingHashes.Add(((channel + ".") + pendingId));
+        }
+        await this.waitForPendingUnsubscribe(url, pendingHashes);
+        var client = this.client(url);
+        if ((client.subscriptions != null && client.subscriptions.ContainsKey(channel)))
+        {
+            // the all-markets subscription carries these markets already
+            return await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, null, new List<object>() {channel});
+        }
+        // one subscription with a market filter: a subscription per market is a request per market, and
+        // the all-markets one is thousands of frames a second, mostly options, decoded to be dropped
+        string scopedHash = (channel + ":scoped");
+        List<object> subscribeHashes = new List<object>() {};
+        List<object> missing = new List<object>() {};
+        List<object> missingHashes = new List<object>() {};
+        // messageHashes[i] is the hash the summaries of symbols[i] resolve
+        for (int i = 0; i < (symbols?.Count ?? 0); i++)
+        {
+            Dictionary<string, object> market = this.market(symbols[i]);
+            string? marketId = this.safeString(market, "id", "");
+            string subscribeHash = ((channel + ".") + marketId);
+            subscribeHashes.Add(subscribeHash);
+            if (!((client.subscriptions != null && client.subscriptions.ContainsKey(subscribeHash))))
+            {
+                missing.Add(marketId);
+                missingHashes.Add(this.safeString(messageHashes, i, ""));
+            }
+        }
+        int missingLength = (missing?.Count ?? 0);
+        if ((missingLength == 0))
+        {
+            return await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, null, subscribeHashes);
+        }
+        Dictionary<string, object> request = null;
+        if ((client.subscriptions != null && client.subscriptions.ContainsKey(scopedHash)))
+        {
+            request = new Dictionary<string, object>() {
+                { "jsonrpc", "2.0" },
+                { "id", this.requestId() },
+                { "method", "modify_subscription" },
+                { "params", new Dictionary<string, object>() {
+                    { "channel", channel },
+                    { "add", missing },
+                } },
+            };
+        } else
+        {
+            Dictionary<string, object> subscribeParams = new Dictionary<string, object>() {
+                { "channel", channel },
+                { "markets", missing },
+            };
+            request = this.extend(this.subscribeRequest(channel), new Dictionary<string, object>() {
+                { "params", subscribeParams },
+            });
+            subscribeHashes.Add(scopedHash);
+        }
+        // a failed request is forgotten with every market it carried, the next watch sends them again, and
+        // it rejects the watchers of those markets only
+        Dictionary<string, object> subscription = new Dictionary<string, object>() {
+            { "id", this.safeInteger(request, "id") },
+            { "messageHashes", missingHashes },
+        };
+        return await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, this.deepExtend(request, parameters), subscribeHashes, subscription);
+    }
+
+    /**
+     * @method
+     * @name paradex#watchMarkPrice
+     * @description watches a mark price for a specific market
+     * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
+     * @param {string} symbol unified symbol of the market to fetch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+     */
+    public async override Task<ccxt.Ticker> WatchMarkPrice(string symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.WatchTicker(symbol, parameters);
+    }
+
+    /**
+     * @method
+     * @name paradex#watchMarkPrices
+     * @description watches the mark prices for all markets of a list
+     * @see https://docs.paradex.trade/ws/web-socket-channels/markets-summary-market-symbol/markets-summary-market-symbol
+     * @param {string[]} [symbols] unified symbols of the markets to fetch the tickers for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+     */
+    public async override Task<ccxt.Tickers> WatchMarkPrices(IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        return await this.WatchTickers(symbols, parameters);
+    }
+
+    /**
+     * @method
+     * @name paradex#watchBidsAsks
+     * @description watches best bid & ask for symbols
+     * @see https://docs.paradex.trade/ws/web-socket-channels/bbo-market-symbol/bbo-market-symbol
+     * @param {string[]} [symbols] unified symbols of the markets to fetch the best bid and ask for, all markets when undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+     */
+    public async override Task<ccxt.Tickers> WatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
+        int symbolsLength = 0;
+        if ((symbolsNormalized != null))
+        {
+            symbolsLength = (symbolsNormalized?.Count ?? 0);
+        }
+        string? url = this.getWsUrl();
+        List<object> channels = new List<object>() {};
+        List<object> messageHashes = new List<object>() {};
+        if (((symbolsNormalized != null)) && (symbolsLength > 0))
+        {
+            for (int i = 0; i < symbolsLength; i++)
+            {
+                Dictionary<string, object> market = this.market((symbolsNormalized != null && i < symbolsNormalized.Count ? symbolsNormalized[i] : null));
+                string? marketId = this.safeString(market, "id", "");
+                channels.Add(("bbo." + marketId));
+                messageHashes.Add(("bidask:" + ((market.ContainsKey("symbol") ? market["symbol"] : null))));
+            }
+        } else
+        {
+            channels.Add("bbo.ALL");
+            messageHashes.Add("bidask");
+        }
+        Dictionary<string, object> newBidAsk = await this.subscribeChannels<Dictionary<string, object>>(url, messageHashes, channels, parameters);
+        if (this.newUpdates)
+        {
+            Dictionary<string, object> result = new Dictionary<string, object>() {};
+            string? bidAskSymbol = this.safeString(newBidAsk, "symbol", "");
+            result[(string)bidAskSymbol] = newBidAsk;
+            return ccxt.BaseExchange.ToTickers(result);
+        }
+        return ccxt.BaseExchange.ToTickers(this.filterByArray(this.bidsasks, "symbol", symbolsNormalized));
+    }
+
+    /**
+     * @method
+     * @name paradex#unWatchBidsAsks
+     * @description unsubscribes from the best bid & ask channels of a list of markets
+     * @see https://docs.paradex.trade/ws/web-socket-channels/bbo-market-symbol/bbo-market-symbol
+     * @param {string[]} [symbols] unified symbols of the markets, the all-markets channel when undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true once unsubscribed
+     */
+    public async override Task<object> unWatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
+        int symbolsLength = 0;
+        if ((symbolsNormalized != null))
+        {
+            symbolsLength = (symbolsNormalized?.Count ?? 0);
+        }
+        List<object> channels = new List<object>() {};
+        List<object> subMessageHashes = new List<object>() {};
+        List<object> bidAskSymbols = new List<object>() {};
+        if (((symbolsNormalized != null)) && (symbolsLength > 0))
+        {
+            for (int i = 0; i < symbolsLength; i++)
+            {
+                Dictionary<string, object> market = this.market((symbolsNormalized != null && i < symbolsNormalized.Count ? symbolsNormalized[i] : null));
+                string? marketId = this.safeString(market, "id", "");
+                channels.Add(("bbo." + marketId));
+                subMessageHashes.Add(("bidask:" + ((market.ContainsKey("symbol") ? market["symbol"] : null))));
+                bidAskSymbols.Add((market.ContainsKey("symbol") ? market["symbol"] : null));
+            }
+        } else
+        {
+            channels.Add("bbo.ALL");
+            subMessageHashes.Add("bidask");
+        }
+        return await this.unsubscribeChannels(this.getWsUrl(), "bidsasks", channels, subMessageHashes, bidAskSymbols, parameters);
+    }
+
+    public virtual void handleBidAsk(WebSocketClient client, Dictionary<string, object> message)
+    {
+        //
+        //     {
+        //         "jsonrpc": "2.0",
+        //         "method": "subscription",
+        //         "params": {
+        //             "channel": "bbo.XRP-USD-PERP",
+        //             "data": {
+        //                 "market": "XRP-USD-PERP",
+        //                 "seq_no": 1669897465,
+        //                 "bid": "1.2782",
+        //                 "bid_size": "267.7",
+        //                 "ask": "1.318",
+        //                 "ask_size": "259.6",
+        //                 "last_updated_at": 1792183969812
+        //             }
+        //         }
+        //     }
+        //
+        IDictionary<string, object> parameters = this.safeDict(message, "params", new Dictionary<string, object>() {});
+        IDictionary<string, object> data = this.safeDict(parameters, "data", new Dictionary<string, object>() {});
+        Dictionary<string, object> bidAsk = this.parseWsBidAsk(data);
+        string? symbol = this.safeString(bidAsk, "symbol");
+        this.bidsasks[(string)symbol] = bidAsk;
+        if ((symbol != null))
+        {
+            client.resolve(bidAsk, ("bidask:" + symbol));
+        }
+        // an SBE frame does not tell bbo.ALL from the per-market channel
+        client.resolve(bidAsk, "bidask");
+    }
+
+    public virtual Dictionary<string, object> parseWsBidAsk(IDictionary<string, object> data, IDictionary<string, object>? market = null)
+    {
+        string? marketId = this.safeString(data, "market");
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
+        Int64? timestamp = this.safeInteger(data, "last_updated_at");
+        return ccxt.BaseExchange.FromTicker(this.safeTicker(new Dictionary<string, object>() {
+            { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
+            { "timestamp", timestamp },
+            { "datetime", this.iso8601(timestamp) },
+            { "ask", this.safeString(data, "ask") },
+            { "askVolume", this.safeString(data, "ask_size") },
+            { "bid", this.safeString(data, "bid") },
+            { "bidVolume", this.safeString(data, "bid_size") },
+            { "info", data },
+        }, marketResolved));
+    }
+
+    /**
+     * @method
      * @name paradex#watchOrders
      * @description watches information on multiple orders made by the user
      * @see https://docs.paradex.trade/ws/web-socket-channels/orders-market-symbol/orders-market-symbol
@@ -441,7 +1653,7 @@ public partial class paradex : ccxt.paradex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -450,28 +1662,26 @@ public partial class paradex : ccxt.paradex
         }
         await this.authenticate();
         string messageHash = "orders";
-        string channel = "orders.";
-        object symbolResolved = ((symbol != null)) ? this.symbol(symbol) : symbol;
+        string channel = "orders.ALL";
+        string? symbolResolved = ((symbol != null)) ? this.symbol(symbol) : symbol;
         if ((symbol != null))
         {
             Dictionary<string, object> market = this.market(symbol);
-            channel = channel + ((market.ContainsKey("id") ? market["id"] : null));
-            messageHash = messageHash + (":" + (symbolResolved));
-        } else
-        {
-            channel = channel + "ALL";
+            string? marketId = this.safeString(market, "id", "");
+            channel = ("orders." + marketId);
+            messageHash = ("orders:" + symbolResolved);
         }
-        object url = this.getWsUrl();
-        object request = this.subscribeRequest(channel);
+        string? url = this.getWsUrl();
+        Dictionary<string, object> request = this.subscribeRequest(channel);
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
-            { "id", getValue(request, "id") },
+            { "id", (request != null && request.ContainsKey("id") ? request["id"] : null) },
             { "messageHashes", new List<object>() {messageHash} },
         };
         ccxt.pro.ArrayCache orders = ((ccxt.pro.ArrayCache)await this.watch(url, messageHash, this.deepExtend(request, parameters), channel, subscription));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)orders.getLimit(symbolResolved, limit));
+            limitResolved = orders.getLimit(symbolResolved, limit);
         }
         return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true));
     }
@@ -535,7 +1745,7 @@ public partial class paradex : ccxt.paradex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -544,28 +1754,26 @@ public partial class paradex : ccxt.paradex
         }
         await this.authenticate();
         string messageHash = "myTrades";
-        string channel = "fills.";
-        object symbolResolved = ((symbol != null)) ? this.symbol(symbol) : symbol;
+        string channel = "fills.ALL";
+        string? symbolResolved = ((symbol != null)) ? this.symbol(symbol) : symbol;
         if ((symbol != null))
         {
             Dictionary<string, object> market = this.market(symbol);
-            channel = channel + ((market.ContainsKey("id") ? market["id"] : null));
-            messageHash = messageHash + (":" + (symbolResolved));
-        } else
-        {
-            channel = channel + "ALL";
+            string? marketId = this.safeString(market, "id", "");
+            channel = ("fills." + marketId);
+            messageHash = ("myTrades:" + symbolResolved);
         }
-        object url = this.getWsUrl();
-        object request = this.subscribeRequest(channel);
+        string? url = this.getWsUrl();
+        Dictionary<string, object> request = this.subscribeRequest(channel);
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
-            { "id", getValue(request, "id") },
+            { "id", (request != null && request.ContainsKey("id") ? request["id"] : null) },
             { "messageHashes", new List<object>() {messageHash} },
         };
         ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watch(url, messageHash, this.deepExtend(request, parameters), channel, subscription));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)trades.getLimit(symbolResolved, limit));
+            limitResolved = trades.getLimit(symbolResolved, limit);
         }
         return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true));
     }
@@ -626,7 +1834,7 @@ public partial class paradex : ccxt.paradex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public async override Task<List<ccxt.Position>> WatchPositions(IList<object> symbols = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Position>> WatchPositions(IList<object> symbols = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -637,7 +1845,7 @@ public partial class paradex : ccxt.paradex
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         // one channel carries every market
         string channel = "positions";
-        object url = this.getWsUrl();
+        string? url = this.getWsUrl();
         List<object> messageHashes = new List<object>() {};
         int symbolsLength = 0;
         if ((symbolsNormalized != null))
@@ -649,17 +1857,20 @@ public partial class paradex : ccxt.paradex
             messageHashes.Add(channel);
         } else
         {
-            for (int i = 0; i < symbolsLength; i++)
+            if ((symbolsNormalized != null))
             {
-                messageHashes.Add(((channel + ":") + ((symbolsNormalized != null && i < symbolsNormalized.Count ? symbolsNormalized[i] : null))));
+                for (int i = 0; i < symbolsLength; i++)
+                {
+                    messageHashes.Add(((channel + ":") + ((symbolsNormalized != null && i < symbolsNormalized.Count ? symbolsNormalized[i] : null))));
+                }
             }
         }
-        object request = this.subscribeRequest(channel);
+        Dictionary<string, object> request = this.subscribeRequest(channel);
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
-            { "id", getValue(request, "id") },
+            { "id", (request != null && request.ContainsKey("id") ? request["id"] : null) },
             { "messageHashes", messageHashes },
         };
-        object newPositions = await this.watchMultiple(url, messageHashes, this.deepExtend(request, parameters), new List<object>() {channel}, subscription);
+        List<object> newPositions = await this.watchMultiple<List<object>>(url, messageHashes, this.deepExtend(request, parameters), new List<object>() {channel}, subscription);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
@@ -700,7 +1911,7 @@ public partial class paradex : ccxt.paradex
         }
         ccxt.pro.ArrayCache cache = ((ccxt.pro.ArrayCache)this.positions);
         Dictionary<string, object> position = this.parsePosition(data);
-        string? symbol = ((string)(position != null && position.ContainsKey("symbol") ? position["symbol"] : null));
+        string? symbol = this.safeString(position, "symbol");
         List<object> newPositions = new List<object>() {};
         // one position per market, so a fill through zero flips its side: the cache keys by
         // symbol and side, and the opposite side it still holds is flattened here
@@ -708,7 +1919,7 @@ public partial class paradex : ccxt.paradex
         IList<object> cached = this.filterBySymbolSinceLimit(cache, symbol, null, null, true);
         for (int i = 0; i < (cached?.Count ?? 0); i++)
         {
-            object previous = cached[i];
+            IDictionary<string, object> previous = this.safeDict(cached, i);
             string? previousSide = this.safeString(previous, "side");
             string? previousContracts = this.safeString(previous, "contracts");
             bool isOpposite = ((side != null)) && ((previousSide != null)) && ((previousSide != side));
@@ -725,7 +1936,10 @@ public partial class paradex : ccxt.paradex
         cache.append(position);
         newPositions.Add(position);
         client.resolve(newPositions, "positions");
-        client.resolve(newPositions, ("positions:" + symbol));
+        if ((symbol != null))
+        {
+            client.resolve(newPositions, ("positions:" + symbol));
+        }
     }
 
     /**
@@ -737,7 +1951,7 @@ public partial class paradex : ccxt.paradex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> WatchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> WatchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -746,11 +1960,11 @@ public partial class paradex : ccxt.paradex
         }
         await this.authenticate();
         string channel = "account";
-        object url = this.getWsUrl();
+        string? url = this.getWsUrl();
         string messageHash = "balance";
-        object request = this.subscribeRequest(channel);
+        Dictionary<string, object> request = this.subscribeRequest(channel);
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
-            { "id", getValue(request, "id") },
+            { "id", (request != null && request.ContainsKey("id") ? request["id"] : null) },
             { "messageHashes", new List<object>() {messageHash} },
         };
         return ccxt.BaseExchange.ToBalances(await this.watch(url, messageHash, this.deepExtend(request, parameters), channel, subscription));
@@ -795,7 +2009,8 @@ public partial class paradex : ccxt.paradex
             this.balance = new Dictionary<string, object>() {};
         }
         List<object> reserved = new List<object>() {"free", "used", "total"};
-        List<object> keys = new List<object>(balance.Keys);
+        Dictionary<string, object> balanceCopy = this.extend(new Dictionary<string, object>() {}, balance);
+        List<object> keys = new List<object>(balanceCopy.Keys);
         for (int i = 0; i < keys.Count; i++)
         {
             string? key = ((string)keys[i]);
@@ -832,7 +2047,7 @@ public partial class paradex : ccxt.paradex
         return this.safeBalance(result);
     }
 
-    public virtual object handleTicker(WebSocketClient client, Dictionary<string, object> message)
+    public virtual Dictionary<string, object> handleTicker(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -862,7 +2077,7 @@ public partial class paradex : ccxt.paradex
         IDictionary<string, object> data = this.safeDict(parameters, "data", new Dictionary<string, object>() {});
         string? marketId = this.safeString(data, "symbol");
         Dictionary<string, object> market = this.safeMarket(marketId);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbol = this.safeString(market, "symbol", "");
         string? channel = this.safeString(parameters, "channel");
         ccxt.Ticker ticker = this.parseTicker(data, market);
         this.tickers[(string)symbol] = ccxt.BaseExchange.FromTicker(ticker);
@@ -882,23 +2097,44 @@ public partial class paradex : ccxt.paradex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public async override Task<ccxt.FundingRate> WatchFundingRate(string symbol, object parameters = null)
+    public async override Task<ccxt.FundingRate> WatchFundingRate(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        string? symbolValue = this.symbol(symbol);
-        string channel = "funding_data";
-        object url = this.getWsUrl();
-        string messageHash = ((channel + ".") + symbolValue);
-        object request = this.subscribeRequest(channel);
-        Dictionary<string, object> subscription = new Dictionary<string, object>() {
-            { "id", getValue(request, "id") },
-            { "messageHashes", new List<object>() {messageHash} },
-        };
-        return ccxt.BaseExchange.ToFundingRate(await this.watch(url, messageHash, this.deepExtend(request, parameters), messageHash, subscription));
+        Dictionary<string, object> market = this.market(symbol);
+        // the per-market channel, the all-markets one sends every perpetual's funding
+        string? marketId = this.safeString(market, "id", "");
+        string channel = ("funding_data." + marketId);
+        string? url = this.getWsUrl();
+        // its own hash: funding_data.<symbol> is the hash of watchFundingRates on the all-markets channel
+        string messageHash = ("fundingRate:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
+        return await this.subscribeChannels<ccxt.FundingRate>(url, new List<object>() {messageHash}, new List<object>() {channel}, parameters);
+    }
+
+    /**
+     * @method
+     * @name paradex#unWatchFundingRate
+     * @description unsubscribes from the funding data channel of a market
+     * @see https://docs.paradex.trade/ws/web-socket-channels/funding-data-market-symbol/funding-data-market-symbol
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {boolean} true once unsubscribed
+     */
+    public async override Task<object> unWatchFundingRate(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        string? marketId = this.safeString(market, "id", "");
+        string channel = ("funding_data." + marketId);
+        string messageHash = ("fundingRate:" + ((market.ContainsKey("symbol") ? market["symbol"] : null)));
+        return await this.unsubscribeChannels(this.getWsUrl(), "fundingRate", new List<object>() {channel}, new List<object>() {messageHash}, new List<object>() {(market.ContainsKey("symbol") ? market["symbol"] : null)}, parameters);
     }
 
     /**
@@ -910,7 +2146,7 @@ public partial class paradex : ccxt.paradex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public async override Task<ccxt.FundingRates> WatchFundingRates(IList<object> symbols = null, object parameters = null)
+    public async override Task<ccxt.FundingRates> WatchFundingRates(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -919,7 +2155,7 @@ public partial class paradex : ccxt.paradex
         }
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         string channel = "funding_data";
-        object url = this.getWsUrl();
+        string? url = this.getWsUrl();
         List<object> messageHashes = new List<object>() {};
         if ((symbolsNormalized != null))
         {
@@ -939,11 +2175,11 @@ public partial class paradex : ccxt.paradex
         {
             messageHashes.Add(channel);
         }
-        object request = this.subscribeRequest(channel);
+        Dictionary<string, object> request = this.subscribeRequest(channel);
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
-            { "id", getValue(request, "id") },
+            { "id", (request != null && request.ContainsKey("id") ? request["id"] : null) },
         };
-        object newFundingRates = await this.watchMultiple(url, messageHashes, this.deepExtend(request, parameters), messageHashes, subscription);
+        Dictionary<string, object> newFundingRates = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, this.deepExtend(request, parameters), messageHashes, subscription);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -952,9 +2188,9 @@ public partial class paradex : ccxt.paradex
             {
                 result[(string)newFundingRatesSymbol] = newFundingRates;
             }
-            return ccxt.BaseExchange.ToFundingRates(result);
+            return new ccxt.FundingRates(result);
         }
-        return ccxt.BaseExchange.ToFundingRates(this.filterByArray(this.fundingRates, "symbol", symbolsNormalized));
+        return new ccxt.FundingRates(this.filterByArray(this.fundingRates, "symbol", symbolsNormalized));
     }
 
     public virtual void handleFundingRate(WebSocketClient client, Dictionary<string, object> message)
@@ -980,19 +2216,16 @@ public partial class paradex : ccxt.paradex
         IDictionary<string, object> parameters = this.safeDict(message, "params", new Dictionary<string, object>() {});
         IDictionary<string, object> data = this.safeDict(parameters, "data", new Dictionary<string, object>() {});
         Dictionary<string, object> fundingRate = this.parseFundingRateWs(data);
-        string? symbol = ((string)(fundingRate != null && fundingRate.ContainsKey("symbol") ? fundingRate["symbol"] : null));
+        string? symbol = this.safeString(fundingRate, "symbol");
         this.fundingRates[(string)symbol] = fundingRate;
-        string? channel = this.safeString(parameters, "channel");
-        // watchFundingRates without symbols waits on the bare channel
-        client.resolve(fundingRate, channel);
-        if ((channel != null))
-        {
-            string messageHash = ((channel + ".") + symbol);
-            client.resolve(fundingRate, messageHash);
-        }
+        // watchFundingRates waits on the bare channel without symbols and on funding_data.<symbol> with them,
+        // watchFundingRate on fundingRate:<symbol>, the per-market and all-markets channels carry the same frame
+        client.resolve(fundingRate, "funding_data");
+        client.resolve(fundingRate, ("funding_data." + symbol));
+        client.resolve(new ccxt.FundingRate(fundingRate), ("fundingRate:" + symbol));
     }
 
-    public virtual Dictionary<string, object> parseFundingRateWs(IDictionary<string, object> contract, IDictionary<string, object> market = null)
+    public virtual Dictionary<string, object> parseFundingRateWs(IDictionary<string, object> contract, IDictionary<string, object>? market = null)
     {
         //
         //     {
@@ -1014,7 +2247,7 @@ public partial class paradex : ccxt.paradex
         {
             interval = (fundingPeriod + "h");
         }
-        return ((Dictionary<string, object>)((object)(new Dictionary<string, object>() {
+        return new Dictionary<string, object>() {
             { "info", contract },
             { "symbol", symbol },
             { "markPrice", null },
@@ -1033,10 +2266,10 @@ public partial class paradex : ccxt.paradex
             { "previousFundingTimestamp", null },
             { "previousFundingDatetime", null },
             { "interval", interval },
-        })));
+        };
     }
 
-    public virtual object parseSbeMessage(object message)
+    public virtual Dictionary<string, object> parseSbeMessage(WebSocketClient client, object message)
     {
         //
         // Paradex SBE schema 1:3 (https://docs.paradex.trade), little-endian. Every frame is an 8-byte
@@ -1045,41 +2278,49 @@ public partial class paradex : ccxt.paradex
         // the shape of the matching JSON subscription message, so the JSON handlers parse both.
         // Requests, subscribe acks and errors stay JSON text frames.
         //
-        // Returns undefined for frames that carry nothing to route: heartbeats, binary acks, template
-        // ids this decoder does not know (the schema says to skip them), and malformed frames.
+        // Returns an empty map (no params) for frames that carry nothing to route: heartbeats, binary acks,
+        // template ids this decoder does not know (the schema says to skip them), and malformed frames.
         //
-        object frameHex = this.binaryToBase16(message);
-        Int64? frameLength = this.parseToInt(((double)((string)frameHex).Length / 2));
+        string frameHex = this.binaryToBase16(message);
+        Int64? frameLength = this.parseToInt(((double)frameHex.Length / 2));
         if (((frameLength == null || frameLength < 8)))
         {
-            return null;
+            return new Dictionary<string, object>() {};
         }
         Int64? blockLength = this.parseToInt(this.sbeReadUint(frameHex, 0, 2));
         Int64? templateId = this.parseToInt(this.sbeReadUint(frameHex, 2, 2));
         Int64? schemaId = this.parseToInt(this.sbeReadUint(frameHex, 4, 2));
-        if (((schemaId != 1)) || (isLessThan(frameLength, this.sum(blockLength, 8))))
+        if (((schemaId != 1)) || ((frameLength < this.sum(blockLength, 8))))
         {
-            return null;
+            return new Dictionary<string, object>() {};
         }
-        object channel = null;
+        string? channel = null;
         Dictionary<string, object> data = null;
         if ((templateId == 1))
         {
             data = this.parseSbeTrade(frameHex, blockLength, frameLength);
             if ((data != null))
             {
-                channel = ("trades." + ((data != null && data.ContainsKey("market") ? data["market"] : null)));
+                channel = ("trades." + this.safeString(data, "market", ""));
+            }
+        } else if ((templateId == 2))
+        {
+            data = this.parseSbeBbo(frameHex, blockLength, frameLength);
+            if ((data != null))
+            {
+                channel = ("bbo." + this.safeString(data, "market", ""));
             }
         } else if ((templateId == 3))
         {
+            // the snapshot and deltas feeds send the same frame, handleOrderBook tells them apart by package type
             data = this.parseSbeOrderBook(frameHex, blockLength, frameLength);
             if ((data != null))
             {
-                channel = this.getOrderBookChannel((data != null && data.ContainsKey("market") ? data["market"] : null));
+                channel = ("order_book." + this.safeString(data, "market", ""));
             }
         } else if ((templateId == 4))
         {
-            data = this.parseSbeMarketSummary(frameHex, blockLength, frameLength);
+            data = this.parseSbeMarketSummary(client, frameHex, blockLength, frameLength);
             channel = "markets_summary";
         } else if ((templateId == 5))
         {
@@ -1090,14 +2331,14 @@ public partial class paradex : ccxt.paradex
             data = this.parseSbeOrder(frameHex, blockLength, frameLength);
             if ((data != null))
             {
-                channel = ("orders." + ((data != null && data.ContainsKey("market") ? data["market"] : null)));
+                channel = ("orders." + this.safeString(data, "market", ""));
             }
         } else if ((templateId == 21))
         {
             data = this.parseSbeFill(frameHex, blockLength, frameLength);
             if ((data != null))
             {
-                channel = ("fills." + ((data != null && data.ContainsKey("market") ? data["market"] : null)));
+                channel = ("fills." + this.safeString(data, "market", ""));
             }
         } else if ((templateId == 22))
         {
@@ -1110,7 +2351,7 @@ public partial class paradex : ccxt.paradex
         }
         if ((data == null))
         {
-            return null;
+            return new Dictionary<string, object>() {};
         }
         return new Dictionary<string, object>() {
             { "sbe", true },
@@ -1121,31 +2362,31 @@ public partial class paradex : ccxt.paradex
         };
     }
 
-    public virtual object sbeReadUint(object frameHex, object offset, object length)
+    public virtual Int64? sbeReadUint(string frameHex, object offset, Int64 length)
     {
         // a little-endian unsigned integer of at most 4 bytes, so that it stays exact in every language
         string digits = "0123456789abcdef";
-        object result = 0;
-        object factor = 1;
+        Int64? result = 0;
+        Int64? factor = 1;
         Int64? count = this.parseToInt(length);
         Int64? start = this.parseToInt(offset);
         Int64? position = (start * 2);
-        for (int i = 0; (i < count); i++)
+        for (int i = 0; i < count; i++)
         {
             // plain variables as slice bounds, php gets end - start unparenthesized
             Int64? middle = (position + 1);
             Int64? next = (position + 2);
-            int high = digits.IndexOf(((string)slice(frameHex, position, middle)), StringComparison.Ordinal);
-            int low = digits.IndexOf(((string)slice(frameHex, middle, next)), StringComparison.Ordinal);
-            result = this.parseToInt(this.sum(result, ((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))((high * 16L), factor), ((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(low, factor)));
-            factor = this.parseToInt(((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(factor, 256));
+            int high = digits.IndexOf(((string)((frameHex == null) ? null : frameHex[(int)((position ?? -1) < 0 ? frameHex.Length + (position ?? -1) : (position ?? -1))..Math.Min((int)((middle ?? frameHex.Length) < 0 ? frameHex.Length + (middle ?? frameHex.Length) : (middle ?? frameHex.Length)), frameHex.Length)])), StringComparison.Ordinal);
+            int low = digits.IndexOf(((string)((frameHex == null) ? null : frameHex[(int)((middle ?? -1) < 0 ? frameHex.Length + (middle ?? -1) : (middle ?? -1))..Math.Min((int)((next ?? frameHex.Length) < 0 ? frameHex.Length + (next ?? frameHex.Length) : (next ?? frameHex.Length)), frameHex.Length)])), StringComparison.Ordinal);
+            result = this.parseToInt(this.sum(result, ((high * factor) * 16), (low * factor)));
+            factor = this.parseToInt((factor * 256));
             position = this.parseToInt(next);
         }
         // an exact integer below 2^32, parseToInt keeps it and types the return as an integer
         return this.parseToInt(result);
     }
 
-    public virtual object sbeReadInt64(object frameHex, object offset)
+    public virtual string? sbeReadInt64(string frameHex, object offset)
     {
         // a signed int64 as a decimal string, undefined for INT64_MIN which the schema uses as null
         Int64? low = this.parseToInt(this.sbeReadUint(frameHex, offset, 4));
@@ -1166,22 +2407,22 @@ public partial class paradex : ccxt.paradex
         return result;
     }
 
-    public virtual object sbeReadDecimal(object frameHex, object offset)
+    public virtual string? sbeReadDecimal(string frameHex, object offset)
     {
         // prices, sizes and rates are int64 mantissas with a fixed exponent of -8
-        string? mantissa = ((string)this.sbeReadInt64(frameHex, offset));
+        string? mantissa = this.sbeReadInt64(frameHex, offset);
         if ((mantissa == null))
         {
             return null;
         }
-        return Precise.stringDiv(mantissa, "100000000", 8);
+        return ((string?)((object)(Precise.stringDiv(mantissa, "100000000", 8))));
     }
 
-    public virtual object sbeReadTimestamp(object frameHex, object offset)
+    public virtual Int64? sbeReadTimestamp(string frameHex, Int64 offset)
     {
         // timestamps are microseconds, truncated to milliseconds with Precise: a float
         // quotient like 1791906071000.999 is rounded up when php converts it to an int
-        string? microseconds = ((string)this.sbeReadInt64(frameHex, offset));
+        string? microseconds = this.sbeReadInt64(frameHex, offset);
         if ((microseconds == null))
         {
             return null;
@@ -1189,51 +2430,52 @@ public partial class paradex : ccxt.paradex
         return this.parseToInt(Precise.stringDiv(microseconds, "1000", 0));
     }
 
-    public virtual object sbeReadEnum(object frameHex, object offset, IDictionary<string, object> values)
+    public virtual string? sbeReadEnum(string frameHex, Int64 offset, IDictionary<string, object> values)
     {
         Int64? value = this.parseToInt(this.sbeReadUint(frameHex, offset, 1));
         return this.safeString(values, this.numberToString(value));
     }
 
-    public virtual object sbeReadString(object frameHex, object offset, object length)
+    public virtual string? sbeReadString(string frameHex, object offset, Int64? length)
     {
         Int64? first = this.parseToInt(offset);
         Int64? size = this.parseToInt(length);
         Int64? start = (first * 2);
         Int64 end = this.sum(start, (size * 2));
-        return this.binaryToString(this.base16ToBinary(slice(frameHex, start, end)));
+        return ((string?)((object)(this.binaryToString(this.base16ToBinary(((frameHex == null) ? null : frameHex[(int)((start ?? -1) < 0 ? frameHex.Length + (start ?? -1) : (start ?? -1))..Math.Min((int)(end < 0 ? frameHex.Length + end : end), frameHex.Length)]))))));
     }
 
-    public virtual object sbeReadAddress(object frameHex, object offset)
+    public virtual string? sbeReadAddress(string frameHex, Int64 offset)
     {
         // a 32-byte big-endian account address, printed without leading zeros like the JSON feed
         Int64? first = this.parseToInt(offset);
         Int64? rawStart = (first * 2);
         Int64? rawEnd = (rawStart + 64);
-        string? raw = slice(frameHex, rawStart, rawEnd);
+        string? raw = ((frameHex == null) ? null : frameHex[(int)((rawStart ?? -1) < 0 ? frameHex.Length + (rawStart ?? -1) : (rawStart ?? -1))..Math.Min((int)((rawEnd ?? frameHex.Length) < 0 ? frameHex.Length + (rawEnd ?? frameHex.Length) : (rawEnd ?? frameHex.Length)), frameHex.Length)]);
         int start = 63;
         for (int i = 0; i < 63; i++)
         {
             Int64 next = (i + 1L);
-            if (!isEqual(slice(raw, i, next), "0"))
+            if ((((raw == null) ? null : raw[(int)(i < 0 ? raw.Length + i : i)..Math.Min((int)(next < 0 ? raw.Length + next : next), raw.Length)]) != "0"))
             {
                 start = i;
                 break;
             }
         }
-        return ("0x" + slice(raw, start, 64));
+        return ("0x" + ((raw == null) ? null : raw.Substring(Math.Max(Math.Min((start < 0 ? raw.Length + (start) : start), raw.Length), 0), Math.Max(Math.Min(64, raw.Length) - Math.Max(Math.Min((start < 0 ? raw.Length + (start) : start), raw.Length), 0), 0))));
     }
 
-    public virtual List<object> sbeReadVarStrings(object frameHex, object offset, object count, object frameLength)
+    public virtual List<object> sbeReadVarStrings(string frameHex, object offset, Int64 count, object frameLength)
     {
-        // the var-data section: count strings, each prefixed with a uint8 length. Returns undefined
+        // the var-data section: count strings, each prefixed with a uint8 length. Returns an empty list
         // when the frame ends before all of them, and only the strings present when a trailing one is
-        // absent, which is how a field appended to var-data reads on a frame from before it
+        // absent, which is how a field appended to var-data reads on a frame from before it.
+        // Every caller guards on the count it needs, so an empty list and a short one read alike
         List<object> result = new List<object>() {};
         Int64? end = this.parseToInt(frameLength);
         Int64? total = this.parseToInt(count);
         Int64? position = this.parseToInt(offset);
-        for (int i = 0; (i < total); i++)
+        for (int i = 0; i < total; i++)
         {
             if ((end == null || position >= end))
             {
@@ -1243,7 +2485,7 @@ public partial class paradex : ccxt.paradex
             Int64? next = this.parseToInt(this.sum(position, 1, length));
             if ((next != null && (end == null || next > end)))
             {
-                return ((List<object>)((object)(null)));
+                return ((List<object>)((object)(new List<object>() {})));
             }
             result.Add(this.sbeReadString(frameHex, (position + 1), length));
             position = next;
@@ -1251,7 +2493,7 @@ public partial class paradex : ccxt.paradex
         return result;
     }
 
-    public virtual Dictionary<string, object> parseSbeTrade(object frameHex, object blockLength, object frameLength)
+    public virtual Dictionary<string, object> parseSbeTrade(string frameHex, Int64? blockLength, Int64? frameLength)
     {
         Int64? blockSize = this.parseToInt(blockLength);
         //
@@ -1265,7 +2507,7 @@ public partial class paradex : ccxt.paradex
             return ((Dictionary<string, object>)((object)(null)));
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, this.sum(blockLength, 8), 2, frameLength);
-        int stringsLength = ((strings == null)) ? 0 : (strings?.Count ?? 0);
+        int stringsLength = (strings?.Count ?? 0);
         if (stringsLength < 1)
         {
             return ((Dictionary<string, object>)((object)(null)));
@@ -1284,7 +2526,7 @@ public partial class paradex : ccxt.paradex
         };
         return ((Dictionary<string, object>)((object)(new Dictionary<string, object>() {
             { "id", this.safeString(strings, 1) },
-            { "market", (strings != null && 0 < strings.Count ? strings[0] : null) },
+            { "market", this.safeString(strings, 0) },
             { "side", this.sbeReadEnum(frameHex, 32, sides) },
             { "size", this.sbeReadDecimal(frameHex, 41) },
             { "price", this.sbeReadDecimal(frameHex, 33) },
@@ -1293,26 +2535,56 @@ public partial class paradex : ccxt.paradex
         })));
     }
 
-    public virtual Dictionary<string, object> parseSbeOrderBook(object frameHex, object blockLength, object frameLength)
+    public virtual Dictionary<string, object> parseSbeBbo(string frameHex, Int64? blockLength, Int64? frameLength)
+    {
+        Int64? blockSize = this.parseToInt(blockLength);
+        //
+        // BboEvent (templateId 2), 48-byte block
+        //
+        //     ts int64, seq int64, bidPrice int64, bidSize int64, askPrice int64, askSize int64 (each price
+        //     and size null on an empty side), then the market string
+        //
+        if (((blockSize == null || blockSize < 48)))
+        {
+            return null;
+        }
+        List<object> strings = this.sbeReadVarStrings(frameHex, this.sum(blockLength, 8), 1, frameLength);
+        int stringsLength = (strings?.Count ?? 0);
+        if (stringsLength < 1)
+        {
+            return null;
+        }
+        return new Dictionary<string, object>() {
+            { "market", this.safeString(strings, 0) },
+            { "seq_no", this.sbeReadInt64(frameHex, 16) },
+            { "bid", this.sbeReadDecimal(frameHex, 24) },
+            { "bid_size", this.sbeReadDecimal(frameHex, 32) },
+            { "ask", this.sbeReadDecimal(frameHex, 40) },
+            { "ask_size", this.sbeReadDecimal(frameHex, 48) },
+            { "last_updated_at", this.sbeReadTimestamp(frameHex, 8) },
+        };
+    }
+
+    public virtual Dictionary<string, object> parseSbeOrderBook(string frameHex, Int64? blockLength, Int64? frameLength)
     {
         Int64? blockSize = this.parseToInt(blockLength);
         //
         // BookEvent (templateId 3), 89-byte block
         //
-        //     ts int64, seq int64, pkgType uint8, nine best bid/ask int64 fields, then the bids and asks
-        //     groups of (price int64, size int64) entries and the market string
+        //     ts int64, seq int64, pkgType uint8 (0 snapshot, 1 delta), nine best bid/ask int64 fields, then
+        //     the bids and asks groups of (price int64, size int64) entries and the market string. A delta
+        //     carries the changed levels, a size of 0 removes the level
         //
         if (((blockSize == null || blockSize < 17)))
         {
             return ((Dictionary<string, object>)((object)(null)));
         }
-        // watchOrderBook subscribes to the snapshot channel, a delta would need a book to apply it to
         Int64? pkgType = this.parseToInt(this.sbeReadUint(frameHex, 24, 1));
-        if ((pkgType != 0))
+        if (((pkgType != 0)) && ((pkgType != 1)))
         {
             return ((Dictionary<string, object>)((object)(null)));
         }
-        List<object> inserts = new List<object>() {};
+        List<object> levels = new List<object>() {};
         List<object> sides = new List<object>() {"BUY", "SELL"};
         Int64? frameEnd = this.parseToInt(frameLength);
         Int64? position = this.parseToInt(this.sum(blockLength, 8));
@@ -1324,14 +2596,15 @@ public partial class paradex : ccxt.paradex
             }
             Int64? entryLength = this.parseToInt(this.sbeReadUint(frameHex, position, 2));
             Int64? numInGroup = this.parseToInt(this.sbeReadUint(frameHex, (position + 2), 2));
-            position = this.parseToInt((position + 4));
-            if ((((entryLength == null || entryLength < 16))) || (isGreaterThan(this.parseToInt(this.sum(position, (numInGroup * entryLength))), frameEnd)))
+            position = (position + 4);
+            Int64? groupEnd = this.parseToInt(this.sum(position, (numInGroup * entryLength)));
+            if ((((entryLength == null || entryLength < 16))) || ((groupEnd != null && (frameEnd == null || groupEnd > frameEnd))))
             {
                 return ((Dictionary<string, object>)((object)(null)));
             }
-            for (int j = 0; (j < numInGroup); j++)
+            for (int j = 0; j < numInGroup; j++)
             {
-                inserts.Add(new Dictionary<string, object>() {
+                levels.Add(new Dictionary<string, object>() {
                     { "side", sides[i] },
                     { "price", this.sbeReadDecimal(frameHex, position) },
                     { "size", this.sbeReadDecimal(frameHex, (position + 8)) },
@@ -1340,23 +2613,32 @@ public partial class paradex : ccxt.paradex
             }
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, position, 1, frameLength);
-        int stringsLength = ((strings == null)) ? 0 : (strings?.Count ?? 0);
+        int stringsLength = (strings?.Count ?? 0);
         if (stringsLength < 1)
         {
             return ((Dictionary<string, object>)((object)(null)));
         }
-        return ((Dictionary<string, object>)((object)(new Dictionary<string, object>() {
+        bool isSnapshot = ((pkgType == 0));
+        Dictionary<string, object> result = new Dictionary<string, object>() {
             { "seq_no", this.sbeReadInt64(frameHex, 16) },
-            { "market", (strings != null && 0 < strings.Count ? strings[0] : null) },
+            { "market", this.safeString(strings, 0) },
             { "last_updated_at", this.sbeReadTimestamp(frameHex, 8) },
-            { "update_type", "s" },
-            { "inserts", inserts },
+            { "update_type", isSnapshot ? "s" : "d" },
+            { "inserts", new List<object>() {} },
             { "updates", new List<object>() {} },
             { "deletes", new List<object>() {} },
-        })));
+        };
+        if (isSnapshot)
+        {
+            result["inserts"] = levels;
+        } else
+        {
+            result["updates"] = levels;
+        }
+        return result;
     }
 
-    public virtual Dictionary<string, object> parseSbeMarketSummary(object frameHex, object blockLength, object frameLength)
+    public virtual Dictionary<string, object> parseSbeMarketSummary(WebSocketClient client, string frameHex, Int64? blockLength, Int64? frameLength)
     {
         Int64? blockSize = this.parseToInt(blockLength);
         //
@@ -1372,19 +2654,27 @@ public partial class paradex : ccxt.paradex
             return ((Dictionary<string, object>)((object)(null)));
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, this.sum(blockLength, 8), 1, frameLength);
-        int stringsLength = ((strings == null)) ? 0 : (strings?.Count ?? 0);
+        int stringsLength = (strings?.Count ?? 0);
         if (stringsLength < 1)
         {
             return ((Dictionary<string, object>)((object)(null)));
         }
+        // the market is read first, so that a frame for a market nobody subscribed to is dropped before its
+        // decimals are decoded, like one still in flight after its market left the scoped filter
+        string? marketId = this.safeString(strings, 0, "");
+        string subscribeHash = ("markets_summary." + marketId);
+        if (!((client.subscriptions != null && client.subscriptions.ContainsKey("markets_summary"))) && !((client.subscriptions != null && client.subscriptions.ContainsKey(subscribeHash))))
+        {
+            return ((Dictionary<string, object>)((object)(null)));
+        }
         // appended in 1:3: null outside the pre-expiry settlement window and for undated markets
-        object settlementTwapEstimate = null;
-        if ((blockSize >= 248))
+        string? settlementTwapEstimate = null;
+        if (blockSize >= 248)
         {
             settlementTwapEstimate = this.sbeReadDecimal(frameHex, 248);
         }
         return ((Dictionary<string, object>)((object)(new Dictionary<string, object>() {
-            { "symbol", (strings != null && 0 < strings.Count ? strings[0] : null) },
+            { "symbol", marketId },
             { "mark_price", this.sbeReadDecimal(frameHex, 24) },
             { "last_traded_price", this.sbeReadDecimal(frameHex, 40) },
             { "bid", this.sbeReadDecimal(frameHex, 72) },
@@ -1399,7 +2689,7 @@ public partial class paradex : ccxt.paradex
         })));
     }
 
-    public virtual Dictionary<string, object> parseSbeFundingData(object frameHex, object blockLength, object frameLength)
+    public virtual Dictionary<string, object> parseSbeFundingData(string frameHex, Int64? blockLength, Int64? frameLength)
     {
         Int64? blockSize = this.parseToInt(blockLength);
         //
@@ -1413,13 +2703,13 @@ public partial class paradex : ccxt.paradex
             return ((Dictionary<string, object>)((object)(null)));
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, this.sum(blockLength, 8), 1, frameLength);
-        int stringsLength = ((strings == null)) ? 0 : (strings?.Count ?? 0);
+        int stringsLength = (strings?.Count ?? 0);
         if (stringsLength < 1)
         {
             return ((Dictionary<string, object>)((object)(null)));
         }
         return ((Dictionary<string, object>)((object)(new Dictionary<string, object>() {
-            { "market", (strings != null && 0 < strings.Count ? strings[0] : null) },
+            { "market", this.safeString(strings, 0) },
             { "funding_index", this.sbeReadDecimal(frameHex, 32) },
             { "funding_premium", this.sbeReadDecimal(frameHex, 48) },
             { "funding_rate", this.sbeReadDecimal(frameHex, 24) },
@@ -1429,7 +2719,7 @@ public partial class paradex : ccxt.paradex
         })));
     }
 
-    public virtual Dictionary<string, object> parseSbeOrder(object frameHex, object blockLength, object frameLength)
+    public virtual Dictionary<string, object> parseSbeOrder(string frameHex, Int64? blockLength, Int64? frameLength)
     {
         Int64? blockSize = this.parseToInt(blockLength);
         //
@@ -1445,7 +2735,7 @@ public partial class paradex : ccxt.paradex
             return ((Dictionary<string, object>)((object)(null)));
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, this.sum(blockLength, 8), 4, frameLength);
-        int stringsLength = ((strings == null)) ? 0 : (strings?.Count ?? 0);
+        int stringsLength = (strings?.Count ?? 0);
         if (stringsLength < 4)
         {
             return ((Dictionary<string, object>)((object)(null)));
@@ -1482,17 +2772,17 @@ public partial class paradex : ccxt.paradex
             { "2", "EXPIRE_TAKER" },
             { "3", "EXPIRE_BOTH" },
         };
-        object flags = this.sbeReadFlags(frameHex, 133, new List<object>() {"REDUCE_ONLY", "STOP_CONDITION_BELOW_TRIGGER", "STOP_CONDITION_ABOVE_TRIGGER", "INTERACTIVE", "TARGET_STRATEGY_VWAP", "MMP"});
+        List<object> flags = this.sbeReadFlags(frameHex, 133, new List<object>() {"REDUCE_ONLY", "STOP_CONDITION_BELOW_TRIGGER", "STOP_CONDITION_ABOVE_TRIGGER", "INTERACTIVE", "TARGET_STRATEGY_VWAP", "MMP"});
         Dictionary<string, object> order = new Dictionary<string, object>() {
             { "account", this.sbeReadAddress(frameHex, 84) },
             { "avg_fill_price", this.sbeReadDecimal(frameHex, 60) },
-            { "client_id", (strings != null && 1 < strings.Count ? strings[1] : null) },
+            { "client_id", this.safeString(strings, 1) },
             { "created_at", this.sbeReadTimestamp(frameHex, 68) },
             { "flags", flags },
-            { "id", (strings != null && 0 < strings.Count ? strings[0] : null) },
+            { "id", this.safeString(strings, 0) },
             { "instruction", this.sbeReadEnum(frameHex, 27, timeInForces) },
             { "last_updated_at", this.sbeReadTimestamp(frameHex, 76) },
-            { "market", (strings != null && 2 < strings.Count ? strings[2] : null) },
+            { "market", this.safeString(strings, 2) },
             { "price", this.sbeReadDecimal(frameHex, 28) },
             { "published_at", this.sbeReadTimestamp(frameHex, 124) },
             { "received_at", this.sbeReadTimestamp(frameHex, 116) },
@@ -1507,31 +2797,33 @@ public partial class paradex : ccxt.paradex
             { "type", this.sbeReadEnum(frameHex, 26, orderTypes) },
         };
         // an empty cancel reason is sent for every live order, parseOrder reads any reason as canceled
-        if (!((strings != null && 3 < strings.Count ? strings[3] : null) is ""))
+        string? cancelReason = this.safeString(strings, 3, "");
+        if (cancelReason != "")
         {
-            order["cancel_reason"] = (strings != null && 3 < strings.Count ? strings[3] : null);
+            order["cancel_reason"] = cancelReason;
         }
         return order;
     }
 
-    public virtual object sbeReadFlags(object frameHex, object offset, object names)
+    public virtual List<object> sbeReadFlags(string frameHex, Int64 offset, IList<object> names)
     {
         // a uint8 bitset, names[bit] for each set bit, an empty name for a bit the schema leaves unused
         List<object> flags = new List<object>() {};
         Int64? bits = this.parseToInt(this.sbeReadUint(frameHex, offset, 1));
-        for (int i = 0; i < getArrayLength(names); i++)
+        for (int i = 0; i < (names?.Count ?? 0); i++)
         {
             Int64? bit = this.parseToInt(((Int64?)((double?)bits % 2)));
-            if (((bit == 1)) && (!(getValue(names, i) is "")))
+            string? name = this.safeString(names, i, "");
+            if (((bit == 1)) && (name != ""))
             {
-                flags.Add(getValue(names, i));
+                flags.Add(name);
             }
             bits = this.parseToInt(((double?)bits / 2));
         }
         return flags;
     }
 
-    public virtual Dictionary<string, object> parseSbeFill(object frameHex, object blockLength, object frameLength)
+    public virtual Dictionary<string, object> parseSbeFill(string frameHex, Int64? blockLength, Int64? frameLength)
     {
         Int64? blockSize = this.parseToInt(blockLength);
         //
@@ -1547,7 +2839,7 @@ public partial class paradex : ccxt.paradex
             return ((Dictionary<string, object>)((object)(null)));
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, this.sum(blockLength, 8), 6, frameLength);
-        int stringsLength = ((strings == null)) ? 0 : (strings?.Count ?? 0);
+        int stringsLength = (strings?.Count ?? 0);
         if (stringsLength < 5)
         {
             return ((Dictionary<string, object>)((object)(null)));
@@ -1570,15 +2862,15 @@ public partial class paradex : ccxt.paradex
         };
         Dictionary<string, object> fill = new Dictionary<string, object>() {
             { "account", this.sbeReadAddress(frameHex, 67) },
-            { "client_id", (strings != null && 2 < strings.Count ? strings[2] : null) },
+            { "client_id", this.safeString(strings, 2) },
             { "created_at", this.sbeReadTimestamp(frameHex, 59) },
             { "fee", this.sbeReadDecimal(frameHex, 43) },
             { "fee_currency", this.safeString(strings, 5) },
             { "fill_type", this.sbeReadEnum(frameHex, 24, fillTypes) },
-            { "id", (strings != null && 0 < strings.Count ? strings[0] : null) },
+            { "id", this.safeString(strings, 0) },
             { "liquidity", this.sbeReadEnum(frameHex, 26, liquidities) },
-            { "market", (strings != null && 4 < strings.Count ? strings[4] : null) },
-            { "order_id", (strings != null && 1 < strings.Count ? strings[1] : null) },
+            { "market", this.safeString(strings, 4) },
+            { "order_id", this.safeString(strings, 1) },
             { "price", this.sbeReadDecimal(frameHex, 27) },
             { "realized_funding", this.sbeReadDecimal(frameHex, 107) },
             { "realized_pnl", this.sbeReadDecimal(frameHex, 51) },
@@ -1586,7 +2878,7 @@ public partial class paradex : ccxt.paradex
             { "size", this.sbeReadDecimal(frameHex, 35) },
             { "underlying_price", this.sbeReadDecimal(frameHex, 99) },
         };
-        if ((blockSize >= 116))
+        if (blockSize >= 116)
         {
             // lowercase, as the JSON feed spells fill flags
             fill["flags"] = this.sbeReadFlags(frameHex, 115, new List<object>() {"interactive", "rpi", "fastfill", "", "", "", "", "unknown"});
@@ -1595,7 +2887,7 @@ public partial class paradex : ccxt.paradex
         return fill;
     }
 
-    public virtual Dictionary<string, object> parseSbePosition(object frameHex, object blockLength, object frameLength)
+    public virtual Dictionary<string, object> parseSbePosition(string frameHex, Int64? blockLength, Int64? frameLength)
     {
         Int64? blockSize = this.parseToInt(blockLength);
         //
@@ -1612,7 +2904,7 @@ public partial class paradex : ccxt.paradex
             return ((Dictionary<string, object>)((object)(null)));
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, this.sum(blockLength, 8), 2, frameLength);
-        int stringsLength = ((strings == null)) ? 0 : (strings?.Count ?? 0);
+        int stringsLength = (strings?.Count ?? 0);
         if (stringsLength < 1)
         {
             return ((Dictionary<string, object>)((object)(null)));
@@ -1625,10 +2917,10 @@ public partial class paradex : ccxt.paradex
             { "1", "OPEN" },
             { "2", "CLOSED" },
         };
-        string? side = ((string)this.sbeReadEnum(frameHex, 24, sides));
-        object account = this.sbeReadAddress(frameHex, 89);
+        string? side = this.sbeReadEnum(frameHex, 24, sides);
+        string account = this.sbeReadAddress(frameHex, 89);
         // the frame carries the size unsigned, the JSON channel signs it negative for a short
-        string? size = ((string)this.sbeReadDecimal(frameHex, 25));
+        string? size = this.sbeReadDecimal(frameHex, 25);
         if ((side == "SHORT") && (size != "0"))
         {
             size = Precise.stringNeg(size);
@@ -1640,12 +2932,12 @@ public partial class paradex : ccxt.paradex
             { "cached_funding_index", this.sbeReadDecimal(frameHex, 145) },
             { "cost", this.sbeReadDecimal(frameHex, 129) },
             { "cost_usd", this.sbeReadDecimal(frameHex, 137) },
-            { "id", add(add(account, "-"), (strings != null && 0 < strings.Count ? strings[0] : null)) },
+            { "id", ((account + "-") + this.safeString(strings, 0, "")) },
             { "last_fill_id", this.safeString(strings, 1) },
             { "last_updated_at", this.sbeReadTimestamp(frameHex, 81) },
             { "leverage", this.sbeReadDecimal(frameHex, 73) },
             { "liquidation_price", this.sbeReadDecimal(frameHex, 65) },
-            { "market", (strings != null && 0 < strings.Count ? strings[0] : null) },
+            { "market", this.safeString(strings, 0) },
             { "realized_positional_pnl", this.sbeReadDecimal(frameHex, 49) },
             { "seq_no", this.sbeReadInt64(frameHex, 16) },
             { "side", side },
@@ -1656,7 +2948,7 @@ public partial class paradex : ccxt.paradex
         })));
     }
 
-    public virtual Dictionary<string, object> parseSbeAccount(object frameHex, object blockLength, object frameLength)
+    public virtual Dictionary<string, object> parseSbeAccount(string frameHex, Int64? blockLength, Int64? frameLength)
     {
         Int64? blockSize = this.parseToInt(blockLength);
         //
@@ -1672,7 +2964,7 @@ public partial class paradex : ccxt.paradex
             return ((Dictionary<string, object>)((object)(null)));
         }
         List<object> strings = this.sbeReadVarStrings(frameHex, this.sum(blockLength, 8), 1, frameLength);
-        int stringsLength = ((strings == null)) ? 0 : (strings?.Count ?? 0);
+        int stringsLength = (strings?.Count ?? 0);
         if (stringsLength < 1)
         {
             return ((Dictionary<string, object>)((object)(null)));
@@ -1689,19 +2981,19 @@ public partial class paradex : ccxt.paradex
             { "maintenance_margin_requirement", this.sbeReadDecimal(frameHex, 48) },
             { "margin_cushion", this.sbeReadDecimal(frameHex, 112) },
             { "seq_no", this.sbeReadInt64(frameHex, 16) },
-            { "settlement_asset", (strings != null && 0 < strings.Count ? strings[0] : null) },
+            { "settlement_asset", this.safeString(strings, 0) },
             { "status", this.sbeReadEnum(frameHex, 120, statuses) },
             { "total_collateral", this.sbeReadDecimal(frameHex, 24) },
             { "updated_at", this.sbeReadTimestamp(frameHex, 72) },
         };
-        if ((blockSize >= 121))
+        if (blockSize >= 121)
         {
             account["last_seen_notification"] = this.sbeReadTimestamp(frameHex, 121);
         }
         return account;
     }
 
-    public virtual bool? handleErrorMessage(WebSocketClient client, object message)
+    public virtual bool handleErrorMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //     {
@@ -1720,7 +3012,7 @@ public partial class paradex : ccxt.paradex
         IDictionary<string, object> error = this.safeDict(message, "error");
         if ((error == null))
         {
-            return ((bool?)((object)(true)));
+            return true;
         }
         try
         {
@@ -1728,12 +3020,12 @@ public partial class paradex : ccxt.paradex
             string? errorCode = this.safeString(error, "code");
             if ((errorCode != null))
             {
-                this.throwExactlyMatchedException((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("exact") ? ((IDictionary<string, object>)this.exceptions)["exact"] : null), errorCode, feedback);
+                this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
             }
             string? messageString = this.safeString(error, "message");
             if ((messageString != null))
             {
-                this.throwBroadlyMatchedException((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("broad") ? ((IDictionary<string, object>)this.exceptions)["broad"] : null), messageString, feedback);
+                this.throwBroadlyMatchedException(this.exceptionsBroad, messageString, feedback);
             }
             throw new ExchangeError (feedback) ;
         } catch(Exception e)
@@ -1773,24 +3065,30 @@ public partial class paradex : ccxt.paradex
                 client.reject(e);
             }
         }
-        return ((bool?)((object)(false)));
+        return false;
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleBinaryMessage(WebSocketClient client, object message)
     {
-        object parsedMessage = message;
-        if (this.isBinaryMessage(message))
+        Dictionary<string, object> parsedMessage = this.parseSbeMessage(client, message);
+        if (parsedMessage.ContainsKey("params"))
         {
-            parsedMessage = this.parseSbeMessage(message);
-            if ((parsedMessage == null))
-            {
-                return;
-            }
+            this.handleStreamMessage(client, parsedMessage);
         }
-        if (!(this.handleErrorMessage(client, parsedMessage) == true))
+    }
+
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
+    {
+        // error replies are JSON text frames only, the binary frames never carry one
+        if ((this.handleErrorMessage(client, message) != true))
         {
             return;
         }
+        this.handleStreamMessage(client, message);
+    }
+
+    public virtual void handleStreamMessage(WebSocketClient client, IDictionary<string, object> message)
+    {
         //
         // auth response
         //
@@ -1819,13 +3117,13 @@ public partial class paradex : ccxt.paradex
         //         }
         //     }
         //
-        IDictionary<string, object> result = this.safeDict(parsedMessage, "result");
+        IDictionary<string, object> result = this.safeDict(message, "result");
         if ((result != null))
         {
-            this.handleRequestReply(client, parsedMessage);
+            this.handleRequestReply(client, message);
             return;
         }
-        IDictionary<string, object> data = this.safeDict(parsedMessage, "params");
+        IDictionary<string, object> data = this.safeDict(message, "params");
         if ((data != null))
         {
             string? channel = this.safeString(data, "channel");
@@ -1834,6 +3132,7 @@ public partial class paradex : ccxt.paradex
             Dictionary<string, object> methods = new Dictionary<string, object>() {
                 { "trades", this.handleTrade },
                 { "order_book", this.handleOrderBook },
+                { "bbo", this.handleBidAsk },
                 { "markets_summary", this.handleTicker },
                 { "orders", this.handleOrder },
                 { "funding_data", this.handleFundingRate },
@@ -1844,7 +3143,7 @@ public partial class paradex : ccxt.paradex
             Delegate method = ((Delegate)this.safeValue(methods, name));
             if ((method != null))
             {
-                DynamicInvoker.InvokeMethod(method, new object[] { client, parsedMessage});
+                DynamicInvoker.InvokeMethod(method, new object[] { client, message});
             }
         }
     }

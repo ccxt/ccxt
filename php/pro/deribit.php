@@ -16,7 +16,7 @@ use ccxt\pro\ArrayCacheBySymbolById;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class deribit extends \ccxt\async\deribit {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -77,7 +77,7 @@ class deribit extends \ccxt\async\deribit {
         ));
     }
 
-    public function request_id(): float {
+    public function request_id(): int {
         $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
         $this->options['requestId'] = $requestId;
         return $requestId;
@@ -102,7 +102,7 @@ class deribit extends \ccxt\async\deribit {
         $currencies = $this->safe_list($this->options, 'currencies', array());
         $channels = array();
         for ($i = 0; $i < count($currencies); $i++) {
-            $currencyCode = $this->safe_string($currencies, $i);
+            $currencyCode = $this->safe_string($currencies, $i, '');
             $channels[] = 'user.portfolio.' . $currencyCode;
         }
         $subscribe = array(
@@ -202,12 +202,13 @@ class deribit extends \ccxt\async\deribit {
         if ($interval === 'raw') {
             Async\await($this->authenticate());
         }
-        $channel = 'ticker.' . $market['id'] . '.' . $interval;
+        $marketId = $this->safe_string($market, 'id', '');
+        $channel = 'ticker.' . $marketId . '.' . $interval;
         $message = array(
             'jsonrpc' => '2.0',
             'method' => 'public/subscribe',
             'params' => array(
-                'channels' => array( 'ticker.' . $market['id'] . '.' . $interval ),
+                'channels' => array( 'ticker.' . $marketId . '.' . $interval ),
             ),
             'id' => $this->request_id(),
         );
@@ -244,9 +245,9 @@ class deribit extends \ccxt\async\deribit {
             Async\await($this->authenticate());
         }
         $channels = array();
-        for ($i = 0; $i < count(($symbolsNormalized)); $i++) {
-            $market = $this->market(($symbolsNormalized)[$i]);
-            $channels[] = 'ticker.' . $market['id'] . '.' . $interval;
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $market = $this->market($symbolsNormalized[$i]);
+            $channels[] = 'ticker.' . $this->safe_string($market, 'id', '') . '.' . $interval;
         }
         $message = array(
             'jsonrpc' => '2.0',
@@ -329,9 +330,9 @@ class deribit extends \ccxt\async\deribit {
         $symbolsNormalized = $this->market_symbols($symbols, null, false);
         $url = $this->urls['api']['ws'];
         $channels = array();
-        for ($i = 0; $i < count(($symbolsNormalized)); $i++) {
-            $market = $this->market(($symbolsNormalized)[$i]);
-            $channels[] = 'quote.' . $market['id'];
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $market = $this->market($symbolsNormalized[$i]);
+            $channels[] = 'quote.' . $this->safe_string($market, 'id', '');
         }
         $message = array(
             'jsonrpc' => '2.0',
@@ -375,7 +376,7 @@ class deribit extends \ccxt\async\deribit {
         $params = $this->safe_dict($message, 'params', array());
         $data = $this->safe_dict($params, 'data', array());
         $ticker = $this->parse_ws_bid_ask($data);
-        $symbol = $ticker['symbol'];
+        $symbol = $this->safe_string($ticker, 'symbol');
         $this->bidsasks[$symbol] = $ticker;
         $messageHash = $this->safe_string($params, 'channel');
         $client->resolve($ticker, $messageHash);
@@ -475,7 +476,6 @@ class deribit extends \ccxt\async\deribit {
         $channel = $this->safe_string($params, 'channel', '');
         $parts = explode('.', $channel);
         $marketId = $this->safe_string($parts, 1);
-        $interval = $this->safe_string($parts, 2);
         $symbol = $this->safe_symbol($marketId);
         $market = $this->safe_market($marketId);
         $trades = $this->safe_list($params, 'data', array());
@@ -485,11 +485,11 @@ class deribit extends \ccxt\async\deribit {
         }
         $stored = $this->trades[$symbol];
         for ($i = 0; $i < count($trades); $i++) {
-            $trade = $trades[$i];
-            $parsed = $this->parse_trade($trade, $market);
+            $parsed = $this->parse_trade($this->safe_dict($trades, $i, array()), $market);
             $stored->append($parsed);
         }
         $this->trades[$symbol] = $stored;
+        $interval = $this->safe_string($parts, 2, '');
         $messageHash = 'trades|' . $symbol . '|' . $interval;
         $client->resolve($this->trades[$symbol], $messageHash);
     }
@@ -579,7 +579,7 @@ class deribit extends \ccxt\async\deribit {
         for ($i = 0; $i < count($parsed); $i++) {
             $trade = $parsed[$i];
             $cachedTrades->append($trade);
-            $symbol = $trade['symbol'];
+            $symbol = $this->safe_string($trade, 'symbol');
             $marketIds[$symbol] = true;
         }
         $client->resolve($cachedTrades, $channel);
@@ -628,15 +628,12 @@ class deribit extends \ccxt\async\deribit {
         list($useDepthEndpoint, $paramsUseDepthEndpoint) = $this->handle_option_bool_and_params($paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
         list($depth, $paramsDepth) = $this->handle_option_string_and_params($paramsUseDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
         list($group, $paramsGroup) = $this->handle_option_string_and_params($paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
-        $descriptor = $interval;
         if ($useDepthEndpoint) {
-            $descriptor = $group . '.' . $depth . '.' . $interval;
+            $depthDescriptor = $group . '.' . $depth . '.' . $interval;
+            $depthOrderbook = Async\await($this->watch_multiple_wrapper('book', $depthDescriptor, $symbols, $paramsGroup));
+            return $depthOrderbook->limit();
         }
-        $paramsResolved = $paramsUseDepthEndpoint;
-        if ($useDepthEndpoint) {
-            $paramsResolved = $paramsGroup;
-        }
-        $orderbook = Async\await($this->watch_multiple_wrapper('book', $descriptor, $symbols, $paramsResolved));
+        $orderbook = Async\await($this->watch_multiple_wrapper('book', $interval, $symbols, $paramsUseDepthEndpoint));
         return $orderbook->limit();
     }
 
@@ -694,13 +691,10 @@ class deribit extends \ccxt\async\deribit {
         $partsLength = count($parts);
         $isDetailed = $partsLength === 5;
         if ($isDetailed) {
-            $group = $this->safe_string($parts, 2);
-            $depth = $this->safe_string($parts, 3);
-            $interval = $this->safe_string($parts, 4);
-            $descriptor = $group . '.' . $depth . '.' . $interval;
+            $interval = $this->safe_string($parts, 4, '');
+            $descriptor = $this->safe_string($parts, 2, '') . '.' . $this->safe_string($parts, 3, '') . '.' . $interval;
         } else {
-            $interval = $this->safe_string($parts, 2);
-            $descriptor = $interval;
+            $descriptor = $this->safe_string($parts, 2, '');
         }
         $marketId = $this->safe_string($data, 'instrument_name');
         $symbol = $this->safe_symbol($marketId);
@@ -727,11 +721,13 @@ class deribit extends \ccxt\async\deribit {
         $asks = $this->safe_list($data, 'asks', array());
         $cleanedBids = array();
         for ($i = 0; $i < count($bids); $i++) {
-            $cleanedBids[] = array( $bids[$i][1], $bids[$i][2] );
+            $bid = $this->safe_list($bids, $i, array());
+            $cleanedBids[] = array( $bid[1], $bid[2] );
         }
         $cleanedAsks = array();
         for ($i = 0; $i < count($asks); $i++) {
-            $cleanedAsks[] = array( $asks[$i][1], $asks[$i][2] );
+            $ask = $this->safe_list($asks, $i, array());
+            $cleanedAsks[] = array( $ask[1], $ask[2] );
         }
         $data['bids'] = $cleanedBids;
         $data['asks'] = $cleanedAsks;
@@ -739,8 +735,8 @@ class deribit extends \ccxt\async\deribit {
     }
 
     public function handle_delta(mixed $bookside, mixed $delta) {
-        $price = $delta[1];
-        $amount = $delta[2];
+        $price = $this->safe_number($delta, 1);
+        $amount = $this->safe_number($delta, 2);
         $action = $this->safe_string($delta, 0);
         if ($action === 'new' || $action === 'change') {
             $bookside->storeArray(array( $price, $amount, 1 ));
@@ -840,11 +836,12 @@ class deribit extends \ccxt\async\deribit {
         }
         $params = $this->safe_dict($message, 'params', array());
         $channel = $this->safe_string($params, 'channel', '');
-        $data = $this->safe_value($params, 'data', array());
+        $dataList = $this->safe_list($params, 'data');
         $orders = array();
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
-            $orders = $this->parse_orders($data);
+        if ($dataList !== null) {
+            $orders = $this->parse_orders($dataList);
         } else {
+            $data = $this->safe_dict($params, 'data', array());
             $order = $this->parse_order($data);
             $orders = array( $order );
         }
@@ -877,7 +874,8 @@ class deribit extends \ccxt\async\deribit {
         }
         $symbolValue = $this->symbol($symbol);
         $ohlcvs = Async\await($this->watch_ohlcv_for_symbols(array( array( $symbolValue, $timeframe ) ), $since, $limit, $params));
-        return $ohlcvs[$symbolValue][$timeframe];
+        $bySymbol = $ohlcvs[$symbolValue];
+        return $bySymbol[$timeframe];
     }
 
     public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
@@ -934,7 +932,7 @@ class deribit extends \ccxt\async\deribit {
         $marketId = $this->safe_string($parts, 2);
         $rawTimeframe = $this->safe_string($parts, 3);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $wsOptions = $this->safe_dict($this->options, 'ws', array());
         $timeframes = $this->safe_dict($wsOptions, 'timeframes', array());
         $unifiedTimeframe = $this->find_timeframe($rawTimeframe, $timeframes);
@@ -950,7 +948,7 @@ class deribit extends \ccxt\async\deribit {
         $stored->append($parsed);
         $this->ohlcvs[$symbol][$unifiedTimeframe] = $stored;
         $resolveData = array( $symbol, $unifiedTimeframe, $stored );
-        $messageHash = 'chart.trades|' . $symbol . '|' . $rawTimeframe;
+        $messageHash = 'chart.trades|' . $symbol . '|' . $this->safe_string($parts, 3, '');
         $client->resolve($resolveData, $messageHash);
     }
 
@@ -988,29 +986,34 @@ class deribit extends \ccxt\async\deribit {
         $rawSubscriptions = array();
         $messageHashes = array();
         $isOHLCV = ($channelName === 'chart.trades');
-        $symbols = $isOHLCV ? $this->get_list_from_object_values($symbolsArray, 0) : $symbolsArray;
-        $this->market_symbols($symbols, null, false);
+        $symbols = $isOHLCV ? $this->get_list_from_array_index($symbolsArray, 0) : $symbolsArray;
+        $marketSymbols = $this->market_symbols($symbols, null, false);
         if ($symbolsArray === null) {
             throw new ArgumentsRequired($this->id . ' watchMultipleWrapper() symbolsArray is required');
         }
-        for ($i = 0; $i < count($symbolsArray); $i++) {
+        for ($i = 0; $i < count($marketSymbols); $i++) {
             if ($symbolsArray === null) {
                 throw new ArgumentsRequired($this->id . ' watchMultipleWrapper() symbolsArray is required');
             }
-            $current = $symbolsArray[$i];
             $market = null;
-            $currentDescriptor = null;
+            $currentDescriptor = '';
             if ($isOHLCV) {
-                $market = $this->market($current[0]);
-                $unifiedTf = $current[1];
-                $currentDescriptor = $this->safe_string($this->timeframes, $unifiedTf, $unifiedTf);
+                $currentPair = $this->safe_list($symbolsArray, $i, array());
+                $market = $this->market($this->safe_string($currentPair, 0));
+                $unifiedTf = $this->safe_string($currentPair, 1);
+                $exchangeTf = $this->safe_string($this->timeframes, $unifiedTf, $unifiedTf);
+                if ($exchangeTf !== null) {
+                    $currentDescriptor = $exchangeTf;
+                }
             } else {
-                $market = $this->market($current);
-                $currentDescriptor = $channelDescriptor;
+                $market = $this->market($this->safe_string($symbolsArray, $i));
+                if ($channelDescriptor !== null) {
+                    $currentDescriptor = $channelDescriptor;
+                }
             }
-            $message = $channelName . '.' . $market['id'] . '.' . $currentDescriptor;
+            $message = $channelName . '.' . $this->safe_string($market, 'id', '') . '.' . $currentDescriptor;
             $rawSubscriptions[] = $message;
-            $messageHashes[] = $channelName . '|' . $market['symbol'] . '|' . $currentDescriptor;
+            $messageHashes[] = $channelName . '|' . $this->safe_string($market, 'symbol', '') . '|' . $currentDescriptor;
         }
         $request = array(
             'jsonrpc' => '2.0',

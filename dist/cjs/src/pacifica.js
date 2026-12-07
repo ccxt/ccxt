@@ -733,7 +733,7 @@ class pacifica extends pacifica$1["default"] {
         const settle = this.safeCurrencyCode(settleId);
         let symbol = base + '/' + quote;
         if (isSwap) {
-            symbol = symbol + ':' + settle;
+            symbol = base + '/' + quote + ':' + quote;
         }
         const fees = this.safeDict(this.fees, type, {});
         const taker = this.safeNumber(fees, 'taker');
@@ -891,9 +891,8 @@ class pacifica extends pacifica$1["default"] {
         }
         const market = this.market(symbol);
         const [userAccount, paramsOriginAndSingleAddress] = this.handleOriginAndSingleAddress('fetchLeverage', params);
-        const cacheAddress = this.walletAddress;
         let settings = undefined;
-        if (userAccount === cacheAddress) {
+        if (userAccount === this.walletAddress) {
             settings = this.handleOption('fetchLeverage', 'settings');
         }
         else {
@@ -976,7 +975,8 @@ class pacifica extends pacifica$1["default"] {
         //   "error": null,
         //   "code": null
         // }
-        return this.parseAccountSettings(this.safeList(response, 'data', []));
+        const settings = this.safeList(response, 'data', []);
+        return this.parseAccountSettings(settings);
     }
     async loadAccountSettings(refresh = false, params = {}) {
         let settings = this.handleOption('loadAccountSettings', 'settings');
@@ -992,11 +992,12 @@ class pacifica extends pacifica$1["default"] {
             return {};
         }
         const settingsBySymbol = {};
-        for (let i = 0; i < settings.length; i++) {
-            const marketId = settings[i]['symbol'];
+        for (let i = 0; i < settingsLen; i++) {
+            const setting = settings[i];
+            const marketId = this.safeString(setting, 'symbol');
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
-            settingsBySymbol[symbol] = settings[i];
+            const symbol = this.safeString(market, 'symbol', '');
+            settingsBySymbol[symbol] = setting;
         }
         return settingsBySymbol;
     }
@@ -1013,9 +1014,8 @@ class pacifica extends pacifica$1["default"] {
     async fetchMarginMode(symbol, params = {}) {
         await this.loadAccountSettings();
         const [userAccount, paramsOriginAndSingleAddress] = this.handleOriginAndSingleAddress('fetchMarginMode', params);
-        const cacheAddress = this.walletAddress;
         let settings = undefined;
-        if (userAccount === cacheAddress) {
+        if (userAccount === this.walletAddress) {
             settings = this.handleOption('fetchMarginMode', 'settings');
         }
         else {
@@ -1184,7 +1184,7 @@ class pacifica extends pacifica$1["default"] {
         //
         const marketId = this.safeString(info, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const funding = this.safeNumber(info, 'funding');
         const markPx = this.safeNumber(info, 'mark');
         const oraclePx = this.safeNumber(info, 'oracle');
@@ -1228,9 +1228,6 @@ class pacifica extends pacifica$1["default"] {
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     async fetchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
-        if (since === undefined) {
-            throw new errors.ArgumentsRequired(this.id + ' fetchOHLCV() requires a "since" argument');
-        }
         const defaultMaxLimit = 3950; // 4000 by docs, but in fact >~3960 returns error
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -1240,24 +1237,29 @@ class pacifica extends pacifica$1["default"] {
         if (paginate) {
             return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, defaultMaxLimit);
         }
+        const limitValue = (limit === undefined) ? defaultMaxLimit : limit;
         const tf = this.safeString(this.timeframes, timeframe, timeframe);
+        const nowMs = this.milliseconds();
+        const duration = this.parseTimeframe(tf) * 1000;
         const request = {
             'symbol': market['id'],
             'interval': tf,
-            'start_time': since,
         };
         const [requestUntil, paramsUntil] = this.handleUntilOption('end_time', request, paramsPaginate);
-        const nowMillis = this.milliseconds();
-        const requestedUntil = this.safeInteger(requestUntil, 'end_time');
-        if (requestedUntil === undefined) {
-            const durationMillis = this.parseTimeframe(tf) * 1000;
-            const candleCount = (limit === undefined) ? defaultMaxLimit : limit;
-            if (since !== undefined) {
-                const windowEnd = this.parseToInt(this.sum(since - 1, candleCount * durationMillis));
-                const until = (windowEnd > nowMillis) ? nowMillis : windowEnd;
-                requestUntil['end_time'] = until;
-            }
+        const untilEnd = this.safeInteger(requestUntil, 'end_time');
+        let startTime = this.parseToInt(nowMs - limitValue * duration);
+        if (untilEnd !== undefined) {
+            startTime = this.parseToInt(untilEnd - limitValue * duration);
         }
+        if (since !== undefined) {
+            startTime = this.parseToInt(since);
+        }
+        if (untilEnd === undefined) {
+            const windowEnd = this.parseToInt(this.sum(startTime - 1, limitValue * duration));
+            const until = (windowEnd > nowMs) ? nowMs : windowEnd;
+            requestUntil['end_time'] = until;
+        }
+        requestUntil['start_time'] = startTime;
         const response = await this.publicGetKline(this.extend(requestUntil, paramsUntil));
         //
         // {
@@ -1452,7 +1454,7 @@ class pacifica extends pacifica$1["default"] {
         const amount = this.safeString(trade, 'amount');
         const marketId = this.safeString(trade, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const id = this.safeString(trade, 'history_id');
         let side = this.safeString(trade, 'side');
         if (side === 'open_long') {
@@ -1602,7 +1604,7 @@ class pacifica extends pacifica$1["default"] {
             'symbol': market['id'],
             'side': this.mapSide(side),
         };
-        let operationType = undefined;
+        let operationType = 'create_order';
         const reduceOnly = this.safeBool2(params, 'reduceOnly', 'reduce_only', false);
         const orderType = type.toUpperCase();
         const triggerPrice = this.safeString(params, 'triggerPrice');
@@ -1733,8 +1735,7 @@ class pacifica extends pacifica$1["default"] {
             const side = this.safeString(order, 'side');
             const price = this.safeString(order, 'price');
             const type = this.safeString(order, 'type', 'limit');
-            const orderParams = this.safeDict(order, 'params', {});
-            orderParams['timestamp'] = timestamp;
+            const orderParams = this.extend(this.safeDict(order, 'params', {}), { 'timestamp': timestamp });
             const amount = this.safeString(order, 'amount');
             const amountNumber = this.parseNumber(amount);
             const priceNumber = this.parseNumber(price);
@@ -1866,7 +1867,7 @@ class pacifica extends pacifica$1["default"] {
     cancelOrdersRequest(ids, symbol = undefined, params = {}) {
         const actions = [];
         for (let i = 0; i < ids.length; i++) {
-            const id = ids[i];
+            const id = this.safeString(ids, i);
             const request = this.cancelOrderRequest(id, symbol, params);
             const action = {
                 'type': 'Cancel',
@@ -1990,12 +1991,9 @@ class pacifica extends pacifica$1["default"] {
     cancelOrderRequest(id, symbol = undefined, params = {}) {
         const market = this.market(symbol);
         const isStopOrder = this.safeBool2(params, 'trigger', 'stop', false);
-        let operationType = undefined;
+        let operationType = 'cancel_order';
         if (isStopOrder) {
             operationType = 'cancel_stop_order';
-        }
-        else {
-            operationType = 'cancel_order';
         }
         const clientOrderId = this.safeString(params, 'clientOrderId');
         const sigPayload = {
@@ -2209,7 +2207,7 @@ class pacifica extends pacifica$1["default"] {
         //
         const marketId = this.safeString(ticker, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger(ticker, 'timestamp');
         return this.safeTicker({
             'symbol': symbol,
@@ -2410,10 +2408,7 @@ class pacifica extends pacifica$1["default"] {
         const dataLength = data.length;
         if (hasMore) {
             if ((paginationCursor !== undefined) && (dataLength > 0)) {
-                const first = data[0];
-                first['next_cursor'] = paginationCursor;
-                first['has_more'] = hasMore;
-                data[0] = first;
+                data[0] = this.extend(data[0], { 'next_cursor': paginationCursor, 'has_more': hasMore });
             }
         }
         return data;
@@ -2489,11 +2484,10 @@ class pacifica extends pacifica$1["default"] {
         // return last state, history_id is the per-event sequence, created_at can tie within a millisecond
         const sorted = this.sortBy(data, 'history_id', true);
         const lastIdx = sorted.length;
-        let lastInfo = {};
         if (lastIdx > 0) {
-            lastInfo = sorted[0];
+            return this.parseOrder(this.safeDict(sorted, 0, {}), market);
         }
-        return this.parseOrder(lastInfo, market);
+        return this.parseOrder({}, market);
     }
     parseOrderStatus(status) {
         const statuses = {
@@ -2515,10 +2509,10 @@ class pacifica extends pacifica$1["default"] {
             'TOB': 'TOB',
             'ALO': 'ALO',
         };
-        let tif = undefined;
-        if (tifRaw !== undefined) {
-            tif = tifRaw.toUpperCase();
+        if (tifRaw === undefined) {
+            return 'GTC';
         }
+        const tif = tifRaw.toUpperCase();
         return this.safeString(tifMap, tif, 'GTC');
     }
     mapSide(sideRaw) {
@@ -2628,7 +2622,7 @@ class pacifica extends pacifica$1["default"] {
         //
         const marketId = this.safeString2(order, 'symbol', 's');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger2(order, 'created_at', 'ct');
         const status = this.safeString2(order, 'order_status', 'os', 'open'); // open if method is fetchOpenOrders
         let side = this.safeString(order, 'side', 'd');
@@ -2726,7 +2720,8 @@ class pacifica extends pacifica$1["default"] {
         const data = this.safeList(response, 'data', []);
         const result = [];
         for (let i = 0; i < data.length; i++) {
-            result.push(this.parsePosition(data[i], undefined));
+            const parsedPosition = this.parsePosition(this.safeDict(data, i, {}), undefined);
+            result.push(parsedPosition);
         }
         return this.filterByArrayPositions(result, 'symbol', symbolsNormalized);
     }
@@ -2746,12 +2741,12 @@ class pacifica extends pacifica$1["default"] {
         //
         const marketId = this.safeString(position, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const margin = this.safeString(position, 'margin');
         const rawIsolated = this.safeBool(position, 'isolated');
-        let isIsolated = (margin !== undefined && margin !== '0');
+        let isIsolated = (margin !== undefined) && (margin !== '0');
         if (rawIsolated !== undefined) {
-            isIsolated = rawIsolated;
+            isIsolated = (rawIsolated === true);
         }
         const marginMode = isIsolated ? 'isolated' : 'cross';
         let side = this.safeString(position, 'side');
@@ -2831,7 +2826,7 @@ class pacifica extends pacifica$1["default"] {
     async setLeverage(leverage, symbol = undefined, params = {}) {
         const operationType = 'update_leverage';
         if (symbol === undefined) {
-            throw new errors.ArgumentsRequired(this.id + ' setMarginMode() requires a symbol argument');
+            throw new errors.ArgumentsRequired(this.id + ' setLeverage() requires a symbol argument');
         }
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -3234,6 +3229,7 @@ class pacifica extends pacifica$1["default"] {
         };
         const eventType = this.safeString(transaction, 'event_type');
         const amount = this.safeString(transaction, 'amount');
+        const currencyCode = this.safeCurrencyCode('USDC', currency);
         return {
             'info': transaction,
             'id': undefined,
@@ -3249,7 +3245,7 @@ class pacifica extends pacifica$1["default"] {
             'tagFrom': undefined,
             'type': this.safeString(types, eventType),
             'amount': this.parseNumber(Precise["default"].stringAbs(amount)),
-            'currency': this.safeCurrencyCode('USDC', currency),
+            'currency': currencyCode,
             'status': undefined,
             'updated': undefined,
             'comment': undefined,
@@ -3328,7 +3324,7 @@ class pacifica extends pacifica$1["default"] {
         const timestamp = this.safeInteger(income, 'created_at');
         const marketId = this.safeString(income, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const amount = this.safeString(income, 'payout');
         const code = this.safeCurrencyCode('USDC');
         const rate = this.safeNumber(income, 'rate');
@@ -3446,7 +3442,8 @@ class pacifica extends pacifica$1["default"] {
         if (subAccountPrivateKey === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' createSubAccount() requires a "subAccountPrivateKey"!');
         }
-        const [timestamp, paramsTimestamp] = this.handleParamInteger(paramsSubAccountPrivateKey, 'timestamp', this.milliseconds());
+        const timestamp = this.safeInteger(paramsSubAccountPrivateKey, 'timestamp', this.milliseconds());
+        const paramsTimestamp = this.omit(paramsSubAccountPrivateKey, 'timestamp');
         const [expiryWindow, paramsExpiryWindow] = this.handleOptionIntegerAndParams2(paramsTimestamp, 'createSubAccount', 'expiryWindow', 'expiry_window', 5000);
         const subaccountSignatureHeader = {
             'timestamp': timestamp,
@@ -3657,11 +3654,10 @@ class pacifica extends pacifica$1["default"] {
         const host = this.implodeHostname(baseApiUrl);
         let url = host + '/api/' + this.version + '/' + this.implodeParams(path, params);
         const paramsOmitted = this.omit(params, this.extractParams(path));
-        const paramsLen = Object.keys(paramsOmitted).length;
         const headersValue = {
             'Content-Type': 'application/json',
         };
-        if ((method === 'GET') && (paramsLen > 0)) {
+        if ((method === 'GET') && (Object.keys(paramsOmitted).length > 0)) {
             url += '?' + this.urlencode(paramsOmitted);
             headersValue['Accept'] = '*/*';
         }
@@ -3688,27 +3684,31 @@ class pacifica extends pacifica$1["default"] {
     sortJsonKeys(value) {
         if (this.isDictionary(value)) {
             const result = {};
-            const keys = Object.keys(value);
+            const valueCopy = this.extend({}, value);
+            const keys = Object.keys(valueCopy);
             const sortedKeys = this.sort(keys);
             for (let i = 0; i < sortedKeys.length; i++) {
-                const key = sortedKeys[i];
-                result[key] = this.sortJsonKeys(value[key]);
+                const key = this.safeString(sortedKeys, i, '');
+                result[key] = this.sortJsonKeys(valueCopy[key]);
             }
             return result;
         }
         else if (Array.isArray(value)) {
-            const result = [];
+            const sortedList = [];
             for (let i = 0; i < value.length; i++) {
-                result.push(this.sortJsonKeys(value[i]));
+                sortedList.push(this.sortJsonKeys(value[i]));
             }
-            return result;
+            return sortedList;
         }
         else {
             return value;
         }
     }
     prepareMessage(header, payload) {
-        if (header['type'] === undefined || header['timestamp'] === undefined || header['expiry_window'] === undefined) {
+        const headerType = this.safeString(header, 'type');
+        const headerTimestamp = this.safeInteger(header, 'timestamp');
+        const headerExpiryWindow = this.safeInteger(header, 'expiry_window');
+        if (headerType === undefined || headerTimestamp === undefined || headerExpiryWindow === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' prepareMessage() requires type, timestamp, expiry_window in header');
         }
         const data = this.extend(header, { 'data': payload });
@@ -3753,7 +3753,7 @@ class pacifica extends pacifica$1["default"] {
         const signature = this.signMessage(signatureHeader, sigPayload, this.privateKey);
         const finalHeaders = {};
         const [agentAddress, paramsAgentAddress] = this.handleOptionStringAndParams(paramsExpiryWindow, 'postActionRequest', 'agentAddress');
-        const originAddress = this.handleOriginAndSingleAddress('postActionRequest', paramsAgentAddress)[0];
+        const [originAddress] = this.handleOriginAndSingleAddress('postActionRequest', paramsAgentAddress);
         if (originAddress === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' action: ' + operationType + ' postActionRequest() requires "originAddress" in params or "walletAddress" in requiredCredentials');
         }

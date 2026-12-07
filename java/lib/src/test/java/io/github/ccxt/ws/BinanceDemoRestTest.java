@@ -2,7 +2,6 @@ package io.github.ccxt.ws;
 
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
-import io.github.ccxt.Helpers;
 
 import java.util.HashMap;
 import java.util.List;
@@ -91,7 +90,7 @@ public class BinanceDemoRestTest {
     static void test(String method, Object... args) {
         System.out.printf("  %-40s ", method + "(" + argsStr(args) + ")");
         try {
-            CompletableFuture<Object> future = (CompletableFuture<Object>) Helpers.callDynamically(exchange, method, args);
+            CompletableFuture<Object> future = (CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange, method, args);
             Object result = future.get(TIMEOUT_SEC, TimeUnit.SECONDS);
             System.out.println("PASS  " + describe(result));
             passed++;
@@ -119,11 +118,11 @@ public class BinanceDemoRestTest {
         System.out.printf("  %-40s ", "createOrder(BTC/USDT limit buy)");
         try {
             // Get current price and place limit buy ~20% below to avoid fill but within PERCENT_PRICE filter
-            Map<String, Object> ticker = (Map<String, Object>) ((CompletableFuture<Object>) Helpers.callDynamically(exchange, "fetchTicker", new Object[]{SYMBOL})).get(TIMEOUT_SEC, TimeUnit.SECONDS);
+            Map<String, Object> ticker = (Map<String, Object>) ((CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange, "fetchTicker", new Object[]{SYMBOL})).get(TIMEOUT_SEC, TimeUnit.SECONDS);
             double lastPrice = ((Number) ticker.get("last")).doubleValue();
             double buyPrice = Math.floor(lastPrice * 0.80); // 20% below market
 
-            CompletableFuture<Object> future = (CompletableFuture<Object>) Helpers.callDynamically(exchange, "createOrder",
+            CompletableFuture<Object> future = (CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange, "createOrder",
                     new Object[]{SYMBOL, "limit", "buy", 0.001, buyPrice});
             Object result = future.get(TIMEOUT_SEC, TimeUnit.SECONDS);
             Map<String, Object> order = (Map<String, Object>) result;
@@ -133,7 +132,7 @@ public class BinanceDemoRestTest {
 
             // Cancel it
             System.out.printf("  %-40s ", "cancelOrder(" + orderId + ")");
-            CompletableFuture<Object> cancelFuture = (CompletableFuture<Object>) Helpers.callDynamically(exchange, "cancelOrder",
+            CompletableFuture<Object> cancelFuture = (CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange, "cancelOrder",
                     new Object[]{orderId, SYMBOL});
             Object cancelResult = cancelFuture.get(TIMEOUT_SEC, TimeUnit.SECONDS);
             Map<String, Object> canceled = (Map<String, Object>) cancelResult;

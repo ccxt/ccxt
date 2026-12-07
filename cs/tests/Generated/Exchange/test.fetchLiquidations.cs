@@ -7,19 +7,19 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchLiquidations(BaseExchange exchange, object skippedProperties, object code)
+    async static public Task<object> testFetchLiquidations(BaseExchange exchange, IDictionary<string, object> skippedProperties, object code)
     {
         string method = "fetchLiquidations";
-        if ((getValue(exchange.has, "fetchLiquidations") == null) || (getValue(exchange.has, "fetchLiquidations") is false))
+        if (((exchange.has != null && exchange.has.ContainsKey("fetchLiquidations") ? exchange.has["fetchLiquidations"] : null) == null) || ((exchange.has != null && exchange.has.ContainsKey("fetchLiquidations") ? exchange.has["fetchLiquidations"] : null) is false))
         {
             return true;
         }
-        object items = await invokeExchangeDynamically(exchange, "fetchLiquidations", code);
-        assert(((items is IList<object>) || (items.GetType().IsGenericType && items.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add(add(add(add(add(add(exchange.id, " "), method), " "), code), " must return an array. "), exchange.json(items)));
+        List<object> items = await invokeExchangeDynamicallyList(exchange, "fetchLiquidations", code);
+        assert(((items is IList<object>) || (items is not null && items.GetType().IsGenericType && items.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ((((((exchange.id + " ") + method) + " ") + code) + " must return an array. ") + exchange.json(items)));
         // const now = exchange.milliseconds ();
-        for (int i = 0; i < getArrayLength(items); i++)
+        for (int i = 0; i < (items?.Count ?? 0); i++)
         {
-            testLiquidation(exchange, skippedProperties, method, getValue(items, i), code);
+            testLiquidation(exchange, skippedProperties, method, (items != null && i >= 0 && i < items.Count ? items[i] : null), code);
         }
         testSharedMethods.assertTimestampOrder(exchange, method, code, items);
         return true;

@@ -6,7 +6,7 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.btse import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, MarginMode, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory
+from ccxt.base.types import Balances, Bool, Currency, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, MarginMode, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
@@ -24,7 +24,7 @@ from ccxt.base.precise import Precise
 
 class btse(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(btse, self).describe(), {
             'id': 'btse',
             'name': 'BTSE',
@@ -345,7 +345,7 @@ class btse(Exchange, ImplicitAPI):
                     },
                     'delete': {
                         'spot/api/v3.3/order': 1,  # done
-                        'futures/api/v2.3/order': 1,  # done
+                        'futures/api/v2.3/order': {'cost': 1},  # done
                         'spot/api/v3.3/user/wallet/address': 15,
                         'spot/api/v4/trade/orders': {'cost': 1},  # done
                         'spot/api/v4/trade/orders/all': {'cost': 1},  # done
@@ -771,8 +771,8 @@ class btse(Exchange, ImplicitAPI):
             'contract': isSwap or isFuture,
             'linear': None if isSpot else True,
             'inverse': None if isSpot else False,
-            'taker': fees['taker'],
-            'maker': fees['maker'],
+            'taker': self.safe_number(fees, 'taker'),
+            'maker': self.safe_number(fees, 'maker'),
             'contractSize': self.parse_number(contractSize),
             'expiry': expiry,
             'expiryDatetime': self.iso8601(expiry),
@@ -949,7 +949,7 @@ class btse(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a symbol argument')
         await self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not self.safe_bool(market, 'contract', False):
             raise BadRequest(self.id + ' fetchFundingRateHistory() supports contract markets only')
         period = None
         paramsPeriod = None
@@ -996,7 +996,7 @@ class btse(Exchange, ImplicitAPI):
                 result.append(rate)
         return result
 
-    def parse_funding_rate_history(self, contract: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, contract: dict, market: Market = None) -> FundingRateHistory:
         #
         #     {
         #         "timestamp": 1786003200911,
@@ -1026,7 +1026,7 @@ class btse(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         marketType, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params, 'spot')
-        response = None
+        response = []
         if marketType == 'spot':
             walletResponse = await self.privateGetPublicApiWalletV1UserAssets(paramsMarketType)
             #
@@ -1071,9 +1071,9 @@ class btse(Exchange, ImplicitAPI):
             #         }
             #     ]
             #
-        return self.parse_balance(response)
+        return self.parse_balance_list(response)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: list[dict]) -> Balances:
         result = {
             'info': response,
         }
@@ -1164,7 +1164,7 @@ class btse(Exchange, ImplicitAPI):
             entry = self.safe_dict(data, i)
             marketId = self.safe_string(entry, 'symbol')
             market = self.safe_market(marketId)
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol', '')
             if symbolsNormalized is None or self.in_array(symbol, symbolsNormalized):
                 levels = self.safe_list(entry, 'riskLimits', [])
                 tiers = []
@@ -1201,7 +1201,7 @@ class btse(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not self.safe_bool(market, 'contract', False):
             raise BadRequest(self.id + ' fetchMarketLeverageTiers() supports contract markets only')
         result = await self.fetch_leverage_tiers([symbol], params)
         tiers = self.safe_list(result, symbol)
@@ -1287,7 +1287,7 @@ class btse(Exchange, ImplicitAPI):
         marketResolved = self.safe_market(marketId, market)
         last = self.safe_string(ticker, 'lastPrice')
         baseVolume = self.safe_string(ticker, 'amount')
-        if (baseVolume is not None) and (marketResolved is not None) and (marketResolved['contract'] is True):
+        if (baseVolume is not None) and (marketResolved is not None) and (self.safe_bool(marketResolved, 'contract', False)):
             # for contract markets the amount field is denominated in contracts, verified live -
             # scaling by contractSize converts it into base currency units
             contractSizeString = self.number_to_string(marketResolved['contractSize'])
@@ -1333,7 +1333,7 @@ class btse(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             raise BadRequest(self.id + ' fetchOpenInterest() symbol does not support market ' + symbol)
         request = {
             'symbol': market['id'],
@@ -1393,7 +1393,7 @@ class btse(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             raise BadRequest(self.id + ' fetchFundingRate() symbol does not support spot markets')
         request = {
             'symbol': market['id'],
@@ -1425,7 +1425,7 @@ class btse(Exchange, ImplicitAPI):
                 rows.append(row)
         return self.parse_funding_rates(rows, symbolsNormalized)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         # ticker/24hr contract rows
         #     {
@@ -1562,7 +1562,7 @@ class btse(Exchange, ImplicitAPI):
         request = {}
         if symbol is not None:
             market = self.market(symbol)
-            request['symbol'] = market['id']
+            request['symbol'] = self.safe_string(market, 'id')
         if since is not None:
             request['startTime'] = since
         if limit is not None:
@@ -1607,8 +1607,8 @@ class btse(Exchange, ImplicitAPI):
         else:
             # the futures endpoint does not support a count parameter, the limit is applied client-side
             request = self.omit(request, 'count')
-            if market is not None:
-                request['symbol'] = self.futures_request_id(market)
+            if symbol is not None:
+                request['symbol'] = self.futures_request_id(self.market(symbol))
             #
             #     {
             #         "data": [
@@ -1810,7 +1810,7 @@ class btse(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             return await self.create_spot_order(symbol, type, side, amount, price, params)
         else:
             return await self.create_contract_order(symbol, type, side, amount, price, params)
@@ -1859,7 +1859,7 @@ class btse(Exchange, ImplicitAPI):
         isLimitOrder = (typeValue == 'LIMIT')
         postOnly = False
         # exchange-specific postOnly is the same as the unified one
-        postOnly, query = self.handle_post_only(isMarketOrder, postOnly, query)  # this will remove PO from params.timeInForce if present
+        postOnly, query = self.handle_post_only(isMarketOrder, False, query)  # this will remove PO from params.timeInForce if present
         if postOnly:
             request['postOnly'] = True
         timeInForce = self.handle_time_in_force(query)
@@ -1941,14 +1941,17 @@ class btse(Exchange, ImplicitAPI):
                 triggerPriceToSend = None
                 if isStopLossOrder:
                     triggerOrderType = 'STOP_LOSS'
+                    if isLimitOrder:
+                        triggerOrderType = 'STOP_LOSS_LIMIT'
                     triggerPriceToSend = stopLossPrice
                 else:
                     triggerOrderType = 'TAKE_PROFIT'
+                    if isLimitOrder:
+                        triggerOrderType = 'TAKE_PROFIT_LIMIT'
                     triggerPriceToSend = triggerPrice
                     if triggerPriceToSend is None:
                         triggerPriceToSend = takeProfitPrice
                 if isLimitOrder:
-                    triggerOrderType = triggerOrderType + '_LIMIT'
                     request['orderPrice'] = self.price_to_precision(symbol, price)
                 request['triggerOrderType'] = triggerOrderType
                 request['triggerPrice'] = self.price_to_precision(symbol, triggerPriceToSend)
@@ -2058,7 +2061,7 @@ class btse(Exchange, ImplicitAPI):
         isLimitOrder = (typeValue == 'LIMIT')
         postOnly = False
         # exchange-specific postOnly is the same as the unified one
-        postOnly, query = self.handle_post_only(isMarketOrder, postOnly, query)  # this will remove PO from params.timeInForce if present
+        postOnly, query = self.handle_post_only(isMarketOrder, False, query)  # this will remove PO from params.timeInForce if present
         if postOnly:
             request['postOnly'] = True
         timeInForce = self.handle_time_in_force(query)
@@ -2171,12 +2174,7 @@ class btse(Exchange, ImplicitAPI):
                     query = self.omit(query, ['trailingAmount', 'trailingPercent', 'triggerPriceType'])
                 # TWAP orders require the timePeriod param which passes through
             response = await self.privatePostFuturesApiV3TradeOrdersAlgo(self.extend(request, query))
-        # the normal futures endpoint responds with a single order dict, keep a
-        # one element array guard in case a gateway wraps it
-        order = response
-        if isinstance(response, list):
-            order = self.safe_dict(response, 0, {})
-        return self.parse_order(order, market)
+        return self.parse_order(response, market)
 
     def encode_trigger_price_type(self, priceType: Str) -> Str:
         priceTypes = {
@@ -2229,7 +2227,7 @@ class btse(Exchange, ImplicitAPI):
         order = self.safe_value(response, 'data', response)
         if isinstance(order, list):
             order = self.safe_dict(order, 0, {})
-        return self.parse_order(order, market)
+        return self.parse_order(self.extend({}, order), market)
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -2274,7 +2272,7 @@ class btse(Exchange, ImplicitAPI):
         if (amount is None) and (price is None) and (triggerPrice is None) and (not isSlide):
             raise ArgumentsRequired(self.id + ' editOrder() requires an amount argument, a price argument or a triggerPrice parameter')
         response = None
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             request['symbol'] = market['id']
             response = await self.privatePutSpotApiV4TradeOrders(self.extend(request, query))
         else:
@@ -2322,7 +2320,7 @@ class btse(Exchange, ImplicitAPI):
             request['orderId'] = id
         paramsOmitted = self.omit(params, 'clientOrderId') if (clientOrderId is not None) else params
         response = None
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             request['symbol'] = market['id']
             response = await self.privateDeleteSpotApiV4TradeOrders(self.extend(request, paramsOmitted))
         else:
@@ -2369,15 +2367,17 @@ class btse(Exchange, ImplicitAPI):
         response = None
         if marketTypeOption == 'spot':
             # the literal ALL value cancels every open order across all pairs
-            request['symbol'] = market['id'] if (market is not None) else 'ALL'
+            request['symbol'] = 'ALL'
+            if symbol is not None:
+                request['symbol'] = self.safe_string(market, 'id')
             response = await self.privateDeleteSpotApiV4TradeOrdersAll(self.extend(request, paramsMarketType))
         else:
-            if market is None:
+            if symbol is None:
                 raise ArgumentsRequired(self.id + ' cancelAllOrders() requires a symbol argument for contract markets')
             # the unified futures api has no cancel all endpoint, the legacy
             # endpoint cancels every order for the symbol when no order id is
             # sent, and it identifies contracts by the short symbol form
-            request['symbol'] = self.futures_request_id(market)
+            request['symbol'] = self.futures_request_id(self.market(symbol))
             response = await self.privateDeleteFuturesApiV23Order(self.extend(request, paramsMarketType))
         return self.parse_orders(response, market)
 
@@ -2430,12 +2430,12 @@ class btse(Exchange, ImplicitAPI):
         marketTypeOption, paramsMarketType = self.handle_market_type_and_params('fetchOpenOrders', market, params, marketType)
         response = None
         if marketTypeOption == 'spot':
-            if market is not None:
-                request['symbol'] = market['id']
+            if symbol is not None:
+                request['symbol'] = self.safe_string(market, 'id')
             response = await self.privateGetSpotApiV4TradeOrders(self.extend(request, paramsMarketType))
         else:
-            if market is not None:
-                request['symbol'] = self.futures_request_id(market)
+            if symbol is not None:
+                request['symbol'] = self.futures_request_id(self.market(symbol))
             response = await self.privateGetFuturesApiV3TradeOrders(self.extend(request, paramsMarketType))
         # the endpoints have no server side time filters, accept a bare array
         # and a data envelope and filter client-side
@@ -2633,7 +2633,7 @@ class btse(Exchange, ImplicitAPI):
         responseList = self.array_concat([], rows)
         result = {}
         for i in range(0, len(responseList)):
-            feeInfo = responseList[i]
+            feeInfo = self.safe_dict(responseList, i, {})
             marketId = self.safe_string(feeInfo, 'symbol')
             market = self.safe_market(marketId)
             symbol = market['symbol']
@@ -2649,7 +2649,7 @@ class btse(Exchange, ImplicitAPI):
             }
         return result
 
-    async def request_wallet_history_rows(self, methodName: str, historyTypes: list[str], code: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
+    async def request_wallet_history_rows(self, methodName: str, historyTypes: list[str], code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         # the helper always receives a non empty history type list, the list is
         # rebuilt through safeList so the transpilers treat it as an array in
         # every runtime
@@ -2666,7 +2666,7 @@ class btse(Exchange, ImplicitAPI):
         currency = None
         if code is not None:
             currency = self.currency(code)
-            request['asset'] = currency['id']
+            request['asset'] = self.safe_string(currency, 'id')
         elif walletType == 'SPOT':
             # the exchange rejects spot wallet history queries without an asset,
             # verified live, and omitting walletType still defaults to spot
@@ -2711,16 +2711,17 @@ class btse(Exchange, ImplicitAPI):
         # filter and returned the whole mixed ledger
         allowed = {}
         for i in range(0, len(typesList)):
-            historyType = typesList[i]
+            historyType = self.safe_string(typesList, i, '')
             allowed[historyType] = True
-            allowed[self.capitalize(historyType.lower())] = True
+            capitalizedType = self.capitalize(historyType.lower())
+            allowed[capitalizedType] = True
         rows = []
         for i in range(0, len(rawRows)):
-            entry = rawRows[i]
+            entry = self.safe_dict(rawRows, i, {})
             type = self.safe_string(entry, 'type', '')
             if type in allowed:
                 rows.append(entry)
-        return [rows, currency]
+        return self.parse_transactions(rows, currency, since, limit)
 
     async def fetch_deposits_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -2736,8 +2737,7 @@ class btse(Exchange, ImplicitAPI):
         :param str [params.walletType]: wallet to query, SPOT by default, ISOLATED requires params.walletName
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/#/?id=transaction-structure>`
         """
-        rows, currency = await self.request_wallet_history_rows('fetchDepositsWithdrawals', ['DEPOSIT', 'WITHDRAW'], code, since, limit, params)
-        return self.parse_transactions(rows, currency, since, limit)
+        return await self.request_wallet_history_rows('fetchDepositsWithdrawals', ['DEPOSIT', 'WITHDRAW'], code, since, limit, params)
 
     async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -2753,8 +2753,7 @@ class btse(Exchange, ImplicitAPI):
         :param str [params.walletType]: wallet to query, SPOT by default, ISOLATED requires params.walletName
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/#/?id=transaction-structure>`
         """
-        rows, currency = await self.request_wallet_history_rows('fetchDeposits', ['DEPOSIT'], code, since, limit, params)
-        return self.parse_transactions(rows, currency, since, limit)
+        return await self.request_wallet_history_rows('fetchDeposits', ['DEPOSIT'], code, since, limit, params)
 
     async def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -2770,8 +2769,7 @@ class btse(Exchange, ImplicitAPI):
         :param str [params.walletType]: wallet to query, SPOT by default, ISOLATED requires params.walletName
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/#/?id=transaction-structure>`
         """
-        rows, currency = await self.request_wallet_history_rows('fetchWithdrawals', ['WITHDRAW'], code, since, limit, params)
-        return self.parse_transactions(rows, currency, since, limit)
+        return await self.request_wallet_history_rows('fetchWithdrawals', ['WITHDRAW'], code, since, limit, params)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
@@ -2869,7 +2867,7 @@ class btse(Exchange, ImplicitAPI):
         currency = None
         if code is not None:
             currency = self.currency(code)
-            request['asset'] = currency['id']
+            request['asset'] = self.safe_string(currency, 'id')
         elif walletType == 'SPOT':
             # the exchange rejects spot wallet history queries without an asset,
             # verified live, and omitting walletType still defaults to spot
@@ -3011,7 +3009,7 @@ class btse(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         response = None
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             response = await self.privateGetSpotApiV4TradeFees(self.extend(request, params))
         else:
             # the futures fees stay on the legacy endpoint, the unified futures
@@ -3205,7 +3203,7 @@ class btse(Exchange, ImplicitAPI):
             'hedged': hedged,
         }
 
-    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         NBnot !! This method also sets margin mode to cross on btse. Set hedged to True or False for a cross-margin market.
 
@@ -3300,13 +3298,13 @@ class btse(Exchange, ImplicitAPI):
         positionMode = 'ONE_WAY'
         if (marginModeValue != 'cross') and (marginModeValue != 'isolated'):
             raise BadRequest(self.id + ' setMarginMode() marginMode argument should be either cross or isolated')
-        hedged = self.safe_bool(params, 'hedged')
+        hedged = self.safe_bool(params, 'hedged', False)
         if marginModeValue == 'cross':
             if not ('hedged' in params):
                 raise ArgumentsRequired(self.id + ' setMarginMode() requires a hedged parameter for cross margin mode')
-            elif hedged is True:
+            elif hedged:
                 positionMode = 'HEDGE'
-        elif ('hedged' in params) and (hedged is not True):
+        elif ('hedged' in params) and not hedged:
             raise BadRequest(self.id + ' setMarginMode() hedged parameter cannot be False for isolated margin mode')
         else:
             positionMode = 'ISOLATED'
@@ -3351,7 +3349,7 @@ class btse(Exchange, ImplicitAPI):
         paramsOmitted = self.omit(paramsOrderType, 'price') if (typeUpper == 'LIMIT') else paramsOrderType
         response = await self.privateDeleteFuturesApiV3TradePositions(self.extend(request, paramsOmitted))
         order = self.safe_dict(response, 0, response)
-        return self.parse_order(order, market)
+        return self.parse_order(self.extend({}, order), market)
 
     async def fetch_leverage(self, symbol: str, params: dict = {}) -> Leverage:
         """
@@ -3443,7 +3441,7 @@ class btse(Exchange, ImplicitAPI):
         response = await self.privatePostFuturesApiV3TradeLeverage(self.extend(request, paramsMarginMode))
         return response
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if (response is None) or (response is None):
             return None  # fallback to default error handler
         #
@@ -3501,13 +3499,13 @@ class btse(Exchange, ImplicitAPI):
             row = self.safe_dict(rows, i)
             status = self.safe_string(row, 'status')
             if status is not None:
-                message = self.safe_string(row, 'message')
-                embedded = self.parse_json(message)
+                rowMessage = self.safe_string(row, 'message')
+                embedded = self.parse_json(rowMessage)
                 if embedded is not None:
-                    message = self.safe_string(embedded, 'default_msg', message)
+                    rowMessage = self.safe_string(embedded, 'default_msg', rowMessage)
                 feedback = self.id + ' ' + body
                 self.throw_exactly_matched_exception(self.exceptions['exact'], status, feedback)
-                self.throw_broadly_matched_exception(self.exceptions['broad'], message, feedback)
+                self.throw_broadly_matched_exception(self.exceptions['broad'], rowMessage, feedback)
         return None
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params={}):
@@ -3517,8 +3515,7 @@ class btse(Exchange, ImplicitAPI):
         apiUrl = self.safe_string(self.urls['api'], apiName)
         if apiUrl is None:
             raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
-        baseUrl = apiUrl
-        url = baseUrl + '/' + self.implode_params(path, params)
+        url = apiUrl + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
         # the futures v3 trading api reads DELETE params from a signed json
         # body like its POST and PUT counterparts, while the spot v4 and the
@@ -3551,20 +3548,19 @@ class btse(Exchange, ImplicitAPI):
             signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha384)
             requestHeaders = {
                 'request-api': self.apiKey,
-                'request-nonce': str(nonce),
+                'request-nonce': self.number_to_string(nonce),
                 'request-sign': signature,
                 'Content-Type': 'application/json',
                 'BROKER-ID': 'ccxt',
             }
-        bodyResolved = requestBody
-        headersResolved = requestHeaders
-        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
+        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def futures_request_id(self, market: object):
+    def futures_request_id(self, market: Market) -> Str:
         # the futures v3 trading api identifies contracts by the short trade-currency
         # form, for example RAVE-PERP instead of the RAVE-PERP-USDT market id, read
         # from the raw market info so that cached markets resolve it as well
-        return self.safe_string(market['info'], 'tradeCurrency', market['id'])
+        marketInfo = self.safe_dict(market, 'info', {})
+        return self.safe_string(marketInfo, 'tradeCurrency', self.safe_string(market, 'id'))
 
     def clean_path(self, path: str) -> str:
         result = path.replace('spot', '')
@@ -3572,5 +3568,5 @@ class btse(Exchange, ImplicitAPI):
         result = result.replace('otc', '')
         return result
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)

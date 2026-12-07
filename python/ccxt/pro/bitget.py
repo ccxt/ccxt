@@ -6,7 +6,7 @@
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 import hashlib
-from ccxt.base.types import Balances, Bool, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
@@ -20,7 +20,7 @@ from ccxt.base.precise import Precise
 
 class bitget(ccxt.async_support.bitget):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bitget, self).describe(), {
             'has': {
                 'ws': True,
@@ -110,19 +110,16 @@ class bitget(ccxt.async_support.bitget):
         })
 
     def get_inst_type(self, methodName: Str, market: Market, uta: bool = False, params: dict = {}) -> list:
-        useProductType = (market is None) or (market['swap'] is True) or (market['future'] is True)
-        productTypeAndParams = [None, {}]
+        useProductType = (market is None) or (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False))
+        instTypeDefault = 'SPOT'
+        paramsProductType = params
         if useProductType:
-            productTypeAndParams = self.handleProductTypeAndParams(market, params)
-        else:
-            productTypeAndParams = ['SPOT', params]
-        instTypeDefault = productTypeAndParams[0]
-        paramsProductType = productTypeAndParams[1]
+            instTypeDefault, paramsProductType = self.handleProductTypeAndParams(market, params)
         instTypeOption, paramsInstType = self.handle_option_string_and_params(paramsProductType, methodName, 'instType', instTypeDefault)
-        instType = instTypeOption
         if uta and (instTypeOption is not None):
-            instType = instTypeOption.lower()
-        return [instType, paramsInstType]
+            instTypeLower = instTypeOption.lower()
+            return [instTypeLower, paramsInstType]
+        return [instTypeOption, paramsInstType]
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -140,7 +137,7 @@ class bitget(ccxt.async_support.bitget):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         messageHash = 'ticker:' + symbolValue
         uta, paramsUta = self.handle_option_bool_and_params(params, 'watchTicker', 'uta', False)
         instType, paramsValue = self.get_inst_type('watchTicker', market, uta, paramsUta)
@@ -157,7 +154,7 @@ class bitget(ccxt.async_support.bitget):
         args[symbolOrInstId] = market['id']
         return await self.watch_public(uta, messageHash, args, paramsValue)
 
-    def un_watch_ticker(self, symbol: str, params={}) -> object:
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> object:
         """
         unsubscribe from the ticker channel
 
@@ -168,7 +165,7 @@ class bitget(ccxt.async_support.bitget):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns any: status of the unwatch request
         """
-        return self.un_watch_channel(symbol, 'ticker', 'ticker', 'watchTicker', params)
+        return await self.un_watch_channel(symbol, 'ticker', 'ticker', 'watchTicker', params)
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -186,7 +183,7 @@ class bitget(ccxt.async_support.bitget):
         if self.markets is None:
             await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols, None, False)
-        symbolsList = [] if (symbolsNormalized is None) else symbolsNormalized
+        symbolsList = symbolsNormalized
         market = self.market(symbolsList[0])
         uta, paramsUta = self.handle_option_bool_and_params(params, 'watchTickers', 'uta', False)
         instType, paramsValue = self.get_inst_type('watchTickers', market, uta, paramsUta)
@@ -275,10 +272,10 @@ class bitget(ccxt.async_support.bitget):
         #
         self.handle_bid_ask(client, message)
         ticker = self.parse_ws_ticker(message)
-        symbol = ticker['symbol']
+        symbol = self.safe_string(ticker, 'symbol')
         if symbol is not None:
             self.tickers[symbol] = ticker
-        messageHash = 'ticker:' + symbol
+        messageHash = 'ticker:' + self.safe_string(ticker, 'symbol', '')
         client.resolve(ticker, messageHash)
 
     def parse_ws_ticker(self, message: dict, market: Market = None) -> Ticker:
@@ -429,7 +426,7 @@ class bitget(ccxt.async_support.bitget):
         if self.markets is None:
             await self.load_markets()
         symbolsNormalized = self.market_symbols(symbols, None, False)
-        symbolsList = [] if (symbolsNormalized is None) else symbolsNormalized
+        symbolsList = symbolsNormalized
         market = self.market(symbolsList[0])
         uta, paramsUta = self.handle_option_bool_and_params(params, 'watchBidsAsks', 'uta', False)
         instType, paramsValue = self.get_inst_type('watchBidsAsks', market, uta, paramsUta)
@@ -462,10 +459,10 @@ class bitget(ccxt.async_support.bitget):
 
     def handle_bid_ask(self, client: Client, message: dict):
         ticker = self.parse_ws_bid_ask(message)
-        symbol = ticker['symbol']
+        symbol = self.safe_string(ticker, 'symbol')
         if symbol is not None:
             self.bidsasks[symbol] = ticker
-        messageHash = 'bidask:' + symbol
+        messageHash = 'bidask:' + self.safe_string(ticker, 'symbol', '')
         client.resolve(ticker, messageHash)
 
     def parse_ws_bid_ask(self, message: dict, market: Market = None) -> Ticker:
@@ -511,15 +508,15 @@ class bitget(ccxt.async_support.bitget):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         timeframes = self.safe_dict(self.options, 'timeframes')
         interval = self.safe_string(timeframes, timeframe)
         messageHash = None
         uta, paramsUta = self.handle_option_bool_and_params(params, 'watchOHLCV', 'uta', False)
         isStock = market['stock']
         paramsStock = self.omit(paramsUta, 'stock')
-        isStockSpot = isStock and market['spot']
-        isStockOrUta = (isStockSpot or (uta is True))
+        isStockSpot = isStock and (market['spot'] is True)
+        isStockOrUta = (isStockSpot or uta)
         instType, paramsInstType = self.get_inst_type('watchOHLCV', market, isStockOrUta, paramsStock)
         paramsRequest = paramsInstType
         if isStockOrUta:
@@ -533,7 +530,8 @@ class bitget(ccxt.async_support.bitget):
             args['interval'] = interval
             messageHash = 'kline:' + symbolValue
         else:
-            args['channel'] = 'candle' + interval
+            intervalValue = self.safe_string(timeframes, timeframe, '')
+            args['channel'] = 'candle' + intervalValue
             args['instId'] = market['id']
             messageHash = 'candles:' + timeframe + ':' + symbolValue
         ohlcv = await self.watch_public(isStockOrUta, messageHash, args, paramsRequest)
@@ -560,9 +558,9 @@ class bitget(ccxt.async_support.bitget):
             await self.load_markets()
         timeframes = self.safe_dict(self.options, 'timeframes')
         interval = self.safe_string(timeframes, timeframe)
-        channel = None
+        channel = ''
         market = self.market(symbol)
-        messageHash = None
+        messageHash = ''
         values = self.handle_option_bool_and_params(params, 'watchOHLCV', 'uta', False)
         uta = values[0]
         isStock = market['stock']
@@ -581,12 +579,13 @@ class bitget(ccxt.async_support.bitget):
             args['topic'] = channel
             args['symbol'] = market['id']
             args['interval'] = interval
-            messageHash = channel + symbol
+            messageHash = 'kline' + symbol
         else:
-            channel = 'candle' + interval
+            intervalValue = self.safe_string(timeframes, timeframe, '')
+            channel = 'candle' + intervalValue
             args['channel'] = channel
             args['instId'] = market['id']
-            messageHash = 'candles:' + interval
+            messageHash = 'candles:' + intervalValue
         return await self.un_watch_channel(symbol, channel, messageHash, 'watchOHLCV', paramsRequest)
 
     def handle_ohlcv(self, client: Client, message: dict):
@@ -654,7 +653,7 @@ class bitget(ccxt.async_support.bitget):
             marketType = 'spot'
         marketId = self.safe_string_2(arg, 'instId', 'symbol')
         market = self.safe_market(marketId, None, None, marketType)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
         channel = self.safe_string_2(arg, 'channel', 'topic', '')
         interval = self.safe_string(arg, 'interval')
@@ -668,8 +667,7 @@ class bitget(ccxt.async_support.bitget):
         timeframe = self.find_timeframe(interval, timeframes)
         if timeframe is None:
             return
-        ohlcvs = self.safe_dict(self.ohlcvs, symbol)
-        stored = self.safe_value(ohlcvs, timeframe)
+        stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
         if stored is None:
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
             stored = ArrayCacheByTimestamp(limit)
@@ -712,7 +710,7 @@ class bitget(ccxt.async_support.bitget):
         #
         volumeIndex = 5
         isInverse = self.safe_bool(market, 'inverse', False)
-        if isInverse is True:
+        if isInverse:
             volumeIndex = 6
         timestamp = self.safe_integer_2(ohlcv, 'start', 0)
         open = self.safe_number_2(ohlcv, 'open', 1)
@@ -729,7 +727,7 @@ class bitget(ccxt.async_support.bitget):
             volume,
         ]
 
-    def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
+    async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
 
@@ -743,7 +741,7 @@ class bitget(ccxt.async_support.bitget):
         :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        return self.watch_order_book_for_symbols([symbol], limit, params)
+        return await self.watch_order_book_for_symbols([symbol], limit, params)
 
     async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
@@ -766,7 +764,7 @@ class bitget(ccxt.async_support.bitget):
         paramsStock = self.omit(params, 'stock')
         uta, paramsUta = self.handle_option_bool_and_params(paramsStock, 'unWatchOrderBook', 'uta', False)
         isStockSpot = isStock and market['spot']
-        isStockOrUta = (isStockSpot or (uta is True))
+        isStockOrUta = (isStockSpot or uta)
         paramsRequest = paramsUta
         if isStockOrUta:
             paramsRequest = self.extend(paramsUta, {'uta': True})
@@ -784,7 +782,8 @@ class bitget(ccxt.async_support.bitget):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        messageHash = 'unsubscribe:' + messageHashTopic + ':' + market['symbol']
+        marketSymbol = self.safe_string(market, 'symbol', '')
+        messageHash = 'unsubscribe:' + messageHashTopic + ':' + marketSymbol
         uta, paramsUta = self.handle_option_bool_and_params(params, methodName, 'uta', False)
         privateChannel, paramsPrivateChannel = self.handle_option_bool_and_params(paramsUta, methodName, 'privateChannel', False)
         instType, paramsInstType = self.get_inst_type(methodName, market, uta, paramsPrivateChannel)
@@ -828,15 +827,16 @@ class bitget(ccxt.async_support.bitget):
         if symbolsLength > 0:
             market = self.market(symbolsNormalized[0])
             isStock = market['stock']
-            isStockSpot = isStock and market['spot']
+            isStockSpot = isStock and (market['spot'] is True)
         paramsStock = self.omit(params, 'stock')
         uta, paramsUta = self.handle_option_bool_and_params(paramsStock, 'watchOrderBookForSymbols', 'uta', False)
-        isStockOrUta = (isStockSpot or (uta is True))
+        isStockOrUta = (isStockSpot or uta)
         channel = 'books'
         incrementalFeed = True
         if (limit == 1) or (limit == 5) or (limit == 15) or (limit == 50):
             channel += str(limit)
-            incrementalFeed = False
+            # books50 sends a snapshot first and incremental updates afterwards
+            incrementalFeed = (limit == 50)
         topics = []
         messageHashes = []
         paramsCursor = paramsUta
@@ -921,17 +921,15 @@ class bitget(ccxt.async_support.bitget):
             marketType = 'spot'
         marketId = self.safe_string_2(arg, 'instId', 'symbol')
         market = self.safe_market(marketId, None, None, marketType)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         messageHash = 'orderbook:' + symbol
-        data = self.safe_value(message, 'data')
-        rawOrderBook = self.safe_dict(data, 0)
-        if rawOrderBook is None:
-            # tokenized stock snapshots arrive as a plain dict instead of a list
-            rawOrderBook = self.safe_dict(message, 'data')
+        data = self.safe_list(message, 'data')
+        # tokenized stock snapshots arrive as a plain dict instead of a list
+        rawOrderBook = self.safe_dict(data, 0, self.safe_dict(message, 'data'))
         if rawOrderBook is None:
             return
         timestamp = self.safe_integer(rawOrderBook, 'ts')
-        incrementalBook = (channel == 'books')
+        incrementalBook = ((channel == 'books') or (channel == 'books50'))
         if incrementalBook:
             # storedOrderBook = this.safeValue (this.orderbooks, symbol);
             if not (symbol in self.orderbooks):
@@ -963,15 +961,19 @@ class bitget(ccxt.async_support.bitget):
                 payloadArray = []
                 for i in range(0, 25):
                     if i < bidsLength:
-                        payloadArray.append(storedBids[i][2][0])
-                        payloadArray.append(storedBids[i][2][1])
+                        bidLevel = storedBids[i]
+                        bidParts = bidLevel[2]
+                        payloadArray.append(self.safe_string(bidParts, 0, ''))
+                        payloadArray.append(self.safe_string(bidParts, 1, ''))
                     if i < asksLength:
-                        payloadArray.append(storedAsks[i][2][0])
-                        payloadArray.append(storedAsks[i][2][1])
+                        askLevel = storedAsks[i]
+                        askParts = askLevel[2]
+                        payloadArray.append(self.safe_string(askParts, 0, ''))
+                        payloadArray.append(self.safe_string(askParts, 1, ''))
                 payload = ':'.join(payloadArray)
                 calculatedChecksum = self.crc32(payload, True)
                 if calculatedChecksum != responseChecksum:
-                    self.spawn(self.handle_check_sum_error, client, symbol, messageHash)
+                    self.spawn(self.handle_check_sum_error, client, symbol, messageHash, self.orderbook_checksum_message(self.safe_string(market, 'symbol', '')))
                     return
         else:
             # reset the existing orderbook instead of replacing it: a consumer
@@ -994,9 +996,9 @@ class bitget(ccxt.async_support.bitget):
             orderbook.reset(parsedOrderbook)
         client.resolve(self.orderbooks[symbol], messageHash)
 
-    async def handle_check_sum_error(self, client: Client, symbol: str, messageHash: str):
+    async def handle_check_sum_error(self, client: Client, symbol: str, messageHash: str, checksumMessage: str):
         await self.un_watch_order_book(symbol)
-        error = ChecksumError(self.id + ' ' + self.orderbook_checksum_message(symbol))
+        error = ChecksumError(self.id + ' ' + checksumMessage)
         client.reject(error, messageHash)
 
     def handle_delta(self, bookside: object, delta: object):
@@ -1010,7 +1012,7 @@ class bitget(ccxt.async_support.bitget):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
-    def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
+    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
 
@@ -1025,7 +1027,7 @@ class bitget(ccxt.async_support.bitget):
         :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return self.watch_trades_for_symbols([symbol], since, limit, params)
+        return await self.watch_trades_for_symbols([symbol], since, limit, params)
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -1066,7 +1068,10 @@ class bitget(ccxt.async_support.bitget):
             symbolOrInstId = 'instId'
             if uta:
                 symbolOrInstId = 'symbol'
-            args[topicOrChannel] = 'publicTrade' if uta else 'trade'
+            tradeTopic = 'trade'
+            if uta:
+                tradeTopic = 'publicTrade'
+            args[topicOrChannel] = tradeTopic
             args[symbolOrInstId] = market['id']
             topics.append(args)
             messageHashes.append('trade:' + symbol)
@@ -1080,7 +1085,8 @@ class bitget(ccxt.async_support.bitget):
         if self.newUpdates:
             limitResolved = trades.getLimit(tradeSymbol, limit)
         result = self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
-        if self.handle_option('watchTrades', 'ignoreDuplicates', True) is True:
+        ignoreDuplicates = self.handle_option_bool_and_params({}, 'watchTrades', 'ignoreDuplicates', True)[0]
+        if ignoreDuplicates:
             filtered = self.remove_repeated_trades_from_array(result)
             filtered = self.sort_by(filtered, 'timestamp')
             return filtered
@@ -1148,7 +1154,7 @@ class bitget(ccxt.async_support.bitget):
             marketType = 'spot'
         marketId = self.safe_string_2(arg, 'instId', 'symbol')
         market = self.safe_market(marketId, None, None, marketType)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         stored = self.safe_value(self.trades, symbol)
         if stored is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
@@ -1268,7 +1274,10 @@ class bitget(ccxt.async_support.bitget):
             defaultType = 'contract' if (category != 'SPOT') else 'spot'
         else:
             defaultType = 'contract' if (posMode is not None) else 'spot'
-        marketResolved = self.safe_market(instId if (market is None) else None, market, None, defaultType)
+        instIdResolved = None
+        if market is None:
+            instIdResolved = instId
+        marketResolved = self.safe_market(instIdResolved, market, None, defaultType)
         timestamp = self.safe_integer_n(trade, ['uTime', 'cTime', 'ts', 'T', 'execTime'])
         feeDetail = self.safe_list(trade, 'feeDetail', [])
         first = self.safe_dict(feeDetail, 0)
@@ -1328,10 +1337,10 @@ class bitget(ccxt.async_support.bitget):
             instType, paramsInstType = self.get_inst_type('watchPositions', market, uta, paramsUta)
         if uta:
             instType = 'UTA'
-        messageHash = instType + ':positions' + messageHash
         args = {
             'instType': instType,
         }
+        messageHash = self.safe_string(args, 'instType', '') + ':positions' + messageHash
         topicOrChannel = 'channel'
         if uta:
             topicOrChannel = 'topic'
@@ -1428,12 +1437,10 @@ class bitget(ccxt.async_support.bitget):
         #
         arg = self.safe_dict(message, 'arg', {})
         instType = self.safe_string(arg, 'instType', '')
-        if self.positions is None:
-            self.positions = {}
         action = self.safe_string(message, 'action')
-        if not (instType in self.positions) or (action == 'snapshot'):
-            self.positions[instType] = ArrayCacheBySymbolBySide()
-        cache = self.positions[instType]
+        if not (instType in self.positionsByType) or (action == 'snapshot'):
+            self.positionsByType[instType] = ArrayCacheBySymbolBySide()
+        cache = self.positionsByType[instType]
         rawPositions = self.safe_list(message, 'data', [])
         newPositions = []
         for i in range(0, len(rawPositions)):
@@ -1524,7 +1531,7 @@ class bitget(ccxt.async_support.bitget):
         percentage = Precise.string_mul(percentageDecimal, '100')
         contractSize = None
         if market is not None:
-            contractSize = market['contractSize']
+            contractSize = self.safe_number(market, 'contractSize')
         return self.safe_position({
             'info': position,
             'id': self.safe_string(position, 'posId'),
@@ -1583,12 +1590,13 @@ class bitget(ccxt.async_support.bitget):
         if isTrigger is True:
             messageHash = 'triggerOrder'
         subscriptionHash = 'order:trades'
-        symbolResolved = None
+        symbolResolved = symbol
         if symbol is not None:
             market = self.market(symbol)
             symbolResolved = self.safe_string(market, 'symbol')
             marketId = self.safe_string(market, 'id')
-            messageHash = messageHash + ':' + symbolResolved
+            marketSymbol = self.safe_string(market, 'symbol', '')
+            messageHash = messageHash + ':' + marketSymbol
         uta, paramsUta = self.handle_option_bool_and_params(paramsTrigger, 'watchOrders', 'uta', False)
         productType = self.safe_string(paramsUta, 'productType')
         type, paramsMarketType = self.handle_market_type_and_params('watchOrders', market, paramsUta)
@@ -1596,20 +1604,22 @@ class bitget(ccxt.async_support.bitget):
         if (type == 'spot' or type == 'margin') and (symbolResolved is None):
             marketId = 'default'
         if (productType is None) and (type != 'spot') and (symbolResolved is None):
-            messageHash = messageHash + ':' + subType
+            if subType is not None:
+                messageHash = messageHash + ':' + subType
         elif productType == 'USDT-FUTURES':
             messageHash = messageHash + ':linear'
         elif productType == 'COIN-FUTURES':
             messageHash = messageHash + ':inverse'
         elif productType == 'USDC-FUTURES':
             messageHash = messageHash + ':usdcfutures'  # non unified channel
-        useSpotInstType = (market is None and type == 'spot')
+        useSpotInstType = (symbol is None and type == 'spot')
         instType = 'SPOT'
         paramsInstType = paramsSubType
         if not useSpotInstType:
             instType, paramsInstType = self.get_inst_type('watchOrders', market, uta, paramsSubType)
         if type == 'spot' and (symbolResolved is not None):
-            subscriptionHash = subscriptionHash + ':' + symbolResolved
+            resolvedSymbol = self.safe_string(market, 'symbol', '')
+            subscriptionHash = subscriptionHash + ':' + resolvedSymbol
         if isTrigger is True:
             subscriptionHash = subscriptionHash + ':stop'  # we don't want to re-use the same subscription hash for stop orders
         # different from other streams here the 'rest' id is required for spot markets, contract markets require default here
@@ -1630,10 +1640,11 @@ class bitget(ccxt.async_support.bitget):
         if uta:
             instType = 'UTA'
             channel = 'order'
-        subscriptionHash = subscriptionHash + ':' + instType
         args = {
             'instType': instType,
         }
+        instTypeValue = self.safe_string(args, 'instType', '')
+        subscriptionHashInst = subscriptionHash + ':' + instTypeValue
         topicOrChannel = 'channel'
         if uta:
             topicOrChannel = 'topic'
@@ -1643,7 +1654,7 @@ class bitget(ccxt.async_support.bitget):
             paramsRequest = self.extend(paramsMarginMode, {'uta': True})
         if not uta:
             args['instId'] = instId
-        orders = await self.watch_private(uta, messageHash, subscriptionHash, args, paramsRequest)
+        orders = await self.watch_private(uta, messageHash, subscriptionHashInst, args, paramsRequest)
         limitResolved = limit
         if self.newUpdates:
             limitResolved = orders.getLimit(symbolResolved, limit)
@@ -1773,7 +1784,7 @@ class bitget(ccxt.async_support.bitget):
             market = self.safe_market(marketId, None, None, marketType)
             parsed = self.parse_ws_order(order, market)
             stored.append(parsed)
-            symbol = parsed['symbol']
+            symbol = self.safe_string(parsed, 'symbol')
             if symbol is not None:
                 marketSymbols[symbol] = True
         keys = list(marketSymbols.keys())
@@ -1948,17 +1959,17 @@ class bitget(ccxt.async_support.bitget):
         #         "stpMode": "none"
         #     }
         #
-        isSpot = not ('posMode' in order)
-        isMargin = ('loanType' in order)
+        isSpot = (self.safe_string(order, 'posMode') is None)
+        isMargin = (self.safe_string(order, 'loanType') is not None)
         category = self.safe_string_lower(order, 'category')
-        if category == 'spot':
-            isSpot = True
+        if category is not None:
+            isSpot = (category == 'spot') or (category == 'margin')
         if category == 'margin':
             isMargin = True
         marketId = self.safe_string_2(order, 'instId', 'symbol')
         marketResolved = self.safe_market(marketId, market)
         timestamp = self.safe_integer_2(order, 'cTime', 'createdTime')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         rawStatus = self.safe_string_2(order, 'status', 'orderStatus')
         orderFee = self.safe_list(order, 'feeDetail', [])
         fee = self.safe_dict(orderFee, 0)
@@ -2022,6 +2033,11 @@ class bitget(ccxt.async_support.bitget):
                 if (priceAvgString is not None) and (totalFilled is not None):
                     cost = Precise.string_mul(totalFilled, priceAvgString)
         remaining = Precise.string_sub(totalAmount, totalFilled)
+        timeInForce = self.safe_string_upper_2(order, 'force', 'timeInForce')
+        postOnly = None
+        if timeInForce == 'POST_ONLY':
+            postOnly = True
+            timeInForce = 'PO'
         return self.safe_order({
             'info': order,
             'symbol': symbol,
@@ -2031,8 +2047,8 @@ class bitget(ccxt.async_support.bitget):
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': self.safe_integer_2(order, 'uTime', 'updatedTime'),
             'type': type,
-            'timeInForce': self.safe_string_upper_2(order, 'force', 'timeInForce'),
-            'postOnly': None,
+            'timeInForce': timeInForce,
+            'postOnly': postOnly,
             'side': side,
             'price': price,
             'triggerPrice': triggerPrice,
@@ -2075,24 +2091,26 @@ class bitget(ccxt.async_support.bitget):
             await self.load_markets()
         market = None
         messageHash = 'myTrades'
-        symbolResolved = None
+        symbolResolved = symbol
         if symbol is not None:
             market = self.market(symbol)
             symbolResolved = self.safe_string(market, 'symbol')
-            messageHash = messageHash + ':' + symbolResolved
+            symbolValue = self.safe_string(market, 'symbol', '')
+            messageHash = messageHash + ':' + symbolValue
         type, paramsMarketType = self.handle_market_type_and_params('watchMyTrades', market, params)
         uta, paramsUta = self.handle_option_bool_and_params(paramsMarketType, 'watchMyTrades', 'uta', False)
-        useSpotInstType = (market is None and type == 'spot')
+        useSpotInstType = (symbol is None and type == 'spot')
         instType = 'SPOT'
         paramsInstType = paramsUta
         if not useSpotInstType:
             instType, paramsInstType = self.get_inst_type('watchMyTrades', market, uta, paramsUta)
         if uta:
             instType = 'UTA'
-        subscriptionHash = 'fill:' + instType
         args = {
             'instType': instType,
         }
+        instTypeValue = self.safe_string(args, 'instType', '')
+        subscriptionHash = 'fill:' + instTypeValue
         topicOrChannel = 'channel'
         if uta:
             topicOrChannel = 'topic'
@@ -2242,7 +2260,7 @@ class bitget(ccxt.async_support.bitget):
                 market = self.safe_market(marketId, None, None, marketType)
             parsed = self.parse_ws_trade(trade, market)
             stored.append(parsed)
-            symbol = parsed['symbol']
+            symbol = self.safe_string(parsed, 'symbol', '')
             symbolSpecificMessageHash = 'myTrades:' + symbol
             client.resolve(stored, symbolSpecificMessageHash)
         client.resolve(stored, messageHash)
@@ -2267,7 +2285,7 @@ class bitget(ccxt.async_support.bitget):
         """
         uta, paramsUta = self.handle_option_bool_and_params(params, 'watchBalance', 'uta', False)
         stock, paramsStock = self.handle_option_bool_and_params(paramsUta, 'watchBalance', 'stock', False)
-        isStockOrUta = ((stock is True) or (uta is True))
+        isStockOrUta = (stock or uta)
         type, paramsMarketType = self.handle_market_type_and_params('watchBalance', None, paramsStock)
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('watchBalance', paramsMarketType)
         instTypeDefault = None
@@ -2403,30 +2421,30 @@ class bitget(ccxt.async_support.bitget):
                     entry = self.safe_dict(coins, j)
                     currencyId = self.safe_string(entry, 'coin')
                     code = self.safe_currency_code(currencyId)
-                    account = self.account()
+                    coinAccount = self.account()
                     if (code is not None) and (code in self.balance):
-                        account = self.balance[code]
+                        coinAccount = self.safe_dict(self.balance, code, coinAccount)
                     borrow = self.safe_string(entry, 'borrow')
                     debts = self.safe_string(entry, 'debts')
                     if (borrow is not None) or (debts is not None):
-                        account['debt'] = Precise.string_add(borrow, debts)
-                    account['free'] = self.safe_string(entry, 'available')
-                    account['used'] = self.safe_string(entry, 'locked')
-                    account['total'] = self.safe_string(entry, 'balance')
+                        coinAccount['debt'] = Precise.string_add(borrow, debts)
+                    coinAccount['free'] = self.safe_string(entry, 'available')
+                    coinAccount['used'] = self.safe_string(entry, 'locked')
+                    coinAccount['total'] = self.safe_string(entry, 'balance')
                     if code is not None:
-                        self.balance[code] = account
+                        self.balance[code] = coinAccount
             else:
                 currencyId = self.safe_string_2(rawBalance, 'coin', 'marginCoin')
                 code = self.safe_currency_code(currencyId)
                 account = self.account()
                 if (code is not None) and (code in self.balance):
-                    account = self.balance[code]
+                    account = self.safe_dict(self.balance, code, account)
                 borrow = self.safe_string(rawBalance, 'borrow')
                 if borrow is not None:
                     interest = self.safe_string(rawBalance, 'interest')
                     account['debt'] = Precise.string_add(borrow, interest)
                 freeQuery = 'available'
-                if 'maxTransferOut' in rawBalance:
+                if self.safe_string(rawBalance, 'maxTransferOut') is not None:
                     freeQuery = 'maxTransferOut'
                 account['free'] = self.safe_string(rawBalance, freeQuery)
                 account['total'] = self.safe_string(rawBalance, 'equity')
@@ -2441,12 +2459,12 @@ class bitget(ccxt.async_support.bitget):
         client.resolve(self.balance, messageHash)
 
     async def watch_public(self, uta: bool, messageHash: str, args: dict, params: dict = {}):
-        url = self.urls['api']['ws']['utaPublic'] if (uta) else self.urls['api']['ws']['public']
+        url = self.urls['api']['ws']['utaPublic'] if (uta is True) else self.urls['api']['ws']['public']
         sandboxMode = self.safe_bool_2(self.options, 'sandboxMode', 'sandbox', False)
         if sandboxMode:
             instType = self.safe_string(args, 'instType')
             if (instType != 'SCOIN-FUTURES') and (instType != 'SUSDT-FUTURES') and (instType != 'SUSDC-FUTURES'):
-                if uta:
+                if uta is True:
                     url = self.urls['api']['demo']['utaPublic']
                 else:
                     url = self.urls['api']['demo']['public']
@@ -2458,12 +2476,12 @@ class bitget(ccxt.async_support.bitget):
         return await self.watch(url, messageHash, message, messageHash)
 
     async def un_watch_public(self, uta: bool, messageHash: str, args: dict, params: dict = {}):
-        url = self.urls['api']['ws']['utaPublic'] if (uta) else self.urls['api']['ws']['public']
+        url = self.urls['api']['ws']['utaPublic'] if (uta is True) else self.urls['api']['ws']['public']
         sandboxMode = self.safe_bool_2(self.options, 'sandboxMode', 'sandbox', False)
         if sandboxMode:
             instType = self.safe_string(args, 'instType')
             if (instType != 'SCOIN-FUTURES') and (instType != 'SUSDT-FUTURES') and (instType != 'SUSDC-FUTURES'):
-                if uta:
+                if uta is True:
                     url = self.urls['api']['demo']['utaPublic']
                 else:
                     url = self.urls['api']['demo']['public']
@@ -2474,7 +2492,7 @@ class bitget(ccxt.async_support.bitget):
         message = self.extend(request, params)
         return await self.watch(url, messageHash, message, messageHash)
 
-    async def un_watch_private(self, uta: object, messageHash: object, args: object, params: dict = {}):
+    async def un_watch_private(self, uta: bool, messageHash: object, args: object, params: dict = {}):
         isUta = (uta is True)
         url = self.urls['api']['ws']['utaPrivate'] if isUta else self.urls['api']['ws']['private']
         sandboxMode = self.safe_bool_2(self.options, 'sandboxMode', 'sandbox', False)
@@ -2494,13 +2512,13 @@ class bitget(ccxt.async_support.bitget):
         return await self.watch(url, messageHash, message, messageHash)
 
     async def watch_public_multiple(self, uta: bool, messageHashes: list[str], argsArray: list[object], params: dict = {}):
-        url = self.urls['api']['ws']['utaPublic'] if (uta) else self.urls['api']['ws']['public']
+        url = self.urls['api']['ws']['utaPublic'] if (uta is True) else self.urls['api']['ws']['public']
         sandboxMode = self.safe_bool_2(self.options, 'sandboxMode', 'sandbox', False)
         if sandboxMode:
             argsArrayFirst = self.safe_dict(argsArray, 0, {})
             instType = self.safe_string(argsArrayFirst, 'instType')
             if (instType != 'SCOIN-FUTURES') and (instType != 'SUSDT-FUTURES') and (instType != 'SUSDC-FUTURES'):
-                url = self.urls['api']['demo']['utaPublic'] if (uta) else self.urls['api']['demo']['public']
+                url = self.urls['api']['demo']['utaPublic'] if (uta is True) else self.urls['api']['demo']['public']
         request = {
             'op': 'subscribe',
             'args': argsArray,
@@ -2536,12 +2554,12 @@ class bitget(ccxt.async_support.bitget):
         return await future
 
     async def watch_private(self, uta: bool, messageHash: str, subscriptionHash: str, args: dict, params: dict = {}):
-        url = self.urls['api']['ws']['utaPrivate'] if (uta) else self.urls['api']['ws']['private']
+        url = self.urls['api']['ws']['utaPrivate'] if (uta is True) else self.urls['api']['ws']['private']
         sandboxMode = self.safe_bool_2(self.options, 'sandboxMode', 'sandbox', False)
         if sandboxMode:
             instType = self.safe_string(args, 'instType')
             if (instType != 'SCOIN-FUTURES') and (instType != 'SUSDT-FUTURES') and (instType != 'SUSDC-FUTURES'):
-                if uta:
+                if uta is True:
                     url = self.urls['api']['demo']['utaPrivate']
                 else:
                     url = self.urls['api']['demo']['private']
@@ -2561,7 +2579,7 @@ class bitget(ccxt.async_support.bitget):
         future = self.safe_value(client.futures, messageHash)
         future.resolve(True)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    { event: "error", code: 30015, msg: "Invalid sign" }
         #
@@ -2586,7 +2604,11 @@ class bitget(ccxt.async_support.bitget):
                 client.reject(e)
             return True
 
-    def handle_message(self, client: Client, message: object):
+    def handle_text_message(self, client: Client, message: str):
+        if message == 'pong':
+            self.handle_pong(client, message)
+
+    def handle_message(self, client: Client, message: dict):
         #
         #   {
         #       "action": "snapshot",
@@ -2667,10 +2689,6 @@ class bitget(ccxt.async_support.bitget):
         #         }
         #     }
         #
-        if isinstance(message, str):
-            if message == 'pong':
-                self.handle_pong(client, message)
-            return
         if self.handle_error_message(client, message) is True:
             return
         content = self.safe_string(message, 'message')
@@ -2720,7 +2738,6 @@ class bitget(ccxt.async_support.bitget):
 
     def handle_pong(self, client: Client, message: object):
         client.lastPong = self.milliseconds()
-        return message
 
     def handle_subscription_status(self, client: Client, message: dict) -> dict:
         #
@@ -2746,8 +2763,8 @@ class bitget(ccxt.async_support.bitget):
             type = 'spot'
         instId = self.safe_string_2(arg, 'instId', 'symbol')
         market = self.safe_market(instId, None, None, type)
-        symbol = market['symbol']
-        messageHash = 'unsubscribe:orderbook:' + market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
+        messageHash = 'unsubscribe:orderbook:' + self.safe_string(market, 'symbol', '')
         subMessageHash = 'orderbook:' + symbol
         if symbol in self.orderbooks:
             del self.orderbooks[symbol]
@@ -2771,8 +2788,8 @@ class bitget(ccxt.async_support.bitget):
             type = 'spot'
         instId = self.safe_string_2(arg, 'instId', 'symbol')
         market = self.safe_market(instId, None, None, type)
-        symbol = market['symbol']
-        messageHash = 'unsubscribe:trade:' + market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
+        messageHash = 'unsubscribe:trade:' + self.safe_string(market, 'symbol', '')
         subMessageHash = 'trade:' + symbol
         if symbol in self.trades:
             del self.trades[symbol]
@@ -2796,8 +2813,8 @@ class bitget(ccxt.async_support.bitget):
             type = 'spot'
         instId = self.safe_string_2(arg, 'instId', 'symbol')
         market = self.safe_market(instId, None, None, type)
-        symbol = market['symbol']
-        messageHash = 'unsubscribe:ticker:' + market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
+        messageHash = 'unsubscribe:ticker:' + self.safe_string(market, 'symbol', '')
         subMessageHash = 'ticker:' + symbol
         if symbol in self.tickers:
             del self.tickers[symbol]
@@ -2835,13 +2852,13 @@ class bitget(ccxt.async_support.bitget):
         timeframes = self.safe_dict(self.options, 'timeframes')
         timeframe = self.find_timeframe(interval, timeframes)
         market = self.safe_market(instId, None, None, type)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         messageHash = None
         subMessageHash = None
         if isUta:
             messageHash = 'unsubscribe:kline:' + symbol
             subMessageHash = 'kline:' + symbol
-        else:
+        elif timeframe is not None:
             messageHash = 'unsubscribe:candles:' + timeframe + ':' + symbol
             subMessageHash = 'candles:' + timeframe + ':' + symbol
         if symbol in self.ohlcvs:

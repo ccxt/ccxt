@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\gemini as Exchange;
 
 class gemini extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'gemini',
             'name' => 'Gemini',
@@ -561,6 +561,9 @@ class gemini extends Exchange {
     public function fetch_markets_from_web($params = array()): array {
         $data = $this->fetch_web_endpoint('fetchMarkets', 'webGetRestApi', false, '<h1 id="symbols-and-minimums">Symbols and minimums</h1>');
         $error = $this->id . ' fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.';
+        if (gettype($data) !== 'string') {
+            throw new NotSupported($error);
+        }
         $tables = explode('tbody>', $data);
         $numTables = count($tables);
         if ($numTables < 2) {
@@ -687,7 +690,7 @@ class gemini extends Exchange {
         $fetchUsdtMarkets = $this->safe_list($this->options, 'fetchUsdtMarkets', array());
         $result = array();
         for ($i = 0; $i < count($fetchUsdtMarkets); $i++) {
-            $marketId = $fetchUsdtMarkets[$i];
+            $marketId = $this->safe_string($fetchUsdtMarkets, $i, '');
             $request = array(
                 'symbol' => $marketId,
             );
@@ -715,7 +718,7 @@ class gemini extends Exchange {
         $brokenPairs = $this->safe_list($this->options, 'brokenPairs', array());
         $marketIds = array();
         $allMarketIds = array();
-        if ((gettype($marketIdsRaw) === 'array' && array_keys($marketIdsRaw) === array_keys(array_keys($marketIdsRaw)))) {
+        if ($marketIdsRaw !== null) {
             $allMarketIds = $marketIdsRaw;
         }
         for ($i = 0; $i < count($allMarketIds); $i++) {
@@ -726,7 +729,7 @@ class gemini extends Exchange {
         if ($this->safe_bool($options, 'fetchDetailsForAllSymbols', false)) {
             $promises = array();
             for ($i = 0; $i < count($marketIds); $i++) {
-                $marketId = $marketIds[$i];
+                $marketId = $this->safe_string($marketIds, $i, '');
                 $request = array(
                     'symbol' => $marketId,
                 );
@@ -757,7 +760,7 @@ class gemini extends Exchange {
             if ($tradingPairs !== null) {
                 $indexedTradingPairs = $this->index_by($tradingPairs, 0);
                 for ($i = 0; $i < count($marketIds); $i++) {
-                    $marketId = $marketIds[$i];
+                    $marketId = $this->safe_string($marketIds, $i, '');
                     $pairInfo = $this->safe_list($indexedTradingPairs, strtoupper($marketId));
                     if ($pairInfo !== null && !$this->in_array($marketId, $brokenPairs)) {
                         $parsed = $this->parse_market($pairInfo);
@@ -838,13 +841,16 @@ class gemini extends Exchange {
             $settleId = $this->safe_string($response, 'contract_price_currency');
         } else {
             // if no detailed API was called, then parse either string or array
-            if ($isString) {
+            if (gettype($response) === 'string') {
                 $marketId = $response;
             } else {
                 $marketId = $this->safe_string_lower($response, 0);
                 $tickSize = $this->parse_number($this->parse_precision($this->safe_string($response, 1))); // priceTickDecimalPlaces
                 $amountPrecision = $this->parse_number($this->parse_precision($this->safe_string($response, 2))); // quantityTickDecimalPlaces
                 $minSize = $this->safe_number($response, 3); // quantityMinimum
+            }
+            if ($marketId === null) {
+                throw new ExchangeError($this->id . ' parseMarket() missing marketId');
             }
             $marketIdUpper = strtoupper($marketId);
             $isPerp = (mb_strpos($marketIdUpper, 'PERP') !== false);
@@ -859,7 +865,12 @@ class gemini extends Exchange {
                     $settleId = $this->safe_string($conflictingMarket, 'quote');
                 }
             } else {
-                $quoteCurrencies = $this->handle_option('fetchMarketsFromAPI', 'quoteCurrencies', array());
+                $quoteCurrenciesOption = $this->handle_option('fetchMarketsFromAPI', 'quoteCurrencies', array());
+                $quoteCurrencies = array();
+                $quoteCurrenciesList = $this->safe_string_list(array( $quoteCurrenciesOption ), array( 0 ));
+                if ($quoteCurrenciesList !== null) {
+                    $quoteCurrencies = $quoteCurrenciesList;
+                }
                 for ($i = 0; $i < count($quoteCurrencies); $i++) {
                     $quoteCurrency = $this->safe_string($quoteCurrencies, $i, '');
                     if (str_ends_with($marketIdWithoutPerp, $quoteCurrency)) {
@@ -881,8 +892,8 @@ class gemini extends Exchange {
         }
         $settle = $this->safe_currency_code($settleId);
         $symbol = $base . '/' . $quote;
-        if ($settleId !== null) {
-            $symbol = $symbol . ':' . $settle;
+        if ($settle !== null) {
+            $symbol = $base . '/' . $quote . ':' . $settle;
             $swap = true;
             $contractSize = $tickSize; // always same
             $linear = true; // always linear
@@ -1020,17 +1031,18 @@ class gemini extends Exchange {
     }
 
     public function fetch_ticker_v1_and_v2(string $symbol, $params = array()): array {
+        $this->load_markets();
         $tickerPromiseA = $this->fetch_ticker_v1($symbol, $params);
         $tickerPromiseB = $this->fetch_ticker_v2($symbol, $params);
         list($tickerA, $tickerB) = array( $tickerPromiseA, $tickerPromiseB );
         return $this->deep_extend($tickerA, array(
-            'open' => $tickerB['open'],
-            'high' => $tickerB['high'],
-            'low' => $tickerB['low'],
-            'change' => $tickerB['change'],
-            'percentage' => $tickerB['percentage'],
-            'average' => $tickerB['average'],
-            'info' => $tickerB['info'],
+            'open' => $this->safe_string($tickerB, 'open'),
+            'high' => $this->safe_string($tickerB, 'high'),
+            'low' => $this->safe_string($tickerB, 'low'),
+            'change' => $this->safe_string($tickerB, 'change'),
+            'percentage' => $this->safe_string($tickerB, 'percentage'),
+            'average' => $this->safe_string($tickerB, 'average'),
+            'info' => $this->safe_dict($tickerB, 'info'),
         ));
     }
 
@@ -1103,7 +1115,7 @@ class gemini extends Exchange {
         $base = null;
         $quote = null;
         if (($marketId !== null) && ($marketResolved === null)) {
-            $idLength = strlen($marketId) - 0;
+            $idLength = count($marketId);
             if ($idLength === 7) {
                 $baseId = mb_substr($marketId, 0, 4 - 0);
                 $quoteId = mb_substr($marketId, 4, 7 - 4);
@@ -1291,7 +1303,7 @@ class gemini extends Exchange {
         return $this->parse_trades($response, $market, $since, $limit);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(array $response): array {
         $result = array( 'info' => $response );
         for ($i = 0; $i < count($response); $i++) {
             $balance = $this->safe_dict($response, $i);
@@ -1383,7 +1395,7 @@ class gemini extends Exchange {
             $this->load_markets();
         }
         $response = $this->privatePostV1Balances($params);
-        return $this->parse_balance($response);
+        return $this->parse_balance_list($response);
     }
 
     public function parse_order(array $order, ?array $market = null): array {
@@ -1506,7 +1518,6 @@ class gemini extends Exchange {
         } else {
             $type = $this->safe_string($order, 'type');
         }
-        $fee = null;
         $marketId = $this->safe_string($order, 'symbol');
         $symbol = $this->safe_symbol($marketId, $market);
         $id = $this->safe_string($order, 'order_id');
@@ -1546,7 +1557,7 @@ class gemini extends Exchange {
             'amount' => $amount,
             'filled' => $filled,
             'remaining' => $remaining,
-            'fee' => $fee,
+            'fee' => null,
             'trades' => null,
         ), $market);
     }
@@ -1683,7 +1694,10 @@ class gemini extends Exchange {
         $triggerPrice = $this->safe_string_n($params, array( 'triggerPrice', 'stop_price', 'stopPrice' ));
         // timeInForce and postOnly are consumed only by non-trigger orders
         $omitKeys = array( 'clientOrderId', 'client_order_id', 'type', 'triggerPrice', 'stop_price', 'stopPrice' );
-        $optionKeys = ($triggerPrice === null) ? array( 'timeInForce', 'postOnly' ) : array();
+        $optionKeys = array();
+        if ($triggerPrice === null) {
+            $optionKeys = array( 'timeInForce', 'postOnly' );
+        }
         $paramsOmitted = $this->omit($params, $this->array_concat($omitKeys, $optionKeys));
         if ($typeValue === 'stopLimit') {
             throw new ArgumentsRequired($this->id . ' createOrder() requires a triggerPrice parameter or a stop_price parameter for ' . $typeValue . ' orders');
@@ -1872,7 +1886,7 @@ class gemini extends Exchange {
         return $this->parse_transaction($response, $currency);
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         $nonceMethod = $this->safe_string($this->options, 'nonce', 'milliseconds');
         if ($nonceMethod === 'milliseconds') {
             return $this->milliseconds();
@@ -2025,7 +2039,7 @@ class gemini extends Exchange {
             $this->load_markets();
         }
         $currency = $this->currency($code);
-        $codeValue = $currency['code'];
+        $codeValue = $this->safe_string($currency, 'code', '');
         list($networkCode, $paramsNetworkCode) = $this->handle_network_code_and_params($params);
         if ($networkCode === null) {
             throw new ArgumentsRequired($this->id . ' fetchDepositAddresses() requires a network parameter');
@@ -2048,12 +2062,12 @@ class gemini extends Exchange {
         $headersSigned = null;
         if ($apiName === 'private') {
             $this->check_required_credentials();
-            $apiKey = $this->apiKey;
-            if (mb_strpos($apiKey, 'account') === false) {
+            if (mb_strpos($this->apiKey, 'account') === false) {
                 throw new AuthenticationError($this->id . ' sign() requires an account-key, master-keys are not-supported');
             }
             // gemini rejects a nonce that is not greater than the previously used one (InvalidNonce)
-            $nonce = (string) $this->incrementing_nonce();
+            $nonceValue = $this->incrementing_nonce();
+            $nonce = $this->number_to_string($nonceValue);
             $finalUrl = $url;
             $request = $this->extend(array(
                 'request' => $finalUrl,
@@ -2069,7 +2083,7 @@ class gemini extends Exchange {
                 'X-GEMINI-SIGNATURE' => $signature,
             );
         } else {
-            if (count($query) > 0) {
+            if (!($this->is_empty($query))) {
                 $url .= '?' . $this->urlencode($query);
             }
         }
@@ -2078,15 +2092,14 @@ class gemini extends Exchange {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
         $fullUrl = $apiUrl . $url;
-        $headersResolved = ($apiName === 'private') ? $headersSigned : null;
         $bodyResolved = null;
         if (($method === 'POST') || ($method === 'DELETE')) {
             $bodyResolved = $this->json($query);
         }
-        return array( 'url' => $fullUrl, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
+        return array( 'url' => $fullUrl, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersSigned );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             if (gettype($body) === 'string') {
                 $feedback = $this->id . ' ' . $body;
@@ -2145,16 +2158,16 @@ class gemini extends Exchange {
 
     public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches OHLCV candles from Gemini's latest window; older windows cannot be requested or paginated
          *
-         * @see https://docs.gemini.com/rest-api/#$candles
+         * @see https://developer.gemini.com/trading/rest-api/market-data/list-candles
          *
          * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
-         * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of $candles to fetch
+         * @param {int} [$since] inclusive timestamp in ms for local filtering; a date before the window does not retrieve older candles
+         * @param {int} [$limit] maximum number of candles to return; the first matching candles if $since is set, otherwise the most recent ones
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {int[][]} A list of $candles ordered as timestamp, open, high, low, close, volume
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -2173,11 +2186,7 @@ class gemini extends Exchange {
         //         [1591514400000,0.02503,0.02503,0.02503,0.02503,0],
         //     ]
         //
-        $candles = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            $candles = $response;
-        }
-        return $this->parse_ohlcvs($candles, $market, $timeframe, $since, $limit);
+        return $this->parse_ohlcvs($response, $market, $timeframe, $since, $limit);
     }
 
     public function fetch_open_interest(string $symbol, $params = array()): array {

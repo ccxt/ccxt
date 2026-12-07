@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bullish import ImplicitAPI
 import hashlib
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, OpenInterest, Trade, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, OpenInterest, Trade, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -29,7 +29,7 @@ from ccxt.base.decimal_to_precision import TICK_SIZE
 
 class bullish(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bullish, self).describe(), {
             'id': 'bullish',
             'name': 'Bullish',
@@ -835,9 +835,9 @@ class bullish(Exchange, ImplicitAPI):
             spot = True
             contract = False
             margin = self.safe_bool(market, 'marginTradingEnabled')
-        else:
+        elif settle is not None:
             contractSize = self.safe_number(market, 'contractMultiplier')
-            symbol += ':' + settle
+            symbol = base + '/' + quote + ':' + settle
             linear = settle == quote
             inverse = not linear
             if type == 'swap':
@@ -847,14 +847,16 @@ class bullish(Exchange, ImplicitAPI):
                 idParts = id.split('-')
                 datePart = self.safe_string(idParts, 2)
                 dateYmd = datePart[2:]
-                symbol += '-' + dateYmd
+                symbol = base + '/' + quote + ':' + settle + '-' + dateYmd
                 if type == 'future':
                     future = True
                 elif type == 'option':
                     option = True
                     optionType = self.safe_string_lower(market, 'optionType')
                     strike = self.parse_to_numeric(self.safe_string(market, 'optionStrikePrice'))
-                    symbol += '-' + self.number_to_string(strike) + '-' + self.safe_string(idParts, 4)
+                    optionSide = self.safe_string(idParts, 4, '')
+                    symbol = base + '/' + quote + ':' + settle + '-' + dateYmd + '-' + self.number_to_string(strike) + '-' + optionSide
+        tradingFees = self.safe_dict(self.fees, 'trading', {})
         return self.safe_market_structure({
             'id': id,
             'symbol': symbol,
@@ -873,8 +875,8 @@ class bullish(Exchange, ImplicitAPI):
             'contract': contract,
             'linear': linear,
             'inverse': inverse,
-            'taker': self.fees['trading']['taker'],
-            'maker': self.fees['trading']['maker'],
+            'taker': tradingFees['taker'],
+            'maker': tradingFees['maker'],
             'contractSize': contractSize,
             'expiry': self.parse8601(expiryDatetime),
             'expiryDatetime': expiryDatetime,
@@ -1022,7 +1024,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str [params.tradingAccountId]: the trading account id to fetch trades for
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         request = {
             'tradingAccountId': tradingAccountId,
@@ -1083,10 +1086,10 @@ class bullish(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         clientOrderId = self.safe_string(params, 'clientOrderId')
-        paramsExtended = params
+        orderIdParams = {}
         if clientOrderId is None:
-            paramsExtended = self.extend({'orderId': id}, params)
-        return self.fetch_my_trades(symbol, since, limit, paramsExtended)
+            orderIdParams['orderId'] = id
+        return self.fetch_my_trades(symbol, since, limit, self.extend(orderIdParams, params))
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -1140,20 +1143,20 @@ class bullish(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(trade, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(trade, 'createdAtTimestamp')
         price = self.safe_string(trade, 'price')
         amount = self.safe_string(trade, 'quantity')
         side = self.safe_string_lower(trade, 'side')
-        isTaker = self.safe_bool(trade, 'isTaker')
-        currency = marketResolved['quote']
+        isTaker = self.safe_bool(trade, 'isTaker', False)
+        currency = self.safe_string(marketResolved, 'quote')
         code = self.safe_currency_code(currency)
         feeCost = self.safe_number(trade, 'quoteFee')
         fee = None
         if feeCost is not None:
             fee = {'currency': code, 'cost': feeCost}
         takerOrMaker = None
-        if isTaker is True:
+        if isTaker:
             takerOrMaker = 'taker'
         else:
             takerOrMaker = 'maker'
@@ -1308,15 +1311,19 @@ class bullish(Exchange, ImplicitAPI):
         while(errors <= maxRetries):
             try:
                 if method == 'fetchOHLCV':
+                    if symbol is None:
+                        raise ArgumentsRequired(self.id + ' market() requires a symbol argument')
                     return self.fetch_ohlcv(symbol, timeframe, since, limit, paramsOmitted)
                 elif method == 'fetchFundingRateHistory':
                     return self.fetch_funding_rate_history(symbol, since, limit, paramsOmitted)
                 else:
+                    if symbol is None:
+                        raise ArgumentsRequired(self.id + ' market() requires a symbol argument')
                     return self.fetch_trades(symbol, since, limit, paramsOmitted)
             except Exception as e:
                 if isinstance(e, RateLimitExceeded):
                     raise e  # if we are rate limited, we should not retry and fail fast
-                errors += 1
+                errors = errors + 1
                 if errors > maxRetries:
                     raise e
         return []
@@ -1365,9 +1372,9 @@ class bullish(Exchange, ImplicitAPI):
             startTime = untilParam - maxDelta
         elif untilParam is None:
             until = self.sum(startTime, maxDelta)
-        requestUntil['createdAtDatetime[gte]'] = self.iso8601(startTime)
-        requestUntil['createdAtDatetime[lte]'] = self.iso8601(until)
-        response = self.publicGetV1MarketsSymbolCandle(self.extend(requestUntil, paramsUntil))
+        request['createdAtDatetime[gte]'] = self.iso8601(startTime)
+        request['createdAtDatetime[lte]'] = self.iso8601(until)
+        response = self.publicGetV1MarketsSymbolCandle(self.extend(request, paramsUntil))
         #
         #     [
         #         {
@@ -1382,8 +1389,7 @@ class bullish(Exchange, ImplicitAPI):
         #         }, ...
         #     ]
         #
-        ohlcvs = self.to_array(response)
-        return self.parse_ohlcvs(ohlcvs, market, timeframe, since, limit)
+        return self.parse_ohlcvs(self.to_array(response), market, timeframe, since, limit)
 
     def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
         return [
@@ -1417,7 +1423,7 @@ class bullish(Exchange, ImplicitAPI):
             paramsPagination = self.handle_pagination_params('fetchFundingRateHistory', since, paramsPaginate)
             return self.fetch_paginated_call_dynamic('fetchFundingRateHistory', symbol, since, limit, paramsPagination, maxLimit)
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadRequest(self.id + ' fetchFundingRateHistory() supports swap markets only')
         request = {
             'symbol': market['id'],
@@ -1450,8 +1456,7 @@ class bullish(Exchange, ImplicitAPI):
                 'timestamp': self.parse8601(datetime),
                 'datetime': datetime,
             })
-        sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
+        return self.filter_by_symbol_since_limit(self.sort_by(rates, 'timestamp'), self.safe_string(market, 'symbol'), since, limit)
 
     def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -1472,7 +1477,8 @@ class bullish(Exchange, ImplicitAPI):
         :param bool [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         paginate = self.safe_bool(params, 'paginate', False)
         if paginate:
@@ -1488,11 +1494,9 @@ class bullish(Exchange, ImplicitAPI):
         paramsSinceAndUntil = self.handle_since_and_until(since, params)
         if limit is not None:
             request['_pageSize'] = self.get_closest_limit(limit)
-        method = 'privateGetV2HistoryOrders'
-        paramsMethod = None
-        method, paramsMethod = self.handle_option_string_and_params(paramsSinceAndUntil, 'fetchOrders', 'method', method)
+        methodResolved, paramsMethod = self.handle_option_string_and_params(paramsSinceAndUntil, 'fetchOrders', 'method', 'privateGetV2HistoryOrders')
         response = []
-        if method == 'privateGetV2Orders':
+        if methodResolved == 'privateGetV2Orders':
             #
             #     [
             #         {
@@ -1523,7 +1527,7 @@ class bullish(Exchange, ImplicitAPI):
             #     ]
             #
             response = self.privateGetV2Orders(self.extend(request, paramsMethod))
-        elif method == 'privateGetV2HistoryOrders':
+        elif methodResolved == 'privateGetV2HistoryOrders':
             response = self.privateGetV2HistoryOrders(self.extend(request, paramsMethod))
         else:
             raise BadRequest(self.id + ' fetchOrders() method parameter must be either "privateGetV2Orders" or "privateGetV2HistoryOrders"')
@@ -1548,9 +1552,7 @@ class bullish(Exchange, ImplicitAPI):
         if untilParam is not None:
             until = untilParam
         sinceFromUntil = (since is None) and (untilParam is not None)
-        paramsResult = params
-        if sinceFromUntil:
-            paramsResult = self.omit(params, 'until')
+        timeParams = {}
         if (since is not None) or (untilParam is not None):
             timeDelta = 7 * 24 * 60 * 60 * 1000  # 7 days
             sinceResolved = since
@@ -1563,10 +1565,10 @@ class bullish(Exchange, ImplicitAPI):
                     until = now
                 else:
                     until = self.sum(since, timeDelta)
-            sinceDate = self.iso8601(sinceResolved)
-            untilDate = self.iso8601(until)
-            paramsResult[sinceKey] = sinceDate
-            paramsResult[untilKey] = untilDate
+            timeParams[sinceKey] = self.iso8601(sinceResolved)
+            timeParams[untilKey] = self.iso8601(until)
+        merged = self.extend(params, timeParams)
+        paramsResult = self.omit(merged, 'until') if sinceFromUntil else merged
         return paramsResult
 
     def get_closest_limit(self, limit: Int) -> Int:
@@ -1668,7 +1670,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str [params.traidingAccountId]: the trading account id(mandatory parameter)
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         market = None
         if symbol is not None:
@@ -1727,7 +1730,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str params['traidingAccountId']: the trading account id(mandatory parameter)
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         market = self.market(symbol)
         request = {
@@ -1742,8 +1746,8 @@ class bullish(Exchange, ImplicitAPI):
         orderType = type
         if postOnly:
             orderType = 'POST_ONLY'
-        timeInForce, paramsTimeInForce = self.handle_option_string_and_params(paramsPostOnly, 'createOrder', 'timeInForce', 'GTC')  # is mandatory
-        paramsTimeInForce['timeInForce'] = timeInForce.upper()
+        timeInForce, paramsTimeInForceRaw = self.handle_option_string_and_params(paramsPostOnly, 'createOrder', 'timeInForce', 'GTC')  # is mandatory
+        paramsTimeInForce = self.extend(paramsTimeInForceRaw, {'timeInForce': timeInForce.upper()})
         if not isMarketOrder:
             request['price'] = self.price_to_precision(symbol, price)
         triggerPrice = self.safe_string(paramsTimeInForce, 'triggerPrice')
@@ -1783,7 +1787,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str [params.clientOrderId]: a unique identifier for the order, automatically generated if not sent
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         market = self.market(symbol)
         request = {
@@ -1820,7 +1825,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str [params.traidingAccountId]: the trading account id(mandatory parameter)
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         if symbol is None:
             raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
@@ -1853,7 +1859,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str params['traidingAccountId']: the trading account id(mandatory parameter)
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         request = {
             'tradingAccountId': tradingAccountId,
@@ -2003,15 +2010,16 @@ class bullish(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a list of `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         request = {}
         requestUntil, paramsUntil = self.handle_until_option('createdAtDatetime[lte]', request, params)
         until = self.safe_integer(requestUntil, 'createdAtDatetime[lte]')
         if until is not None:
-            requestUntil['createdAtDatetime[lte]'] = self.iso8601(until)
+            request['createdAtDatetime[lte]'] = self.iso8601(until)
         if since is not None:
-            requestUntil['createdAtDatetime[gte]'] = self.iso8601(since)
-        response = self.privateGetV1WalletsTransactions(self.extend(requestUntil, paramsUntil))
+            request['createdAtDatetime[gte]'] = self.iso8601(since)
+        response = self.privateGetV1WalletsTransactions(self.extend(request, paramsUntil))
         #
         #     {
         #         "data": [
@@ -2068,7 +2076,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str params['network']: network for withdraw(mandatory)
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         # todo check this method properly
         currency = self.currency(code)
         request = {
@@ -2198,10 +2207,10 @@ class bullish(Exchange, ImplicitAPI):
                 if name == 'Primary Account':
                     tradingAccountId = self.safe_string(account, 'tradingAccountId')
                     break
-        if tradingAccountId is None:
-            raise ArgumentsRequired(self.id + ' loadAccount() requires a tradingAccountId parameter in options["tradingAccountId"] or params["tradingAccountId"], fetchAccounts() was not able to find the Primary account')
-        self.options['tradingAccountId'] = tradingAccountId
-        return self.safe_string(self.options, 'tradingAccountId')
+        if tradingAccountId is not None:
+            self.options['tradingAccountId'] = tradingAccountId
+            return self.safe_string(self.options, 'tradingAccountId')
+        raise ArgumentsRequired(self.id + ' loadAccount() requires a tradingAccountId parameter in options["tradingAccountId"] or params["tradingAccountId"], fetchAccounts() was not able to find the Primary account')
 
     def fetch_accounts(self, params: dict = {}) -> list[Account]:
         """
@@ -2212,7 +2221,8 @@ class bullish(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a dictionary of `account structures <https://docs.ccxt.com/?id=account-structure>` indexed by the account type
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         response = self.privateGetV1AccountsTradingAccounts(params)
         #
         #     [
@@ -2314,7 +2324,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str [params.network]: network for deposit address
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         currency = self.currency(code)
         request = {
             'symbol': currency['id'],
@@ -2352,7 +2363,7 @@ class bullish(Exchange, ImplicitAPI):
                         break
                 if networkDefinedByUser:
                     data = {}  # return an empty structure if the user-defined network was not found
-        return self.parse_deposit_address(data, currency)
+        return self.parse_deposit_address(self.extend({}, data), currency)
 
     def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         id = self.safe_string(depositAddress, 'symbol')
@@ -2378,15 +2389,16 @@ class bullish(Exchange, ImplicitAPI):
         :param str [params.code]: unified currency code, default is None
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         request = {
             'tradingAccountId': tradingAccountId,
         }
-        response = None
         code = self.safe_string(params, 'code')
         if code is not None:
-            request['symbol'] = self.currency(code)['id']
+            currency = self.currency(code)
+            request['symbol'] = currency['id']
             response = self.privateGetV1AccountsAssetSymbol(self.extend(request, params))
             return self.parse_balance_for_single_currency(response, code)
         else:
@@ -2407,7 +2419,7 @@ class bullish(Exchange, ImplicitAPI):
             #         }, ...
             #     ]
             #
-            return self.parse_balance(response)
+            return self.parse_balance_list(response)
 
     def parse_balance_for_single_currency(self, response: dict, code: Str) -> Balances:
         result = {'info': response}
@@ -2417,12 +2429,13 @@ class bullish(Exchange, ImplicitAPI):
         result[code] = account
         return self.safe_balance(result)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: list[dict]) -> Balances:
         result = {
             'info': response,
         }
-        for i in range(0, len(response)):
-            balance = self.safe_dict(response, i)
+        rows = self.to_array(response)
+        for i in range(0, len(rows)):
+            balance = self.safe_dict(rows, i)
             symbol = self.safe_string(balance, 'assetSymbol')
             code = self.safe_currency_code(symbol)
             account = self.account()
@@ -2443,7 +2456,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str params['tradingAccountId']: the trading account id
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         request = {
             'tradingAccountId': tradingAccountId,
@@ -2470,8 +2484,7 @@ class bullish(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        results = self.parse_positions(response, symbols)
-        return self.filter_by_array_positions(results, 'symbol', symbols)
+        return self.filter_by_array_positions(self.parse_positions(response, symbols), 'symbol', symbols)
 
     def parse_position(self, position: dict, market: Market = None) -> Position:
         #
@@ -2496,7 +2509,7 @@ class bullish(Exchange, ImplicitAPI):
         #     ]
         #
         marketResolved = self.safe_market(self.safe_string(position, 'symbol'), market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(position, 'createdAtTimestamp')
         side = self.safe_string(position, 'side')
         return self.safe_position({
@@ -2550,7 +2563,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str params['tradingAccountId']: the trading account id
         :returns dict[]: a list of `transfer structures <https://docs.ccxt.com/?id=transfer-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         maxLimit = 100
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchTransfers', 'paginate', False)
@@ -2605,7 +2619,8 @@ class bullish(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         # todo check this method properly
         currency = self.currency(code)
         request = {
@@ -2694,7 +2709,8 @@ class bullish(Exchange, ImplicitAPI):
         :param str params['tradingAccountId']: the trading account id
         :returns dict[]: an array of `borrow rate structures <https://docs.ccxt.com/?id=borrow-rate-structure>`
         """
-        [self.load_markets(), self.handle_token()]
+        self.load_markets()
+        self.handle_token()
         tradingAccountId = self.load_account(params)
         currency = self.currency(code)
         request = {
@@ -2710,9 +2726,9 @@ class bullish(Exchange, ImplicitAPI):
             startTimestamp = now - 1000 * 60 * 60 * 24 * 90  # Only the last 90 days of data is available for querying
         if until is None:
             until = now
-        requestUntil['createdAtDatetime[gte]'] = self.iso8601(startTimestamp)
-        requestUntil['createdAtDatetime[lte]'] = self.iso8601(until)
-        response = self.privateGetV1HistoryBorrowInterest(self.extend(requestUntil, paramsUntil))
+        request['createdAtDatetime[gte]'] = self.iso8601(startTimestamp)
+        request['createdAtDatetime[lte]'] = self.iso8601(until)
+        response = self.privateGetV1HistoryBorrowInterest(self.extend(request, paramsUntil))
         #
         #     [
         #         {
@@ -2874,10 +2890,11 @@ class bullish(Exchange, ImplicitAPI):
             self.check_required_credentials()
             nonce = str(self.microseconds())
             timestamp = str(self.get_timestamp())
+            headers = {}
             if method == 'GET':
                 payload = timestamp + nonce + method + '/trading-api/' + path
                 signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256, 'hex')
-                requestHeaders = {
+                headers = {
                     'BX-TIMESTAMP': timestamp,
                     'BX-NONCE': nonce,
                     'BX-SIGNATURE': signature,
@@ -2885,28 +2902,24 @@ class bullish(Exchange, ImplicitAPI):
             elif method == 'POST':
                 requestBody = self.json(params)
                 payload = timestamp + nonce + method + '/trading-api/' + path + requestBody
-                digest = self.hash(self.encode(payload), 'sha256', 'hex')
-                signature = self.hmac(self.encode(digest), self.encode(self.secret), hashlib.sha256, 'hex')
-                requestHeaders = {
+                signature = self.hmac(self.encode(self.hash(self.encode(payload), 'sha256', 'hex')), self.encode(self.secret), 'sha256', 'hex')
+                headers = {
                     'BX-TIMESTAMP': timestamp,
                     'BX-NONCE': nonce,
                     'BX-SIGNATURE': signature,
                     'Content-Type': 'application/json',
                 }
-                requestHeaders['Content-Type'] = 'application/json'
                 rateLimitToken = self.safe_string(request, 'rateLimitToken')
                 if rateLimitToken is not None:
-                    requestHeaders['BX-RATE-LIMIT-TOKEN'] = rateLimitToken
+                    headers['BX-RATE-LIMIT-TOKEN'] = rateLimitToken
             if path == 'v1/users/hmac/login':
-                requestHeaders = {} if (requestHeaders is None) else requestHeaders
-                requestHeaders['BX-PUBLIC-KEY'] = self.apiKey
+                headers['BX-PUBLIC-KEY'] = self.apiKey
             else:
-                token = self.token
-                if (token is None):
+                if (self.token is None) or (self.token == ''):
                     raise AuthenticationError(self.id + ' requires a token, please call signIn() first')
-                requestHeaders = {} if (requestHeaders is None) else requestHeaders
-                requestHeaders['Authorization'] = 'Bearer ' + token
+                headers['Authorization'] = 'Bearer ' + self.token
                 # headers['BX-NONCE-WINDOW-ENABLED'] = 'false'; // default is false
+            requestHeaders = headers
         if method == 'GET':
             query = self.urlencode(request)
             if len(query) > 0:
@@ -2931,22 +2944,23 @@ class bullish(Exchange, ImplicitAPI):
         #     }
         #
         token = self.safe_string(response, 'token')
-        authorizer = self.safe_string(response, 'authorizer')
-        self.options['authorizer'] = authorizer
-        self.token = token
+        self.options['authorizer'] = self.safe_string(response, 'authorizer')
+        if token is not None:
+            self.token = token
+        else:
+            self.token = ''
         self.options['tokenExpires'] = self.sum(self.milliseconds(), 1000 * 60 * 60 * 24)  # token expires in 24 hours
         return token
 
     def handle_token(self, params: dict = {}) -> str:
         now = self.milliseconds()
-        token = self.token
         tokenExpires = self.safe_integer(self.options, 'tokenExpires')
-        if (token is None) or (tokenExpires is None) or (now > tokenExpires):
+        if (self.token is None) or (self.token == '') or (tokenExpires is None) or (now > tokenExpires):
             return self.sign_in()
         else:
             return self.token
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
@@ -2962,10 +2976,10 @@ class bullish(Exchange, ImplicitAPI):
         #             "errorCodeName": "ORDER_SIZE_OUTSIDE_VALID_RANGE"
         #         }
         #
-        code = self.safe_string(response, 'errorCode')
+        codeError = self.safe_string(response, 'errorCode')
         type = self.safe_string(response, 'type')
-        if (code is not None and code != '0' and code != '1001') or (type is not None and type == 'HttpInvalidParameterException'):
-            message = ''
+        if (codeError is not None and codeError != '0' and codeError != '1001') or (type is not None and type == 'HttpInvalidParameterException'):
+            message = None
             errorCodeName = self.safe_string(response, 'errorCodeName')
             if errorCodeName is not None:
                 message = errorCodeName
@@ -2974,6 +2988,6 @@ class bullish(Exchange, ImplicitAPI):
             feedback = self.id + ' ' + body
             self.throw_exactly_matched_exception(self.exceptions['exact'], message, feedback)
             self.throw_broadly_matched_exception(self.exceptions['broad'], message, feedback)
-            self.throw_exactly_matched_exception(self.exceptions['exact'], code, feedback)
+            self.throw_exactly_matched_exception(self.exceptions['exact'], codeError, feedback)
             raise ExchangeError(feedback)  # unknown message
         return None

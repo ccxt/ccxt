@@ -19,7 +19,7 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class bigone extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bigone',
             'name' => 'BigONE',
@@ -579,7 +579,8 @@ class bigone extends Exchange {
         if ($this->safe_bool($rawCurrency, 'is_fiat', false)) {
             $type = 'fiat';
         } elseif ($chainLength === 0) {
-            if ($this->is_leveraged_currency($id)) {
+            $leveragedId = $this->safe_string($rawCurrency, 'symbol', '');
+            if ($this->is_leveraged_currency($leveragedId)) {
                 $type = 'leveraged';
             } else {
                 $type = 'other';
@@ -628,7 +629,7 @@ class bigone extends Exchange {
         $promises = array( $this->publicGetAssetPairs($params), $this->contractPublicGetSymbols($params) );
         $promisesResult = Async\await(Promise\all($promises));
         $response = $this->safe_dict($promisesResult, 0);
-        $contractResponse = $promisesResult[1];
+        $contractMarkets = $this->safe_list($promisesResult, 1, array());
         //
         //     {
         //         "code":0,
@@ -745,7 +746,6 @@ class bigone extends Exchange {
                 'info' => $market,
             ));
         }
-        $contractMarkets = $this->to_array($contractResponse);
         for ($i = 0; $i < count($contractMarkets); $i++) {
             $market = $contractMarkets[$i];
             $baseId = $this->safe_string($market, 'baseCurrency');
@@ -859,7 +859,7 @@ class bigone extends Exchange {
         //    }
         //
         $marketType = 'swap';
-        if (is_array($ticker) && array_key_exists('asset_pair_name' ?? '', $ticker)) {
+        if ($this->safe_string($ticker, 'asset_pair_name') !== null) {
             $marketType = 'spot';
         }
         $marketId = $this->safe_string_2($ticker, 'asset_pair_name', 'symbol');
@@ -1084,7 +1084,7 @@ class bigone extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['contract'] === true) {
+        if ($this->safe_bool($market, 'contract', false)) {
             $request = array(
                 'symbol' => $market['id'],
             );
@@ -1144,7 +1144,7 @@ class bigone extends Exchange {
         }
     }
 
-    public function parse_contract_bids_asks(mixed $bidsAsks) {
+    public function parse_contract_bids_asks(array $bidsAsks) {
         $bidsAsksKeys = is_array($bidsAsks) ? array_keys($bidsAsks) : array();
         $result = array();
         for ($i = 0; $i < count($bidsAsksKeys); $i++) {
@@ -1156,8 +1156,8 @@ class bigone extends Exchange {
     }
 
     public function parse_contract_order_book(array $orderbook, string $symbol, ?int $limit = null): array {
-        $responseBids = $this->safe_dict($orderbook, 'bids');
-        $responseAsks = $this->safe_dict($orderbook, 'asks');
+        $responseBids = $this->safe_dict($orderbook, 'bids', array());
+        $responseAsks = $this->safe_dict($orderbook, 'asks', array());
         $bids = $this->parse_contract_bids_asks($responseBids);
         $asks = $this->parse_contract_bids_asks($responseAsks);
         return array(
@@ -1291,17 +1291,15 @@ class bigone extends Exchange {
         if ($makerFeeCost !== null) {
             $makerCode = $makerCurrencyCode;
             if ($takerFeeCost !== null) {
-                $takerCode = $takerCurrencyCode;
                 $result['fees'] = array(
                     array( 'cost' => $makerFeeCost, 'currency' => $makerCode ),
-                    array( 'cost' => $takerFeeCost, 'currency' => $takerCode ),
+                    array( 'cost' => $takerFeeCost, 'currency' => $takerCurrencyCode ),
                 );
             } else {
                 $result['fee'] = array( 'cost' => $makerFeeCost, 'currency' => $makerCode );
             }
         } elseif ($takerFeeCost !== null) {
-            $takerCode2 = $takerCurrencyCode;
-            $result['fee'] = array( 'cost' => $takerFeeCost, 'currency' => $takerCode2 );
+            $result['fee'] = array( 'cost' => $takerFeeCost, 'currency' => $takerCurrencyCode );
         } else {
             $result['fee'] = null;
         }
@@ -1328,7 +1326,7 @@ class bigone extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['contract'] === true) {
+        if ($this->safe_bool($market, 'contract', false)) {
             throw new NotSupported($this->id . ' fetchTrades () can only fetch trades for spot markets');
         }
         $request = array(
@@ -1403,7 +1401,7 @@ class bigone extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['contract'] === true) {
+        if ($this->safe_bool($market, 'contract', false)) {
             throw new NotSupported($this->id . ' fetchOHLCV () can only fetch ohlcvs for spot markets');
         }
         $until = $this->safe_integer($params, 'until');
@@ -1461,7 +1459,7 @@ class bigone extends Exchange {
         return $this->parse_ohlcvs($data, $market, $timeframe, $since, $limitResolved);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $result = array(
             'info' => $response,
             'timestamp' => null,
@@ -1563,9 +1561,9 @@ class bigone extends Exchange {
         if (Precise::string_eq($triggerPrice, '0')) {
             $triggerPrice = null;
         }
-        $immediateOrCancel = $this->safe_bool($order, 'immediate_or_cancel');
+        $immediateOrCancel = $this->safe_bool($order, 'immediate_or_cancel', false);
         $timeInForce = null;
-        if ($immediateOrCancel === true) {
+        if ($immediateOrCancel) {
             $timeInForce = 'IOC';
         }
         $type = $this->parse_type($this->safe_string($order, 'type'));
@@ -1623,7 +1621,7 @@ class bigone extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['spot'] !== true) {
+        if (!$this->safe_bool($market, 'spot', false)) {
             throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         $params['createMarketBuyOrderRequiresPrice'] = false;
@@ -1670,7 +1668,7 @@ class bigone extends Exchange {
         $exchangeSpecificParam = $this->safe_bool($params, 'post_only', false);
         $postOnly = null;
         $query = null;
-        list($postOnly, $query) = $this->handle_post_only($uppercaseType === 'MARKET', $exchangeSpecificParam, $params);
+        list($postOnly, $query) = $this->handle_post_only($uppercaseType === 'MARKET', $exchangeSpecificParam === true, $params);
         $triggerPrice = $this->safe_string_n($query, array( 'triggerPrice', 'stopPrice', 'stop_price' ));
         $request = array(
             'asset_pair_name' => $market['id'], // asset pair name BTC-USDT, required
@@ -2047,7 +2045,7 @@ class bigone extends Exchange {
         return Async\await($this->fetch_orders($symbol, $since, $limit, $this->extend($request, $params)));
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         $exchangeMillisecondsCorrection = $this->safe_integer($this->options, 'exchangeMillisecondsCorrection', 0);
         $exchangeTimeCorrection = $exchangeMillisecondsCorrection * 1000000;
         return $this->sum($this->microseconds() * 1000, $exchangeTimeCorrection);
@@ -2070,7 +2068,7 @@ class bigone extends Exchange {
             }
         } else {
             $this->check_required_credentials();
-            $nonce = (string) $this->nonce();
+            $nonce = $this->number_to_string($this->nonce());
             $request = array(
                 'type' => 'OpenAPIV2',
                 'sub' => $this->apiKey,
@@ -2228,7 +2226,7 @@ class bigone extends Exchange {
         $address = $this->safe_string($transaction, 'target_address');
         $tag = $this->safe_string($transaction, 'memo');
         $type = 'deposit';
-        if (is_array($transaction) && array_key_exists('customer_id' ?? '', $transaction)) {
+        if ($this->safe_string($transaction, 'customer_id') !== null) {
             $type = 'withdrawal';
         }
         $internal = $this->safe_bool($transaction, 'is_internal');
@@ -2517,7 +2515,7 @@ class bigone extends Exchange {
         return $this->parse_transaction($data, $currency);
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }
@@ -2525,12 +2523,12 @@ class bigone extends Exchange {
         //      {"code":10013,"message":"Resource not found"}
         //      {"code":40004,"message":"invalid jwt"}
         //
-        $code = $this->safe_string($response, 'code');
+        $codeError = $this->safe_string($response, 'code');
         $message = $this->safe_string($response, 'message');
-        if (($code !== '0') && ($code !== null)) {
+        if (($codeError !== '0') && ($codeError !== null)) {
             $feedback = $this->id . ' ' . $body;
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $code, $feedback);
+            $this->throw_exactly_matched_exception($this->exceptions['exact'], $codeError, $feedback);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
             throw new ExchangeError($feedback); // unknown message
         }

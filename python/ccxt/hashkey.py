@@ -37,7 +37,7 @@ from ccxt.base.precise import Precise
 
 class hashkey(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(hashkey, self).describe(), {
             'id': 'hashkey',
             'name': 'HashKey Global',
@@ -1055,7 +1055,7 @@ class hashkey(Exchange, ImplicitAPI):
             isSpot = False
             isSwap = True
             baseId = self.safe_string(market, 'underlying')
-            suffix += ':' + settleId
+            suffix = ':' + self.safe_string(market, 'marginToken', '')
         base = self.safe_currency_code(baseId)
         if (base is None) or (quote is None):
             return None
@@ -1096,15 +1096,16 @@ class hashkey(Exchange, ImplicitAPI):
                 minInitialMargin = self.safe_string(first, 'initialMargin')
                 maxInitialMargin = self.safe_string(last, 'initialMargin')
                 if Precise.string_gt(minInitialMargin, maxInitialMargin):
-                    minInitialMargin, maxInitialMargin = [maxInitialMargin, minInitialMargin]
+                    initialMarginsSwapped = minInitialMargin
+                    minInitialMargin = maxInitialMargin
+                    maxInitialMargin = initialMarginsSwapped
                 minLeverage = self.parse_to_int(Precise.string_div('1', maxInitialMargin))
                 maxLeverage = self.parse_to_int(Precise.string_div('1', minInitialMargin))
         tradingFees = self.safe_dict(self.fees, 'trading')
-        fees = None
+        feeKey = 'swap'
         if isSpot:
-            fees = self.safe_dict(tradingFees, 'spot')
-        else:
-            fees = self.safe_dict(tradingFees, 'swap')
+            feeKey = 'spot'
+        fees = self.safe_dict(tradingFees, feeKey)
         return self.safe_market_structure({
             'id': marketId,
             'symbol': symbol,
@@ -1171,7 +1172,7 @@ class hashkey(Exchange, ImplicitAPI):
         :returns dict: an associative dictionary of currencies
         """
         response = self.publicGetApiV1ExchangeInfo(params)
-        coins = self.safe_list(response, 'coins')
+        coins = self.safe_list(response, 'coins', [])
         #
         #     {
         #         ...
@@ -1682,12 +1683,13 @@ class hashkey(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(ticker, 't')
         marketId = self.safe_string(ticker, 's')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         last = self.safe_string(ticker, 'c')
         baseVolume = self.safe_string(ticker, 'v')
-        if (marketResolved['contract'] is True) and (marketResolved['contractSize'] is not None):
+        contractSizeValue = self.safe_string(marketResolved, 'contractSize')
+        if (self.safe_bool(marketResolved, 'contract', False)) and (contractSizeValue is not None):
             # 'v' counts contracts, and a ticker reports base volume
-            baseVolume = Precise.string_mul(baseVolume, self.number_to_string(marketResolved['contractSize']))
+            baseVolume = Precise.string_mul(baseVolume, self.number_to_string(contractSizeValue))
         return self.safe_ticker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -1807,7 +1809,7 @@ class hashkey(Exchange, ImplicitAPI):
         else:
             raise NotSupported(self.id + ' ' + methodName + '() is not supported for ' + marketTypeOption + ' type of markets')
 
-    def parse_balance(self, balance: object) -> Balances:
+    def parse_balance(self, balance: dict) -> Balances:
         #
         #     {
         #         "balances": [
@@ -1883,7 +1885,9 @@ class hashkey(Exchange, ImplicitAPI):
             'coin': currency['id'],
         }
         networkCodeInParams, paramsNetworkCode = self.handle_network_code_and_params(params)
-        networkCode = self.safe_string(self.safe_dict(self.options, 'defaultNetworks', {}), code, self.safe_string(self.options, 'defaultNetwork')) if (networkCodeInParams is None) else networkCodeInParams
+        networkCode = networkCodeInParams
+        if networkCode is None:
+            networkCode = self.safe_string(self.safe_dict(self.options, 'defaultNetworks', {}), code, self.safe_string(self.options, 'defaultNetwork'))
         request['chainType'] = self.network_code_to_id(networkCode, code)
         response = self.privateGetApiV1AccountDepositAddress(self.extend(request, paramsNetworkCode))
         #
@@ -1954,7 +1958,7 @@ class hashkey(Exchange, ImplicitAPI):
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
-        until, paramsUntil = self.handle_option_and_params(params, methodName, 'until')
+        until, paramsUntil = self.handle_option_integer_and_params(params, methodName, 'until')
         if until is not None:
             request['endTime'] = until
         response = self.privateGetApiV1AccountDepositOrders(self.extend(request, paramsUntil))
@@ -1999,7 +2003,7 @@ class hashkey(Exchange, ImplicitAPI):
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
-        until, paramsUntil = self.handle_option_and_params(params, methodName, 'until')
+        until, paramsUntil = self.handle_option_integer_and_params(params, methodName, 'until')
         if until is not None:
             request['endTime'] = until
         response = self.privateGetApiV1AccountWithdrawOrders(self.extend(request, paramsUntil))
@@ -2312,7 +2316,7 @@ class hashkey(Exchange, ImplicitAPI):
         methodName = 'fetchLedger'
         if since is None:
             raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a since argument')
-        until, paramsUntil = self.handle_option_and_params(params, methodName, 'until')
+        until, paramsUntil = self.handle_option_integer_and_params(params, methodName, 'until')
         if until is None:
             raise ArgumentsRequired(self.id + ' ' + methodName + '() requires an until argument')
         if self.markets is None:
@@ -2435,12 +2439,13 @@ class hashkey(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             return self.create_spot_order(symbol, type, side, amount, price, params)
-        elif market['swap'] is True:
+        elif self.safe_bool(market, 'swap', False):
             return self.create_swap_order(symbol, type, side, amount, price, params)
         else:
-            raise NotSupported(self.id + ' createOrder() is not supported for ' + market['type'] + ' type of markets')
+            marketTypeValue = self.safe_string(market, 'type', '')
+            raise NotSupported(self.id + ' createOrder() is not supported for ' + marketTypeValue + ' type of markets')
 
     def create_market_buy_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
         """
@@ -2453,7 +2458,7 @@ class hashkey(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() is supported for spot markets only')
         req = {
             'cost': cost,
@@ -2491,9 +2496,9 @@ class hashkey(Exchange, ImplicitAPI):
         if (not isMarketBuy) and (cost is not None):
             raise NotSupported(self.id + ' createOrder() supports cost parameter for spot market buy orders only')
         request = self.create_spot_order_request(symbol, type, side, amount, price, params)
-        response = {}
-        test = self.safe_bool(params, 'test')
-        if test is True:
+        response = None
+        test = self.safe_bool(params, 'test', False)
+        if test:
             response = self.privatePostApiV1SpotOrderTest(request)
         elif isMarketBuy and (cost is None):
             response = self.privatePostApiV11SpotOrder(request)  # the endpoint for market buy orders by amount
@@ -2584,12 +2589,13 @@ class hashkey(Exchange, ImplicitAPI):
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
         market = self.market(symbol)
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             return self.create_spot_order_request(symbol, type, side, amount, price, params)
-        elif market['swap'] is True:
+        elif self.safe_bool(market, 'swap', False):
             return self.create_swap_order_request(symbol, type, side, amount, price, params)
         else:
-            raise NotSupported(self.id + ' ' + 'createOrderRequest() is not supported for ' + market['type'] + ' type of markets')
+            marketTypeValue = self.safe_string(market, 'type', '')
+            raise NotSupported(self.id + ' ' + 'createOrderRequest() is not supported for ' + marketTypeValue + ' type of markets')
 
     def create_spot_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
@@ -2768,7 +2774,7 @@ class hashkey(Exchange, ImplicitAPI):
             'orders': ordersRequests,
         }
         response = None
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             response = self.privatePostApiV1SpotBatchOrders(self.extend(request, params))
             #
             #     {
@@ -2797,7 +2803,7 @@ class hashkey(Exchange, ImplicitAPI):
             #         "concentration": ""
             #     }
             #
-        elif market['swap'] is True:
+        elif self.safe_bool(market, 'swap', False):
             response = self.privatePostApiV1FuturesBatchOrders(self.extend(request, params))
             #
             #     {
@@ -2835,7 +2841,8 @@ class hashkey(Exchange, ImplicitAPI):
             #     }
             #
         else:
-            raise NotSupported(self.id + ' ' + 'createOrderRequest() is not supported for ' + market['type'] + ' type of markets')
+            marketTypeValue = self.safe_string(market, 'type', '')
+            raise NotSupported(self.id + ' ' + 'createOrderRequest() is not supported for ' + marketTypeValue + ' type of markets')
         result = self.safe_list(response, 'result', [])
         responseOrders = []
         for i in range(0, len(result)):
@@ -2892,8 +2899,8 @@ class hashkey(Exchange, ImplicitAPI):
             #     }
             #
         elif marketType == 'swap':
-            isTrigger, paramsTrigger = self.handle_trigger_option_and_params(paramsMarketType, methodName, False)
-            if isTrigger is True:
+            isTrigger, paramsTrigger = self.handle_option_bool_and_params_2(paramsMarketType, methodName, 'stop', 'trigger', False)
+            if isTrigger:
                 request['type'] = 'STOP'
             else:
                 request['type'] = 'LIMIT'
@@ -2925,7 +2932,7 @@ class hashkey(Exchange, ImplicitAPI):
             #
         else:
             raise NotSupported(self.id + ' ' + methodName + '() is not supported for ' + marketType + ' type of markets')
-        return self.parse_order(response)
+        return self.parse_order(self.extend({}, response))
 
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -2953,18 +2960,19 @@ class hashkey(Exchange, ImplicitAPI):
         if side is not None:
             request['side'] = side
         response: dict
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             response = self.privateDeleteApiV1SpotOpenOrders(self.extend(request, params))
             #
             #     { "success": true }
             #
-        elif market['swap'] is True:
+        elif self.safe_bool(market, 'swap', False):
             response = self.privateDeleteApiV1FuturesBatchOrders(self.extend(request, params))
             #
             #     { "message": "success", "timestamp": "1723127222198", "code": "0000" }
             #
         else:
-            raise NotSupported(self.id + ' ' + methodName + '() is not supported for ' + market['type'] + ' type of markets')
+            marketTypeValue = self.safe_string(market, 'type', '')
+            raise NotSupported(self.id + ' ' + methodName + '() is not supported for ' + marketTypeValue + ' type of markets')
         order = self.safe_order(response)
         order['info'] = response
         return [order]
@@ -3074,8 +3082,8 @@ class hashkey(Exchange, ImplicitAPI):
             #     }
             #
         elif marketType == 'swap':
-            isTrigger, paramsTrigger = self.handle_trigger_option_and_params(paramsMarketType, methodName, False)
-            if isTrigger is True:
+            isTrigger, paramsTrigger = self.handle_option_bool_and_params_2(paramsMarketType, methodName, 'stop', 'trigger', False)
+            if isTrigger:
                 request['type'] = 'STOP'
             response = self.privateGetApiV1FuturesOrder(self.extend(request, paramsTrigger))
             #
@@ -3103,7 +3111,7 @@ class hashkey(Exchange, ImplicitAPI):
             #
         else:
             raise NotSupported(self.id + ' ' + methodName + '() is not supported for ' + marketType + ' type of markets')
-        return self.parse_order(response)
+        return self.parse_order(self.extend({}, response))
 
     def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -3164,7 +3172,8 @@ class hashkey(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         methodName = 'fetchOpenSpotOrders'
-        methodNameOption, paramsMethodName = self.handle_param_string(params, 'methodName', methodName)
+        methodNameOption = self.safe_string(params, 'methodName', methodName)
+        paramsMethodName = self.omit(params, 'methodName')
         market = None
         request = {}
         response = None
@@ -3228,7 +3237,8 @@ class hashkey(Exchange, ImplicitAPI):
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         methodName = 'fetchOpenSwapOrders'
-        methodNameOption, paramsMethodName = self.handle_param_string(params, 'methodName', methodName)
+        methodNameOption = self.safe_string(params, 'methodName', methodName)
+        paramsMethodName = self.omit(params, 'methodName')
         if symbol is None:
             raise ArgumentsRequired(self.id + ' ' + methodNameOption + '() requires a symbol argument for swap market orders')
         market = self.market(symbol)
@@ -3236,8 +3246,8 @@ class hashkey(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         isTrigger = False
-        isTriggerTrigger, paramsTrigger = self.handle_trigger_option_and_params(paramsMethodName, methodNameOption, isTrigger)
-        if isTriggerTrigger is True:
+        isTriggerTrigger, paramsTrigger = self.handle_option_bool_and_params_2(paramsMethodName, methodNameOption, 'stop', 'trigger', isTrigger)
+        if isTriggerTrigger:
             request['type'] = 'STOP'
         else:
             request['type'] = 'LIMIT'
@@ -3326,7 +3336,7 @@ class hashkey(Exchange, ImplicitAPI):
             request['limit'] = limit
         if since is not None:
             request['startTime'] = since
-        until, paramsUntil = self.handle_option_and_params(params, methodName, 'until')
+        until, paramsUntil = self.handle_option_integer_and_params(params, methodName, 'until')
         if until is not None:
             request['endTime'] = until
         accountId, paramsAccountId = self.handle_option_string_and_params(paramsUntil, methodName, 'accountId')
@@ -3374,8 +3384,8 @@ class hashkey(Exchange, ImplicitAPI):
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a symbol argument for swap markets')
             request['symbol'] = self.safe_string(market, 'id')
-            isTrigger, paramsTrigger = self.handle_trigger_option_and_params(paramsMarketType, methodName, False)
-            if isTrigger is True:
+            isTrigger, paramsTrigger = self.handle_option_bool_and_params_2(paramsMarketType, methodName, 'stop', 'trigger', False)
+            if isTrigger:
                 request['type'] = 'STOP'
             else:
                 request['type'] = 'LIMIT'
@@ -3422,8 +3432,7 @@ class hashkey(Exchange, ImplicitAPI):
             raise BadRequest(self.id + ' ' + methodName + ' () type parameter can not be "' + paramsType + '". It should define the type of the market ("spot" or "swap"). To define the type of an order use the trigger parameter (True for trigger orders)')
 
     def handle_trigger_option_and_params(self, params: object, methodName: str, defaultValue: Bool = None) -> list:
-        isTrigger = defaultValue
-        isTriggerStop, paramsStop = self.handle_option_bool_and_params_2(params, methodName, 'stop', 'trigger', isTrigger)
+        isTriggerStop, paramsStop = self.handle_option_bool_and_params_2(params, methodName, 'stop', 'trigger', defaultValue)
         return [isTriggerStop, paramsStop]
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
@@ -3550,15 +3559,14 @@ class hashkey(Exchange, ImplicitAPI):
                 type = 'market'
             else:
                 type = 'limit'
-        timeInForce = self.safe_string(order, 'timeInForce')
-        postOnly = None
-        type, timeInForce, postOnly = self.parse_order_type_time_in_force_and_post_only(type, timeInForce)
+        rawTimeInForce = self.safe_string(order, 'timeInForce')
+        timeInForce = self.parse_order_time_in_force_value(type, rawTimeInForce)
+        typeParsed = self.parse_order_type(type)
         average = self.omit_zero(self.safe_string(order, 'avgPrice'))
         if price is None:
             price = average
-        side = self.safe_string_lower(order, 'side')
-        reduceOnly = None
-        side, reduceOnly = self.parse_order_side_and_reduce_only(side)
+        rawSide = self.safe_string_lower(order, 'side')
+        side = self.parse_order_side_value(rawSide)
         feeCurrncyId = self.safe_string(order, 'feeCoin')
         if feeCurrncyId == '':
             feeCurrncyId = None
@@ -3571,7 +3579,7 @@ class hashkey(Exchange, ImplicitAPI):
             'lastUpdateTimestamp': self.safe_integer(order, 'updateTime'),
             'status': self.parse_order_status(status),
             'symbol': marketResolved['symbol'],
-            'type': type,
+            'type': typeParsed,
             'timeInForce': timeInForce,
             'side': side,
             'price': price,
@@ -3588,22 +3596,25 @@ class hashkey(Exchange, ImplicitAPI):
                 'currency': self.safe_currency_code(feeCurrncyId),
                 'cost': self.omit_zero(self.safe_string(order, 'feeAmount')),
             },
-            'reduceOnly': reduceOnly,
-            'postOnly': postOnly,
+            'reduceOnly': self.parse_order_reduce_only_value(rawSide),
+            'postOnly': self.parse_order_post_only_value(type, rawTimeInForce),
             'info': order,
         }, marketResolved)
 
-    def parse_order_side_and_reduce_only(self, unparsed: object):
-        parts = unparsed.split('_')
-        side = parts[0]
-        reduceOnly = None
-        secondPart = self.safe_string(parts, 1)
-        if secondPart is not None:
-            if secondPart == 'open':
-                reduceOnly = False
-            elif (secondPart == 'close'):
-                reduceOnly = True
-        return [side, reduceOnly]
+    def parse_order_side_value(self, unparsed: Str) -> Str:
+        if unparsed is None:
+            return None
+        return self.safe_string(unparsed.split('_'), 0)
+
+    def parse_order_reduce_only_value(self, unparsed: Str) -> Bool:
+        if unparsed is None:
+            return None
+        secondPart = self.safe_string(unparsed.split('_'), 1)
+        if secondPart == 'open':
+            return False
+        if secondPart == 'close':
+            return True
+        return None
 
     def parse_order_status(self, status: Str) -> Str:
         statuses = {
@@ -3619,16 +3630,17 @@ class hashkey(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_order_type_time_in_force_and_post_only(self, type: Str, timeInForce: Str) -> list:
-        postOnly = None
+    def parse_order_time_in_force_value(self, type: Str, timeInForce: Str) -> Str:
+        isMakerTimeInForce = (timeInForce == 'LIMIT_MAKER') or (timeInForce == 'MAKER')
+        if (type != 'LIMIT_MAKER') and isMakerTimeInForce:
+            return 'PO'
+        return timeInForce
+
+    def parse_order_post_only_value(self, type: Str, timeInForce: Str) -> Bool:
         isMakerTimeInForce = (timeInForce == 'LIMIT_MAKER') or (timeInForce == 'MAKER')
         if (type == 'LIMIT_MAKER') or isMakerTimeInForce:
-            postOnly = True
-        timeInForceParsed = timeInForce
-        if (type != 'LIMIT_MAKER') and isMakerTimeInForce:
-            timeInForceParsed = 'PO'
-        typeValue = self.parse_order_type(type)
-        return [typeValue, timeInForceParsed, postOnly]
+            return True
+        return None
 
     def parse_order_type(self, type: Str) -> Str:
         types = {
@@ -3690,7 +3702,7 @@ class hashkey(Exchange, ImplicitAPI):
         #
         return self.parse_funding_rates(response, symbolsNormalized)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "symbol": "ETHUSDT-PERPETUAL",
@@ -3795,7 +3807,8 @@ class hashkey(Exchange, ImplicitAPI):
                 raise NotSupported(self.id + ' ' + methodName + '() is supported for a symbol argument with one single market symbol only')
         if self.markets is None:
             self.load_markets()
-        return self.fetch_positions_for_symbol(symbols[0], self.extend({'methodName': 'fetchPositions'}, params))
+        firstSymbol = self.safe_string(symbols, 0, '')
+        return self.fetch_positions_for_symbol(firstSymbol, self.extend({'methodName': 'fetchPositions'}, params))
 
     def fetch_positions_for_symbol(self, symbol: str, params: dict = {}) -> list[Position]:
         """
@@ -3813,8 +3826,9 @@ class hashkey(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         methodName = 'fetchPosition'
-        methodNameOption, paramsMethodName = self.handle_param_string(params, 'methodName', methodName)
-        if market['swap'] is not True:
+        methodNameOption = self.safe_string(params, 'methodName', methodName)
+        paramsMethodName = self.omit(params, 'methodName')
+        if not self.safe_bool(market, 'swap', False):
             raise NotSupported(self.id + ' ' + methodNameOption + '() supports swap markets only')
         request = {
             'symbol': market['id'],
@@ -3846,7 +3860,7 @@ class hashkey(Exchange, ImplicitAPI):
     def parse_position(self, position: dict, market: Market = None) -> Position:
         marketId = self.safe_string(position, 'symbol')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         return self.safe_position({
             'symbol': symbol,
             'id': None,
@@ -3968,7 +3982,7 @@ class hashkey(Exchange, ImplicitAPI):
         if (marginModeValue != 'CROSS') and (marginModeValue != 'ISOLATED'):
             raise ArgumentsRequired(self.id + ' setMarginMode() marginMode must be either cross or isolated')
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' setMarginMode() supports swap markets only')
         request = {
             'symbol': market['id'],
@@ -4008,9 +4022,10 @@ class hashkey(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' modifyMarginHelper() supports swap markets only')
-        sideParam, paramsSide = self.handle_param_string(params, 'side')
+        sideParam = self.safe_string(params, 'side')
+        paramsSide = self.omit(params, 'side')
         if sideParam is None:
             raise ArgumentsRequired(self.id + ' ' + type + 'Margin() requires a params["side"] argument, either "long" or "short"')
         side = sideParam.upper()
@@ -4187,14 +4202,13 @@ class hashkey(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         methodName = 'fetchTradingFee'
-        response = None
-        if market['spot'] is True:
-            response = self.fetch_trading_fees(params)
-            fee = self.safe_dict(response, symbol)
+        if self.safe_bool(market, 'spot', False):
+            fees = self.fetch_trading_fees(params)
+            fee = self.safe_dict(fees, symbol)
             return fee
-        elif market['swap'] is True:
-            response = self.privateGetApiV1FuturesCommissionRate(self.extend({'symbol': market['id']}, params))
-            return self.parse_trading_fee(response, market)
+        elif self.safe_bool(market, 'swap', False):
+            swapResponse = self.privateGetApiV1FuturesCommissionRate(self.extend({'symbol': market['id']}, params))
+            return self.parse_trading_fee(swapResponse, market)
             #
             #     {
             #         "openMakerFee": "0.00025",
@@ -4204,7 +4218,8 @@ class hashkey(Exchange, ImplicitAPI):
             #     }
             #
         else:
-            raise NotSupported(self.id + ' ' + methodName + '() is not supported for ' + market['type'] + ' type of markets')
+            marketTypeValue = self.safe_string(market, 'type', '')
+            raise NotSupported(self.id + ' ' + methodName + '() is not supported for ' + marketTypeValue + ' type of markets')
 
     def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
@@ -4245,7 +4260,8 @@ class hashkey(Exchange, ImplicitAPI):
         for i in range(0, len(data)):
             fee = self.safe_dict(data, i, {})
             parsedFee = self.parse_trading_fee(fee)
-            result[parsedFee['symbol']] = parsedFee
+            feeSymbol = self.safe_string(parsedFee, 'symbol', '')
+            result[feeSymbol] = parsedFee
         return result
 
     def parse_trading_fee(self, fee: dict, market: Market = None) -> TradingFeeInterface:
@@ -4308,14 +4324,14 @@ class hashkey(Exchange, ImplicitAPI):
                 bodySigned = self.json(self.safe_list(params, 'orders'))
                 signature = self.hmac(self.encode(self.custom_urlencode(additionalParams)), self.encode(self.secret), hashlib.sha256)
                 query = self.custom_urlencode(self.extend(additionalParams, {'signature': signature}))
-                url += '?' + query
+                url = apiUrl + '/' + path + '?' + query
             else:
                 totalParams = self.extend(additionalParams, params)
                 signature = self.hmac(self.encode(self.custom_urlencode(totalParams)), self.encode(self.secret), hashlib.sha256)
                 totalParams['signature'] = signature
                 query = self.custom_urlencode(totalParams)
                 if method == 'GET':
-                    url += '?' + query
+                    url = apiUrl + '/' + path + '?' + query
                 else:
                     bodySigned = query
             headersSigned['INPUT-SOURCE'] = self.safe_string(self.options, 'broker', '10000700011')
@@ -4325,7 +4341,7 @@ class hashkey(Exchange, ImplicitAPI):
         else:
             query = self.urlencode(params)
             if len(query) != 0:
-                url += '?' + query
+                url = apiUrl + '/' + path + '?' + query
         return {'url': url, 'method': method, 'body': None, 'headers': None}
 
     def custom_urlencode(self, params: dict = {}) -> Str:
@@ -4333,7 +4349,7 @@ class hashkey(Exchange, ImplicitAPI):
         result = result.replace('%2C', ',')
         return result
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         errorInArray = False

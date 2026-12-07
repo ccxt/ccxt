@@ -736,7 +736,7 @@ public partial class grvt : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns response from exchange
      */
-    public async override Task<object> signIn(object parameters = null)
+    public async override Task<object> signIn(IDictionary<string, object> parameters = null)
     {
         // if (this.usesPrivateKey ()) {
         //     await this.signInWithPrivateKey (params);
@@ -755,14 +755,14 @@ public partial class grvt : Exchange
         return true;
     }
 
-    public async virtual Task<Dictionary<string, object>> signInWithApiKey(object parameters = null)
+    public async virtual Task<Dictionary<string, object>> signInWithApiKey(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Int64 now = this.milliseconds();
         // expires in 24 hours as CS suggested
         Int64? expires = this.safeInteger(this.options, "signInExpiration", 0);
         // if previous sign-in not expired (give 10 seconds margin)
-        if ((expires != null) && (expires > (now + 10000)))
+        if ((expires != null) && expires.GetValueOrDefault() > (now + 10000))
         {
             return new Dictionary<string, object>() {};
         }
@@ -780,7 +780,7 @@ public partial class grvt : Exchange
         return response;
     }
 
-    public async virtual Task<Dictionary<string, object>> signInWithPrivateKey(object parameters = null)
+    public async virtual Task<Dictionary<string, object>> signInWithPrivateKey(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
@@ -788,7 +788,7 @@ public partial class grvt : Exchange
         // expires in 24 hours as CS suggested
         Int64? expires = this.safeInteger(this.options, "signInExpiration", 0);
         // if previous sign-in not expired (give 10 seconds margin)
-        if ((expires != null) && (expires > (now + 10000)))
+        if ((expires != null) && expires.GetValueOrDefault() > (now + 10000))
         {
             return new Dictionary<string, object>() {};
         }
@@ -797,8 +797,7 @@ public partial class grvt : Exchange
             { "address", walletAddress },
             { "signature", this.defaultSignature() },
         };
-        request = this.createSignedRequest(request, "EIP712_WALLETLOGIN_TYPE");
-        Dictionary<string, object> response = await this.privateEdgePostAuthWalletLogin(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.privateEdgePostAuthWalletLogin(this.extend(this.createSignedRequest(request, "EIP712_WALLETLOGIN_TYPE"), parameters));
         //
         //    {
         //        "location": "",
@@ -809,7 +808,7 @@ public partial class grvt : Exchange
         return response;
     }
 
-    public async virtual Task<bool?> initializeClient(object parameters = null)
+    public async virtual Task<bool?> initializeClient(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         bool? builderFee = this.safeBool(parameters, "builderFee", this.safeBool(this.options, "builderFee", true)); // we shouldn't omit here
@@ -822,7 +821,8 @@ public partial class grvt : Exchange
         {
             return ((bool?)((object)(true)));  // skip if builder fee is already approved
         }
-        List<object> results = await promiseAll(new List<object> {this.privateTradingPostFullV1GetAuthorizedBuilders(), this.loadAccountInfos()});
+        await this.loadAccountInfos();
+        List<object> results = new List<object>(await Task.WhenAll(new List<Task<Dictionary<string, object>>> {this.privateTradingPostFullV1GetAuthorizedBuilders()}));
         //
         // {
         //     "results": [{
@@ -836,11 +836,12 @@ public partial class grvt : Exchange
         List<object> approvedBuilder = this.safeList(currentBuilders, "results", new List<object>() {});
         int length = approvedBuilder.Count;
         bool found = false;
+        string? builderId = this.safeString(this.options, "builder");
         for (int i = 0; i < length; i++)
         {
             IDictionary<string, object> builderInfo = this.safeDict(approvedBuilder, i, new Dictionary<string, object>() {});
             string? builderAccountId = this.safeString(builderInfo, "builder_account_id");
-            if ((builderAccountId == this.safeString(this.options, "builder")))
+            if ((builderAccountId == builderId))
             {
                 found = true;
                 break;
@@ -861,8 +862,7 @@ public partial class grvt : Exchange
                     { "max_spot_fee_rate", this.safeString(this.options, "builderRate") },
                     { "signature", this.defaultSignature() },
                 };
-                request = this.createSignedRequest(request, "EIP712_BUILDER_APPROVAL_TYPE");
-                Dictionary<string, object> authResponse = await this.privateTradingPostFullV1AuthorizeBuilder(this.extend(request, parameters));
+                Dictionary<string, object> authResponse = await this.privateTradingPostFullV1AuthorizeBuilder(this.extend(this.createSignedRequest(request, "EIP712_BUILDER_APPROVAL_TYPE"), parameters));
                 //
                 // {
                 //     "result": {
@@ -872,8 +872,8 @@ public partial class grvt : Exchange
                 // }
                 //
                 IDictionary<string, object> authResult = this.safeDict(authResponse, "result");
-                bool? ack = this.safeBool(authResult, "ack");
-                if ((ack != true))
+                bool? ack = this.safeBool(authResult, "ack", false);
+                if (ack != true)
                 {
                     throw new ExchangeError (("Builder authorization failed, " + this.json(authResponse))) ;
                 }
@@ -894,10 +894,10 @@ public partial class grvt : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
-    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(object parameters = null)
+    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object marketsPromise = this.publicMarketPostFullV1AllInstruments(parameters);
+        var marketsPromise = this.publicMarketPostFullV1AllInstruments(parameters);
         //
         //    {
         //        "result": [
@@ -924,12 +924,13 @@ public partial class grvt : Exchange
         //            },
         //            ...
         //
-        List<object> promises = new List<object>() {marketsPromise};
+        List<Task> promises = new List<Task>() {marketsPromise};
         if (!this.isEmptyString(this.apiKey) || !this.isEmptyString(this.privateKey))
         {
             promises.Add(this.signIn());
         }
-        List<object> results = await promiseAll(promises);
+        await Task.WhenAll(promises);
+        List<object> results = new List<object> { marketsPromise.Result };
         IDictionary<string, object> response = this.safeDict(results, 0);
         List<object> result = this.safeList(response, "result", new List<object>() {});
         return ccxt.BaseExchange.ToMarketInterfaceList(this.parseMarkets(result));
@@ -969,10 +970,10 @@ public partial class grvt : Exchange
         string? quote = this.safeCurrencyCode(quoteId);
         if (((bs == null)) || ((quote == null)))
         {
-            return ccxt.BaseExchange.ToDict(null);
+            return null;
         }
         string? settle = this.safeCurrencyCode(settleId);
-        string symbol = ((((bs + "/") + quote) + ":") + settle);
+        string symbol = ((((bs + "/") + quote) + ":") + quote);
         string? type = null;
         string? typeRaw = this.safeString(market, "kind");
         if (typeRaw == "PERPETUAL")
@@ -983,7 +984,7 @@ public partial class grvt : Exchange
         bool isSwap = (type == "swap");
         bool isFuture = (type == "future");
         bool isContract = isSwap || isFuture;
-        return ccxt.BaseExchange.ToDict(new Dictionary<string, object>() {
+        return new Dictionary<string, object>() {
             { "id", marketId },
             { "symbol", symbol },
             { "base", bs },
@@ -1033,7 +1034,7 @@ public partial class grvt : Exchange
             } },
             { "created", this.safeIntegerProduct(market, "create_time", 0.000001) },
             { "info", market },
-        });
+        };
     }
 
     /**
@@ -1044,7 +1045,7 @@ public partial class grvt : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public async override Task<IDictionary<string, object>> fetchCurrencies(object parameters = null)
+    public async override Task<IDictionary<string, object>> fetchCurrencies(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1117,7 +1118,7 @@ public partial class grvt : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> FetchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> FetchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1165,7 +1166,7 @@ public partial class grvt : Exchange
         return this.parseTicker(result, market);
     }
 
-    public override ccxt.Ticker parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         //  {
@@ -1199,6 +1200,8 @@ public partial class grvt : Exchange
         //
         string? marketId = this.safeString(ticker, "instrument");
         Int64? timestamp = this.safeIntegerProduct(ticker, "event_time", 0.000001);
+        string? baseVolume = Precise.stringAdd(this.safeString(ticker, "buy_volume_24h_b"), this.safeString(ticker, "sell_volume_24h_b"));
+        string? quoteVolume = Precise.stringAdd(this.safeString(ticker, "buy_volume_24h_q"), this.safeString(ticker, "sell_volume_24h_q"));
         return this.safeTicker(new Dictionary<string, object>() {
             { "info", ticker },
             { "symbol", this.safeSymbol(marketId, market) },
@@ -1214,8 +1217,8 @@ public partial class grvt : Exchange
             { "askVolume", this.safeString(ticker, "best_ask_size") },
             { "change", null },
             { "percentage", null },
-            { "baseVolume", this.safeString(ticker, "buy_volume_24h_b") },
-            { "quoteVolume", this.safeString(ticker, "buy_volume_24h_q") },
+            { "baseVolume", baseVolume },
+            { "quoteVolume", quoteVolume },
             { "markPrice", this.safeString(ticker, "mark_price") },
             { "indexPrice", this.safeString(ticker, "index_price") },
             { "vwap", null },
@@ -1235,7 +1238,7 @@ public partial class grvt : Exchange
      * @param {string} [params.loc] crypto location, default: us
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1245,14 +1248,14 @@ public partial class grvt : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "instrument", this.marketId(symbol) },
         };
-        object limitResolved = 100;
+        Int64? limitResolved = 100;
         if ((limit != null))
         {
             limitResolved = limit;
         }
         if ((limit == null) || (limit == null || limit <= 500))
         {
-            request["depth"] = this.findNearestCeiling(new List<object>() {10, 50, 100, 500}, limitResolved);
+            request["depth"] = this.findNearestCeiling(new List<Int64>() {10, 50, 100, 500}, limitResolved.GetValueOrDefault());
         }
         Dictionary<string, object> response = await this.publicMarketPostFullV1Book(this.extend(request, parameters));
         //
@@ -1289,7 +1292,7 @@ public partial class grvt : Exchange
      * @param {int} [params.until] timestamp in ms for the ending date filter, default is the current time
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1304,13 +1307,13 @@ public partial class grvt : Exchange
         {
             request["limit"] = Math.Min(limit.Value, 1000);
         }
+        if ((since != null))
+        {
+            request["start_time"] = this.numberToString((since * 1000000));
+        }
         IList<object> requestUntilOptionStringparamsUntilOptionStringVariable = (IList<object>)this.handleUntilOptionString("end_time", request, parameters, 1000000);
         Dictionary<string, object> requestUntilOptionString = (Dictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[0];
         IDictionary<string, object> paramsUntilOptionString = ((IDictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[1]);
-        if ((since != null))
-        {
-            requestUntilOptionString["start_time"] = this.numberToString((since * 1000000));
-        }
         Dictionary<string, object> response = await this.publicMarketPostFullV1TradeHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -1336,7 +1339,7 @@ public partial class grvt : Exchange
         return this.parseTrades(result, market, since, limit);
     }
 
-    public override ccxt.Trade parseTrade(object trade, object market = null)
+    public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)
     {
         //
         // fetchTrades
@@ -1439,7 +1442,7 @@ public partial class grvt : Exchange
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -1449,12 +1452,12 @@ public partial class grvt : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, object) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = ((IDictionary<string, object>)paginateparamsPaginateVariable.Item2);
+        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit,timeframeVar, paramsPaginate, maxLimit));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, maxLimit);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1472,13 +1475,13 @@ public partial class grvt : Exchange
         {
             request["limit"] = Math.Min(limit.Value, 1000);
         }
+        if ((since != null))
+        {
+            request["start_time"] = this.numberToString((since * 1000000));
+        }
         IList<object> requestUntilOptionStringparamsUntilOptionStringVariable = (IList<object>)this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000);
         Dictionary<string, object> requestUntilOptionString = (Dictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[0];
         IDictionary<string, object> paramsUntilOptionString = ((IDictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[1]);
-        if ((since != null))
-        {
-            requestUntilOptionString["start_time"] = this.numberToString((since * 1000000));
-        }
         Dictionary<string, object> response = await this.publicMarketPostFullV1Kline(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -1503,7 +1506,7 @@ public partial class grvt : Exchange
         return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(candles, market,timeframeVar, since, limit));
     }
 
-    public override IList<object> parseOHLCV(object ohlcv, object market = null)
+    public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
         //
         //            {
@@ -1535,7 +1538,7 @@ public partial class grvt : Exchange
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public async override Task<List<ccxt.FundingRateHistory>> FetchFundingRateHistory(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.FundingRateHistory>> FetchFundingRateHistory(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -1546,12 +1549,12 @@ public partial class grvt : Exchange
         {
             await this.loadMarkets();
         }
-        (bool?, object) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
         bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = ((IDictionary<string, object>)paginateparamsPaginateVariable.Item2);
+        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingRateHistoryList(await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", symbol, since, limit, "8h", paramsPaginate));
+            return await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "8h", paramsPaginate);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1561,13 +1564,13 @@ public partial class grvt : Exchange
         {
             request["limit"] = Math.Min(limit.Value, 1000);
         }
+        if ((since != null))
+        {
+            request["start_time"] = this.numberToString((since * 1000000));
+        }
         IList<object> requestUntilOptionStringparamsUntilOptionStringVariable = (IList<object>)this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000);
         Dictionary<string, object> requestUntilOptionString = (Dictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[0];
         IDictionary<string, object> paramsUntilOptionString = ((IDictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[1]);
-        if ((since != null))
-        {
-            requestUntilOptionString["start_time"] = this.numberToString((since * 1000000));
-        }
         Dictionary<string, object> response = await this.publicMarketPostFullV1Funding(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -1586,10 +1589,10 @@ public partial class grvt : Exchange
         //    }
         //
         List<object> result = this.safeList(response, "result", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.parseFundingRateHistories(result, market));
+        return this.parseFundingRateHistories(result, market);
     }
 
-    public override object parseFundingRateHistory(object rawItem, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseFundingRateHistory(object rawItem, IDictionary<string, object> market = null)
     {
         //
         //            {
@@ -1615,9 +1618,9 @@ public partial class grvt : Exchange
         };
     }
 
-    public virtual string getSubAccountId(object parameters)
+    public virtual string? getSubAccountId(IDictionary<string, object> parameters)
     {
-        object subAccountId = getValue(this.handleOptionAndParams(parameters, "getSubAccountId", "accountId"), 0);
+        string? subAccountId = this.safeString(this.handleOptionAndParams(parameters, "getSubAccountId", "accountId"), 0);
         if ((subAccountId == null))
         {
             throw new ArgumentsRequired ((this.id + " you should set \"accountId\" in options or params, which can be found in the grvt dashboard, under Api-Keys page")) ;
@@ -1633,7 +1636,7 @@ public partial class grvt : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> FetchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
@@ -1673,7 +1676,7 @@ public partial class grvt : Exchange
         return ccxt.BaseExchange.ToBalances(this.parseBalance(result));
     }
 
-    public override Dictionary<string, object> parseBalance(object response)
+    public override Dictionary<string, object> parseBalance(IDictionary<string, object> response)
     {
         //
         //        {
@@ -1737,7 +1740,7 @@ public partial class grvt : Exchange
      * @param {int} [params.until] timestamp in ms of the latest item
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public async override Task<List<ccxt.Transaction>> FetchDeposits(string code = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Transaction>> FetchDeposits(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
@@ -1752,19 +1755,18 @@ public partial class grvt : Exchange
         {
             request["limit"] = Math.Min(limit.Value, 1000);
         }
+        if ((since != null))
+        {
+            request["start_time"] = this.numberToString((since * 1000000));
+        }
         IList<object> requestUntilOptionStringparamsUntilOptionStringVariable = (IList<object>)this.handleUntilOptionString("end_time", request, parameters, 1000000);
         Dictionary<string, object> requestUntilOptionString = (Dictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[0];
         IDictionary<string, object> paramsUntilOptionString = ((IDictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[1]);
-        if ((since != null))
-        {
-            requestUntilOptionString["start_time"] = this.numberToString((since * 1000000));
-        }
         bool? useTransfersEndpoint = this.safeBool(this.options, "useTransfersEndpointForDepositsWithdrawals", true);
         if ((useTransfersEndpoint == true))
         {
-            List<object> transfers = await this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit);
-            List<object> filteredResults = this.filterTransfersByType(transfers, "deposit", true);
-            List<object> transactions = this.getListFromObjectValues((filteredResults != null && 0 < filteredResults.Count ? filteredResults[0] : null), "info");
+            List<ccxt.TransferEntry> transfers = await this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit);
+            List<object> transactions = this.getListFromObjectValues(this.filterTransfersByType(transfers, "deposit", true).Item1, "info");
             return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(transactions, currency, since, limit));
         } else
         {
@@ -1801,7 +1803,7 @@ public partial class grvt : Exchange
      * @param {int} [params.until] timestamp in ms of the latest item
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public async override Task<List<ccxt.Transaction>> FetchWithdrawals(string code = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Transaction>> FetchWithdrawals(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
@@ -1819,19 +1821,18 @@ public partial class grvt : Exchange
         {
             request["limit"] = Math.Min(limit.Value, 1000);
         }
+        if ((since != null))
+        {
+            request["start_time"] = this.numberToString((since * 1000000));
+        }
         IList<object> requestUntilOptionStringparamsUntilOptionStringVariable = (IList<object>)this.handleUntilOptionString("end_time", request, parameters, 1000000);
         Dictionary<string, object> requestUntilOptionString = (Dictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[0];
         IDictionary<string, object> paramsUntilOptionString = ((IDictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[1]);
-        if ((since != null))
-        {
-            requestUntilOptionString["start_time"] = this.numberToString((since * 1000000));
-        }
         bool? useTransfersEndpoint = this.safeBool(this.options, "useTransfersEndpointForDepositsWithdrawals", true);
         if ((useTransfersEndpoint == true))
         {
-            List<object> transfers = await this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit);
-            List<object> filteredResults = this.filterTransfersByType(transfers, "withdrawal", true);
-            List<object> transactions = this.getListFromObjectValues((filteredResults != null && 0 < filteredResults.Count ? filteredResults[0] : null), "info");
+            List<ccxt.TransferEntry> transfers = await this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit);
+            List<object> transactions = this.getListFromObjectValues(this.filterTransfersByType(transfers, "withdrawal", true).Item1, "info");
             return ccxt.BaseExchange.ToTransactionList(this.parseTransactions(transactions, currency, since, limit));
         } else
         {
@@ -1865,7 +1866,7 @@ public partial class grvt : Exchange
         }
     }
 
-    public async virtual Task<List<object>> internalFetchTransfers(IDictionary<string, object> req, IDictionary<string, object> currency = null, Int64? since = null, Int64? limit = null)
+    public async virtual Task<List<ccxt.TransferEntry>> internalFetchTransfers(IDictionary<string, object> req, IDictionary<string, object> currency = null, Int64? since = null, Int64? limit = null)
     {
         Dictionary<string, object> response = await this.privateTradingPostFullV1TransferHistory(req);
         //
@@ -1898,11 +1899,11 @@ public partial class grvt : Exchange
         //    }
         //
         List<object> rows = this.safeList(response, "result", new List<object>() {});
-        List<object> transfers = ((List<object>)this.parseTransfers(rows, currency, since, limit));
+        List<ccxt.TransferEntry> transfers = this.parseTransfers(rows, currency, since, limit);
         return transfers;
     }
 
-    public override Dictionary<string, object> parseTransaction(object transaction, object currency = null)
+    public override Dictionary<string, object> parseTransaction(IDictionary<string, object> transaction, IDictionary<string, object> currency = null)
     {
         //
         // fetchDeposits
@@ -1982,7 +1983,7 @@ public partial class grvt : Exchange
         string? metaData = ((string)this.omitZero(this.safeString(transaction, "transfer_metadata")));
         if ((metaData != null))
         {
-            object parsedMeta = this.parseJson(metaData);
+            Dictionary<string, object> parsedMeta = JsonHelper.DeserializeDict(metaData);
             direction = this.safeStringLower(parsedMeta, "direction");
             txId = this.safeString(parsedMeta, "provider_tx_id");
             networkCode = this.networkIdToCode(this.safeString(parsedMeta, "chainid"), code);
@@ -2030,7 +2031,7 @@ public partial class grvt : Exchange
      * @param {boolean} [params.paginate] whether to paginate the results (default false)
      * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public async override Task<List<ccxt.TransferEntry>> FetchTransfers(string code = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.TransferEntry>> FetchTransfers(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((code == null))
@@ -2041,24 +2042,24 @@ public partial class grvt : Exchange
         Dictionary<string, object> request = new Dictionary<string, object>() {};
         Dictionary<string, object> currency = this.currency(code);
         int maxLimit = 1000;
-        (bool?, object) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
+        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
         bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = ((IDictionary<string, object>)paginateparamsPaginateVariable.Item2);
+        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTransferEntryList(await this.fetchPaginatedCallDynamic("fetchTransfers", null, since, limit, paramsPaginate, maxLimit));
+            return await this.fetchPaginatedCallDynamic("fetchTransfers", this.FetchTransfers, null, since, limit, paramsPaginate, maxLimit);
         }
         if ((limit != null))
         {
             request["limit"] = Math.Min(limit.Value, 1000);
         }
+        if ((since != null))
+        {
+            request["start_time"] = this.numberToString((since * 1000000));
+        }
         IList<object> requestUntilOptionStringparamsUntilOptionStringVariable = (IList<object>)this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000);
         Dictionary<string, object> requestUntilOptionString = (Dictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[0];
         IDictionary<string, object> paramsUntilOptionString = ((IDictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[1]);
-        if ((since != null))
-        {
-            requestUntilOptionString["start_time"] = this.numberToString((since * 1000000));
-        }
         Dictionary<string, object> response = await this.privateTradingPostFullV1TransferHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -2090,25 +2091,26 @@ public partial class grvt : Exchange
         //    }
         //
         List<object> rows = this.safeList(response, "result", new List<object>() {});
-        List<object> transfers = ((List<object>)this.parseTransfers(rows, currency, since, limit));
-        List<object> filteredResults = this.filterTransfersByType(transfers, "internal", false);
-        return ccxt.BaseExchange.ToTransferEntryList(this.toArray((filteredResults != null && 1 < filteredResults.Count ? filteredResults[1] : null)));
+        List<ccxt.TransferEntry> transfers = this.parseTransfers(rows, currency, since, limit);
+        return this.filterTransfersByType(transfers, "internal", false).Item2;
     }
 
-    public virtual List<object> filterTransfersByType(IList<object> transfers, object transferType, bool? onlyMainAccount = null)
+    public virtual (List<ccxt.TransferEntry>, List<ccxt.TransferEntry>) filterTransfersByType(IList<ccxt.TransferEntry> transfers, string transferType, bool? onlyMainAccount = null)
     {
         onlyMainAccount ??= true;
-        List<object> matchedResults = new List<object>() {};
-        List<object> nonMatchedResults = new List<object>() {};
+        List<ccxt.TransferEntry> matchedResults = new List<ccxt.TransferEntry>() {};
+        List<ccxt.TransferEntry> nonMatchedResults = new List<ccxt.TransferEntry>() {};
         for (int i = 0; i < (transfers?.Count ?? 0); i++)
         {
-            object transfer = (transfers != null && i < transfers.Count ? transfers[i] : null);
-            if ((onlyMainAccount == true && (this.safeString(transfer, "fromAccount") == "0") && (this.safeString(transfer, "toAccount") == "0")) || (onlyMainAccount != true && ((this.safeString(transfer, "fromAccount") != "0") || (this.safeString(transfer, "toAccount") != "0"))))
+            ccxt.TransferEntry transfer = transfers[i];
+            string? fromAccount = transfer.fromAccount ?? "";
+            string? toAccount = transfer.toAccount ?? "";
+            if ((onlyMainAccount == true && fromAccount == "0" && toAccount == "0") || (onlyMainAccount != true && (fromAccount != "0" || toAccount != "0")))
             {
-                string? metadata = this.safeString(getValue(transfer, "info"), "transfer_metadata");
-                object parsedMetadata = this.parseJson(metadata);
+                string? metadata = this.safeString(transfer.info ?? new Dictionary<string, object>() {}, "transfer_metadata");
+                Dictionary<string, object> parsedMetadata = JsonHelper.DeserializeDict(metadata);
                 string? direction = this.safeString(parsedMetadata, "direction");
-                if (isEqual(direction, transferType))
+                if ((direction == transferType))
                 {
                     matchedResults.Add(transfer);
                 } else
@@ -2117,7 +2119,7 @@ public partial class grvt : Exchange
                 }
             }
         }
-        return new List<object>() {matchedResults, nonMatchedResults};
+        return (matchedResults, nonMatchedResults);
     }
 
     /**
@@ -2132,52 +2134,71 @@ public partial class grvt : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public async override Task<ccxt.TransferEntry> Transfer(string code, double amount, string fromAccount, string toAccount, object parameters = null)
+    public async override Task<ccxt.TransferEntry> Transfer(string code, double amount, string fromAccount, string toAccount, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
         Dictionary<string, object> currency = this.currency(code);
         string? defaultFromAccountId = this.safeString(this.options, "userMainAccountId");
         bool isInternal = this.inArray(fromAccount, new List<object>() {"trading", "funding"}) && this.inArray(toAccount, new List<object>() {"trading", "funding"});
-        string fromSubAccount = fromAccount;
-        string toSubAccount = toAccount;
-        object paramsFundingAccountId = parameters;
+        string? fromSubAccount = null;
+        string? toSubAccount = null;
+        IDictionary<string, object> paramsFundingAccountId = parameters;
         if (isInternal)
         {
-            (string?, object) tradingAccountIdparamsTradingAccountIdVariable = this.handleOptionStringAndParams(parameters, "transfer", "tradingAccountId");
+            (string?, IDictionary<string, object>) tradingAccountIdparamsTradingAccountIdVariable = this.handleOptionStringAndParams(parameters, "transfer", "tradingAccountId");
             string? tradingAccountId = tradingAccountIdparamsTradingAccountIdVariable.Item1;
-            IDictionary<string, object> paramsTradingAccountId = ((IDictionary<string, object>)tradingAccountIdparamsTradingAccountIdVariable.Item2);
-            (string?, object) fundingAccountIdparamsFundingVariable = this.handleOptionStringAndParams(paramsTradingAccountId, "transfer", "fundingAccountId");
+            IDictionary<string, object> paramsTradingAccountId = (tradingAccountIdparamsTradingAccountIdVariable.Item2);
+            (string?, IDictionary<string, object>) fundingAccountIdparamsFundingVariable = this.handleOptionStringAndParams(paramsTradingAccountId, "transfer", "fundingAccountId");
             string? fundingAccountId = fundingAccountIdparamsFundingVariable.Item1;
-            IDictionary<string, object> paramsFunding = ((IDictionary<string, object>)fundingAccountIdparamsFundingVariable.Item2);
+            IDictionary<string, object> paramsFunding = (fundingAccountIdparamsFundingVariable.Item2);
             if ((tradingAccountId == null) || (fundingAccountId == null))
             {
                 throw new ArgumentsRequired ((this.id + " transfer(): you should set (in the options or params) \"tradingAccountId\" and \"fundingAccountId\" (you can use \"0\" as a main funding account id)")) ;
             }
-            fromSubAccount = ((fromAccount == "trading")) ? tradingAccountId : fundingAccountId;
-            toSubAccount = ((toAccount == "trading")) ? tradingAccountId : fundingAccountId;
+            if ((fromAccount == "trading"))
+            {
+                fromSubAccount = tradingAccountId;
+            } else
+            {
+                fromSubAccount = fundingAccountId;
+            }
+            if ((toAccount == "trading"))
+            {
+                toSubAccount = tradingAccountId;
+            } else
+            {
+                toSubAccount = fundingAccountId;
+            }
             paramsFundingAccountId = paramsFunding;
         }
+        bool isFromFundingAccount = (fromSubAccount == "funding") || (((fromSubAccount == null)) && ((fromAccount == "funding")));
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "from_account_id", this.safeString(paramsFundingAccountId, "from_account_id", defaultFromAccountId) },
-            { "from_sub_account_id", this.safeString(paramsFundingAccountId, "from_sub_account_id", fromSubAccount) },
+            { "from_sub_account_id", this.safeString(paramsFundingAccountId, "from_sub_account_id", fromAccount) },
             { "to_account_id", this.safeString(paramsFundingAccountId, "to_account_id", defaultFromAccountId) },
-            { "to_sub_account_id", this.safeString(paramsFundingAccountId, "to_sub_account_id", toSubAccount) },
+            { "to_sub_account_id", this.safeString(paramsFundingAccountId, "to_sub_account_id", toAccount) },
             { "currency", (currency.ContainsKey("id") ? currency["id"] : null) },
             { "num_tokens", this.currencyToPrecision(code, amount) },
             { "signature", this.defaultSignature() },
             { "transfer_type", "STANDARD" },
             { "transfer_metadata", null },
         };
-        request = this.createSignedRequest(request, "EIP712_TRANSFER_TYPE", currency);
+        if (((fromSubAccount != null)) && ((this.safeString(paramsFundingAccountId, "from_sub_account_id") == null)))
+        {
+            request["from_sub_account_id"] = fromSubAccount;
+        }
+        if (((toSubAccount != null)) && ((this.safeString(paramsFundingAccountId, "to_sub_account_id") == null)))
+        {
+            request["to_sub_account_id"] = toSubAccount;
+        }
         Dictionary<string, object> response = null;
         try
         {
-            response = await this.privateTradingPostFullV1Transfer(this.extend(request, paramsFundingAccountId));
+            response = await this.privateTradingPostFullV1Transfer(this.extend(this.createSignedRequest(request, "EIP712_TRANSFER_TYPE", currency), paramsFundingAccountId));
         } catch(Exception error)
         {
             string? msg = ((string)this.exceptionMessage(error));
-            bool isFromFundingAccount = (fromSubAccount == "funding");
             if (isFromFundingAccount && ((msg?.IndexOf("You are not authorized", StringComparison.Ordinal) ?? -1) >= 0))
             {
                 throw new PermissionDenied (((this.id + " transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ") + msg)) ;
@@ -2193,10 +2214,10 @@ public partial class grvt : Exchange
         // }
         //
         IDictionary<string, object> result = this.safeDict(response, "result", new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(result, currency));
+        return new ccxt.TransferEntry(this.parseTransfer(result, currency));
     }
 
-    public override Dictionary<string, object> parseTransfer(object transfer, IDictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
     {
         //
         // transfer
@@ -2252,7 +2273,7 @@ public partial class grvt : Exchange
         {
             return false;
         }
-        List<object> promises = new List<object>() {};
+        List<Task<Dictionary<string, object>>> promises = new List<Task<Dictionary<string, object>>>() {};
         promises.Add(this.privateTradingPostFullV1AggregatedAccountSummary());
         //
         //     {
@@ -2288,7 +2309,7 @@ public partial class grvt : Exchange
         //         "sub_account_ids": ["4724219064482495","2095919380","1170592370"]
         //     }
         //
-        List<object> responses = await promiseAll(promises);
+        List<object> responses = new List<object>(await Task.WhenAll(promises));
         IDictionary<string, object> result1 = this.safeDict((responses != null && 0 < responses.Count ? responses[0] : null), "result", new Dictionary<string, object>() {});
         string? mainAccountId = this.safeString(result1, "main_account_id");
         this.options["userMainAccountId"] = mainAccountId;
@@ -2323,31 +2344,31 @@ public partial class grvt : Exchange
      * @param {string} params.network the network to withdraw on (mandatory)
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, object parameters = null)
+    public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkAddress(address);
         await this.loadMarketsAndSignIn();
         string? defaultFromAccountId = this.safeString(this.options, "userMainAccountId");
         Dictionary<string, object> currency = this.currency(code);
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "to_eth_address", address },
-            { "from_account_id", defaultFromAccountId },
-            { "currency", (currency.ContainsKey("id") ? currency["id"] : null) },
-            { "num_tokens", this.currencyToPrecision(code, amount) },
-            { "signature", this.defaultSignature() },
-        };
-        (string?, object) networkCodequeryVariable = this.handleNetworkCodeAndParams(parameters);
+        (string?, IDictionary<string, object>) networkCodequeryVariable = this.handleNetworkCodeAndParams(parameters);
         string? networkCode = networkCodequeryVariable.Item1;
-        IDictionary<string, object> query = ((IDictionary<string, object>)networkCodequeryVariable.Item2);
+        IDictionary<string, object> query = (networkCodequeryVariable.Item2);
         string? networkId = this.networkCodeToId(networkCode, code);
         if ((networkId == null))
         {
             throw new BadRequest ((this.id + " withdraw() requires a network parameter")) ;
         }
-        ((IDictionary<string,object>)(request != null && request.ContainsKey("signature") ? request["signature"] : null))["chain_id"] = networkId;
-        request = this.createSignedRequest(request, "EIP712_WITHDRAWAL_TYPE", currency);
-        Dictionary<string, object> response = await this.privateTradingPostFullV1Withdrawal(this.extend(request, query));
+        Dictionary<string, object> withdrawSignature = this.defaultSignature();
+        withdrawSignature["chain_id"] = networkId;
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "to_eth_address", address },
+            { "from_account_id", defaultFromAccountId },
+            { "currency", (currency.ContainsKey("id") ? currency["id"] : null) },
+            { "num_tokens", this.currencyToPrecision(code, amount) },
+            { "signature", withdrawSignature },
+        };
+        Dictionary<string, object> response = await this.privateTradingPostFullV1Withdrawal(this.extend(this.createSignedRequest(request, "EIP712_WITHDRAWAL_TYPE", currency), query));
         //
         // {
         //     "result": {
@@ -2379,7 +2400,7 @@ public partial class grvt : Exchange
      * @param {string} [params.clientOrderId] a unique id for the order
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, object parameters = null)
+    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
@@ -2410,24 +2431,25 @@ public partial class grvt : Exchange
         {
             clientOrderId = ((this.nonce().ToString() + "000") + this.requestId().ToString());
         }
-        IDictionary<string, object> paramsOmitted3 = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"clientOrderId"}));
+        Dictionary<string, object> paramsOmitted3 = this.omit(parameters, new List<object>() {"clientOrderId"});
         bool isMarketOrder = ((type == "market"));
         string subAccountId = this.getSubAccountId(paramsOmitted3);
         bool? isReduceOnly = this.safeBool(paramsOmitted3, "reduceOnly", false);
+        Dictionary<string, object> orderMetadata = new Dictionary<string, object>() {
+            { "client_order_id", clientOrderId },
+        };
         Dictionary<string, object> orderRequest = new Dictionary<string, object>() {
             { "sub_account_id", subAccountId },
             { "time_in_force", null },
             { "legs", new List<object>() {orderLeg} },
             { "signature", this.defaultSignature() },
-            { "metadata", new Dictionary<string, object>() {
-                { "client_order_id", clientOrderId },
-            } },
+            { "metadata", orderMetadata },
             { "is_market", isMarketOrder },
             { "post_only", false },
             { "reduce_only", isReduceOnly },
         };
         string? timeInForce = this.safeStringUpper(paramsOmitted3, "timeInForce", "GOOD_TILL_TIME");
-        bool postOnly = this.isPostOnly(isMarketOrder, null, paramsOmitted3);
+        bool postOnly = this.isPostOnly(isMarketOrder, false, paramsOmitted3);
         if (postOnly)
         {
             orderRequest["post_only"] = true;
@@ -2457,16 +2479,16 @@ public partial class grvt : Exchange
         }
         Dictionary<string, object> paramsOmitted2 = this.omit(paramsOmitted3, new List<object>() {"reduceOnly", "postOnly", "timeInForce"});
         // Trigger & SL & TP
-        IList<object> triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable = (IList<object>)this.handleTriggerPricesAndParams(symbol, paramsOmitted2);
-        var triggerPrice = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable[0];
-        var stopLossPrice = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable[1];
-        var takeProfitPrice = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable[2];
-        var paramsTriggerPrices = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable[3];
+        (string?, string?, string?, IDictionary<string, object>) triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable = this.handleTriggerPricesAndParams(symbol, paramsOmitted2);
+        string? triggerPrice = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable.Item1;
+        string? stopLossPrice = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable.Item2;
+        string? takeProfitPrice = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable.Item3;
+        IDictionary<string, object> paramsTriggerPrices = triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable.Item4;
         bool isTriggerOrder = ((triggerPrice != null) || (stopLossPrice != null) || (takeProfitPrice != null));
         if (isTriggerOrder)
         {
             // trigger price
-            object selectedPrice = null;
+            string? selectedPrice = null;
             if ((triggerPrice != null))
             {
                 selectedPrice = triggerPrice;
@@ -2506,7 +2528,7 @@ public partial class grvt : Exchange
             }
             // trigger by
             string? triggerPriceType = this.safeStringUpper(paramsTriggerPrices, "triggerPriceType", "LAST");
-            ((IDictionary<string,object>)orderRequest["metadata"])["trigger"] = new Dictionary<string, object>() {
+            orderMetadata["trigger"] = new Dictionary<string, object>() {
                 { "trigger_type", selectedType },
                 { "tpsl", new Dictionary<string, object>() {
                     { "trigger_by", triggerPriceType },
@@ -2514,8 +2536,9 @@ public partial class grvt : Exchange
                     { "close_position", this.safeBool(paramsTriggerPrices, "closePosition", false) },
                 } },
             };
+            orderRequest["metadata"] = orderMetadata;
         }
-        object paramsTrigger = paramsTriggerPrices;
+        IDictionary<string, object> paramsTrigger = paramsTriggerPrices;
         if (isTriggerOrder)
         {
             paramsTrigger = this.omit(paramsTriggerPrices, new List<object>() {"triggerDirection", "triggerPriceType", "closePosition"});
@@ -2528,7 +2551,7 @@ public partial class grvt : Exchange
             orderRequest["builder"] = this.safeString(this.options, "builder");
             orderRequest["builder_fee"] = this.safeString(this.options, "builderRate");
         }
-        object paramsOmitted = this.omit(paramsTrigger, new List<object>() {"builderFee"});
+        Dictionary<string, object> paramsOmitted = this.omit(paramsTrigger, new List<object>() {"builderFee"});
         Dictionary<string, object> signedOrderRequest = this.createSignedRequest(orderRequest, eipType);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "order", signedOrderRequest },
@@ -2600,7 +2623,7 @@ public partial class grvt : Exchange
 
     public virtual Int64? convertToBigIntCustom(object x)
     {
-        return ((Int64?)((object)(parseInt(x))));
+        return this.parseToInt(x);
     }
 
     public virtual Dictionary<string, object> eipMessageForOrder(IDictionary<string, object> order, string? structureType)
@@ -2610,8 +2633,9 @@ public partial class grvt : Exchange
         List<object> legs = new List<object>() {};
         for (int i = 0; i < orderLegs.Count; i++)
         {
-            object leg = orderLegs[i];
-            Dictionary<string, object> market = this.market(getValue(leg, "instrument"));
+            IDictionary<string, object> leg = ((IDictionary<string, object>)orderLegs[i]);
+            string? instrument = this.safeString(leg, "instrument");
+            Dictionary<string, object> market = this.market(instrument);
             int precisionValue = this.precisionFromString(this.safeString((market.ContainsKey("precision") ? market["precision"] : null), "base"));
             double sizeMultiplier = Math.Pow(Convert.ToDouble(10), Convert.ToDouble(precisionValue));
             string? size = this.safeString(leg, "size");
@@ -2622,13 +2646,13 @@ public partial class grvt : Exchange
             List<object> sizeParts = size.Split(new [] {"."}, StringSplitOptions.None).ToList<object>();
             string? sizeDec = this.safeString(sizeParts, 1, "");
             Int64 sizeDecLength = (sizeDec.Length + 0L); // php tr
-            Int64? sizeDigits = parseInt(size.Replace(".", (string)""));
-            double denominator = Math.Pow(Convert.ToDouble(10), Convert.ToDouble(sizeDecLength));
-            object sizeInteger = divide(((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(sizeDigits, sizeMultiplier), denominator);
+            Int64? sizeDigits = this.parseToInt(size.Replace(".", (string)""));
+            double sizeDenominator = Math.Pow(Convert.ToDouble(10), Convert.ToDouble(sizeDecLength));
+            object sizeInteger = (((double?)sizeDigits * sizeMultiplier) / sizeDenominator);
             Dictionary<string, object> legOrder = new Dictionary<string, object>() {
-                { "assetID", getValue((market.ContainsKey("info") ? market["info"] : null), "instrument_hash") },
+                { "assetID", this.safeString((market.ContainsKey("info") ? market["info"] : null), "instrument_hash") },
                 { "contractSize", this.parseToInt(sizeInteger) },
-                { "isBuyingContract", getValue(leg, "is_buying_asset") },
+                { "isBuyingContract", (leg != null && leg.ContainsKey("is_buying_asset") ? leg["is_buying_asset"] : null) },
             };
             string? limitPrice = this.safeString(leg, "limit_price");
             if (((limitPrice != null)) && (!(this.omitZero(limitPrice) == null)))
@@ -2637,9 +2661,9 @@ public partial class grvt : Exchange
                 List<object> limitParts = price.Split(new [] {"."}, StringSplitOptions.None).ToList<object>();
                 string? limitDec = this.safeString(limitParts, 1, "");
                 Int64 limitDecLength = (limitDec.Length + 0L); // php tr
-                Int64? priceDigits = parseInt(price.Replace(".", (string)""));
-                denominator = Math.Pow(Convert.ToDouble(10), Convert.ToDouble(limitDecLength));
-                double? priceInteger = ((priceDigits * priceMultiplier) / denominator);
+                Int64? priceDigits = this.parseToInt(price.Replace(".", (string)""));
+                double priceDenominator = Math.Pow(Convert.ToDouble(10), Convert.ToDouble(limitDecLength));
+                double? priceInteger = ((priceDigits * priceMultiplier) / priceDenominator);
                 legOrder["limitPrice"] = this.parseToInt(priceInteger);
             } else
             {
@@ -2647,6 +2671,7 @@ public partial class grvt : Exchange
             }
             legs.Add(legOrder);
         }
+        IDictionary<string, object> orderSignature = this.safeDict(order, "signature", new Dictionary<string, object>() {});
         Dictionary<string, object> returnValue = new Dictionary<string, object>() {
             { "subAccountID", (order != null && order.ContainsKey("sub_account_id") ? order["sub_account_id"] : null) },
             { "isMarket", (order != null && order.ContainsKey("is_market") ? order["is_market"] : null) },
@@ -2654,13 +2679,13 @@ public partial class grvt : Exchange
             { "postOnly", (order != null && order.ContainsKey("post_only") ? order["post_only"] : null) },
             { "reduceOnly", (order != null && order.ContainsKey("reduce_only") ? order["reduce_only"] : null) },
             { "legs", legs },
-            { "nonce", getValue((order != null && order.ContainsKey("signature") ? order["signature"] : null), "nonce") },
-            { "expiration", getValue((order != null && order.ContainsKey("signature") ? order["signature"] : null), "expiration") },
+            { "nonce", (orderSignature != null && orderSignature.ContainsKey("nonce") ? orderSignature["nonce"] : null) },
+            { "expiration", (orderSignature != null && orderSignature.ContainsKey("expiration") ? orderSignature["expiration"] : null) },
         };
         if ((structureType == "EIP712_ORDER_WITH_BUILDER_TYPE") && (this.safeBool(this.options, "builderFee", true) == true))
         {
             returnValue["builder"] = (order != null && order.ContainsKey("builder") ? order["builder"] : null);
-            returnValue["builderFee"] = this.parseToInt(((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(this.convertToBigIntCustom(this.feeAmountMultiplier()), parseFloat((order != null && order.ContainsKey("builder_fee") ? order["builder_fee"] : null)))); // the order is matter for Multiply in go, b must be float64 otherwise the value would be 0
+            returnValue["builderFee"] = this.parseToInt(Precise.stringMul(this.numberToString(this.feeAmountMultiplier()), this.safeString(order, "builder_fee", "0")));
         }
         return returnValue;
     }
@@ -2678,16 +2703,16 @@ public partial class grvt : Exchange
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
-        (bool?, object) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
         bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = ((IDictionary<string, object>)paginateparamsPaginateVariable.Item2);
+        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchMyTrades", symbol, since, limit, paramsPaginate));
+            return await this.fetchPaginatedCallDynamic("fetchMyTrades", this.FetchMyTrades, symbol, since, limit, paramsPaginate);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "sub_account_id", this.getSubAccountId(paramsPaginate) },
@@ -2696,22 +2721,20 @@ public partial class grvt : Exchange
         if ((symbol != null))
         {
             market = this.market(symbol);
-            request["base"] = new List<object>() {};
-            ((IList<object>)(request != null && request.ContainsKey("base") ? request["base"] : null)).Add((market.ContainsKey("baseId") ? market["baseId"] : null));
-            request["quote"] = new List<object>() {};
-            ((IList<object>)(request != null && request.ContainsKey("quote") ? request["quote"] : null)).Add((market.ContainsKey("quoteId") ? market["quoteId"] : null));
+            request["base"] = new List<object>() {(market.ContainsKey("baseId") ? market["baseId"] : null)};
+            request["quote"] = new List<object>() {(market.ContainsKey("quoteId") ? market["quoteId"] : null)};
         }
         if ((limit != null))
         {
             request["limit"] = Math.Min(limit.Value, 1000);
         }
+        if ((since != null))
+        {
+            request["start_time"] = this.numberToString((since * 1000000));
+        }
         IList<object> requestUntilOptionStringparamsUntilOptionStringVariable = (IList<object>)this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000);
         Dictionary<string, object> requestUntilOptionString = (Dictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[0];
         IDictionary<string, object> paramsUntilOptionString = ((IDictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[1]);
-        if ((since != null))
-        {
-            requestUntilOptionString["start_time"] = this.numberToString((since * 1000000));
-        }
         Dictionary<string, object> response = await this.privateTradingPostFullV1FillHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -2757,7 +2780,7 @@ public partial class grvt : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public async override Task<List<ccxt.Position>> FetchPositions(IList<object> symbols = null, object parameters = null)
+    public async override Task<List<ccxt.Position>> FetchPositions(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
@@ -2767,19 +2790,21 @@ public partial class grvt : Exchange
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         if ((symbolsNormalized != null))
         {
-            request["base"] = new List<object>() {};
-            request["quote"] = new List<object>() {};
+            List<object> baseIds = new List<object>() {};
+            List<object> quoteIds = new List<object>() {};
             for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
             {
                 string? symbol = ((string)symbolsNormalized[i]);
                 Dictionary<string, object> market = this.market(symbol);
-                if ((((market.ContainsKey("contract") ? market["contract"] : null) as bool?) != true))
+                if (!(this.safeBool(market, "contract", false) == true))
                 {
                     throw new BadRequest ((this.id + " fetchPositions() supports contract markets only")) ;
                 }
-                ((IList<object>)(request != null && request.ContainsKey("base") ? request["base"] : null)).Add((market.ContainsKey("baseId") ? market["baseId"] : null));
-                ((IList<object>)(request != null && request.ContainsKey("quote") ? request["quote"] : null)).Add((market.ContainsKey("quoteId") ? market["quoteId"] : null));
+                baseIds.Add((market.ContainsKey("baseId") ? market["baseId"] : null));
+                quoteIds.Add((market.ContainsKey("quoteId") ? market["quoteId"] : null));
             }
+            request["base"] = baseIds;
+            request["quote"] = quoteIds;
         }
         Dictionary<string, object> response = await this.privateTradingPostFullV1Positions(this.extend(request, parameters));
         //
@@ -2811,7 +2836,7 @@ public partial class grvt : Exchange
         return ccxt.BaseExchange.ToPositionList(this.parsePositions(result, symbolsNormalized));
     }
 
-    public override Dictionary<string, object> parsePosition(object position, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parsePosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
     {
         //
         //            {
@@ -2891,7 +2916,7 @@ public partial class grvt : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a list of [leverage structures]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public async override Task<ccxt.Leverages> FetchLeverages(IList<object> symbols = null, object parameters = null)
+    public async override Task<ccxt.Leverages> FetchLeverages(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
@@ -2911,7 +2936,7 @@ public partial class grvt : Exchange
         //            },
         //
         List<object> results = this.safeList(response, "results", new List<object>() {});
-        return ccxt.BaseExchange.ToLeverages(this.parseLeverages(results, symbols));
+        return new ccxt.Leverages(this.parseLeverages(results, symbols));
     }
 
     /**
@@ -2924,7 +2949,7 @@ public partial class grvt : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, object parameters = null)
+    public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -2944,10 +2969,10 @@ public partial class grvt : Exchange
         //        "success": true
         //    }
         //
-        return ccxt.BaseExchange.ToDict(this.parseLeverage(response, market));
+        return this.parseLeverage(response, market);
     }
 
-    public override Dictionary<string, object> parseLeverage(object leverage, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseLeverage(IDictionary<string, object> leverage, IDictionary<string, object> market = null)
     {
         //
         // setLeverage
@@ -2987,7 +3012,7 @@ public partial class grvt : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a list of [margin mode structures]{@link https://docs.ccxt.com/?id=margin-mode-structure}
      */
-    public async override Task<ccxt.MarginModes> FetchMarginModes(IList<object> symbols = null, object parameters = null)
+    public async override Task<ccxt.MarginModes> FetchMarginModes(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
@@ -3007,10 +3032,10 @@ public partial class grvt : Exchange
         //            },
         //
         List<object> results = this.safeList(response, "results", new List<object>() {});
-        return ccxt.BaseExchange.ToMarginModes(this.parseLeverages(results, symbols));
+        return new ccxt.MarginModes(this.parseLeverages(results, symbols));
     }
 
-    public override object parseMarginMode(object marginMode, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseMarginMode(IDictionary<string, object> marginMode, IDictionary<string, object> market = null)
     {
         //
         // fetchMarginModes
@@ -3044,16 +3069,16 @@ public partial class grvt : Exchange
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public async override Task<List<ccxt.FundingHistory>> FetchFundingHistory(string? symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.FundingHistory>> FetchFundingHistory(string? symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
-        (bool?, object) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
+        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
         bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = ((IDictionary<string, object>)paginateparamsPaginateVariable.Item2);
+        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingHistoryList(await this.fetchPaginatedCallDynamic("fetchFundingHistory", symbol, since, limit, paramsPaginate, 1000));
+            return await this.fetchPaginatedCallDynamic("fetchFundingHistory", this.FetchFundingHistory, symbol, since, limit, paramsPaginate, 1000);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "sub_account_id", this.getSubAccountId(paramsPaginate) },
@@ -3062,22 +3087,20 @@ public partial class grvt : Exchange
         if ((symbol != null))
         {
             market = this.market(symbol);
-            request["base"] = new List<object>() {};
-            ((IList<object>)(request != null && request.ContainsKey("base") ? request["base"] : null)).Add((market.ContainsKey("baseId") ? market["baseId"] : null));
-            request["quote"] = new List<object>() {};
-            ((IList<object>)(request != null && request.ContainsKey("quote") ? request["quote"] : null)).Add((market.ContainsKey("quoteId") ? market["quoteId"] : null));
+            request["base"] = new List<object>() {(market.ContainsKey("baseId") ? market["baseId"] : null)};
+            request["quote"] = new List<object>() {(market.ContainsKey("quoteId") ? market["quoteId"] : null)};
         }
         if ((limit != null))
         {
             request["limit"] = Math.Min(limit.Value, 1000);
         }
+        if ((since != null))
+        {
+            request["start_time"] = this.numberToString((since * 1000000));
+        }
         IList<object> requestUntilOptionStringparamsUntilOptionStringVariable = (IList<object>)this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000);
         Dictionary<string, object> requestUntilOptionString = (Dictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[0];
         IDictionary<string, object> paramsUntilOptionString = ((IDictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[1]);
-        if ((since != null))
-        {
-            requestUntilOptionString["start_time"] = this.numberToString((since * 1000000));
-        }
         Dictionary<string, object> response = await this.privateTradingPostFullV1FundingPaymentHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -3096,10 +3119,10 @@ public partial class grvt : Exchange
         //    }
         //
         List<object> result = this.safeList(response, "result", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingHistoryList(this.parseIncomes(result, market, since, limit));
+        return this.parseIncomes(result, market, since, limit);
     }
 
-    public override Dictionary<string, object> parseIncome(object income, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseIncome(IDictionary<string, object> income, IDictionary<string, object> market = null)
     {
         //
         //            {
@@ -3137,7 +3160,7 @@ public partial class grvt : Exchange
      * @param {int} [params.until] timestamp in ms of the latest item
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> FetchOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
@@ -3149,22 +3172,20 @@ public partial class grvt : Exchange
         if ((symbol != null))
         {
             market = this.market(symbol);
-            request["base"] = new List<object>() {};
-            ((IList<object>)(request != null && request.ContainsKey("base") ? request["base"] : null)).Add((market.ContainsKey("baseId") ? market["baseId"] : null));
-            request["quote"] = new List<object>() {};
-            ((IList<object>)(request != null && request.ContainsKey("quote") ? request["quote"] : null)).Add((market.ContainsKey("quoteId") ? market["quoteId"] : null));
+            request["base"] = new List<object>() {(market.ContainsKey("baseId") ? market["baseId"] : null)};
+            request["quote"] = new List<object>() {(market.ContainsKey("quoteId") ? market["quoteId"] : null)};
         }
         if ((limit != null))
         {
             request["limit"] = Math.Min(limit.Value, 1000);
         }
+        if ((since != null))
+        {
+            request["start_time"] = this.numberToString((since * 1000000));
+        }
         IList<object> requestUntilOptionStringparamsUntilOptionStringVariable = (IList<object>)this.handleUntilOptionString("end_time", request, parameters, 1000000);
         Dictionary<string, object> requestUntilOptionString = (Dictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[0];
         IDictionary<string, object> paramsUntilOptionString = ((IDictionary<string, object>)requestUntilOptionStringparamsUntilOptionStringVariable[1]);
-        if ((since != null))
-        {
-            requestUntilOptionString["start_time"] = this.numberToString((since * 1000000));
-        }
         Dictionary<string, object> response = await this.privateTradingPostFullV1OrderHistory(this.extend(requestUntilOptionString, paramsUntilOptionString));
         //
         //    {
@@ -3243,7 +3264,7 @@ public partial class grvt : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
@@ -3326,7 +3347,7 @@ public partial class grvt : Exchange
      * @param {string} [params.clientOrderId] client order id
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> FetchOrder(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> FetchOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
@@ -3342,7 +3363,7 @@ public partial class grvt : Exchange
         {
             request["order_id"] = id;
         }
-        object paramsOmitted = ((clientOrderId != null)) ? this.omit(parameters, "clientOrderId", "client_order_id") : parameters;
+        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)(((clientOrderId != null)) ? this.omit(parameters, "clientOrderId", "client_order_id") : parameters));
         Dictionary<string, object> response = await this.privateTradingPostFullV1Order(this.extend(request, paramsOmitted));
         //
         //    {
@@ -3406,7 +3427,7 @@ public partial class grvt : Exchange
         return this.parseOrder(result);
     }
 
-    public override ccxt.Order parseOrder(object order, IDictionary<string, object> market = null)
+    public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         // fetchOrders, fetchOpenOrders, fetchOrder, createOrder
@@ -3474,14 +3495,14 @@ public partial class grvt : Exchange
         //        "ack": true
         //    }
         //
-        if ((order != null && ((IDictionary<string, object>)order).ContainsKey("ack")))
+        if (!(this.safeBool(order, "ack") == null))
         {
             return this.safeOrder(new Dictionary<string, object>() {
                 { "info", order },
                 { "id", null },
             });
         }
-        bool? isMarket = this.safeBool(order, "is_market");
+        bool? isMarket = this.safeBool(order, "is_market", false);
         string orderType = "limit";
         if ((isMarket == true))
         {
@@ -3502,10 +3523,12 @@ public partial class grvt : Exchange
         List<object> filledAmounts = this.safeList(stateObj, "traded_size", new List<object>() {});
         List<object> avgPrices = this.safeList(stateObj, "avg_fill_price", new List<object>() {});
         int primaryOrderIndex = 0;
-        IDictionary<string, object> firstLeg = this.safeDict(legs, primaryOrderIndex);
+        IDictionary<string, object> firstLeg = this.safeDict(legs, 0, new Dictionary<string, object>() {});
+        int numLegs = legs.Count;
+        bool hasLeg = numLegs > 0;
         string? legMarketId = this.safeString(firstLeg, "instrument");
-        object marketResolved = ((firstLeg != null)) ? this.safeMarket(legMarketId, market) : market;
-        if ((firstLeg != null))
+        IDictionary<string, object> marketResolved = hasLeg ? this.safeMarket(legMarketId, market) : market;
+        if (hasLeg)
         {
             size = this.safeString(firstLeg, "size");
             bool? isBuyingAsset = this.safeBool(firstLeg, "is_buying_asset", false);
@@ -3588,7 +3611,7 @@ public partial class grvt : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> CancelAllOrders(string symbol = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> CancelAllOrders(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
@@ -3598,10 +3621,8 @@ public partial class grvt : Exchange
         if ((symbol != null))
         {
             Dictionary<string, object> market = this.market(symbol);
-            request["base"] = new List<object>() {};
-            ((IList<object>)(request != null && request.ContainsKey("base") ? request["base"] : null)).Add((market.ContainsKey("baseId") ? market["baseId"] : null));
-            request["quote"] = new List<object>() {};
-            ((IList<object>)(request != null && request.ContainsKey("quote") ? request["quote"] : null)).Add((market.ContainsKey("quoteId") ? market["quoteId"] : null));
+            request["base"] = new List<object>() {(market.ContainsKey("baseId") ? market["baseId"] : null)};
+            request["quote"] = new List<object>() {(market.ContainsKey("quoteId") ? market["quoteId"] : null)};
         }
         Dictionary<string, object> response = await this.privateTradingPostFullV1CancelAllOrders(this.extend(request, parameters));
         //
@@ -3626,7 +3647,7 @@ public partial class grvt : Exchange
      * @param {string} [params.clientOrderId] client order id
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarketsAndSignIn();
@@ -3642,7 +3663,7 @@ public partial class grvt : Exchange
         {
             request["order_id"] = id;
         }
-        object paramsOmitted = ((clientOrderId != null)) ? this.omit(parameters, "clientOrderId") : parameters;
+        IDictionary<string, object> paramsOmitted = ((clientOrderId != null)) ? this.omit(parameters, "clientOrderId") : parameters;
         Dictionary<string, object> response = await this.privateTradingPostFullV1CancelOrder(this.extend(request, paramsOmitted));
         //
         //    {
@@ -3668,18 +3689,19 @@ public partial class grvt : Exchange
         };
     }
 
-    public virtual object feeAmountMultiplier()
+    public virtual Int64? feeAmountMultiplier()
     {
         return this.convertToBigIntCustom("10000");  // multiply needed https://t.me/c/3396937126/88
     }
 
-    public virtual Dictionary<string, object> createSignedRequest(IDictionary<string, object> request, string? structureType, object currencyObj = null, string? signerAddress = null)
+    public virtual Dictionary<string, object> createSignedRequest(IDictionary<string, object> request, string? structureType, IDictionary<string, object>? currencyObj = null, string? signerAddress = null)
     {
         Dictionary<string, object> messageData = null;
+        IDictionary<string, object> requestSignature = this.safeDict(request, "signature", new Dictionary<string, object>() {});
         if ((structureType == "EIP712_TRANSFER_TYPE"))
         {
             Int64? amountMultiplier = this.convertToBigIntCustom("1000000");
-            object amountInt = ((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))((request != null && request.ContainsKey("num_tokens") ? request["num_tokens"] : null), amountMultiplier);
+            string? amountInt = Precise.stringMul(this.safeString(request, "num_tokens", "0"), this.numberToString(amountMultiplier));
             if ((currencyObj == null))
             {
                 throw new ExchangeError ((this.id + " createSignedRequest() missing currencyObj")) ;
@@ -3689,10 +3711,10 @@ public partial class grvt : Exchange
                 { "fromSubAccount", (request != null && request.ContainsKey("from_sub_account_id") ? request["from_sub_account_id"] : null) },
                 { "toAccount", (request != null && request.ContainsKey("to_account_id") ? request["to_account_id"] : null) },
                 { "toSubAccount", (request != null && request.ContainsKey("to_sub_account_id") ? request["to_sub_account_id"] : null) },
-                { "tokenCurrency", getValue(currencyObj, "numericId") },
+                { "tokenCurrency", (currencyObj != null && currencyObj.ContainsKey("numericId") ? currencyObj["numericId"] : null) },
                 { "numTokens", this.parseToInt(amountInt) },
-                { "nonce", getValue((request != null && request.ContainsKey("signature") ? request["signature"] : null), "nonce") },
-                { "expiration", getValue((request != null && request.ContainsKey("signature") ? request["signature"] : null), "expiration") },
+                { "nonce", (requestSignature != null && requestSignature.ContainsKey("nonce") ? requestSignature["nonce"] : null) },
+                { "expiration", (requestSignature != null && requestSignature.ContainsKey("expiration") ? requestSignature["expiration"] : null) },
             };
         } else if ((structureType == "EIP712_WITHDRAWAL_TYPE"))
         {
@@ -3704,10 +3726,10 @@ public partial class grvt : Exchange
             messageData = new Dictionary<string, object>() {
                 { "fromAccount", (request != null && request.ContainsKey("from_account_id") ? request["from_account_id"] : null) },
                 { "toEthAddress", (request != null && request.ContainsKey("to_eth_address") ? request["to_eth_address"] : null) },
-                { "tokenCurrency", getValue(currencyObj, "numericId") },
-                { "numTokens", this.parseToInt(((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))((request != null && request.ContainsKey("num_tokens") ? request["num_tokens"] : null), amountMultiplier)) },
-                { "nonce", getValue((request != null && request.ContainsKey("signature") ? request["signature"] : null), "nonce") },
-                { "expiration", getValue((request != null && request.ContainsKey("signature") ? request["signature"] : null), "expiration") },
+                { "tokenCurrency", (currencyObj != null && currencyObj.ContainsKey("numericId") ? currencyObj["numericId"] : null) },
+                { "numTokens", this.parseToInt(Precise.stringMul(this.safeString(request, "num_tokens", "0"), this.numberToString(amountMultiplier))) },
+                { "nonce", (requestSignature != null && requestSignature.ContainsKey("nonce") ? requestSignature["nonce"] : null) },
+                { "expiration", (requestSignature != null && requestSignature.ContainsKey("expiration") ? requestSignature["expiration"] : null) },
             };
         } else if ((structureType == "EIP712_ORDER_TYPE") || (structureType == "EIP712_ORDER_WITH_BUILDER_TYPE"))
         {
@@ -3718,35 +3740,49 @@ public partial class grvt : Exchange
             messageData = new Dictionary<string, object>() {
                 { "mainAccountID", (request != null && request.ContainsKey("main_account_id") ? request["main_account_id"] : null) },
                 { "builderAccountID", (request != null && request.ContainsKey("builder_account_id") ? request["builder_account_id"] : null) },
-                { "maxFutureFeeRate", this.parseToInt(((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(parseFloat((request != null && request.ContainsKey("max_futures_fee_rate") ? request["max_futures_fee_rate"] : null)), amountMultiplier)) },
-                { "maxSpotFeeRate", this.parseToInt(((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(parseFloat((request != null && request.ContainsKey("max_spot_fee_rate") ? request["max_spot_fee_rate"] : null)), amountMultiplier)) },
-                { "nonce", getValue((request != null && request.ContainsKey("signature") ? request["signature"] : null), "nonce") },
-                { "expiration", getValue((request != null && request.ContainsKey("signature") ? request["signature"] : null), "expiration") },
+                { "maxFutureFeeRate", this.parseToInt(Precise.stringMul(this.safeString(request, "max_futures_fee_rate", "0"), this.numberToString(amountMultiplier))) },
+                { "maxSpotFeeRate", this.parseToInt(Precise.stringMul(this.safeString(request, "max_spot_fee_rate", "0"), this.numberToString(amountMultiplier))) },
+                { "nonce", (requestSignature != null && requestSignature.ContainsKey("nonce") ? requestSignature["nonce"] : null) },
+                { "expiration", (requestSignature != null && requestSignature.ContainsKey("expiration") ? requestSignature["expiration"] : null) },
             };
         } else if ((structureType == "EIP712_WALLETLOGIN_TYPE"))
         {
             messageData = new Dictionary<string, object>() {
                 { "signer", (request != null && request.ContainsKey("address") ? request["address"] : null) },
-                { "nonce", getValue((request != null && request.ContainsKey("signature") ? request["signature"] : null), "nonce") },
-                { "expiration", getValue((request != null && request.ContainsKey("signature") ? request["signature"] : null), "expiration") },
+                { "nonce", (requestSignature != null && requestSignature.ContainsKey("nonce") ? requestSignature["nonce"] : null) },
+                { "expiration", (requestSignature != null && requestSignature.ContainsKey("expiration") ? requestSignature["expiration"] : null) },
             };
         }
         Dictionary<string, object> domainData = this.eipDomainData();
         Dictionary<string, object> definitions = this.eipDefinitions();
         byte[] ethEncodedMessage = this.ethEncodeStructuredData(domainData, (definitions != null && structureType != null && definitions.ContainsKey(structureType) ? definitions[structureType] : null), messageData);
-        string ethEncodedMessageHashed = ("0x" + (this.hash(ethEncodedMessage, keccak, "hex")));
         bool usesPrivKey = this.usesPrivateKey(); // py transpiler needs this line separated
         string? secretOrPrivkey = usesPrivKey ? this.privateKey : this.secret;
         string privateKeyWithoutZero = this.remove0xPrefix(secretOrPrivkey);
-        Dictionary<string, object> signature = ecdsa(this.remove0xPrefix(ethEncodedMessageHashed), privateKeyWithoutZero, secp256k1, null);
-        ((IDictionary<string,object>)(request != null && request.ContainsKey("signature") ? request["signature"] : null))["r"] = this.formatSignatureRS((signature != null && signature.ContainsKey("r") ? signature["r"] : null));
-        ((IDictionary<string,object>)(request != null && request.ContainsKey("signature") ? request["signature"] : null))["s"] = this.formatSignatureRS((signature != null && signature.ContainsKey("s") ? signature["s"] : null));
-        ((IDictionary<string,object>)(request != null && request.ContainsKey("signature") ? request["signature"] : null))["v"] = this.sum(27, (signature != null && signature.ContainsKey("v") ? signature["v"] : null));
-        ((IDictionary<string,object>)(request != null && request.ContainsKey("signature") ? request["signature"] : null))["signer"] = ((signerAddress == null)) ? this.ethGetAddressFromPrivateKey(("0x" + privateKeyWithoutZero)) : signerAddress;
+        Dictionary<string, object> signature = ecdsa(this.hash(ethEncodedMessage, keccak, "hex"), privateKeyWithoutZero, secp256k1, null);
+        string? rHex = this.safeString(signature, "r", "");
+        string? sHex = this.safeString(signature, "s", "");
+        Dictionary<string, object> signatureEntry = new Dictionary<string, object>() {
+            { "signer", null },
+            { "r", this.formatSignatureRS(rHex) },
+            { "s", this.formatSignatureRS(sHex) },
+            { "v", this.sum(27, (signature != null && signature.ContainsKey("v") ? signature["v"] : null)) },
+            { "expiration", (requestSignature != null && requestSignature.ContainsKey("expiration") ? requestSignature["expiration"] : null) },
+            { "nonce", (requestSignature != null && requestSignature.ContainsKey("nonce") ? requestSignature["nonce"] : null) },
+            { "chain_id", (requestSignature != null && requestSignature.ContainsKey("chain_id") ? requestSignature["chain_id"] : null) },
+        };
+        if ((signerAddress == null))
+        {
+            signatureEntry["signer"] = this.ethGetAddressFromPrivateKey(("0x" + privateKeyWithoutZero));
+        } else
+        {
+            signatureEntry["signer"] = signerAddress;
+        }
+        request["signature"] = signatureEntry;
         return ((Dictionary<string, object>)((object)(request)));
     }
 
-    public virtual string? formatSignatureRS(object value)
+    public virtual string? formatSignatureRS(string value)
     {
         string padded = (value as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0"));
         if (padded.StartsWith("0x"))
@@ -3761,7 +3797,7 @@ public partial class grvt : Exchange
     public virtual Dictionary<string, object> defaultSignature()
     {
         Int64? expirationSeconds = this.safeInteger(this.options, "expirationSeconds", 30);
-        object expiration = add((this.milliseconds() * 1000000), ((1000000 * expirationSeconds) * 1000));
+        object expiration = ((this.milliseconds() * 1000000) + ((1000000 * expirationSeconds) * 1000));
         return new Dictionary<string, object>() {
             { "signer", "" },
             { "r", "" },
@@ -3773,14 +3809,14 @@ public partial class grvt : Exchange
         };
     }
 
-    public virtual List<object> handleUntilOptionString(string key, IDictionary<string, object> request, object parameters = null, object multiplier = null)
+    public virtual List<object> handleUntilOptionString(string key, IDictionary<string, object> request, IDictionary<string, object>? parameters = null, Int64? multiplier = null)
     {
         parameters ??= new Dictionary<string, object>();
         multiplier ??= 1;
         Int64? until = this.safeInteger2(parameters, "until", "till");
         if ((until != null))
         {
-            request[(string)key] = this.numberToString(this.parseToInt(((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(until, multiplier)));
+            request[(string)key] = this.numberToString(this.parseToInt((until * multiplier)));
             return new List<object>() {request, this.omit(parameters, new List<object>() {"until", "till"})};
         }
         return new List<object>() {request, parameters};
@@ -3793,29 +3829,29 @@ public partial class grvt : Exchange
         return requestId;
     }
 
-    public override Dictionary<string, object> sign(string path, object api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> requestHeaders = null;
         string? requestBody = null;
-        object requestPath = path;
-        object query = this.omit(parameters, this.extractParams(requestPath));
-        object apiName = getValue(api, 0);
-        object apiUrl = this.safeString((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), apiName);
+        string requestPath = path;
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(requestPath));
+        string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
+        string? apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), apiName);
         if ((apiUrl == null))
         {
             throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
         }
-        object url = add(apiUrl, requestPath);
+        string url = (apiUrl + requestPath);
         string queryString = "";
         if ((method == "GET"))
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            if ((new List<object>(query.Keys)).Count > 0)
             {
                 queryString = this.urlencode(query);
-                url = (url + ("?" + queryString));
+                url = url + ("?" + queryString);
             }
         } else if ((method == "POST"))
         {
@@ -3826,9 +3862,7 @@ public partial class grvt : Exchange
             };
             // an empty params dict must serialize as an empty json object, not an empty json array,
             // php json_encode would produce [] here which the venue rejects with the same 1003 error
-            List<object> paramsKeys = new List<object>(((IDictionary<string,object>)parameters).Keys);
-            int paramsKeysLength = paramsKeys.Count;
-            if ((paramsKeysLength == 0))
+            if (((new List<object>(parameters.Keys)).Count == 0))
             {
                 requestBody = "{}";
             } else
@@ -3836,20 +3870,20 @@ public partial class grvt : Exchange
                 requestBody = this.json(parameters);
             }
         }
-        bool isPrivate = ((string)apiName).StartsWith("private");
+        bool isPrivate = apiName.StartsWith("private");
         if (isPrivate)
         {
             this.checkRequiredCredentials();
             if (queryString != "")
             {
-                requestPath = add(add(requestPath, "?"), queryString);
+                requestPath = ((path + "?") + queryString);
             }
-            requestHeaders = new Dictionary<string, object>() {
-                { "Content-Type", "application/json" },
-            };
-            if (((((string)requestPath).EndsWith("auth/api_key/login") == true)) || ((((string)requestPath).EndsWith("auth/wallet/login") == true)))
+            if (requestPath.EndsWith("auth/api_key/login") || requestPath.EndsWith("auth/wallet/login"))
             {
-                requestHeaders["Cookie"] = "rm=true;";
+                requestHeaders = new Dictionary<string, object>() {
+                    { "Content-Type", "application/json" },
+                    { "Cookie", "rm=true;" },
+                };
             } else
             {
                 string? accountId = this.safeString(this.options, "AuthAccountId");
@@ -3858,8 +3892,11 @@ public partial class grvt : Exchange
                 {
                     throw new AuthenticationError ((this.id + " : at first, you need to authenticate with exchange using signIn() method.")) ;
                 }
-                requestHeaders["Cookie"] = cookieValue;
-                requestHeaders["X-Grvt-Account-Id"] = accountId;
+                requestHeaders = new Dictionary<string, object>() {
+                    { "Content-Type", "application/json" },
+                    { "Cookie", cookieValue },
+                    { "X-Grvt-Account-Id", accountId },
+                };
             }
         }
         return new Dictionary<string, object>() {
@@ -3870,7 +3907,7 @@ public partial class grvt : Exchange
         };
     }
 
-    public override object handleErrors(object code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if (url.EndsWith("auth/api_key/login") || url.EndsWith("auth/wallet/login"))
         {
@@ -3879,8 +3916,7 @@ public partial class grvt : Exchange
             string? cookie = this.safeString2(headers, "Set-Cookie", "set-cookie");
             if ((cookie != null))
             {
-                object cookieValue = getValue(cookie.Split(new [] {";"}, StringSplitOptions.None).ToList<object>(), 0);
-                this.options["AuthCookieValue"] = cookieValue;
+                this.options["AuthCookieValue"] = this.safeString(cookie.Split(new [] {";"}, StringSplitOptions.None).ToList<object>(), 0, "");
             }
             if ((this.safeString(this.options, "AuthCookieValue") == null) || (this.safeString(this.options, "AuthAccountId") == null))
             {
@@ -3891,28 +3927,28 @@ public partial class grvt : Exchange
             string? errorCode = this.safeString(response, "code");
             if ((errorCode != null))
             {
-                string feedback = ((this.id + " ") + (body));
-                this.throwExactlyMatchedException((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("exact") ? ((IDictionary<string, object>)this.exceptions)["exact"] : null), errorCode, feedback);
+                string feedback = ((this.id + " ") + body);
+                this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
                 throw new ExchangeError (feedback) ;
             } else
             {
                 string? message = this.safeString(response, "message");
                 if ((message != null))
                 {
-                    string feedback = ((this.id + " ") + (body));
-                    this.throwBroadlyMatchedException((this.exceptions != null && ((IDictionary<string, object>)this.exceptions).ContainsKey("broad") ? ((IDictionary<string, object>)this.exceptions)["broad"] : null), message, feedback);
+                    string feedback = ((this.id + " ") + body);
+                    this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
                     throw new ExchangeError (feedback) ;
                 } else
                 {
                     string? status = this.safeString(response, "status");
                     if ((status != null) && status != "success")
                     {
-                        string feedback = ((this.id + " ") + (body));
+                        string feedback = ((this.id + " ") + body);
                         throw new ExchangeError (feedback) ;
                     }
                 }
             }
         }
-        return null;
+        return ((bool?)((object)(null)));
     }
 }

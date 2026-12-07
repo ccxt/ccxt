@@ -12,11 +12,10 @@ type Coinbase struct {
 
 func newCoinbase() *Coinbase {
 	p := &Coinbase{}
-	setDefaults(p)
 	return p
 }
 
-func (this *Coinbase) Describe() any {
+func (this *Coinbase) Describe() map[string]any {
 	return this.DeepExtend(this.Exchange.Describe(), map[string]any{
 		"id":        "coinbase",
 		"name":      "Coinbase Advanced",
@@ -486,8 +485,8 @@ func (this *Coinbase) Describe() any {
 				"tierBased":  true,
 				"percentage": true,
 				"tiers": map[string]any{
-					"taker": []any{[]any{this.ParseNumber("0"), this.ParseNumber("0.006")}, []any{this.ParseNumber("10000"), this.ParseNumber("0.004")}, []any{this.ParseNumber("50000"), this.ParseNumber("0.0025")}, []any{this.ParseNumber("100000"), this.ParseNumber("0.002")}, []any{this.ParseNumber("1000000"), this.ParseNumber("0.0018")}, []any{this.ParseNumber("15000000"), this.ParseNumber("0.0016")}, []any{this.ParseNumber("75000000"), this.ParseNumber("0.0012")}, []any{this.ParseNumber("250000000"), this.ParseNumber("0.0008")}, []any{this.ParseNumber("400000000"), this.ParseNumber("0.0005")}},
-					"maker": []any{[]any{this.ParseNumber("0"), this.ParseNumber("0.004")}, []any{this.ParseNumber("10000"), this.ParseNumber("0.0025")}, []any{this.ParseNumber("50000"), this.ParseNumber("0.0015")}, []any{this.ParseNumber("100000"), this.ParseNumber("0.001")}, []any{this.ParseNumber("1000000"), this.ParseNumber("0.0008")}, []any{this.ParseNumber("15000000"), this.ParseNumber("0.0006")}, []any{this.ParseNumber("75000000"), this.ParseNumber("0.0003")}, []any{this.ParseNumber("250000000"), this.ParseNumber("0.0")}, []any{this.ParseNumber("400000000"), this.ParseNumber("0.0")}},
+					"taker": []any{[]any{0.0, 0.006}, []any{10000.0, 0.004}, []any{50000.0, 0.0025}, []any{100000.0, 0.002}, []any{1000000.0, 0.0018}, []any{15000000.0, 0.0016}, []any{75000000.0, 0.0012}, []any{250000000.0, 0.0008}, []any{400000000.0, 0.0005}},
+					"maker": []any{[]any{0.0, 0.004}, []any{10000.0, 0.0025}, []any{50000.0, 0.0015}, []any{100000.0, 0.001}, []any{1000000.0, 0.0008}, []any{15000000.0, 0.0006}, []any{75000000.0, 0.0003}, []any{250000000.0, 0.0}, []any{400000000.0, 0.0}},
 				},
 			},
 		},
@@ -677,7 +676,7 @@ func (this *Coinbase) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ..
 	var defaultMethod *string = this.SafeString(this.Options, "fetchTime", "v2PublicGetTime")
 	var method *string = this.SafeString(params, "method", defaultMethod)
 	var paramsOmitted map[string]any = this.OmitDict(params, "method")
-	var response any = nil
+	var response map[string]any = nil
 	if method != nil && *method == "v2PublicGetTime" {
 
 		r := <-this.V2PublicGetTime(paramsOmitted)
@@ -693,14 +692,17 @@ func (this *Coinbase) fetchTimeBody(ch chan AsyncResult[*int64], optionalArgs ..
 		//         }
 		//     }
 		//
-		response = this.SafeDict(response, "data", map[string]any{})
+		response, _ = response["data"].(map[string]any)
+		if response == nil {
+			response = map[string]any{}
+		}
 	} else {
 
 		r1 := <-this.V3PublicGetBrokerageTime(paramsOmitted)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		response = r1.Raw
+		response = r1.Value
 	}
 
 	ch <- AsyncResult[*int64]{Value: this.SafeTimestamp2(response, "epoch", "epochSeconds")}
@@ -727,8 +729,8 @@ func (this *Coinbase) fetchAccountsBody(ch chan AsyncResult[[]Account], optional
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var method *string = this.SafeString(this.Options, "fetchAccounts", "fetchAccountsV3")
-	if method != nil && *method == "fetchAccountsV3" {
+	var method string = *this.SafeString(this.Options, "fetchAccounts", "fetchAccountsV3")
+	if method == "fetchAccountsV3" {
 
 		r := <-this.FetchAccountsV3Async(params)
 		if r.Err != nil {
@@ -767,7 +769,7 @@ func (this *Coinbase) fetchAccountsV2Body(ch chan AsyncResult[[]Account], option
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -795,7 +797,7 @@ func (this *Coinbase) fetchAccountsV2Body(ch chan AsyncResult[[]Account], option
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Value
+	var response map[string]any = r2.Value
 	//
 	//     {
 	//         "pagination": {
@@ -840,16 +842,21 @@ func (this *Coinbase) fetchAccountsV2Body(ch chan AsyncResult[[]Account], option
 	//         ]
 	//     }
 	//
-	var data []any = SafeListTypedDefault(response, "data", []any{})
-	var pagination map[string]any = SafeMapTyped(response, "pagination")
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
+	var pagination, _ = response["pagination"].(map[string]any)
 	var cursor *string = this.SafeString(pagination, "next_starting_after")
-	var accounts any = this.SafeList(response, "data", []any{})
-	var length int = GetArrayLength(accounts)
-	var lastIndex int64 = int64(length) - 1
-	var last any = this.SafeDict(accounts, lastIndex, map[string]any{})
-	if (cursor != nil) && (cursor == nil || *cursor != "") {
-		AddElementToObject(last, "next_starting_after", cursor)
-		AddElementToObject(accounts, lastIndex, last)
+	var accounts []any
+	accounts, _ = response["data"].([]any)
+	var length int = len(accounts)
+	if (length > 0) && (cursor != nil) && (cursor == nil || *cursor != "") {
+		var lastIndex int64 = int64(length) - 1
+		accounts[lastIndex] = this.Extend(this.SafeDict(accounts, lastIndex, map[string]any{}), map[string]any{
+			"next_starting_after": cursor,
+		})
 	}
 
 	ch <- AsyncResult[[]Account]{Value: AccountsFromList(this.ParseAccounts(data, paramsPaginate))}
@@ -867,7 +874,7 @@ func (this *Coinbase) fetchAccountsV3Body(ch chan AsyncResult[[]Account], option
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -879,11 +886,11 @@ func (this *Coinbase) fetchAccountsV3Body(ch chan AsyncResult[[]Account], option
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes66319 []any = r1.Value
-		if retRes66319 == nil {
+		var retRes66119 []any = r1.Value
+		if retRes66119 == nil {
 			ch <- AsyncResult[[]Account]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Account]{Value: AccountsFromList(retRes66319)}
+			ch <- AsyncResult[[]Account]{Value: AccountsFromList(retRes66119)}
 		}
 		return nil
 	}
@@ -926,14 +933,15 @@ func (this *Coinbase) fetchAccountsV3Body(ch chan AsyncResult[[]Account], option
 	//         "size": 9
 	//     }
 	//
-	var accounts any = this.SafeList(response, "accounts", []any{})
-	var accountsLength int = GetArrayLength(accounts)
+	var accounts []any
+	accounts, _ = response["accounts"].([]any)
+	var accountsLength int = len(accounts)
 	var cursor *string = this.SafeString(response, "cursor")
 	if (accountsLength > 0) && (cursor != nil) && (cursor == nil || *cursor != "") {
 		var lastIndex int64 = int64(accountsLength) - 1
-		var last any = this.SafeDict(accounts, lastIndex, map[string]any{})
-		AddElementToObject(last, "cursor", cursor)
-		AddElementToObject(accounts, lastIndex, last)
+		accounts[lastIndex] = this.Extend(this.SafeDict(accounts, lastIndex, map[string]any{}), map[string]any{
+			"cursor": cursor,
+		})
 	}
 
 	ch <- AsyncResult[[]Account]{Value: AccountsFromList(this.ParseAccounts(accounts, paramsPaginate))}
@@ -964,15 +972,10 @@ func (this *Coinbase) fetchPortfoliosBody(ch chan AsyncResult[[]Account], option
 		panic(r.Err)
 	}
 	var response map[string]any = r.Value
-	var portfolios []any = SafeListTyped(response, "portfolios")
+	var portfolios []map[string]any = this.SafeListMapsTyped(response, "portfolios")
 	var result []any = []any{}
 	for i := 0; i < len(portfolios); i++ {
-		var portfolio any = func() any {
-			if i >= 0 && i < len(portfolios) {
-				return DerefScalar(portfolios[i])
-			}
-			return nil
-		}()
+		var portfolio map[string]any = portfolios[i]
 		result = append(result, map[string]any{
 			"id":   this.SafeString(portfolio, "uuid"),
 			"type": this.SafeString(portfolio, "type"),
@@ -984,7 +987,7 @@ func (this *Coinbase) fetchPortfoliosBody(ch chan AsyncResult[[]Account], option
 	ch <- AsyncResult[[]Account]{Value: AccountsFromList(result)}
 	return nil
 }
-func (this *Coinbase) ParseAccount(account any) map[string]any {
+func (this *Coinbase) ParseAccount(account map[string]any) map[string]any {
 	//
 	// fetchAccountsV2
 	//
@@ -1042,22 +1045,22 @@ func (this *Coinbase) ParseAccount(account any) map[string]any {
 	//
 	var active *bool = this.SafeBool(account, "active")
 	var currencyIdV3 *string = this.SafeString(account, "currency")
-	var currency map[string]any = SafeMapTyped(account, "currency")
+	var currency, _ = account["currency"].(map[string]any)
 	var currencyId *string = this.SafeString(currency, "code", currencyIdV3)
 	var typeV3 *string = this.SafeString(account, "name")
 	var typeV2 *string = this.SafeString(account, "type")
-	var parts []string = Split(typeV3, " ")
-	return map[string]any{
-		"id": this.SafeString2(account, "id", "uuid"),
-		"type": func() any {
-			if active != nil {
-				return this.SafeStringLower(parts, 1)
-			}
-			return typeV2
-		}(),
+	var parts []string = strings.Split(*typeV3, " ")
+	var literal79415 map[string]any = map[string]any{
+		"id":   this.SafeString2(account, "id", "uuid"),
 		"code": this.SafeCurrencyCode(currencyId),
 		"info": account,
 	}
+	if active != nil {
+		literal79415["type"] = this.SafeStringLower(parts, 1)
+	} else {
+		literal79415["type"] = typeV2
+	}
+	return literal79415
 }
 
 /**
@@ -1083,12 +1086,12 @@ func (this *Coinbase) createDepositAddressBody(ch chan AsyncResult[DepositAddres
 	var paramsOmitted map[string]any = this.OmitDict(params, "account_id")
 	if accountId == nil {
 
-		r := <-this.LoadAccountsAsync()
+		r := <-this.LoadAccountsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		for i := 0; i < GetArrayLength(this.Accounts); i++ {
-			var account map[string]any = MapTyped(GetValue(this.Accounts, i))
+		for i := 0; i < len(this.Accounts); i++ {
+			var account, _ = this.Accounts[i].(map[string]any)
 			if (this.SafeString(account, "code") != nil && *this.SafeString(account, "code") == code) && (this.SafeString(account, "type") != nil && *this.SafeString(account, "type") == "wallet") {
 				accountId = this.SafeString(account, "id")
 				break
@@ -1102,11 +1105,11 @@ func (this *Coinbase) createDepositAddressBody(ch chan AsyncResult[DepositAddres
 		"account_id": accountId,
 	}
 
-	r1 := <-this.V2PrivatePostAccountsAccountIdAddresses(this.Extend(request, paramsOmitted))
-	if r1.Err != nil {
-		panic(r1.Err)
+	responseReply := <-this.V2PrivatePostAccountsAccountIdAddresses(this.Extend(request, paramsOmitted))
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
 	}
-	response := r1.Value
+	var response map[string]any = responseReply.Value
 	//
 	//     {
 	//         "data": {
@@ -1143,7 +1146,7 @@ func (this *Coinbase) createDepositAddressBody(ch chan AsyncResult[DepositAddres
 	//         }
 	//     }
 	//
-	var data map[string]any = SafeMapTyped(response, "data")
+	var data, _ = response["data"].(map[string]any)
 	var tag *string = this.SafeString(data, "destination_tag")
 	var address *string = this.SafeString(data, "address")
 
@@ -1152,7 +1155,7 @@ func (this *Coinbase) createDepositAddressBody(ch chan AsyncResult[DepositAddres
 		"tag":      tag,
 		"address":  address,
 		"network":  nil,
-		"info":     response,
+		"info":     responseReply.Raw,
 	})}
 	return nil
 }
@@ -1189,7 +1192,7 @@ func (this *Coinbase) fetchMySellsBody(ch chan AsyncResult[[]Trade], optionalArg
 	var request map[string]any = this.PrepareAccountRequest(limit, params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1200,8 +1203,12 @@ func (this *Coinbase) fetchMySellsBody(ch chan AsyncResult[[]Trade], optionalArg
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	sells := r1.Value
-	var sellsData []any = SafeListTypedDefault(sells, "data", []any{})
+	var sells map[string]any = r1.Value
+	var sellsData []any
+	sellsData, _ = sells["data"].([]any)
+	if sellsData == nil {
+		sellsData = []any{}
+	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(sellsData, nil, since, limit))}
 	return nil
@@ -1239,7 +1246,7 @@ func (this *Coinbase) fetchMyBuysBody(ch chan AsyncResult[[]Trade], optionalArgs
 	var request map[string]any = this.PrepareAccountRequest(limit, params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1250,8 +1257,12 @@ func (this *Coinbase) fetchMyBuysBody(ch chan AsyncResult[[]Trade], optionalArgs
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	buys := r1.Value
-	var buysData []any = SafeListTypedDefault(buys, "data", []any{})
+	var buys map[string]any = r1.Value
+	var buysData []any
+	buysData, _ = buys["data"].([]any)
+	if buysData == nil {
+		buysData = []any{}
+	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(buysData, nil, since, limit))}
 	return nil
@@ -1276,18 +1287,17 @@ func (this *Coinbase) fetchTransactionsWithMethodBody(ch chan AsyncResult[[]Tran
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	listRecv1217, _ := r.Value, r.Value != nil
-	var requestparamsValueVariable []any = listRecv1217
-	var request map[string]any = MapTyped(requestparamsValueVariable[0])
-	var paramsValue map[string]any = MapTyped(requestparamsValueVariable[1])
+	var requestparamsValueVariable []map[string]any = r.Value
+	var request map[string]any = requestparamsValueVariable[0]
+	var paramsValue map[string]any = requestparamsValueVariable[1]
 	if this.Markets == nil {
 
-		r1 := <-this.LoadMarketsAsync()
+		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 	}
-	var response any = nil
+	var response map[string]any = nil
 	if method == "v2PrivateGetAccountsAccountIdTransactions" {
 
 		r2 := <-this.V2PrivateGetAccountsAccountIdTransactions(this.Extend(request, paramsValue))
@@ -1311,7 +1321,7 @@ func (this *Coinbase) fetchTransactionsWithMethodBody(ch chan AsyncResult[[]Tran
 		response = r4.Value
 	}
 
-	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(GetValue(response, "data"), nil, since, limit))}
+	ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(this.ParseTransactions(this.SafeList(response, "data", []any{}), nil, since, limit))}
 	return nil
 }
 
@@ -1361,11 +1371,11 @@ func (this *Coinbase) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], o
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var retRes96615 []any = TransactionsToList(r1.Value)
-	if retRes96615 == nil {
+	var retRes96215 []any = TransactionsToList(r1.Value)
+	if retRes96215 == nil {
 		ch <- AsyncResult[[]Transaction]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes96615)}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes96215)}
 	}
 	return nil
 }
@@ -1416,11 +1426,11 @@ func (this *Coinbase) fetchDepositsBody(ch chan AsyncResult[[]Transaction], opti
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var retRes98815 []any = TransactionsToList(r1.Value)
-	if retRes98815 == nil {
+	var retRes98415 []any = TransactionsToList(r1.Value)
+	if retRes98415 == nil {
 		ch <- AsyncResult[[]Transaction]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes98815)}
+		ch <- AsyncResult[[]Transaction]{Value: TransactionsFromList(retRes98415)}
 	}
 	return nil
 }
@@ -1454,7 +1464,7 @@ func (this *Coinbase) fetchDepositsWithdrawalsBody(ch chan AsyncResult[[]Transac
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1477,7 +1487,7 @@ func (this *Coinbase) ParseTransactionStatus(status *string) *string {
 	}
 	return this.SafeString(statuses, status, status)
 }
-func (this *Coinbase) ParseTransaction(transaction any, optionalArgs ...any) Transaction {
+func (this *Coinbase) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
 	//
 	// fiat deposit
 	//
@@ -1636,28 +1646,35 @@ func (this *Coinbase) ParseTransaction(transaction any, optionalArgs ...any) Tra
 	var transactionType *string = this.SafeString(transaction, "type")
 	var amountAndCurrencyObject map[string]any = nil
 	var feeObject map[string]any = nil
-	var network map[string]any = SafeMapTyped(transaction, "network")
+	var network, _ = transaction["network"].(map[string]any)
 	if transactionType != nil && *transactionType == "send" {
-		amountAndCurrencyObject = this.SafeDictMap(network, "transaction_amount")
-		feeObject = this.SafeDictMap(network, "transaction_fee", map[string]any{})
+		amountAndCurrencyObject, _ = network["transaction_amount"].(map[string]any)
+		feeObject, _ = network["transaction_fee"].(map[string]any)
+		if feeObject == nil {
+			feeObject = map[string]any{}
+		}
 	} else {
-		amountAndCurrencyObject = this.SafeDictMap(transaction, "subtotal")
-		feeObject = this.SafeDictMap(transaction, "fee", map[string]any{})
+		amountAndCurrencyObject, _ = transaction["subtotal"].(map[string]any)
+		feeObject, _ = transaction["fee"].(map[string]any)
+		if feeObject == nil {
+			feeObject = map[string]any{}
+		}
 	}
 	if amountAndCurrencyObject == nil {
-		amountAndCurrencyObject = this.SafeDictMap(transaction, "amount")
+		amountAndCurrencyObject, _ = transaction["amount"].(map[string]any)
 	}
 	var amountString *string = this.SafeString(amountAndCurrencyObject, "amount")
 	var amountStringAbs *string = Precise.StringAbs(amountString)
 	var status *string = this.ParseTransactionStatus(this.SafeString(transaction, "status"))
 	if status == nil {
-		var committed *bool = this.SafeBool(transaction, "committed")
-		status = SafeStringPtr(func() string {
-			if committed != nil && *committed == true {
-				return "ok"
-			}
-			return "pending"
-		}())
+		var committed *bool = this.SafeBool(transaction, "committed", false)
+		var statusStr string
+		if committed != nil && *committed {
+			statusStr = "ok"
+		} else {
+			statusStr = "pending"
+		}
+		status = &statusStr
 	}
 	var id *string = this.SafeString(transaction, "id")
 	var currencyId *string = this.SafeString(amountAndCurrencyObject, "currency")
@@ -1667,12 +1684,14 @@ func (this *Coinbase) ParseTransaction(transaction any, optionalArgs ...any) Tra
 	var typeVar *string = resource
 	if !this.InArray(typeVar, []any{"deposit", "withdrawal"}) {
 		if Precise.StringGt(amountString, "0") {
-			typeVar = SafeStringPtr("deposit")
+			typeVarStr := "deposit"
+			typeVar = &typeVarStr
 		} else if Precise.StringLt(amountString, "0") {
-			typeVar = SafeStringPtr("withdrawal")
+			typeVarStr2 := "withdrawal"
+			typeVar = &typeVarStr2
 		}
 	}
-	var toObject map[string]any = SafeMapTyped(transaction, "to")
+	var toObject, _ = transaction["to"].(map[string]any)
 	var addressTo *string = this.SafeString(toObject, "address")
 	var networkId *string = this.SafeString(network, "network_name")
 	var code *string = this.SafeCurrencyCode(currencyId, currency)
@@ -1765,10 +1784,22 @@ func (this *Coinbase) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var symbol any = nil
-	var totalObject map[string]any = SafeMapTyped(trade, "total")
-	var amountObject map[string]any = SafeMapTyped(trade, "amount")
-	var subtotalObject map[string]any = SafeMapTyped(trade, "subtotal")
-	var feeObject map[string]any = SafeMapTyped(trade, "fee")
+	var totalObject map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		totalObject, _ = tradeMap["total"].(map[string]any)
+	}
+	var amountObject map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		amountObject, _ = tradeMap["amount"].(map[string]any)
+	}
+	var subtotalObject map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		subtotalObject, _ = tradeMap["subtotal"].(map[string]any)
+	}
+	var feeObject map[string]any
+	if tradeMap, ok := trade.(map[string]any); ok {
+		feeObject, _ = tradeMap["fee"].(map[string]any)
+	}
 	var marketId *string = this.SafeString(trade, "product_id")
 	var marketResolved map[string]any = this.SafeMarket(marketId, market, "-")
 	if marketResolved != nil {
@@ -1779,14 +1810,16 @@ func (this *Coinbase) ParseTrade(trade any, optionalArgs ...any) Trade {
 		if (baseId != nil) && (quoteId != nil) {
 			var base *string = this.SafeCurrencyCode(baseId)
 			var quote *string = this.SafeCurrencyCode(quoteId)
-			symbol = Add(Add(base, "/"), quote)
+			if (base != nil) && (quote != nil) {
+				symbol = *base + "/" + *quote
+			}
 		}
 	}
-	var sizeInQuote *bool = this.SafeBool(trade, "size_in_quote")
+	var sizeInQuote *bool = this.SafeBool(trade, "size_in_quote", false)
 	var v3Price *string = this.SafeString(trade, "price")
-	var v3Cost any = nil
+	var v3Cost *string = nil
 	var v3Amount *string = this.SafeString(trade, "size")
-	if sizeInQuote != nil && *sizeInQuote == true {
+	if sizeInQuote != nil && *sizeInQuote {
 		// calculate base size
 		v3Cost = v3Amount
 		v3Amount = Precise.StringDiv(v3Amount, v3Price)
@@ -1802,10 +1835,12 @@ func (this *Coinbase) ParseTrade(trade any, optionalArgs ...any) Trade {
 		priceString = v3Price
 	}
 	if (priceString != nil) && (amountString != nil) {
-		cost = Precise.StringMul(priceString, amountString)
+		var baseCost *string = Precise.StringMul(priceString, amountString)
 		var contractSize *string = this.SafeString(marketResolved, "contractSize")
 		if contractSize != nil {
-			cost = Precise.StringMul(cost, contractSize)
+			cost = Precise.StringMul(baseCost, contractSize)
+		} else {
+			cost = baseCost
 		}
 	} else {
 		cost = costString
@@ -1818,34 +1853,45 @@ func (this *Coinbase) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var datetime *string = this.SafeStringN(trade, []any{"created_at", "trade_time", "time"})
 	var side *string = this.SafeStringLower2(trade, "resource", "side")
 	var takerOrMaker *string = this.SafeStringLower(trade, "liquidity_indicator")
-	return this.SafeTrade(map[string]any{
+	var orderId *string = this.SafeString(trade, "order_id")
+	var entryId *string = this.SafeString(trade, "entry_id")
+	if (orderId == nil) && (entryId == nil) && (this.SafeString(trade, "resource") == nil) {
+		// public market trades carry the maker side, the unified side of a public trade is the taker side
+		if side != nil && *side == "buy" {
+			sideStr := "sell"
+			side = &sideStr
+		} else if side != nil && *side == "sell" {
+			sideStr2 := "buy"
+			side = &sideStr2
+		}
+	}
+	var literal136231 map[string]any = map[string]any{
 		"info":      trade,
 		"id":        this.SafeString2(trade, "id", "trade_id"),
-		"order":     this.SafeString(trade, "order_id"),
+		"order":     orderId,
 		"timestamp": this.Parse8601(datetime),
 		"datetime":  datetime,
 		"symbol":    symbol,
 		"type":      nil,
-		"side": func() any {
-			if side != nil && *side == "unknown_order_side" {
-				return nil
-			}
-			return side
-		}(),
-		"takerOrMaker": func() any {
-			if takerOrMaker != nil && *takerOrMaker == "unknown_liquidity_indicator" {
-				return nil
-			}
-			return takerOrMaker
-		}(),
-		"price":  priceString,
-		"amount": amountString,
-		"cost":   cost,
+		"price":     priceString,
+		"amount":    amountString,
+		"cost":      cost,
 		"fee": map[string]any{
 			"cost":     feeCost,
 			"currency": this.SafeCurrencyCode(feeCurrencyId),
 		},
-	})
+	}
+	if side != nil && *side == "unknown_order_side" {
+		literal136231["side"] = nil
+	} else {
+		literal136231["side"] = side
+	}
+	if takerOrMaker != nil && *takerOrMaker == "unknown_liquidity_indicator" {
+		literal136231["takerOrMaker"] = nil
+	} else {
+		literal136231["takerOrMaker"] = takerOrMaker
+	}
+	return this.SafeTrade(literal136231)
 }
 
 /**
@@ -1877,19 +1923,19 @@ func (this *Coinbase) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 			panic(r.Err)
 		}
 	}
-	var method *string = this.SafeString(this.Options, "fetchMarkets", "fetchMarketsV3")
-	if method != nil && *method == "fetchMarketsV3" {
+	var method string = *this.SafeString(this.Options, "fetchMarkets", "fetchMarketsV3")
+	if method == "fetchMarketsV3" {
 
 		r1 := <-this.FetchMarketsV3Async(params)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		listRecv1782, _ := MarketInterfacesToList(r1.Value), r1.Value != nil
-		var retRes139019 []any = listRecv1782
-		if retRes139019 == nil {
+		retRes140019Recv, _ := MarketInterfacesToList(r1.Value), r1.Value != nil
+		var retRes140019 []any = retRes140019Recv
+		if retRes140019 == nil {
 			ch <- AsyncResult[[]MarketInterface]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(retRes139019)}
+			ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(retRes140019)}
 		}
 		return nil
 	}
@@ -1898,12 +1944,12 @@ func (this *Coinbase) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	listRecv1791, _ := MarketInterfacesToList(r2.Value), r2.Value != nil
-	var retRes139215 []any = listRecv1791
-	if retRes139215 == nil {
+	retRes140215Recv, _ := MarketInterfacesToList(r2.Value), r2.Value != nil
+	var retRes140215 []any = retRes140215Recv
+	if retRes140215 == nil {
 		ch <- AsyncResult[[]MarketInterface]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(retRes139215)}
+		ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(retRes140215)}
 	}
 	return nil
 }
@@ -1923,11 +1969,14 @@ func (this *Coinbase) fetchMarketsV2Body(ch chan AsyncResult[[]MarketInterface],
 		panic(r.Err)
 	}
 	var response map[string]any = StructResultMap(r.Value, CurrenciesToMap)
-	var currencies map[string]any = SafeMapTyped(response, "currencies")
-	var exchangeRates map[string]any = SafeMapTyped(response, "exchangeRates")
-	var data []any = SafeListTyped(currencies, "data")
+	var currencies, _ = response["currencies"].(map[string]any)
+	var exchangeRates, _ = response["exchangeRates"].(map[string]any)
+	var data, _ = currencies["data"].([]any)
 	var dataById map[string]any = this.IndexBy(data, "id")
-	var rates map[string]any = SafeMapTyped(this.SafeDict(exchangeRates, "data", map[string]any{}), "rates")
+	var rates map[string]any
+	if m1, ok1 := exchangeRates["data"].(map[string]any); ok1 {
+		rates, _ = m1["rates"].(map[string]any)
+	}
 	var baseIds []string = nil
 	if rates != nil {
 		baseIds = make([]string, 0, len(rates))
@@ -1938,30 +1987,25 @@ func (this *Coinbase) fetchMarketsV2Body(ch chan AsyncResult[[]MarketInterface],
 	var result []any = []any{}
 	for i := 0; i < len(baseIds); i++ {
 		var baseId string = baseIds[i]
-		var base *string = this.SafeCurrencyCode(baseId)
+		var base *string = this.SafeCurrencyCode(&baseId)
 		if base == nil {
 			continue
 		}
 		var typeVar string = "crypto"
-		if func() bool { _, ok := dataById[baseId]; return ok }() {
+		if _, ok := dataById[baseId]; ok {
 			typeVar = "fiat"
 		}
 		// https://github.com/ccxt/ccxt/issues/6066
 		if typeVar == "crypto" {
 			for j := 0; j < len(data); j++ {
-				var quoteCurrency any = func() any {
-					if j >= 0 && j < len(data) {
-						return DerefScalar(data[j])
-					}
-					return nil
-				}()
+				var quoteCurrency, _ = data[j].(map[string]any)
 				var quoteId *string = this.SafeString(quoteCurrency, "id")
 				var quote *string = this.SafeCurrencyCode(quoteId)
-				if quote == nil {
+				if (quote == nil) || (quoteId == nil) {
 					continue
 				}
 				result = append(result, this.SafeMarketStructure(map[string]any{
-					"id":             Add(baseId+"-", quoteId),
+					"id":             baseId + "-" + *quoteId,
 					"symbol":         *base + "/" + *quote,
 					"base":           base,
 					"quote":          quote,
@@ -1972,8 +2016,8 @@ func (this *Coinbase) fetchMarketsV2Body(ch chan AsyncResult[[]MarketInterface],
 					"type":           "spot",
 					"spot":           true,
 					"margin":         false,
-					"swap":           true,
-					"future":         true,
+					"swap":           false,
+					"future":         false,
 					"option":         false,
 					"active":         nil,
 					"contract":       false,
@@ -2026,7 +2070,7 @@ func (this *Coinbase) fetchMarketsV3Body(ch chan AsyncResult[[]MarketInterface],
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	usePrivate, paramsUsePrivate := this.HandleOptionBoolAndParams(params, "fetchMarkets", "usePrivate", false)
-	var spotUnresolvedPromises []any = []any{}
+	var spotUnresolvedPromises []<-chan EndpointResult[map[string]any]
 	if usePrivate {
 		spotUnresolvedPromises = append(spotUnresolvedPromises, this.V3PrivateGetBrokerageProducts(paramsUsePrivate))
 	} else {
@@ -2104,12 +2148,12 @@ func (this *Coinbase) fetchMarketsV3Body(ch chan AsyncResult[[]MarketInterface],
 	//    }
 	//
 
-	r := <-promiseAll(spotUnresolvedPromises)
+	r := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](spotUnresolvedPromises...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var promises []any = ListTyped(r.Value)
-	var unresolvedContractPromises []any = []any{}
+	var promises []map[string]any = r.Value
+	var unresolvedContractPromises []<-chan EndpointResult[map[string]any]
 
 	{
 		func(this *Coinbase) (ret_ any) {
@@ -2120,20 +2164,20 @@ func (this *Coinbase) fetchMarketsV3Body(ch chan AsyncResult[[]MarketInterface],
 					}
 					ret_ = func(this *Coinbase) any {
 						// catch block:
-						unresolvedContractPromises = []any{} // the sync version of ccxt won't have the promise.all line so the request is made here. Some users can't access perpetual products
+						unresolvedContractPromises = []<-chan EndpointResult[map[string]any]{} // the sync version of ccxt won't have the promise.all line so the request is made here. Some users can't access perpetual products
 						return nil
 					}(this)
 				}
 			}()
 			// try block:
-			unresolvedContractPromises = []any{this.V3PublicGetBrokerageMarketProducts(this.Extend(paramsUsePrivate, map[string]any{
+			unresolvedContractPromises = []<-chan EndpointResult[map[string]any]{this.V3PublicGetBrokerageMarketProducts(this.Extend(paramsUsePrivate, map[string]any{
 				"product_type": "FUTURE",
 			}))}
 			return nil
 		}(this)
 
 	}
-	var contractPromises any = nil
+	var contractPromises []map[string]any = nil
 
 	{
 		func(this *Coinbase) (ret_ any) {
@@ -2144,14 +2188,14 @@ func (this *Coinbase) fetchMarketsV3Body(ch chan AsyncResult[[]MarketInterface],
 					}
 					ret_ = func(this *Coinbase) any {
 						// catch block:
-						contractPromises = []any{}
+						contractPromises = []map[string]any{}
 						return nil
 					}(this)
 				}
 			}()
 			// try block:
 
-			r1 := <-promiseAll(unresolvedContractPromises)
+			r1 := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](unresolvedContractPromises...)
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
@@ -2160,12 +2204,22 @@ func (this *Coinbase) fetchMarketsV3Body(ch chan AsyncResult[[]MarketInterface],
 		}(this)
 
 	}
-	var spot map[string]any = SafeMapTyped(promises, 0)
-	var fees map[string]any = SafeMapTyped(promises, 1)
-	var expiringFutures map[string]any = SafeMapTyped(contractPromises, 0)
-	var perpetualFutures map[string]any = SafeMapTyped(contractPromises, 1)
-	var expiringFees map[string]any = SafeMapTyped(contractPromises, 0)
-	var perpetualFees map[string]any = SafeMapTyped(contractPromises, 1)
+	var spot map[string]any
+	if 0 < len(promises) {
+		spot = promises[0]
+	}
+	var fees map[string]any
+	if 1 < len(promises) {
+		fees = promises[1]
+	}
+	var expiringFutures map[string]any
+	if 0 < len(contractPromises) {
+		expiringFutures = contractPromises[0]
+	}
+	var perpetualFutures map[string]any
+	if 1 < len(contractPromises) {
+		perpetualFutures = contractPromises[1]
+	}
 	//
 	//     {
 	//         "total_volume": 0,
@@ -2185,74 +2239,68 @@ func (this *Coinbase) fetchMarketsV3Body(ch chan AsyncResult[[]MarketInterface],
 	//         "coinbase_pro_fees": 0
 	//     }
 	//
-	var feeTier map[string]any = this.SafeDictMap(fees, "fee_tier", map[string]any{})
-	var expiringFeeTier map[string]any = this.SafeDictMap(expiringFees, "fee_tier", map[string]any{})   // fee tier null?
-	var perpetualFeeTier map[string]any = this.SafeDictMap(perpetualFees, "fee_tier", map[string]any{}) // fee tier null?
-	var data []any = SafeListTyped(spot, "products")
+	var feeTier map[string]any
+	feeTier, _ = fees["fee_tier"].(map[string]any)
+	if feeTier == nil {
+		feeTier = map[string]any{}
+	}
+	var data []any
+	data, _ = spot["products"].([]any)
 	var result []any = []any{}
 	for i := 0; i < len(data); i++ {
-		var spotMarket map[string]any = this.ParseSpotMarket(func() any {
-			if i >= 0 && i < len(data) {
-				return DerefScalar(data[i])
-			}
-			return nil
-		}(), feeTier)
+		dataDict161053, _ := data[i].(map[string]any)
+		if dataDict161053 == nil {
+			dataDict161053 = map[string]any{}
+		}
+		var spotMarket map[string]any = this.ParseSpotMarket(dataDict161053, feeTier)
 		if spotMarket != nil {
 			result = append(result, spotMarket)
 		}
 	}
-	var futureData []any = SafeListTyped(expiringFutures, "products")
+	var futureData, _ = expiringFutures["products"].([]any)
 	for i := 0; i < len(futureData); i++ {
-		var futureMarket map[string]any = this.ParseContractMarket(func() any {
-			if i >= 0 && i < len(futureData) {
-				return DerefScalar(futureData[i])
-			}
-			return nil
-		}(), expiringFeeTier)
+		futureDataDict161759, _ := futureData[i].(map[string]any)
+		if futureDataDict161759 == nil {
+			futureDataDict161759 = map[string]any{}
+		}
+		var futureMarket map[string]any = this.ParseContractMarket(futureDataDict161759)
 		if futureMarket != nil {
 			result = append(result, futureMarket)
 		}
 	}
-	var perpetualData []any = SafeListTyped(perpetualFutures, "products")
+	var perpetualData, _ = perpetualFutures["products"].([]any)
 	for i := 0; i < len(perpetualData); i++ {
-		var perpetualMarket map[string]any = this.ParseContractMarket(func() any {
-			if i >= 0 && i < len(perpetualData) {
-				return DerefScalar(perpetualData[i])
-			}
-			return nil
-		}(), perpetualFeeTier)
+		perpetualDataDict162462, _ := perpetualData[i].(map[string]any)
+		if perpetualDataDict162462 == nil {
+			perpetualDataDict162462 = map[string]any{}
+		}
+		var perpetualMarket map[string]any = this.ParseContractMarket(perpetualDataDict162462)
 		if perpetualMarket != nil {
 			result = append(result, perpetualMarket)
 		}
 	}
 	var newMarkets []any = []any{}
 	for i := 0; i < len(result); i++ {
-		var market any = func() any {
-			if i >= 0 && i < len(result) {
-				return DerefScalar(result[i])
-			}
-			return nil
-		}()
-		var info map[string]any = SafeMapTyped(market, "info")
-		var realMarketIds []any = SafeListTyped(info, "alias_to")
+		var market map[string]any
+		market, _ = result[i].(map[string]any)
+		var info, _ = market["info"].(map[string]any)
+		var realMarketIds, _ = info["alias_to"].([]any)
 		var length int = len(realMarketIds)
 		if length > 0 {
-			AddElementToObject(market, "alias", func() any {
-				if 0 >= 0 && 0 < len(realMarketIds) {
-					return DerefScalar(realMarketIds[0])
-				}
-				return nil
-			}())
+			newMarkets = append(newMarkets, this.Extend(market, map[string]any{
+				"alias": realMarketIds[0],
+			}))
 		} else {
-			AddElementToObject(market, "alias", nil)
+			newMarkets = append(newMarkets, this.Extend(market, map[string]any{
+				"alias": nil,
+			}))
 		}
-		newMarkets = append(newMarkets, market)
 	}
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(newMarkets)}
 	return nil
 }
-func (this *Coinbase) ParseSpotMarket(market any, feeTier map[string]any) map[string]any {
+func (this *Coinbase) ParseSpotMarket(market map[string]any, feeTier map[string]any) map[string]any {
 	//
 	//         {
 	//             "product_id": "TONE-USD",
@@ -2293,22 +2341,26 @@ func (this *Coinbase) ParseSpotMarket(market any, feeTier map[string]any) map[st
 		return nil
 	}
 	var marketType *string = this.SafeStringLower(market, "product_type")
-	var tradingDisabled *bool = this.SafeBool(market, "trading_disabled")
-	var stablePairs any = this.SafeList(this.Options, "stablePairs", []any{})
+	var tradingDisabled *bool = this.SafeBool(market, "trading_disabled", false)
+	var stablePairs []any
+	stablePairs, _ = this.Options["stablePairs"].([]any)
+	if stablePairs == nil {
+		stablePairs = []any{}
+	}
 	var defaultTakerFee *float64 = this.SafeNumber(this.Fees["trading"], "taker")
 	var defaultMakerFee *float64 = this.SafeNumber(this.Fees["trading"], "maker")
-	var takerFee any = func() any {
-		if this.InArray(id, stablePairs) {
-			return 0.00001
-		}
-		return this.SafeNumber(feeTier, "taker_fee_rate", defaultTakerFee)
-	}()
-	var makerFee any = func() any {
-		if this.InArray(id, stablePairs) {
-			return 0
-		}
-		return this.SafeNumber(feeTier, "maker_fee_rate", defaultMakerFee)
-	}()
+	var takerFee any
+	if this.InArray(id, stablePairs) {
+		takerFee = 0.00001
+	} else {
+		takerFee = this.SafeNumber(feeTier, "taker_fee_rate", defaultTakerFee)
+	}
+	var makerFee any
+	if this.InArray(id, stablePairs) {
+		makerFee = 0
+	} else {
+		makerFee = this.SafeNumber(feeTier, "maker_fee_rate", defaultMakerFee)
+	}
 	return this.SafeMarketStructure(map[string]any{
 		"id":             id,
 		"symbol":         *base + "/" + *quote,
@@ -2361,7 +2413,7 @@ func (this *Coinbase) ParseSpotMarket(market any, feeTier map[string]any) map[st
 		"info":    market,
 	})
 }
-func (this *Coinbase) ParseContractMarket(market any, feeTier map[string]any) map[string]any {
+func (this *Coinbase) ParseContractMarket(market map[string]any, optionalArgs ...any) map[string]any {
 	// expiring
 	//
 	//        {
@@ -2482,8 +2534,10 @@ func (this *Coinbase) ParseContractMarket(market any, feeTier map[string]any) ma
 	// if (this.safeString (market, 'product_venue') === 'INTX') {
 	//     return undefined; // INTX perpetuals were retired from Advanced Trade on 2026-10-01, they trade via coinbaseinternational now
 	// }
+	var feeTier map[string]any = GetArgMap(optionalArgs, 0, nil)
+	_ = feeTier
 	var id *string = this.SafeString(market, "product_id")
-	var futureProductDetails map[string]any = SafeMapTyped(market, "future_product_details")
+	var futureProductDetails, _ = market["future_product_details"].(map[string]any)
 	var contractExpiryType *string = this.SafeString(futureProductDetails, "contract_expiry_type")
 	var contractSize *float64 = this.SafeNumber(futureProductDetails, "contract_size")
 	var contractExpire *string = this.SafeString(futureProductDetails, "contract_expiry")
@@ -2501,8 +2555,8 @@ func (this *Coinbase) ParseContractMarket(market any, feeTier map[string]any) ma
 	if (base == nil) || (quote == nil) {
 		return nil
 	}
-	var isDisabled *bool = this.SafeBool(market, "is_disabled")
-	var tradingDisabled bool = (isDisabled != nil && *isDisabled == true) || (this.SafeBool(market, "trading_disabled") != nil && *this.SafeBool(market, "trading_disabled") == true)
+	var isDisabled *bool = this.SafeBool(market, "is_disabled", false)
+	var tradingDisabled bool = (isDisabled != nil && *isDisabled) || (this.SafeBool(market, "trading_disabled") != nil && *this.SafeBool(market, "trading_disabled") == true)
 	var symbol string = *base + "/" + *quote
 	var typeVar string
 	if isSwap {
@@ -2514,25 +2568,20 @@ func (this *Coinbase) ParseContractMarket(market any, feeTier map[string]any) ma
 	}
 	var takerFeeRate *float64 = this.SafeNumber(feeTier, "taker_fee_rate")
 	var makerFeeRate *float64 = this.SafeNumber(feeTier, "maker_fee_rate")
-	var taker *float64 = func() *float64 {
-		if (takerFeeRate != nil) && (takerFeeRate == nil || *takerFeeRate != 0) {
-			return takerFeeRate
-		}
-		if derefNum, isNum := this.ParseNumber("0.06").(float64); isNum {
-			return &derefNum
-		}
-		return nil
-	}()
-	var maker *float64 = func() *float64 {
-		if (makerFeeRate != nil) && (makerFeeRate == nil || *makerFeeRate != 0) {
-			return makerFeeRate
-		}
-		if derefNum, isNum := this.ParseNumber("0.04").(float64); isNum {
-			return &derefNum
-		}
-		return nil
-	}()
-	return this.SafeMarketStructure(map[string]any{
+	// CDE charges a fixed USD fee per side per contract, not a rate; 0.0002 approximates it for nano contracts
+	var taker *float64
+	if (takerFeeRate != nil) && (takerFeeRate == nil || *takerFeeRate != 0) {
+		taker = takerFeeRate
+	} else {
+		taker = this.ParseNumber("0.0002")
+	}
+	var maker *float64
+	if (makerFeeRate != nil) && (makerFeeRate == nil || *makerFeeRate != 0) {
+		maker = makerFeeRate
+	} else {
+		maker = this.ParseNumber("0.0002")
+	}
+	var literal190041 map[string]any = map[string]any{
 		"id":           id,
 		"symbol":       symbol,
 		"base":         base,
@@ -2554,20 +2603,8 @@ func (this *Coinbase) ParseContractMarket(market any, feeTier map[string]any) ma
 		"taker":        taker,
 		"maker":        maker,
 		"contractSize": contractSize,
-		"expiry": func() any {
-			if isSwap {
-				return nil
-			}
-			return expireTimestamp
-		}(),
-		"expiryDatetime": func() any {
-			if isSwap {
-				return nil
-			}
-			return expireDateTime
-		}(),
-		"strike":     nil,
-		"optionType": nil,
+		"strike":       nil,
+		"optionType":   nil,
 		"precision": map[string]any{
 			"amount": this.SafeNumber(market, "base_increment"),
 			"price":  this.SafeNumber2(market, "price_increment", "quote_increment"),
@@ -2592,7 +2629,18 @@ func (this *Coinbase) ParseContractMarket(market any, feeTier map[string]any) ma
 		},
 		"created": nil,
 		"info":    market,
-	})
+	}
+	if isSwap {
+		literal190041["expiry"] = nil
+	} else {
+		literal190041["expiry"] = expireTimestamp
+	}
+	if isSwap {
+		literal190041["expiryDatetime"] = nil
+	} else {
+		literal190041["expiryDatetime"] = expireDateTime
+	}
+	return this.SafeMarketStructure(literal190041)
 }
 func (this *Coinbase) FetchCurrenciesFromCacheAsync(optionalArgs ...any) <-chan AsyncResult[Currencies] {
 	ch := make(chan AsyncResult[Currencies], 1)
@@ -2604,19 +2652,26 @@ func (this *Coinbase) fetchCurrenciesFromCacheBody(ch chan AsyncResult[Currencie
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var options any = this.SafeDict(this.Options, "fetchCurrencies", map[string]any{})
+	var options map[string]any
+	options, _ = this.Options["fetchCurrencies"].(map[string]any)
+	if options == nil {
+		options = map[string]any{}
+	}
 	var timestamp *int64 = this.SafeInteger(options, "timestamp")
 	var expires int64 = *this.SafeInteger(options, "expires", 1000)
 	var now int64 = this.Milliseconds()
 	if (timestamp == nil) || ((now - *timestamp) > expires) {
-		var promises []any = []any{this.V2PublicGetCurrencies(params), this.V2PublicGetCurrenciesCrypto(params)}
+		var promises []<-chan EndpointResult[map[string]any] = []<-chan EndpointResult[map[string]any]{this.V2PublicGetCurrencies(params), this.V2PublicGetCurrenciesCrypto(params)}
 
-		r := <-promiseAll(promises)
+		r := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](promises...)
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var promisesResult []any = ListTyped(r.Value)
-		var fiatResponse map[string]any = SafeMapTyped(promisesResult, 0)
+		var promisesResult []map[string]any = r.Value
+		var fiatResponse map[string]any
+		if 0 < len(promisesResult) {
+			fiatResponse = promisesResult[0]
+		}
 		//
 		//    [
 		//        "data": {
@@ -2627,7 +2682,10 @@ func (this *Coinbase) fetchCurrenciesFromCacheBody(ch chan AsyncResult[Currencie
 		//        ...
 		//    ]
 		//
-		var cryptoResponse map[string]any = SafeMapTyped(promisesResult, 1)
+		var cryptoResponse map[string]any
+		if 1 < len(promisesResult) {
+			cryptoResponse = promisesResult[1]
+		}
 		//
 		//    {
 		//        asset_id: '9476e3be-b731-47fa-82be-347fabc573d9',
@@ -2640,22 +2698,34 @@ func (this *Coinbase) fetchCurrenciesFromCacheBody(ch chan AsyncResult[Currencie
 		//        address_regex: '^(?:0x)?[0-9a-fA-F]{40}$'
 		//    }
 		//
-		var fiatData []any = SafeListTypedDefault(fiatResponse, "data", []any{})
-		var cryptoData []any = SafeListTypedDefault(cryptoResponse, "data", []any{})
+		var fiatData []any
+		fiatData, _ = fiatResponse["data"].([]any)
+		if fiatData == nil {
+			fiatData = []any{}
+		}
+		var cryptoData []any
+		cryptoData, _ = cryptoResponse["data"].([]any)
+		if cryptoData == nil {
+			cryptoData = []any{}
+		}
 
 		r1 := <-this.V2PublicGetExchangeRates(params)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		exchangeRates := r1.Value
-		this.Options.Store("fetchCurrencies", this.Extend(options, map[string]any{
+		exchangeRates := r1.Raw
+		this.Options["fetchCurrencies"] = this.Extend(options, map[string]any{
 			"currencies":    this.ArrayConcat(fiatData, cryptoData),
 			"exchangeRates": exchangeRates,
 			"timestamp":     now,
-		}))
+		})
 	}
 
-	ch <- AsyncResult[Currencies]{Value: CurrenciesFromMap(this.SafeDictMap(this.Options, "fetchCurrencies", map[string]any{}))}
+	optionsDict, _ := this.Options["fetchCurrencies"].(map[string]any)
+	if optionsDict == nil {
+		optionsDict = map[string]any{}
+	}
+	ch <- AsyncResult[Currencies]{Value: CurrenciesFromMap(optionsDict)}
 	return nil
 }
 
@@ -2678,14 +2748,17 @@ func (this *Coinbase) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var promises []any = []any{this.V2PublicGetCurrencies(params), this.V2PublicGetCurrenciesCrypto(params), this.V2PublicGetExchangeRates(params)}
+	var promises []<-chan EndpointResult[map[string]any] = []<-chan EndpointResult[map[string]any]{this.V2PublicGetCurrencies(params), this.V2PublicGetCurrenciesCrypto(params), this.V2PublicGetExchangeRates(params)}
 
-	r := <-promiseAll(promises)
+	r := <-PromiseAllTyped[map[string]any, EndpointResult[map[string]any]](promises...)
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var promisesResult []any = ListTyped(r.Value)
-	var fiatResponse map[string]any = SafeMapTyped(promisesResult, 0)
+	var promisesResult []map[string]any = r.Value
+	var fiatResponse map[string]any
+	if 0 < len(promisesResult) {
+		fiatResponse = promisesResult[0]
+	}
 	//
 	//    [
 	//        "data": [
@@ -2696,7 +2769,10 @@ func (this *Coinbase) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 	//            },
 	//        ...
 	//
-	var cryptoResponse map[string]any = SafeMapTyped(promisesResult, 1)
+	var cryptoResponse map[string]any
+	if 1 < len(promisesResult) {
+		cryptoResponse = promisesResult[1]
+	}
 	//
 	//     [
 	//        "data": [
@@ -2712,11 +2788,22 @@ func (this *Coinbase) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 	//           },
 	//          ...
 	//
-	var ratesResponse map[string]any = SafeMapTyped(promisesResult, 2)
-	var fiatData []any = SafeListTypedDefault(fiatResponse, "data", []any{})
-	var cryptoData []any = SafeListTypedDefault(cryptoResponse, "data", []any{})
-	var ratesData map[string]any = SafeMapTyped(ratesResponse, "data")
-	var rates map[string]any = SafeMapTyped(ratesData, "rates")
+	var ratesResponse map[string]any
+	if 2 < len(promisesResult) {
+		ratesResponse = promisesResult[2]
+	}
+	var fiatData []any
+	fiatData, _ = fiatResponse["data"].([]any)
+	if fiatData == nil {
+		fiatData = []any{}
+	}
+	var cryptoData []any
+	cryptoData, _ = cryptoResponse["data"].([]any)
+	if cryptoData == nil {
+		cryptoData = []any{}
+	}
+	var ratesData, _ = ratesResponse["data"].(map[string]any)
+	var rates, _ = ratesData["rates"].(map[string]any)
 	var ratesIds []string = nil
 	if rates != nil {
 		ratesIds = make([]string, 0, len(rates))
@@ -2729,21 +2816,28 @@ func (this *Coinbase) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 	var networks map[string]any = map[string]any{}
 	var networksById map[string]any = map[string]any{}
 	for i := 0; i < len(currencies); i++ {
-		var currency any = func() any {
-			if i >= 0 && i < len(currencies) {
-				return DerefScalar(currencies[i])
-			}
-			return nil
-		}()
+		var currency, _ = currencies[i].(map[string]any)
 		var assetId *string = this.SafeString(currency, "asset_id")
 		var id *string = this.SafeString2(currency, "id", "code")
 		var code *string = this.SafeCurrencyCode(id)
 		var name *string = this.SafeString(currency, "name")
 		if code != nil {
-			AddElementToObject(GetValue(this.Options, "networks"), code, ToLower(name))
+			var networksDict1 map[string]any
+			networksDict1, _ = this.Options["networks"].(map[string]any)
+			if networksDict1 == nil {
+				networksDict1 = map[string]any{}
+			}
+			networksDict1[*code] = strings.ToLower(*name)
+			this.Options["networks"] = networksDict1
 		}
 		if code != nil {
-			AddElementToObject(GetValue(this.Options, "networksById"), code, ToLower(name))
+			var networksByIdDict2 map[string]any
+			networksByIdDict2, _ = this.Options["networksById"].(map[string]any)
+			if networksByIdDict2 == nil {
+				networksByIdDict2 = map[string]any{}
+			}
+			networksByIdDict2[*code] = strings.ToLower(*name)
+			this.Options["networksById"] = networksByIdDict2
 		}
 		var typeVar string = "fiat"
 		if assetId != nil {
@@ -2775,7 +2869,7 @@ func (this *Coinbase) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 			})
 		}
 		if assetId != nil {
-			var lowerCaseName string = ToLower(name)
+			var lowerCaseName string = strings.ToLower(*name)
 			if code != nil {
 				networks[*code] = lowerCaseName
 			}
@@ -2785,14 +2879,12 @@ func (this *Coinbase) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 	// we have to add other currencies here ( https://discord.com/channels/1220414409550336183/1220464770239430761/1372215891940479098 )
 	for i := 0; i < len(ratesIds); i++ {
 		var currencyId string = ratesIds[i]
-		var code *string = this.SafeCurrencyCode(currencyId)
-		if (code == nil) || !(func() bool {
-			if code == nil {
-				return false
-			}
-			_, ok := result[*code]
-			return ok
-		}()) {
+		var code *string = this.SafeCurrencyCode(&currencyId)
+		var codeInResult bool
+		if code != nil {
+			_, codeInResult = result[*code]
+		}
+		if (code == nil) || !(codeInResult) {
 			if code != nil {
 				result[*code] = this.SafeCurrencyStructure(map[string]any{
 					"info":     map[string]any{},
@@ -2804,8 +2896,8 @@ func (this *Coinbase) fetchCurrenciesBody(ch chan AsyncResult[map[string]any], o
 			}
 		}
 	}
-	this.Options.Store("networks", this.Extend(networks, GetValue(this.Options, "networks")))
-	this.Options.Store("networksById", this.Extend(networksById, GetValue(this.Options, "networksById")))
+	this.Options["networks"] = this.Extend(networks, this.Options["networks"])
+	this.Options["networksById"] = this.Extend(networksById, this.Options["networksById"])
 
 	ch <- AsyncResult[map[string]any]{Value: result}
 	return nil
@@ -2835,19 +2927,14 @@ func (this *Coinbase) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	var method *string = this.SafeString(this.Options, "fetchTickers", "fetchTickersV3")
-	if method != nil && *method == "fetchTickersV3" {
+	var method string = *this.SafeString(this.Options, "fetchTickers", "fetchTickersV3")
+	if method == "fetchTickersV3" {
 
 		r := <-this.FetchTickersV3Async(symbols, params)
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var retRes213219 map[string]any = StructResultMap(r.Value, TickerMapToMap)
-		if retRes213219 == nil {
-			ch <- AsyncResult[map[string]Ticker]{}
-		} else {
-			ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(retRes213219)}
-		}
+		ch <- AsyncResult[map[string]Ticker]{Value: r.Value}
 		return nil
 	}
 
@@ -2855,12 +2942,7 @@ func (this *Coinbase) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var retRes213415 map[string]any = StructResultMap(r1.Value, TickerMapToMap)
-	if retRes213415 == nil {
-		ch <- AsyncResult[map[string]Ticker]{}
-	} else {
-		ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(retRes213415)}
-	}
+	ch <- AsyncResult[map[string]Ticker]{Value: r1.Value}
 	return nil
 }
 func (this *Coinbase) FetchTickersV2Async(optionalArgs ...any) <-chan AsyncResult[map[string]Ticker] {
@@ -2877,19 +2959,19 @@ func (this *Coinbase) fetchTickersV2Body(ch chan AsyncResult[map[string]Ticker],
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var request map[string]any = map[string]any{}
 
 	r1 := <-this.V2PublicGetExchangeRates(this.Extend(request, params))
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	var response map[string]any = r1.Value
 	//
 	//     {
 	//         "data":{
@@ -2902,9 +2984,9 @@ func (this *Coinbase) fetchTickersV2Body(ch chan AsyncResult[map[string]Ticker],
 	//         }
 	//     }
 	//
-	var data map[string]any = SafeMapTyped(response, "data")
-	var rates map[string]any = SafeMapTyped(data, "rates")
-	var quoteId *string = this.SafeString(data, "currency")
+	var data, _ = response["data"].(map[string]any)
+	var rates, _ = data["rates"].(map[string]any)
+	var quoteId string = *this.SafeString(data, "currency", "")
 	var result map[string]any = map[string]any{}
 	var baseIds []string = nil
 	if rates != nil {
@@ -2916,10 +2998,14 @@ func (this *Coinbase) fetchTickersV2Body(ch chan AsyncResult[map[string]Ticker],
 	var delimiter string = "-"
 	for i := 0; i < len(baseIds); i++ {
 		var baseId string = baseIds[i]
-		var marketId *string = SafeStringPtr(Add(baseId+delimiter, quoteId))
+		var marketId string = baseId + delimiter + quoteId
 		var market map[string]any = this.SafeMarket(marketId, nil, delimiter)
-		var symbol *string = SafeStringPtr(market["symbol"])
-		AddElementToObject(result, symbol, TickerToMap(this.ParseTicker(rates[baseId], market)))
+		var symbol string = *this.SafeString(market, "symbol", "")
+		ratesDict217947, _ := rates[baseId].(map[string]any)
+		if ratesDict217947 == nil {
+			ratesDict217947 = map[string]any{}
+		}
+		result[symbol] = TickerToMap(this.ParseTicker(ratesDict217947, market))
 	}
 
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.FilterByArrayTickers(result, "symbol", symbolsNormalized))}
@@ -2939,24 +3025,23 @@ func (this *Coinbase) fetchTickersV3Body(ch chan AsyncResult[map[string]Ticker],
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var request map[string]any = map[string]any{}
 	if symbolsNormalized != nil {
 		request["product_ids"] = this.MarketIds(symbolsNormalized)
 	}
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams("fetchTickers", this.GetMarketFromSymbols(symbolsNormalized), params, "default")
 	if (marketType != nil) && (marketType == nil || *marketType != "default") {
-		request["product_type"] = func() string {
-			if marketType != nil && *marketType == "swap" {
-				return "FUTURE"
-			}
-			return "SPOT"
-		}()
+		if marketType != nil && *marketType == "swap" {
+			request["product_type"] = "FUTURE"
+		} else {
+			request["product_type"] = "SPOT"
+		}
 	}
 	var response map[string]any = nil
 	usePrivate, paramsUsePrivate := this.HandleOptionBoolAndParams(paramsMarketType, "fetchTickers", "usePrivate", false)
@@ -3012,19 +3097,18 @@ func (this *Coinbase) fetchTickersV3Body(ch chan AsyncResult[map[string]Ticker],
 	//         "num_products": 549
 	//     }
 	//
-	var data []any = SafeListTyped(response, "products")
+	var data []any
+	data, _ = response["products"].([]any)
 	var result map[string]any = map[string]any{}
 	for i := 0; i < len(data); i++ {
-		var entry any = func() any {
-			if i >= 0 && i < len(data) {
-				return DerefScalar(data[i])
-			}
-			return nil
-		}()
-		var marketId *string = this.SafeString(entry, "product_id")
+		var marketId *string = this.SafeString(data[i], "product_id")
 		var market map[string]any = this.SafeMarket(marketId, nil, "-")
-		var symbol *string = SafeStringPtr(market["symbol"])
-		AddElementToObject(result, symbol, TickerToMap(this.ParseTicker(entry, market)))
+		var symbol string = *this.SafeString(market, "symbol", "")
+		dataDict224747, _ := data[i].(map[string]any)
+		if dataDict224747 == nil {
+			dataDict224747 = map[string]any{}
+		}
+		result[symbol] = TickerToMap(this.ParseTicker(dataDict224747, market))
 	}
 
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.FilterByArrayTickers(result, "symbol", symbolsNormalized))}
@@ -3053,19 +3137,14 @@ func (this *Coinbase) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var method *string = this.SafeString(this.Options, "fetchTicker", "fetchTickerV3")
-	if method != nil && *method == "fetchTickerV3" {
+	var method string = *this.SafeString(this.Options, "fetchTicker", "fetchTickerV3")
+	if method == "fetchTickerV3" {
 
 		r := <-this.FetchTickerV3Async(symbol, params)
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var retRes225819 map[string]any = StructResultMap(r.Value, TickerToMap)
-		if retRes225819 == nil {
-			ch <- AsyncResult[Ticker]{}
-		} else {
-			ch <- AsyncResult[Ticker]{Value: TickerFromMap(retRes225819)}
-		}
+		ch <- AsyncResult[Ticker]{Value: r.Value}
 		return nil
 	}
 
@@ -3073,12 +3152,7 @@ func (this *Coinbase) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var retRes226015 map[string]any = StructResultMap(r1.Value, TickerToMap)
-	if retRes226015 == nil {
-		ch <- AsyncResult[Ticker]{}
-	} else {
-		ch <- AsyncResult[Ticker]{Value: TickerFromMap(retRes226015)}
-	}
+	ch <- AsyncResult[Ticker]{Value: r1.Value}
 	return nil
 }
 func (this *Coinbase) FetchTickerV2Async(symbol string, optionalArgs ...any) <-chan AsyncResult[Ticker] {
@@ -3093,12 +3167,12 @@ func (this *Coinbase) fetchTickerV2Body(ch chan AsyncResult[Ticker], symbol stri
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = this.Extend(map[string]any{
 		"symbol": market["id"],
 	}, params)
@@ -3107,7 +3181,7 @@ func (this *Coinbase) fetchTickerV2Body(ch chan AsyncResult[Ticker], symbol stri
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	spot := r1.Value
+	var spot map[string]any = r1.Value
 	//
 	//     {"data":{"base":"BTC","currency":"USD","amount":"48691.23"}}
 	//
@@ -3116,7 +3190,7 @@ func (this *Coinbase) fetchTickerV2Body(ch chan AsyncResult[Ticker], symbol stri
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	ask := r2.Value
+	var ask map[string]any = r2.Value
 	//
 	//     {"data":{"base":"BTC","currency":"USD","amount":"48691.23"}}
 	//
@@ -3125,13 +3199,13 @@ func (this *Coinbase) fetchTickerV2Body(ch chan AsyncResult[Ticker], symbol stri
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	bid := r3.Value
+	var bid map[string]any = r3.Value
 	//
 	//     {"data":{"base":"BTC","currency":"USD","amount":"48691.23"}}
 	//
-	var spotData map[string]any = SafeMapTyped(spot, "data")
-	var askData map[string]any = SafeMapTyped(ask, "data")
-	var bidData map[string]any = SafeMapTyped(bid, "data")
+	var spotData, _ = spot["data"].(map[string]any)
+	var askData, _ = ask["data"].(map[string]any)
+	var bidData, _ = bid["data"].(map[string]any)
 	var bidAskLast map[string]any = map[string]any{
 		"bid":   this.SafeNumber(bidData, "amount"),
 		"ask":   this.SafeNumber(askData, "amount"),
@@ -3153,12 +3227,12 @@ func (this *Coinbase) fetchTickerV3Body(ch chan AsyncResult[Ticker], symbol stri
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"product_id": market["id"],
 		"limit":      1,
@@ -3198,8 +3272,15 @@ func (this *Coinbase) fetchTickerV3Body(ch chan AsyncResult[Ticker], symbol stri
 	//         "best_ask": "28208.62"
 	//     }
 	//
-	var data []any = SafeListTyped(response, "trades")
-	var first map[string]any = this.SafeDictMap(data, 0, map[string]any{})
+	var data []any
+	data, _ = response["trades"].([]any)
+	var first map[string]any
+	if 0 < len(data) {
+		first, _ = data[0].(map[string]any)
+	}
+	if first == nil {
+		first = map[string]any{}
+	}
 	var ticker map[string]any = TickerToMap(this.ParseTicker(first, market))
 	ticker["bid"] = this.SafeNumber(response, "best_bid")
 	ticker["ask"] = this.SafeNumber(response, "best_ask")
@@ -3207,7 +3288,7 @@ func (this *Coinbase) fetchTickerV3Body(ch chan AsyncResult[Ticker], symbol stri
 	ch <- AsyncResult[Ticker]{Value: TickerFromMap(ticker)}
 	return nil
 }
-func (this *Coinbase) ParseTicker(ticker any, optionalArgs ...any) Ticker {
+func (this *Coinbase) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
 	//
 	// fetchTickerV2
 	//
@@ -3304,11 +3385,17 @@ func (this *Coinbase) ParseTicker(ticker any, optionalArgs ...any) Ticker {
 	var ask *float64 = this.SafeNumber(ticker, "ask")
 	var bidVolume *float64 = nil
 	var askVolume *float64 = nil
-	if InOp(ticker, "bids") {
-		var bids []any = SafeListTyped(ticker, "bids")
-		var asks []any = SafeListTyped(ticker, "asks")
-		var firstBid map[string]any = SafeMapTyped(bids, 0)
-		var firstAsk map[string]any = SafeMapTyped(asks, 0)
+	var bids, _ = ticker["bids"].([]any)
+	if bids != nil {
+		var asks, _ = ticker["asks"].([]any)
+		var firstBid map[string]any
+		if 0 < len(bids) {
+			firstBid, _ = bids[0].(map[string]any)
+		}
+		var firstAsk map[string]any
+		if 0 < len(asks) {
+			firstAsk, _ = asks[0].(map[string]any)
+		}
 		bid = this.SafeNumber(firstBid, "price")
 		bidVolume = this.SafeNumber(firstBid, "size")
 		ask = this.SafeNumber(firstAsk, "price")
@@ -3344,86 +3431,101 @@ func (this *Coinbase) ParseTicker(ticker any, optionalArgs ...any) Ticker {
 func (this *Coinbase) ParseCustomBalance(response any, optionalArgs ...any) map[string]any {
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var summary map[string]any = SafeMapTyped(response, "balance_summary")
-	var totalUsdBalanceData map[string]any = SafeMapTyped(summary, "total_usd_balance")
-	var futuresBuyingPowerData map[string]any = SafeMapTyped(summary, "futures_buying_power")
+	var summary map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		summary, _ = responseMap["balance_summary"].(map[string]any)
+	}
+	var totalUsdBalanceData, _ = summary["total_usd_balance"].(map[string]any)
+	var futuresBuyingPowerData, _ = summary["futures_buying_power"].(map[string]any)
 	var totalUsdBalance *string = this.SafeString(totalUsdBalanceData, "value")
 	var futuresBuyingPower *string = this.SafeString(futuresBuyingPowerData, "value")
 	if (totalUsdBalance != nil) || (futuresBuyingPower != nil) {
-		var total any = func() any {
-			if totalUsdBalance != nil {
-				return totalUsdBalance
-			}
-			return futuresBuyingPower
-		}()
-		var free any = func() any {
-			if futuresBuyingPower != nil {
-				return futuresBuyingPower
-			}
-			return total
-		}()
-		var used *string = Precise.StringSub(total, free)
+		var usdTotal *string
+		if totalUsdBalance != nil {
+			usdTotal = totalUsdBalance
+		} else {
+			usdTotal = futuresBuyingPower
+		}
+		var usdFree *string
+		if futuresBuyingPower != nil {
+			usdFree = futuresBuyingPower
+		} else {
+			usdFree = usdTotal
+		}
+		var usdUsed *string = Precise.StringSub(usdTotal, usdFree)
 		var balanceResult map[string]any = map[string]any{
 			"info": response,
 		}
 		balanceResult["USD"] = map[string]any{
-			"free":  free,
-			"used":  used,
-			"total": total,
+			"free":  usdFree,
+			"used":  usdUsed,
+			"total": usdTotal,
 		}
 		return this.SafeBalance(balanceResult).(map[string]any)
 	}
 	var balances []any = SafeList2Typed(response, "data", "accounts")
-	var accounts any = this.SafeList(params, "type", GetValue(this.Options, "accounts"))
-	var v3Accounts any = this.SafeList(params, "type", GetValue(this.Options, "v3Accounts"))
+	var accounts any = this.SafeList(params, "type", this.Options["accounts"])
+	var v3Accounts any = this.SafeList(params, "type", this.Options["v3Accounts"])
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
 	for b := 0; b < len(balances); b++ {
-		var balance map[string]any = SafeMapTyped(balances, b)
+		var balance, _ = balances[b].(map[string]any)
 		var typeVar *string = this.SafeString(balance, "type")
 		if this.InArray(typeVar, accounts) {
-			var value map[string]any = SafeMapTyped(balance, "balance")
+			var value, _ = balance["balance"].(map[string]any)
 			if value != nil {
 				var currencyId *string = this.SafeString(value, "currency")
 				var code *string = this.SafeCurrencyCode(currencyId)
 				var total *string = this.SafeString(value, "amount")
 				var free *string = total
-				var account any = this.SafeDict(result, code)
-				if IsEqual(account, nil) {
-					account = this.Account()
-					AddElementToObject(account, "free", free)
-					AddElementToObject(account, "total", total)
+				var account map[string]any
+				if code != nil {
+					account, _ = result[*code].(map[string]any)
+				}
+				if account == nil {
+					account = this.Extend(this.Account(), map[string]any{
+						"free":  free,
+						"total": total,
+					})
 				} else {
-					AddElementToObject(account, "free", Precise.StringAdd(GetValue(account, "free"), total))
-					AddElementToObject(account, "total", Precise.StringAdd(GetValue(account, "total"), total))
+					account = this.Extend(account, map[string]any{
+						"free":  Precise.StringAdd(this.SafeString(account, "free"), total),
+						"total": Precise.StringAdd(this.SafeString(account, "total"), total),
+					})
 				}
 				if code != nil {
-					AddElementToObject(result, code, account)
+					result[*code] = account
 				}
 			}
 		} else if this.InArray(typeVar, v3Accounts) {
-			var available map[string]any = SafeMapTyped(balance, "available_balance")
-			var hold map[string]any = SafeMapTyped(balance, "hold")
+			var available, _ = balance["available_balance"].(map[string]any)
+			var hold, _ = balance["hold"].(map[string]any)
 			if (available != nil) && (hold != nil) {
 				var currencyId *string = this.SafeString(available, "currency")
 				var code *string = this.SafeCurrencyCode(currencyId)
-				var used *string = this.SafeString(hold, "value")
-				var free *string = this.SafeString(available, "value")
-				var total *string = Precise.StringAdd(used, free)
-				var account any = this.SafeDict(result, code)
-				if IsEqual(account, nil) {
-					account = this.Account()
-					AddElementToObject(account, "free", free)
-					AddElementToObject(account, "used", used)
-					AddElementToObject(account, "total", total)
+				var v3Used *string = this.SafeString(hold, "value")
+				var v3Free *string = this.SafeString(available, "value")
+				var v3Total *string = Precise.StringAdd(v3Used, v3Free)
+				var account map[string]any
+				if code != nil {
+					account, _ = result[*code].(map[string]any)
+				}
+				if account == nil {
+					account = this.Extend(this.Account(), map[string]any{
+						"free":  v3Free,
+						"used":  v3Used,
+						"total": v3Total,
+					})
 				} else {
-					AddElementToObject(account, "free", Precise.StringAdd(GetValue(account, "free"), free))
-					AddElementToObject(account, "used", Precise.StringAdd(GetValue(account, "used"), used))
-					AddElementToObject(account, "total", Precise.StringAdd(GetValue(account, "total"), total))
+					account = this.Extend(account, map[string]any{
+						"free":  Precise.StringAdd(this.SafeString(account, "free"), v3Free),
+						"used":  Precise.StringAdd(this.SafeString(account, "used"), v3Used),
+						"total": Precise.StringAdd(this.SafeString(account, "total"), v3Total),
+					})
 				}
 				if code != nil {
-					AddElementToObject(result, code, account)
+					result[*code] = account
 				}
 			}
 		}
@@ -3456,38 +3558,42 @@ func (this *Coinbase) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var request map[string]any = map[string]any{}
-	var response any = nil
+	var response map[string]any = nil
 	var isV3 *bool = this.SafeBool(params, "v3", false)
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"v3"})
 	marketType, paramsMarketType := this.HandleMarketTypeAndParams("fetchBalance", nil, paramsOmitted)
-	var method *string = this.SafeString(this.Options, "fetchBalance", "v3PrivateGetBrokerageAccounts")
+	var method string = *this.SafeString(this.Options, "fetchBalance", "v3PrivateGetBrokerageAccounts")
 	if (marketType != nil && *marketType == "future") || (marketType != nil && *marketType == "swap") {
 
 		r1 := <-this.V3PrivateGetBrokerageCfmBalanceSummary(this.Extend(request, paramsMarketType))
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		response = r1.Raw
-	} else if (isV3 != nil && *isV3) || (method != nil && *method == "v3PrivateGetBrokerageAccounts") {
+		response = r1.Value
+	} else if (isV3 != nil && *isV3) || (method == "v3PrivateGetBrokerageAccounts") {
 		request["limit"] = 250
 
 		r2 := <-this.V3PrivateGetBrokerageAccounts(this.Extend(request, paramsMarketType))
 		if r2.Err != nil {
 			panic(r2.Err)
 		}
-		response = r2.Raw
+		response = r2.Value
 		// an explicit params.cursor means the caller pages manually
 		if this.SafeString(paramsMarketType, "cursor") == nil {
-			var accounts any = this.SafeList(response, "accounts", []any{})
+			var accounts []any
+			accounts, _ = response["accounts"].([]any)
+			if accounts == nil {
+				accounts = []any{}
+			}
 			var page any = response
-			var cursor any = DerefScalar(this.SafeString(page, "cursor"))
-			for (*this.SafeBool(page, "has_next", false)) && (!IsEqual(cursor, nil)) && (!IsEqual(cursor, "")) {
+			var cursor *string = this.SafeString(page, "cursor")
+			for (*this.SafeBool(page, "has_next", false)) && (cursor != nil) && (cursor == nil || *cursor != "") {
 				request["cursor"] = cursor
 
 				r3 := <-this.V3PrivateGetBrokerageAccounts(this.Extend(request, paramsMarketType))
@@ -3497,16 +3603,16 @@ func (this *Coinbase) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 				page = r3.Raw
 				accounts = this.ArrayConcat(accounts, this.SafeList(page, "accounts", []any{}))
 				var nextCursor *string = this.SafeString(page, "cursor")
-				cursor = func() any {
-					if IsEqual(nextCursor, cursor) {
-						return nil
-					}
-					return nextCursor
-				}()
+				if nextCursor == cursor || (nextCursor != nil && cursor != nil && *nextCursor == *cursor) {
+					break
+				}
+				cursor = nextCursor
 			}
-			AddElementToObject(response, "accounts", accounts)
-			AddElementToObject(response, "has_next", this.SafeBool(page, "has_next", false))
-			AddElementToObject(response, "cursor", this.SafeString(page, "cursor"))
+			response = this.Extend(response, map[string]any{
+				"accounts": accounts,
+				"has_next": this.SafeBool(page, "has_next", false),
+				"cursor":   this.SafeString(page, "cursor"),
+			})
 		}
 	} else {
 		request["limit"] = 250
@@ -3517,6 +3623,7 @@ func (this *Coinbase) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 		}
 		response = r4.Value
 	}
+
 	//
 	// v2PrivateGetAccounts
 	//     {
@@ -3588,9 +3695,9 @@ func (this *Coinbase) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 	//         "size": 9
 	//     }
 	//
-	AddElementToObject(paramsMarketType, "type", marketType)
-
-	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseCustomBalance(response, paramsMarketType))}
+	ch <- AsyncResult[Balances]{Value: BalancesFromMap(this.ParseCustomBalance(response, this.Extend(paramsMarketType, map[string]any{
+		"type": marketType,
+	})))}
 	return nil
 }
 
@@ -3624,7 +3731,7 @@ func (this *Coinbase) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], option
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -3636,11 +3743,11 @@ func (this *Coinbase) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], option
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes268419 []any = r1.Value
-		if retRes268419 == nil {
+		var retRes269619 []any = r1.Value
+		if retRes269619 == nil {
 			ch <- AsyncResult[[]LedgerEntry]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes268419)}
+			ch <- AsyncResult[[]LedgerEntry]{Value: LedgerEntriesFromList(retRes269619)}
 		}
 		return nil
 	}
@@ -3652,10 +3759,9 @@ func (this *Coinbase) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], option
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	listRecv3434, _ := r2.Value, r2.Value != nil
-	var requestparamsValueVariable []any = listRecv3434
-	var request map[string]any = MapTyped(requestparamsValueVariable[0])
-	var paramsValue map[string]any = MapTyped(requestparamsValueVariable[1])
+	var requestparamsValueVariable []map[string]any = r2.Value
+	var request map[string]any = requestparamsValueVariable[0]
+	var paramsValue map[string]any = requestparamsValueVariable[1]
 	// for pagination use parameter 'starting_after'
 	// the value for the next page can be obtained from the result of the previous call in the 'pagination' field
 	// eg: instance.last_http_response -> pagination.next_starting_after
@@ -3664,18 +3770,32 @@ func (this *Coinbase) fetchLedgerBody(ch chan AsyncResult[[]LedgerEntry], option
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	response := r3.Value
-	var data []any = SafeListTypedDefault(response, "data", []any{})
-	var ledger any = this.ParseLedger(data, currency, since, limit)
-	var length int = GetArrayLength(ledger)
+	var response map[string]any = r3.Value
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
+	var ledger []any = this.ParseLedger(data, currency, since, limit)
+	var length int = len(ledger)
 	if length > 0 {
 		var lastIndex int64 = int64(length) - 1
-		var last any = this.SafeDict(ledger, lastIndex)
-		var pagination map[string]any = SafeMapTyped(response, "pagination")
+		var last map[string]any = this.Extend(map[string]any{}, this.SafeDict(ledger, lastIndex))
+		var pagination, _ = response["pagination"].(map[string]any)
 		var cursor *string = this.SafeString(pagination, "next_starting_after")
 		if (cursor != nil) && (cursor == nil || *cursor != "") {
-			AddElementToObject(GetValue(last, "info"), "next_starting_after", cursor)
-			AddElementToObject(ledger, lastIndex, last)
+			var lastInfo map[string]any
+			lastInfo, _ = last["info"].(map[string]any)
+			if lastInfo == nil {
+				lastInfo = map[string]any{}
+			}
+			if cursor != nil {
+				lastInfo["next_starting_after"] = *cursor
+			} else {
+				lastInfo["next_starting_after"] = nil
+			}
+			last["info"] = lastInfo
+			ledger[lastIndex] = last
 		}
 	}
 
@@ -3702,7 +3822,7 @@ func (this *Coinbase) ParseLedgerEntryType(typeVar *string) *string {
 	}
 	return this.SafeString(types, typeVar, typeVar)
 }
-func (this *Coinbase) ParseLedgerEntry(item any, optionalArgs ...any) LedgerEntry {
+func (this *Coinbase) ParseLedgerEntry(item map[string]any, optionalArgs ...any) LedgerEntry {
 	//
 	// crypto deposit transaction
 	//
@@ -3948,7 +4068,7 @@ func (this *Coinbase) ParseLedgerEntry(item any, optionalArgs ...any) LedgerEntr
 	//
 	var currency map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = currency
-	var amountInfo map[string]any = SafeMapTyped(item, "amount")
+	var amountInfo, _ = item["amount"].(map[string]any)
 	var amount *string = this.SafeString(amountInfo, "amount")
 	var direction string
 	if Precise.StringLt(amount, "0") {
@@ -3970,9 +4090,9 @@ func (this *Coinbase) ParseLedgerEntry(item any, optionalArgs ...any) LedgerEntr
 	//     let txid = undefined;
 	//
 	var fee map[string]any = nil
-	var networkInfo map[string]any = SafeMapTyped(item, "network")
+	var networkInfo, _ = item["network"].(map[string]any)
 	// txid = network['hash']; // txid does not belong to the unified ledger structure
-	var feeInfo map[string]any = SafeMapTyped(networkInfo, "transaction_fee")
+	var feeInfo, _ = networkInfo["transaction_fee"].(map[string]any)
 	if feeInfo != nil {
 		var feeCurrencyId *string = this.SafeString(feeInfo, "currency")
 		var feeCurrencyCode *string = this.SafeCurrencyCode(feeCurrencyId, currencyResolved)
@@ -3987,17 +4107,13 @@ func (this *Coinbase) ParseLedgerEntry(item any, optionalArgs ...any) LedgerEntr
 	var typeVar *string = this.ParseLedgerEntryType(this.SafeString(item, "type"))
 	var status *string = this.ParseLedgerEntryStatus(this.SafeString(item, "status"))
 	var path *string = this.SafeString(item, "resource_path")
-	var accountId any = nil
+	var accountId *string = nil
 	if path != nil {
 		var parts []string = strings.Split(*path, "/")
 		var numParts int = len(parts)
 		if numParts > 3 {
-			accountId = func() any {
-				if 3 >= 0 && 3 < len(parts) {
-					return parts[3]
-				}
-				return nil
-			}()
+			accountIdStr := parts[3]
+			accountId = &accountIdStr
 		}
 	}
 	return this.SafeLedgerEntry(map[string]any{
@@ -4018,19 +4134,19 @@ func (this *Coinbase) ParseLedgerEntry(item any, optionalArgs ...any) LedgerEntr
 		"fee":              fee,
 	}, currencyResolved)
 }
-func (this *Coinbase) FindAccountIdAsync(code any, optionalArgs ...any) <-chan AsyncResult[*string] {
+func (this *Coinbase) FindAccountIdAsync(code *string, optionalArgs ...any) <-chan AsyncResult[*string] {
 	ch := make(chan AsyncResult[*string], 1)
 	go this.findAccountIdBody(ch, code, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) findAccountIdBody(ch chan AsyncResult[*string], code any, optionalArgs ...any) any {
+func (this *Coinbase) findAccountIdBody(ch chan AsyncResult[*string], code *string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4040,9 +4156,9 @@ func (this *Coinbase) findAccountIdBody(ch chan AsyncResult[*string], code any, 
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	for i := 0; i < GetArrayLength(this.Accounts); i++ {
-		var account map[string]any = MapTyped(GetValue(this.Accounts, i))
-		if IsEqual(this.SafeString(account, "code"), code) {
+	for i := 0; i < len(this.Accounts); i++ {
+		var account, _ = this.Accounts[i].(map[string]any)
+		if this.SafeString(account, "code") == code || (this.SafeString(account, "code") != nil && code != nil && *this.SafeString(account, "code") == *code) {
 
 			ch <- AsyncResult[*string]{Value: this.SafeString(account, "id")}
 			return nil
@@ -4052,7 +4168,7 @@ func (this *Coinbase) findAccountIdBody(ch chan AsyncResult[*string], code any, 
 	return nil
 }
 func (this *Coinbase) PrepareAccountRequest(optionalArgs ...any) map[string]any {
-	limit := GetArg(optionalArgs, 0, nil)
+	var limit *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
@@ -4064,27 +4180,33 @@ func (this *Coinbase) PrepareAccountRequest(optionalArgs ...any) map[string]any 
 		"account_id": accountId,
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	return request
 }
-func (this *Coinbase) PrepareAccountRequestWithCurrencyCodeAsync(optionalArgs ...any) <-chan AsyncResult[[]any] {
-	ch := make(chan AsyncResult[[]any], 1)
+func (this *Coinbase) PrepareAccountRequestWithCurrencyCodeAsync(optionalArgs ...any) <-chan AsyncResult[[]map[string]any] {
+	ch := make(chan AsyncResult[[]map[string]any], 1)
 	go this.prepareAccountRequestWithCurrencyCodeBody(ch, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) prepareAccountRequestWithCurrencyCodeBody(ch chan AsyncResult[[]any], optionalArgs ...any) any {
+func (this *Coinbase) prepareAccountRequestWithCurrencyCodeBody(ch chan AsyncResult[[]map[string]any], optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	code := GetArg(optionalArgs, 0, nil)
+	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = code
 	var limit *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	var accountId any = DerefScalar(this.SafeString2(params, "account_id", "accountId"))
+	var accountId *string = this.SafeString2(params, "account_id", "accountId")
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"account_id", "accountId"})
-	if IsEqual(accountId, nil) {
+	var request map[string]any = map[string]any{
+		"account_id": accountId,
+	}
+	if limit != nil {
+		request["limit"] = *limit
+	}
+	if accountId == nil {
 		if code == nil {
 			panic(ArgumentsRequired(this.Id + " prepareAccountRequestWithCurrencyCode() method requires an account_id (or accountId) parameter OR a currency code argument"))
 		}
@@ -4093,19 +4215,14 @@ func (this *Coinbase) prepareAccountRequestWithCurrencyCodeBody(ch chan AsyncRes
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		accountId = r.Value
-		if IsEqual(accountId, nil) {
-			panic(ExchangeError(Add(Add(this.Id+" prepareAccountRequestWithCurrencyCode() could not find account id for ", code), ". You might try to generate the deposit address in the website for that coin first.")))
+		var foundAccountId *string = r.Value
+		if foundAccountId == nil {
+			panic(ExchangeError(this.Id + " prepareAccountRequestWithCurrencyCode() could not find account id for " + *code + ". You might try to generate the deposit address in the website for that coin first."))
 		}
-	}
-	var request map[string]any = map[string]any{
-		"account_id": accountId,
-	}
-	if limit != nil {
-		request["limit"] = limit
+		request["account_id"] = foundAccountId
 	}
 
-	ch <- AsyncResult[[]any]{Value: []any{request, paramsOmitted}}
+	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList([]any{request, paramsOmitted})}
 	return nil
 }
 
@@ -4119,25 +4236,25 @@ func (this *Coinbase) prepareAccountRequestWithCurrencyCodeBody(ch chan AsyncRes
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Coinbase) CreateMarketBuyOrderWithCostAsync(symbol string, cost any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Coinbase) CreateMarketBuyOrderWithCostAsync(symbol string, cost float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createMarketBuyOrderWithCostBody(ch, symbol, cost, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order], symbol string, cost any, optionalArgs ...any) any {
+func (this *Coinbase) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order], symbol string, cost float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
-	if market["spot"] != true {
+	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
+	if !market.Spot {
 		panic(NotSupported(this.Id + " createMarketBuyOrderWithCost() supports spot orders only"))
 	}
 	params["createMarketBuyOrderRequiresPrice"] = false
@@ -4146,12 +4263,7 @@ func (this *Coinbase) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	var retRes311115 map[string]any = StructResultMap(r1.Value, OrderToMap)
-	if retRes311115 == nil {
-		ch <- AsyncResult[Order]{}
-	} else {
-		ch <- AsyncResult[Order]{Value: OrderFromMap(retRes311115)}
-	}
+	ch <- AsyncResult[Order]{Value: r1.Value}
 	return nil
 }
 
@@ -4184,12 +4296,12 @@ func (this *Coinbase) createMarketBuyOrderWithCostBody(ch chan AsyncResult[Order
  * @param {float} [params.reduceOnly] set to true for closing a position or use closePosition
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Coinbase) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Coinbase) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -4198,36 +4310,31 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
-	var id *string = this.SafeString(this.Options, "brokerId", "ccxt")
+	var market map[string]any = this.Market(&symbol)
+	var id string = *this.SafeString(this.Options, "brokerId", "ccxt")
 	var request map[string]any = map[string]any{
-		"client_order_id": *id + "-" + this.Uuid(),
+		"client_order_id": id + "-" + this.Uuid(),
 		"product_id":      market["id"],
 		"side":            strings.ToUpper(side),
 	}
-	var reduceOnly *bool = this.SafeBool(params, "reduceOnly")
-	if reduceOnly != nil && *reduceOnly == true {
-		var paramsClose map[string]any = this.OmitDict(params, "reduceOnly")
-		paramsClose["amount"] = amount
+	var reduceOnly *bool = this.SafeBool(params, "reduceOnly", false)
+	if reduceOnly != nil && *reduceOnly {
 
-		r1 := <-this.ClosePositionAsync(symbol, side, paramsClose)
+		r1 := <-this.ClosePositionAsync(symbol, side, this.Extend(this.Omit(params, "reduceOnly"), map[string]any{
+			"amount": amount,
+		}))
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes315819 map[string]any = StructResultMap(r1.Value, OrderToMap)
-		if retRes315819 == nil {
-			ch <- AsyncResult[Order]{}
-		} else {
-			ch <- AsyncResult[Order]{Value: OrderFromMap(retRes315819)}
-		}
+		ch <- AsyncResult[Order]{Value: r1.Value}
 		return nil
 	}
-	var paramsMarketBuy any = nil
+	var paramsMarketBuy map[string]any = nil
 	var triggerPrice *float64 = this.SafeNumberN(params, []any{"stopPrice", "stop_price", "triggerPrice"})
 	var stopLossPrice *float64 = this.SafeNumber(params, "stopLossPrice")
 	var takeProfitPrice *float64 = this.SafeNumber(params, "takeProfitPrice")
@@ -4235,23 +4342,24 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 	var isStopLoss bool = (stopLossPrice != nil)
 	var isTakeProfit bool = (takeProfitPrice != nil)
 	var timeInForce *string = this.SafeString(params, "timeInForce")
-	var postOnly any = nil
+	var postOnly bool = false
 	if timeInForce != nil && *timeInForce == "PO" {
 		postOnly = true
 	} else {
-		postOnly = DerefScalar(this.SafeBool2(params, "postOnly", "post_only", false))
+		postOnly = *this.SafeBool2(params, "postOnly", "post_only", false)
 	}
 	var endTime *string = this.SafeString(params, "end_time")
 	var stopDirection *string = this.SafeString(params, "stop_direction")
 	if typeVar == "limit" {
 		if isStop {
 			if stopDirection == nil {
-				stopDirection = SafeStringPtr(func() string {
-					if side == "buy" {
-						return "STOP_DIRECTION_STOP_DOWN"
-					}
-					return "STOP_DIRECTION_STOP_UP"
-				}())
+				var stopDirectionStr string
+				if side == "buy" {
+					stopDirectionStr = "STOP_DIRECTION_STOP_DOWN"
+				} else {
+					stopDirectionStr = "STOP_DIRECTION_STOP_UP"
+				}
+				stopDirection = &stopDirectionStr
 			}
 			if (timeInForce != nil && *timeInForce == "GTD") || (endTime != nil) {
 				if endTime == nil {
@@ -4259,9 +4367,9 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 				}
 				request["order_configuration"] = map[string]any{
 					"stop_limit_stop_limit_gtd": map[string]any{
-						"base_size":      this.AmountToPrecision(symbol, amount),
-						"limit_price":    this.PriceToPrecision(symbol, price),
-						"stop_price":     this.PriceToPrecision(symbol, triggerPrice),
+						"base_size":      this.AmountToPrecision(&symbol, amount),
+						"limit_price":    this.PriceToPrecision(&symbol, price),
+						"stop_price":     this.PriceToPrecision(&symbol, triggerPrice),
 						"stop_direction": stopDirection,
 						"end_time":       endTime,
 					},
@@ -4269,9 +4377,9 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 			} else {
 				request["order_configuration"] = map[string]any{
 					"stop_limit_stop_limit_gtc": map[string]any{
-						"base_size":      this.AmountToPrecision(symbol, amount),
-						"limit_price":    this.PriceToPrecision(symbol, price),
-						"stop_price":     this.PriceToPrecision(symbol, triggerPrice),
+						"base_size":      this.AmountToPrecision(&symbol, amount),
+						"limit_price":    this.PriceToPrecision(&symbol, price),
+						"stop_price":     this.PriceToPrecision(&symbol, triggerPrice),
 						"stop_direction": stopDirection,
 					},
 				}
@@ -4280,29 +4388,31 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 			var tpslPrice *string = nil
 			if isStopLoss {
 				if stopDirection == nil {
-					stopDirection = SafeStringPtr(func() string {
-						if side == "buy" {
-							return "STOP_DIRECTION_STOP_UP"
-						}
-						return "STOP_DIRECTION_STOP_DOWN"
-					}())
+					var stopDirectionStr2 string
+					if side == "buy" {
+						stopDirectionStr2 = "STOP_DIRECTION_STOP_UP"
+					} else {
+						stopDirectionStr2 = "STOP_DIRECTION_STOP_DOWN"
+					}
+					stopDirection = &stopDirectionStr2
 				}
-				tpslPrice = this.PriceToPrecision(symbol, stopLossPrice)
+				tpslPrice = this.PriceToPrecision(&symbol, stopLossPrice)
 			} else {
 				if stopDirection == nil {
-					stopDirection = SafeStringPtr(func() string {
-						if side == "buy" {
-							return "STOP_DIRECTION_STOP_DOWN"
-						}
-						return "STOP_DIRECTION_STOP_UP"
-					}())
+					var stopDirectionStr3 string
+					if side == "buy" {
+						stopDirectionStr3 = "STOP_DIRECTION_STOP_DOWN"
+					} else {
+						stopDirectionStr3 = "STOP_DIRECTION_STOP_UP"
+					}
+					stopDirection = &stopDirectionStr3
 				}
-				tpslPrice = this.PriceToPrecision(symbol, takeProfitPrice)
+				tpslPrice = this.PriceToPrecision(&symbol, takeProfitPrice)
 			}
 			request["order_configuration"] = map[string]any{
 				"stop_limit_stop_limit_gtc": map[string]any{
-					"base_size":      this.AmountToPrecision(symbol, amount),
-					"limit_price":    this.PriceToPrecision(symbol, price),
+					"base_size":      this.AmountToPrecision(&symbol, amount),
+					"limit_price":    this.PriceToPrecision(&symbol, price),
 					"stop_price":     tpslPrice,
 					"stop_direction": stopDirection,
 				},
@@ -4314,8 +4424,8 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 				}
 				request["order_configuration"] = map[string]any{
 					"limit_limit_gtd": map[string]any{
-						"base_size":   this.AmountToPrecision(symbol, amount),
-						"limit_price": this.PriceToPrecision(symbol, price),
+						"base_size":   this.AmountToPrecision(&symbol, amount),
+						"limit_price": this.PriceToPrecision(&symbol, price),
 						"end_time":    endTime,
 						"post_only":   postOnly,
 					},
@@ -4323,22 +4433,22 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 			} else if timeInForce != nil && *timeInForce == "IOC" {
 				request["order_configuration"] = map[string]any{
 					"sor_limit_ioc": map[string]any{
-						"base_size":   this.AmountToPrecision(symbol, amount),
-						"limit_price": this.PriceToPrecision(symbol, price),
+						"base_size":   this.AmountToPrecision(&symbol, amount),
+						"limit_price": this.PriceToPrecision(&symbol, price),
 					},
 				}
 			} else if timeInForce != nil && *timeInForce == "FOK" {
 				request["order_configuration"] = map[string]any{
 					"limit_limit_fok": map[string]any{
-						"base_size":   this.AmountToPrecision(symbol, amount),
-						"limit_price": this.PriceToPrecision(symbol, price),
+						"base_size":   this.AmountToPrecision(&symbol, amount),
+						"limit_price": this.PriceToPrecision(&symbol, price),
 					},
 				}
 			} else {
 				request["order_configuration"] = map[string]any{
 					"limit_limit_gtc": map[string]any{
-						"base_size":   this.AmountToPrecision(symbol, amount),
-						"limit_price": this.PriceToPrecision(symbol, price),
+						"base_size":   this.AmountToPrecision(&symbol, amount),
+						"limit_price": this.PriceToPrecision(&symbol, price),
 						"post_only":   postOnly,
 					},
 				}
@@ -4348,13 +4458,13 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 		if isStop || isStopLoss || isTakeProfit {
 			panic(NotSupported(this.Id + " createOrder() only stop limit orders are supported"))
 		}
-		if (market["spot"] == true) && (side == "buy") {
-			var total any = nil
+		if (*this.SafeBool(market, "spot", false)) && (side == "buy") {
+			var total *string = nil
 			createMarketBuyOrderRequiresPrice, paramsRequiresPrice := this.HandleOptionBoolAndParams(params, "createOrder", "createMarketBuyOrderRequiresPrice", true)
 			var cost *float64 = this.SafeNumber(paramsRequiresPrice, "cost")
-			paramsMarketBuy = this.Omit(paramsRequiresPrice, "cost")
+			paramsMarketBuy = this.OmitDict(paramsRequiresPrice, "cost")
 			if cost != nil {
-				total = this.CostToPrecision(symbol, cost)
+				total = this.CostToPrecision(&symbol, cost)
 			} else if createMarketBuyOrderRequiresPrice {
 				if price == nil {
 					panic(InvalidOrder(this.Id + " createOrder() requires a price argument for market buy orders on spot markets to calculate the total amount to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument"))
@@ -4362,10 +4472,10 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 					var amountString *string = this.NumberToString(amount)
 					var priceString *string = this.NumberToString(price)
 					var costRequest *string = Precise.StringMul(amountString, priceString)
-					total = this.CostToPrecision(symbol, costRequest)
+					total = this.CostToPrecision(&symbol, costRequest)
 				}
 			} else {
-				total = this.CostToPrecision(symbol, amount)
+				total = this.CostToPrecision(&symbol, amount)
 			}
 			request["order_configuration"] = map[string]any{
 				"market_market_ioc": map[string]any{
@@ -4375,17 +4485,17 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 		} else {
 			request["order_configuration"] = map[string]any{
 				"market_market_ioc": map[string]any{
-					"base_size": this.AmountToPrecision(symbol, amount),
+					"base_size": this.AmountToPrecision(&symbol, amount),
 				},
 			}
 		}
 	}
-	var paramsBase any = func() any {
-		if paramsMarketBuy == nil {
-			return params
-		}
-		return paramsMarketBuy
-	}()
+	var paramsBase map[string]any
+	if paramsMarketBuy == nil {
+		paramsBase = params
+	} else {
+		paramsBase = paramsMarketBuy
+	}
 	var marginMode *string = this.SafeString(paramsBase, "marginMode")
 	if marginMode != nil {
 		if marginMode != nil && *marginMode == "isolated" {
@@ -4394,7 +4504,7 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 			request["margin_type"] = "CROSS"
 		}
 	}
-	var paramsOmitted any = this.Omit(paramsBase, []any{"timeInForce", "triggerPrice", "stopLossPrice", "takeProfitPrice", "stopPrice", "stop_price", "stopDirection", "stop_direction", "clientOrderId", "postOnly", "post_only", "end_time", "marginMode"})
+	var paramsOmitted map[string]any = this.OmitDict(paramsBase, []any{"timeInForce", "triggerPrice", "stopLossPrice", "takeProfitPrice", "stopPrice", "stop_price", "stopDirection", "stop_direction", "clientOrderId", "postOnly", "post_only", "end_time", "marginMode"})
 	var preview *bool = this.SafeBool2(paramsOmitted, "preview", "test", false)
 	var response map[string]any = nil
 	if preview != nil && *preview {
@@ -4450,23 +4560,27 @@ func (this *Coinbase) createOrderBody(ch chan AsyncResult[Order], symbol string,
 	//         }
 	//     }
 	//
-	var success *bool = this.SafeBool(response, "success")
-	if success == nil || *success != true {
-		var errorResponse map[string]any = SafeMapTyped(response, "error_response")
+	var success *bool = this.SafeBool(response, "success", false)
+	if !(success != nil && *success) {
+		var errorResponse, _ = response["error_response"].(map[string]any)
 		var errorTitle *string = this.SafeString(errorResponse, "error")
 		var errorMessage *string = this.SafeString(errorResponse, "message")
 		if errorResponse != nil {
-			this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorTitle, errorMessage)
-			this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorTitle, errorMessage)
+			this.ThrowExactlyMatchedException(this.ExceptionsExact, errorTitle, errorMessage)
+			this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorTitle, errorMessage)
 			panic(ExchangeError(errorMessage))
 		}
 	}
-	var data map[string]any = this.SafeDictMap(response, "success_response", map[string]any{})
+	var data map[string]any
+	data, _ = response["success_response"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(data, market)}
 	return nil
 }
-func (this *Coinbase) ParseOrder(order any, optionalArgs ...any) Order {
+func (this *Coinbase) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	//
 	// createOrder
 	//
@@ -4533,19 +4647,21 @@ func (this *Coinbase) ParseOrder(order any, optionalArgs ...any) Order {
 	_ = market
 	var marketId *string = this.SafeString(order, "product_id")
 	var symbol *string = this.SafeSymbol(marketId, market, "-")
-	var marketResolved any = func() any {
-		if symbol != nil {
-			return this.SafeMarket(symbol, market)
-		}
-		return market
-	}()
-	var orderConfiguration map[string]any = SafeMapTyped(order, "order_configuration")
-	var limitGTC any = this.SafeDict(orderConfiguration, "limit_limit_gtc")
-	var limitGTD any = this.SafeDict(orderConfiguration, "limit_limit_gtd")
-	var limitIOC any = this.SafeDict(orderConfiguration, "sor_limit_ioc")
-	var stopLimitGTC any = this.SafeDict(orderConfiguration, "stop_limit_stop_limit_gtc")
-	var stopLimitGTD any = this.SafeDict(orderConfiguration, "stop_limit_stop_limit_gtd")
-	var marketIOC map[string]any = SafeMapTyped(orderConfiguration, "market_market_ioc")
+	var marketResolved map[string]any
+	if symbol != nil {
+		marketResolved = this.SafeMarket(symbol, market)
+	} else {
+		marketResolved = market
+	}
+	var orderConfiguration, _ = order["order_configuration"].(map[string]any)
+	var limitGTC, _ = orderConfiguration["limit_limit_gtc"].(map[string]any)
+	var limitGTD, _ = orderConfiguration["limit_limit_gtd"].(map[string]any)
+	var limitIOC map[string]any
+	limitIOC, _ = orderConfiguration["sor_limit_ioc"].(map[string]any)
+	var stopLimitGTC, _ = orderConfiguration["stop_limit_stop_limit_gtc"].(map[string]any)
+	var stopLimitGTD map[string]any
+	stopLimitGTD, _ = orderConfiguration["stop_limit_stop_limit_gtd"].(map[string]any)
+	var marketIOC, _ = orderConfiguration["market_market_ioc"].(map[string]any)
 	var isLimit bool = ((limitGTC != nil) || (limitGTD != nil) || (limitIOC != nil))
 	var isStop bool = ((stopLimitGTC != nil) || (stopLimitGTD != nil))
 	var price *string = nil
@@ -4553,7 +4669,7 @@ func (this *Coinbase) ParseOrder(order any, optionalArgs ...any) Order {
 	var postOnly *bool = nil
 	var triggerPrice *string = nil
 	if isLimit {
-		var target any = nil
+		var target map[string]any = nil
 		if limitGTC != nil {
 			target = limitGTC
 		} else if limitGTD != nil {
@@ -4565,12 +4681,12 @@ func (this *Coinbase) ParseOrder(order any, optionalArgs ...any) Order {
 		amount = this.SafeString(target, "base_size")
 		postOnly = this.SafeBool(target, "post_only")
 	} else if isStop {
-		var stopTarget any = func() any {
-			if stopLimitGTC != nil {
-				return stopLimitGTC
-			}
-			return stopLimitGTD
-		}()
+		var stopTarget map[string]any = nil
+		if stopLimitGTC != nil {
+			stopTarget = stopLimitGTC
+		} else {
+			stopTarget = stopLimitGTD
+		}
 		price = this.SafeString(stopTarget, "limit_price")
 		amount = this.SafeString(stopTarget, "base_size")
 		postOnly = this.SafeBool(stopTarget, "post_only")
@@ -4581,10 +4697,10 @@ func (this *Coinbase) ParseOrder(order any, optionalArgs ...any) Order {
 	var datetime *string = this.SafeString(order, "created_time")
 	var totalFees *string = this.SafeString(order, "total_fees")
 	var currencyFee *string = nil
-	if (totalFees != nil) && (!IsEqual(marketResolved, nil)) {
+	if (totalFees != nil) && (marketResolved != nil) {
 		currencyFee = this.SafeString(marketResolved, "quote")
 	}
-	return this.SafeOrder(map[string]any{
+	var literal349231 map[string]any = map[string]any{
 		"info":               order,
 		"id":                 this.SafeString(order, "order_id"),
 		"clientOrderId":      this.SafeString(order, "client_order_id"),
@@ -4596,9 +4712,9 @@ func (this *Coinbase) ParseOrder(order any, optionalArgs ...any) Order {
 		"timeInForce":        this.ParseTimeInForce(this.SafeString(order, "time_in_force")),
 		"postOnly":           postOnly,
 		"side":               this.SafeStringLower(order, "side"),
-		"price":              price,
-		"triggerPrice":       triggerPrice,
-		"amount":             amount,
+		"price":              nil,
+		"triggerPrice":       nil,
+		"amount":             nil,
 		"filled":             this.SafeString(order, "filled_size"),
 		"remaining":          nil,
 		"cost":               nil,
@@ -4609,7 +4725,17 @@ func (this *Coinbase) ParseOrder(order any, optionalArgs ...any) Order {
 			"currency": currencyFee,
 		},
 		"trades": nil,
-	}, marketResolved)
+	}
+	if price != nil {
+		literal349231["price"] = *price
+	}
+	if triggerPrice != nil {
+		literal349231["triggerPrice"] = *triggerPrice
+	}
+	if amount != nil {
+		literal349231["amount"] = *amount
+	}
+	return this.SafeOrder(literal349231, marketResolved)
 }
 func (this *Coinbase) ParseOrderStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
@@ -4655,12 +4781,12 @@ func (this *Coinbase) ParseTimeInForce(timeInForce *string) *string {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Coinbase) CancelOrderAsync(id any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Coinbase) CancelOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.cancelOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) cancelOrderBody(ch chan AsyncResult[Order], id any, optionalArgs ...any) any {
+func (this *Coinbase) cancelOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4669,18 +4795,24 @@ func (this *Coinbase) cancelOrderBody(ch chan AsyncResult[Order], id any, option
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 
-	r1 := <-this.CancelOrdersAsync([]any{id}, symbol, params)
+	r1 := <-this.CancelOrdersAsync([]string{id}, symbol, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var orders []any = OrdersToList(r1.Value)
-	var order map[string]any = this.SafeDictMap(orders, 0, map[string]any{})
+	var order map[string]any
+	if 0 < len(orders) {
+		order, _ = orders[0].(map[string]any)
+	}
+	if order == nil {
+		order = map[string]any{}
+	}
 
 	ch <- AsyncResult[Order]{Value: OrderFromMap(order)}
 	return nil
@@ -4696,12 +4828,12 @@ func (this *Coinbase) cancelOrderBody(ch chan AsyncResult[Order], id any, option
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Coinbase) CancelOrdersAsync(ids any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Coinbase) CancelOrdersAsync(ids []string, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
 	go this.cancelOrdersBody(ch, ids, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) cancelOrdersBody(ch chan AsyncResult[[]Order], ids any, optionalArgs ...any) any {
+func (this *Coinbase) cancelOrdersBody(ch chan AsyncResult[[]Order], ids []string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4710,7 +4842,7 @@ func (this *Coinbase) cancelOrdersBody(ch chan AsyncResult[[]Order], ids any, op
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4720,7 +4852,7 @@ func (this *Coinbase) cancelOrdersBody(ch chan AsyncResult[[]Order], ids any, op
 		market = this.Market(symbol)
 	}
 	var request map[string]any = map[string]any{
-		"order_ids": ids,
+		"order_ids": StringSliceToList(ids),
 	}
 
 	r1 := <-this.V3PrivatePostBrokerageOrdersBatchCancel(this.Extend(request, params))
@@ -4739,15 +4871,14 @@ func (this *Coinbase) cancelOrdersBody(ch chan AsyncResult[[]Order], ids any, op
 	//         ]
 	//     }
 	//
-	var orders []any = SafeListTypedDefault(response, "results", []any{})
+	var orders []any
+	orders, _ = response["results"].([]any)
+	if orders == nil {
+		orders = []any{}
+	}
 	for i := 0; i < len(orders); i++ {
-		var success *bool = this.SafeBool(func() any {
-			if i >= 0 && i < len(orders) {
-				return DerefScalar(orders[i])
-			}
-			return nil
-		}(), "success")
-		if success == nil || *success != true {
+		var success *bool = this.SafeBool(orders[i], "success", false)
+		if !(success != nil && *success) {
 			panic(BadRequest(this.Id + " cancelOrders() has failed, check your arguments and parameters"))
 		}
 	}
@@ -4771,12 +4902,12 @@ func (this *Coinbase) cancelOrdersBody(ch chan AsyncResult[[]Order], ids any, op
  * @param {boolean} [params.preview] default to false, wether to use the test/preview endpoint or not
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Coinbase) EditOrderAsync(id string, symbol any, typeVar any, side any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Coinbase) EditOrderAsync(id string, symbol string, typeVar string, side string, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.editOrderBody(ch, id, symbol, typeVar, side, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) editOrderBody(ch chan AsyncResult[Order], id string, symbol any, typeVar any, side any, optionalArgs ...any) any {
+func (this *Coinbase) editOrderBody(ch chan AsyncResult[Order], id string, symbol string, typeVar string, side string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var amount *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -4787,20 +4918,20 @@ func (this *Coinbase) editOrderBody(ch chan AsyncResult[Order], id string, symbo
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"order_id": id,
 	}
 	if amount != nil {
-		request["size"] = this.AmountToPrecision(symbol, amount)
+		request["size"] = this.AmountToPrecision(&symbol, amount)
 	}
 	if price != nil {
-		request["price"] = this.PriceToPrecision(symbol, price)
+		request["price"] = this.PriceToPrecision(&symbol, price)
 	}
 	var preview *bool = this.SafeBool2(params, "preview", "test", false)
 	var response map[string]any = nil
@@ -4829,7 +4960,7 @@ func (this *Coinbase) editOrderBody(ch chan AsyncResult[Order], id string, symbo
 	//         }
 	//     }
 	//
-	ch <- AsyncResult[Order]{Value: this.ParseOrder(response, market)}
+	ch <- AsyncResult[Order]{Value: this.ParseOrder(this.Extend(map[string]any{}, response), market)}
 	return nil
 }
 
@@ -4843,12 +4974,12 @@ func (this *Coinbase) editOrderBody(ch chan AsyncResult[Order], id string, symbo
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Coinbase) FetchOrderAsync(id any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Coinbase) FetchOrderAsync(id string, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.fetchOrderBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) fetchOrderBody(ch chan AsyncResult[Order], id any, optionalArgs ...any) any {
+func (this *Coinbase) fetchOrderBody(ch chan AsyncResult[Order], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -4857,7 +4988,7 @@ func (this *Coinbase) fetchOrderBody(ch chan AsyncResult[Order], id any, optiona
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4914,7 +5045,11 @@ func (this *Coinbase) fetchOrderBody(ch chan AsyncResult[Order], id any, optiona
 	//         }
 	//     }
 	//
-	var order map[string]any = this.SafeDictMap(response, "order", map[string]any{})
+	var order map[string]any
+	order, _ = response["order"].(map[string]any)
+	if order == nil {
+		order = map[string]any{}
+	}
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(order, market)}
 	return nil
@@ -4933,25 +5068,25 @@ func (this *Coinbase) fetchOrderBody(ch chan AsyncResult[Order], id any, optiona
  * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Coinbase) FetchOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Coinbase) FetchOrdersAsync(symbol *string, since *int64, limitArg *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOrdersBody(ch, optionalArgs...)
+	go this.fetchOrdersBody(ch, symbol, since, limitArg, params)
 	return ch
 }
-func (this *Coinbase) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Coinbase) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limitArg *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	limit := GetArg(optionalArgs, 2, 100)
+	var limit int64 = 100
+	if limitArg != nil {
+		limit = *limitArg
+	}
 	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -4963,11 +5098,11 @@ func (this *Coinbase) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes373219 []any = r1.Value
-		if retRes373219 == nil {
+		var retRes375019 []any = r1.Value
+		if retRes375019 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes373219)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes375019)}
 		}
 		return nil
 	}
@@ -4979,7 +5114,7 @@ func (this *Coinbase) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 	if market != nil {
 		request["product_id"] = market["id"]
 	}
-	if limit != nil {
+	if true {
 		request["limit"] = limit
 	}
 	if since != nil {
@@ -4989,12 +5124,12 @@ func (this *Coinbase) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 	if until != nil {
 		request["end_date"] = this.Iso8601(until)
 	}
-	var paramsOmitted map[string]any = func() map[string]any {
-		if until != nil {
-			return this.OmitDict(paramsPaginate, []any{"until"})
-		}
-		return paramsPaginate
-	}()
+	var paramsOmitted map[string]any
+	if until != nil {
+		paramsOmitted = this.OmitDict(paramsPaginate, []any{"until"})
+	} else {
+		paramsOmitted = paramsPaginate
+	}
 
 	r2 := <-this.V3PrivateGetBrokerageOrdersHistoricalBatch(this.Extend(request, paramsOmitted))
 	if r2.Err != nil {
@@ -5043,23 +5178,26 @@ func (this *Coinbase) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 	//         "cursor": ""
 	//     }
 	//
-	var orders any = this.SafeList(response, "orders", []any{})
-	var first any = this.SafeDict(orders, 0, map[string]any{})
+	var orders []any
+	orders, _ = response["orders"].([]any)
+	var ordersLength int = len(orders)
 	var cursor *string = this.SafeString(response, "cursor")
-	if (cursor != nil) && (cursor == nil || *cursor != "") {
-		AddElementToObject(first, "cursor", cursor)
-		AddElementToObject(orders, 0, first)
+	if (ordersLength > 0) && (cursor != nil) && (cursor == nil || *cursor != "") {
+		var lastIndex int64 = int64(ordersLength) - 1
+		orders[lastIndex] = this.Extend(this.SafeDict(orders, lastIndex, map[string]any{}), map[string]any{
+			"cursor": cursor,
+		})
 	}
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limit))}
 	return nil
 }
-func (this *Coinbase) FetchOrdersByStatusAsync(status any, optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Coinbase) FetchOrdersByStatusAsync(status string, optionalArgs ...any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
 	go this.fetchOrdersByStatusBody(ch, status, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status any, optionalArgs ...any) any {
+func (this *Coinbase) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], status string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
@@ -5072,7 +5210,7 @@ func (this *Coinbase) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], stat
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5087,12 +5225,12 @@ func (this *Coinbase) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], stat
 	if market != nil {
 		request["product_id"] = market["id"]
 	}
-	var limitResolved int64 = func() int64 {
-		if limit == nil {
-			return 100
-		}
-		return *limit
-	}()
+	var limitResolved int64
+	if limit == nil {
+		limitResolved = 100
+	} else {
+		limitResolved = *limit
+	}
 	request["limit"] = limitResolved
 	if since != nil {
 		request["start_date"] = this.Iso8601(since)
@@ -5101,12 +5239,12 @@ func (this *Coinbase) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], stat
 	if until != nil {
 		request["end_date"] = this.Iso8601(until)
 	}
-	var paramsOmitted map[string]any = func() map[string]any {
-		if until != nil {
-			return this.OmitDict(params, []any{"until"})
-		}
-		return params
-	}()
+	var paramsOmitted map[string]any
+	if until != nil {
+		paramsOmitted = this.OmitDict(params, []any{"until"})
+	} else {
+		paramsOmitted = params
+	}
 
 	r1 := <-this.V3PrivateGetBrokerageOrdersHistoricalBatch(this.Extend(request, paramsOmitted))
 	if r1.Err != nil {
@@ -5155,12 +5293,15 @@ func (this *Coinbase) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], stat
 	//         "cursor": ""
 	//     }
 	//
-	var orders any = this.SafeList(response, "orders", []any{})
-	var first any = this.SafeDict(orders, 0, map[string]any{})
+	var orders []any
+	orders, _ = response["orders"].([]any)
+	var ordersLength int = len(orders)
 	var cursor *string = this.SafeString(response, "cursor")
-	if (cursor != nil) && (cursor == nil || *cursor != "") {
-		AddElementToObject(first, "cursor", cursor)
-		AddElementToObject(orders, 0, first)
+	if (ordersLength > 0) && (cursor != nil) && (cursor == nil || *cursor != "") {
+		var lastIndex int64 = int64(ordersLength) - 1
+		orders[lastIndex] = this.Extend(this.SafeDict(orders, lastIndex, map[string]any{}), map[string]any{
+			"cursor": cursor,
+		})
 	}
 
 	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(orders, market, since, limitResolved))}
@@ -5180,25 +5321,20 @@ func (this *Coinbase) fetchOrdersByStatusBody(ch chan AsyncResult[[]Order], stat
  * @param {int} [params.until] the latest time in ms to fetch trades for
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Coinbase) FetchOpenOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Coinbase) FetchOpenOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+	go this.fetchOpenOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Coinbase) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Coinbase) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5210,11 +5346,11 @@ func (this *Coinbase) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optional
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes390219 []any = r1.Value
-		if retRes390219 == nil {
+		var retRes392019 []any = r1.Value
+		if retRes392019 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes390219)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes392019)}
 		}
 		return nil
 	}
@@ -5223,11 +5359,11 @@ func (this *Coinbase) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optional
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var retRes390415 []any = OrdersToList(r2.Value)
-	if retRes390415 == nil {
+	var retRes392215 []any = OrdersToList(r2.Value)
+	if retRes392215 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes390415)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes392215)}
 	}
 	return nil
 }
@@ -5245,25 +5381,20 @@ func (this *Coinbase) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optional
  * @param {int} [params.until] the latest time in ms to fetch trades for
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Coinbase) FetchClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Coinbase) FetchClosedOrdersAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchClosedOrdersBody(ch, optionalArgs...)
+	go this.fetchClosedOrdersBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Coinbase) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Coinbase) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5275,11 +5406,11 @@ func (this *Coinbase) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], option
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes392619 []any = r1.Value
-		if retRes392619 == nil {
+		var retRes394419 []any = r1.Value
+		if retRes394419 == nil {
 			ch <- AsyncResult[[]Order]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes392619)}
+			ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes394419)}
 		}
 		return nil
 	}
@@ -5288,11 +5419,11 @@ func (this *Coinbase) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], option
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	var retRes392815 []any = OrdersToList(r2.Value)
-	if retRes392815 == nil {
+	var retRes394615 []any = OrdersToList(r2.Value)
+	if retRes394615 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes392815)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes394615)}
 	}
 	return nil
 }
@@ -5329,11 +5460,11 @@ func (this *Coinbase) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], opti
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes394315 []any = OrdersToList(r.Value)
-	if retRes394315 == nil {
+	var retRes396115 []any = OrdersToList(r.Value)
+	if retRes396115 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes394315)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes396115)}
 	}
 	return nil
 }
@@ -5354,25 +5485,25 @@ func (this *Coinbase) fetchCanceledOrdersBody(ch chan AsyncResult[[]Order], opti
  * @param {boolean} [params.usePrivate] default false, when true will use the private endpoint to fetch the candles
  * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
  */
-func (this *Coinbase) FetchOHLCVAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]OHLCV] {
+func (this *Coinbase) FetchOHLCVAsync(symbol string, timeframeArg *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]OHLCV] {
 	ch := make(chan AsyncResult[[]OHLCV], 1)
-	go this.fetchOHLCVBody(ch, symbol, optionalArgs...)
+	go this.fetchOHLCVBody(ch, symbol, timeframeArg, since, limit, params)
 	return ch
 }
-func (this *Coinbase) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, optionalArgs ...any) any {
+func (this *Coinbase) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, timeframeArg *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var timeframe string = GetArgString(optionalArgs, 0, "1m")
+	var timeframe string = "1m"
+	if timeframeArg != nil {
+		timeframe = *timeframeArg
+	}
 	_ = timeframe
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5385,19 +5516,19 @@ func (this *Coinbase) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 	paginate, paramsPaginate := this.HandleOptionBoolAndParams(params, "fetchOHLCV", "paginate", false)
 	if paginate {
 
-		r1 := <-this.FetchPaginatedCallDeterministicAsync("fetchOHLCV", symbol, since, limitValue, timeframe, paramsPaginate, 299)
+		r1 := <-this.FetchPaginatedCallDeterministicAsync("fetchOHLCV", symbol, since, limit, timeframe, paramsPaginate, 299)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes397319 []any = r1.Value
-		if retRes397319 == nil {
+		var retRes399119 []any = r1.Value
+		if retRes399119 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes397319)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes399119)}
 		}
 		return nil
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"product_id":  market["id"],
 		"granularity": this.SafeString(this.Timeframes, timeframe, timeframe),
@@ -5414,11 +5545,16 @@ func (this *Coinbase) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 		sinceString = Precise.StringSub(now, strconv.FormatInt(requestedDuration, 10))
 	}
 	request["start"] = sinceString
+	// 300 candles max
+	var windowEnd *string = Precise.StringAdd(sinceString, strconv.FormatInt(requestedDuration, 10))
 	if until != nil {
-		request["end"] = this.NumberToString(this.ParseToInt(float64(*until) / 1000))
+		var endString *string = this.NumberToString(this.ParseToInt(float64(*until) / 1000))
+		if (since != nil) && Precise.StringLt(windowEnd, endString) {
+			endString = windowEnd
+		}
+		request["end"] = endString
 	} else {
-		// 300 candles max
-		request["end"] = Precise.StringAdd(sinceString, strconv.FormatInt(requestedDuration, 10))
+		request["end"] = windowEnd
 	}
 	var response map[string]any = nil
 	usePrivate, paramsUsePrivate := this.HandleOptionBoolAndParams(paramsOmitted, "fetchOHLCV", "usePrivate", false)
@@ -5451,9 +5587,12 @@ func (this *Coinbase) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 	//         ]
 	//     }
 	//
-	var candles []any = SafeListTypedDefault(response, "candles", []any{})
+	var candles, _ = response["candles"].([]any)
+	if candles == nil {
+		candles = []any{}
+	}
 
-	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(candles, market, timeframe, since, limitValue))}
+	ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(this.ParseOHLCVs(candles, market, timeframe, since, &limitValue, false))}
 	return nil
 }
 func (this *Coinbase) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
@@ -5487,28 +5626,25 @@ func (this *Coinbase) ParseOHLCV(ohlcv any, optionalArgs ...any) OHLCV {
  * @param {boolean} [params.usePrivate] default false, when true will use the private endpoint to fetch the trades
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
-func (this *Coinbase) FetchTradesAsync(symbol any, optionalArgs ...any) <-chan AsyncResult[[]Trade] {
+func (this *Coinbase) FetchTradesAsync(symbol string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchTradesBody(ch, symbol, optionalArgs...)
+	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Coinbase) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, optionalArgs ...any) any {
+func (this *Coinbase) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"product_id": market["id"],
 	}
@@ -5516,13 +5652,16 @@ func (this *Coinbase) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, 
 		request["start"] = this.NumberToString(this.ParseToInt(float64(*since) / 1000))
 	}
 	if limit != nil {
-		request["limit"] = mathMin(limit, 1000)
+		request["limit"] = min(*limit, 1000)
 	}
 	var untilparamsUntilVariable []any = this.HandleOptionIntegerAndParamsNullable(params, "fetchTrades", "until")
-	until := untilparamsUntilVariable[0]
+	var until *int64 = nil
+	if p, ok := untilparamsUntilVariable[0].(*int64); ok {
+		until = p
+	}
 	paramsUntil := untilparamsUntilVariable[1]
-	if !IsEqual(until, nil) {
-		request["end"] = this.NumberToString(this.ParseToInt(float64(*until.(*int64)) / 1000))
+	if until != nil {
+		request["end"] = this.NumberToString(this.ParseToInt(float64(*until) / 1000))
 	} else if since != nil {
 		panic(ArgumentsRequired(this.Id + " fetchTrades() requires a `until` parameter when you use `since` argument"))
 	}
@@ -5559,7 +5698,11 @@ func (this *Coinbase) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, 
 	//         ]
 	//     }
 	//
-	var trades []any = SafeListTypedDefault(response, "trades", []any{})
+	var trades []any
+	trades, _ = response["trades"].([]any)
+	if trades == nil {
+		trades = []any{}
+	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
 	return nil
@@ -5578,25 +5721,20 @@ func (this *Coinbase) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, 
  * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
-func (this *Coinbase) FetchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[[]Trade] {
+func (this *Coinbase) FetchMyTradesAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Coinbase) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs ...any) any {
+func (this *Coinbase) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -5608,11 +5746,11 @@ func (this *Coinbase) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalAr
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes412519 []any = r1.Value
-		if retRes412519 == nil {
+		var retRes414819 []any = r1.Value
+		if retRes414819 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes412519)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes414819)}
 		}
 		return nil
 	}
@@ -5625,7 +5763,7 @@ func (this *Coinbase) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalAr
 		request["product_id"] = market["id"]
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	if since != nil {
 		request["start_sequence_timestamp"] = this.Iso8601(since)
@@ -5634,12 +5772,12 @@ func (this *Coinbase) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalAr
 	if until != nil {
 		request["end_sequence_timestamp"] = this.Iso8601(until)
 	}
-	var paramsOmitted map[string]any = func() map[string]any {
-		if until != nil {
-			return this.OmitDict(paramsPaginate, []any{"until"})
-		}
-		return paramsPaginate
-	}()
+	var paramsOmitted map[string]any
+	if until != nil {
+		paramsOmitted = this.OmitDict(paramsPaginate, []any{"until"})
+	} else {
+		paramsOmitted = paramsPaginate
+	}
 
 	r2 := <-this.V3PrivateGetBrokerageOrdersHistoricalFills(this.Extend(request, paramsOmitted))
 	if r2.Err != nil {
@@ -5669,12 +5807,15 @@ func (this *Coinbase) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalAr
 	//         "cursor": ""
 	//     }
 	//
-	var trades any = this.SafeList(response, "fills", []any{})
-	var first any = this.SafeDict(trades, 0, map[string]any{})
+	var trades []any
+	trades, _ = response["fills"].([]any)
+	var tradesLength int = len(trades)
 	var cursor *string = this.SafeString(response, "cursor")
-	if (cursor != nil) && (cursor == nil || *cursor != "") {
-		AddElementToObject(first, "cursor", cursor)
-		AddElementToObject(trades, 0, first)
+	if (tradesLength > 0) && (cursor != nil) && (cursor == nil || *cursor != "") {
+		var lastIndex int64 = int64(tradesLength) - 1
+		trades[lastIndex] = this.Extend(this.SafeDict(trades, lastIndex, map[string]any{}), map[string]any{
+			"cursor": cursor,
+		})
 	}
 
 	ch <- AsyncResult[[]Trade]{Value: TradesFromList(this.ParseTrades(trades, market, since, limit))}
@@ -5707,17 +5848,20 @@ func (this *Coinbase) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
 	var request map[string]any = map[string]any{
-		"product_id": market["id"],
+		"product_id": nil,
+	}
+	if market.Id != nil {
+		request["product_id"] = *market.Id
 	}
 	if limit != nil {
-		request["limit"] = limit
+		request["limit"] = *limit
 	}
 	var response map[string]any = nil
 	usePrivate, paramsUsePrivate := this.HandleOptionBoolAndParams(params, "fetchOrderBook", "usePrivate", false)
@@ -5756,7 +5900,11 @@ func (this *Coinbase) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 	//         }
 	//     }
 	//
-	var data map[string]any = this.SafeDictMap(response, "pricebook", map[string]any{})
+	var data map[string]any
+	data, _ = response["pricebook"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 	var time *string = this.SafeString(data, "time")
 	var timestamp *int64 = this.Parse8601(time)
 
@@ -5787,12 +5935,12 @@ func (this *Coinbase) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 	var request map[string]any = map[string]any{}
 	if symbolsNormalized != nil {
 		request["product_ids"] = this.MarketIds(symbolsNormalized)
@@ -5825,7 +5973,11 @@ func (this *Coinbase) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], 
 	//         ]
 	//     }
 	//
-	var tickers []any = SafeListTypedDefault(response, "pricebooks", []any{})
+	var tickers []any
+	tickers, _ = response["pricebooks"].([]any)
+	if tickers == nil {
+		tickers = []any{}
+	}
 
 	ch <- AsyncResult[map[string]Ticker]{Value: TickerMapFromMap(this.ParseTickers(tickers, symbolsNormalized))}
 	return nil
@@ -5845,67 +5997,60 @@ func (this *Coinbase) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], 
  * @param {object} [params.travel_rule_data] some regions require travel rule information for crypto withdrawals, see the exchange docs for details https://docs.cdp.coinbase.com/coinbase-app/transfer-apis/travel-rule
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Coinbase) WithdrawAsync(code string, amount any, address any, optionalArgs ...any) <-chan AsyncResult[Transaction] {
+func (this *Coinbase) WithdrawAsync(code string, amount float64, address string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
 	ch := make(chan AsyncResult[Transaction], 1)
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) withdrawBody(ch chan AsyncResult[Transaction], code string, amount any, address any, optionalArgs ...any) any {
+func (this *Coinbase) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var tagWithdrawTagparamsWithdrawTagVariable []any = this.HandleParamString(params, "tag")
-	tagWithdrawTag := func() any {
-		if p, _ := tagWithdrawTagparamsWithdrawTagVariable[0].(*string); p != nil {
-			return *p
-		}
-		return nil
-	}()
-	var paramsWithdrawTag map[string]any = MapTyped(tagWithdrawTagparamsWithdrawTagVariable[1])
+	tagWithdrawTag, paramsWithdrawTag := this.HandleParamString(params, "tag")
 	this.CheckAddress(address, code, tagWithdrawTag)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"type":     "send",
 		"to":       address,
 		"amount":   this.NumberToString(amount),
 		"currency": currency["id"],
 	}
-	var accountId any = DerefScalar(this.SafeString2(paramsWithdrawTag, "account_id", "accountId"))
+	var accountId *string = this.SafeString2(paramsWithdrawTag, "account_id", "accountId")
 	var paramsOmitted map[string]any = this.OmitDict(paramsWithdrawTag, []any{"account_id", "accountId"})
-	if IsEqual(accountId, nil) {
+	if accountId == nil {
 		if false {
 			panic(ArgumentsRequired(this.Id + " withdraw() requires an account_id (or accountId) parameter OR a currency code argument"))
 		}
 
-		r1 := <-this.FindAccountIdAsync(code, paramsOmitted)
+		r1 := <-this.FindAccountIdAsync(&code, paramsOmitted)
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		accountId = r1.Value
-		if IsEqual(accountId, nil) {
+		var foundAccountId *string = r1.Value
+		if foundAccountId == nil {
 			panic(ExchangeError(this.Id + " withdraw() could not find account id for " + code))
 		}
-		request["account_id"] = accountId
+		request["account_id"] = foundAccountId
 	} else {
 		request["account_id"] = accountId
 	}
 	if tagWithdrawTag != nil {
-		request["destination_tag"] = tagWithdrawTag
+		request["destination_tag"] = *tagWithdrawTag
 	}
 
 	r2 := <-this.V2PrivatePostAccountsAccountIdTransactions(this.Extend(request, paramsOmitted))
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Value
+	var response map[string]any = r2.Value
 	//
 	//     {
 	//         "data": {
@@ -5958,7 +6103,11 @@ func (this *Coinbase) withdrawBody(ch chan AsyncResult[Transaction], code string
 	//         }
 	//     }
 	//
-	var data map[string]any = this.SafeDictMap(response, "data", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(data, currency)}
 	return nil
@@ -5985,26 +6134,25 @@ func (this *Coinbase) fetchDepositAddressesByNetworkBody(ch chan AsyncResult[map
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	r1 := <-this.PrepareAccountRequestWithCurrencyCodeAsync(this.SafeString(currency, "code"), nil, params)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	listRecv5590, _ := r1.Value, r1.Value != nil
-	var requestparamsValueVariable []any = listRecv5590
-	var request map[string]any = MapTyped(requestparamsValueVariable[0])
-	var paramsValue map[string]any = MapTyped(requestparamsValueVariable[1])
+	var requestparamsValueVariable []map[string]any = r1.Value
+	var request map[string]any = requestparamsValueVariable[0]
+	var paramsValue map[string]any = requestparamsValueVariable[1]
 
 	r2 := <-this.V2PrivateGetAccountsAccountIdAddresses(this.Extend(request, paramsValue))
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Value
+	var response map[string]any = r2.Value
 	//
 	//    {
 	//        pagination: {
@@ -6060,13 +6208,17 @@ func (this *Coinbase) fetchDepositAddressesByNetworkBody(ch chan AsyncResult[map
 	//        ]
 	//    }
 	//
-	var data []any = SafeListTypedDefault(response, "data", []any{})
-	var addressStructures []any = this.ParseDepositAddresses(data, nil, false)
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
+	var addressStructures []any = this.ParseDepositAddresses(data, nil, false, map[string]any{})
 
 	ch <- AsyncResult[map[string]DepositAddress]{Value: DepositAddressMapFromMap(this.IndexBy(addressStructures, "network"))}
 	return nil
 }
-func (this *Coinbase) ParseDepositAddress(depositAddress any, optionalArgs ...any) DepositAddress {
+func (this *Coinbase) ParseDepositAddress(depositAddress map[string]any, optionalArgs ...any) DepositAddress {
 	//
 	//    {
 	//        id: '64ceb5f1-5fa2-5310-a4ff-9fd46271003d',
@@ -6130,22 +6282,14 @@ func (this *Coinbase) ParseDepositAddress(depositAddress any, optionalArgs ...an
 	var networkId *string = this.SafeString(depositAddress, "network")
 	var code *string = this.SafeCurrencyCode(nil, currency)
 	var addressLabel *string = this.SafeString(depositAddress, "address_label")
-	var currencyId any = nil
+	var currencyId *string = nil
 	if addressLabel != nil {
 		var splitAddressLabel []string = strings.Split(*addressLabel, " ")
-		if derefPtr := this.SafeString(splitAddressLabel, 0); derefPtr != nil {
-			currencyId = *derefPtr
-		} else {
-			currencyId = nil
-		}
+		currencyId = this.SafeString(splitAddressLabel, 0)
 	} else {
-		if derefPtr := this.SafeString(depositAddress, "currency"); derefPtr != nil {
-			currencyId = *derefPtr
-		} else {
-			currencyId = nil
-		}
+		currencyId = this.SafeString(depositAddress, "currency")
 	}
-	var addressInfo map[string]any = SafeMapTyped(depositAddress, "address_info")
+	var addressInfo, _ = depositAddress["address_info"].(map[string]any)
 	return DepositAddressFromMap(map[string]any{
 		"info":     depositAddress,
 		"currency": this.SafeCurrencyCode(currencyId, currency),
@@ -6167,52 +6311,53 @@ func (this *Coinbase) ParseDepositAddress(depositAddress any, optionalArgs ...an
  * @param {string} [params.accountId] the id of the account to deposit into
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Coinbase) DepositAsync(code any, amount any, id any, optionalArgs ...any) <-chan AsyncResult[Transaction] {
+func (this *Coinbase) DepositAsync(code string, amount any, id string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
 	ch := make(chan AsyncResult[Transaction], 1)
 	go this.depositBody(ch, code, amount, id, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) depositBody(ch chan AsyncResult[Transaction], code any, amount any, id any, optionalArgs ...any) any {
+func (this *Coinbase) depositBody(ch chan AsyncResult[Transaction], code string, amount any, id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var accountId any = DerefScalar(this.SafeString2(params, "account_id", "accountId"))
+	var accountId *string = this.SafeString2(params, "account_id", "accountId")
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"account_id", "accountId"})
-	if IsEqual(accountId, nil) {
-		if IsEqual(code, nil) {
-			panic(ArgumentsRequired(this.Id + " deposit() requires an account_id (or accountId) parameter OR a currency code argument"))
-		}
-
-		r1 := <-this.FindAccountIdAsync(code, paramsOmitted)
-		if r1.Err != nil {
-			panic(r1.Err)
-		}
-		accountId = r1.Value
-		if IsEqual(accountId, nil) {
-			panic(ExchangeError(Add(this.Id+" deposit() could not find account id for ", code)))
-		}
-	}
 	var request map[string]any = map[string]any{
 		"account_id":     accountId,
 		"amount":         this.NumberToString(amount),
-		"currency":       ToUpper(code),
+		"currency":       strings.ToUpper(code),
 		"payment_method": id,
 		"commit":         true,
+	}
+	if accountId == nil {
+		if false {
+			panic(ArgumentsRequired(this.Id + " deposit() requires an account_id (or accountId) parameter OR a currency code argument"))
+		}
+
+		r1 := <-this.FindAccountIdAsync(&code, paramsOmitted)
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		var foundAccountId *string = r1.Value
+		if foundAccountId == nil {
+			panic(ExchangeError(this.Id + " deposit() could not find account id for " + code))
+		}
+		request["account_id"] = foundAccountId
 	}
 
 	r2 := <-this.V2PrivatePostAccountsAccountIdDeposits(this.Extend(request, paramsOmitted))
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Value
+	var response map[string]any = r2.Value
 	//
 	//     {
 	//         "data": {
@@ -6250,7 +6395,14 @@ func (this *Coinbase) depositBody(ch chan AsyncResult[Transaction], code any, am
 	//     }
 	//
 	// https://github.com/ccxt/ccxt/issues/25484
-	var data map[string]any = SafeDict2Typed(response, "data", "transfer", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data, _ = response["transfer"].(map[string]any)
+	}
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(data)}
 	return nil
@@ -6267,28 +6419,32 @@ func (this *Coinbase) depositBody(ch chan AsyncResult[Transaction], code any, am
  * @param {string} [params.accountId] the id of the account that the funds were deposited into
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Coinbase) FetchDepositAsync(id any, optionalArgs ...any) <-chan AsyncResult[Transaction] {
+func (this *Coinbase) FetchDepositAsync(id string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
 	ch := make(chan AsyncResult[Transaction], 1)
 	go this.fetchDepositBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) fetchDepositBody(ch chan AsyncResult[Transaction], id any, optionalArgs ...any) any {
+func (this *Coinbase) fetchDepositBody(ch chan AsyncResult[Transaction], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	code := GetArg(optionalArgs, 0, nil)
+	var code *string = GetArgStringPtr(optionalArgs, 0, nil)
 	_ = code
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var accountId any = DerefScalar(this.SafeString2(params, "account_id", "accountId"))
+	var accountId *string = this.SafeString2(params, "account_id", "accountId")
 	var paramsOmitted map[string]any = this.OmitDict(params, []any{"account_id", "accountId"})
-	if IsEqual(accountId, nil) {
+	var request map[string]any = map[string]any{
+		"account_id": accountId,
+		"deposit_id": id,
+	}
+	if accountId == nil {
 		if code == nil {
 			panic(ArgumentsRequired(this.Id + " fetchDeposit() requires an account_id (or accountId) parameter OR a currency code argument"))
 		}
@@ -6297,21 +6453,18 @@ func (this *Coinbase) fetchDepositBody(ch chan AsyncResult[Transaction], id any,
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		accountId = r1.Value
-		if IsEqual(accountId, nil) {
-			panic(ExchangeError(Add(this.Id+" fetchDeposit() could not find account id for ", code)))
+		var foundAccountId *string = r1.Value
+		if foundAccountId == nil {
+			panic(ExchangeError(this.Id + " fetchDeposit() could not find account id for " + *code))
 		}
-	}
-	var request map[string]any = map[string]any{
-		"account_id": accountId,
-		"deposit_id": id,
+		request["account_id"] = foundAccountId
 	}
 
 	r2 := <-this.V2PrivateGetAccountsAccountIdDepositsDepositId(this.Extend(request, paramsOmitted))
 	if r2.Err != nil {
 		panic(r2.Err)
 	}
-	response := r2.Value
+	var response map[string]any = r2.Value
 	//
 	//     {
 	//         "data": {
@@ -6349,7 +6502,14 @@ func (this *Coinbase) fetchDepositBody(ch chan AsyncResult[Transaction], id any,
 	//     }
 	//
 	// https://github.com/ccxt/ccxt/issues/25484
-	var data map[string]any = SafeDict2Typed(response, "data", "transfer", map[string]any{})
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data, _ = response["transfer"].(map[string]any)
+	}
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Transaction]{Value: this.ParseTransaction(data)}
 	return nil
@@ -6375,7 +6535,7 @@ func (this *Coinbase) fetchDepositMethodIdsBody(ch chan AsyncResult[[]map[string
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6405,7 +6565,11 @@ func (this *Coinbase) fetchDepositMethodIdsBody(ch chan AsyncResult[[]map[string
 	//         ]
 	//     }
 	//
-	var result []any = SafeListTypedDefault(response, "payment_methods", []any{})
+	var result []any
+	result, _ = response["payment_methods"].([]any)
+	if result == nil {
+		result = []any{}
+	}
 
 	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(this.ParseDepositMethodIds(result))}
 	return nil
@@ -6420,19 +6584,19 @@ func (this *Coinbase) fetchDepositMethodIdsBody(ch chan AsyncResult[[]map[string
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [deposit id structure]{@link https://docs.ccxt.com/?id=deposit-id-structure}
  */
-func (this *Coinbase) FetchDepositMethodIdAsync(id any, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
+func (this *Coinbase) FetchDepositMethodIdAsync(id string, optionalArgs ...any) <-chan AsyncResult[map[string]any] {
 	ch := make(chan AsyncResult[map[string]any], 1)
 	go this.fetchDepositMethodIdBody(ch, id, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) fetchDepositMethodIdBody(ch chan AsyncResult[map[string]any], id any, optionalArgs ...any) any {
+func (this *Coinbase) fetchDepositMethodIdBody(ch chan AsyncResult[map[string]any], id string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6463,17 +6627,21 @@ func (this *Coinbase) fetchDepositMethodIdBody(ch chan AsyncResult[map[string]an
 	//         }
 	//     }
 	//
-	var result map[string]any = this.SafeDictMap(response, "payment_method", map[string]any{})
+	var result map[string]any
+	result, _ = response["payment_method"].(map[string]any)
+	if result == nil {
+		result = map[string]any{}
+	}
 
 	ch <- AsyncResult[map[string]any]{Value: this.ParseDepositMethodId(result)}
 	return nil
 }
-func (this *Coinbase) ParseDepositMethodIds(ids any, optionalArgs ...any) []any {
+func (this *Coinbase) ParseDepositMethodIds(ids []any, optionalArgs ...any) []any {
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var result []any = []any{}
-	for i := 0; i < GetArrayLength(ids); i++ {
-		var id map[string]any = this.Extend(this.ParseDepositMethodId(GetValue(ids, i)), params)
+	for i := 0; i < len(ids); i++ {
+		var id map[string]any = this.Extend(this.ParseDepositMethodId(ids[i]), params)
 		result = append(result, id)
 	}
 	return result
@@ -6516,7 +6684,7 @@ func (this *Coinbase) fetchConvertQuoteBody(ch chan AsyncResult[Conversion], fro
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6532,7 +6700,11 @@ func (this *Coinbase) fetchConvertQuoteBody(ch chan AsyncResult[Conversion], fro
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-	var data map[string]any = this.SafeDictMap(response, "trade", map[string]any{})
+	var data map[string]any
+	data, _ = response["trade"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Conversion]{Value: this.ParseConversion(data)}
 	return nil
@@ -6564,7 +6736,7 @@ func (this *Coinbase) createConvertTradeBody(ch chan AsyncResult[Conversion], id
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6580,7 +6752,11 @@ func (this *Coinbase) createConvertTradeBody(ch chan AsyncResult[Conversion], id
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-	var data map[string]any = this.SafeDictMap(response, "trade", map[string]any{})
+	var data map[string]any
+	data, _ = response["trade"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Conversion]{Value: this.ParseConversion(data)}
 	return nil
@@ -6611,7 +6787,7 @@ func (this *Coinbase) fetchConvertTradeBody(ch chan AsyncResult[Conversion], id 
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -6635,7 +6811,11 @@ func (this *Coinbase) fetchConvertTradeBody(ch chan AsyncResult[Conversion], id 
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-	var data map[string]any = this.SafeDictMap(response, "trade", map[string]any{})
+	var data map[string]any
+	data, _ = response["trade"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
 
 	ch <- AsyncResult[Conversion]{Value: this.ParseConversion(data)}
 	return nil
@@ -6649,9 +6829,15 @@ func (this *Coinbase) ParseConversion(conversion any, optionalArgs ...any) Conve
 	var fromCode *string = this.SafeCurrencyCode(fromCoin, fromCurrency)
 	var to *string = this.SafeString(conversion, "target_currency")
 	var toCode *string = this.SafeCurrencyCode(to, toCurrency)
-	var fromAmountStructure map[string]any = SafeMapTyped(conversion, "user_entered_amount")
-	var feeStructure map[string]any = SafeMapTyped(conversion, "total_fee")
-	var feeAmountStructure map[string]any = SafeMapTyped(feeStructure, "amount")
+	var fromAmountStructure map[string]any
+	if conversionMap, ok := conversion.(map[string]any); ok {
+		fromAmountStructure, _ = conversionMap["user_entered_amount"].(map[string]any)
+	}
+	var feeStructure map[string]any
+	if conversionMap, ok := conversion.(map[string]any); ok {
+		feeStructure, _ = conversionMap["total_fee"].(map[string]any)
+	}
+	var feeAmountStructure, _ = feeStructure["amount"].(map[string]any)
 	return ConversionFromMap(map[string]any{
 		"info":         conversion,
 		"timestamp":    nil,
@@ -6678,25 +6864,25 @@ func (this *Coinbase) ParseConversion(conversion any, optionalArgs ...any) Conve
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
  */
-func (this *Coinbase) TransferAsync(code string, amount any, fromAccount any, toAccount string, optionalArgs ...any) <-chan AsyncResult[TransferEntry] {
+func (this *Coinbase) TransferAsync(code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) <-chan AsyncResult[TransferEntry] {
 	ch := make(chan AsyncResult[TransferEntry], 1)
 	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) transferBody(ch chan AsyncResult[TransferEntry], code string, amount any, fromAccount any, toAccount string, optionalArgs ...any) any {
+func (this *Coinbase) transferBody(ch chan AsyncResult[TransferEntry], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 
-	r := <-this.LoadMarketsAsync()
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"funds": map[string]any{
-			"value":    this.CurrencyToPrecision(code, amount),
+			"value":    this.CurrencyToPrecision(&code, amount),
 			"currency": currency["id"],
 		},
 		"source_portfolio_uuid": fromAccount,
@@ -6721,7 +6907,7 @@ func (this *Coinbase) transferBody(ch chan AsyncResult[TransferEntry], code stri
 	ch <- AsyncResult[TransferEntry]{Value: TransferEntryFromMap(transfer)}
 	return nil
 }
-func (this *Coinbase) ParseTransfer(transfer any, optionalArgs ...any) TransferEntry {
+func (this *Coinbase) ParseTransfer(transfer map[string]any, optionalArgs ...any) TransferEntry {
 	//
 	//     {
 	//         "source_portfolio_uuid": "8bfc20d7-f7c6-4422-bf07-8243ca4169fe",
@@ -6770,16 +6956,19 @@ func (this *Coinbase) closePositionBody(ch chan AsyncResult[Order], symbol strin
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
 	var clientOrderId *string = this.SafeString2(params, "client_order_id", "clientOrderId")
 	var paramsOmitted map[string]any = this.OmitDict(params, "clientOrderId")
 	var request map[string]any = map[string]any{
-		"product_id": market["id"],
+		"product_id": nil,
+	}
+	if market.Id != nil {
+		request["product_id"] = *market.Id
 	}
 	if clientOrderId == nil {
 		panic(ArgumentsRequired(this.Id + " closePosition() requires a clientOrderId parameter"))
@@ -6791,7 +6980,11 @@ func (this *Coinbase) closePositionBody(ch chan AsyncResult[Order], symbol strin
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-	var order map[string]any = this.SafeDictMap(response, "success_response", map[string]any{})
+	var order map[string]any
+	order, _ = response["success_response"].(map[string]any)
+	if order == nil {
+		order = map[string]any{}
+	}
 
 	ch <- AsyncResult[Order]{Value: this.ParseOrder(order)}
 	return nil
@@ -6821,12 +7014,12 @@ func (this *Coinbase) fetchPositionsBody(ch chan AsyncResult[[]Position], option
 	this.CheckIntxPortfolioParam("fetchPositions", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var symbolsNormalized []string = this.MarketSymbols(symbols)
+	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, true, false, false)
 
 	r1 := <-this.V3PrivateGetBrokerageCfmPositions(params)
 	if r1.Err != nil {
@@ -6849,7 +7042,11 @@ func (this *Coinbase) fetchPositionsBody(ch chan AsyncResult[[]Position], option
 	//         ]
 	//     }
 	//
-	var positions []any = SafeListTypedDefault(response, "positions", []any{})
+	var positions []any
+	positions, _ = response["positions"].([]any)
+	if positions == nil {
+		positions = []any{}
+	}
 
 	ch <- AsyncResult[[]Position]{Value: PositionsFromList(this.ParsePositions(positions, symbolsNormalized))}
 	return nil
@@ -6864,12 +7061,12 @@ func (this *Coinbase) fetchPositionsBody(ch chan AsyncResult[[]Position], option
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
  */
-func (this *Coinbase) FetchPositionAsync(symbol any, optionalArgs ...any) <-chan AsyncResult[Position] {
+func (this *Coinbase) FetchPositionAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[Position] {
 	ch := make(chan AsyncResult[Position], 1)
 	go this.fetchPositionBody(ch, symbol, optionalArgs...)
 	return ch
 }
-func (this *Coinbase) fetchPositionBody(ch chan AsyncResult[Position], symbol any, optionalArgs ...any) any {
+func (this *Coinbase) fetchPositionBody(ch chan AsyncResult[Position], symbol string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
@@ -6877,12 +7074,12 @@ func (this *Coinbase) fetchPositionBody(ch chan AsyncResult[Position], symbol an
 	this.CheckIntxPortfolioParam("fetchPosition", params)
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"product_id": market["id"],
 	}
@@ -6892,7 +7089,11 @@ func (this *Coinbase) fetchPositionBody(ch chan AsyncResult[Position], symbol an
 		panic(r1.Err)
 	}
 	var response map[string]any = r1.Value
-	var position map[string]any = this.SafeDictMap(response, "position", map[string]any{})
+	var position map[string]any
+	position, _ = response["position"].(map[string]any)
+	if position == nil {
+		position = map[string]any{}
+	}
 
 	ch <- AsyncResult[Position]{Value: this.ParsePosition(position, market)}
 	return nil
@@ -6905,13 +7106,13 @@ func (this *Coinbase) fetchPositionBody(ch chan AsyncResult[Position], symbol an
  * @param {string} methodName the name of the calling method
  * @param {object} params the parameters passed to the calling method
  */
-func (this *Coinbase) CheckIntxPortfolioParam(methodName string, params any) {
+func (this *Coinbase) CheckIntxPortfolioParam(methodName string, params map[string]any) {
 	var portfolio *string = this.SafeString(params, "portfolio")
 	if portfolio != nil {
 		panic(NotSupported(this.Id + " " + methodName + "() INTX perpetuals were removed from Coinbase Advanced Trade on 2026-10-01, use the coinbaseinternational exchange class for international perpetuals"))
 	}
 }
-func (this *Coinbase) ParsePosition(position any, optionalArgs ...any) Position {
+func (this *Coinbase) ParsePosition(position map[string]any, optionalArgs ...any) Position {
 	//
 	//     {
 	//         "product_id": "BIT-26APR24-CDE",
@@ -6931,11 +7132,13 @@ func (this *Coinbase) ParsePosition(position any, optionalArgs ...any) Position 
 	var rawSide *string = this.SafeString(position, "side")
 	var side *string = nil
 	if rawSide != nil && *rawSide == "LONG" {
-		side = SafeStringPtr("long")
+		sideStr := "long"
+		side = &sideStr
 	} else if rawSide != nil && *rawSide == "SHORT" {
-		side = SafeStringPtr("short")
+		sideStr2 := "short"
+		side = &sideStr2
 	}
-	return this.SafePosition(map[string]any{
+	var literal509534 map[string]any = map[string]any{
 		"info":                        position,
 		"id":                          this.SafeString(position, "product_id"),
 		"symbol":                      this.SafeSymbol(marketId, marketResolved),
@@ -6950,7 +7153,7 @@ func (this *Coinbase) ParsePosition(position any, optionalArgs ...any) Position 
 		"contractSize":                marketResolved["contractSize"],
 		"markPrice":                   this.SafeNumber(position, "current_price"),
 		"lastPrice":                   nil,
-		"side":                        side,
+		"side":                        nil,
 		"hedged":                      nil,
 		"timestamp":                   nil,
 		"datetime":                    nil,
@@ -6964,7 +7167,11 @@ func (this *Coinbase) ParsePosition(position any, optionalArgs ...any) Position 
 		"marginRatio":                 nil,
 		"stopLossPrice":               nil,
 		"takeProfitPrice":             nil,
-	})
+	}
+	if side != nil {
+		literal509534["side"] = *side
+	}
+	return this.SafePosition(literal509534)
 }
 
 /**
@@ -6988,7 +7195,7 @@ func (this *Coinbase) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradin
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7003,11 +7210,11 @@ func (this *Coinbase) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradin
 		"product_type": productType,
 	}
 
-	r1 := <-this.V3PrivateGetBrokerageTransactionSummary(this.Extend(request, paramsMarketType))
-	if r1.Err != nil {
-		panic(r1.Err)
+	responseReply := <-this.V3PrivateGetBrokerageTransactionSummary(this.Extend(request, paramsMarketType))
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
 	}
-	response := r1.Raw
+	var response map[string]any = responseReply.Value
 	//
 	// {
 	//     total_volume: '0',
@@ -7031,21 +7238,23 @@ func (this *Coinbase) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradin
 	//     has_promo_fee: false
 	// }
 	//
-	var data map[string]any = SafeMapTyped(response, "fee_tier")
+	var data, _ = response["fee_tier"].(map[string]any)
 	var taker_fee *float64 = this.SafeNumber(data, "taker_fee_rate")
 	var maker_fee *float64 = this.SafeNumber(data, "maker_fee_rate")
 	var result map[string]any = map[string]any{}
 	for i := 0; i < len(this.Symbols); i++ {
-		var symbol *string = SafeStringPtr(GetValue(this.Symbols, i))
-		var market map[string]any = this.Market(symbol)
-		if (isSpot && (market["spot"] == true)) || (!isSpot && (market["spot"] != true)) {
-			AddElementToObject(result, symbol, map[string]any{
-				"info":       response,
-				"symbol":     symbol,
-				"maker":      maker_fee,
-				"taker":      taker_fee,
-				"percentage": true,
-			})
+		var symbol *string = this.SafeString(this.Symbols, i, "")
+		var market MarketInterface = MarketInterfaceFromMap(this.Market(symbol))
+		if (isSpot && (market.Spot)) || (!isSpot && (!market.Spot)) {
+			if symbol != nil {
+				result[*symbol] = map[string]any{
+					"info":       responseReply.Raw,
+					"symbol":     symbol,
+					"maker":      maker_fee,
+					"taker":      taker_fee,
+					"percentage": true,
+				}
+			}
 		}
 	}
 
@@ -7074,7 +7283,7 @@ func (this *Coinbase) fetchPortfolioDetailsBody(ch chan AsyncResult[[]map[string
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7093,39 +7302,29 @@ func (this *Coinbase) fetchPortfolioDetailsBody(ch chan AsyncResult[[]map[string
 	ch <- AsyncResult[[]map[string]any]{Value: MapSliceFromList(result)}
 	return nil
 }
-func (this *Coinbase) ParsePortfolioDetails(portfolioData any) []any {
-	var breakdown map[string]any = SafeMapTyped(portfolioData, "breakdown")
-	var portfolioInfo map[string]any = SafeMapTyped(breakdown, "portfolio")
+func (this *Coinbase) ParsePortfolioDetails(portfolioData map[string]any) []any {
+	var breakdown, _ = portfolioData["breakdown"].(map[string]any)
+	var portfolioInfo, _ = breakdown["portfolio"].(map[string]any)
 	var portfolioName *string = this.SafeString(portfolioInfo, "name", "Unknown")
 	var portfolioUuid *string = this.SafeString(portfolioInfo, "uuid", "")
-	var spotPositions []any = SafeListTyped(breakdown, "spot_positions")
+	var spotPositions []any
+	spotPositions, _ = breakdown["spot_positions"].([]any)
 	var parsedPositions []any = []any{}
 	for i := 0; i < len(spotPositions); i++ {
-		var position map[string]any = MapTyped(func() any {
-			if i >= 0 && i < len(spotPositions) {
-				return DerefScalar(spotPositions[i])
-			}
-			return nil
-		}())
+		var position, _ = spotPositions[i].(map[string]any)
 		var currencyCode *string = this.SafeString(position, "asset", "Unknown")
-		var availableBalanceStr *string = this.SafeString(position, "available_to_trade_fiat", "0")
-		var availableBalance *float64
-		if derefNum, isNum := this.ParseNumber(availableBalanceStr).(float64); isNum {
-			availableBalance = &derefNum
-		}
-		var totalBalanceFiatStr *string = this.SafeString(position, "total_balance_fiat", "0")
-		var totalBalanceFiat *float64
-		if derefNum, isNum := this.ParseNumber(totalBalanceFiatStr).(float64); isNum {
-			totalBalanceFiat = &derefNum
-		}
-		var holdAmount any = 0
+		var availableBalanceStr string = *this.SafeString(position, "available_to_trade_fiat", "0")
+		var availableBalance *float64 = this.ParseNumber(availableBalanceStr)
+		var totalBalanceFiatStr string = *this.SafeString(position, "total_balance_fiat", "0")
+		var totalBalanceFiat *float64 = this.ParseNumber(totalBalanceFiatStr)
+		var holdAmount float64 = 0
 		if (totalBalanceFiat != nil) && (availableBalance != nil) && (*totalBalanceFiat > *availableBalance) {
 			holdAmount = (*totalBalanceFiat - *availableBalance)
 		}
-		var costBasisDict map[string]any = SafeMapTyped(position, "cost_basis")
-		var costBasisStr *string = this.SafeString(costBasisDict, "value", "0")
-		var averageEntryPriceDict map[string]any = SafeMapTyped(position, "average_entry_price")
-		var averageEntryPriceStr *string = this.SafeString(averageEntryPriceDict, "value", "0")
+		var costBasisDict, _ = position["cost_basis"].(map[string]any)
+		var costBasisStr string = *this.SafeString(costBasisDict, "value", "0")
+		var averageEntryPriceDict, _ = position["average_entry_price"].(map[string]any)
+		var averageEntryPriceStr string = *this.SafeString(averageEntryPriceDict, "value", "0")
 		var positionData map[string]any = map[string]any{
 			"currency":                     currencyCode,
 			"available_balance":            availableBalance,
@@ -7164,53 +7363,51 @@ func (this *Coinbase) ParsePortfolioDetails(portfolioData any) []any {
  */
 func (this *Coinbase) IsEddsaApiKey() bool {
 	// using the size might be fragile, so we add an option to force v2 cloud api key if needed
-	return (GetLength(this.Secret) == 88) || (*this.SafeBool(this.Options, "v2CloudAPiKey", false)) || EndsWith(this.Secret, "=")
+	return (len(this.Secret) == 88) || (*this.SafeBool(this.Options, "v2CloudAPiKey", false)) || strings.HasSuffix(this.Secret, "=")
 }
-func (this *Coinbase) CreateAuthToken(seconds any, optionalArgs ...any) string {
+func (this *Coinbase) CreateAuthToken(seconds int64, url string, method *string, useEddsa bool) string {
 	// v1 https://docs.cdp.coinbase.com/api-reference/authentication#php-2
 	// v2  https://docs.cdp.coinbase.com/api-reference/v2/authentication
-	var method *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = method
-	url := GetArg(optionalArgs, 1, nil)
-	_ = url
-	var useEddsa bool = GetArgBool(optionalArgs, 2, false)
-	_ = useEddsa
-	var uri any = nil
-	if url != nil {
-		uri = Add(Add(method, " "), Replace(url, "https://", ""))
-		var quesPos int = GetIndexOf(uri, "?")
+	var uri *string = nil
+	if (url != "") && (method != nil) {
+		var fullUri string = *method + " " + strings.Replace(url, "https://", "", 1)
+		var quesPos int = strings.Index(fullUri, "?")
 		// Due to we use mb_strpos, quesPos could be false in php. In that case, the quesPos >= 0 is true
 		// Also it's not possible that the question mark is first character, only check > 0 here.
 		if quesPos > 0 {
-			uri = Slice(uri, 0, quesPos)
+			uriStr := fullUri[0:min(quesPos+len(fullUri)*min(max(-quesPos, 0), 1), len(fullUri))]
+			uri = &uriStr
+		} else {
+			uriStr2 := fullUri
+			uri = &uriStr2
 		}
 	}
 	// eddsa {"sub":"d2efa49a-369c-43d7-a60e-ae26e28853c2","iss":"cdp","aud":["cdp_service"],"uris":["GET api.coinbase.com/api/v3/brokerage/transaction_summary"]}
 	var nonce string = this.RandomBytes(16)
 	var aud string = "retail_rest_api_proxy"
-	if useEddsa == true {
+	if useEddsa {
 		aud = "cdp_service"
 	}
 	var iss string = "coinbase-cloud"
-	if useEddsa == true {
+	if useEddsa {
 		iss = "cdp"
 	}
 	var request map[string]any = map[string]any{
 		"aud": []any{aud},
 		"iss": iss,
 		"nbf": seconds,
-		"exp": Add(seconds, 120),
+		"exp": seconds + 120,
 		"sub": this.ApiKey,
 		"iat": seconds,
 	}
 	if uri != nil {
-		if !(useEddsa == true) {
+		if !useEddsa {
 			request["uri"] = uri
 		} else {
 			request["uris"] = []any{uri}
 		}
 	}
-	if useEddsa == true {
+	if useEddsa {
 		var byteArray []byte = this.Base64ToBinary(this.Secret)
 		var seed []any = this.ArraySlice(byteArray, 0, 32)
 		return Jwt(request, seed, sha256, false, map[string]any{
@@ -7227,34 +7424,35 @@ func (this *Coinbase) CreateAuthToken(seconds any, optionalArgs ...any) string {
 		})
 	}
 }
-func (this *Coinbase) Nonce() any {
+func (this *Coinbase) Nonce() int64 {
 	var timeDifference *int64 = this.SafeInteger(this.Options, "timeDifference")
 	if timeDifference == nil {
 		panic(ExchangeError(this.Id + " nonce() requires a numeric options[\"timeDifference\"]"))
 	}
 	return this.Milliseconds() - *timeDifference
 }
-func (this *Coinbase) Sign(path string, optionalArgs ...any) any {
-	api := GetArg(optionalArgs, 0, []any{})
+func (this *Coinbase) Sign(path string, optionalArgs ...any) map[string]any {
+	var api []string = GetArgStringSlice(optionalArgs, 0, []string{})
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	var requestBody any = nil
-	var requestHeaders any = nil
-	var version *string = this.SafeString(api, 0)
-	var signed bool = (this.SafeString(api, 1) != nil && *this.SafeString(api, 1) == "private")
-	var isV3 bool = (version != nil && *version == "v3")
+	var requestBody *string = nil
+	var requestHeaders map[string]any = nil
+	var version string = api[0]
+	var signed bool = (api[1] == "private")
+	var isV3 bool = (version == "v3")
 	var pathPart string = "v2"
 	if isV3 {
 		pathPart = "api/v3"
 	}
 	var fullPath string = "/" + pathPart + "/" + this.ImplodeParams(path, params)
-	var query any = this.Omit(params, this.ExtractParams(path))
+	var query map[string]any = this.OmitDict(params, this.ExtractParams(path))
 	var savedPath string = fullPath
+	var queryLength int = len(query)
 	if method == "GET" {
-		if len(ObjectKeys(query)) > 0 {
+		if queryLength > 0 {
 			fullPath += "?" + this.UrlencodeWithArrayRepeat(query)
 		}
 	}
@@ -7265,24 +7463,26 @@ func (this *Coinbase) Sign(path string, optionalArgs ...any) any {
 	var url string = *apiUrl + fullPath
 	if signed {
 		var authorization *string = this.SafeString(this.Headers, "Authorization")
-		var authorizationString any = nil
+		var authorizationString *string = nil
 		if authorization != nil {
 			authorizationString = authorization
 		} else if (this.Token != "") && !this.CheckRequiredCredentials(false) {
-			authorizationString = Add("Bearer ", this.Token)
+			authorizationStringStr := "Bearer " + this.Token
+			authorizationString = &authorizationStringStr
 		} else {
-			this.CheckRequiredCredentials()
+			this.CheckRequiredCredentials(true)
 			var seconds int64 = this.Seconds()
-			var payload any = ""
+			var payload string = ""
 			if method != "GET" {
-				if len(ObjectKeys(query)) > 0 {
-					requestBody = this.Json(query)
-					payload = requestBody
+				if queryLength > 0 {
+					payload = this.Json(query)
+					requestBodyStr := payload
+					requestBody = &requestBodyStr
 				}
 			} else {
 				if !isV3 {
-					if len(ObjectKeys(query)) > 0 {
-						payload = Add(payload, "?"+this.Urlencode(query))
+					if queryLength > 0 {
+						payload = "?" + this.Urlencode(query)
 					}
 				}
 			}
@@ -7290,10 +7490,10 @@ func (this *Coinbase) Sign(path string, optionalArgs ...any) any {
 			// https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication
 			// v2: 'GET' require payload in the signature
 			// https://docs.cdp.coinbase.com/coinbase-app/authentication-authorization/api-key-authentication
-			var isCloudAPiKey bool = (GetIndexOf(this.ApiKey, "organizations/") >= 0) || (StartsWith(this.Secret, "-----BEGIN"))
+			var isCloudAPiKey bool = (strings.Index(this.ApiKey, "organizations/") >= 0) || (strings.HasPrefix(this.Secret, "-----BEGIN"))
 			var isV2CloudAPiKey bool = this.IsEddsaApiKey()
 			if isCloudAPiKey || isV2CloudAPiKey {
-				if isCloudAPiKey && StartsWith(this.ApiKey, "-----BEGIN") {
+				if isCloudAPiKey && strings.HasPrefix(this.ApiKey, "-----BEGIN") {
 					panic(ArgumentsRequired(this.Id + " apiKey should contain the name (eg: organizations/3b910e93....) and not the public key"))
 				}
 				// // it may not work for v2
@@ -7314,14 +7514,15 @@ func (this *Coinbase) Sign(path string, optionalArgs ...any) any {
 				//     'uri': uri,
 				//     'iat': seconds,
 				// };
-				var token string = this.CreateAuthToken(seconds, method, url, isV2CloudAPiKey)
+				var token string = this.CreateAuthToken(seconds, url, &method, isV2CloudAPiKey)
 				// const token = jwt (request, this.encode (this.secret), sha256, false, { 'kid': this.apiKey, 'nonce': nonce, 'alg': 'ES256' });
-				authorizationString = "Bearer " + token
+				authorizationStringStr2 := "Bearer " + token
+				authorizationString = &authorizationStringStr2
 			} else {
 				var nonce int64 = this.ParseToInt(this.Nonce())
 				var timestamp int64 = this.ParseToInt(float64(nonce) / 1000)
 				var timestampString string = strconv.FormatInt(timestamp, 10)
-				var auth *string = SafeStringPtr(Add(timestampString+method+savedPath, payload))
+				var auth string = timestampString + method + savedPath + payload
 				var signature string = this.Hmac(this.Encode(auth), this.Encode(this.Secret), sha256)
 				requestHeaders = map[string]any{
 					"CB-ACCESS-KEY":       this.ApiKey,
@@ -7331,20 +7532,21 @@ func (this *Coinbase) Sign(path string, optionalArgs ...any) any {
 				}
 			}
 		}
-		if !IsEqual(authorizationString, nil) {
+		if authorizationString != nil {
 			requestHeaders = map[string]any{
 				"Authorization": authorizationString,
 				"Content-Type":  "application/json",
 			}
 			if method != "GET" {
-				if len(ObjectKeys(query)) > 0 {
-					requestBody = this.Json(query)
+				if queryLength > 0 {
+					jsonText := this.Json(query)
+					requestBody = &jsonText
 				}
 			}
 		}
 	}
-	var bodyResolved any = requestBody
-	var headersResolved any = requestHeaders
+	var bodyResolved *string = requestBody
+	var headersResolved map[string]any = requestHeaders
 	return map[string]any{
 		"url":     url,
 		"method":  method,
@@ -7352,7 +7554,7 @@ func (this *Coinbase) Sign(path string, optionalArgs ...any) any {
 		"headers": headersResolved,
 	}
 }
-func (this *Coinbase) HandleErrors(code any, reason any, url any, method any, headers any, body string, response any, requestHeaders any, requestBody any) any {
+func (this *Coinbase) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
 		return nil // fallback to default error handler
 	}
@@ -7393,34 +7595,43 @@ func (this *Coinbase) HandleErrors(code any, reason any, url any, method any, he
 	var errorCode *string = this.SafeString(response, "error")
 	if errorCode != nil {
 		var errorMessage *string = this.SafeString2(response, "error_description", "error")
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessage, feedback)
 		panic(ExchangeError(feedback))
 	}
-	var errorResponse map[string]any = SafeMapTyped(response, "error_response")
+	var errorResponse map[string]any
+	if responseMap, ok := response.(map[string]any); ok {
+		errorResponse, _ = responseMap["error_response"].(map[string]any)
+	}
 	if errorResponse != nil {
 		var errorMessageInner *string = this.SafeString2(errorResponse, "preview_failure_reason", "preview_failure_reason")
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorMessageInner, feedback)
-		this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessageInner, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, errorMessageInner, feedback)
+		this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessageInner, feedback)
 		panic(ExchangeError(feedback))
 	}
-	var errors any = this.SafeList(response, "errors")
+	var errors []any
+	if errorsMap, ok := response.(map[string]any); ok {
+		errors, _ = errorsMap["errors"].([]any)
+	}
+	if errors == nil {
+		errors = []any{}
+	}
 	if errors != nil {
-		if errors != nil {
-			var numErrors int = GetArrayLength(errors)
-			if numErrors > 0 {
-				errorCode = this.SafeString(GetValue(errors, 0), "id")
-				var errorMessage *string = this.SafeString(GetValue(errors, 0), "message")
-				if errorCode != nil {
-					this.ThrowExactlyMatchedException(this.Exceptions["exact"], errorCode, feedback)
-					this.ThrowBroadlyMatchedException(this.Exceptions["broad"], errorMessage, feedback)
-					panic(ExchangeError(feedback))
-				}
+		var numErrors int = len(errors)
+		if numErrors > 0 {
+			errorCode = this.SafeString(errors[0], "id")
+			var errorMessage *string = this.SafeString(errors[0], "message")
+			if errorCode != nil {
+				this.ThrowExactlyMatchedException(this.ExceptionsExact, errorCode, feedback)
+				this.ThrowBroadlyMatchedException(this.ExceptionsBroad, errorMessage, feedback)
+				panic(ExchangeError(feedback))
 			}
 		}
 	}
-	var advancedTrade *bool = this.SafeBool(this.Options, "advanced")
-	if !(InOp(response, "data")) && (advancedTrade == nil || *advancedTrade != true) {
+	var advancedTrade *bool = this.SafeBool(this.Options, "advanced", false)
+	has1Map, _ := response.(map[string]any)
+	_, has1 := has1Map["data"]
+	if !has1 && !(advancedTrade != nil && *advancedTrade) {
 		panic(ExchangeError(this.Id + " failed due to a malformed response " + this.Json(response)))
 	}
 	return nil
@@ -7450,7 +7661,7 @@ func (this *Coinbase) fetchDepositAddressesBody(ch chan AsyncResult[[]DepositAdd
 	_ = params
 	if this.Markets == nil {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -7461,8 +7672,12 @@ func (this *Coinbase) fetchDepositAddressesBody(ch chan AsyncResult[[]DepositAdd
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
-	var data []any = SafeListTypedDefault(response, "data", []any{})
+	var response map[string]any = r1.Value
+	var data []any
+	data, _ = response["data"].([]any)
+	if data == nil {
+		data = []any{}
+	}
 
 	ch <- AsyncResult[[]DepositAddress]{Value: DepositAddressesFromList(this.ParseDepositAddresses(data, codes, false, map[string]any{}))}
 	return nil
@@ -7477,7 +7692,7 @@ func NewCoinbase(userConfig map[string]any) *Coinbase {
 func (this *Coinbase) Init(userConfig map[string]any) {
 	this.Exchange = Exchange{}
 	this.Exchange.DerivedExchange = this
-	this.Exchange.InitParent(userConfig, this.Describe().(map[string]any), this)
+	this.Exchange.InitParent(userConfig, this.Describe(), this)
 }
 
 // typed methods
@@ -7497,7 +7712,10 @@ func (this *Coinbase) FetchTime(params ...any) (int64, error) {
 	if r.Err != nil {
 		return -1, r.Err
 	}
-	var res int64 = ParseInt(r.Value)
+	var res int64 = 0
+	if r.Value != nil {
+		res = *r.Value
+	}
 	return res, nil
 }
 
@@ -8143,7 +8361,11 @@ func (this *Coinbase) FetchOrders(options ...FetchOrdersOptions) ([]Order, error
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -8185,7 +8407,11 @@ func (this *Coinbase) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Orde
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -8213,7 +8439,11 @@ func (this *Coinbase) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -8270,7 +8500,11 @@ func (this *Coinbase) FetchOHLCV(symbol string, options ...FetchOHLCVOptions) ([
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOHLCVAsync(symbol, opts.Timeframe, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -8298,7 +8532,11 @@ func (this *Coinbase) FetchTrades(symbol string, options ...FetchTradesOptions) 
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -8326,7 +8564,11 @@ func (this *Coinbase) FetchMyTrades(options ...FetchMyTradesOptions) ([]Trade, e
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}

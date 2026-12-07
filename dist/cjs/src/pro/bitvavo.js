@@ -76,8 +76,8 @@ class bitvavo extends bitvavo$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const messageHash = name + '@' + market['id'];
-        const url = this.urls['api']['ws'];
+        const messageHash = name + '@' + this.safeString(market, 'id', '');
+        const url = this.safeString(this.urls['api'], 'ws');
         const request = {
             'action': 'subscribe',
             'channels': [
@@ -103,7 +103,7 @@ class bitvavo extends bitvavo$1["default"] {
             const market = this.market(symbolsNormalized[i]);
             args.push(market['id']);
         }
-        const url = this.urls['api']['ws'];
+        const url = this.safeString(this.urls['api'], 'ws');
         const request = {
             'action': 'subscribe',
             'channels': [
@@ -173,15 +173,14 @@ class bitvavo extends bitvavo$1["default"] {
         const tickers = this.safeList(message, 'data', []);
         const result = [];
         for (let i = 0; i < tickers.length; i++) {
-            const data = tickers[i];
-            const marketId = this.safeString(data, 'market');
+            const marketId = this.safeString(tickers[i], 'market');
             const market = this.safeMarket(marketId, undefined, '-');
-            const ticker = this.parseTicker(data, market);
-            const symbol = ticker['symbol'];
+            const ticker = this.parseTicker(this.safeDict(tickers, i, {}), market);
+            const symbol = this.safeString(ticker, 'symbol');
             this.tickers[symbol] = ticker;
             result.push(ticker);
             if (event !== undefined) {
-                const messageHash = event + '@' + marketId;
+                const messageHash = event + '@' + this.safeString(tickers[i], 'market', '');
                 client.resolve(ticker, messageHash);
             }
         }
@@ -210,9 +209,8 @@ class bitvavo extends bitvavo$1["default"] {
         const tickers = this.safeList(message, 'data', []);
         const result = [];
         for (let i = 0; i < tickers.length; i++) {
-            const data = tickers[i];
-            const ticker = this.parseWsBidAsk(data);
-            const symbol = ticker['symbol'];
+            const ticker = this.parseWsBidAsk(this.safeDict(tickers, i, {}));
+            const symbol = this.safeString(ticker, 'symbol', '');
             this.bidsasks[symbol] = ticker;
             result.push(ticker);
             const messageHash = event + ':' + symbol;
@@ -272,9 +270,9 @@ class bitvavo extends bitvavo$1["default"] {
         //
         const marketId = this.safeString(message, 'market');
         const market = this.safeMarket(marketId, undefined, '-');
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const name = 'trades';
-        const messageHash = name + '@' + marketId;
+        const messageHash = name + '@' + this.safeString(message, 'market', '');
         const trade = this.parseTrade(message, market);
         let tradesArray = this.safeValue(this.trades, symbol);
         if (tradesArray === undefined) {
@@ -307,9 +305,9 @@ class bitvavo extends bitvavo$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market(symbolsNormalized[i]);
             marketIds.push(market['id']);
-            messageHashes.push(name + '@' + market['id']);
+            messageHashes.push(name + '@' + this.safeString(market, 'id', ''));
         }
-        const url = this.urls['api']['ws'];
+        const url = this.safeString(this.urls['api'], 'ws');
         const request = {
             'action': 'subscribe',
             'channels': [
@@ -361,7 +359,7 @@ class bitvavo extends bitvavo$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market(symbolsNormalized[i]);
             marketIds.push(market['id']);
-            subMessageHashes.push(name + '@' + market['id']);
+            subMessageHashes.push(name + '@' + this.safeString(market, 'id', ''));
         }
         const channels = [
             {
@@ -390,12 +388,12 @@ class bitvavo extends bitvavo$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const name = 'candles';
-        const marketId = market['id'];
+        const marketId = this.safeString(market, 'id');
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
-        const messageHash = name + '@' + marketId + '_' + interval;
-        const url = this.urls['api']['ws'];
+        const messageHash = name + '@' + this.safeString(market, 'id', '') + '_' + interval;
+        const url = this.safeString(this.urls['api'], 'ws');
         const request = {
             'action': 'subscribe',
             'channels': [
@@ -450,13 +448,13 @@ class bitvavo extends bitvavo$1["default"] {
         const name = 'candles';
         const marketId = this.safeString(message, 'market');
         const market = this.safeMarket(marketId, undefined, '-');
-        const symbol = market['symbol'];
-        const interval = this.safeString(message, 'interval');
+        const symbol = this.safeString(market, 'symbol', '');
+        const interval = this.safeString(message, 'interval', '');
         // use a reverse lookup in a static map instead
         const timeframe = this.findTimeframe(interval);
-        const messageHash = name + '@' + marketId + '_' + interval;
+        const messageHash = name + '@' + this.safeString(message, 'market', '') + '_' + interval;
         const candles = this.safeList(message, 'candle', []);
-        this.ohlcvs[symbol] = this.safeValue(this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
         let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
         if (stored === undefined) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
@@ -464,8 +462,7 @@ class bitvavo extends bitvavo$1["default"] {
             this.ohlcvs[symbol][timeframe] = stored;
         }
         for (let i = 0; i < candles.length; i++) {
-            const candle = candles[i];
-            const parsed = this.parseOHLCV(candle, market);
+            const parsed = this.parseOHLCV(candles[i], market);
             stored.append(parsed);
         }
         client.resolve(stored, messageHash);
@@ -492,15 +489,18 @@ class bitvavo extends bitvavo$1["default"] {
         const marketIdsByInterval = {};
         for (let i = 0; i < symbolsAndTimeframes.length; i++) {
             const symbolAndTimeframe = symbolsAndTimeframes[i];
-            const market = this.market(symbolAndTimeframe[0]);
-            const timeframeString = symbolAndTimeframe[1];
+            const market = this.market(this.safeString(symbolAndTimeframe, 0, ''));
+            const timeframeString = this.safeString(symbolAndTimeframe, 1, '');
             const interval = this.safeString(this.timeframes, timeframeString, timeframeString);
+            if (interval === undefined) {
+                continue;
+            }
             if (!(interval in marketIdsByInterval)) {
                 marketIdsByInterval[interval] = [];
             }
             const intervalIds = marketIdsByInterval[interval];
             intervalIds.push(market['id']);
-            messageHashes.push('multi:' + name + '@' + market['id'] + '_' + interval);
+            messageHashes.push('multi:' + name + '@' + this.safeString(market, 'id', '') + '_' + interval);
         }
         const channels = [];
         const intervals = Object.keys(marketIdsByInterval);
@@ -512,7 +512,7 @@ class bitvavo extends bitvavo$1["default"] {
                 'markets': marketIdsByInterval[interval],
             });
         }
-        const url = this.urls['api']['ws'];
+        const url = this.safeString(this.urls['api'], 'ws');
         const request = {
             'action': 'subscribe',
             'channels': channels,
@@ -557,17 +557,20 @@ class bitvavo extends bitvavo$1["default"] {
         const marketIdsByInterval = {};
         for (let i = 0; i < symbolsAndTimeframes.length; i++) {
             const symbolAndTimeframe = symbolsAndTimeframes[i];
-            const market = this.market(symbolAndTimeframe[0]);
-            const timeframeString = symbolAndTimeframe[1];
+            const market = this.market(this.safeString(symbolAndTimeframe, 0, ''));
+            const timeframeString = this.safeString(symbolAndTimeframe, 1, '');
             const interval = this.safeString(this.timeframes, timeframeString, timeframeString);
+            if (interval === undefined) {
+                continue;
+            }
             if (!(interval in marketIdsByInterval)) {
                 marketIdsByInterval[interval] = [];
             }
             const intervalIds = marketIdsByInterval[interval];
             intervalIds.push(market['id']);
             // both the single-symbol and the multi-symbol watch hashes must be released
-            subMessageHashes.push(name + '@' + market['id'] + '_' + interval);
-            subMessageHashes.push('multi:' + name + '@' + market['id'] + '_' + interval);
+            subMessageHashes.push(name + '@' + this.safeString(market, 'id', '') + '_' + interval);
+            subMessageHashes.push('multi:' + name + '@' + this.safeString(market, 'id', '') + '_' + interval);
         }
         const channels = [];
         const intervals = Object.keys(marketIdsByInterval);
@@ -598,10 +601,10 @@ class bitvavo extends bitvavo$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const name = 'book';
-        const messageHash = name + '@' + market['id'];
-        const url = this.urls['api']['ws'];
+        const messageHash = name + '@' + this.safeString(market, 'id', '');
+        const url = this.safeString(this.urls['api'], 'ws');
         const request = {
             'action': 'subscribe',
             'channels': [
@@ -647,9 +650,9 @@ class bitvavo extends bitvavo$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market(symbolsNormalized[i]);
             marketIds.push(market['id']);
-            messageHashes.push(name + '@' + market['id']);
+            messageHashes.push(name + '@' + this.safeString(market, 'id', ''));
         }
-        const url = this.urls['api']['ws'];
+        const url = this.safeString(this.urls['api'], 'ws');
         const request = {
             'action': 'subscribe',
             'channels': [
@@ -703,7 +706,7 @@ class bitvavo extends bitvavo$1["default"] {
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market(symbolsNormalized[i]);
             marketIds.push(market['id']);
-            subMessageHashes.push(name + '@' + market['id']);
+            subMessageHashes.push(name + '@' + this.safeString(market, 'id', ''));
         }
         const channels = [
             {
@@ -763,23 +766,25 @@ class bitvavo extends bitvavo$1["default"] {
         //         "asks": []
         //     }
         //
-        const event = this.safeString(message, 'event');
+        const event = this.safeString(message, 'event', '');
         const marketId = this.safeString(message, 'market');
         const market = this.safeMarket(marketId, undefined, '-');
-        const symbol = market['symbol'];
-        const messageHash = event + '@' + market['id'];
+        const symbol = this.safeString(market, 'symbol');
+        const messageHash = event + '@' + this.safeString(message, 'market', '');
         const orderbook = this.safeValue(this.orderbooks, symbol);
         if (orderbook === undefined) {
             return;
         }
-        if (orderbook['nonce'] === undefined) {
-            const subscription = this.safeValue(client.subscriptions, messageHash, {});
+        if (this.safeInteger(orderbook, 'nonce') === undefined) {
+            let subscription = this.safeDict(client.subscriptions, messageHash, {});
             // multi-symbol watches share one subscription object, so the
             // snapshot-in-flight flag must be tracked per market
-            const flagKey = 'watchingOrderBookSnapshot@' + marketId;
+            const flagKey = 'watchingOrderBookSnapshot@' + this.safeString(message, 'market', '');
             const watchingOrderBookSnapshot = this.safeBool(subscription, flagKey);
             if (watchingOrderBookSnapshot === undefined) {
-                subscription[flagKey] = true;
+                const flagged = {};
+                flagged[flagKey] = true;
+                subscription = this.extend(subscription, flagged);
                 client.subscriptions[messageHash] = subscription;
                 const options = this.safeDict(this.options, 'watchOrderBookSnapshot', {});
                 const delay = this.safeInteger(options, 'delay', this.rateLimit);
@@ -806,7 +811,7 @@ class bitvavo extends bitvavo$1["default"] {
         }
         const name = 'getBook';
         const messageHash = name + '@' + marketId;
-        const url = this.urls['api']['ws'];
+        const url = this.safeString(this.urls['api'], 'ws');
         const request = {
             'action': name,
             'market': marketId,
@@ -841,7 +846,7 @@ class bitvavo extends bitvavo$1["default"] {
         const marketId = this.safeString(response, 'market');
         const symbol = this.safeSymbol(marketId, undefined, '-');
         const name = 'book';
-        const messageHash = name + '@' + marketId;
+        const messageHash = name + '@' + this.safeString(response, 'market', '');
         const orderbook = this.safeValue(this.orderbooks, symbol);
         if (orderbook === undefined) {
             // the market was unsubscribed while this snapshot request was in flight
@@ -853,7 +858,7 @@ class bitvavo extends bitvavo$1["default"] {
         // unroll the accumulated deltas
         const messages = orderbook.cache;
         for (let i = 0; i < messages.length; i++) {
-            const messageItem = messages[i];
+            const messageItem = this.safeDict(messages, i, {});
             this.handleOrderBookMessage(client, messageItem, orderbook);
         }
         this.orderbooks[symbol] = orderbook;
@@ -861,7 +866,7 @@ class bitvavo extends bitvavo$1["default"] {
         // getBook is a one-shot request but this.watch tracks it as a persistent
         // subscription - drop it so a later unsubscribe/subscribe re-fetches the snapshot
         // instead of suppressing the request as an already-active subscription
-        const snapshotHash = 'getBook@' + marketId;
+        const snapshotHash = 'getBook@' + this.safeString(response, 'market', '');
         if (snapshotHash in client.subscriptions) {
             delete client.subscriptions[snapshotHash];
         }
@@ -885,14 +890,14 @@ class bitvavo extends bitvavo$1["default"] {
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = this.safeString(marketIds, i);
             const symbol = this.safeSymbol(marketId, undefined, '-');
-            const messageHash = name + '@' + marketId;
+            const messageHash = name + '@' + this.safeString(marketIds, i, '');
             if (!(symbol in this.orderbooks)) {
-                const subscription = this.safeValue(client.subscriptions, messageHash);
+                const subscription = this.safeDict(client.subscriptions, messageHash, {});
                 const method = this.safeValue(subscription, 'method');
                 if (method !== undefined) {
                     method.call(this, client, message, subscription);
                 }
-                else if (subscription !== undefined) {
+                else if (this.safeValue(client.subscriptions, messageHash) !== undefined) {
                     // multi-symbol watches share one subscription object without a
                     // per-market method - initialize the order book directly
                     const limit = this.safeInteger(subscription, 'limit');
@@ -902,14 +907,14 @@ class bitvavo extends bitvavo$1["default"] {
         }
     }
     async unWatchChannels(topic, channels, subMessageHashes, subscriptionArgs, params = {}) {
-        const url = this.urls['api']['ws'];
+        const url = this.safeString(this.urls['api'], 'ws');
         const request = {
             'action': 'unsubscribe',
             'channels': channels,
         };
         const unsubHashes = [];
         for (let i = 0; i < subMessageHashes.length; i++) {
-            unsubHashes.push('unsubscribe:' + subMessageHashes[i]);
+            unsubHashes.push('unsubscribe:' + this.safeString(subMessageHashes, i, ''));
         }
         const subscription = this.extend({
             'topic': topic,
@@ -937,7 +942,7 @@ class bitvavo extends bitvavo$1["default"] {
             if (!key.startsWith('unsubscribe:')) {
                 continue;
             }
-            const subscription = client.subscriptions[key];
+            const subscription = this.safeValue(client.subscriptions, key);
             const subHash = key.replace('unsubscribe:', '');
             this.cleanCache(subscription);
             this.cleanUnsubscription(client, subHash, key);
@@ -970,9 +975,9 @@ class bitvavo extends bitvavo$1["default"] {
         }
         await this.authenticate();
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
-        const marketId = market['id'];
-        const url = this.urls['api']['ws'];
+        const symbolValue = this.safeString(market, 'symbol', '');
+        const marketId = this.safeString(market, 'id');
+        const url = this.safeString(this.urls['api'], 'ws');
         const name = 'account';
         const messageHash = 'order:' + symbolValue;
         const request = {
@@ -1010,9 +1015,9 @@ class bitvavo extends bitvavo$1["default"] {
         }
         await this.authenticate();
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
-        const marketId = market['id'];
-        const url = this.urls['api']['ws'];
+        const symbolValue = this.safeString(market, 'symbol', '');
+        const marketId = this.safeString(market, 'id');
+        const url = this.safeString(this.urls['api'], 'ws');
         const name = 'account';
         const messageHash = 'myTrades:' + symbolValue;
         const request = {
@@ -1204,14 +1209,14 @@ class bitvavo extends bitvavo$1["default"] {
         const ts = this.milliseconds().toString();
         const randomNumber = this.randNumber(4);
         const randomPart = randomNumber.toString();
-        return parseInt(ts + randomPart);
+        return this.parseToInt(ts + randomPart);
     }
     async watchRequest(action, request) {
         const messageHash = this.requestId();
         const messageHashStr = messageHash.toString();
         request['action'] = action;
         request['requestId'] = messageHash;
-        const url = this.urls['api']['ws'];
+        const url = this.safeString(this.urls['api'], 'ws');
         return await this.watch(url, messageHashStr, request, messageHashStr);
     }
     /**
@@ -1460,8 +1465,8 @@ class bitvavo extends bitvavo$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
-    fetchMarketsWs(params = {}) {
-        return this.watchRequest('getMarkets', params);
+    async fetchMarketsWs(params = {}) {
+        return await this.watchRequest('getMarkets', params);
     }
     /**
      * @method
@@ -1499,7 +1504,7 @@ class bitvavo extends bitvavo$1["default"] {
         //    }
         //
         const messageHash = this.safeString(message, 'requestId');
-        const response = this.safeList(message, 'response');
+        const response = this.safeList(message, 'response', []);
         const currencies = this.parseCurrencies(response);
         client.resolve(currencies, messageHash);
     }
@@ -1551,7 +1556,7 @@ class bitvavo extends bitvavo$1["default"] {
         //
         const messageHash = this.safeString(message, 'requestId');
         const response = this.safeList(message, 'response', []);
-        const balance = this.parseBalance(response);
+        const balance = this.parseBalanceList(response);
         client.resolve(balance, messageHash);
     }
     handleSingleOrder(client, message) {
@@ -1614,17 +1619,12 @@ class bitvavo extends bitvavo$1["default"] {
         client.resolve(markets, messageHash);
     }
     buildMessageHash(action, params = {}) {
-        const methods = {
-            'privateCreateOrder': this.actionAndMarketMessageHash,
-            'privateUpdateOrder': this.actionAndOrderIdMessageHash,
-            'privateCancelOrder': this.actionAndOrderIdMessageHash,
-            'privateGetOrder': this.actionAndOrderIdMessageHash,
-            'privateGetTrades': this.actionAndMarketMessageHash,
-        };
-        const method = this.safeValue(methods, action);
         let messageHash = action;
-        if (method !== undefined) {
-            messageHash = method.call(this, action, params);
+        if ((action === 'privateCreateOrder') || (action === 'privateGetTrades')) {
+            messageHash = this.actionAndMarketMessageHash(action, params);
+        }
+        else if ((action === 'privateUpdateOrder') || (action === 'privateCancelOrder') || (action === 'privateGetOrder')) {
+            messageHash = this.actionAndOrderIdMessageHash(action, params);
         }
         return messageHash;
     }
@@ -1663,9 +1663,9 @@ class bitvavo extends bitvavo$1["default"] {
         //
         const marketId = this.safeString(message, 'market');
         const market = this.safeMarket(marketId, undefined, '-');
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const messageHash = 'order:' + symbol;
-        const order = this.parseOrder(message, market);
+        const order = this.parseOrder(this.extend({}, message), market);
         if (this.orders === undefined) {
             const limit = this.safeInteger(this.options, 'ordersLimit', 1000);
             this.orders = new Cache.ArrayCacheBySymbolById(limit);
@@ -1692,7 +1692,7 @@ class bitvavo extends bitvavo$1["default"] {
         //
         const marketId = this.safeString(message, 'market');
         const market = this.safeMarket(marketId, undefined, '-');
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const messageHash = 'myTrades:' + symbol;
         const trade = this.parseTrade(message, market);
         if (this.myTrades === undefined) {
@@ -1728,7 +1728,7 @@ class bitvavo extends bitvavo$1["default"] {
         return message;
     }
     async authenticate(params = {}) {
-        const url = this.urls['api']['ws'];
+        const url = this.safeString(this.urls['api'], 'ws');
         const client = this.client(url);
         const messageHash = 'authenticated';
         let future = this.safeValue(client.subscriptions, messageHash);
@@ -1790,7 +1790,7 @@ class bitvavo extends bitvavo$1["default"] {
         //
         const error = this.safeString(message, 'error');
         if (error === undefined) {
-            return undefined;
+            return false;
         }
         const code = this.safeInteger(error, 'errorCode');
         const action = this.safeString(message, 'action');
@@ -1798,7 +1798,7 @@ class bitvavo extends bitvavo$1["default"] {
         const messageHash = this.safeString(message, 'requestId', buildMessage);
         let rejected = false;
         try {
-            this.handleErrors(code, error, client.url, '', {}, error, message, {}, {});
+            this.handleErrors(code, error, client.url, '', {}, error, message, {}, undefined);
         }
         catch (e) {
             rejected = true;
@@ -1809,7 +1809,7 @@ class bitvavo extends bitvavo$1["default"] {
             client.reject(feedback, messageHash);
             return true;
         }
-        return undefined;
+        return false;
     }
     handleMessage(client, message) {
         //
@@ -1859,17 +1859,25 @@ class bitvavo extends bitvavo$1["default"] {
         if (error !== undefined) {
             this.handleErrorMessage(client, message);
         }
-        const methods = {
+        const eventMethods = {
             'subscribed': this.handleSubscriptionStatus,
             'unsubscribed': this.handleUnsubscriptionStatus,
             'book': this.handleOrderBook,
-            'getBook': this.handleOrderBookSnapshot,
             'trade': this.handleTrade,
             'candle': this.handleOHLCV,
             'ticker24h': this.handleTicker,
             'authenticate': this.handleAuthenticationMessage,
             'order': this.handleOrder,
             'fill': this.handleMyTrade,
+        };
+        const event = this.safeString(message, 'event');
+        let method = this.safeValue(eventMethods, event);
+        if (method !== undefined) {
+            method.call(this, client, message);
+            return;
+        }
+        const actionMethods = {
+            'getBook': this.handleOrderBookSnapshot,
             'privateCreateOrder': this.handleSingleOrder,
             'privateUpdateOrder': this.handleSingleOrder,
             'privateGetBalance': this.handleFetchBalance,
@@ -1887,16 +1895,9 @@ class bitvavo extends bitvavo$1["default"] {
             'getCandles': this.handleFetchOHLCV,
             'getMarkets': this.handleMarkets,
         };
-        const event = this.safeString(message, 'event');
-        let method = this.safeValue(methods, event);
-        if (method === undefined) {
-            const action = this.safeString(message, 'action');
-            method = this.safeValue(methods, action);
-            if (method !== undefined) {
-                method.call(this, client, message);
-            }
-        }
-        else {
+        const action = this.safeString(message, 'action');
+        method = this.safeValue(actionMethods, action);
+        if (method !== undefined) {
             method.call(this, client, message);
         }
     }

@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class FundingHistory extends TypedMap {
@@ -19,15 +20,19 @@ public final class FundingHistory extends TypedMap {
     @SuppressWarnings("unchecked")
     public FundingHistory(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.id = TypeHelper.safeString(data, "id");
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.code = TypeHelper.safeString(data, "code");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.amount = TypeHelper.safeFloat(data, "amount");
-        this.rate = TypeHelper.safeFloat(data, "rate");
-        this.type = TypeHelper.safeString(data, "type");
-        this.info = TypeHelper.getInfo(data);
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.code = this.raw.get("code") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.amount = TypeHelper.safeFloat(this.raw, "amount");
+        this.rate = TypeHelper.safeFloat(this.raw, "rate");
+        this.type = this.raw.get("type") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

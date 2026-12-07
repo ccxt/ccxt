@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 // Native dedicated prediction-market type. Standalone typed mirror (does NOT extend Trade); holds its own copy of the base
@@ -32,24 +33,29 @@ public final class PredictionTrade extends TypedMap {
     @SuppressWarnings("unchecked")
     public PredictionTrade(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.amount = TypeHelper.safeFloat(data, "amount");
-        this.price = TypeHelper.safeFloat(data, "price");
-        this.cost = TypeHelper.safeFloat(data, "cost");
-        this.id = TypeHelper.safeString(data, "id");
-        this.order = TypeHelper.safeString(data, "order");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.type = TypeHelper.safeString(data, "type");
-        this.side = TypeHelper.safeString(data, "side");
-        this.takerOrMaker = TypeHelper.safeString(data, "takerOrMaker");
-        Object feeRaw = TypeHelper.safeValue(data, "fee");
-        this.fee = feeRaw != null ? new Fee(feeRaw) : null;
-        this.outcome = TypeHelper.safeString(data, "outcome");
-        this.outcomeId = TypeHelper.safeString(data, "outcomeId");
-        this.label = TypeHelper.safeString(data, "label");
-        this.market = TypeHelper.safeString(data, "market");
-        this.realizedPnl = TypeHelper.safeFloat(data, "realizedPnl");
-        this.info = TypeHelper.getInfo(data);
+        this.amount = TypeHelper.safeFloat(this.raw, "amount");
+        this.price = TypeHelper.safeFloat(this.raw, "price");
+        this.cost = TypeHelper.safeFloat(this.raw, "cost");
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.order = this.raw.get("order") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.type = this.raw.get("type") instanceof String s && !s.isEmpty() ? s : null;
+        this.side = this.raw.get("side") instanceof String s && !s.isEmpty() ? s : null;
+        this.takerOrMaker = this.raw.get("takerOrMaker") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("fee") instanceof Map<?, ?> feeMap) {
+            this.fee = new Fee(feeMap);
+        }
+        this.outcome = this.raw.get("outcome") instanceof String s && !s.isEmpty() ? s : null;
+        this.outcomeId = this.raw.get("outcomeId") instanceof String s && !s.isEmpty() ? s : null;
+        this.label = this.raw.get("label") instanceof String s && !s.isEmpty() ? s : null;
+        this.market = this.raw.get("market") instanceof String s && !s.isEmpty() ? s : null;
+        this.realizedPnl = TypeHelper.safeFloat(this.raw, "realizedPnl");
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

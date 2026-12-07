@@ -73,20 +73,22 @@ class modetrade extends modetrade$1["default"] {
         const options = this.safeDict(this.options, 'requestId', {});
         const previousValue = this.safeInteger(options, url, 0);
         const newValue = this.sum(previousValue, 1);
-        this.options['requestId'][url] = newValue;
+        options[url] = newValue;
+        this.options['requestId'] = options;
         return newValue;
     }
     async watchPublic(messageHash, message) {
-        // the default id
-        let id = 'OqdphuyCtYWxwzhxyLLjOWNdFP7sQt8RPWzmb5xY';
-        if (this.accountId !== undefined && this.accountId !== '') {
-            id = this.accountId;
-        }
-        const wsUrl = this.safeString(this.urls['api']['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const wsUrl = this.safeString(wsUrls, 'public');
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' watchPublic() has no public websocket url');
         }
-        const url = wsUrl + '/' + id;
+        // the default id
+        let url = wsUrl + '/' + 'OqdphuyCtYWxwzhxyLLjOWNdFP7sQt8RPWzmb5xY';
+        if (this.accountId !== undefined && this.accountId !== '') {
+            url = wsUrl + '/' + this.accountId;
+        }
         const requestId = this.requestId(url);
         const subscribe = {
             'id': requestId,
@@ -110,7 +112,8 @@ class modetrade extends modetrade$1["default"] {
         }
         const name = 'orderbook';
         const market = this.market(symbol);
-        const topic = market['id'] + '@' + name;
+        const marketId = this.safeString(market, 'id', '');
+        const topic = marketId + '@' + name;
         const request = {
             'event': 'subscribe',
             'topic': topic,
@@ -170,7 +173,8 @@ class modetrade extends modetrade$1["default"] {
         }
         const name = 'ticker';
         const market = this.market(symbol);
-        const topic = market['id'] + '@' + name;
+        const marketId = this.safeString(market, 'id', '');
+        const topic = marketId + '@' + name;
         const request = {
             'event': 'subscribe',
             'topic': topic,
@@ -346,7 +350,7 @@ class modetrade extends modetrade$1["default"] {
         const result = [];
         for (let i = 0; i < data.length; i++) {
             const ticker = this.parseWsBidAsk(this.extend(data[i], { 'ts': timestamp }));
-            const symbol = ticker['symbol'];
+            const symbol = this.safeString(ticker, 'symbol');
             if (symbol !== undefined) {
                 this.tickers[symbol] = ticker;
             }
@@ -392,7 +396,8 @@ class modetrade extends modetrade$1["default"] {
         const market = this.market(symbol);
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
         const name = 'kline';
-        const topic = market['id'] + '@' + name + '_' + interval;
+        const marketId = this.safeString(market, 'id', '');
+        const topic = marketId + '@' + name + '_' + interval;
         const request = {
             'event': 'subscribe',
             'topic': topic,
@@ -449,7 +454,7 @@ class modetrade extends modetrade$1["default"] {
             stored = new Cache.ArrayCacheByTimestamp(limit);
             this.ohlcvs[symbol][timeframe] = stored;
         }
-        const ohlcvCache = this.ohlcvs[symbol][timeframe];
+        const ohlcvCache = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
         ohlcvCache.append(parsed);
         client.resolve(ohlcvCache, topic);
     }
@@ -469,8 +474,8 @@ class modetrade extends modetrade$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
-        const topic = market['id'] + '@trade';
+        const marketId = this.safeString(market, 'id', '');
+        const topic = marketId + '@trade';
         const request = {
             'event': 'subscribe',
             'topic': topic,
@@ -481,7 +486,7 @@ class modetrade extends modetrade$1["default"] {
         if (this.newUpdates) {
             limitResolved = trades.getLimit(market['symbol'], limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbolValue, since, limitResolved, true);
+        return this.filterBySymbolSinceLimit(trades, this.safeString(market, 'symbol'), since, limitResolved, true);
     }
     handleTrade(client, message) {
         //
@@ -501,7 +506,7 @@ class modetrade extends modetrade$1["default"] {
         const data = this.safeDict(message, 'data', {});
         const marketId = this.safeString(data, 'symbol');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const trade = this.parseWsTrade(this.extend(data, { 'timestamp': timestamp }), market);
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
@@ -552,7 +557,7 @@ class modetrade extends modetrade$1["default"] {
         //
         const marketId = this.safeString(trade, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const price = this.safeString2(trade, 'executedPrice', 'price');
         const amount = this.safeString2(trade, 'executedQuantity', 'size');
         const cost = Precise["default"].stringMul(price, amount);
@@ -596,8 +601,8 @@ class modetrade extends modetrade$1["default"] {
         //     }
         //
         const messageHash = 'authenticated';
-        const success = this.safeBool(message, 'success');
-        if (success === true) {
+        const success = this.safeBool(message, 'success', false);
+        if (success) {
             // client.resolve (message, messageHash);
             const future = this.safeValue(client.futures, 'authenticated');
             future.resolve(true);
@@ -613,7 +618,9 @@ class modetrade extends modetrade$1["default"] {
     }
     async authenticate(params = {}) {
         this.checkRequiredCredentials();
-        const wsUrl = this.safeString(this.urls['api']['ws'], 'private');
+        const apiUrls = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const wsUrl = this.safeString(wsUrls, 'private');
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' authenticate() has no private websocket url');
         }
@@ -625,13 +632,12 @@ class modetrade extends modetrade$1["default"] {
         const authenticated = this.safeValue(client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const ts = this.nonce().toString();
-            const auth = ts;
             let secret = this.secret;
-            if (secret.indexOf('ed25519:') >= 0) {
-                const parts = secret.split('ed25519:');
+            if (this.secret.indexOf('ed25519:') >= 0) {
+                const parts = this.secret.split('ed25519:');
                 secret = parts[1];
             }
-            const signature = crypto.eddsa(this.encode(auth), this.base58ToBinary(secret), ed25519_js.ed25519);
+            const signature = crypto.eddsa(this.encode(ts), this.base58ToBinary(secret), ed25519_js.ed25519);
             const request = {
                 'event': event,
                 'params': {
@@ -647,7 +653,9 @@ class modetrade extends modetrade$1["default"] {
     }
     async watchPrivate(messageHash, message, params = {}) {
         await this.authenticate(params);
-        const wsUrl = this.safeString(this.urls['api']['ws'], 'private');
+        const apiUrls = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const wsUrl = this.safeString(wsUrls, 'private');
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' watchPrivate() has no private websocket url');
         }
@@ -661,7 +669,9 @@ class modetrade extends modetrade$1["default"] {
     }
     async watchPrivateMultiple(messageHashes, message, params = {}) {
         await this.authenticate(params);
-        const wsUrl = this.safeString(this.urls['api']['ws'], 'private');
+        const apiUrls = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const wsUrl = this.safeString(wsUrls, 'private');
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' watchPrivateMultiple() has no private websocket url');
         }
@@ -701,7 +711,7 @@ class modetrade extends modetrade$1["default"] {
         if (symbol !== undefined) {
             const market = this.market(symbol);
             symbolResolved = this.safeString(market, 'symbol');
-            messageHash += ':' + symbolResolved;
+            messageHash = topic + ':' + this.safeString(market, 'symbol', '');
         }
         const request = {
             'event': 'subscribe',
@@ -743,7 +753,7 @@ class modetrade extends modetrade$1["default"] {
         if (symbol !== undefined) {
             const market = this.market(symbol);
             symbolResolved = this.safeString(market, 'symbol');
-            messageHash += ':' + symbolResolved;
+            messageHash = 'myTrades' + ':' + this.safeString(market, 'symbol', '');
         }
         const request = {
             'event': 'subscribe',
@@ -826,7 +836,7 @@ class modetrade extends modetrade$1["default"] {
         const orderId = this.safeString(order, 'orderId');
         const marketId = this.safeString(order, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger(order, 'timestamp');
         const fee = {
             'cost': this.safeString(order, 'totalFee'),
@@ -906,13 +916,15 @@ class modetrade extends modetrade$1["default"] {
         //         }
         //     }
         //
-        const topic = this.safeString(message, 'topic');
-        const data = this.safeValue(message, 'data');
-        if (Array.isArray(data)) {
+        const topic = this.safeString(message, 'topic', '');
+        const dataRows = this.safeList(message, 'data');
+        if (dataRows !== undefined) {
             // algoexecutionreport
-            for (let i = 0; i < data.length; i++) {
-                const order = data[i];
-                const tradeIdStr = this.safeString(data, 'tradeId');
+            const dataList = this.safeList(message, 'data', []);
+            const dataListLength = dataList.length;
+            for (let i = 0; i < dataListLength; i++) {
+                const order = dataList[i];
+                const tradeIdStr = this.safeString(dataRows, 'tradeId');
                 const tradeId = (tradeIdStr === undefined) ? undefined : this.omitZero(tradeIdStr);
                 if (tradeId !== undefined) {
                     this.handleMyTrade(client, order);
@@ -922,12 +934,13 @@ class modetrade extends modetrade$1["default"] {
         }
         else {
             // executionreport
-            const tradeIdStr = this.safeString(data, 'tradeId');
+            const dataDict = this.safeDict(message, 'data', {});
+            const tradeIdStr = this.safeString(dataDict, 'tradeId');
             const tradeId = (tradeIdStr === undefined) ? undefined : this.omitZero(tradeIdStr);
             if (tradeId !== undefined) {
-                this.handleMyTrade(client, data);
+                this.handleMyTrade(client, dataDict);
             }
-            this.handleOrder(client, data, topic);
+            this.handleOrder(client, dataDict, topic);
         }
     }
     handleOrder(client, message, topic) {
@@ -957,8 +970,7 @@ class modetrade extends modetrade$1["default"] {
             }
             cachedOrders.append(parsed);
             client.resolve(this.orders, topic);
-            const messageHashSymbol = topic + ':' + symbol;
-            client.resolve(this.orders, messageHashSymbol);
+            client.resolve(this.orders, topic + ':' + symbol);
         }
     }
     handleMyTrade(client, message) {
@@ -993,7 +1005,7 @@ class modetrade extends modetrade$1["default"] {
         const messageHash = 'myTrades';
         const marketId = this.safeString(message, 'symbol');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol');
         const trade = this.parseWsTrade(message, market);
         let trades = this.myTrades;
         if (trades === undefined) {
@@ -1032,7 +1044,9 @@ class modetrade extends modetrade$1["default"] {
         else {
             messageHashes.push('positions');
         }
-        const wsUrl = this.safeString(this.urls['api']['ws'], 'private');
+        const apiUrls = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const wsUrl = this.safeString(wsUrls, 'private');
         if (wsUrl === undefined) {
             throw new errors.ExchangeError(this.id + ' watchPositions() has no private websocket url');
         }
@@ -1080,8 +1094,8 @@ class modetrade extends modetrade$1["default"] {
             }
         }
         // don't remove the future from the .futures cache
-        if (messageHash in client.futures) {
-            const future = client.futures[messageHash];
+        const future = this.safeValue(client.futures, messageHash);
+        if (future !== undefined) {
             future.resolve(cache);
             client.resolve(cache, 'positions');
         }
@@ -1133,7 +1147,8 @@ class modetrade extends modetrade$1["default"] {
             const position = this.parseWsPosition(rawPosition, market);
             newPositions.push(position);
             cache.append(position);
-            const messageHash = 'positions::' + market['symbol'];
+            const marketSymbol = this.safeString(market, 'symbol', '');
+            const messageHash = 'positions::' + marketSymbol;
             client.resolve(position, messageHash);
         }
         client.resolve(newPositions, 'positions');
@@ -1271,10 +1286,7 @@ class modetrade extends modetrade$1["default"] {
             const key = keys[i];
             const value = this.safeDict(balances, key);
             const code = this.safeCurrencyCode(key);
-            let account = this.account();
-            if ((code !== undefined) && (code in this.balance)) {
-                account = this.balance[code];
-            }
+            const account = this.account();
             const total = this.safeString(value, 'holding');
             const used = this.safeString(value, 'frozen');
             account['total'] = total;
@@ -1294,8 +1306,8 @@ class modetrade extends modetrade$1["default"] {
         if (!('success' in message)) {
             return false;
         }
-        const success = this.safeBool(message, 'success');
-        if (success === true) {
+        const success = this.safeBool(message, 'success', false);
+        if (success) {
             return false;
         }
         const errorMessage = this.safeString(message, 'errorMsg');

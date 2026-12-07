@@ -39,7 +39,7 @@ async function testWatchOHLCV (exchange: Exchange, skippedProperties: object, sy
         if ((success) && (response !== undefined)) {
             testSharedMethods.assertNonEmtpyArray (exchange, skippedProperties, method, response, symbol);
             for (let i = 0; i < response.length; i++) {
-                testOHLCV (exchange, skippedProperties, method, response[i], symbol, now);
+                testOHLCV (exchange, skippedProperties, method, exchange.safeList (response, i, []), symbol, now);
             }
             if ((now - startTime) > maxIdleTime) {
                 idle = true;

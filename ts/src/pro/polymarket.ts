@@ -4,13 +4,13 @@
 import polymarketRest from '../polymarket.js';
 import { ExchangeError, NotSupported, AuthenticationError } from '../base/errors.js';
 import Client from '../base/ws/Client.js';
-import type { Int, Str, Market, OrderBook, Trade, OHLCV, Dict, Strings, Ticker, Tickers, Order, Position, Balances } from '../base/types.js';
+import type { Int, Str, Market, OrderBook, Trade, OHLCV, Dict, Strings, Ticker, Tickers, Order, Position, Balances, int } from '../base/types.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
 
 //  ---------------------------------------------------------------------------
 
 export default class polymarket extends polymarketRest {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'has': {
                 'ws': true,
@@ -65,7 +65,7 @@ export default class polymarket extends polymarketRest {
         });
     }
 
-    requestId (): number {
+    requestId (): int {
         const requestId = this.sum (this.safeInteger (this.options, 'requestId', 0), 1);
         this.options['requestId'] = requestId;
         return requestId;
@@ -84,17 +84,17 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the raw request frame to send
      */
-    sendSubscription (action: string, channels: string[], messageHashes: string[], subMessageHashes: string[], context: Dict = {}, params: Dict = {}, checkHashes: Strings = undefined) {
-        const url = this.urls['api']['ws'];
+    sendSubscription (action: string, channels: string[], messageHashes: string[], subMessageHashes: string[], context: Dict = {}, params: Dict = {}, checkHashes: string[] = []): Dict {
+        const url = this.safeString (this.urls['api'], 'ws');
         const client = this.client (url);
         // the base watch only sends the request when one of the hashes is not
         // subscribed yet, so a pending entry is registered under the same
         // condition - otherwise no ack would ever arrive to consume it, the
         // private channels register a shared hash next to narrowed ones
-        const hashesToCheck = (checkHashes === undefined) ? messageHashes : checkHashes;
         let willSend = false;
-        for (let i = 0; i < hashesToCheck.length; i++) {
-            if (!(hashesToCheck[i] in client.subscriptions)) {
+        for (let i = 0; i < checkHashes.length; i++) {
+            const hashToCheck = this.safeString (checkHashes, i, '');
+            if (!(hashToCheck in client.subscriptions)) {
                 willSend = true;
             }
         }
@@ -128,14 +128,13 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/#/?id=order-book-structure}
      */
-    override async watchOrderBook (symbol: string, limit: Int = undefined, params = {}): Promise<OrderBook> {
+    override async watchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const symbolResolved: string = market['symbol'];
+        const symbolResolved: string = this.safeString (market, 'symbol', '');
         const messageHash = 'orderbook:' + symbolResolved;
-        const channel = 'book::' + market['id'];
-        const request = this.sendSubscription ('sub', [ channel ], [ messageHash ], [ messageHash ], {}, params);
-        const url = this.urls['api']['ws'];
+        const request = this.sendSubscription ('sub', [ 'book::' + this.safeString (market, 'id', '') ], [ messageHash ], [ messageHash ], {}, params, [ messageHash ]);
+        const url = this.safeString (this.urls['api'], 'ws');
         const orderbook = await this.watch (url, messageHash, request, messageHash);
         return orderbook.limit ();
     }
@@ -149,19 +148,19 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} status of the unwatch request
      */
-    override async unWatchOrderBook (symbol: string, params = {}): Promise<any> {
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const symbolResolved: string = market['symbol'];
+        const symbolResolved: string = this.safeString (market, 'symbol', '');
         const subMessageHash = 'orderbook:' + symbolResolved;
         const messageHash = 'unsubscribe:' + subMessageHash;
-        const channel = 'book::' + market['id'];
+        const channel = 'book::' + this.safeString (market, 'id', '');
         const context: Dict = {
             'topic': 'orderbook',
             'symbol': symbolResolved,
         };
-        const request = this.sendSubscription ('unsub', [ channel ], [ messageHash ], [ subMessageHash ], context, params);
-        const url = this.urls['api']['ws'];
+        const request = this.sendSubscription ('unsub', [ channel ], [ messageHash ], [ subMessageHash ], context, params, [ messageHash ]);
+        const url = this.safeString (this.urls['api'], 'ws');
         return await this.watch (url, messageHash, request, messageHash);
     }
 
@@ -184,7 +183,7 @@ export default class polymarket extends polymarketRest {
         const parts = ch.split ('::');
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString (market, 'symbol', '');
         const data = this.safeDict (message, 'data', {});
         const timestamp = this.safeInteger (message, 'ts');
         const snapshot = this.parseOrderBook (data, symbol, timestamp, 'b', 'a');
@@ -208,14 +207,13 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/#/?id=ticker-structure}
      */
-    override async watchTicker (symbol: string, params = {}): Promise<Ticker> {
+    override async watchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const symbolResolved: string = market['symbol'];
+        const symbolResolved: string = this.safeString (market, 'symbol', '');
         const messageHash = 'ticker:' + symbolResolved;
-        const channel = 'tickers::' + market['id'];
-        const request = this.sendSubscription ('sub', [ channel ], [ messageHash ], [ messageHash ], {}, params);
-        const url = this.urls['api']['ws'];
+        const request = this.sendSubscription ('sub', [ 'tickers::' + this.safeString (market, 'id', '') ], [ messageHash ], [ messageHash ], {}, params, [ messageHash ]);
+        const url = this.safeString (this.urls['api'], 'ws');
         return await this.watch (url, messageHash, request, messageHash);
     }
 
@@ -228,19 +226,19 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} status of the unwatch request
      */
-    override async unWatchTicker (symbol: string, params = {}): Promise<any> {
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const symbolResolved: string = market['symbol'];
+        const symbolResolved: string = this.safeString (market, 'symbol', '');
         const subMessageHash = 'ticker:' + symbolResolved;
         const messageHash = 'unsubscribe:' + subMessageHash;
-        const channel = 'tickers::' + market['id'];
+        const channel = 'tickers::' + this.safeString (market, 'id', '');
         const context: Dict = {
             'topic': 'ticker',
             'symbol': symbolResolved,
         };
-        const request = this.sendSubscription ('unsub', [ channel ], [ messageHash ], [ subMessageHash ], context, params);
-        const url = this.urls['api']['ws'];
+        const request = this.sendSubscription ('unsub', [ channel ], [ messageHash ], [ subMessageHash ], context, params, [ messageHash ]);
+        const url = this.safeString (this.urls['api'], 'ws');
         return await this.watch (url, messageHash, request, messageHash);
     }
 
@@ -253,10 +251,10 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/#/?id=ticker-structure}
      */
-    override async watchTickers (symbols: Strings = undefined, params = {}): Promise<Tickers> {
+    override async watchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
         await this.loadMarkets ();
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws');
         const messageHashes: string[] = [];
         const channels: string[] = [];
         if (symbolsNormalized === undefined) {
@@ -265,15 +263,18 @@ export default class polymarket extends polymarketRest {
         } else {
             for (let i = 0; i < symbolsNormalized.length; i++) {
                 const market = this.market (symbolsNormalized[i]);
-                messageHashes.push ('ticker:' + market['symbol']);
-                channels.push ('tickers::' + market['id']);
+                messageHashes.push ('ticker:' + this.safeString (market, 'symbol', ''));
+                channels.push ('tickers::' + this.safeString (market, 'id', ''));
             }
         }
-        const request = this.sendSubscription ('sub', channels, messageHashes, messageHashes, {}, params);
-        const newTicker = await this.watchMultiple (url, messageHashes, request, messageHashes);
+        const request = this.sendSubscription ('sub', channels, messageHashes, messageHashes, {}, params, messageHashes);
+        const newTicker: Dict = await this.watchMultiple (url, messageHashes, request, messageHashes);
         if (this.newUpdates) {
             const result: Dict = {};
-            result[newTicker['symbol']] = newTicker;
+            const newTickerSymbol = this.safeString (newTicker, 'symbol');
+            if (newTickerSymbol !== undefined) {
+                result[newTickerSymbol] = newTicker;
+            }
             return result;
         }
         return this.filterByArray (this.tickers, 'symbol', symbolsNormalized);
@@ -301,7 +302,7 @@ export default class polymarket extends polymarketRest {
         const data = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 'iid');
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString (market, 'symbol', '');
         const timestamp = this.safeInteger (message, 'ts');
         const ticker = this.safeTicker ({
             'symbol': symbol,
@@ -327,22 +328,25 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/#/?id=ticker-structure}
      */
-    override async watchBidsAsks (symbols: Strings = undefined, params = {}): Promise<Tickers> {
+    override async watchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
         await this.loadMarkets ();
         const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, false);
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws');
         const messageHashes: string[] = [];
         const channels: string[] = [];
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const market = this.market (symbolsNormalized[i]);
-            messageHashes.push ('bidask:' + market['symbol']);
-            channels.push ('bbo::' + market['id']);
+            messageHashes.push ('bidask:' + this.safeString (market, 'symbol', ''));
+            channels.push ('bbo::' + this.safeString (market, 'id', ''));
         }
-        const request = this.sendSubscription ('sub', channels, messageHashes, messageHashes, {}, params);
-        const ticker = await this.watchMultiple (url, messageHashes, request, messageHashes);
+        const request = this.sendSubscription ('sub', channels, messageHashes, messageHashes, {}, params, messageHashes);
+        const ticker: Dict = await this.watchMultiple (url, messageHashes, request, messageHashes);
         if (this.newUpdates) {
             const result: Dict = {};
-            result[ticker['symbol']] = ticker;
+            const tickerSymbol = this.safeString (ticker, 'symbol');
+            if (tickerSymbol !== undefined) {
+                result[tickerSymbol] = ticker;
+            }
             return result;
         }
         return this.filterByArray (this.bidsasks, 'symbol', symbolsNormalized);
@@ -367,7 +371,7 @@ export default class polymarket extends polymarketRest {
         const data = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 'iid');
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString (market, 'symbol', '');
         const timestamp = this.safeInteger (message, 'ts');
         const ticker = this.safeTicker ({
             'symbol': symbol,
@@ -394,15 +398,14 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=public-trades}
      */
-    override async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
+    override async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const symbolResolved: string = market['symbol'];
+        const symbolResolved: string = this.safeString (market, 'symbol', '');
         const messageHash = 'trade:' + symbolResolved;
-        const channel = 'trades::' + market['id'];
-        const request = this.sendSubscription ('sub', [ channel ], [ messageHash ], [ messageHash ], {}, params);
-        const url = this.urls['api']['ws'];
-        const trades = await this.watch (url, messageHash, request, messageHash);
+        const request = this.sendSubscription ('sub', [ 'trades::' + this.safeString (market, 'id', '') ], [ messageHash ], [ messageHash ], {}, params, [ messageHash ]);
+        const url = this.safeString (this.urls['api'], 'ws');
+        const trades: ArrayCache = await this.watch (url, messageHash, request, messageHash);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limitResolved);
@@ -419,19 +422,19 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} status of the unwatch request
      */
-    override async unWatchTrades (symbol: string, params = {}): Promise<any> {
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const symbolResolved: string = market['symbol'];
+        const symbolResolved: string = this.safeString (market, 'symbol', '');
         const subMessageHash = 'trade:' + symbolResolved;
         const messageHash = 'unsubscribe:' + subMessageHash;
-        const channel = 'trades::' + market['id'];
+        const channel = 'trades::' + this.safeString (market, 'id', '');
         const context: Dict = {
             'topic': 'trades',
             'symbol': symbolResolved,
         };
-        const request = this.sendSubscription ('unsub', [ channel ], [ messageHash ], [ subMessageHash ], context, params);
-        const url = this.urls['api']['ws'];
+        const request = this.sendSubscription ('unsub', [ channel ], [ messageHash ], [ subMessageHash ], context, params, [ messageHash ]);
+        const url = this.safeString (this.urls['api'], 'ws');
         return await this.watch (url, messageHash, request, messageHash);
     }
 
@@ -456,12 +459,12 @@ export default class polymarket extends polymarketRest {
         // the asyncapi spec describes the data field as an array of trade objects while typing it
         // as a single object, so both shapes are handled here
         //
-        const data = this.safeValue (message, 'data');
+        const dataList = this.safeList (message, 'data');
         let rows = [];
-        if (Array.isArray (data)) {
-            rows = data;
+        if (dataList !== undefined) {
+            rows = dataList;
         } else {
-            rows.push (data);
+            rows.push (this.safeValue (message, 'data'));
         }
         const rowsLength = rows.length;
         if (rowsLength === 0) {
@@ -470,14 +473,14 @@ export default class polymarket extends polymarketRest {
         const first = this.safeDict (rows, 0, {});
         const marketId = this.safeString (first, 'iid');
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString (market, 'symbol', '');
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             const stored = new ArrayCache (limit);
             this.trades[symbol] = stored;
         }
         const trades = this.trades[symbol];
-        for (let i = 0; i < rows.length; i++) {
+        for (let i = 0; i < rowsLength; i++) {
             const row = this.safeDict (rows, i, {});
             const trade = this.parseWsTrade (row, market);
             trades.append (trade);
@@ -536,20 +539,20 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async watchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params = {}): Promise<OHLCV[]> {
+    override async watchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const symbolResolved: string = market['symbol'];
+        const symbolResolved: string = this.safeString (market, 'symbol', '');
         const wsTimeframes = this.safeDict (this.options, 'wsTimeframes', {});
         const interval = this.safeString (wsTimeframes, timeframe);
         if (interval === undefined) {
             throw new NotSupported (this.id + ' watchOHLCV() does not support the ' + timeframe + ' timeframe over the websocket');
         }
         const messageHash = 'candles:' + timeframe + ':' + symbolResolved;
-        const channel = 'klines::' + market['id'] + '::' + interval;
-        const request = this.sendSubscription ('sub', [ channel ], [ messageHash ], [ messageHash ], {}, params);
-        const url = this.urls['api']['ws'];
-        const ohlcv = await this.watch (url, messageHash, request, messageHash);
+        const channel = 'klines::' + this.safeString (market, 'id', '') + '::' + interval;
+        const request = this.sendSubscription ('sub', [ channel ], [ messageHash ], [ messageHash ], {}, params, [ messageHash ]);
+        const url = this.safeString (this.urls['api'], 'ws');
+        const ohlcv: ArrayCacheByTimestamp = await this.watch (url, messageHash, request, messageHash);
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = ohlcv.getLimit (symbolResolved, limitResolved);
@@ -567,22 +570,22 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} status of the unwatch request
      */
-    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params = {}): Promise<any> {
+    override async unWatchOHLCV (symbol: string, timeframe: string = '1m', params: Dict = {}): Promise<any> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        const symbolResolved: string = market['symbol'];
+        const symbolResolved: string = this.safeString (market, 'symbol', '');
         const wsTimeframes = this.safeDict (this.options, 'wsTimeframes', {});
         const interval = this.safeString (wsTimeframes, timeframe, timeframe);
         const subMessageHash = 'candles:' + timeframe + ':' + symbolResolved;
         const messageHash = 'unsubscribe:' + subMessageHash;
-        const channel = 'klines::' + market['id'] + '::' + interval;
+        const channel = 'klines::' + this.safeString (market, 'id', '') + '::' + interval;
         const context: Dict = {
             'topic': 'ohlcv',
             'symbol': symbolResolved,
             'timeframe': timeframe,
         };
-        const request = this.sendSubscription ('unsub', [ channel ], [ messageHash ], [ subMessageHash ], context, params);
-        const url = this.urls['api']['ws'];
+        const request = this.sendSubscription ('unsub', [ channel ], [ messageHash ], [ subMessageHash ], context, params, [ messageHash ]);
+        const url = this.safeString (this.urls['api'], 'ws');
         return await this.watch (url, messageHash, request, messageHash);
     }
 
@@ -605,7 +608,7 @@ export default class polymarket extends polymarketRest {
         const marketId = this.safeString (parts, 1);
         const interval = this.safeString (parts, 2);
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString (market, 'symbol', '');
         const timeframe = this.findTimeframe (interval);
         if (timeframe === undefined) {
             return;
@@ -642,7 +645,7 @@ export default class polymarket extends polymarketRest {
      */
     async authenticate (params: Dict = {}): Promise<any> {
         const credentials = await this.loadProxyCredentials ();
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws');
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture (messageHash);
@@ -682,20 +685,21 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    override async watchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
+    override async watchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         await this.loadMarkets ();
         await this.authenticate ();
         let messageHash = 'orders';
         let symbolResolved: Str = symbol;
-        if (symbolResolved !== undefined) {
-            const market = this.market (symbolResolved);
-            symbolResolved = market['symbol'];
-            messageHash = 'orders:' + symbolResolved;
+        if (symbol !== undefined) {
+            const market = this.market (symbol);
+            const resolvedSymbol: string = this.safeString (market, 'symbol', '');
+            symbolResolved = resolvedSymbol;
+            messageHash = 'orders:' + resolvedSymbol;
         }
-        const subscribeHashes = [ 'orders' ];
+        const subscribeHashes: string[] = [ 'orders' ];
         const request = this.sendSubscription ('sub', [ 'orders' ], [ messageHash ], subscribeHashes, {}, params, subscribeHashes);
-        const url = this.urls['api']['ws'];
-        const orders = await this.watch (url, messageHash, request, 'orders');
+        const url = this.safeString (this.urls['api'], 'ws');
+        const orders: ArrayCache = await this.watch (url, messageHash, request, 'orders');
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limitResolved);
@@ -726,11 +730,9 @@ export default class polymarket extends polymarketRest {
         //         }
         //     }
         //
-        const data = this.safeValue (message, 'data');
-        let rows = [];
-        if (Array.isArray (data)) {
-            rows = data;
-        } else {
+        const data = this.safeDict (message, 'data');
+        const rows = [];
+        if (data !== undefined) {
             rows.push (data);
         }
         const rowsLength = rows.length;
@@ -743,7 +745,7 @@ export default class polymarket extends polymarketRest {
         }
         const stored = this.orders;
         const symbols: Dict = {};
-        for (let i = 0; i < rows.length; i++) {
+        for (let i = 0; i < rowsLength; i++) {
             const row = this.safeDict (rows, i, {});
             const parsed = this.parseOrder (row);
             stored.append (parsed);
@@ -755,7 +757,7 @@ export default class polymarket extends polymarketRest {
         client.resolve (stored, 'orders');
         const symbolKeys = Object.keys (symbols);
         for (let i = 0; i < symbolKeys.length; i++) {
-            const symbol = symbolKeys[i];
+            const symbol = this.safeString (symbolKeys, i, '');
             client.resolve (stored, 'orders:' + symbol);
         }
     }
@@ -771,20 +773,21 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
      */
-    override async watchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
+    override async watchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
         await this.loadMarkets ();
         await this.authenticate ();
         let messageHash = 'myTrades';
         let symbolResolved: Str = symbol;
-        if (symbolResolved !== undefined) {
-            const market = this.market (symbolResolved);
-            symbolResolved = market['symbol'];
-            messageHash = 'myTrades:' + symbolResolved;
+        if (symbol !== undefined) {
+            const market = this.market (symbol);
+            const resolvedSymbol: string = this.safeString (market, 'symbol', '');
+            symbolResolved = resolvedSymbol;
+            messageHash = 'myTrades:' + resolvedSymbol;
         }
-        const subscribeHashes = [ 'fills' ];
+        const subscribeHashes: string[] = [ 'fills' ];
         const request = this.sendSubscription ('sub', [ 'fills' ], [ messageHash ], subscribeHashes, {}, params, subscribeHashes);
-        const url = this.urls['api']['ws'];
-        const trades = await this.watch (url, messageHash, request, 'fills');
+        const url = this.safeString (this.urls['api'], 'ws');
+        const trades: ArrayCache = await this.watch (url, messageHash, request, 'fills');
         let limitResolved: Int = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limitResolved);
@@ -819,12 +822,12 @@ export default class polymarket extends polymarketRest {
         //         ]
         //     }
         //
-        const data = this.safeValue (message, 'data');
+        const dataList = this.safeList (message, 'data');
         let rows = [];
-        if (Array.isArray (data)) {
-            rows = data;
+        if (dataList !== undefined) {
+            rows = dataList;
         } else {
-            rows.push (data);
+            rows.push (this.safeValue (message, 'data'));
         }
         const rowsLength = rows.length;
         if (rowsLength === 0) {
@@ -836,7 +839,7 @@ export default class polymarket extends polymarketRest {
         }
         const stored = this.myTrades;
         const symbols: Dict = {};
-        for (let i = 0; i < rows.length; i++) {
+        for (let i = 0; i < rowsLength; i++) {
             const row = this.safeDict (rows, i, {});
             const parsed = this.parseTrade (row);
             stored.append (parsed);
@@ -848,7 +851,7 @@ export default class polymarket extends polymarketRest {
         client.resolve (stored, 'myTrades');
         const symbolKeys = Object.keys (symbols);
         for (let i = 0; i < symbolKeys.length; i++) {
-            const symbol = symbolKeys[i];
+            const symbol = this.safeString (symbolKeys, i, '');
             client.resolve (stored, 'myTrades:' + symbol);
         }
     }
@@ -864,23 +867,22 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/#/?id=position-structure}
      */
-    override async watchPositions (symbols: Strings = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Position[]> {
+    override async watchPositions (symbols: Strings = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Position[]> {
         await this.loadMarkets ();
         await this.authenticate ();
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws');
         const client = this.client (url);
         this.setPositionsCache (client, symbolsNormalized);
         const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
         const awaitPositionsSnapshot = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
-        const cache = this.positions;
-        if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (cache === undefined)) {
+        if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (this.positions === undefined)) {
             // the portfolio channel pushes one snapshot at subscribe time and
             // then only on changes, so the first call hydrates over rest
             const snapshot = await client.future ('fetchPositionsSnapshot');
             return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized, since, limit, true);
         }
-        const subscribeHashes = [ 'portfolio' ];
+        const subscribeHashes: string[] = [ 'portfolio' ];
         const request = this.sendSubscription ('sub', [ 'portfolio' ], [ 'positions' ], subscribeHashes, {}, params, subscribeHashes);
         const newPositions = await this.watch (url, 'positions', request, 'portfolio');
         if (this.newUpdates) {
@@ -928,29 +930,27 @@ export default class polymarket extends polymarketRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/#/?id=balance-structure}
      */
-    override async watchBalance (params = {}): Promise<Balances> {
+    override async watchBalance (params: Dict = {}): Promise<Balances> {
         await this.loadMarkets ();
         await this.authenticate ();
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws');
         const client = this.client (url);
         this.setBalanceCache (client);
         const fetchBalanceSnapshot = this.handleOption ('watchBalance', 'fetchBalanceSnapshot', true);
         const awaitBalanceSnapshot = this.handleOption ('watchBalance', 'awaitBalanceSnapshot', true);
-        const balanceLoaded = ('info' in this.balance);
-        if ((fetchBalanceSnapshot === true) && (awaitBalanceSnapshot === true) && (!balanceLoaded)) {
+        if ((fetchBalanceSnapshot === true) && (awaitBalanceSnapshot === true) && !('info' in this.balance)) {
             // the portfolio channel pushes one snapshot at subscribe time and
             // then only on changes, so the first call hydrates over rest
             const snapshot = await client.future ('fetchBalanceSnapshot');
             return snapshot as Balances;
         }
-        const subscribeHashes = [ 'portfolio' ];
+        const subscribeHashes: string[] = [ 'portfolio' ];
         const request = this.sendSubscription ('sub', [ 'portfolio' ], [ 'balance' ], subscribeHashes, {}, params, subscribeHashes);
         return await this.watch (url, 'balance', request, 'portfolio');
     }
 
     setBalanceCache (client: Client) {
-        const balanceLoaded = ('info' in this.balance);
-        if (balanceLoaded) {
+        if ('info' in this.balance) {
             return;
         }
         const fetchBalanceSnapshot = this.handleOption ('watchBalance', 'fetchBalanceSnapshot', true);
@@ -1044,7 +1044,7 @@ export default class polymarket extends polymarketRest {
         client.resolve (this.balance, 'balance');
     }
 
-    handleAck (client: Client, message: any) {
+    handleAck (client: Client, message: Dict) {
         //
         // subscribe or unsubscribe acknowledgement
         //
@@ -1056,8 +1056,8 @@ export default class polymarket extends polymarketRest {
         //     { "id": 99, "ts": 1788546831854, "data": { "status": "ok", "ts": 1788546831854, "sq": 35879934302 } }
         //
         const id = this.safeString (message, 'id');
-        const data = this.safeValue (message, 'data');
-        if (!Array.isArray (data)) {
+        if (!Array.isArray (message['data'])) {
+            const data = this.safeDict (message, 'data', {});
             // post replies carry a data object - the auth op is matched back
             // through its pending entry, anything else counts like a pong
             if (id !== undefined) {
@@ -1102,8 +1102,10 @@ export default class polymarket extends polymarketRest {
         const subMessageHashes = this.safeList (pending, 'subMessageHashes', []);
         const action = this.safeString (pending, 'method');
         let errorMessage: Str = undefined;
-        for (let i = 0; i < data.length; i++) {
-            const entry = this.safeDict (data, i, {});
+        const rows = this.safeList (message, 'data', []);
+        const rowsLength = rows.length;
+        for (let i = 0; i < rowsLength; i++) {
+            const entry = this.safeDict (rows, i, {});
             const status = this.safeString (entry, 'status');
             if (status === 'err') {
                 errorMessage = this.safeString (entry, 'error');
@@ -1112,12 +1114,12 @@ export default class polymarket extends polymarketRest {
         if (errorMessage !== undefined) {
             const error = new ExchangeError (this.id + ' ' + errorMessage);
             for (let i = 0; i < messageHashes.length; i++) {
-                client.reject (error, messageHashes[i]);
+                const messageHash = messageHashes[i];
+                client.reject (error, messageHash);
                 // clearing the awaited hash lets a later call resend, and a
                 // failed subscribe must also clear the shared hash the base
                 // watch registered - a failed unsubscribe keeps the live
                 // subscription untouched instead
-                const messageHash = messageHashes[i];
                 if (messageHash in client.subscriptions) {
                     delete client.subscriptions[messageHash];
                 }
@@ -1156,12 +1158,13 @@ export default class polymarket extends polymarketRest {
                 }
             }
             for (let i = 0; i < messageHashes.length; i++) {
-                this.cleanUnsubscription (client, subMessageHashes[i], messageHashes[i]);
+                const unsubHash = this.safeString (messageHashes, i);
+                this.cleanUnsubscription (client, this.safeString (subMessageHashes, i), unsubHash);
             }
         }
     }
 
-    override handleMessage (client: Client, message: any) {
+    override handleMessage (client: Client, message: Dict) {
         const ch = this.safeString (message, 'ch');
         if (ch === undefined) {
             this.handleAck (client, message);

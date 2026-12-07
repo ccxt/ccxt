@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\coinbaseinternational as Exchange;
 
 class coinbaseinternational extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'coinbaseinternational',
             'name' => 'Coinbase International',
@@ -567,7 +567,7 @@ class coinbaseinternational extends Exchange {
     }
 
     public function parse_market(array $market): array {
-        $instrumentName = $this->safe_string($market, 'instrument_name');
+        $instrumentName = $this->safe_string($market, 'instrument_name', '');
         $lowercaseId = $this->safe_string_lower($market, 'instrument_name');
         $baseId = $this->safe_string($market, 'base_currency');
         $quoteId = $this->safe_string($market, 'counter_currency');
@@ -578,8 +578,7 @@ class coinbaseinternational extends Exchange {
         $isPerpetual = ($settlementPeriod === 'perpetual');
         $isFuture = !$isPerpetual && (mb_strpos($kind, 'future') !== false);
         $isOption = (mb_strpos($kind, 'option') !== false);
-        $comboPosition = mb_strpos($kind, 'combo');
-        $isComboMarket = $comboPosition >= 0;
+        $isComboMarket = (mb_strpos($kind, 'combo') !== false);
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
         $settle = $this->safe_currency_code($settleId);
@@ -592,17 +591,24 @@ class coinbaseinternational extends Exchange {
             $type = 'option';
         }
         $symbol = $instrumentName;
-        if (!$isComboMarket) {
+        if (!$isComboMarket && ($base !== null) && ($quote !== null)) {
             $symbol = $base . '/' . $quote;
-            if (!$isSpot) {
-                $symbol = $symbol . ':' . $settle;
+            if (!$isSpot && ($settle !== null)) {
+                $symbol = $base . '/' . $quote . ':' . $settle;
             }
         }
         $linear = $isSpot ? null : ($settle === $quote);
         $inverse = $isSpot ? null : ($settle !== $quote);
         $marketSettle = $isSpot ? null : $settle;
         $marketSettleId = $isSpot ? null : $settleId;
-        $minTradeAmount = $this->safe_number($market, 'min_trade_amount');
+        // min_trade_amount is in the exchange's order amount unit (USD for inverse futures, the base currency otherwise),
+        // while ccxt's unified amount of a contract market is a number of contracts
+        $minTradeAmountString = $this->safe_string($market, 'min_trade_amount');
+        $contractSizeString = $this->safe_string($market, 'contract_size');
+        if (!$isSpot && ($minTradeAmountString !== null) && ($contractSizeString !== null)) {
+            $minTradeAmountString = Precise::string_div($minTradeAmountString, $contractSizeString);
+        }
+        $minTradeAmount = $this->parse_number($minTradeAmountString);
         $tickSize = $this->safe_number($market, 'tick_size');
         $isFutureOrOption = $isFuture || $isOption;
         $expiry = $isFutureOrOption ? $this->safe_integer($market, 'expiration_timestamp') : null;
@@ -618,7 +624,7 @@ class coinbaseinternational extends Exchange {
             if ($optionType === 'call') {
                 $optionTypeLetter = 'C';
             }
-            $strikeString = $this->number_to_string($strike);
+            $strikeString = $this->safe_string($market, 'strike', '');
             $symbol = $symbol . '-' . $strikeString . '-' . $optionTypeLetter;
         }
         $marketStructure = array(
@@ -850,13 +856,13 @@ class coinbaseinternational extends Exchange {
             throw new NotSupported($this->id . ' fetchOHLCV() is not supported for Coinbase-routed Deribit spot instruments');
         }
         $limitResolved = $limit;
-        $duration = $this->parse_timeframe($timeframe);
+        $duration = $this->parse_to_int($this->parse_timeframe($timeframe));
         $now = $this->milliseconds();
         if ($since === null) {
             if ($limitResolved === null) {
                 $limitResolved = 100;
             }
-            $request['start_timestamp'] = $this->sum($now, -$limitResolved * $duration * 1000);
+            $request['start_timestamp'] = $this->sum($now, $this->parse_to_int($limitResolved) * $duration * -1000);
             $request['end_timestamp'] = $now;
         } else {
             $sinceResolved = max($since - 1, 0);
@@ -864,7 +870,7 @@ class coinbaseinternational extends Exchange {
             if ($limitResolved === null) {
                 $request['end_timestamp'] = $now;
             } else {
-                $request['end_timestamp'] = $this->sum($sinceResolved, $limitResolved * $duration * 1000);
+                $request['end_timestamp'] = $this->sum($sinceResolved, $this->parse_to_int($limitResolved) * $duration * 1000);
             }
         }
         $until = $this->safe_integer($paramsPaginate, 'until');
@@ -900,7 +906,14 @@ class coinbaseinternational extends Exchange {
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
         $isArray = (gettype($ohlcv) === 'array' && array_keys($ohlcv) === array_keys(array_keys($ohlcv)));
         if ($isArray) {
-            return $ohlcv;
+            return array(
+                $this->safe_integer($ohlcv, 0),
+                $this->safe_number($ohlcv, 1),
+                $this->safe_number($ohlcv, 2),
+                $this->safe_number($ohlcv, 3),
+                $this->safe_number($ohlcv, 4),
+                $this->safe_number($ohlcv, 5),
+            );
         }
         return array(
             $this->parse8601($this->safe_string_2($ohlcv, 'start', 'time')),
@@ -925,17 +938,13 @@ class coinbaseinternational extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
          * @param {int} [$params->until] timestamp in ms of the latest funding rate
-         * @param {boolean} [$params->paginate] native Deribit automatic pagination is not supported
+         * @param {boolean} [$params->paginate] automatic pagination is not supported
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
          */
         $paramsResolved = $this->handle_route_and_params('fetchFundingRateHistory', $params);
-        $paramsPaginate = $paramsResolved;
-        if ($this->is_native_deribit_credentials()) {
-            list($paginate, $paramsFinal) = $this->handle_option_bool_and_params($paramsResolved, 'fetchFundingRateHistory', 'paginate', false);
-            if ($paginate) {
-                throw new NotSupported($this->id . ' fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until');
-            }
-            $paramsPaginate = $paramsFinal;
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($paramsResolved, 'fetchFundingRateHistory', 'paginate', false);
+        if ($paginate) {
+            throw new NotSupported($this->id . ' fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until');
         }
         if ($symbol === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
@@ -947,7 +956,7 @@ class coinbaseinternational extends Exchange {
         $duration = $this->parse_timeframe('1h') * 1000;
         $now = $this->milliseconds();
         $sinceResolved = $since;
-        if ($sinceResolved === null) {
+        if ($since === null) {
             $sinceResolved = $now - (30 * 24 * 60 * 60 * 1000);
         }
         $request = array(
@@ -963,10 +972,7 @@ class coinbaseinternational extends Exchange {
         if ($until !== null) {
             $request['end_timestamp'] = $until;
         }
-        $paramsOmitted = $paramsPaginate;
-        if (($until !== null) || $this->is_native_deribit_credentials()) {
-            $paramsOmitted = $this->omit($paramsPaginate, 'until');
-        }
+        $paramsOmitted = $this->omit($paramsPaginate, 'until');
         $response = $this->publicGetGetFundingRateHistory($this->extend($request, $paramsOmitted));
         //
         //     {
@@ -990,8 +996,8 @@ class coinbaseinternational extends Exchange {
         return $this->parse_funding_rate_histories($rawRates, $market, $since, $limit);
     }
 
-    public function parse_funding_rate_history(mixed $info, ?array $market = null): array {
-        $fundingRate = $this->parse_funding_rate($info, $market);
+    public function parse_funding_rate_history(array $info, ?array $market = null): array {
+        $fundingRate = $this->parse_funding_rate($this->extend(array(), $info), $market);
         return array(
             'info' => $info,
             'symbol' => $fundingRate['symbol'],
@@ -1001,7 +1007,7 @@ class coinbaseinternational extends Exchange {
         );
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null) {
+    public function parse_funding_rate(?array $contract, ?array $market = null) {
         //
         // fetchFundingRateHistory
         //
@@ -1057,8 +1063,8 @@ class coinbaseinternational extends Exchange {
         }
         $tickers = array();
         for ($i = 0; $i < count($symbolsResolved); $i++) {
-            $symbol = $this->safe_string($symbolsResolved, $i);
-            if ($symbol === null) {
+            $symbol = $this->safe_string($symbolsResolved, $i, '');
+            if ($symbol === '') {
                 continue;
             }
             $ticker = $this->fetch_ticker($symbol, $paramsResolved);
@@ -1212,8 +1218,8 @@ class coinbaseinternational extends Exchange {
                     throw new BadRequest($this->id . ' fetchOrderBook() limit must be between 1 and 10000');
                 }
                 for ($i = 0; $i < count($depths); $i++) {
-                    if ($limit <= $depths[$i]) {
-                        $request['depth'] = $depths[$i];
+                    if ($limit <= $this->parse_to_int($depths[$i])) {
+                        $request['depth'] = $this->safe_integer($depths, $i, 0);
                         break;
                     }
                 }
@@ -1290,7 +1296,7 @@ class coinbaseinternational extends Exchange {
         }
         $this->authenticate_v2();
         $code = $this->safe_string($paramsResolved, 'code');
-        $paramsOmitted = $paramsResolved;
+        $paramsOmitted = $this->extend(array(), $paramsResolved);
         if ($this->is_native_deribit_credentials()) {
             $paramsOmitted = $this->omit($paramsResolved, 'code');
         }
@@ -1542,27 +1548,25 @@ class coinbaseinternational extends Exchange {
         // }
         //
         $result = $this->safe_dict($response, 'result', array());
+        $summaries = $this->safe_list($result, 'summaries');
         if (!$this->is_native_deribit_credentials()) {
             // Account summaries are arrays; retain the gateway info shape without dropping balances.
-            $summaries = $this->safe_list($result, 'summaries');
             if ($summaries !== null) {
-                return $this->parse_balance($summaries);
+                return $this->parse_balance_list($summaries, $summaries);
             }
-            return $this->parse_balance($this->safe_dict($result, 'summaries', array()));
+            // a missing summary row has no currency, so the loop skips it
+            return $this->parse_balance_list($this->safe_dict($result, 'summaries', array()), array( $this->safe_dict($result, 'summaries', array()) ));
         }
-        return $this->parse_balance($result);
+        if ($summaries !== null) {
+            return $this->parse_balance_list($result, $summaries);
+        }
+        return $this->parse_balance_list($result, array( $result ));
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(mixed $response, array $summaries): array {
         $result = array(
             'info' => $response,
         );
-        $summaries = array( $response );
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            $summaries = $response;
-        } elseif ($this->is_native_deribit_credentials()) {
-            $summaries = $this->safe_list($response, 'summaries', array( $response ));
-        }
         for ($i = 0; $i < count($summaries); $i++) {
             $data = $this->safe_dict($summaries, $i);
             $currencyId = $this->safe_string($data, 'currency');
@@ -1606,7 +1610,7 @@ class coinbaseinternational extends Exchange {
         $currency = $this->currency($code);
         $now = $this->milliseconds();
         $sinceResolved = $since;
-        if ($sinceResolved === null) {
+        if ($since === null) {
             $sinceResolved = $now - (30 * 24 * 60 * 60 * 1000);
         }
         $request = array(
@@ -1802,29 +1806,32 @@ class coinbaseinternational extends Exchange {
         //
         $instrumentName = $this->safe_string($position, 'instrument_name');
         $marketResolved = $this->safe_market($instrumentName, $market);
-        $side = $this->safe_string($position, 'direction');
-        if ($side === 'buy') {
+        $direction = $this->safe_string($position, 'direction');
+        $side = null;
+        if ($direction === 'buy') {
             $side = 'long';
-        } elseif ($side === 'sell') {
+        } elseif ($direction === 'sell') {
             $side = 'short';
         }
-        $notional = $this->safe_string($position, 'size_currency');
         $initialMargin = $this->safe_string($position, 'initial_margin');
         $maintenanceMargin = $this->safe_string($position, 'maintenance_margin');
-        $contracts = $this->safe_number($position, 'size');
-        if ($this->is_native_deribit_credentials()) {
-            $size = $this->safe_string($position, 'size');
-            if ($marketResolved['option'] !== true) {
-                $notional = $size;
-                if ($marketResolved['linear'] === true) {
-                    $size = $this->safe_string($position, 'size_currency');
-                }
-            } else {
-                $notional = Precise::string_mul($size, $this->safe_string($position, 'mark_price'));
-            }
-            $contractsString = $this->safe_string($position, 'contracts', Precise::string_div($size, $this->safe_string($marketResolved, 'contractSize')));
-            $contracts = $this->parse_number(Precise::string_abs($contractsString));
+        // size is in the quote currency for futures (USD for inverse, USDC for linear) and in the base currency for options
+        // size_currency is in the base currency, futures only
+        // contractSize is in USD for inverse futures and in the base currency otherwise
+        $size = $this->safe_string($position, 'size');
+        $amount = $size;  // `contract_size` converts between `amount` and `contracts`
+        $notional = null;
+        if ($this->safe_bool($marketResolved, 'option', false)) {
+            // For options, "size" is the base currency (e.g. BTC) instead of quote currency
+            $notional = Precise::string_mul($size, $this->safe_string($position, 'mark_price'));
+        } elseif ($this->safe_bool($marketResolved, 'linear', false)) {
+            $amount = $this->safe_string($position, 'size_currency'); // The size of the position in terms of base currency (e.g. BTC for BTC/USDC:USDC)
+            $notional = $size;
+        } else {
+            // Inverse markets in Coinbase all settle in the base currency (per Coinbase's get_instruments), so size_currency is already the notional
+            $notional = $this->safe_string($position, 'size_currency');
         }
+        $contractsString = Precise::string_div($amount, $this->safe_string($marketResolved, 'contractSize'));
         return $this->safe_position(array(
             'info' => $position,
             'id' => null,
@@ -1835,7 +1842,7 @@ class coinbaseinternational extends Exchange {
             'collateral' => null,
             'unrealizedPnl' => $this->safe_number($position, 'floating_profit_loss'),
             'side' => $side,
-            'contracts' => $contracts,
+            'contracts' => $this->parse_number(Precise::string_abs($contractsString)),
             'contractSize' => $this->safe_number($marketResolved, 'contractSize'),
             'timestamp' => null,
             'datetime' => null,
@@ -1937,7 +1944,7 @@ class coinbaseinternational extends Exchange {
         $currency = $this->currency($code);
         $now = $this->milliseconds();
         $sinceResolved = $since;
-        if ($sinceResolved === null) {
+        if ($since === null) {
             $sinceResolved = $now - (30 * 24 * 60 * 60 * 1000);
         }
         $request = array(
@@ -2125,16 +2132,19 @@ class coinbaseinternational extends Exchange {
     public function get_order_amount(array $market, ?float $amount): ?string {
         /**
          * @ignore
-         * converts unified native Deribit contract quantities to exchange $amount units
+         * converts unified contract quantities to exchange $amount units (USD for inverse futures, the base currency otherwise)
+         *
+         * @see https://docs.cdp.coinbase.com/api-reference/trading/private-buy
+         *
          * @param {array} $market unified $market
          * @param {float} $amount unified order quantity
          * @return {string} precision-formatted exchange order $amount
          */
-        $exchangeAmount = $this->number_to_string($amount);
-        if ($this->is_native_deribit_credentials() && ($market['contract'] === true)) {
-            $exchangeAmount = Precise::string_mul($exchangeAmount, $this->safe_string($market, 'contractSize'));
+        $amountString = $this->amount_to_precision($this->safe_string($market, 'symbol'), $amount);
+        if ($this->safe_bool($market, 'contract', false)) {
+            return Precise::string_mul($amountString, $this->safe_string($market, 'contractSize'));
         }
-        return $this->amount_to_precision($market['symbol'], $exchangeAmount);
+        return $amountString;
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
@@ -2149,7 +2159,7 @@ class coinbaseinternational extends Exchange {
          * @param {string} $symbol unified $symbol of the $market to create an $order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount number of contracts for native Deribit derivatives, otherwise the exchange $order $amount (base currency for spot)
+         * @param {float} $amount number of contracts for derivatives, the base currency $amount for spot
          * @param {float} [$price] the $price to fulfill the $order, in units of the quote currency, ignored in $market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
@@ -2167,18 +2177,15 @@ class coinbaseinternational extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $triggerPrice = $this->safe_number_n($paramsResolved, array( 'triggerPrice', 'stopPrice', 'stop_price' ));
+        $triggerPrice = $this->safe_number_n($paramsResolved, array( 'triggerPrice', 'stopPrice', 'stop_price', 'trigger_price' ));
         if ($side === null) {
             throw new ArgumentsRequired($this->id . ' createOrder() requires a side argument');
         }
-        if ($this->is_native_deribit_credentials()) {
-            $triggerPrice = $this->safe_number_n($paramsResolved, array( 'triggerPrice', 'stopPrice', 'stop_price', 'trigger_price' ));
-            if (($side !== 'buy') && ($side !== 'sell')) {
-                throw new ArgumentsRequired($this->id . ' createOrder() requires a buy or sell side argument');
-            }
-            if (($this->safe_number($paramsResolved, 'stopLossPrice') !== null) || ($this->safe_number($paramsResolved, 'takeProfitPrice') !== null)) {
-                throw new NotSupported($this->id . ' createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice');
-            }
+        if (($side !== 'buy') && ($side !== 'sell')) {
+            throw new ArgumentsRequired($this->id . ' createOrder() requires a buy or sell side argument');
+        }
+        if (($this->safe_number($paramsResolved, 'stopLossPrice') !== null) || ($this->safe_number($paramsResolved, 'takeProfitPrice') !== null)) {
+            throw new NotSupported($this->id . ' createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice');
         }
         $request = array(
             'instrument_name' => $market['id'],
@@ -2191,27 +2198,20 @@ class coinbaseinternational extends Exchange {
             } else {
                 $request['type'] = 'stop_market';
             }
-            $request['trigger_price'] = $triggerPrice;
-            if ($this->is_native_deribit_credentials()) {
-                $request['trigger'] = $this->safe_string($paramsResolved, 'trigger', 'last_price');
-            }
+            $request['trigger_price'] = $this->number_to_string($triggerPrice);
+            $request['trigger'] = $this->safe_string($paramsResolved, 'trigger', 'last_price');
         }
         if ($type === 'limit') {
             if ($price === null) {
                 throw new InvalidOrder($this->id . ' createOrder() requires a price parameter for a limit order types');
             }
-            $request['price'] = $price;
-            if ($this->is_native_deribit_credentials()) {
-                $request['price'] = $this->price_to_precision($symbol, $price);
-            }
+            $request['price'] = $this->price_to_precision($symbol, $price);
         }
         $postOnly = $this->safe_bool_2($paramsResolved, 'postOnly', 'post_only');
         $timeInForce = $this->safe_string_2($paramsResolved, 'tif', 'timeInForce');
-        if ($this->is_native_deribit_credentials()) {
-            $reduceOnly = $this->safe_bool_2($paramsResolved, 'reduceOnly', 'reduce_only');
-            if ($reduceOnly !== null) {
-                $request['reduce_only'] = $reduceOnly;
-            }
+        $reduceOnly = $this->safe_bool_2($paramsResolved, 'reduceOnly', 'reduce_only');
+        if ($reduceOnly !== null) {
+            $request['reduce_only'] = $reduceOnly;
         }
         if ($postOnly !== null) {
             $request['post_only'] = $postOnly;
@@ -2235,7 +2235,7 @@ class coinbaseinternational extends Exchange {
                 $request['label'] = $brokerId . '-' . $this->uuid22();
             }
         }
-        if ($this->is_native_deribit_credentials() && (($timeInForce === 'PO') || ($postOnly === true))) {
+        if (($timeInForce === 'PO') || ($postOnly === true)) {
             if ($type === 'market') {
                 throw new InvalidOrder($this->id . ' createOrder() cannot create post-only market orders');
             }
@@ -2243,10 +2243,7 @@ class coinbaseinternational extends Exchange {
             $request['reject_post_only'] = true;
             $request['time_in_force'] = 'good_til_cancelled';
         }
-        $paramsOrder = $this->omit($paramsResolved, array( 'clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'tif', 'timeInForce', 'triggerPrice', 'stopPrice', 'stop_price' ));
-        if ($this->is_native_deribit_credentials()) {
-            $paramsOrder = $this->omit($paramsOrder, array( 'reduceOnly', 'reduce_only' ));
-        }
+        $paramsOrder = $this->omit($paramsResolved, array( 'clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'tif', 'timeInForce', 'triggerPrice', 'stopPrice', 'stop_price', 'reduceOnly', 'reduce_only' ));
         $this->authenticate_v2();
         $response = null;
         if ($side === 'buy') {
@@ -2398,7 +2395,7 @@ class coinbaseinternational extends Exchange {
         $lastUpdateTimestamp = $this->safe_integer($order, 'last_update_timestamp');
         $filled = $this->safe_number($order, 'filled_amount');
         $amount = $this->safe_number($order, 'amount');
-        if ($this->is_native_deribit_credentials() && ($marketResolved['contract'] === true)) {
+        if ($this->safe_bool($marketResolved, 'contract', false)) {
             $contractSize = $this->safe_string($marketResolved, 'contractSize');
             $amount = $this->parse_number($this->safe_string($order, 'contracts', Precise::string_div($this->safe_string($order, 'amount'), $contractSize)));
             $filled = $this->parse_number(Precise::string_div($this->safe_string($order, 'filled_amount'), $contractSize));
@@ -2414,28 +2411,20 @@ class coinbaseinternational extends Exchange {
         $cost = null;
         if (($filledString !== null) && ($averageString !== null)) {
             $cost = $this->parse_number(Precise::string_mul($filledString, $averageString));
-            if ($this->is_native_deribit_credentials() && ($marketResolved['inverse'] === true) && ($marketResolved['option'] !== true)) {
+            if (($this->safe_bool($marketResolved, 'inverse', false)) && (!$this->safe_bool($marketResolved, 'option', false))) {
                 $cost = $this->parse_number(Precise::string_div($filledString, $averageString));
             }
         }
-        $lastTradeTimestamp = $lastUpdateTimestamp;
-        $nativeLastUpdateTimestamp = null;
-        $orderType = $this->safe_string_lower($order, 'order_type');
-        $reduceOnly = false;
-        $fee = array();
-        if ($this->is_native_deribit_credentials()) {
-            $lastTradeTimestamp = null;
-            if (($filled !== null) && ($filled > 0)) {
-                $lastTradeTimestamp = $lastUpdateTimestamp;
-            }
-            $nativeLastUpdateTimestamp = $lastUpdateTimestamp;
-            $orderType = $this->safe_string_lower_2($order, 'original_order_type', 'order_type');
-            $reduceOnly = $this->safe_bool($order, 'reduce_only', false);
-            $fee = array(
-                'cost' => $this->safe_number($order, 'commission'),
-                'currency' => $this->safe_string($marketResolved, 'settle', $this->safe_string($marketResolved, 'quote')),
-            );
+        $lastTradeTimestamp = null;
+        if (($filled !== null) && ($filled > 0)) {
+            $lastTradeTimestamp = $lastUpdateTimestamp;
         }
+        $orderType = $this->safe_string_lower_2($order, 'original_order_type', 'order_type');
+        $reduceOnly = $this->safe_bool($order, 'reduce_only', false);
+        $fee = array(
+            'cost' => $this->safe_number($order, 'commission'),
+            'currency' => $this->safe_string($marketResolved, 'settle', $this->safe_string($marketResolved, 'quote')),
+        );
         return $this->safe_order(array(
             'info' => $order,
             'id' => $this->safe_string($order, 'order_id'),
@@ -2443,7 +2432,7 @@ class coinbaseinternational extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'lastTradeTimestamp' => $lastTradeTimestamp,
-            'lastUpdateTimestamp' => $nativeLastUpdateTimestamp,
+            'lastUpdateTimestamp' => $lastUpdateTimestamp,
             'symbol' => $marketResolved['symbol'],
             'type' => $this->parse_order_type($orderType),
             'timeInForce' => $this->parse_time_in_force($this->safe_string($order, 'time_in_force')),
@@ -2463,7 +2452,7 @@ class coinbaseinternational extends Exchange {
         ), $marketResolved);
     }
 
-    public function parse_time_in_force(?string $timeInForce) {
+    public function parse_time_in_force(?string $timeInForce): ?string {
         $timeInForces = array(
             'good_til_cancelled' => 'GTC',
             'fill_or_kill' => 'FOK',
@@ -2603,7 +2592,7 @@ class coinbaseinternational extends Exchange {
          * @param {string} $symbol unified $symbol of the $market to create an $order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount number of contracts for native Deribit derivatives, otherwise the exchange $order $amount (base currency for spot)
+         * @param {float} $amount number of contracts for derivatives, the base currency $amount for spot
          * @param {float} [$price] the $price at which the $order is to be fulfilled, in units of the quote currency, ignored in $market orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
@@ -2611,8 +2600,8 @@ class coinbaseinternational extends Exchange {
          * @return {array} an ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
          */
         $paramsResolved = $this->handle_route_and_params('editOrder', $params);
-        if ($this->is_native_deribit_credentials() && ($amount === null) && ($this->safe_number($paramsResolved, 'contracts') === null)) {
-            throw new ArgumentsRequired($this->id . ' editOrder() requires amount or params.contracts on Deribit');
+        if (($amount === null) && ($this->safe_number($paramsResolved, 'contracts') === null)) {
+            throw new ArgumentsRequired($this->id . ' editOrder() requires amount or params.contracts');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -2629,7 +2618,7 @@ class coinbaseinternational extends Exchange {
         }
         $triggerPrice = $this->safe_number_n($paramsResolved, array( 'stopPrice', 'stop_price', 'triggerPrice' ));
         if ($triggerPrice !== null) {
-            $request['trigger_price'] = $triggerPrice;
+            $request['trigger_price'] = $this->number_to_string($triggerPrice);
         }
         $paramsOrder = $this->omit($paramsResolved, array( 'triggerPrice', 'stopPrice', 'stop_price' ));
         $this->authenticate_v2();
@@ -2764,19 +2753,15 @@ class coinbaseinternational extends Exchange {
          * @param {int} [$limit] the maximum number of open order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
-         * @param {boolean} [$params->paginate] native Deribit pagination is not supported
+         * @param {boolean} [$params->paginate] pagination is not supported
          * @param {int} [$params->offset] offset
          * @param {string} [$params->event_type] The most recent type of event that happened to the order. Allowed values => NEW, TRADE, REPLACED
          * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
         $paramsResolved = $this->handle_route_and_params('fetchOpenOrders', $params);
-        $paramsPaginate = $paramsResolved;
-        if ($this->is_native_deribit_credentials()) {
-            list($paginate, $paramsFinal) = $this->handle_option_bool_and_params($paramsResolved, 'fetchOpenOrders', 'paginate', false);
-            if ($paginate) {
-                throw new NotSupported($this->id . ' fetchOpenOrders() does not support pagination');
-            }
-            $paramsPaginate = $paramsFinal;
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($paramsResolved, 'fetchOpenOrders', 'paginate', false);
+        if ($paginate) {
+            throw new NotSupported($this->id . ' fetchOpenOrders() does not support pagination');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -2788,9 +2773,6 @@ class coinbaseinternational extends Exchange {
         $request = array(
             'instrument_name' => $market['id'],
         );
-        if (!$this->is_native_deribit_credentials() && ($limit !== null)) {
-            $request['count'] = $limit;
-        }
         $this->authenticate_v2();
         $response = $this->privateGetGetOpenOrdersByInstrument($this->extend($request, $paramsPaginate));
         //
@@ -2831,6 +2813,7 @@ class coinbaseinternational extends Exchange {
          * fetch all $trades made by the user
          *
          * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by-instrument
+         * @see https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
          * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument
          * @see https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
          *
@@ -2840,18 +2823,14 @@ class coinbaseinternational extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
          * @param {boolean} [$params->historical] native Deribit indexed history, excludes recent $trades
-         * @param {int} [$params->until] native Deribit latest time in ms to fetch $trades for
-         * @param {boolean} [$params->paginate] native Deribit automatic pagination is not supported
+         * @param {int} [$params->until] latest time in ms to fetch $trades for
+         * @param {boolean} [$params->paginate] automatic pagination is not supported
          * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
          */
         $paramsResolved = $this->handle_route_and_params('fetchMyTrades', $params);
-        $paramsPaginate = $paramsResolved;
-        if ($this->is_native_deribit_credentials()) {
-            list($paginate, $paramsFinal) = $this->handle_option_bool_and_params($paramsResolved, 'fetchMyTrades', 'paginate', false);
-            if ($paginate) {
-                throw new NotSupported($this->id . ' fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters');
-            }
-            $paramsPaginate = $paramsFinal;
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($paramsResolved, 'fetchMyTrades', 'paginate', false);
+        if ($paginate) {
+            throw new NotSupported($this->id . ' fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -2868,18 +2847,13 @@ class coinbaseinternational extends Exchange {
             $request['count'] = $limit;
         }
         $until = $this->safe_integer($paramsPaginate, 'until');
-        $paramsOmitted = $paramsPaginate;
-        if ($this->is_native_deribit_credentials()) {
-            $paramsOmitted = $this->omit($paramsPaginate, 'until');
-        }
+        $paramsOmitted = $this->omit($paramsPaginate, 'until');
         $this->authenticate_v2();
         $response = null;
-        if ($this->is_native_deribit_credentials() && (($since !== null) || ($until !== null))) {
+        if (($since !== null) || ($until !== null)) {
             $request['start_timestamp'] = ($since !== null) ? $since : 0;
             $request['end_timestamp'] = ($until !== null) ? $until : $this->milliseconds();
-            if ($this->is_native_deribit_credentials()) {
-                unset($request['include_old']);
-            }
+            unset($request['include_old']);
             $response = $this->privateGetGetUserTradesByInstrumentAndTime($this->extend($request, $paramsOmitted));
             // Documentation example, shared result envelope with get_user_trades_by_instrument.
             // { "jsonrpc": "2.0", "result": { "has_more": false, "trades": [] } }
@@ -3001,14 +2975,14 @@ class coinbaseinternational extends Exchange {
         $price = $this->safe_number($trade, 'price');
         $amount = $this->safe_number($trade, 'amount');
         $amountString = $this->safe_string($trade, 'amount');
-        if ($this->is_native_deribit_credentials() && ($marketResolved['contract'] === true)) {
+        if ($this->safe_bool($marketResolved, 'contract', false)) {
             $amount = $this->parse_number($this->safe_string($trade, 'contracts', Precise::string_div($amountString, $this->safe_string($marketResolved, 'contractSize'))));
         }
         $priceString = $this->safe_string($trade, 'price');
         $cost = null;
         if (($amountString !== null) && ($priceString !== null)) {
             $cost = $this->parse_number(Precise::string_mul($amountString, $priceString));
-            if ($this->is_native_deribit_credentials() && ($marketResolved['inverse'] === true) && ($marketResolved['option'] !== true)) {
+            if (($this->safe_bool($marketResolved, 'inverse', false)) && (!$this->safe_bool($marketResolved, 'option', false))) {
                 $cost = $this->parse_number(Precise::string_div($amountString, $priceString));
             }
         }
@@ -3018,11 +2992,8 @@ class coinbaseinternational extends Exchange {
             'cost' => $this->safe_number($trade, 'fee'),
             'currency' => $feeCurrency,
         );
-        $takerOrMaker = null;
-        if ($this->is_native_deribit_credentials()) {
-            $liquidities = array( 'M' => 'maker', 'T' => 'taker' );
-            $takerOrMaker = $this->safe_string($liquidities, $this->safe_string($trade, 'liquidity'));
-        }
+        $liquidities = array( 'M' => 'maker', 'T' => 'taker' );
+        $takerOrMaker = $this->safe_string($liquidities, $this->safe_string($trade, 'liquidity'));
         return $this->safe_trade(array(
             'info' => $trade,
             'id' => $this->safe_string($trade, 'trade_id'),
@@ -3137,7 +3108,7 @@ class coinbaseinternational extends Exchange {
         return $response;
     }
 
-    public function create_auth_token(?int $seconds, ?string $method = null, ?string $url = null, $useEddsa = false) {
+    public function create_auth_token(?int $seconds, ?string $method = null, ?string $url = null, bool $useEddsa = false) {
         /**
          * @ignore
          * signs a short-lived CDP JWT that public/auth exchanges for a gateway access token
@@ -3159,11 +3130,13 @@ class coinbaseinternational extends Exchange {
          * @return {string} signed JWT
          */
         $uri = null;
-        if ($url !== null) {
-            $uri = $method . ' ' . str_replace('https://', '', $url);
-            $quesPos = mb_strpos($uri, '?');
+        if (($url !== null) && ($method !== null)) {
+            $fullUri = $method . ' ' . str_replace('https://', '', $url);
+            $quesPos = mb_strpos($fullUri, '?');
             if ($quesPos > 0) {
-                $uri = mb_substr($uri, 0, $quesPos - 0);
+                $uri = mb_substr($fullUri, 0, $quesPos - 0);
+            } else {
+                $uri = $fullUri;
             }
         }
         $nonce = $this->random_bytes(16);
@@ -3180,7 +3153,7 @@ class coinbaseinternational extends Exchange {
             'sub' => $this->apiKey,
             'iss' => $iss,
             'nbf' => $seconds,
-            'exp' => $seconds + 120,
+            'exp' => $this->parse_to_int($seconds) + 120,
             'iat' => $seconds,
         );
         if ($uri !== null) {
@@ -3257,21 +3230,14 @@ class coinbaseinternational extends Exchange {
     public function get_v2_access_token(): ?string {
         /**
          * @ignore
-         * the cached gateway access $token, options.v2AccessToken takes precedence over exchange.token
-         * @return {string|null} the access $token
+         * the cached gateway access token, options.v2AccessToken takes precedence over exchange.token
+         * @return {string|null} the access token
          */
-        $token = $this->safe_string($this->options, 'v2AccessToken');
-        if (($token !== null) && ($token !== '')) {
-            return $token;
-        }
-        if (($this->token === null) || ($this->token === '')) {
-            return null;
-        }
-        return $this->token;
+        return $this->safe_string($this->options, 'v2AccessToken', $this->token);
     }
 
-    public function sign(string $path, mixed $api = 'public', string $method = 'GET', $params = array()): array {
-        $access = (gettype($api) === 'array' && array_keys($api) === array_keys(array_keys($api))) ? $api[0] : $api;
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $access = $api[0];
         $rpcMethod = $access . '/' . $path;
         $requestParams = $this->handle_route_and_params('sign', $params);
         $isNativeDeribit = $this->is_native_deribit_credentials();
@@ -3301,7 +3267,7 @@ class coinbaseinternational extends Exchange {
         } elseif (($access === 'private') && $isNativeDeribit) {
             $this->check_required_credentials();
             $timestamp = (string) $this->milliseconds();
-            $nonce = (string) $this->nonce();
+            $nonce = $this->number_to_string($this->nonce());
             $signedRequest = '/' . 'api/' . $this->version . '/' . $access . '/' . $path;
             if (count($requestParams) > 0) {
                 $signedRequest .= '?' . $this->urlencode($requestParams);
@@ -3315,7 +3281,7 @@ class coinbaseinternational extends Exchange {
             );
         } elseif ($access === 'private') {
             $accessToken = $this->get_v2_access_token();
-            if ($accessToken === null) {
+            if (($accessToken === null) || ($accessToken === '')) {
                 throw new AuthenticationError($this->id . ' requires an access token from public/auth');
             }
             $requestHeaders = array(
@@ -3364,11 +3330,12 @@ class coinbaseinternational extends Exchange {
          * @param {string} [$params->route] auto (default), $deribit, or coinbase; overrides options.route
          * @return {array} cleaned parameters; options.route persists the selection for nested calls and Pro
          */
-        list($route, $paramsResolved) = $this->handle_option_and_params($params, $methodName, 'route', 'auto');
+        list($route, $paramsResolved) = $this->handle_option_string_and_params($params, $methodName, 'route', 'auto');
         $deribit = $this->resolve_route($route);
         $previousBackend = $this->safe_bool($this->options, 'routeBackend');
         $configuredBackend = $this->is_native_deribit_credentials();
-        $hasToken = $this->get_v2_access_token() !== null;
+        $currentToken = $this->get_v2_access_token();
+        $hasToken = ($currentToken !== null) && ($currentToken !== '');
         $hasWsState = $this->safe_integer($this->options, 'wsAuthRefreshAt') !== null;
         if (($previousBackend !== null) && ($previousBackend !== $deribit)) {
             throw new BadRequest($this->id . ' cannot switch route backend on an initialized instance; use a separate exchange instance');
@@ -3422,7 +3389,7 @@ class coinbaseinternational extends Exchange {
         return (strlen($this->apiKey) === 8) && (strlen($this->secret) === 43);
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         //
         //     { "jsonrpc": "2.0", "id": 1, "error": { "code": 13004, "message": "invalid_credentials" } }
         //

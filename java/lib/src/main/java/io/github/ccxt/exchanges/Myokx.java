@@ -5,11 +5,11 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.MyokxApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Map;
 
 public class Myokx extends MyokxApi
 {
@@ -21,7 +21,7 @@ public class Myokx extends MyokxApi
        super(options);
    }
 
-    public Object describe()
+    public Map<String, Object> describe()
     {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{
             put( "id", "myokx" );

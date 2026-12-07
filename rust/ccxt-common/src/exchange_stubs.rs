@@ -16,11 +16,116 @@
 #![allow(non_snake_case, dead_code, unused_variables)]
 
 use crate::exchange::Exchange;
-use crate::runtime::stringify_param;
 use crate::{ExchangeError, Value};
+use crate::value::ScalarRef;
 use chrono::{Datelike, TimeZone, Utc};
 use indexmap::IndexMap as HashMap;
 use std::sync::Arc;
+
+/// The needle of `in_array`: a `Value` (as before), or a typed string / integer local lent as is, so the transpiled
+/// code passes it without boxing or copying it. Same kind compares the payload, otherwise both sides are read as a number.
+pub trait InArrayNeedle {
+    fn needle_eq(&self, x: &Value) -> bool;
+}
+impl InArrayNeedle for Value {
+    fn needle_eq(&self, x: &Value) -> bool {
+        match self {
+            Value::Null => matches!(x, Value::Null),
+            Value::Bool(b) => b.needle_eq(x),
+            Value::Int(n) => n.needle_eq(x),
+            Value::Float(f) => f.needle_eq(x),
+            Value::Str(s) => (**s).needle_eq(x),
+            _ => false,
+        }
+    }
+}
+impl InArrayNeedle for bool {
+    fn needle_eq(&self, x: &Value) -> bool {
+        match x {
+            Value::Bool(y) => y == self,
+            _ => x.as_f64() == Some(if *self { 1.0 } else { 0.0 }),
+        }
+    }
+}
+impl InArrayNeedle for f64 {
+    fn needle_eq(&self, x: &Value) -> bool {
+        match x {
+            Value::Float(y) => y == self,
+            _ => x.as_f64() == Some(*self),
+        }
+    }
+}
+impl InArrayNeedle for str {
+    fn needle_eq(&self, x: &Value) -> bool {
+        match x {
+            Value::Str(y) => y.as_ref() == self,
+            _ => matches!((x.as_f64(), self.parse::<f64>().ok()), (Some(a), Some(b)) if a == b),
+        }
+    }
+}
+impl InArrayNeedle for String {
+    fn needle_eq(&self, x: &Value) -> bool { self.as_str().needle_eq(x) }
+}
+impl InArrayNeedle for Option<String> {
+    fn needle_eq(&self, x: &Value) -> bool { match self { Some(s) => s.as_str().needle_eq(x), None => matches!(x, Value::Null) } }
+}
+impl InArrayNeedle for i64 {
+    fn needle_eq(&self, x: &Value) -> bool {
+        match x {
+            Value::Int(y) => y == self,
+            _ => x.as_f64() == Some(*self as f64),
+        }
+    }
+}
+impl InArrayNeedle for Option<i64> {
+    fn needle_eq(&self, x: &Value) -> bool { match self { Some(n) => n.needle_eq(x), None => matches!(x, Value::Null) } }
+}
+impl<T: InArrayNeedle + ?Sized> InArrayNeedle for &T {
+    fn needle_eq(&self, x: &Value) -> bool { (**self).needle_eq(x) }
+}
+
+/// The container `in_array` / `is_empty` only read: a `Value` or a typed list/map, by value or lent.
+/// `any_item` tests list items (anything else holds none); `container_empty` is Null or an empty list/map.
+pub trait ContainerArg {
+    fn any_item(&self, f: &mut dyn FnMut(&Value) -> bool) -> bool;
+    fn container_empty(&self) -> bool;
+}
+impl ContainerArg for Value {
+    fn any_item(&self, f: &mut dyn FnMut(&Value) -> bool) -> bool { matches!(self, Value::Arr(a) if a.iter().any(|x| f(x))) }
+    fn container_empty(&self) -> bool { matches!(self, Value::Null) || self.as_array().is_some_and(Vec::is_empty) || self.as_map().is_some_and(HashMap::is_empty) }
+}
+impl ContainerArg for Vec<Value> {
+    fn any_item(&self, f: &mut dyn FnMut(&Value) -> bool) -> bool { self.iter().any(|x| f(x)) }
+    fn container_empty(&self) -> bool { self.is_empty() }
+}
+impl ContainerArg for [Value] {
+    fn any_item(&self, f: &mut dyn FnMut(&Value) -> bool) -> bool { self.iter().any(|x| f(x)) }
+    fn container_empty(&self) -> bool { self.is_empty() }
+}
+impl ContainerArg for crate::value::List {
+    fn any_item(&self, f: &mut dyn FnMut(&Value) -> bool) -> bool { self.iter().any(|x| f(x)) }
+    fn container_empty(&self) -> bool { self.is_empty() }
+}
+impl ContainerArg for crate::value::Dict {
+    fn any_item(&self, _f: &mut dyn FnMut(&Value) -> bool) -> bool { false }
+    fn container_empty(&self) -> bool { self.is_empty() }
+}
+impl ContainerArg for HashMap<String, Value> {
+    fn any_item(&self, _f: &mut dyn FnMut(&Value) -> bool) -> bool { false }
+    fn container_empty(&self) -> bool { self.is_empty() }
+}
+impl ContainerArg for Vec<String> {
+    fn any_item(&self, f: &mut dyn FnMut(&Value) -> bool) -> bool { self.iter().any(|s| f(&Value::from(s.as_str()))) }
+    fn container_empty(&self) -> bool { self.is_empty() }
+}
+impl<T: ContainerArg> ContainerArg for Option<T> {
+    fn any_item(&self, f: &mut dyn FnMut(&Value) -> bool) -> bool { self.as_ref().is_some_and(|c| c.any_item(f)) }
+    fn container_empty(&self) -> bool { self.as_ref().map_or(true, |c| c.container_empty()) }
+}
+impl<T: ContainerArg + ?Sized> ContainerArg for &T {
+    fn any_item(&self, f: &mut dyn FnMut(&Value) -> bool) -> bool { (**self).any_item(f) }
+    fn container_empty(&self) -> bool { (**self).container_empty() }
+}
 
 /// Coerces `&Exchange` to `&mut Exchange`. The lint that warns about
 /// this is suppressed locally — see the safety note on the call site.
@@ -30,17 +135,20 @@ unsafe fn coerce_to_mut_unsafe(e: &Exchange) -> &mut Exchange {
     &mut *ptr
 }
 
+// One owner thread hands out the counter, so two tasks can never take the same
+// value and no call site touches an atomic.
+static RANDOM_COUNTER: std::sync::LazyLock<crate::value::OwnerThread<u64>> =
+    std::sync::LazyLock::new(|| crate::value::OwnerThread::spawn("ccxt-random", 0u64));
+
 /// Non-cryptographic 64-bit PRNG (splitmix64) seeded from a global
 /// counter mixed with the high-resolution clock. Good enough for the
 /// `uuid*` helpers — uniqueness across calls, not security.
 fn random_u64() -> u64 {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos() as u64)
         .unwrap_or(0);
-    let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+    let n = RANDOM_COUNTER.run(|c| { *c = c.wrapping_add(1); *c });
     let mut z = now ^ n.wrapping_mul(0x9E37_79B9_7F4A_7C15);
     z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
@@ -65,7 +173,7 @@ pub(crate) fn bytes_to_value(bytes: &[u8]) -> Value {
 
 /// True when `v` is a `Value::Array` whose elements are all integer
 /// byte values (0..=255) — the port's stand-in for a binary buffer.
-fn is_byte_array(v: &Value) -> bool {
+pub(crate) fn is_byte_array(v: &Value) -> bool {
     match v {
         Value::Arr(a) => a
             .iter()
@@ -92,7 +200,7 @@ fn urlencode_nested_walk(prefix: &str, v: &Value, out: &mut Vec<String>) {
             out.push(format!(
                 "{}={}",
                 prefix,
-                crate::exchange::url_pct(&stringify_param(scalar))
+                crate::exchange::url_pct(&scalar.to_string())
             ));
         }
     }
@@ -437,7 +545,7 @@ fn value_cmp(a: &Value, b: &Value) -> std::cmp::Ordering {
     };
     match (num(a), num(b)) {
         (Some(x), Some(y)) => x.partial_cmp(&y).unwrap_or(Ordering::Equal),
-        _ => stringify_param(a).cmp(&stringify_param(b)),
+        _ => a.to_string().cmp(&b.to_string()),
     }
 }
 
@@ -500,8 +608,50 @@ fn arg_default(opt: &[Value]) -> Value {
     opt.get(0).cloned().unwrap_or(Value::Null)
 }
 
+/// The one body of the `safe_string_{lower,upper}*_opt` twins: a found string is case-transformed, else
+/// the default is returned verbatim when it is a string (`None` where the boxed helper's
+/// `arg_default(..).as_str()` is `None`), matching TS `safeStringLower/Upper` (type.ts).
+fn cased_or_default(found: Option<String>, upper: bool, optional_args: &[Value]) -> Option<String> {
+    match found {
+        Some(s) => Some(if upper { s.to_uppercase() } else { s.to_lowercase() }),
+        None => match arg_default(optional_args) {
+            Value::Str(d) => Some(d.to_string()),
+            _ => None,
+        },
+    }
+}
+
+/// The lent default of the `safe_string*_opt` readers: only a string default is answered (as `arg_default`'s
+/// `Value::Str` arm did); a number, null or missing default is `None`.
+fn lent_str_default(opt: &[&dyn crate::value::ScalarArg]) -> Option<String> {
+    match opt.first().map(|d| d.scalar()) { Some(ScalarRef::Str(d)) => Some(d.to_owned()), _ => None }
+}
+
+/// A lent scalar key as the `Value` key `safe_value` reads (`safe_value` reads every key by its text).
+fn scalar_key(key: &impl crate::value::ScalarArg) -> Value {
+    match key.scalar() { ScalarRef::Null => Value::Null, ScalarRef::Num(v) => v, ScalarRef::Str(s) => Value::Str(s.to_owned().into()), ScalarRef::Other(v) => Value::Str(key_str(v).into()) }
+}
+
 fn key_str(key: &Value) -> String {
-    stringify_param(key)
+    key.to_string()
+}
+
+/// Parses an int / decimal string / 0x-prefixed hex string into an unsigned big integer
+/// (the Value-bag keeps big ints that overflow i64 as strings, see `convert_to_big_int`).
+fn value_to_biguint(v: &Value) -> Option<num_bigint::BigUint> {
+    match v {
+        Value::Int(n) if *n >= 0 => Some(num_bigint::BigUint::from(*n as u64)),
+        Value::Float(f) if *f >= 0.0 => Some(num_bigint::BigUint::from(*f as u64)),
+        Value::Str(s) => {
+            let t = s.trim();
+            if let Some(h) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+                num_bigint::BigUint::parse_bytes(h.as_bytes(), 16)
+            } else {
+                num_bigint::BigUint::parse_bytes(t.as_bytes(), 10)
+            }
+        }
+        _ => None,
+    }
 }
 
 // ── deferred coroutine (`spawn` / `delay`) queue ─────────────────────────────
@@ -572,8 +722,8 @@ pub(crate) fn next_spawn_due() -> Option<std::time::Duration> {
 /// `client.reusable_future ()` return). Re-exported here because the generated
 /// venue files reach the base through `crate::exchange_stubs::…`, a path that
 /// resolves in both `ccxt-base` and `ccxt-pro`.
-pub async fn ws_await_flight(handle: &Value) -> Value {
-    crate::pro::ws_client::ws_await_flight(handle).await
+pub async fn ws_await_flight(handle: impl Into<crate::pro::ws_client::Flight>) -> Value {
+    crate::pro::ws_client::ws_await_flight(handle.into()).await
 }
 
 /// Queue an async WS handler for the drive loop to run. The sync
@@ -594,7 +744,7 @@ pub fn enqueue_spawn(name: &str, args: Vec<Value>) {
 /// of `delay`. Used for the venues' periodic self-rescheduling loops
 /// (`keepAliveListenKey`, token refresh, …), which must fire on their own
 /// cadence rather than on the next inbound frame.
-pub fn enqueue_spawn_after(name: &str, args: Vec<Value>, ms: i64) {
+fn enqueue_spawn_after(name: &str, args: Vec<Value>, ms: i64) {
     let due_at = std::time::Instant::now() + std::time::Duration::from_millis(ms.max(0) as u64);
     SPAWN_QUEUE.with(|q| {
         q.borrow_mut().push(QueuedSpawn {
@@ -614,11 +764,8 @@ impl Exchange {
     /// so we trust it as the formatted message and trim it. Used by
     /// exchanges that re-throw with a contextual prefix in their
     /// catch arms (grvt.transfer is the canonical case).
-    pub fn exception_message(&self, exc: Value, _optional_args: &[Value]) -> Value {
-        let s = match exc {
-            Value::Str(s) => s,
-            other => crate::runtime::stringify_param(&other).into(),
-        };
+    pub fn exception_message(&self, exc: impl Into<Value>, _optional_args: &[Value]) -> Value {
+        let s = exc.into().to_string();
         let n = s.chars().count().min(100_000);
         Value::Str(s.chars().take(n).collect())
     }
@@ -642,8 +789,8 @@ impl Exchange {
     // savings are several thousand allocations.
 
     #[inline]
-    pub fn safe_value_k(&self, obj: Value, key: &str, optional_args: &[Value]) -> Value {
-        let v = crate::value::get_value_k(&obj, key);
+    pub fn safe_value_k(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Value {
+        let v = obj.key_read(key);
         let missing = matches!(&v, Value::Null) || matches!(&v, Value::Str(s) if s.is_empty());
         if missing {
             arg_default(optional_args)
@@ -653,7 +800,7 @@ impl Exchange {
     }
 
     #[inline]
-    pub fn safe_string_k(&self, obj: Value, key: &str, optional_args: &[Value]) -> Value {
+    pub fn safe_string_k(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Value {
         let v = self.safe_value_k(obj, key, &[]);
         match v {
             Value::Str(_) => v,
@@ -665,8 +812,31 @@ impl Exchange {
         }
     }
 
+    /// `safe_string_k` without the box: same lookup, empty-string and default
+    /// rules, `None` where the boxed helper yields `Value::Null`.
     #[inline]
-    pub fn safe_integer_k(&self, obj: Value, key: &str, optional_args: &[Value]) -> Value {
+    pub fn safe_string_k_opt(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[&dyn crate::value::ScalarArg]) -> Option<String> {
+        match self.safe_value_k(obj, key, &[]) {
+            Value::Str(s) => Some(s.to_string()),
+            Value::Int(n) => Some(n.to_string()),
+            Value::Float(f) => Some(f.to_string()),
+            _ => lent_str_default(optional_args),
+        }
+    }
+
+    /// `safe_string` without the box (Value key): same lookup and default rules.
+    #[inline]
+    pub fn safe_string_opt(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, optional_args: &[&dyn crate::value::ScalarArg]) -> Option<String> {
+        match self.safe_value(obj, scalar_key(&key), &[]) {
+            Value::Str(s) => Some(s.to_string()),
+            Value::Int(n) => Some(n.to_string()),
+            Value::Float(f) => Some(f.to_string()),
+            _ => lent_str_default(optional_args),
+        }
+    }
+
+    #[inline]
+    pub fn safe_integer_k(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Value {
         let v = self.safe_value_k(obj, key, &[]);
         match v {
             Value::Int(_) => v,
@@ -683,7 +853,7 @@ impl Exchange {
     }
 
     #[inline]
-    pub fn safe_float_k(&self, obj: Value, key: &str, optional_args: &[Value]) -> Value {
+    pub fn safe_float_k(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Value {
         let v = self.safe_value_k(obj, key, &[]);
         match v {
             Value::Float(_) => v,
@@ -697,12 +867,78 @@ impl Exchange {
     }
 
     #[inline]
-    pub fn safe_number_k(&self, obj: Value, key: &str, optional_args: &[Value]) -> Value {
+    pub fn safe_number_k(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Value {
         self.safe_float_k(obj, key, optional_args)
     }
 
+    /// `safe_bool_k` without the box: `Some` only for an actual boolean, else `None`.
     #[inline]
-    pub fn safe_bool_k(&self, obj: Value, key: &str, optional_args: &[Value]) -> Value {
+    pub fn safe_bool_k_opt(&self, obj: impl crate::value::KeyRead, key: &str, _optional_args: &[Value]) -> Option<bool> {
+        match self.safe_value_k(obj, key, &[]) {
+            Value::Bool(b) => Some(b),
+            _ => None,
+        }
+    }
+
+    /// `safe_bool` without the box: same lookup rule as `safe_bool_k_opt`.
+    #[inline]
+    pub fn safe_bool_opt(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, _optional_args: &[Value]) -> Option<bool> {
+        match self.safe_value(obj, key, &[]) {
+            Value::Bool(b) => Some(b),
+            _ => None,
+        }
+    }
+
+    /// `safe_bool2` without the box: first key holding a real boolean wins, else `None`.
+    #[inline]
+    pub fn safe_bool2_opt(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value, _optional_args: &[Value]) -> Option<bool> {
+        if let Value::Bool(b) = self.safe_value(&obj, k1, &[]) {
+            return Some(b);
+        }
+        match self.safe_value(obj, k2, &[]) {
+            Value::Bool(b) => Some(b),
+            _ => None,
+        }
+    }
+
+    /// `safe_bool_n` without the box: `Some` only for an actual boolean, else `None`.
+    #[inline]
+    pub fn safe_bool_n_opt(&self, obj: impl crate::value::KeyRead, keys: Value, _optional_args: &[Value]) -> Option<bool> {
+        match self.safe_value_n(obj, keys, &[]) {
+            Value::Bool(b) => Some(b),
+            _ => None,
+        }
+    }
+
+    /// `safe_string2` without the box: first key whose `safe_string` is non-null, then the
+    /// default; `None` where the boxed helper yields `Value::Null`.
+    #[inline]
+    pub fn safe_string2_opt(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value, optional_args: &[&dyn crate::value::ScalarArg]) -> Option<String> {
+        self.safe_string_opt(&obj, k1, &[])
+            .or_else(|| self.safe_string_opt(obj, k2, &[]))
+            .or_else(|| lent_str_default(optional_args))
+    }
+
+    /// `safe_string_n` without the box: first key whose `safe_string` is non-null, then the
+    /// default; `None` where the boxed helper yields `Value::Null`.
+    #[inline]
+    pub fn safe_string_n_opt(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Option<String> {
+        if let Value::Arr(ks) = keys {
+            for k in ks.iter().cloned() {
+                if let Some(s) = self.safe_string_opt(&obj, k, &[]) {
+                    return Some(s);
+                }
+            }
+        }
+        match arg_default(optional_args) {
+            Value::Str(d) => Some(d.to_string()),
+            _ => None,
+        }
+    }
+
+
+    #[inline]
+    pub fn safe_bool_k(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Value {
         // Mirror CCXT `safeBool`: the value is returned ONLY when it is an
         // actual boolean (`typeof value === 'boolean'`). A string like
         // "true" or an integer is NOT a boolean, so it yields the default
@@ -717,7 +953,7 @@ impl Exchange {
     }
 
     #[inline]
-    pub fn safe_dict_k(&self, obj: Value, key: &str, optional_args: &[Value]) -> Value {
+    pub fn safe_dict_k(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Value {
         let v = self.safe_value_k(obj, key, &[]);
         if matches!(v, Value::Dict(_)) {
             v
@@ -727,7 +963,7 @@ impl Exchange {
     }
 
     #[inline]
-    pub fn safe_list_k(&self, obj: Value, key: &str, optional_args: &[Value]) -> Value {
+    pub fn safe_list_k(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Value {
         let v = self.safe_value_k(obj, key, &[]);
         if matches!(v, Value::Arr(_)) {
             v
@@ -736,12 +972,38 @@ impl Exchange {
         }
     }
 
-    pub fn safe_value(&self, obj: Value, key: Value, optional_args: &[Value]) -> Value {
+    /// Typed twins of `safe_dict*` / `safe_list*` with no or an empty default: the member when it is a map / list,
+    /// else the empty one (`_t`) or `None` (`_o`), exactly what the boxed reader's `.into_*()` answered.
+    pub fn safe_dict_k_t(&self, obj: impl crate::value::KeyRead, key: &str) -> crate::value::Dict { self.safe_dict_k_o(obj, key).unwrap_or_default() }
+    pub fn safe_dict_k_o(&self, obj: impl crate::value::KeyRead, key: &str) -> Option<crate::value::Dict> { if let Value::Dict(m) = self.safe_value_k(obj, key, &[]) { Some(m) } else { None } }
+    pub fn safe_list_k_t(&self, obj: impl crate::value::KeyRead, key: &str) -> crate::value::List { self.safe_list_k_o(obj, key).unwrap_or_default() }
+    pub fn safe_list_k_o(&self, obj: impl crate::value::KeyRead, key: &str) -> Option<crate::value::List> { if let Value::Arr(a) = self.safe_value_k(obj, key, &[]) { Some(a) } else { None } }
+    pub fn safe_list_t(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg) -> crate::value::List { self.safe_list_o(obj, key).unwrap_or_default() }
+    pub fn safe_list_o(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg) -> Option<crate::value::List> { if let Value::Arr(a) = self.safe_value(obj, scalar_key(&key), &[]) { Some(a) } else { None } }
+    /// Twins of the readers above with a one-value default: the member when it is a map / list, else what the
+    /// default converts to (`Dict`/`List`: the default's container or the empty one; `_o`: `None` for a non-container).
+    pub fn safe_dict_k_or(&self, obj: impl crate::value::KeyRead, key: &str, d: impl std::borrow::Borrow<Value>) -> crate::value::Dict { self.safe_dict_k_or_o(obj, key, d).unwrap_or_default() }
+    pub fn safe_dict_k_or_o(&self, obj: impl crate::value::KeyRead, key: &str, d: impl std::borrow::Borrow<Value>) -> Option<crate::value::Dict> { self.safe_dict_k_o(obj, key).or_else(|| if let Value::Dict(m) = d.borrow() { Some(m.clone()) } else { None }) }
+    pub fn safe_list_k_or(&self, obj: impl crate::value::KeyRead, key: &str, d: impl std::borrow::Borrow<Value>) -> crate::value::List { self.safe_list_k_or_o(obj, key, d).unwrap_or_default() }
+    pub fn safe_list_k_or_o(&self, obj: impl crate::value::KeyRead, key: &str, d: impl std::borrow::Borrow<Value>) -> Option<crate::value::List> { self.safe_list_k_o(obj, key).or_else(|| if let Value::Arr(a) = d.borrow() { Some(a.clone()) } else { None }) }
+    pub fn safe_dict_or(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, d: impl std::borrow::Borrow<Value>) -> crate::value::Dict { self.safe_dict_or_o(obj, key, d).unwrap_or_default() }
+    pub fn safe_dict_or_o(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, d: impl std::borrow::Borrow<Value>) -> Option<crate::value::Dict> { if let Value::Dict(m) = self.safe_value(obj, scalar_key(&key), &[]) { Some(m) } else if let Value::Dict(m) = d.borrow() { Some(std::sync::Arc::clone(m)) } else { None } }
+    pub fn safe_list_or_o(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, d: impl std::borrow::Borrow<Value>) -> Option<crate::value::List> { self.safe_list_o(obj, key).or_else(|| if let Value::Arr(a) = d.borrow() { Some(a.clone()) } else { None }) }
+
+    /// Twins of `safe_dict2` / `safe_list2`: the first key's member that is a map / list, else the second's, else the
+    /// default's container (`_t`/`_or`: the empty one; `_o`: `None`), exactly what the boxed reader's `.into_*()` answered.
+    pub fn safe_dict2_o(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value) -> Option<crate::value::Dict> { let r = |k: Value| obj.read(&Value::Str(key_str(&k).into())); if let Value::Dict(m) = r(k1) { Some(m) } else if let Value::Dict(m) = r(k2) { Some(m) } else { None } }
+    pub fn safe_dict2_t(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value) -> crate::value::Dict { self.safe_dict2_o(obj, k1, k2).unwrap_or_default() }
+    pub fn safe_list2_o(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value) -> Option<crate::value::List> { let r = |k: Value| obj.read(&Value::Str(key_str(&k).into())); if let Value::Arr(a) = r(k1) { Some(a) } else if let Value::Arr(a) = r(k2) { Some(a) } else { None } }
+    pub fn safe_list2_t(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value) -> crate::value::List { self.safe_list2_o(obj, k1, k2).unwrap_or_default() }
+    pub fn safe_list2_or(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value, d: Value) -> crate::value::List { match (self.safe_list2_o(obj, k1, k2), d) { (Some(a), _) | (None, Value::Arr(a)) => a, _ => Default::default() } }
+
+    pub fn safe_value(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, optional_args: &[Value]) -> Value {
         // Match TS `prop` semantics: an empty string is treated as
         // "missing" — same as null/undefined. Without this, exchanges
         // that signal end-of-pagination with `cursor: ""` loop forever
-        // because `is_equal(&Value::Str(""), &Value::Null)` is false.
-        let v = crate::get_value(&obj, &Value::Str(key_str(&key).into()));
+        // because an empty string never compares equal to `Value::Null`.
+        let v = obj.read(&Value::Str(key_str(&scalar_key(&key)).into()));
         let missing = matches!(&v, Value::Null) || matches!(&v, Value::Str(s) if s.is_empty());
         if missing {
             arg_default(optional_args)
@@ -750,24 +1012,24 @@ impl Exchange {
         }
     }
 
-    pub fn safe_value2(&self, obj: Value, k1: Value, k2: Value, optional_args: &[Value]) -> Value {
-        let v = self.safe_value(obj.clone(), k1, &[]);
-        if !v.is_null() {
+    pub fn safe_value2(&self, obj: impl crate::value::KeyRead, k1: impl crate::value::ScalarArg, k2: Value, optional_args: &[Value]) -> Value {
+        let v = self.safe_value(&obj, k1, &[]);
+        if !matches!(v, Value::Null) {
             return v;
         }
         let v = self.safe_value(obj, k2, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             v
         } else {
             arg_default(optional_args)
         }
     }
 
-    pub fn safe_value_n(&self, obj: Value, keys: Value, optional_args: &[Value]) -> Value {
+    pub fn safe_value_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
         if let Value::Arr(ks) = keys {
             for k in ks.iter().cloned() {
-                let v = self.safe_value(obj.clone(), k, &[]);
-                if !v.is_null() {
+                let v = self.safe_value(&obj, k, &[]);
+                if !matches!(v, Value::Null) {
                     return v;
                 }
             }
@@ -775,8 +1037,8 @@ impl Exchange {
         arg_default(optional_args)
     }
 
-    pub fn safe_string(&self, obj: Value, key: Value, optional_args: &[Value]) -> Value {
-        let v = self.safe_value(obj, key, &[]);
+    pub fn safe_string(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, optional_args: &[Value]) -> Value {
+        let v = self.safe_value(obj, scalar_key(&key), &[]);
         match v {
             Value::Str(_) => v,
             Value::Int(n) => Value::Str(n.to_string().into()),
@@ -789,24 +1051,24 @@ impl Exchange {
         }
     }
 
-    pub fn safe_string2(&self, obj: Value, k1: Value, k2: Value, optional_args: &[Value]) -> Value {
-        let v = self.safe_string(obj.clone(), k1, &[]);
-        if !v.is_null() {
+    pub fn safe_string2(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value, optional_args: &[Value]) -> Value {
+        let v = self.safe_string(&obj, k1, &[]);
+        if !matches!(v, Value::Null) {
             return v;
         }
         let v = self.safe_string(obj, k2, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             v
         } else {
             arg_default(optional_args)
         }
     }
 
-    pub fn safe_string_n(&self, obj: Value, keys: Value, optional_args: &[Value]) -> Value {
+    pub fn safe_string_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
         if let Value::Arr(ks) = keys {
             for k in ks.iter().cloned() {
-                let v = self.safe_string(obj.clone(), k, &[]);
-                if !v.is_null() {
+                let v = self.safe_string(&obj, k, &[]);
+                if !matches!(v, Value::Null) {
                     return v;
                 }
             }
@@ -820,9 +1082,9 @@ impl Exchange {
     // `$default` verbatim. Passing the default through `safe_string` first
     // (and then casing the result) wrongly lower-cased mixed-case defaults
     // such as hyperliquid's checksummed builder address.
-    pub fn safe_string_upper(&self, obj: Value, key: Value, optional_args: &[Value]) -> Value {
+    pub fn safe_string_upper(&self, obj: impl crate::value::KeyRead, key: Value, optional_args: &[Value]) -> Value {
         let v = self.safe_string(obj, key, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             if let Value::Str(s) = v {
                 return Value::Str(s.to_uppercase().into());
             }
@@ -833,9 +1095,9 @@ impl Exchange {
 
     /// `safe_string_upper` with a `&str` key — the `safe_*_k` twin.
     #[inline]
-    pub fn safe_string_upper_k(&self, obj: Value, key: &str, optional_args: &[Value]) -> Value {
+    pub fn safe_string_upper_k(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Value {
         let v = self.safe_string_k(obj, key, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             if let Value::Str(s) = v {
                 return Value::Str(s.to_uppercase().into());
             }
@@ -844,11 +1106,18 @@ impl Exchange {
         arg_default(optional_args)
     }
 
-    pub fn safe_string_lower_n(&self, obj: Value, keys: Value, optional_args: &[Value]) -> Value {
+    /// `safe_string_upper_k` without the box: the found value is upper-cased, a
+    /// default is returned verbatim (`None` where the boxed helper yields `Null`).
+    #[inline]
+    pub fn safe_string_upper_k_opt(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Option<String> {
+        cased_or_default(self.safe_string_k_opt(obj, key, &[]), true, optional_args)
+    }
+
+    pub fn safe_string_lower_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
         if let Value::Arr(ks) = keys {
             for k in ks.iter().cloned() {
-                let v = self.safe_string(obj.clone(), k, &[]);
-                if !v.is_null() {
+                let v = self.safe_string(&obj, k, &[]);
+                if !matches!(v, Value::Null) {
                     if let Value::Str(s) = v {
                         return Value::Str(s.to_lowercase().into());
                     }
@@ -859,11 +1128,11 @@ impl Exchange {
         arg_default(optional_args)
     }
 
-    pub fn safe_string_upper_n(&self, obj: Value, keys: Value, optional_args: &[Value]) -> Value {
+    pub fn safe_string_upper_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
         if let Value::Arr(ks) = keys {
             for k in ks.iter().cloned() {
-                let v = self.safe_string(obj.clone(), k, &[]);
-                if !v.is_null() {
+                let v = self.safe_string(&obj, k, &[]);
+                if !matches!(v, Value::Null) {
                     if let Value::Str(s) = v {
                         return Value::Str(s.to_uppercase().into());
                     }
@@ -874,9 +1143,9 @@ impl Exchange {
         arg_default(optional_args)
     }
 
-    pub fn safe_string_lower(&self, obj: Value, key: Value, optional_args: &[Value]) -> Value {
+    pub fn safe_string_lower(&self, obj: impl crate::value::KeyRead, key: Value, optional_args: &[Value]) -> Value {
         let v = self.safe_string(obj, key, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             if let Value::Str(s) = v {
                 return Value::Str(s.to_lowercase().into());
             }
@@ -886,11 +1155,11 @@ impl Exchange {
     }
 
     /// `safe_string_lower` with a `&str` key — the `safe_*_k` twin of the
-    /// lookup above (same `get_value_k` path as the rest of the family).
+    /// lookup above (same `key_read` path as the rest of the family).
     #[inline]
-    pub fn safe_string_lower_k(&self, obj: Value, key: &str, optional_args: &[Value]) -> Value {
+    pub fn safe_string_lower_k(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Value {
         let v = self.safe_string_k(obj, key, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             if let Value::Str(s) = v {
                 return Value::Str(s.to_lowercase().into());
             }
@@ -899,15 +1168,22 @@ impl Exchange {
         arg_default(optional_args)
     }
 
+    /// `safe_string_lower_k` without the box: the found value is lower-cased, a
+    /// default is returned verbatim (`None` where the boxed helper yields `Null`).
+    #[inline]
+    pub fn safe_string_lower_k_opt(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Option<String> {
+        cased_or_default(self.safe_string_k_opt(obj, key, &[]), false, optional_args)
+    }
+
     pub fn safe_string_lower2(
         &self,
-        obj: Value,
+        obj: impl crate::value::KeyRead,
         k1: Value,
         k2: Value,
         optional_args: &[Value],
     ) -> Value {
         let v = self.safe_string2(obj, k1, k2, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             if let Value::Str(s) = v {
                 return Value::Str(s.to_lowercase().into());
             }
@@ -918,13 +1194,13 @@ impl Exchange {
 
     pub fn safe_string_upper2(
         &self,
-        obj: Value,
+        obj: impl crate::value::KeyRead,
         k1: Value,
         k2: Value,
         optional_args: &[Value],
     ) -> Value {
         let v = self.safe_string2(obj, k1, k2, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             if let Value::Str(s) = v {
                 return Value::Str(s.to_uppercase().into());
             }
@@ -933,25 +1209,40 @@ impl Exchange {
         arg_default(optional_args)
     }
 
-    /// `super.X(...)` from derived exchanges — routes back to the base
-    /// Exchange impl. These stubs return Value::Null; they exist so
-    /// transpiled `self.super_X()` calls type-check.
-    pub fn super_currency(&self, _code: Value) -> Value {
-        Value::Null
+    /// `safe_string_lower` without the box (Value key): see `cased_or_default`.
+    #[inline]
+    pub fn safe_string_lower_opt(&self, obj: impl crate::value::KeyRead, key: Value, optional_args: &[Value]) -> Option<String> {
+        cased_or_default(self.safe_string_opt(obj, key, &[]), false, optional_args)
     }
-    pub fn super_handle_errors(
-        &self,
-        _code: Value,
-        _reason: Value,
-        _url: Value,
-        _method: Value,
-        _headers: Value,
-        _body: Value,
-        _response: Value,
-        _request_headers: Value,
-        _request_body: Value,
-    ) -> Value {
-        Value::Null
+
+    /// `safe_string_upper` without the box (Value key): see `cased_or_default`.
+    #[inline]
+    pub fn safe_string_upper_opt(&self, obj: impl crate::value::KeyRead, key: Value, optional_args: &[Value]) -> Option<String> {
+        cased_or_default(self.safe_string_opt(obj, key, &[]), true, optional_args)
+    }
+
+    /// `safe_string_lower2` without the box: see `cased_or_default`.
+    #[inline]
+    pub fn safe_string_lower2_opt(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value, optional_args: &[Value]) -> Option<String> {
+        cased_or_default(self.safe_string2_opt(obj, k1, k2, &[]), false, optional_args)
+    }
+
+    /// `safe_string_upper2` without the box: see `cased_or_default`.
+    #[inline]
+    pub fn safe_string_upper2_opt(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value, optional_args: &[Value]) -> Option<String> {
+        cased_or_default(self.safe_string2_opt(obj, k1, k2, &[]), true, optional_args)
+    }
+
+    /// `safe_string_lower_n` without the box: see `cased_or_default`.
+    #[inline]
+    pub fn safe_string_lower_n_opt(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Option<String> {
+        cased_or_default(self.safe_string_n_opt(obj, keys, &[]), false, optional_args)
+    }
+
+    /// `safe_string_upper_n` without the box: see `cased_or_default`.
+    #[inline]
+    pub fn safe_string_upper_n_opt(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Option<String> {
+        cased_or_default(self.safe_string_n_opt(obj, keys, &[]), true, optional_args)
     }
 
     // ── request bookkeeping (hand-written, above the transpile marker) ──
@@ -962,33 +1253,32 @@ impl Exchange {
     // shape and we reborrow `&mut` via the same helper as `super_set_markets`.
     pub fn set_last_rest_request_timestamp(&self) {
         let me = unsafe { coerce_to_mut_unsafe(self) };
-        me.lastRestRequestTimestamp = self.milliseconds();
+        me.lastRestRequestTimestamp = Value::Int(self.milliseconds());
     }
 
     pub fn set_last_request(&self, request: Value) {
         let me = unsafe { coerce_to_mut_unsafe(self) };
         me.last_request_headers =
-            crate::runtime::get_value(&request, &Value::Str("headers".into()));
-        me.last_request_body = crate::runtime::get_value(&request, &Value::Str("body".into()));
-        me.last_request_url = crate::runtime::get_value(&request, &Value::Str("url".into()));
+            request.at("headers").to_owned();
+        me.last_request_body = request.at("body").to_owned();
+        me.last_request_url = request.at("url").to_owned();
     }
 
     pub fn get_fetch_cache(&self) -> Value {
-        self.fetchHistoryCache.clone()
+        Value::Arr(Arc::clone(&self.fetchHistoryCache))
     }
 
     pub fn add_fetch_cache(&self, data: Value) {
         let me = unsafe { coerce_to_mut_unsafe(self) };
-        if crate::runtime::is_less_than_or_equal(&me.fetchHistoryCacheSize, &Value::Int(0)) {
+        let size = me.fetchHistoryCacheSize.as_f64().unwrap_or(f64::NAN);
+        if size <= 0.0 {
             return;
         }
-        while crate::runtime::is_greater_than_or_equal(
-            &crate::runtime::get_array_length(&me.fetchHistoryCache),
-            &me.fetchHistoryCacheSize,
-        ) {
-            crate::runtime::remove(&mut me.fetchHistoryCache, &Value::Int(0));
+        let list = Arc::make_mut(&mut me.fetchHistoryCache);
+        while (list.len() as f64) >= size {
+            list.remove(0);
         }
-        crate::runtime::append_to_array(&mut me.fetchHistoryCache, data);
+        list.push(data);
     }
 
     // ── WS (pro) stubs ─────────────────────────────────────────────────────
@@ -1005,10 +1295,10 @@ impl Exchange {
     // `client(url)` returns the client-handle `Value` (`Map{url, subscriptions,
     // futures}`) the transpiled `handle_message` reads; the live connection is
     // established lazily by `watch()`.
-    pub fn client(&mut self, args: &[Value]) -> Value {
-        match args.get(0) {
-            Some(Value::Str(url)) => crate::pro::ws_client::client_value(url),
-            _ => Value::Null,
+    pub fn client<'a>(&mut self, url: impl Into<Option<&'a str>>) -> Value {
+        match url.into() {
+            Some(url) => crate::pro::ws_client::client_value(url),
+            None => Value::Null,
         }
     }
     // `spawn(fn, ...)` / `delay(ms, fn, ...)`: the transpiler lowers the JS
@@ -1036,26 +1326,23 @@ impl Exchange {
         }
         Value::Null
     }
-    pub fn order_book(&self, args: &[Value]) -> Value {
-        crate::pro::OrderBook::new(
+    pub fn order_book(&self, args: &[Value]) -> crate::pro::order_book::Book {
+        crate::pro::order_book::new_book(crate::pro::order_book::BOOK_PLAIN, 
             crate::runtime::get_arg(args, 0, Value::Null),
             crate::runtime::get_arg(args, 1, Value::Null),
         )
     }
-    pub fn indexed_order_book(&self, args: &[Value]) -> Value {
-        crate::pro::IndexedOrderBook::new(
+    pub fn indexed_order_book(&self, args: &[Value]) -> crate::pro::order_book::Book {
+        crate::pro::order_book::new_book(crate::pro::order_book::BOOK_INDEXED, 
             crate::runtime::get_arg(args, 0, Value::Null),
             crate::runtime::get_arg(args, 1, Value::Null),
         )
     }
-    pub fn counted_order_book(&self, args: &[Value]) -> Value {
-        crate::pro::CountedOrderBook::new(
+    pub fn counted_order_book(&self, args: &[Value]) -> crate::pro::order_book::Book {
+        crate::pro::order_book::new_book(crate::pro::order_book::BOOK_COUNTED, 
             crate::runtime::get_arg(args, 0, Value::Null),
             crate::runtime::get_arg(args, 1, Value::Null),
         )
-    }
-    pub fn safe_order_tracker(&self, _args: &[Value]) -> Value {
-        Value::Null
     }
     pub async fn un_watch(&mut self, _topic: Value, _args: &[Value]) -> Value {
         Value::Null
@@ -1084,37 +1371,29 @@ impl Exchange {
     pub fn on_close(&self, _args: &[Value]) -> Value {
         Value::Null
     }
-    pub fn on_pong(&self, _args: &[Value]) -> Value {
-        Value::Null
+    /// `crc32(str, signed)` — IEEE CRC-32; `signed = true` reinterprets the u32 as signed i32.
+    pub fn crc32(&self, s: &str, signed: bool) -> i64 {
+        let mut crc: u32 = 0xFFFF_FFFF;
+        for &b in s.as_bytes() {
+            crc ^= b as u32;
+            for _ in 0..8 {
+                crc = if crc & 1 != 0 { (crc >> 1) ^ 0xEDB8_8320 } else { crc >> 1 };
+            }
+        }
+        crc = !crc;
+        if signed { crc as i32 as i64 } else { crc as i64 }
     }
-    /// CRC-32 checksum — used by a few WS order-book reconcilers
-    /// (bitget, bitfinex, independentreserve). Stub returns 0; will be
-    /// replaced with the real algorithm when those order books need it.
-    pub fn crc32(&self, args: &[Value]) -> Value {
-        let payload = args.get(0).cloned().unwrap_or(Value::Str(String::new().into()));
-        let signed = args.get(1).cloned().unwrap_or(Value::Bool(false));
-        crate::runtime::crc32(payload, signed)
-    }
-    /// `decode_proto_msg(message)` — exchange-specific protobuf decoder
-    /// (mexc). `message` is the binary frame carried as a byte array; decode
-    /// it into mexc's `PushDataV3ApiWrapper` shape (matching protobufjs
-    /// `.toJSON()`) so the ported handlers consume it unchanged.
+    /// `decode_proto_msg(message)` — exchange-specific protobuf decoder for mexc binary frames.
     pub fn decode_proto_msg(&self, args: &[Value]) -> Value {
         match args.get(0) {
             Some(v) if is_byte_array(v) => {
                 let bytes = crate::exchange::value_to_bytes(v);
-                crate::runtime::decode_mexc_push_data(&bytes)
+                decode_mexc_proto(&bytes)
             }
             Some(v) => v.clone(),
             None => Value::Null,
         }
     }
-    /// `loadOrderBook` — WS helper used by some bookkeeping methods.
-    /// Stubbed identically to the unwatch flow.
-    pub async fn load_order_book(&mut self, _args: &[Value]) -> Value {
-        Value::Null
-    }
-
     // ── hand-written base helpers ──────────────────────────────────────────
     // These live above the `METHODS BELOW THIS LINE ARE TRANSPILED` marker in
     // ts/src/base/Exchange.ts, so they are language-specific hand-written code
@@ -1133,43 +1412,40 @@ impl Exchange {
     /// `handleHttpStatusCode(code, reason, url, method, body)` — throws the
     /// `httpExceptions` class for the status; a status outside the table passes.
     pub fn handle_http_status_code(&self, code: Value, reason: Value, url: Value, method: Value, body: Value) {
-        let code_as_string = Value::Str(stringify_param(&code).into());
-        if crate::runtime::in_op(&self.httpExceptions, &code_as_string) {
-            let error_class = crate::runtime::get_value(&self.httpExceptions, &code_as_string);
+        let code_as_string = Value::Str(code.to_string().into());
+        if let Some(error_class) = self.httpExceptions.get(code_as_string.as_str().unwrap_or_default()) {
             let message = [&self.id, &method, &url, &code_as_string, &reason, &body]
                 .iter()
-                .map(|part| stringify_param(part))
+                .map(|part| part.to_string())
                 .collect::<Vec<_>>()
                 .join(" ");
-            panic!("{}", crate::exchange_errors::create_error(&stringify_param(&error_class), message));
+            panic!("{}", crate::exchange_errors::create_error(&error_class.to_string(), message));
         }
-    }
-
-    /// `checkRequiredDependencies()` — a no-op in Rust; all crypto deps are
-    /// compiled in.
-    pub fn check_required_dependencies(&self) -> Value {
-        Value::Null
     }
 
     /// `randNumber(size)` — a random integer with `size` decimal digits.
-    pub fn rand_number(&self, size: Value) -> Value {
-        use rand::Rng;
+    pub fn rand_number(&self, size: Value) -> i64 {
+        use rsa::rand_core::{OsRng, RngCore};
         let n = size.as_i64().unwrap_or(0).max(0) as usize;
-        let mut rng = rand::thread_rng();
         let mut s = String::new();
-        for _ in 0..n {
-            s.push(char::from(b'0' + rng.gen_range(0..10u8)));
+        let mut byte = [0u8; 1];
+        while s.len() < n {
+            OsRng.fill_bytes(&mut byte);
+            // Reject 250..=255 so every digit is equally likely.
+            if byte[0] < 250 {
+                s.push(char::from(b'0' + byte[0] % 10));
+            }
         }
-        Value::Int(s.parse::<i64>().unwrap_or(0))
+        s.parse::<i64>().unwrap_or(0)
     }
 
     /// `randomBytes(length)` — `length` random bytes as a hex string.
-    pub fn random_bytes(&self, length: Value) -> Value {
-        use rand::Rng;
+    pub fn random_bytes(&self, length: Value) -> String {
+        use rsa::rand_core::{OsRng, RngCore};
         let n = length.as_i64().unwrap_or(0).max(0) as usize;
-        let mut rng = rand::thread_rng();
-        let bytes: Vec<u8> = (0..n).map(|_| rng.gen()).collect();
-        Value::Str(hex::encode(bytes).into())
+        let mut bytes = vec![0u8; n];
+        OsRng.fill_bytes(&mut bytes);
+        crate::exchange::hex_encode(bytes)
     }
 
     /// `convertToBigInt(value)` — the Value-bag has no distinct bigint type,
@@ -1207,19 +1483,6 @@ impl Exchange {
         }
     }
 
-    /// `binaryConcatArray(arrayOfChunks)` — concatenates hex-string chunks.
-    pub fn binary_concat_array(&self, arr: Value) -> Value {
-        let mut out = String::new();
-        if let Value::Arr(items) = &arr {
-            for it in items.iter() {
-                if let Value::Str(s) = it {
-                    out.push_str(s);
-                }
-            }
-        }
-        Value::Str(out.into())
-    }
-
     /// `uuid5(namespace, name)` — RFC-4122 v5 (SHA-1 based) UUID.
     pub fn uuid5(&self, namespace: Value, name: Value) -> Value {
         use sha1::{Digest, Sha1};
@@ -1238,7 +1501,7 @@ impl Exchange {
         let mut hash = hasher.finalize().to_vec();
         hash[6] = (hash[6] & 0x0f) | 0x50;
         hash[8] = (hash[8] & 0x3f) | 0x80;
-        let h = hex::encode(&hash[0..16]);
+        let h = crate::exchange::hex_encode(&hash[0..16]);
         Value::Str(format!(
             "{}-{}-{}-{}-{}",
             &h[0..8],
@@ -1256,17 +1519,16 @@ impl Exchange {
     /// return Null. Values arrive as: bytesN → binary `Value::Arr` (or 0x-hex
     /// string); uint/int → `Value::Int` or a decimal/0x-hex string (big uint256
     /// like tokenId exceed i64, so string form is preserved by convert_to_big_int);
-    /// address → 0x-hex string. Result is a binary `Value::Arr` that `hash(...)`
-    /// consumes via value_to_bytes.
-    pub fn eth_abi_encode(&self, types: Value, values: Value) -> Value {
+    /// address → 0x-hex string. Result is the encoded bytes (`None` on an unsupported type).
+    pub fn eth_abi_encode(&self, types: Value, values: Value) -> Option<crate::value::Bytes> {
         use num_bigint::BigInt;
         let ts: Vec<Value> = match &types {
             Value::Arr(a) => (**a).clone(),
-            _ => return Value::Null,
+            _ => return None,
         };
         let vs: Vec<Value> = match &values {
             Value::Arr(a) => (**a).clone(),
-            _ => return Value::Null,
+            _ => return None,
         };
         let to_bytes = |v: &Value| -> Vec<u8> {
             match v {
@@ -1280,7 +1542,7 @@ impl Exchange {
                         }
                     })
                     .collect(),
-                Value::Str(s) => hex::decode(s.trim_start_matches("0x")).unwrap_or_default(),
+                Value::Str(s) => crate::exchange::hex_decode(s.trim_start_matches("0x")).unwrap_or_default(),
                 _ => Vec::new(),
             }
         };
@@ -1303,7 +1565,7 @@ impl Exchange {
         for (t, v) in ts.iter().zip(vs.iter()) {
             let ty = match t {
                 Value::Str(s) => s.as_ref(),
-                _ => return Value::Null,
+                _ => return None,
             };
             let mut word = [0u8; 32];
             if ty == "address" {
@@ -1324,11 +1586,11 @@ impl Exchange {
                     word[31] = 1;
                 }
             } else {
-                return Value::Null; // unsupported (dynamic) type
+                return None; // unsupported (dynamic) type
             }
             out.extend_from_slice(&word);
         }
-        Value::Array(out.into_iter().map(|b| Value::Int(b as i64)).collect())
+        Some(crate::value::Bytes::of(&out))
     }
 
     /// `setProperty(this, key, value)` — dynamic field setter. The typed
@@ -1361,11 +1623,6 @@ impl Exchange {
         );
     }
 
-    /// `axolotl(payload, hexKey, ed25519)` — curve25519 signing (waves).
-    pub fn axolotl(&self, _payload: Value, _hex_key: Value, _ed25519: Value) -> Value {
-        self.crypto_not_supported("axolotl")
-    }
-
     /// `retrieveStarkAccount(signature, accountClassHash, accountProxyClassHash)`.
     pub fn retrieve_stark_account(
         &self,
@@ -1395,7 +1652,7 @@ impl Exchange {
     /// `extendedStarknetSign(msgHash, pri)` — starknet-curve signing for the
     /// `extended` exchange. Stub: starknet crypto (poseidon/stark-curve) is
     /// not ported to Rust yet, matching `starknet_sign` above.
-    pub fn extended_starknet_sign(&self, _msg_hash: Value, _pri: Value) -> Value {
+    pub fn extended_starknet_sign(&self, _msg_hash: Value, _pri: Value) -> String {
         self.crypto_not_supported("extendedStarknetSign")
     }
 
@@ -1505,7 +1762,7 @@ impl Exchange {
     /// wallet transfer; inherited by binancecoinm / binanceusdm.
     pub async fn futures_transfer(
         &self,
-        _code: Value,
+        _code: &str,
         _amount: Value,
         _transfer_type: Value,
         _optional_args: &[Value],
@@ -1556,10 +1813,10 @@ impl Exchange {
 
     /// `urlencodeWithArrayRepeat(params)` — `qs.stringify(object, { arrayFormat: 'repeat' })`:
     /// array values repeat the key (`a=1&a=2`); scalars encode normally.
-    pub fn urlencode_with_array_repeat(&self, params: Value) -> Value {
-        let m = match &params {
-            Value::Dict(m) => m,
-            _ => return Value::Str(String::new().into()),
+    pub fn urlencode_with_array_repeat(&self, params: impl crate::value::EncodeOperand) -> String {
+        params.with_operand(|params| {
+        let Value::Dict(m) = params else {
+            return String::new();
         };
         let mut pairs: Vec<String> = Vec::new();
         for (k, v) in m.iter() {
@@ -1570,7 +1827,7 @@ impl Exchange {
                         pairs.push(format!(
                             "{}={}",
                             key,
-                            crate::exchange::url_pct(&stringify_param(item))
+                            crate::exchange::url_pct(&item.to_string())
                         ));
                     }
                 }
@@ -1578,15 +1835,16 @@ impl Exchange {
                     pairs.push(format!(
                         "{}={}",
                         key,
-                        crate::exchange::url_pct(&stringify_param(other))
+                        crate::exchange::url_pct(&other.to_string())
                     ));
                 }
             }
         }
-        Value::Str(pairs.join("&").into())
+        pairs.join("&")
+        })
     }
 
-    pub fn safe_integer(&self, obj: Value, key: Value, optional_args: &[Value]) -> Value {
+    pub fn safe_integer(&self, obj: impl crate::value::KeyRead, key: impl crate::value::ScalarArg, optional_args: &[Value]) -> Value {
         let v = self.safe_value(obj, key, &[]);
         match v {
             Value::Int(_) => v,
@@ -1607,28 +1865,28 @@ impl Exchange {
 
     pub fn safe_integer2(
         &self,
-        obj: Value,
+        obj: impl crate::value::KeyRead,
         k1: Value,
         k2: Value,
         optional_args: &[Value],
     ) -> Value {
-        let v = self.safe_integer(obj.clone(), k1, &[]);
-        if !v.is_null() {
+        let v = self.safe_integer(&obj, k1, &[]);
+        if !matches!(v, Value::Null) {
             return v;
         }
         let v = self.safe_integer(obj, k2, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             v
         } else {
             arg_default(optional_args)
         }
     }
 
-    pub fn safe_integer_n(&self, obj: Value, keys: Value, optional_args: &[Value]) -> Value {
+    pub fn safe_integer_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
         if let Value::Arr(ks) = keys {
             for k in ks.iter().cloned() {
-                let v = self.safe_integer(obj.clone(), k, &[]);
-                if !v.is_null() {
+                let v = self.safe_integer(&obj, k, &[]);
+                if !matches!(v, Value::Null) {
                     return v;
                 }
             }
@@ -1636,11 +1894,13 @@ impl Exchange {
         arg_default(optional_args)
     }
 
+
+
     /// Reads `obj[key]` as a number, multiplies by `factor`, and casts
     /// to i64. Used to convert seconds → milliseconds for timestamps.
     pub fn safe_integer_product(
         &self,
-        obj: Value,
+        obj: impl crate::value::KeyRead,
         key: Value,
         factor: Value,
         optional_args: &[Value],
@@ -1667,7 +1927,7 @@ impl Exchange {
     #[inline]
     pub fn safe_integer_product_k(
         &self,
-        obj: Value,
+        obj: impl crate::value::KeyRead,
         key: &str,
         factor: Value,
         optional_args: &[Value],
@@ -1692,18 +1952,18 @@ impl Exchange {
 
     pub fn safe_integer_product2(
         &self,
-        obj: Value,
+        obj: impl crate::value::KeyRead,
         k1: Value,
         k2: Value,
         factor: Value,
         optional_args: &[Value],
     ) -> Value {
-        let v = self.safe_integer_product(obj.clone(), k1, factor.clone(), &[]);
-        if !v.is_null() {
+        let v = self.safe_integer_product(&obj, k1, factor.clone(), &[]);
+        if !matches!(v, Value::Null) {
             return v;
         }
         let v = self.safe_integer_product(obj, k2, factor, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             v
         } else {
             arg_default(optional_args)
@@ -1712,15 +1972,15 @@ impl Exchange {
 
     pub fn safe_integer_product_n(
         &self,
-        obj: Value,
+        obj: impl crate::value::KeyRead,
         keys: Value,
         factor: Value,
         optional_args: &[Value],
     ) -> Value {
         if let Value::Arr(ks) = keys {
             for k in ks.iter().cloned() {
-                let v = self.safe_integer_product(obj.clone(), k, factor.clone(), &[]);
-                if !v.is_null() {
+                let v = self.safe_integer_product(&obj, k, factor.clone(), &[]);
+                if !matches!(v, Value::Null) {
                     return v;
                 }
             }
@@ -1730,7 +1990,7 @@ impl Exchange {
 
     pub fn safe_timestamp2(
         &self,
-        obj: Value,
+        obj: impl crate::value::KeyRead,
         k1: Value,
         k2: Value,
         optional_args: &[Value],
@@ -1738,11 +1998,11 @@ impl Exchange {
         self.safe_integer_product2(obj, k1, k2, Value::Int(1000), optional_args)
     }
 
-    pub fn safe_timestamp_n(&self, obj: Value, keys: Value, optional_args: &[Value]) -> Value {
+    pub fn safe_timestamp_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
         self.safe_integer_product_n(obj, keys, Value::Int(1000), optional_args)
     }
 
-    pub fn safe_float(&self, obj: Value, key: Value, optional_args: &[Value]) -> Value {
+    pub fn safe_float(&self, obj: impl crate::value::KeyRead, key: Value, optional_args: &[Value]) -> Value {
         let v = self.safe_value(obj, key, &[]);
         match v {
             Value::Float(_) => v,
@@ -1758,7 +2018,7 @@ impl Exchange {
     /// `safeTimestamp(o, k)` — `parseInt(asFloat(value) * 1000)`. The
     /// value is read as a float (seconds, possibly fractional) and
     /// converted to integer milliseconds.
-    pub fn safe_timestamp(&self, obj: Value, key: Value, optional_args: &[Value]) -> Value {
+    pub fn safe_timestamp(&self, obj: impl crate::value::KeyRead, key: Value, optional_args: &[Value]) -> Value {
         match self.safe_float(obj, key, &[]) {
             Value::Float(f) => Value::Int((f * 1000.0) as i64),
             Value::Int(n) => Value::Int(n * 1000),
@@ -1768,7 +2028,7 @@ impl Exchange {
 
     /// `safe_timestamp` with a `&str` key — the `safe_*_k` twin.
     #[inline]
-    pub fn safe_timestamp_k(&self, obj: Value, key: &str, optional_args: &[Value]) -> Value {
+    pub fn safe_timestamp_k(&self, obj: impl crate::value::KeyRead, key: &str, optional_args: &[Value]) -> Value {
         match self.safe_float_k(obj, key, &[]) {
             Value::Float(f) => Value::Int((f * 1000.0) as i64),
             Value::Int(n) => Value::Int(n * 1000),
@@ -1779,102 +2039,108 @@ impl Exchange {
     /// `isEmpty(value)` — true when an array/dict is empty, or the
     /// value is null/undefined. Scalars (strings, numbers, bools) are
     /// never considered empty — mirrors `functions/generic.ts`.
-    pub fn is_empty(&self, v: Value) -> Value {
-        let empty = match &v {
-            Value::Null => true,
-            Value::Arr(a) => a.is_empty(),
-            Value::Dict(m) => m.is_empty(),
-            _ => false,
-        };
-        Value::Bool(empty)
+    pub fn is_empty(&self, v: impl ContainerArg) -> Value {
+        Value::Bool(v.container_empty())
     }
 
-    pub fn value_is_defined(&self, v: Value) -> Value {
-        Value::Bool(!v.is_null())
+    pub fn value_is_defined(&self, v: impl std::borrow::Borrow<Value>) -> bool {
+        !matches!(v.borrow(), Value::Null)
     }
 
     // ── extend / deep_extend / omit ─────────────────────────────────────────
 
-    pub fn extend(&self, a: Value, optional_args: &[Value]) -> Value {
-        let mut out = match a {
-            Value::Dict(m) => Arc::try_unwrap(m).unwrap_or_else(|x| (*x).clone()),
-            _ => HashMap::new(),
-        };
-        let merge = |out: &mut HashMap<String, Value>, src: Value| {
-            if let Value::Dict(m) = src {
-                let m = Arc::try_unwrap(m).unwrap_or_else(|x| (*x).clone());
-                for (k, v) in m {
-                    out.insert(k, v);
-                }
+    pub fn extend(&self, a: impl crate::value::ExtendHead, optional_args: impl crate::value::MergeOperands) -> Value {
+        let mut out = a.into_head();
+        optional_args.for_each_map(|m| {
+            for (k, v) in m.iter() {
+                out.insert(k.clone(), v.clone());
             }
-        };
-        for extra in optional_args {
-            merge(&mut out, extra.clone());
-        }
+        });
+        // The result is a fresh map, not the live ws entry an operand was read from: its back-reference tags stay behind.
+        out.shift_remove("__ws_sub_ref");
+        out.shift_remove("__ws_subs_url");
         Value::Map(out)
     }
 
-    pub fn deep_extend(&self, a: Value, optional_args: &[Value]) -> Value {
-        let mut current = a;
-        for extra in optional_args {
-            current = crate::value::deep_extend(current, extra.clone());
+    pub fn deep_extend(&self, a: impl Into<Value>, optional_args: impl crate::value::MergeOperands) -> Value {
+        fn merge(dst: Value, src: Value) -> Value {
+            match (dst, src) {
+                (Value::Dict(mut d), Value::Dict(s)) => {
+                    let dm = Arc::make_mut(&mut d);
+                    for (k, v) in Arc::unwrap_or_clone(s) {
+                        let entry = dm.shift_remove(&k).unwrap_or(Value::Null);
+                        dm.insert(k, merge(entry, v));
+                    }
+                    Value::Dict(d)
+                }
+                (_, src) => src,
+            }
         }
+        let mut current = a.into();
+        optional_args.for_each_operand(|extra| {
+            current = merge(std::mem::take(&mut current), extra);
+        });
         current
     }
 
-    pub fn omit(&self, obj: Value, keys: Value, _optional_args: &[Value]) -> Value {
-        match obj {
+    pub fn omit(&self, obj: impl crate::value::OmitSource, keys: impl crate::value::OmitKeys, _optional_args: &[Value]) -> Value {
+        match obj.into_operand() {
             Value::Dict(mut m) => {
                 let mm = Arc::make_mut(&mut m);
-                match keys {
-                    Value::Arr(ks) => {
-                        for k in ks.iter() {
-                            if let Value::Str(s) = k {
-                                mm.shift_remove(s.as_ref());
-                            }
-                        }
-                    }
-                    Value::Str(s) => {
-                        mm.shift_remove(s.as_ref());
-                    }
-                    _ => {}
-                }
+                keys.for_each_key(|k| { mm.shift_remove(k); });
                 Value::Dict(m)
             }
             other => other,
         }
     }
 
-    pub fn omit_zero(&self, v: Value) -> Value {
+    /// Typed twins of `extend` / `deep_extend` / `omit`: the map the boxed result holds (`extend` always builds one),
+    /// else the empty map (`_o`: `None`) for a non-dict pass-through.
+    pub fn extend_t(&self, a: impl crate::value::ExtendHead, optional_args: impl crate::value::MergeOperands) -> crate::value::Dict {
+        if let Value::Dict(m) = self.extend(a, optional_args) { m } else { crate::value::Dict::default() }
+    }
+    pub fn deep_extend_t(&self, a: impl Into<Value>, optional_args: impl crate::value::MergeOperands) -> crate::value::Dict {
+        if let Value::Dict(m) = self.deep_extend(a, optional_args) { m } else { crate::value::Dict::default() }
+    }
+    pub fn omit_t(&self, obj: impl crate::value::OmitSource, keys: impl crate::value::OmitKeys, optional_args: &[Value]) -> crate::value::Dict {
+        self.omit_o(obj, keys, optional_args).unwrap_or_default()
+    }
+    pub fn omit_o(&self, obj: impl crate::value::OmitSource, keys: impl crate::value::OmitKeys, optional_args: &[Value]) -> Option<crate::value::Dict> {
+        if let Value::Dict(m) = self.omit(obj, keys, optional_args) { Some(m) } else { None }
+    }
+
+    pub fn omit_zero(&self, v: Value) -> Option<String> {
         // Mirrors TS `omitZero`: undefined/'' or any value that parses to
         // numeric 0 → undefined. The old `s == "0"` check missed "0.0",
         // "0.00", "0e0" etc. — e.g. gate echoes `gt_fee:"0.0"`, and
         // keeping it as a non-null fee left `safeTrade` with 3 fee
         // entries (so it couldn't collapse to a single `fee`).
+        // The TS parameter is `string | undefined`; any other input reads as its text.
         match &v {
-            Value::Int(0) => Value::Null,
-            Value::Float(f) if *f == 0.0 => Value::Null,
+            Value::Null | Value::Int(0) => None,
+            Value::Float(f) if *f == 0.0 => None,
             Value::Str(s) => {
                 if s.is_empty() {
-                    return Value::Null;
+                    return None;
                 }
                 match s.parse::<f64>() {
-                    Ok(n) if n == 0.0 => Value::Null,
-                    _ => v,
+                    Ok(n) if n == 0.0 => None,
+                    _ => Some(s.to_string()),
                 }
             }
-            _ => v,
+            _ => Some(v.to_string()),
         }
     }
 
     // ── array / object utilities ────────────────────────────────────────────
 
-    pub fn to_array(&self, v: Value) -> Value {
+    pub fn to_array(&self, v: impl Into<Value>) -> Value {
+        let v: Value = v.into();
         // A WS cache (ArrayCache / order-book cache) keeps its entries in `_data`
         // or the shared cache registry, not the dict's meta fields — surface
         // those, else `to_array` would leak `__cacheKind`/counters/flags as rows.
-        if let Some(entries) = crate::value::cache_entries_as_value(&v) {
-            return entries;
+        if let Some(entries) = crate::value::cache_entries(&v) {
+            return Value::Arr(entries);
         }
         match v {
             Value::Arr(_) => v,
@@ -1884,13 +2150,49 @@ impl Exchange {
         }
     }
 
-    pub fn array_concat(&self, a: Value, b: Value) -> Value {
-        crate::runtime::concat_arrays(&a, &b)
+    pub fn array_concat(&self, a: impl Into<Value>, b: impl Into<Value>) -> Value {
+        match (a.into(), b.into()) {
+            (Value::Arr(x), Value::Arr(y)) => {
+                let mut out = (*x).clone();
+                out.extend(y.iter().cloned());
+                Value::Array(out)
+            }
+            _ => Value::Array(vec![]),
+        }
     }
 
-    pub fn array_slice(&self, v: Value, start: Value, optional_args: &[Value]) -> Value {
-        let Value::Arr(a) = v else {
-            return Value::Array(vec![]);
+    /// Typed twins of `to_array` / `array_concat` / `sort_by`: the list the boxed result holds, else the empty list,
+    /// exactly what `.into_list()` answered (a non-list `sort_by` input passes through and converts to empty).
+    pub fn to_array_t(&self, v: impl Into<Value>) -> crate::value::List {
+        if let Value::Arr(a) = self.to_array(v) { a } else { crate::value::List::default() }
+    }
+    pub fn array_concat_t(&self, a: impl Into<Value>, b: impl Into<Value>) -> crate::value::List {
+        if let Value::Arr(l) = self.array_concat(a, b) { l } else { crate::value::List::default() }
+    }
+    pub fn sort_by_t(&self, arr: impl crate::value::Rows, key: Value, optional_args: &[Value]) -> crate::value::List {
+        if let Value::Arr(l) = self.sort_by(arr, key, optional_args) { l } else { crate::value::List::default() }
+    }
+
+    /// Typed twins of `filter_by_array` with a literal `indexed`: the list (`false`) / map (`true`) the boxed result holds.
+    pub fn filter_by_array_list(&self, objects: impl crate::value::Rows, key: Value, values: impl Into<Value>) -> crate::value::List {
+        self.filter_rows_by(objects, &key, &Into::<Value>::into(values))
+    }
+    pub fn filter_by_array_dict(&self, objects: impl crate::value::Rows, key: Value, values: impl Into<Value>) -> crate::value::Dict {
+        let rows = self.filter_rows_by(objects, &key, &Into::<Value>::into(values));
+        self.index_by(&rows, key)
+    }
+    fn filter_rows_by(&self, objects: impl crate::value::Rows, key: &Value, values: &Value) -> crate::value::List {
+        let rows: crate::value::List = self.to_array_t(crate::value::Rows::rows(objects));
+        let num = values.as_f64().or_else(|| values.as_str().and_then(|s| s.parse::<f64>().ok())).or_else(|| values.as_bool().map(|b| if b { 1.0 } else { 0.0 }));
+        if matches!(values, Value::Null) || num == Some(0.0) || values.as_str() == Some("") {
+            return rows;
+        }
+        Arc::new(rows.iter().filter(|row| values.any_item(&mut |x| crate::value::KeyRead::read(*row, key).needle_eq(x))).cloned().collect())
+    }
+
+    pub fn array_slice(&self, v: impl crate::value::Rows, start: Value, optional_args: &[Value]) -> crate::value::List {
+        let Value::Arr(a) = crate::value::Rows::rows(v) else {
+            return crate::value::List::default();
         };
         let len = a.len() as i64;
         let s = match start {
@@ -1914,26 +2216,21 @@ impl Exchange {
             _ => a.len(),
         };
         if s <= e {
-            Value::Array(a[s..e].to_vec())
+            Arc::new(a[s..e].to_vec())
         } else {
-            Value::Array(vec![])
+            crate::value::List::default()
         }
     }
 
-    pub fn in_array(&self, needle: Value, haystack: Value) -> Value {
-        let hit = if let Value::Arr(a) = haystack {
-            a.iter().any(|x| crate::runtime::is_equal(x, &needle))
-        } else {
-            false
-        };
-        Value::Bool(hit)
+    pub fn in_array(&self, needle: impl InArrayNeedle, haystack: impl ContainerArg) -> bool {
+        haystack.any_item(&mut |x| needle.needle_eq(x))
     }
 
     pub fn unique(&self, v: Value) -> Value {
         if let Value::Arr(a) = v {
             let mut out: Vec<Value> = vec![];
             for item in a.iter().cloned() {
-                if !out.iter().any(|x| crate::runtime::is_equal(x, &item)) {
+                if !out.iter().any(|x| item.needle_eq(x)) {
                     out.push(item);
                 }
             }
@@ -1943,7 +2240,7 @@ impl Exchange {
         }
     }
 
-    pub fn index_by(&self, arr: Value, key: Value) -> Value {
+    pub fn index_by(&self, arr: impl crate::value::Rows, key: Value) -> crate::value::Dict {
         let k = key_str(&key);
         let mut out: HashMap<String, Value> = HashMap::new();
         // TS `indexBy` accepts an array OR an object — for an object it
@@ -1951,34 +2248,30 @@ impl Exchange {
         // this: `indexBy(currency['networks'], 'id')` where `networks` is
         // a dict keyed by network code. Array-only would return {} and
         // collapse every parsed address to a null network.
-        let items: Vec<Value> = match arr {
+        let items: Vec<Value> = match crate::value::Rows::rows(arr) {
             Value::Arr(items) => Arc::try_unwrap(items).unwrap_or_else(|a| (*a).clone()),
             Value::Dict(m) => m.values().cloned().collect(),
-            _ => return Value::Map(out),
+            _ => return Arc::new(out),
         };
         for item in items {
             if let Some(kv) = crate::value::safe_string(&item, &k, None) {
                 out.insert(kv, item);
             }
         }
-        Value::Map(out)
+        Arc::new(out)
     }
 
-    pub fn index_by_safe(&self, arr: Value, key: Value) -> Value {
-        self.index_by(arr, key)
-    }
-
-    pub fn group_by(&self, arr: Value, key: Value, _optional_args: &[Value]) -> Value {
+    pub fn group_by(&self, arr: impl crate::value::Rows, key: Value, _optional_args: &[Value]) -> crate::value::Dict {
         let k = key_str(&key);
         let mut out: HashMap<String, Vec<Value>> = HashMap::new();
-        if let Value::Arr(items) = arr {
+        if let Value::Arr(items) = crate::value::Rows::rows(arr) {
             for item in items.iter().cloned() {
                 if let Some(kv) = crate::value::safe_string(&item, &k, None) {
                     out.entry(kv).or_default().push(item);
                 }
             }
         }
-        Value::Map(out.into_iter().map(|(k, v)| (k, Value::Array(v))).collect())
+        Arc::new(out.into_iter().map(|(k, v)| (k, Value::Array(v))).collect())
     }
 
     pub fn filter_by(
@@ -1987,36 +2280,40 @@ impl Exchange {
         key: Value,
         value: Value,
         _optional_args: &[Value],
-    ) -> Value {
+    ) -> crate::value::List {
         let k = key_str(&key);
+        let index = k.parse::<usize>().ok();
         if let Value::Arr(items) = arr {
             let items = Arc::try_unwrap(items).unwrap_or_else(|a| (*a).clone());
             let out: Vec<Value> = items
                 .into_iter()
                 .filter(|it| {
-                    let v = crate::get_value(it, &Value::Str(k.clone().into()));
-                    crate::runtime::is_equal(&v, &value)
+                    value.needle_eq(index.and_then(|i| it.as_array().and_then(|r| r.get(i))).unwrap_or_else(|| it.at(&k)))
                 })
                 .collect();
-            Value::Array(out)
+            Arc::new(out)
         } else {
-            Value::Array(vec![])
+            Arc::new(Vec::new())
         }
     }
 
     /// `sortBy(array, key, descending=false)` — stable sort of an array
     /// of objects by `obj[key]`. Mirrors `functions/generic.ts`.
-    pub fn sort_by(&self, arr: Value, key: Value, optional_args: &[Value]) -> Value {
-        let mut items = match arr {
+    pub fn sort_by(&self, arr: impl crate::value::Rows, key: Value, optional_args: &[Value]) -> Value {
+        let mut items = match crate::value::Rows::rows(arr) {
             Value::Arr(a) => Arc::try_unwrap(a).unwrap_or_else(|x| (*x).clone()),
             other => return other,
         };
         let descending = matches!(optional_args.get(0), Some(Value::Bool(true)));
-        let key = Value::Str(stringify_param(&key).into());
+        // a numeric key orders list rows by that position, any other key orders dict rows by that field
+        let name = key.to_string();
+        let index = name.parse::<usize>().ok();
         items.sort_by(|a, b| {
-            let av = crate::get_value(a, &key);
-            let bv = crate::get_value(b, &key);
-            let ord = value_cmp(&av, &bv);
+            let (av, bv) = match index {
+                Some(i) => (a.as_array().and_then(|r| r.get(i)).unwrap_or_else(|| a.at(&name)), b.as_array().and_then(|r| r.get(i)).unwrap_or_else(|| b.at(&name))),
+                None => (a.at(&name), b.at(&name)),
+            };
+            let ord = value_cmp(av, bv);
             if descending {
                 ord.reverse()
             } else {
@@ -2028,25 +2325,32 @@ impl Exchange {
 
     /// `sortBy2(array, key1, key2, descending=false)` — sort by `key1`,
     /// then `key2` as a tiebreaker. Mirrors `functions/generic.ts`.
-    pub fn sort_by2(&self, arr: Value, k1: Value, k2: Value, optional_args: &[Value]) -> Value {
-        let mut items = match arr {
+    pub fn sort_by2(&self, arr: impl crate::value::Rows, k1: Value, k2: Value, optional_args: &[Value]) -> crate::value::List {
+        // a non-list input answers the empty list (TS `sortBy2` throws on it)
+        let mut items = match crate::value::Rows::rows(arr) {
             Value::Arr(a) => Arc::try_unwrap(a).unwrap_or_else(|x| (*x).clone()),
-            other => return other,
+            _ => return crate::value::List::default(),
         };
         let descending = matches!(optional_args.get(0), Some(Value::Bool(true)));
-        let k1 = Value::Str(stringify_param(&k1).into());
-        let k2 = Value::Str(stringify_param(&k2).into());
+        let (n1, n2) = (k1.to_string(), k2.to_string());
+        let (i1, i2) = (n1.parse::<usize>().ok(), n2.parse::<usize>().ok());
         items.sort_by(|a, b| {
-            let ord = value_cmp(&crate::get_value(a, &k1), &crate::get_value(b, &k1)).then(
-                value_cmp(&crate::get_value(a, &k2), &crate::get_value(b, &k2)),
-            );
+            let (a1, b1) = match i1 {
+                Some(i) => (a.as_array().and_then(|r| r.get(i)).unwrap_or_else(|| a.at(&n1)), b.as_array().and_then(|r| r.get(i)).unwrap_or_else(|| b.at(&n1))),
+                None => (a.at(&n1), b.at(&n1)),
+            };
+            let (a2, b2) = match i2 {
+                Some(i) => (a.as_array().and_then(|r| r.get(i)).unwrap_or_else(|| a.at(&n2)), b.as_array().and_then(|r| r.get(i)).unwrap_or_else(|| b.at(&n2))),
+                None => (a.at(&n2), b.at(&n2)),
+            };
+            let ord = value_cmp(a1, b1).then(value_cmp(a2, b2));
             if descending {
                 ord.reverse()
             } else {
                 ord
             }
         });
-        Value::Array(items)
+        Arc::new(items)
     }
 
     pub fn keysort(&self, obj: Value, _optional_args: &[Value]) -> Value {
@@ -2061,6 +2365,10 @@ impl Exchange {
         } else {
             obj
         }
+    }
+    /// Typed twin of `keysort`: the sorted map, else the empty map for a non-dict pass-through.
+    pub fn keysort_t(&self, obj: Value, optional_args: &[Value]) -> crate::value::Dict {
+        if let Value::Dict(m) = self.keysort(obj, optional_args) { m } else { crate::value::Dict::default() }
     }
 
     /// `aggregate(bidasks)` — groups `[price, volume]` rows by price,
@@ -2086,10 +2394,13 @@ impl Exchange {
             let volume = value_as_f64(row.get(1));
             if volume > 0.0 {
                 let bits = price.to_bits();
-                let entry = buckets.entry(bits).or_insert_with(|| {
-                    order.push(bits);
-                    (price, 0.0)
-                });
+                let entry = match buckets.entry(bits) {
+                    indexmap::map::Entry::Occupied(o) => o.into_mut(),
+                    indexmap::map::Entry::Vacant(slot) => {
+                        order.push(bits);
+                        slot.insert((price, 0.0))
+                    }
+                };
                 entry.1 += volume;
             }
         }
@@ -2108,6 +2419,140 @@ impl Exchange {
     pub fn create_safe_dictionary(&self, _optional_args: &[Value]) -> Value {
         Value::Map(HashMap::new())
     }
+    /// `convertToSafeDictionary(dict)` — the Value-bag dict is already safe to share.
+    pub fn convert_to_safe_dictionary(&self, dict: Value) -> Value {
+        dict
+    }
+
+    /// `initFileSystem()` — file io is synchronous here, nothing to load before the first `read_file`.
+    pub async fn init_file_system(&self) -> Value {
+        Value::Null
+    }
+
+    /// `decryptPrivateKey(encryptionPrivKey, encryptionSecret)` — RSA PKCS#1 v1.5 decryption of a
+    /// base64-encoded ciphertext with a PEM RSA private key (PKCS#1 or PKCS#8), same as node's
+    /// crypto.privateDecrypt({ key, padding: RSA_PKCS1_PADDING }, base64.decode(secret)).
+    pub fn decrypt_private_key(&self, encryption_priv_key: Value, encryption_secret: Value) -> Value {
+        use base64::{engine::general_purpose::STANDARD, Engine as _};
+        use rsa::pkcs1::DecodeRsaPrivateKey;
+        use rsa::pkcs8::DecodePrivateKey;
+        use rsa::{Pkcs1v15Encrypt, RsaPrivateKey};
+        let pem = String::from_utf8_lossy(&crate::exchange::value_to_bytes(&encryption_priv_key)).into_owned();
+        let pem = pem.trim();
+        let key = match RsaPrivateKey::from_pkcs1_pem(pem).or_else(|_| RsaPrivateKey::from_pkcs8_pem(pem)) {
+            Ok(k) => k,
+            Err(e) => panic!("{}", crate::exchange_errors::exchange_error(format!("{} decryptPrivateKey() could not read the RSA private key: {}", self.id, e))),
+        };
+        let secret = String::from_utf8_lossy(&crate::exchange::value_to_bytes(&encryption_secret)).into_owned();
+        let cipher_text = match STANDARD.decode(secret.trim().as_bytes()) {
+            Ok(b) => b,
+            Err(e) => panic!("{}", crate::exchange_errors::exchange_error(format!("{} decryptPrivateKey() invalid base64 secret: {}", self.id, e))),
+        };
+        match key.decrypt(Pkcs1v15Encrypt, &cipher_text) {
+            // binary is an Array of byte Ints, same as base16_to_binary / base64_to_binary
+            Ok(plain) => Value::Array(plain.into_iter().map(|n| Value::Int(n as i64)).collect()),
+            Err(e) => panic!("{}", crate::exchange_errors::exchange_error(format!("{} decryptPrivateKey() failed: {}", self.id, e))),
+        }
+    }
+
+    /// `readDhParam(path)` — reads a PEM-encoded DH parameters file
+    /// (DER SEQUENCE { INTEGER prime, INTEGER generator }) and returns the prime as a hex string.
+    pub fn read_dh_param(&self, path: Value) -> Value {
+        use base64::{engine::general_purpose::STANDARD, Engine as _};
+        let pem = match self.read_file(path.clone()) {
+            Value::Str(s) => s.to_string(),
+            _ => panic!("{}", crate::exchange_errors::exchange_error(format!("{} readDhParam() could not read the DH_param file: {}", self.id, path))),
+        };
+        let cleaned: String = pem
+            .lines()
+            .filter(|line| !line.starts_with("-----"))
+            .flat_map(|line| line.chars())
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        let der = match STANDARD.decode(cleaned.as_bytes()) {
+            Ok(b) => b,
+            Err(e) => panic!("{}", crate::exchange_errors::exchange_error(format!("{} readDhParam() invalid base64 in the DH_param file: {}", self.id, e))),
+        };
+        fn fail_with(id: &str, msg: &str) -> ! {
+            panic!("{}", crate::exchange_errors::exchange_error(format!("{} readDhParam() {}", id, msg)))
+        }
+        let id = self.id.to_string();
+        let fail = |msg: &str| fail_with(&id, msg);
+        let mut pos: usize = 0;
+        let read_byte = |pos: &mut usize| -> usize {
+            if *pos >= der.len() {
+                fail("unexpected end of the DH_param file");
+            }
+            let b = der[*pos] as usize;
+            *pos += 1;
+            b
+        };
+        let read_len = |pos: &mut usize| -> usize {
+            let mut len = read_byte(pos);
+            if len & 0x80 != 0 {
+                let n = len & 0x7f;
+                len = 0;
+                for _ in 0..n {
+                    len = (len << 8) | read_byte(pos);
+                }
+            }
+            len
+        };
+        let read_int = |pos: &mut usize| -> String {
+            if read_byte(pos) != 0x02 {
+                fail("expected INTEGER while reading DH_param file");
+            }
+            let len = read_len(pos);
+            if *pos + len > der.len() {
+                fail("unexpected end of the DH_param file");
+            }
+            let hex_value = crate::exchange::hex_encode(&der[*pos..*pos + len]);
+            *pos += len;
+            match hex_value.strip_prefix("00") { // strip sign byte
+                Some(rest) => rest.to_string(),
+                None => hex_value,
+            }
+        };
+        if read_byte(&mut pos) != 0x30 {
+            fail("expected SEQUENCE while reading DH_param file");
+        }
+        read_len(&mut pos);
+        let prime = read_int(&mut pos);
+        read_int(&mut pos); // generator
+        Value::Str(prime.into())
+    }
+
+    /// `modPow(base, exponent, modulus)` — arguments may be ints, decimal or
+    /// 0x-prefixed hex strings; the result is a decimal string (the big-int form
+    /// `convert_to_big_int` keeps for values that overflow i64).
+    pub fn mod_pow(&self, base: Value, exponent: Value, modulus: Value) -> Value {
+        let b = value_to_biguint(&base);
+        let e = value_to_biguint(&exponent);
+        let m = value_to_biguint(&modulus);
+        match (b, e, m) {
+            (Some(b), Some(e), Some(m)) if m != num_bigint::BigUint::from(0u8) => {
+                Value::Str(b.modpow(&e, &m).to_str_radix(10).into())
+            }
+            _ => panic!("{}", crate::exchange_errors::exchange_error(format!("{} modPow() invalid arguments", self.id))),
+        }
+    }
+
+    /// `bigToBytes(value)` — big-endian two's complement bytes, same as java's
+    /// BigInteger.toByteArray () expected by IBKR.
+    pub fn big_to_bytes(&self, value: Value) -> Value {
+        let v = match value_to_biguint(&value) {
+            Some(v) => v,
+            None => panic!("{}", crate::exchange_errors::exchange_error(format!("{} bigToBytes() invalid value", self.id))),
+        };
+        let mut hex_value = v.to_str_radix(16);
+        if hex_value.len() % 2 == 1 {
+            hex_value = format!("0{}", hex_value);
+        }
+        if u8::from_str_radix(&hex_value[0..1], 16).unwrap_or(0) >= 8 {
+            hex_value = format!("00{}", hex_value); // prepend the sign byte
+        }
+        self.base16_to_binary(Value::Str(hex_value.into()), &[]).into()
+    }
 
     // only the C#, Java and Go ports type-check an option value; here it passes through unchanged
     pub fn check_option_string(&self, _method_name: Value, _option_name: Value, value: Value) -> Value {
@@ -2115,7 +2560,7 @@ impl Exchange {
     }
     // "true"/"false" strings and 1/0 numbers read as booleans; any other present non-boolean panics BadRequest
     pub fn check_option_bool(&self, method_name: Value, option_name: Value, value: Value) -> Value {
-        if value.is_null() {
+        if matches!(value, Value::Null) {
             return Value::Null;
         }
         let parsed = match &value {
@@ -2126,14 +2571,23 @@ impl Exchange {
             _ => None,
         };
         if parsed.is_none() {
-            let label = if method_name.is_null() { "exchange-wide".to_string() } else { format!("{}()", stringify_param(&method_name)) };
-            let message = format!("{} {} option {} must be a boolean", stringify_param(&self.id), label, stringify_param(&option_name));
+            let label = if matches!(method_name, Value::Null) { "exchange-wide".to_string() } else { format!("{}()", method_name) };
+            let message = format!("{} {} option {} must be a boolean", self.id, label, option_name);
             panic!("{}", crate::exchange_errors::create_error("BadRequest", message));
         }
         Value::Bool(parsed == Some(true))
     }
-    pub fn check_option_integer(&self, _method_name: Value, _option_name: Value, value: Value) -> Value {
-        value
+    // Int and null pass; an integral finite Float reads as Int; any other present value panics BadRequest (as the Go/C#/Java ports)
+    pub fn check_option_integer(&self, method_name: Value, option_name: Value, value: Value) -> Value {
+        match value {
+            Value::Null | Value::Int(_) => value,
+            Value::Float(f) if f.is_finite() && f == f.trunc() => Value::Int(f as i64),
+            _ => {
+                let label = if matches!(method_name, Value::Null) { "exchange-wide".to_string() } else { format!("{}()", method_name) };
+                let message = format!("{} {} option {} must be an integer", self.id, label, option_name);
+                panic!("{}", crate::exchange_errors::create_error("BadRequest", message));
+            }
+        }
     }
 
     /// `clone(value)` — CCXT's deep clone, distinct from Rust's `Clone` trait.
@@ -2147,9 +2601,13 @@ impl Exchange {
     pub fn sum(&self, optional_args: &[Value]) -> Value {
         let mut acc: Option<Value> = None;
         for x in optional_args {
-            acc = Some(match acc {
-                None => x.clone(),
-                Some(a) => crate::runtime::add(&a, x),
+            acc = Some(match (acc, x) {
+                (None, v) => v.clone(),
+                (Some(Value::Int(a)), Value::Int(b)) => Value::Int(a + b),
+                (Some(a), b) => match (a.as_f64(), b.as_f64()) {
+                    (Some(x), Some(y)) => Value::Float(x + y),
+                    _ => Value::Null,
+                },
             });
         }
         acc.unwrap_or(Value::Null)
@@ -2163,8 +2621,8 @@ impl Exchange {
     pub fn parse_json_value(&self, v: Value) -> Value {
         match v {
             Value::Str(s) => {
-                let prepared = crate::runtime::quote_json_numbers(&s);
-                crate::runtime::json_parse(&Value::Str(prepared.into()))
+                let prepared = quote_json_numbers(&s);
+                serde_json::from_str::<serde_json::Value>(&prepared).map(Value::from).unwrap_or(Value::Null)
             }
             // Already a parsed object/array (some fixtures store the
             // response pre-parsed) — pass it through untouched.
@@ -2199,7 +2657,10 @@ impl Exchange {
     /// reads from the unified `to_value()` view so both access paths
     /// (`exchange.prop(k)` and `testSharedMethods.exchangeProp`) agree.
     pub fn prop(&self, key: &Value) -> Value {
-        crate::get_value(&self.to_value(), key)
+        match (self.to_value(), key) {
+            (Value::Dict(m), Value::Str(k)) => m.get(k.as_ref()).cloned().unwrap_or(Value::Null),
+            _ => Value::Null,
+        }
     }
 
     /// Full `Value::Map` snapshot of every transpiler-visible field —
@@ -2218,11 +2679,11 @@ impl Exchange {
         put("certified", &self.certified);
         put("pro", &self.pro);
         put("hostname", &self.hostname);
-        put("apiKey", &self.apiKey);
-        put("secret", &self.secret);
+        put("apiKey", &Value::from(&self.apiKey));
+        put("secret", &Value::from(&self.secret));
         put("password", &self.password);
         put("uid", &self.uid);
-        put("walletAddress", &self.walletAddress);
+        put("walletAddress", &Value::from(&self.walletAddress));
         put("privateKey", &self.privateKey);
         put("twofa", &self.twofa);
         put("token", &self.token);
@@ -2238,6 +2699,7 @@ impl Exchange {
         put("tokenBucket", &self.tokenBucket);
         put("verbose", &self.verbose);
         put("isSandboxModeEnabled", &self.isSandboxModeEnabled);
+        put("validateServerSsl", &self.validateServerSsl);
         put("proxy", &self.proxy);
         put("proxyUrl", &self.proxyUrl);
         put("proxy_url", &self.proxy_url);
@@ -2261,41 +2723,41 @@ impl Exchange {
         put("wss_proxy", &self.wss_proxy);
         put("wsSocksProxy", &self.wsSocksProxy);
         put("ws_socks_proxy", &self.ws_socks_proxy);
-        put("markets", &self.markets);
-        put("markets_by_id", &self.markets_by_id);
-        put("currencies", &self.currencies);
-        put("currencies_by_id", &self.currencies_by_id);
+        put("markets", &Value::from(&self.markets));
+        put("markets_by_id", &Value::from(&self.markets_by_id));
+        put("currencies", &Value::from(&self.currencies));
+        put("currencies_by_id", &Value::from(&self.currencies_by_id));
         put("commonCurrencies", &self.commonCurrencies);
         put("baseCurrencies", &self.baseCurrencies);
         put("quoteCurrencies", &self.quoteCurrencies);
-        put("symbols", &self.symbols);
+        put("symbols", &Value::from(&self.symbols));
         put("ids", &self.ids);
         put("codes", &self.codes);
-        put("timeframes", &self.timeframes);
+        put("timeframes", &Value::from(&self.timeframes));
         put("precision", &self.precision);
         put("limits", &self.limits);
-        put("fees", &self.fees);
+        put("fees", &Value::Dict(self.fees.clone()));
         put("features", &self.features);
-        put("has", &self.has);
+        put("has", &Value::Dict(self.has.clone()));
         put("exceptions", &self.exceptions);
-        put("urls", &self.urls);
+        put("urls", &Value::Dict(self.urls.clone()));
         put("api", &self.api);
-        put("options", &self.options);
+        put("options", &Value::Dict(self.options.clone()));
         put("headers", &self.headers);
         put("accounts", &self.accounts);
         put("accountsById", &self.accountsById);
-        put("orderbooks", &self.orderbooks);
-        put("orders", &self.orders);
-        put("trades", &self.trades);
-        put("myTrades", &self.myTrades);
-        put("positions", &self.positions);
-        put("tickers", &self.tickers);
+        put("orderbooks", &Value::from(&self.orderbooks));
+        put("orders", &Value::from(&self.orders));
+        put("trades", &Value::from(&self.trades));
+        put("myTrades", &Value::from(&self.myTrades));
+        put("positions", &Value::from(&self.positions));
+        put("positionsByType", &Value::from(&self.positionsByType));
         put("bidsasks", &self.bidsasks);
-        put("ohlcvs", &self.ohlcvs);
+        put("ohlcvs", &Value::from(&self.ohlcvs));
         put("clients", &self.clients);
-        put("balance", &self.balance);
-        put("liquidations", &self.liquidations);
-        put("myLiquidations", &self.myLiquidations);
+        put("balance", &Value::from(&self.balance));
+        put("liquidations", &Value::from(&self.liquidations));
+        put("myLiquidations", &Value::from(&self.myLiquidations));
         put("transactions", &self.transactions);
         put("reloadingMarkets", &self.reloadingMarkets);
         put("marketsLoading", &self.marketsLoading);
@@ -2314,46 +2776,42 @@ impl Exchange {
         );
         put("reduceFees", &self.reduceFees);
         put("minFundingAddressLength", &self.minFundingAddressLength);
-        put("networkAliases", &self.networkAliases);
+        put("networkAliases", &Value::from(&self.networkAliases));
         put("MAX_VALUE", &self.MAX_VALUE);
         put("returnResponseHeaders", &self.returnResponseHeaders);
-        put("httpExceptions", &self.httpExceptions);
+        put("httpExceptions", &Value::Dict(self.httpExceptions.clone()));
         put("status", &self.status);
         put("userAgent", &self.userAgent);
         put("user_agent", &self.user_agent);
-        put("userAgents", &self.userAgents);
+        put("userAgents", &Value::Dict(self.userAgents.clone()));
+        // Typed `Dict` field: one Arc share straight into the map, not a temporary `Value` cloned again by `put`.
+        m.insert("tickers".to_string(), Value::from(&self.tickers));
         Value::Map(m)
     }
 
-    pub fn base16ToBinary(&self, hex: Value, optional_args: &[Value]) -> Value {
-        self.base16_to_binary(hex, optional_args)
-    }
-    pub fn base58_to_binary(&self, s: Value, _optional_args: &[Value]) -> Value {
+    pub fn base58_to_binary(&self, s: Value, _optional_args: &[Value]) -> crate::value::Bytes {
         match &s {
-            Value::Str(s) => match base58_decode(s) {
-                Some(b) => bytes_to_value(&b),
-                None => Value::Null,
-            },
-            _ => Value::Null,
+            Value::Str(s) => crate::value::Bytes::of(&base58_decode(s).unwrap_or_default()),
+            _ => crate::value::Bytes::default(),
         }
     }
-    pub fn binary_to_base58(&self, b: Value, _optional_args: &[Value]) -> Value {
-        Value::Str(base58_encode(&crate::exchange::value_to_bytes(&b)).into())
+    pub fn binary_to_base58(&self, b: impl Into<Value>, _optional_args: &[Value]) -> String {
+        base58_encode(&crate::exchange::value_to_bytes(&b.into()))
     }
-    pub fn binary_length(&self, b: Value, _optional_args: &[Value]) -> Value {
-        match b {
-            Value::Arr(a) => Value::Int(a.len() as i64),
-            _ => Value::Int(0),
+    pub fn binary_length(&self, b: impl Into<Value>, _optional_args: &[Value]) -> i64 {
+        match b.into() {
+            Value::Arr(a) => a.len() as i64,
+            _ => 0,
         }
     }
     /// `isBinaryMessage` — in this port a binary buffer is a
     /// `Value::Array` of byte-valued ints (see `base16_to_binary`,
     /// `string_to_binary`). `instanceof Uint8Array` can't transpile.
-    pub fn is_binary_message(&self, v: Value, _optional_args: &[Value]) -> Value {
-        Value::Bool(is_byte_array(&v))
+    pub fn is_binary_message(&self, v: impl Into<Value>, _optional_args: &[Value]) -> Value {
+        Value::Bool(is_byte_array(&v.into()))
     }
     /// `numberToBE(n, padding)` — big-endian byte array of width `padding`.
-    pub fn number_to_be(&self, n: Value, optional_args: &[Value]) -> Value {
+    pub fn number_to_be(&self, n: Value, optional_args: &[Value]) -> crate::value::Bytes {
         let num: u64 = match &n {
             Value::Int(i) => (*i).max(0) as u64,
             Value::Float(f) => (*f).max(0.0) as u64,
@@ -2373,7 +2831,7 @@ impl Exchange {
         } else {
             out.extend_from_slice(&be[be.len() - padding..]);
         }
-        bytes_to_value(&out)
+        crate::value::Bytes::of(&out)
     }
     /// `parseDate(x)` — ports `functions/time.ts`. Parses an ISO-8601
     /// timestamp (with `T`/`Z` or a plain `YYYY-MM-DD HH:MM:SS` form,
@@ -2400,9 +2858,6 @@ impl Exchange {
         }
         Value::Null
     }
-    pub fn is_binary_message_var(&self, v: Value, _optional_args: &[Value]) -> Value {
-        Value::Bool(is_byte_array(&v))
-    }
     /// `ymd(timestamp, infix='')` — like `yyyymmdd` but the infix
     /// defaults to empty (TS `functions/time.ts`).
     pub fn ymd(&self, ts: Value, optional_args: &[Value]) -> Value {
@@ -2412,91 +2867,78 @@ impl Exchange {
             self.yyyymmdd(ts, optional_args)
         }
     }
-    pub fn safe_float_n(&self, obj: Value, keys: Value, optional_args: &[Value]) -> Value {
+    pub fn safe_float_n(&self, obj: impl crate::value::KeyRead, keys: Value, optional_args: &[Value]) -> Value {
         if let Value::Arr(ks) = keys {
             for k in ks.iter().cloned() {
-                let v = self.safe_float(obj.clone(), k, &[]);
-                if !v.is_null() {
+                let v = self.safe_float(&obj, k, &[]);
+                if !matches!(v, Value::Null) {
                     return v;
                 }
             }
         }
         arg_default(optional_args)
     }
-    pub fn safe_float2(&self, obj: Value, k1: Value, k2: Value, optional_args: &[Value]) -> Value {
-        let v = self.safe_float(obj.clone(), k1, &[]);
-        if !v.is_null() {
+    pub fn safe_float2(&self, obj: impl crate::value::KeyRead, k1: Value, k2: Value, optional_args: &[Value]) -> Value {
+        let v = self.safe_float(&obj, k1, &[]);
+        if !matches!(v, Value::Null) {
             return v;
         }
         let v = self.safe_float(obj, k2, &[]);
-        if !v.is_null() {
+        if !matches!(v, Value::Null) {
             v
         } else {
             arg_default(optional_args)
         }
     }
-    // The transpiler may emit camelCase callers (`safeString2`) directly
-    // because the rust-port preserved the TS name. Alias to the
-    // snake-cased one we already have.
-    pub fn safeString2(&self, obj: Value, k1: Value, k2: Value, optional_args: &[Value]) -> Value {
-        self.safe_string2(obj, k1, k2, optional_args)
-    }
     /// `binaryConcat(a, b, ...)` — concatenates byte buffers. The
     /// variadic call-site wrap folds the tail args into `optional_args`.
-    pub fn binary_concat(&self, first: Value, optional_args: &[Value]) -> Value {
-        let mut out = crate::exchange::value_to_bytes(&first);
+    pub fn binary_concat(&self, first: impl Into<Value>, optional_args: &[Value]) -> crate::value::Bytes {
+        let mut out = crate::exchange::value_to_bytes(&first.into());
         for v in optional_args {
             out.extend(crate::exchange::value_to_bytes(v));
         }
-        bytes_to_value(&out)
-    }
-    pub fn stringToBase64(&self, s: Value, optional_args: &[Value]) -> Value {
-        self.string_to_base64(s, optional_args)
+        crate::value::Bytes::of(&out)
     }
     /// `binaryToString(buffer)` — decodes a byte buffer as UTF-8.
-    pub fn binary_to_string(&self, b: Value, _optional_args: &[Value]) -> Value {
-        let bytes = crate::exchange::value_to_bytes(&b);
-        Value::Str(String::from_utf8_lossy(&bytes).into_owned().into())
+    pub fn binary_to_string(&self, b: impl Into<Value>, _optional_args: &[Value]) -> String {
+        let bytes = crate::exchange::value_to_bytes(&b.into());
+        String::from_utf8_lossy(&bytes).into_owned()
     }
-    pub fn string_to_binary(&self, s: Value, _optional_args: &[Value]) -> Value {
+    pub fn string_to_binary(&self, s: Value, _optional_args: &[Value]) -> crate::value::Bytes {
         match s {
-            Value::Str(s) => Value::Array(s.bytes().map(|b| Value::Int(b as i64)).collect()),
-            _ => Value::Array(vec![]),
+            Value::Str(s) => crate::value::Bytes::of(s.as_bytes()),
+            _ => crate::value::Bytes::default(),
         }
     }
     /// `urlencodeBase64(payload)` — url-safe base64 with `+/` → `-_`
     /// and trailing `=` padding stripped. Accepts a string or a byte
     /// buffer (`Value::Array`).
-    pub fn urlencode_base64(&self, v: Value, _optional_args: &[Value]) -> Value {
-        let bytes = match &v {
-            Value::Str(s) => s.as_bytes().to_vec(),
-            _ => crate::exchange::value_to_bytes(&v),
-        };
-        let encoded = match self.binary_to_base64(bytes_to_value(&bytes), &[]) {
-            Value::Str(s) => s,
-            _ => String::new().into(),
-        };
+    pub fn urlencode_base64(&self, v: impl Into<Value>, _optional_args: &[Value]) -> Value {
+        // a string reads as its UTF-8 bytes, as `value_to_bytes` does for `Value::Str`
+        let bytes = crate::exchange::value_to_bytes(&v.into());
+        let encoded = self.binary_to_base64(bytes_to_value(&bytes), &[]);
         let trimmed = encoded.trim_end_matches('=');
         Value::Str(trimmed.replace('+', "-").replace('/', "_").into())
     }
     /// `urlencodeNested(object)` — `qs.stringify(object, { encodeValuesOnly: true })`:
     /// nested maps → `parent[child]`, arrays → `parent[index]`, only
     /// values are percent-encoded.
-    pub fn urlencode_nested(&self, v: Value, _optional_args: &[Value]) -> Value {
-        let m = match &v {
-            Value::Dict(m) => m,
-            _ => return Value::Str(String::new().into()),
+    pub fn urlencode_nested(&self, v: impl crate::value::EncodeOperand, _optional_args: &[Value]) -> String {
+        v.with_operand(|v| {
+        let Value::Dict(m) = v else {
+            return String::new();
         };
         let mut pairs: Vec<String> = Vec::new();
         for (k, val) in m.iter() {
             urlencode_nested_walk(k, val, &mut pairs);
         }
-        Value::Str(pairs.join("&").into())
+        pairs.join("&")
+        })
     }
-    pub fn is_json_encoded_object(&self, optional_args: &[Value]) -> Value {
+    pub fn is_json_encoded_object(&self, optional_args: &[Value]) -> bool {
         match optional_args.get(0) {
-            Some(Value::Str(s)) => Value::Bool(s.starts_with('{') || s.starts_with('[')),
-            _ => Value::Bool(false),
+            Some(Value::Str(s)) => s.starts_with('{') || s.starts_with('['),
+            _ => false,
         }
     }
     pub fn strip(&self, s: Value, _optional_args: &[Value]) -> Value {
@@ -2505,18 +2947,15 @@ impl Exchange {
             other => other,
         }
     }
-    pub fn sort(&self, v: Value, _optional_args: &[Value]) -> Value {
-        if let Value::Arr(a) = v {
-            let mut a = Arc::try_unwrap(a).unwrap_or_else(|x| (*x).clone());
-            a.sort_by(|x, y| {
-                let xs = crate::runtime::stringify_param(x);
-                let ys = crate::runtime::stringify_param(y);
-                xs.cmp(&ys)
-            });
-            Value::Array(a)
-        } else {
-            v
-        }
+    pub fn sort(&self, v: Value, _optional_args: &[Value]) -> crate::value::List {
+        let Value::Arr(a) = v else { return Default::default() };
+        let mut a = Arc::try_unwrap(a).unwrap_or_else(|x| (*x).clone());
+        a.sort_by(|x, y| {
+            let xs = x.to_string();
+            let ys = y.to_string();
+            xs.cmp(&ys)
+        });
+        Arc::new(a)
     }
     /// `roundTimeframe(timeframe, timestamp, direction)` — snap a
     /// timestamp to the timeframe boundary (down by default, up for
@@ -2530,11 +2969,7 @@ impl Exchange {
         let amount = timeframe[..timeframe.len().saturating_sub(1)]
             .parse::<i64>()
             .unwrap_or(0);
-        let secs = match self.parse_timeframe(tf) {
-            Value::Int(s) => s,
-            Value::Float(s) => s as i64,
-            _ => return ts,
-        };
+        let secs = self.parse_timeframe(tf);
         let ms = secs * 1000;
         let t = match &ts {
             Value::Int(i) => *i,
@@ -2598,32 +3033,46 @@ impl Exchange {
     }
     /// `ethGetAddressFromPrivateKey(pk)` — derive the Ethereum address
     /// (keccak256 of the uncompressed secp256k1 public key, last 20 bytes).
-    pub fn eth_get_address_from_private_key(&self, pk: Value, _optional_args: &[Value]) -> Value {
+    pub fn eth_get_address_from_private_key(&self, pk: impl std::borrow::Borrow<Value>, _optional_args: &[Value]) -> String {
         use k256::ecdsa::SigningKey;
-        let pk_s = match &pk {
+        let pk_s = match pk.borrow() {
             Value::Str(s) => s.trim_start_matches("0x").to_string(),
-            _ => return Value::Str(String::new().into()),
+            _ => return String::new(),
         };
-        let pk_bytes = match hex::decode(&pk_s) {
-            Ok(b) => b,
-            Err(_) => return Value::Str(String::new().into()),
+        let pk_bytes = match crate::exchange::hex_decode(&pk_s) {
+            Some(b) => b,
+            None => return String::new(),
         };
         let sk = match SigningKey::from_slice(&pk_bytes) {
             Ok(k) => k,
-            Err(_) => return Value::Str(String::new().into()),
+            Err(_) => return String::new(),
         };
         let point = sk.verifying_key().to_encoded_point(false); // 0x04 || X || Y
         let pubkey = &point.as_bytes()[1..]; // 64 bytes
         let hash = crate::exchange::hash_raw(pubkey, "keccak");
-        Value::Str(format!("0x{}", hex::encode(&hash[12..32])).into())
+        format!("0x{}", crate::exchange::hex_encode(&hash[12..32]))
+    }
+    /// ensures the file path has a whitelisted extension, so users are safeguarded from arbitrary file access
+    fn ensure_whitelisted_file(&self, p: &Value) {
+        let path = match p {
+            Value::Str(s) => s.to_string(),
+            _ => panic!("invalid file path: {}", p),
+        };
+        let exts = ["ccxtfile", "pem", "wasm"];
+        if exts.iter().any(|ext| path.ends_with(&format!(".{}", ext))) {
+            return;
+        }
+        panic!("invalid file path: {}, allowed extensions are: {}", path, exts.join(" | "));
     }
     pub fn exists_file(&self, p: Value) -> Value {
+        self.ensure_whitelisted_file(&p);
         match &p {
             Value::Str(path) => Value::Bool(std::path::Path::new(path.as_ref()).is_file()),
             _ => Value::Bool(false),
         }
     }
     pub fn read_file(&self, p: Value) -> Value {
+        self.ensure_whitelisted_file(&p);
         match &p {
             Value::Str(path) => match std::fs::read_to_string(path.as_ref()) {
                 Ok(s) => Value::Str(s.into()),
@@ -2633,14 +3082,12 @@ impl Exchange {
         }
     }
     pub fn write_file(&self, p: Value, content: Value) -> Value {
+        self.ensure_whitelisted_file(&p);
         let path = match &p {
             Value::Str(s) => s.to_string(),
             _ => return Value::Bool(false),
         };
-        let body = match &content {
-            Value::Str(s) => s.to_string(),
-            other => stringify_param(other).into(),
-        };
+        let body = content.to_string();
         Value::Bool(std::fs::write(&*path, body).is_ok())
     }
     pub fn get_temp_dir(&self) -> Value {
@@ -2649,10 +3096,6 @@ impl Exchange {
             std::env::temp_dir().to_string_lossy().trim_end_matches('/')
         ).into())
     }
-    pub fn get_property(&self, obj: Value, key: Value) -> Value {
-        crate::get_value(&obj, &Value::Str(stringify_param(&key).into()))
-    }
-
     pub fn yymmdd(&self, ts: Value, optional_args: &[Value]) -> Value {
         let infix = match optional_args.get(0) {
             Some(Value::Str(s)) => s.clone(),
@@ -2705,74 +3148,97 @@ impl Exchange {
     /// `rawencode(params, [doSeq])` — URL-encode without sorting.
     /// `rawencode(object)` — `qs.stringify(object, { encode: false })`:
     /// flat `key=value` pairs with no percent-encoding.
-    pub fn rawencode(&self, params: Value, _optional_args: &[Value]) -> Value {
-        let m = match &params {
-            Value::Dict(m) => m,
-            _ => return Value::Str(String::new().into()),
+    pub fn rawencode(&self, params: impl crate::value::EncodeOperand, _optional_args: &[Value]) -> String {
+        params.with_operand(|params| {
+        let Value::Dict(m) = params else {
+            return String::new();
         };
         let pairs: Vec<String> = m
             .iter()
-            .map(|(k, v)| format!("{}={}", k, stringify_param(v)))
+            .map(|(k, v)| format!("{}={}", k, v))
             .collect();
-        Value::Str(pairs.join("&").into())
+        pairs.join("&")
+        })
     }
 
     /// `intToBase16(n)` — int → lowercase hex string.
-    pub fn int_to_base16(&self, n: Value, _optional_args: &[Value]) -> Value {
+    pub fn int_to_base16(&self, n: Value, _optional_args: &[Value]) -> String {
         let v = match n {
             Value::Int(n) => n as u64,
             Value::Float(f) => f as u64,
-            Value::Str(s) => s.parse::<u64>().unwrap_or(0),
+            Value::Str(s) => match s.parse::<u64>() {
+                Ok(parsed) => parsed,
+                Err(_) => {
+                    // decimal string of a big integer, e.g. the result of mod_pow
+                    return match num_bigint::BigUint::parse_bytes(s.as_bytes(), 10) {
+                        Some(big) => big.to_str_radix(16),
+                        None => "0".to_string(),
+                    };
+                }
+            },
             _ => 0,
         };
-        Value::Str(format!("{:x}", v).into())
+        format!("{:x}", v)
     }
 
     /// `packb(action)` — MessagePack pack stub. Hyperliquid signs the
     /// packed bytes of an action. Returning empty bytes here is enough
     /// to make the call compile; live signing won't be correct.
     /// `packb(value)` — MessagePack-encode a Value into a byte array.
-    pub fn packb(&self, action: Value, _optional_args: &[Value]) -> Value {
-        fn to_rmpv(v: &Value) -> rmpv::Value {
+    pub fn packb(&self, action: Value, _optional_args: &[Value]) -> crate::value::Bytes {
+        // Narrowest-form MessagePack: non-negative ints as uint, negative as int, floats as f64.
+        fn head(buf: &mut Vec<u8>, fix: u8, fix_max: u64, tags: [u8; 4], n: u64) {
+            match n {
+                n if n <= fix_max => buf.push(fix | n as u8),
+                n if n <= 0xff && tags[0] != 0 => buf.extend([tags[0], n as u8]),
+                n if n <= 0xffff => { buf.push(tags[1]); buf.extend((n as u16).to_be_bytes()) }
+                n if n <= 0xffff_ffff => { buf.push(tags[2]); buf.extend((n as u32).to_be_bytes()) }
+                n => { buf.push(tags[3]); buf.extend(n.to_be_bytes()) }
+            }
+        }
+        fn enc(buf: &mut Vec<u8>, v: &Value) {
             match v {
-                Value::Null => rmpv::Value::Nil,
-                Value::Bool(b) => rmpv::Value::Boolean(*b),
-                Value::Int(i) => rmpv::Value::Integer((*i).into()),
-                Value::Float(f) => rmpv::Value::F64(*f),
-                Value::Str(s) => rmpv::Value::String(s.clone().into()),
-                Value::Arr(a) => rmpv::Value::Array(a.iter().map(to_rmpv).collect()),
-                Value::Dict(m) => rmpv::Value::Map(
-                    m.iter()
-                        .map(|(k, v)| (rmpv::Value::String(k.clone().into()), to_rmpv(v)))
-                        .collect(),
-                ),
+                Value::Null => buf.push(0xc0),
+                Value::Bool(b) => buf.push(0xc2 | *b as u8),
+                Value::Int(i) if *i >= 0 => head(buf, 0x00, 0x7f, [0xcc, 0xcd, 0xce, 0xcf], *i as u64),
+                Value::Int(i) if *i >= -32 => buf.push(*i as u8),
+                Value::Int(i) if *i >= -128 => buf.extend([0xd0, *i as u8]),
+                Value::Int(i) if *i >= -32768 => { buf.push(0xd1); buf.extend((*i as i16).to_be_bytes()) }
+                Value::Int(i) if *i >= i32::MIN as i64 => { buf.push(0xd2); buf.extend((*i as i32).to_be_bytes()) }
+                Value::Int(i) => { buf.push(0xd3); buf.extend(i.to_be_bytes()) }
+                Value::Float(f) => { buf.push(0xcb); buf.extend(f.to_be_bytes()) }
+                Value::Str(s) => { head(buf, 0xa0, 31, [0xd9, 0xda, 0xdb, 0xdb], s.len() as u64); buf.extend(s.as_bytes()) }
+                Value::Arr(a) => { head(buf, 0x90, 15, [0, 0xdc, 0xdd, 0xdd], a.len() as u64); a.iter().for_each(|x| enc(buf, x)) }
+                Value::Dict(m) => {
+                    head(buf, 0x80, 15, [0, 0xde, 0xdf, 0xdf], m.len() as u64);
+                    m.iter().for_each(|(k, x)| { enc(buf, &Value::Str(k.clone().into())); enc(buf, x) })
+                }
             }
         }
         let mut buf: Vec<u8> = Vec::new();
-        match rmpv::encode::write_value(&mut buf, &to_rmpv(&action)) {
-            Ok(_) => Value::Array(buf.iter().map(|b| Value::Int(*b as i64)).collect()),
-            Err(_) => Value::Null,
-        }
+        enc(&mut buf, &action);
+        crate::value::Bytes::of(&buf)
     }
 
     /// `ethEncodeStructuredData(domain, types, message)` — EIP-712
     /// encoding: returns the `\x19\x01 || domainSeparator || structHash`
     /// preimage that the caller keccak-hashes before signing.
-    pub fn eth_encode_structured_data(&self, domain: Value, types: Value, message: Value) -> Value {
+    /// Returns the typed byte handle (TS `Uint8Array`); `Value::from` boxes it to the same list as before.
+    pub fn eth_encode_structured_data(&self, domain: Value, types: Value, message: Value) -> crate::value::Bytes {
         let bytes = crate::exchange::eip712_encode(&domain, &types, &message);
-        Value::Array(bytes.iter().map(|b| Value::Int(*b as i64)).collect())
+        crate::value::Bytes::of(&bytes)
     }
 
     /// `uuid22()` — pseudo-random 22-char hex id.
-    pub fn uuid22(&self, _optional_args: &[Value]) -> Value {
-        Value::Str(random_hex(22).into())
+    pub fn uuid22(&self, _optional_args: &[Value]) -> String {
+        random_hex(22)
     }
     /// `uuid16()` — pseudo-random 16-char hex id.
-    pub fn uuid16(&self, _optional_args: &[Value]) -> Value {
-        Value::Str(random_hex(16).into())
+    pub fn uuid16(&self, _optional_args: &[Value]) -> String {
+        random_hex(16)
     }
     /// `uuid()` — pseudo-random UUID v4: `xxxxxxxx-xxxx-4xxx-[89ab]xxx-xxxxxxxxxxxx`.
-    pub fn uuid(&self, _optional_args: &[Value]) -> Value {
+    pub fn uuid(&self, _optional_args: &[Value]) -> String {
         let h = random_hex(32);
         let variant = ['8', '9', 'a', 'b'][(random_u64() % 4) as usize];
         let s = format!(
@@ -2784,30 +3250,30 @@ impl Exchange {
             &h[17..20],
             &h[20..32],
         );
-        Value::Str(s.into())
+        s
     }
 
     /// `urlencode(params)` — wraps the typed `urlencode_kv` for Value args.
-    pub fn urlencode(&self, params: Value, _optional_args: &[Value]) -> Value {
-        Value::Str(self.urlencode_kv(&params).into())
+    pub fn urlencode(&self, params: impl crate::value::EncodeOperand, _optional_args: &[Value]) -> String {
+        params.with_operand(|params| self.urlencode_kv(params))
     }
 
     /// `json(value)` — JSON-stringify.
-    pub fn json(&self, v: Value) -> Value {
-        Value::Str(self.json_str(&v).into())
+    pub fn json(&self, v: impl crate::value::EncodeOperand) -> Value {
+        v.with_operand(|v| Value::Str(self.json_str(v).into()))
     }
 
     /// `encode(s)` — UTF-8 encode string to bytes (as Value::Array of ints).
-    pub fn encode(&self, s: Value) -> Value {
-        match s {
-            Value::Str(s) => Value::Array(s.bytes().map(|b| Value::Int(b as i64)).collect()),
-            _ => Value::Array(vec![]),
+    pub fn encode(&self, s: impl crate::value::ScalarArg) -> crate::value::Bytes {
+        match s.scalar() {
+            ScalarRef::Str(s) => crate::value::Bytes::of(s.as_bytes()),
+            _ => crate::value::Bytes::default(),
         }
     }
 
     /// `decode(bytes)` — decode bytes to a UTF-8 string.
-    pub fn decode(&self, b: Value) -> Value {
-        match b {
+    pub fn decode(&self, b: impl Into<Value>) -> Value {
+        match b.into() {
             Value::Str(s) => Value::Str(s),
             Value::Arr(a) => {
                 let bytes: Vec<u8> = a
@@ -2826,7 +3292,7 @@ impl Exchange {
     /// `log(msg)` — debug print.
     pub fn log(&self, msg: Value) {
         if matches!(self.verbose, Value::Bool(true)) {
-            println!("[ccxt] {}", crate::runtime::stringify_param(&msg));
+            println!("[ccxt] {}", msg);
         }
     }
 
@@ -2836,19 +3302,21 @@ impl Exchange {
 
     // ── string / number formatting ──────────────────────────────────────────
 
-    pub fn number_to_string(&self, n: Value) -> Value {
+    pub fn number_to_string(&self, n: impl crate::value::ScalarArg) -> Option<String> {
         // TS `numberToString(undefined)` returns undefined — don't
         // stringify a missing value into the literal "null".
-        if matches!(n, Value::Null) {
-            return Value::Null;
+        match n.scalar() {
+            ScalarRef::Null => None,
+            ScalarRef::Num(v) => Some(v.to_string()),
+            ScalarRef::Str(s) => Some(s.to_string()),
+            ScalarRef::Other(v) => Some(v.to_string()),
         }
-        Value::Str(stringify_param(&n).into())
     }
 
-    pub fn parse_number(&self, v: Value, optional_args: &[Value]) -> Value {
-        match v {
-            Value::Float(_) | Value::Int(_) => v,
-            Value::Str(ref s) => match s.parse::<f64>() {
+    pub fn parse_number(&self, v: impl crate::value::ScalarArg, optional_args: &[Value]) -> Value {
+        match v.scalar() {
+            ScalarRef::Num(v) => v,
+            ScalarRef::Str(s) => match s.parse::<f64>() {
                 Ok(n) => Value::Float(n),
                 Err(_) => arg_default(optional_args),
             },
@@ -2856,11 +3324,11 @@ impl Exchange {
         }
     }
 
-    pub fn parse_timeframe(&self, tf: Value) -> Value {
-        let s = stringify_param(&tf);
+    pub fn parse_timeframe(&self, tf: impl crate::value::ScalarArg) -> i64 {
+        let s = match tf.scalar() { ScalarRef::Str(s) => s.to_string(), ScalarRef::Null => "null".to_string(), ScalarRef::Num(v) => v.to_string(), ScalarRef::Other(v) => v.to_string() };
         let last = s.chars().last().unwrap_or('m');
         let num: i64 = s[..s.len().saturating_sub(1)].parse().unwrap_or(0);
-        Value::Int(match last {
+        match last {
             's' => num,
             'm' => num * 60,
             'h' => num * 3600,
@@ -2869,22 +3337,22 @@ impl Exchange {
             'M' => num * 2592000,
             'y' => num * 31536000,
             _ => 0,
-        })
+        }
     }
 
     /// `precisionFromString(str)` — ports `functions/number.ts`.
     /// Scientific notation (`1e-4` → 4, `1e4` → -4); otherwise the
     /// number of fractional digits after stripping trailing zeros.
-    pub fn precision_from_string(&self, s: Value) -> Value {
-        let s = stringify_param(&s);
+    pub fn precision_from_string(&self, s: Value) -> i64 {
+        let s = s.to_string();
         if let Some(idx) = s.find(['e', 'E']) {
             let exp: i64 = s[idx + 1..].parse().unwrap_or(0);
-            return Value::Int(-exp);
+            return -exp;
         }
         let trimmed = s.trim_end_matches('0');
         match trimmed.split_once('.') {
-            Some((_, frac)) => Value::Int(frac.len() as i64),
-            None => Value::Int(0),
+            Some((_, frac)) => frac.len() as i64,
+            None => 0,
         }
     }
 
@@ -2892,12 +3360,17 @@ impl Exchange {
     /// — faithful port of `_decimalToPrecision` from `functions/number.ts`.
     pub fn decimal_to_precision(
         &self,
-        n: Value,
+        n: impl crate::value::ScalarArg,
         rounding: Value,
         precision: Value,
         optional_args: &[Value],
     ) -> Value {
-        let n_s = stringify_param(&n);
+        let n_s = match n.scalar() {
+            ScalarRef::Null => "null".to_string(),
+            ScalarRef::Num(v) => v.to_string(),
+            ScalarRef::Str(s) => s.to_string(),
+            ScalarRef::Other(v) => v.to_string(),
+        };
         let prec_f: f64 = match &precision {
             Value::Int(i) => *i as f64,
             Value::Float(f) => *f,
@@ -2925,17 +3398,17 @@ impl Exchange {
         ).into())
     }
 
-    pub fn capitalize(&self, s: Value) -> Value {
-        let s = stringify_param(&s);
+    pub fn capitalize(&self, s: Value) -> String {
+        let s = s.to_string();
         let mut c = s.chars();
-        Value::Str(match c.next() {
-            None => String::new().into(),
+        match c.next() {
+            None => String::new(),
             Some(f) => f.to_uppercase().chain(c).collect(),
-        })
+        }
     }
 
     pub fn encode_uri_component(&self, s: Value) -> Value {
-        let s = stringify_param(&s);
+        let s = s.to_string();
         Value::Str(
             s.bytes()
                 .map(|b| match b {
@@ -2949,18 +3422,18 @@ impl Exchange {
     }
 
     pub fn string_to_chars_array(&self, s: Value) -> Value {
-        let s = stringify_param(&s);
+        let s = s.to_string();
         Value::Array(s.chars().map(|c| Value::Str(c.to_string().into())).collect())
     }
 
-    pub fn string_to_base64(&self, s: Value, _optional_args: &[Value]) -> Value {
-        self.binary_to_base64(s, &[])
+    pub fn string_to_base64(&self, s: impl crate::value::ScalarArg, _optional_args: &[Value]) -> String {
+        self.binary_to_base64(Value::from(s.scalar()), &[])
     }
 
     /// `extract_params(path)` — pulls `{name}` placeholders from a URL
     /// template. Returns a Value::Array of names.
     pub fn extract_params(&self, path: Value) -> Value {
-        let p = stringify_param(&path);
+        let p = path.to_string();
         let mut out: Vec<Value> = vec![];
         let mut chars = p.chars().peekable();
         while let Some(c) = chars.next() {
@@ -3047,42 +3520,14 @@ impl Exchange {
     ) -> Value {
         self.socks_proxy_callback.clone()
     }
-    pub fn ws_proxy_callback_fn(
-        &self,
-        _url: Value,
-        _method: Value,
-        _headers: Value,
-        _body: Value,
-    ) -> Value {
-        Value::Null
-    }
-    pub fn wss_proxy_callback_fn(
-        &self,
-        _url: Value,
-        _method: Value,
-        _headers: Value,
-        _body: Value,
-    ) -> Value {
-        Value::Null
-    }
-    pub fn ws_socks_proxy_callback_fn(
-        &self,
-        _url: Value,
-        _method: Value,
-        _headers: Value,
-        _body: Value,
-    ) -> Value {
-        Value::Null
-    }
-
     pub fn init_throttler(&mut self) { /* stub */
     }
     /// Leaky-bucket rate limiter, mirroring `ts/src/base/functions/throttle.ts`.
     /// `rateLimit` is milliseconds-per-token, so `refillRate = 1/rateLimit`
     /// tokens/ms; `tokens` may go negative (a request proceeds when `tokens >= 0`
     /// and then subtracts its cost), and the next request waits until the bucket
-    /// refills back to zero. State lives in `internals.throttle` behind an async
-    /// mutex, so concurrent calls on one instance serialize (the TS single queue).
+    /// refills back to zero. The bucket is owned by one task, so concurrent calls
+    /// on one instance serialize by queuing there (the TS single queue).
     /// A no-op when `enableRateLimit` is false or the rate is effectively
     /// unlimited.
     pub async fn throttle(&self, cost: &[Value]) -> Value {
@@ -3090,16 +3535,10 @@ impl Exchange {
             return Value::Null;
         }
         let tb = |key: &str| -> Option<f64> {
-            crate::get_value(&self.tokenBucket, &Value::Str(key.to_string().into())).as_f64()
+            self.tokenBucket.at(key).as_f64()
         };
         let rate_limit = self.rateLimit.as_f64().unwrap_or(0.0);
-        let refill_rate = tb("refillRate").unwrap_or_else(|| {
-            if rate_limit > 0.0 {
-                1.0 / rate_limit
-            } else {
-                f64::MAX
-            }
-        });
+        let refill_rate = tb("refillRate").unwrap_or(if rate_limit > 0.0 { 1.0 / rate_limit } else { f64::MAX });
         if !(refill_rate.is_finite() && refill_rate > 0.0) {
             return Value::Null; // effectively unlimited
         }
@@ -3110,32 +3549,7 @@ impl Exchange {
             .and_then(|v| v.as_f64())
             .unwrap_or_else(|| tb("cost").unwrap_or(1.0));
 
-        let now_ms = || {
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_millis() as i64)
-                .unwrap_or(0)
-        };
-
-        let mut guard = self.internals.throttle.lock().await;
-        let (tokens, last_ms) = &mut *guard;
-        if *last_ms == 0 {
-            *last_ms = now_ms();
-        }
-        // Refill for the elapsed time (capped at capacity).
-        let n = now_ms();
-        *tokens = (*tokens + refill_rate * (n - *last_ms).max(0) as f64).min(capacity);
-        *last_ms = n;
-        // In deficit → wait until the bucket refills to zero, holding the lock so
-        // requests stay serialized.
-        if *tokens < 0.0 {
-            let wait = ((-*tokens) / refill_rate).max(delay_ms);
-            tokio::time::sleep(std::time::Duration::from_millis(wait.ceil() as u64)).await;
-            let n2 = now_ms();
-            *tokens = (*tokens + refill_rate * (n2 - *last_ms).max(0) as f64).min(capacity);
-            *last_ms = n2;
-        }
-        *tokens -= this_cost;
+        self.internals.throttle.wait(refill_rate, capacity, delay_ms, this_cost).await;
         Value::Null
     }
 
@@ -3195,41 +3609,38 @@ pub(crate) fn synthesize_currencies_from_markets(markets: &Value, precision_mode
     // dedupe by code, keeping the most-precise instance.
     let mut by_code: HashMap<String, HashMap<String, Value>> = HashMap::new();
     for market in market_list {
-        let market_precision = crate::get_value(market, &Value::Str("precision".into()));
+        let market_precision = market.at("precision");
         // base side
         for (id_key, code_key, prec_keys) in [
             ("baseId", "base", ["base", "amount"]),
             ("quoteId", "quote", ["quote", "price"]),
         ] {
-            let code = crate::get_value(market, &Value::Str(code_key.to_string().into()));
-            let code_s = match &code {
+            let code_s = match market.at(code_key) {
                 Value::Str(s) if !s.is_empty() => s.clone(),
                 _ => continue,
             };
-            let id = crate::get_value(market, &Value::Str(id_key.to_string().into()));
-            let id_v = match &id {
+            let id_v = match market.at(id_key) {
                 Value::Null => Value::Str(code_s.clone()),
                 other => other.clone(),
             };
-            let mut precision =
-                crate::get_value(&market_precision, &Value::Str(prec_keys[0].to_string().into()));
+            let mut precision = market_precision.at(prec_keys[0]);
             if matches!(precision, Value::Null) {
-                precision =
-                    crate::get_value(&market_precision, &Value::Str(prec_keys[1].to_string().into()));
+                precision = market_precision.at(prec_keys[1]);
             }
             if matches!(precision, Value::Null) {
-                precision = default_precision.clone();
+                precision = &default_precision;
             }
-            let entry = by_code.entry(code_s.to_string()).or_insert_with(|| {
-                let mut m = HashMap::new();
-                m.insert("id".to_string(), id_v.clone());
-                m.insert("numericId".to_string(), Value::Null);
-                m.insert("code".to_string(), Value::Str(code_s.clone()));
-                m.insert("precision".to_string(), precision.clone());
-                m
-            });
+            let entry = match by_code.entry(code_s.to_string()) {
+                indexmap::map::Entry::Occupied(o) => o.into_mut(),
+                indexmap::map::Entry::Vacant(slot) => slot.insert(HashMap::from([
+                    ("id".to_string(), id_v),
+                    ("numericId".to_string(), Value::Null),
+                    ("code".to_string(), Value::Str(code_s)),
+                    ("precision".to_string(), precision.clone()),
+                ])),
+            };
             let existing_precision = entry.get("precision").cloned().unwrap_or(Value::Null);
-            if more_precise(&precision, &existing_precision) {
+            if more_precise(precision, &existing_precision) {
                 entry.insert("precision".to_string(), precision.clone());
             }
         }
@@ -3239,6 +3650,59 @@ pub(crate) fn synthesize_currencies_from_markets(markets: &Value, precision_mode
         .map(|(k, v)| (k, Value::Map(v)))
         .collect();
     Value::Map(result)
+}
+
+#[cfg(test)]
+mod built_list_sort_parity_tests {
+    // ral-xf: `x = self.sort_by(Value::Arr(x), ..).into_list()` on a native list against the boxed
+    // `x = self.sort_by(x, ..)`: same order, and an Arr input always answers a `Value::Arr`.
+    use super::*;
+
+    fn rows() -> Vec<Value> {
+        let mut out = Vec::new();
+        for (ts, id) in [(3, "c"), (1, "a"), (2, "b"), (1, "z")] {
+            let mut m = HashMap::new();
+            m.insert("timestamp".to_string(), Value::Int(ts));
+            m.insert("id".to_string(), Value::Str(id.into()));
+            out.push(Value::Dict(Arc::new(m)));
+        }
+        out.push(Value::Null);
+        out
+    }
+
+    #[test]
+    fn native_list_sort_matches_boxed_sort() {
+        let ex = Exchange::default();
+        let sort: fn(&Exchange, Value, Value, &[Value]) -> Value = Exchange::sort_by;
+        let sort2: fn(&Exchange, crate::value::List, Value, Value, &[Value]) -> crate::value::List = Exchange::sort_by2;
+        for desc in [false, true] {
+            let native: crate::value::List = Arc::new(rows());
+            let Value::Arr(native) = sort(&ex, Value::Arr(native), Value::Str("timestamp".into()), &[Value::Bool(desc)]) else { panic!("an Arr input answers an Arr") };
+            assert_eq!(Value::Arr(native), sort(&ex, Value::Array(rows()), Value::Str("timestamp".into()), &[Value::Bool(desc)]));
+            let native2: crate::value::List = Arc::new(rows());
+            let native2 = sort2(&ex, native2, Value::Str("timestamp".into()), Value::Str("id".into()), &[Value::Bool(desc)]);
+            assert_eq!(native2, ex.sort_by2(Value::Array(rows()), Value::Str("timestamp".into()), Value::Str("id".into()), &[Value::Bool(desc)]));
+        }
+    }
+}
+
+#[cfg(test)]
+mod extend_copy_tests {
+    use super::*;
+
+    // A copy of a ws subscription entry lists the entry's own keys only.
+    #[test]
+    fn extend_leaves_ws_tags_behind() {
+        let ex = Exchange::default();
+        let mut m = indexmap::IndexMap::new();
+        m.insert("a".to_string(), Value::Int(1));
+        m.insert("__ws_sub_ref".to_string(), Value::Str("u\u{1}h".into()));
+        let tagged = Value::Dict(Arc::new(m));
+        let copy = ex.extend_t(Value::Map(indexmap::IndexMap::new()), &[&tagged]);
+        assert_eq!(copy.keys().map(String::as_str).collect::<Vec<&str>>(), vec!["a"]);
+        let head = ex.extend_t(&tagged, &[Value::Null]);
+        assert_eq!(head.keys().map(String::as_str).collect::<Vec<&str>>(), vec!["a"]);
+    }
 }
 
 #[cfg(test)]
@@ -3278,5 +3742,535 @@ mod spawn_queue_tests {
         assert_eq!(batch.len(), 1);
         assert_eq!(batch[0].0, "keep_alive_listen_key");
         assert!(next_spawn_due().is_none(), "queue drained");
+    }
+}
+
+#[cfg(test)]
+mod eth_encode_structured_data_bytes_tests {
+    // ral-44e: `eth_encode_structured_data` returns the typed `Bytes` handle; boxing it gives exactly the
+    // `Value::Arr` of byte ints the old `-> Value` stub returned, and the same 0x1901-prefixed preimage.
+    use super::*;
+
+    fn entry(name: &'static str, ty: &'static str) -> Value {
+        let mut m = HashMap::new();
+        m.insert("name".to_string(), Value::Str(name.into()));
+        m.insert("type".to_string(), Value::Str(ty.into()));
+        Value::Dict(Arc::new(m))
+    }
+
+    fn inputs() -> (Value, Value, Value) {
+        let mut domain = HashMap::new();
+        domain.insert("name".to_string(), Value::Str("ccxt".into()));
+        domain.insert("chainId".to_string(), Value::Int(1));
+        let mut types = HashMap::new();
+        types.insert("Mail".to_string(), Value::Array(vec![entry("contents", "string"), entry("nonce", "uint256")]));
+        let mut message = HashMap::new();
+        message.insert("contents".to_string(), Value::Str("hello".into()));
+        message.insert("nonce".to_string(), Value::Int(7));
+        (Value::Dict(Arc::new(domain)), Value::Dict(Arc::new(types)), Value::Dict(Arc::new(message)))
+    }
+
+    #[test]
+    fn bytes_box_to_the_old_value_list() {
+        let ex = Exchange::default();
+        let (d, t, m) = inputs();
+        let raw = crate::exchange::eip712_encode(&d, &t, &m);
+        let old = Value::Array(raw.iter().map(|b| Value::Int(*b as i64)).collect());
+        let (d, t, m) = inputs();
+        let typed: crate::value::Bytes = ex.eth_encode_structured_data(d, t, m);
+        assert_eq!(typed.0.len(), 66);
+        assert_eq!(typed.0[0], Value::Int(0x19));
+        assert_eq!(typed.0[1], Value::Int(0x01));
+        assert_eq!(Value::from(&typed), old);
+        assert_eq!(Value::from(typed), old);
+    }
+}
+
+#[cfg(test)]
+mod cased_reader_opt_twin_tests {
+    // ral-65o: every `safe_string_{lower,upper}{,2,_n}_opt` twin equals its boxed reader followed by
+    // `.as_str().map(str::to_owned)` (the long form it replaces in generated Rust), over found strings,
+    // numbers, booleans, missing keys, string / non-string / mixed-case defaults.
+    use super::*;
+
+    fn row() -> Value {
+        let mut m = HashMap::new();
+        m.insert("s".to_string(), Value::Str("MiXed".into()));
+        m.insert("n".to_string(), Value::Int(42));
+        m.insert("f".to_string(), Value::Float(1.5));
+        m.insert("b".to_string(), Value::Bool(true));
+        m.insert("e".to_string(), Value::Str("".into()));
+        Value::Dict(Arc::new(m))
+    }
+
+    const KEYS: [&'static str; 6] = ["s", "n", "f", "b", "e", "missing"];
+
+    fn key(k: &'static str) -> Value {
+        Value::Str(k.into())
+    }
+
+    fn keys() -> Vec<Value> {
+        let mut out = Vec::new();
+        for k in KEYS {
+            out.push(key(k));
+        }
+        out
+    }
+
+    fn three(a: &'static str, b: &'static str) -> Value {
+        Value::Array(vec![key(a), key(b), key("s")])
+    }
+
+    fn defaults() -> Vec<Vec<Value>> {
+        vec![vec![], vec![Value::Null], vec![Value::Str("DefAult".into())], vec![Value::Int(7)]]
+    }
+
+    fn long(v: Value) -> Option<String> {
+        v.as_str().map(str::to_owned)
+    }
+
+    #[test]
+    fn one_key_twins_match_the_long_form() {
+        let ex = Exchange::default();
+        for k in KEYS {
+            for d in defaults() {
+                assert_eq!(ex.safe_string_lower_opt(row(), key(k), &d), long(ex.safe_string_lower(row(), key(k), &d)));
+                assert_eq!(ex.safe_string_upper_opt(row(), key(k), &d), long(ex.safe_string_upper(row(), key(k), &d)));
+                assert_eq!(ex.safe_string_lower_k_opt(row(), k, &d), long(ex.safe_string_lower_k(row(), k, &d)));
+                assert_eq!(ex.safe_string_upper_k_opt(row(), k, &d), long(ex.safe_string_upper_k(row(), k, &d)));
+            }
+        }
+        assert_eq!(ex.safe_string_lower_opt(row(), Value::Str("s".into()), &[]), Some("mixed".to_string()));
+        assert_eq!(ex.safe_string_upper_opt(row(), Value::Str("missing".into()), &[Value::Str("DefAult".into())]), Some("DefAult".to_string()));
+    }
+
+    #[test]
+    fn two_key_and_n_key_twins_match_the_long_form() {
+        let ex = Exchange::default();
+        for a in KEYS {
+            for b in KEYS {
+                for d in defaults() {
+                    assert_eq!(ex.safe_string_lower2_opt(row(), key(a), key(b), &d), long(ex.safe_string_lower2(row(), key(a), key(b), &d)));
+                    assert_eq!(ex.safe_string_upper2_opt(row(), key(a), key(b), &d), long(ex.safe_string_upper2(row(), key(a), key(b), &d)));
+                    assert_eq!(ex.safe_string_lower_n_opt(row(), three(a, b), &d), long(ex.safe_string_lower_n(row(), three(a, b), &d)));
+                    assert_eq!(ex.safe_string_upper_n_opt(row(), three(a, b), &d), long(ex.safe_string_upper_n(row(), three(a, b), &d)));
+                }
+            }
+        }
+        assert_eq!(ex.safe_string_upper2_opt(row(), Value::Str("missing".into()), Value::Str("n".into()), &[]), Some("42".to_string()));
+        assert_eq!(ex.safe_string_lower_n_opt(Value::Null, Value::Array(keys()), &[Value::Int(1)]), None);
+    }
+}
+
+#[cfg(test)]
+mod packb_tests {
+    use crate::exchange::Exchange;
+    use crate::Value;
+    use sha2::{Digest, Sha256};
+
+    fn packb_bytes(v: Value) -> Vec<u8> {
+        Exchange::new(None).packb(v, &[]).0.iter().map(|b| b.as_i64().expect("non-int byte") as u8).collect()
+    }
+    fn hex(b: &[u8]) -> String { b.iter().map(|x| format!("{:02x}", x)).collect() }
+    fn pack_json(j: &str) -> String { hex(&packb_bytes(Value::from(serde_json::from_str::<serde_json::Value>(j).unwrap()))) }
+
+    // (json input, expected hex): the shared TS vectors, all byte-identical in Rust.
+    const VECTORS: &[(&str, &str)] = &[
+        ("null", "c0"),
+        ("true", "c3"),
+        ("false", "c2"),
+        ("0", "00"),
+        ("1", "01"),
+        ("127", "7f"),
+        ("128", "cc80"),
+        ("255", "ccff"),
+        ("256", "cd0100"),
+        ("65535", "cdffff"),
+        ("65536", "ce00010000"),
+        ("4294967295", "ceffffffff"),
+        ("4294967296", "cf0000000100000000"),
+        ("1700000000000", "cf0000018bcfe56800"),
+        ("9007199254740991", "cf001fffffffffffff"),
+        ("-1", "ff"),
+        ("-32", "e0"),
+        ("-33", "d0df"),
+        ("-128", "d080"),
+        ("-129", "d1ff7f"),
+        ("-32768", "d18000"),
+        ("-32769", "d2ffff7fff"),
+        ("-2147483648", "d280000000"),
+        ("-2147483649", "d3ffffffff7fffffff"),
+        ("-1700000000000", "d3fffffe74301a9800"),
+        ("1.5", "cb3ff8000000000000"),
+        ("0.1", "cb3fb999999999999a"),
+        ("-2.25", "cbc002000000000000"),
+        ("\"\"", "a0"),
+        ("\"a\"", "a161"),
+        ("\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"", "bf61616161616161616161616161616161616161616161616161616161616161"),
+        ("\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"", "d9206161616161616161616161616161616161616161616161616161616161616161"),
+        (
+            concat!(
+                "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "aaaaaaaaaaaaaaaaa\"",
+            ),
+            concat!(
+                "d9ff6161616161616161616161616161616161616161616161616161616161616161616161616161",
+                "61616161616161616161616161616161616161616161616161616161616161616161616161616161",
+                "61616161616161616161616161616161616161616161616161616161616161616161616161616161",
+                "61616161616161616161616161616161616161616161616161616161616161616161616161616161",
+                "61616161616161616161616161616161616161616161616161616161616161616161616161616161",
+                "61616161616161616161616161616161616161616161616161616161616161616161616161616161",
+                "6161616161616161616161616161616161",
+            ),
+        ),
+        (
+            concat!(
+                "\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "aaaaaaaaaaaaaaaaaa\"",
+            ),
+            concat!(
+                "da010061616161616161616161616161616161616161616161616161616161616161616161616161",
+                "61616161616161616161616161616161616161616161616161616161616161616161616161616161",
+                "61616161616161616161616161616161616161616161616161616161616161616161616161616161",
+                "61616161616161616161616161616161616161616161616161616161616161616161616161616161",
+                "61616161616161616161616161616161616161616161616161616161616161616161616161616161",
+                "61616161616161616161616161616161616161616161616161616161616161616161616161616161",
+                "61616161616161616161616161616161616161",
+            ),
+        ),
+        ("\"héllo €𝄞\"", "ae68c3a96c6c6f20e282acf09d849e"),
+        ("[]", "90"),
+        ("[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]", "9f000102030405060708090a0b0c0d0e"),
+        ("[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]", "dc0010000102030405060708090a0b0c0d0e0f"),
+        ("{}", "80"),
+        ("{\"k0\":0,\"k1\":1,\"k2\":2,\"k3\":3,\"k4\":4,\"k5\":5,\"k6\":6,\"k7\":7,\"k8\":8,\"k9\":9,\"k10\":10,\"k11\":11,\"k12\":12,\"k13\":13,\"k14\":14}", "8fa26b3000a26b3101a26b3202a26b3303a26b3404a26b3505a26b3606a26b3707a26b3808a26b3909a36b31300aa36b31310ba36b31320ca36b31330da36b31340e"),
+        ("{\"k0\":0,\"k1\":1,\"k2\":2,\"k3\":3,\"k4\":4,\"k5\":5,\"k6\":6,\"k7\":7,\"k8\":8,\"k9\":9,\"k10\":10,\"k11\":11,\"k12\":12,\"k13\":13,\"k14\":14,\"k15\":15}", "de0010a26b3000a26b3101a26b3202a26b3303a26b3404a26b3505a26b3606a26b3707a26b3808a26b3909a36b31300aa36b31310ba36b31320ca36b31330da36b31340ea36b31350f"),
+        ("{\"a\":[1,{\"b\":null,\"c\":[true,\"x\"]}],\"d\":{}}", "82a161920182a162c0a16392c3a178a16480"),
+        (
+            concat!(
+                "{\"type\":\"order\",\"orders\":[{\"a\":4,\"b\":true,\"p\":\"1100.5\",\"s\":\"0.2",
+                "\",\"r\":false,\"t\":{\"limit\":{\"tif\":\"Gtc\"}},\"c\":\"0x1234567890abcdef123",
+                "4567890abcdef\"}],\"grouping\":\"na\",\"builder\":{\"b\":\"0x6530512a6c89c7cfceb",
+                "c3ba7fcd9ada5f30827a6\",\"f\":10}}",
+            ),
+            concat!(
+                "84a474797065a56f72646572a66f72646572739187a16104a162c3a170a6313130302e35a173a330",
+                "2e32a172c2a17481a56c696d697481a3746966a3477463a163d92230783132333435363738393061",
+                "626364656631323334353637383930616263646566a867726f7570696e67a26e61a76275696c6465",
+                "7282a162d92a30783635333035313261366338396337636663656263336261376663643961646135",
+                "6633303832376136a1660a",
+            ),
+        ),
+        (
+            concat!(
+                "{\"type\":\"order\",\"orders\":[{\"a\":10005,\"b\":false,\"p\":\"0\",\"s\":\"1\"",
+                ",\"r\":true,\"t\":{\"trigger\":{\"isMarket\":true,\"triggerPx\":\"1900\",\"tpsl",
+                "\":\"sl\"}}}],\"grouping\":\"normalTpsl\"}",
+            ),
+            concat!(
+                "83a474797065a56f72646572a66f72646572739186a161cd2715a162c2a170a130a173a131a172c3",
+                "a17481a77472696767657283a869734d61726b6574c3a9747269676765725078a431393030a47470",
+                "736ca2736ca867726f7570696e67aa6e6f726d616c5470736c",
+            ),
+        ),
+        ("{\"type\":\"cancel\",\"cancels\":[{\"a\":0,\"o\":123456789012}]}", "82a474797065a663616e63656ca763616e63656c739182a16100a16fcf0000001cbe991a14"),
+        ("{\"type\":\"cancelByCloid\",\"cancels\":[{\"asset\":3,\"cloid\":\"0x1234567890abcdef1234567890abcdef\"}]}", "82a474797065ad63616e63656c4279436c6f6964a763616e63656c739182a5617373657403a5636c6f6964d92230783132333435363738393061626364656631323334353637383930616263646566"),
+        ("{\"type\":\"batchModify\",\"modifies\":[{\"oid\":70000,\"order\":{\"a\":1,\"b\":true,\"p\":\"2000\",\"s\":\"0.01\",\"r\":false,\"t\":{\"limit\":{\"tif\":\"Alo\"}}}}]}", "82a474797065ab62617463684d6f64696679a86d6f6469666965739182a36f6964ce00011170a56f7264657286a16101a162c3a170a432303030a173a4302e3031a172c2a17481a56c696d697481a3746966a3416c6f"),
+        ("{\"type\":\"updateLeverage\",\"asset\":1,\"isCross\":true,\"leverage\":20}", "84a474797065ae7570646174654c65766572616765a5617373657401a7697343726f7373c3a86c6576657261676514"),
+        ("{\"type\":\"updateIsolatedMargin\",\"asset\":1,\"isBuy\":true,\"ntli\":-5000000}", "84a474797065b475706461746549736f6c617465644d617267696ea5617373657401a56973427579c3a46e746c69d2ffb3b4c0"),
+        ("{\"type\":\"vaultTransfer\",\"vaultAddress\":\"0xdfc24b077bc1425ad1dea75bcb6f8158e10df303\",\"isDeposit\":true,\"usd\":5000000}", "84a474797065ad7661756c745472616e73666572ac7661756c7441646472657373d92a307864666332346230373762633134323561643164656137356263623666383135386531306466333033a969734465706f736974c3a3757364ce004c4b40"),
+        ("{\"type\":\"scheduleCancel\",\"time\":1700000000000}", "82a474797065ae7363686564756c6543616e63656ca474696d65cf0000018bcfe56800"),
+        ("{\"type\":\"twapOrder\",\"twap\":{\"a\":0,\"b\":true,\"s\":\"1\",\"r\":false,\"m\":30,\"t\":false}}", "82a474797065a9747761704f72646572a47477617086a16100a162c3a173a131a172c2a16d1ea174c2"),
+        ("[\"op\",1,\"0xabc\",[1700000000000,\"x\"],null,false]", "96a26f7001a5307861626392cf0000018bcfe56800a178c0c2"),
+    ];
+
+    #[test]
+    fn packb_matches_vectors() {
+        for (j, h) in VECTORS {
+            assert_eq!(pack_json(j), *h, "input {}", j);
+        }
+    }
+
+    #[test]
+    fn packb_long_str_and_array() {
+        for (kind, n, len, head, sha) in [
+        ("str", 65535, 65538, "daffff616161", "ae606c3d6aaca8b43b24feb4aae3e5ab4088edb6d99d254d366f00e08f287c3d"),
+        ("str", 65536, 65541, "db0001000061", "5f97d047d40a13f57389f8c7817f5afd69fe1e7739a305850eb23c5adb54674a"),
+        ("array", 65535, 196224, "dcffff000102", "8c336eb0f76e5433623ce52adf0fa4704a7410cacd206d5442c835b7bd294f04"),
+        ("array", 65536, 196229, "dd0001000000", "659da62605120aecab3feb7ceb9f912947719200e22ea46c7705c99cb10cacfa"),
+        ] {
+            let v = if kind == "str" { Value::Str("a".repeat(n).into()) } else { Value::Array((0..n as i64).map(Value::Int).collect()) };
+            let b = packb_bytes(v);
+            assert_eq!((b.len(), &hex(&b)[..12]), (len, head), "{} {}", kind, n);
+            assert_eq!(hex(&Sha256::digest(&b)), sha, "{} {}", kind, n);
+        }
+    }
+
+    #[test]
+    fn packb_edges_beyond_vectors() {
+        let one = |v: Value| hex(&packb_bytes(v));
+        assert_eq!(one(Value::Int(i64::MAX)), "cf7fffffffffffffff");
+        assert_eq!(one(Value::Int(i64::MIN)), "d38000000000000000");
+        assert_eq!(one(Value::Int(2147483647)), "ce7fffffff");
+        assert_eq!(one(Value::Int(-31)), "e1");
+        assert_eq!(one(Value::Float(-0.0)), "cb8000000000000000");
+        assert_eq!(one(Value::Float(3.0)), "cb4008000000000000");
+        assert_eq!(one(Value::Str("\u{e9}".repeat(16).into())), format!("d920{}", "c3a9".repeat(16)));
+        assert_eq!(&one(Value::Str("\u{20ac}".repeat(85).into()))[..4], "d9ff");
+        assert_eq!(&one(Value::Str("\u{e9}".repeat(128).into()))[..6], "da0100");
+        let m16: Value = Value::from(serde_json::from_str::<serde_json::Value>(&format!("{{{}}}", (0..65536).map(|i| format!("\"{}\":0", i)).collect::<Vec<_>>().join(","))).unwrap());
+        assert_eq!(&one(m16)[..10], "df00010000");
+    }
+}
+
+/// Minimal protobuf wire-format reader for mexc's `PushDataV3ApiWrapper` frames.
+struct PbReader<'a> {
+    buf: &'a [u8],
+    pos: usize,
+}
+
+impl<'a> PbReader<'a> {
+    fn new(buf: &'a [u8]) -> Self {
+        Self { buf, pos: 0 }
+    }
+    fn eof(&self) -> bool {
+        self.pos >= self.buf.len()
+    }
+    fn read_varint(&mut self) -> u64 {
+        let mut result: u64 = 0;
+        let mut shift = 0u32;
+        while self.pos < self.buf.len() && shift < 64 {
+            let b = self.buf[self.pos];
+            self.pos += 1;
+            result |= ((b & 0x7f) as u64) << shift;
+            if b & 0x80 == 0 {
+                break;
+            }
+            shift += 7;
+        }
+        result
+    }
+    fn read_tag(&mut self) -> (u64, u8) {
+        let t = self.read_varint();
+        (t >> 3, (t & 7) as u8)
+    }
+    fn read_bytes(&mut self) -> &'a [u8] {
+        let len = self.read_varint() as usize;
+        let end = self.pos.saturating_add(len).min(self.buf.len());
+        let s = &self.buf[self.pos..end];
+        self.pos = end;
+        s
+    }
+    fn skip(&mut self, wire: u8) {
+        match wire {
+            0 => { self.read_varint(); }
+            1 => self.pos = self.pos.saturating_add(8).min(self.buf.len()),
+            2 => {
+                let len = self.read_varint() as usize;
+                self.pos = self.pos.saturating_add(len).min(self.buf.len());
+            }
+            5 => self.pos = self.pos.saturating_add(4).min(self.buf.len()),
+            _ => self.pos = self.buf.len(),
+        }
+    }
+}
+
+fn pb_string(b: &[u8]) -> Value {
+    Value::Str(String::from_utf8_lossy(b).into_owned().into())
+}
+
+fn pb_decode_depth_item(b: &[u8]) -> Value {
+    let mut r = PbReader::new(b);
+    let mut m: HashMap<String, Value> = HashMap::new();
+    while !r.eof() {
+        match r.read_tag() {
+            (1, 2) => { m.insert("price".to_string(), pb_string(r.read_bytes())); }
+            (2, 2) => { m.insert("quantity".to_string(), pb_string(r.read_bytes())); }
+            (_, wire) => r.skip(wire),
+        }
+    }
+    Value::Map(m)
+}
+
+fn pb_decode_depths(b: &[u8]) -> Value {
+    let mut r = PbReader::new(b);
+    let mut asks: Vec<Value> = Vec::new();
+    let mut bids: Vec<Value> = Vec::new();
+    let mut m: HashMap<String, Value> = HashMap::new();
+    while !r.eof() {
+        match r.read_tag() {
+            (1, 2) => asks.push(pb_decode_depth_item(r.read_bytes())),
+            (2, 2) => bids.push(pb_decode_depth_item(r.read_bytes())),
+            (3, 2) => { m.insert("eventType".to_string(), pb_string(r.read_bytes())); }
+            (4, 2) => { m.insert("fromVersion".to_string(), pb_string(r.read_bytes())); }
+            (5, 2) => { m.insert("toVersion".to_string(), pb_string(r.read_bytes())); }
+            (_, wire) => r.skip(wire),
+        }
+    }
+    m.insert("asks".to_string(), Value::from(asks));
+    m.insert("bids".to_string(), Value::from(bids));
+    Value::Map(m)
+}
+
+fn pb_decode_book_ticker(b: &[u8]) -> Value {
+    let mut r = PbReader::new(b);
+    let mut m: HashMap<String, Value> = HashMap::new();
+    let fields = ["bidPrice", "bidQuantity", "askPrice", "askQuantity"];
+    while !r.eof() {
+        match r.read_tag() {
+            (n @ 1..=4, 2) => { m.insert(fields[(n - 1) as usize].to_string(), pb_string(r.read_bytes())); }
+            (_, wire) => r.skip(wire),
+        }
+    }
+    Value::Map(m)
+}
+
+fn pb_decode_deal_item(b: &[u8]) -> Value {
+    let mut r = PbReader::new(b);
+    let mut m: HashMap<String, Value> = HashMap::new();
+    while !r.eof() {
+        match r.read_tag() {
+            (1, 2) => { m.insert("price".to_string(), pb_string(r.read_bytes())); }
+            (2, 2) => { m.insert("quantity".to_string(), pb_string(r.read_bytes())); }
+            (3, 0) => { m.insert("tradeType".to_string(), Value::Int(r.read_varint() as i64)); }
+            (4, 0) => { m.insert("time".to_string(), Value::Int(r.read_varint() as i64)); }
+            (_, wire) => r.skip(wire),
+        }
+    }
+    Value::Map(m)
+}
+
+fn pb_decode_deals(b: &[u8]) -> Value {
+    let mut r = PbReader::new(b);
+    let mut deals: Vec<Value> = Vec::new();
+    let mut m: HashMap<String, Value> = HashMap::new();
+    while !r.eof() {
+        match r.read_tag() {
+            (1, 2) => deals.push(pb_decode_deal_item(r.read_bytes())),
+            (2, 2) => { m.insert("eventType".to_string(), pb_string(r.read_bytes())); }
+            (_, wire) => r.skip(wire),
+        }
+    }
+    m.insert("deals".to_string(), Value::from(deals));
+    Value::Map(m)
+}
+
+fn pb_decode_spot_kline(b: &[u8]) -> Value {
+    let mut r = PbReader::new(b);
+    let mut m: HashMap<String, Value> = HashMap::new();
+    while !r.eof() {
+        match r.read_tag() {
+            (1, 2) => { m.insert("interval".to_string(), pb_string(r.read_bytes())); }
+            (2, 0) => { m.insert("windowStart".to_string(), Value::Int(r.read_varint() as i64)); }
+            (3, 2) => { m.insert("openingPrice".to_string(), pb_string(r.read_bytes())); }
+            (4, 2) => { m.insert("closingPrice".to_string(), pb_string(r.read_bytes())); }
+            (5, 2) => { m.insert("highestPrice".to_string(), pb_string(r.read_bytes())); }
+            (6, 2) => { m.insert("lowestPrice".to_string(), pb_string(r.read_bytes())); }
+            (7, 2) => { m.insert("volume".to_string(), pb_string(r.read_bytes())); }
+            (8, 2) => { m.insert("amount".to_string(), pb_string(r.read_bytes())); }
+            (9, 0) => { m.insert("windowEnd".to_string(), Value::Int(r.read_varint() as i64)); }
+            (_, wire) => r.skip(wire),
+        }
+    }
+    Value::Map(m)
+}
+
+fn decode_mexc_proto(bytes: &[u8]) -> Value {
+    let mut r = PbReader::new(bytes);
+    let mut m: HashMap<String, Value> = HashMap::new();
+    while !r.eof() {
+        match r.read_tag() {
+            (1, 2) => { m.insert("channel".to_string(), pb_string(r.read_bytes())); }
+            (3, 2) => { m.insert("symbol".to_string(), pb_string(r.read_bytes())); }
+            (4, 2) => { m.insert("symbolId".to_string(), pb_string(r.read_bytes())); }
+            (5, 0) => { m.insert("createTime".to_string(), Value::Int(r.read_varint() as i64)); }
+            (6, 0) => { m.insert("sendTime".to_string(), Value::Int(r.read_varint() as i64)); }
+            (302, 2) => { m.insert("publicIncreaseDepths".to_string(), pb_decode_depths(r.read_bytes())); }
+            (303, 2) => { m.insert("publicLimitDepths".to_string(), pb_decode_depths(r.read_bytes())); }
+            (313, 2) => { m.insert("publicAggreDepths".to_string(), pb_decode_depths(r.read_bytes())); }
+            (301, 2) => { m.insert("publicDeals".to_string(), pb_decode_deals(r.read_bytes())); }
+            (314, 2) => { m.insert("publicAggreDeals".to_string(), pb_decode_deals(r.read_bytes())); }
+            (305, 2) => { m.insert("publicBookTicker".to_string(), pb_decode_book_ticker(r.read_bytes())); }
+            (315, 2) => { m.insert("publicAggreBookTicker".to_string(), pb_decode_book_ticker(r.read_bytes())); }
+            (308, 2) => { m.insert("publicSpotKline".to_string(), pb_decode_spot_kline(r.read_bytes())); }
+            (_, wire) => r.skip(wire),
+        }
+    }
+    Value::Map(m)
+}
+
+/// Wrap JSON object number values in quotes before parsing so big integer ids
+/// and high-precision decimals survive as strings (matches TS `onJsonResponse`).
+fn quote_json_numbers(s: &str) -> String {
+    let b = s.as_bytes();
+    let n = b.len();
+    let mut out: Vec<u8> = Vec::with_capacity(n + 16);
+    let mut i = 0;
+    while i < n {
+        if b[i] == b'"' && i + 1 < n && b[i + 1] == b':' {
+            out.push(b'"');
+            out.push(b':');
+            let start = i + 2;
+            let mut j = start;
+            while j < n && matches!(b[j], b'+' | b'.' | b'0'..=b'9' | b'e' | b'E' | b'-') {
+                j += 1;
+            }
+            if j > start && j < n && (b[j] == b',' || b[j] == b'}') {
+                out.push(b'"');
+                out.extend_from_slice(&b[start..j]);
+                out.push(b'"');
+                out.push(b[j]);
+                i = j + 1;
+                continue;
+            }
+            i += 2;
+            continue;
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8(out).unwrap_or_else(|_| s.to_string())
+}
+
+#[cfg(test)]
+mod random_tests {
+    use super::*;
+
+    #[test]
+    fn random_bytes_is_lowercase_hex_of_requested_length() {
+        let ex = Exchange::new(None);
+        let a = ex.random_bytes(Value::Int(32));
+        let b = ex.random_bytes(Value::Int(32));
+        assert_eq!(a.len(), 64);
+        assert!(a.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f')), "{a}");
+        assert_ne!(a, b, "two calls differ");
+        assert_eq!(ex.random_bytes(Value::Int(0)), "");
+    }
+
+    #[test]
+    fn rand_number_has_requested_digit_count() {
+        let ex = Exchange::new(None);
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..20 {
+            let v = ex.rand_number(Value::Int(12));
+            assert!((0..1_000_000_000_000).contains(&v), "{v}");
+            seen.insert(v);
+        }
+        assert!(seen.len() > 1, "two calls differ");
+        assert_eq!(ex.rand_number(Value::Int(0)), 0);
+    }
+
+    #[test]
+    fn parse_json_value_quotes_object_numbers_and_keeps_array_numbers() {
+        let ex = Exchange::new(None);
+        let parsed = ex.parse_json_value(Value::from(r#"{"orderId":12345678901234567890,"price":0.00010,"arr":[1,2]}"#));
+        assert_eq!(parsed.at("orderId").as_str(), Some("12345678901234567890"));
+        assert_eq!(parsed.at("price").as_str(), Some("0.00010"));
+        assert_eq!(parsed.at("arr").as_array().map(|a| a.len()), Some(2));
+        assert_eq!(parsed.at("arr").as_array().and_then(|a| a.first()).and_then(Value::as_i64), Some(1));
     }
 }

@@ -47,7 +47,7 @@ export default class bittrade extends bittradeRest {
         const requestId = this.sum(this.safeInteger(this.options, 'requestId', 0), 1);
         this.options['requestId'] = requestId;
         this.unlockId();
-        return requestId.toString();
+        return requestId;
     }
     /**
      * @method
@@ -62,21 +62,24 @@ export default class bittrade extends bittradeRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
         // only supports a limit of 150 at this time
-        const messageHash = 'market.' + market['id'] + '.detail';
+        const marketId = this.safeString(market, 'id', '');
+        const messageHash = 'market.' + marketId + '.detail';
         const api = this.safeString(this.options, 'api', 'api');
+        const apiUrls = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const apiWsUrls = this.safeDict(wsUrls, api, {});
         const hostname = { 'hostname': this.hostname };
-        const url = this.implodeParams(this.urls['api']['ws'][api]['public'], hostname);
+        const url = this.implodeParams(apiWsUrls['public'], hostname);
         const requestId = this.requestId();
         const request = {
             'sub': messageHash,
-            'id': requestId,
+            'id': requestId.toString(),
         };
         const subscription = {
-            'id': requestId,
+            'id': requestId.toString(),
             'messageHash': messageHash,
-            'symbol': symbolValue,
+            'symbol': market['symbol'],
             'params': params,
         };
         return await this.watch(url, messageHash, this.extend(request, params), messageHash, subscription);
@@ -111,7 +114,7 @@ export default class bittrade extends bittradeRest {
         const timestamp = this.safeInteger(message, 'ts');
         ticker['timestamp'] = timestamp;
         ticker['datetime'] = this.iso8601(timestamp);
-        const symbol = ticker['symbol'];
+        const symbol = this.safeString(ticker, 'symbol');
         this.tickers[symbol] = ticker;
         client.resolve(ticker, ch);
         return message;
@@ -131,19 +134,23 @@ export default class bittrade extends bittradeRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         // only supports a limit of 150 at this time
-        const messageHash = 'market.' + market['id'] + '.trade.detail';
+        const marketId = this.safeString(market, 'id', '');
+        const messageHash = 'market.' + marketId + '.trade.detail';
         const api = this.safeString(this.options, 'api', 'api');
+        const apiUrls = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const apiWsUrls = this.safeDict(wsUrls, api, {});
         const hostname = { 'hostname': this.hostname };
-        const url = this.implodeParams(this.urls['api']['ws'][api]['public'], hostname);
+        const url = this.implodeParams(apiWsUrls['public'], hostname);
         const requestId = this.requestId();
         const request = {
             'sub': messageHash,
-            'id': requestId,
+            'id': requestId.toString(),
         };
         const subscription = {
-            'id': requestId,
+            'id': requestId.toString(),
             'messageHash': messageHash,
             'symbol': symbolValue,
             'params': params,
@@ -185,7 +192,7 @@ export default class bittrade extends bittradeRest {
         const parts = ch.split('.');
         const marketId = this.safeString(parts, 1);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         let tradesCache = this.safeValue(this.trades, symbol);
         if (tradesCache === undefined) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
@@ -193,7 +200,7 @@ export default class bittrade extends bittradeRest {
             this.trades[symbol] = tradesCache;
         }
         for (let i = 0; i < data.length; i++) {
-            const trade = this.parseTrade(data[i], market);
+            const trade = this.parseTrade(this.safeDict(data, i, {}), market);
             tradesCache.append(trade);
         }
         client.resolve(tradesCache, ch);
@@ -215,19 +222,23 @@ export default class bittrade extends bittradeRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
-        const messageHash = 'market.' + market['id'] + '.kline.' + interval;
+        const marketId = this.safeString(market, 'id', '');
+        const messageHash = 'market.' + marketId + '.kline.' + interval;
         const api = this.safeString(this.options, 'api', 'api');
+        const apiUrls = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const apiWsUrls = this.safeDict(wsUrls, api, {});
         const hostname = { 'hostname': this.hostname };
-        const url = this.implodeParams(this.urls['api']['ws'][api]['public'], hostname);
+        const url = this.implodeParams(apiWsUrls['public'], hostname);
         const requestId = this.requestId();
         const request = {
             'sub': messageHash,
-            'id': requestId,
+            'id': requestId.toString(),
         };
         const subscription = {
-            'id': requestId,
+            'id': requestId.toString(),
             'messageHash': messageHash,
             'symbol': symbolValue,
             'timeframe': timeframe,
@@ -264,7 +275,7 @@ export default class bittrade extends bittradeRest {
         const parts = ch.split('.');
         const marketId = this.safeString(parts, 1);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const interval = this.safeString(parts, 3);
         const timeframe = this.findTimeframe(interval);
         this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
@@ -296,25 +307,29 @@ export default class bittrade extends bittradeRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         // only supports a limit of 150 at this time
         const limitValue = 150;
-        const messageHash = 'market.' + market['id'] + '.mbp.150';
+        const marketId = this.safeString(market, 'id', '');
+        const messageHash = 'market.' + marketId + '.mbp.150';
         const api = this.safeString(this.options, 'api', 'api');
+        const apiUrls = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const apiWsUrls = this.safeDict(wsUrls, api, {});
         const hostname = { 'hostname': this.hostname };
-        const url = this.implodeParams(this.urls['api']['ws'][api]['public'], hostname);
+        const url = this.implodeParams(apiWsUrls['public'], hostname);
         const requestId = this.requestId();
         const request = {
             'sub': messageHash,
-            'id': requestId,
+            'id': requestId.toString(),
         };
         const subscription = {
-            'id': requestId,
+            'id': requestId.toString(),
             'messageHash': messageHash,
             'symbol': symbolValue,
             'limit': limitValue,
             'params': params,
-            'method': this.handleOrderBookSubscription,
+            'method': 'handleOrderBookSubscription',
         };
         const orderbook = await this.watch(url, messageHash, this.extend(request, params), messageHash, subscription);
         return orderbook.limit();
@@ -358,7 +373,8 @@ export default class bittrade extends bittradeRest {
         // unroll the accumulated deltas
         const messages = orderbook.cache;
         for (let i = 0; i < messages.length; i++) {
-            this.handleOrderBookMessage(client, messages[i], orderbook);
+            const messageItem = this.safeDict(messages, i, {});
+            this.handleOrderBookMessage(client, messageItem, orderbook);
         }
         this.orderbooks[symbol] = orderbook;
         client.resolve(orderbook, messageHash);
@@ -370,24 +386,27 @@ export default class bittrade extends bittradeRest {
             const limit = this.safeInteger(subscription, 'limit');
             const params = this.safeDict(subscription, 'params');
             const api = this.safeString(this.options, 'api', 'api');
+            const apiUrls = this.safeDict(this.urls, 'api', {});
+            const wsUrls = this.safeDict(apiUrls, 'ws', {});
+            const apiWsUrls = this.safeDict(wsUrls, api, {});
             const hostname = { 'hostname': this.hostname };
-            const url = this.implodeParams(this.urls['api']['ws'][api]['public'], hostname);
+            const url = this.implodeParams(apiWsUrls['public'], hostname);
             const requestId = this.requestId();
             const request = {
                 'req': messageHash,
-                'id': requestId,
+                'id': requestId.toString(),
             };
             // this is a temporary subscription by a specific requestId
             // it has a very short lifetime until the snapshot is received over ws
             const snapshotSubscription = {
-                'id': requestId,
+                'id': requestId.toString(),
                 'messageHash': messageHash,
                 'symbol': symbol,
                 'limit': limit,
                 'params': params,
-                'method': this.handleOrderBookSnapshot,
+                'method': 'handleOrderBookSnapshot',
             };
-            const orderbook = await this.watch(url, requestId, request, requestId, snapshotSubscription);
+            const orderbook = await this.watch(url, requestId.toString(), request, requestId.toString(), snapshotSubscription);
             return orderbook.limit();
         }
         catch (e) {
@@ -400,11 +419,6 @@ export default class bittrade extends bittradeRest {
         const price = this.safeFloat(delta, 0);
         const amount = this.safeFloat(delta, 1);
         bookside.store(price, amount);
-    }
-    handleDeltas(bookside, deltas) {
-        for (let i = 0; i < deltas.length; i++) {
-            this.handleDelta(bookside, deltas[i]);
-        }
     }
     handleOrderBookMessage(client, message, orderbook) {
         //
@@ -516,21 +530,25 @@ export default class bittrade extends bittradeRest {
         //
         const id = this.safeString(message, 'id');
         if (id === undefined) {
-            return message;
+            return;
         }
         const subscriptionsById = this.indexBy(client.subscriptions, 'id');
         const subscription = this.safeDict(subscriptionsById, id);
         if (subscription !== undefined) {
-            const method = this.safeValue(subscription, 'method');
-            if (method !== undefined) {
-                return method.call(this, client, message, subscription);
+            const method = this.safeString(subscription, 'method');
+            if (method === 'handleOrderBookSnapshot') {
+                this.handleOrderBookSnapshot(client, message, subscription);
+                return;
+            }
+            else if (method === 'handleOrderBookSubscription') {
+                this.handleOrderBookSubscription(client, message, subscription);
+                return;
             }
             // clean up
             if (id in client.subscriptions) {
                 delete client.subscriptions[id];
             }
         }
-        return message;
     }
     handleSystemStatus(client, message) {
         //
