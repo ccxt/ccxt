@@ -547,6 +547,11 @@ export default class hollaex extends Exchange {
             const networkId = networkIds[j];
             const networkEntry = this.safeDict (rawNetworks, networkId);
             const networkCode = this.networkIdToCode (networkId, code);
+            // tokens can pay the withdrawal fee in the network coin (link on eth pays eth)
+            let networkFee: Num = undefined;
+            if (this.safeString (networkEntry, 'symbol') === id) {
+                networkFee = this.safeNumber (networkEntry, 'value');
+            }
             if (networkCode !== undefined) {
                 networks[networkCode] = {
                     'id': networkId,
@@ -554,7 +559,7 @@ export default class hollaex extends Exchange {
                     'active': this.safeBool (networkEntry, 'active'),
                     'deposit': undefined,
                     'withdraw': undefined,
-                    'fee': this.safeNumber (networkEntry, 'value'),
+                    'fee': networkFee,
                     'precision': undefined,
                     'limits': {
                         'withdraw': {
@@ -2100,7 +2105,10 @@ export default class hollaex extends Exchange {
                     throw new ArgumentsRequired (this.id + ' requires a networkCode argument');
                 }
                 const networkCodeUpper = networkCode.toUpperCase (); // default to the upper case network code
-                const withdrawalFee = this.safeNumber (value, 'value');
+                let withdrawalFee: Num = undefined;
+                if (currencyId === this.safeString (fee, 'symbol')) {
+                    withdrawalFee = this.safeNumber (value, 'value');
+                }
                 networks[networkCodeUpper] = {
                     'deposit': undefined,
                     'withdraw': withdrawalFee,
