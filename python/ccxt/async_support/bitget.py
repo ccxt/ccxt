@@ -8,7 +8,7 @@ from ccxt.abstract.bitget import ImplicitAPI
 import asyncio
 import hashlib
 import json
-from ccxt.base.types import Balances, BorrowInterest, Conversion, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, IsolatedBorrowRate, LedgerEntry, Leverage, LeverageTier, Liquidation, LongShortRatio, MarginMode, MarginModification, MarginLoan, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import Balances, BorrowInterest, Bool, Conversion, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, IsolatedBorrowRate, LedgerEntry, Leverage, LeverageTier, Liquidation, LongShortRatio, MarginMode, MarginModification, MarginLoan, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -16,6 +16,7 @@ from ccxt.base.errors import AccountSuspended
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import MarketClosed
 from ccxt.base.errors import RestrictedLocation
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidAddress
@@ -35,7 +36,7 @@ from ccxt.base.precise import Precise
 
 class bitget(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bitget, self).describe(), {
             'id': 'bitget',
             'name': 'Bitget',
@@ -1634,6 +1635,7 @@ class bitget(Exchange, ImplicitAPI):
                     'invalid start time': BadRequest,  # start time is a date 30 days ago; or start time is a date in the future
                     'invalid end time': BadRequest,  # end time is a date 30 days ago; or end time is a date in the future
                     '20003': ExchangeError,  # operation failed, {"status":"error","ts":1595730308979,"err_code":"bad-request","err_msg":"20003"}
+                    '25102': MarketClosed,  # {"code":"25102","msg":"The symbol is currently suspended. Please refer to official announcements for the specific reopening time.","requestTime":1796138515891,"data":null}
                     '01001': ExchangeError,  # order failed, {"status":"fail","err_code":"01001","err_msg":"系统异常，请稍后重试"}
                     '40085': PermissionDenied,  # {"code":"40085","msg":"You are in Unified Account mode, and the Classic Account API is not supported at this time","requestTime":1790329761103,"data":null}
                     '40024': RestrictedLocation,  # {"code":"40024","msg":"The currency is a regional currency and does not meet the purchase conditions.","requestTime":1765282460733,"data":null}
@@ -2069,8 +2071,8 @@ class bitget(Exchange, ImplicitAPI):
             # }
         productType = self.safe_string_2(paramsSubType, 'productType', 'category', defaultProductType)
         if (productType is None) and (market is not None):
-            settle = market['settle']
-            if market['spot'] is True:
+            settle = self.safe_string(market, 'settle')
+            if self.safe_bool(market, 'spot', False):
                 marginMode = None
                 marginMode, paramsSubType = self.handle_margin_mode_and_params('handleProductTypeAndParams', paramsSubType)
                 if marginMode is not None:
@@ -2097,7 +2099,8 @@ class bitget(Exchange, ImplicitAPI):
     async def handle_uta_and_params(self, params: dict, methodName: Str, defaultValue: bool = False) -> list:
         uta, paramsUta = self.handle_option_and_params(params, methodName, 'uta')
         if uta is not None:
-            return [uta, paramsUta]
+            utaFlag = self.safe_bool([uta], 0)
+            return [(utaFlag is True), paramsUta]
         if self.check_required_credentials(False):
             # use the api to determine if the account is uta or not
             accountIsUTa = False
@@ -2152,7 +2155,7 @@ class bitget(Exchange, ImplicitAPI):
             await self.load_time_difference()
         stock, paramsStock = self.handle_option_bool_and_params(params, 'fetchMarkets', 'stock', False)
         uta, paramsUTA = await self.handle_uta_and_params(paramsStock, 'fetchMarkets', False)
-        if (stock is True) or (uta is True):
+        if stock or (uta is True):
             return await self.fetch_uta_markets(paramsUTA)
         return await self.fetch_default_markets(paramsUTA)
 
@@ -2289,13 +2292,14 @@ class bitget(Exchange, ImplicitAPI):
             if (base is None) or (quote is None):
                 continue
             parsedMarket = self.parse_market(market)
-            if (parsedMarket is not None) and parsedMarket['spot']:
-                marketId = parsedMarket['id']
+            if (parsedMarket is not None) and self.safe_bool(parsedMarket, 'spot', False):
+                marketId = self.safe_string(parsedMarket, 'id', '')
                 instrument = self.safe_dict(spotInstruments, marketId)
                 if instrument is not None:
-                    parsedInstrument = self.parse_market(instrument)
-                    if parsedInstrument is not None:
-                        parsedMarket['stock'] = parsedInstrument['stock']
+                    # only the stock flag is needed, read it directly instead of re-parsing the whole instrument
+                    assetType = self.safe_string_lower(instrument, 'symbolType')
+                    isReality = (self.safe_string_lower(instrument, 'isReality') == 'yes')
+                    parsedMarket['stock'] = (assetType == 'stock') or ((assetType is None) and isReality)
             result.append(parsedMarket)
         return result
 
@@ -2364,7 +2368,7 @@ class bitget(Exchange, ImplicitAPI):
             if symbolType == 'perpetual':
                 type = 'swap'
                 swap = True
-                symbol = symbol + ':' + settle
+                symbol = base + '/' + quote + ':' + settle
             elif symbolType == 'delivery':
                 expiry = self.safe_integer(market, 'deliveryTime')
                 expiryIso = self.iso8601(expiry)
@@ -2373,26 +2377,29 @@ class bitget(Exchange, ImplicitAPI):
                 yearPart = self.safe_string(expiryParts, 0, '')
                 dayPart = self.safe_string(expiryParts, 2, '')
                 year = yearPart[2:4]
-                month = self.safe_string(expiryParts, 1)
+                month = expiryParts[1]
                 day = dayPart[0:2]
-                expiryString = year + month + day
+                monthDay = month + day
+                expiryString = year + monthDay
                 type = 'future'
                 future = True
-                symbol = symbol + ':' + settle + '-' + expiryString
+                symbol = base + '/' + quote + ':' + settle + '-' + expiryString
             contract = True
             inverse = (base == settle)
             linear = not inverse
-            priceDecimals = self.safe_integer(market, 'pricePlace')
-            amountDecimals = self.safe_integer(market, 'volumePlace')
-            priceStep = self.safe_string(market, 'priceEndStep')
-            amountStep = self.safe_string(market, 'sizeMultiplier')
-            precise = Precise(priceStep)
-            precise.decimals = max(precise.decimals, priceDecimals)
+            pricePlaces = self.safe_integer(market, 'pricePlace')
+            volumePlaces = self.safe_integer(market, 'volumePlace')
+            priceEndStep = self.safe_string(market, 'priceEndStep')
+            sizeMultiplier = self.safe_string(market, 'sizeMultiplier')
+            precise = Precise(priceEndStep)
+            if pricePlaces is not None:
+                precise.decimals = max(precise.decimals, pricePlaces)
             precise.reduce()
             priceString = str(precise)
             pricePrecision = self.parse_number(priceString)
-            preciseAmount = Precise(amountStep)
-            preciseAmount.decimals = max(preciseAmount.decimals, amountDecimals)
+            preciseAmount = Precise(sizeMultiplier)
+            if volumePlaces is not None:
+                preciseAmount.decimals = max(preciseAmount.decimals, volumePlaces)
             preciseAmount.reduce()
             amountString = str(preciseAmount)
             amountPrecision = self.parse_number(amountString)
@@ -2639,7 +2646,7 @@ class bitget(Exchange, ImplicitAPI):
             if symbolType == 'perpetual':
                 type = 'swap'
                 swap = True
-                symbol = symbol + ':' + settle
+                symbol = base + '/' + quote + ':' + settle
             elif symbolType == 'delivery':
                 expiry = self.safe_integer(market, 'deliveryTime')
                 expiryIso = self.iso8601(expiry)
@@ -2648,12 +2655,13 @@ class bitget(Exchange, ImplicitAPI):
                 yearPart = self.safe_string(expiryParts, 0, '')
                 dayPart = self.safe_string(expiryParts, 2, '')
                 year = yearPart[2:4]
-                month = self.safe_string(expiryParts, 1)
+                month = expiryParts[1]
                 day = dayPart[0:2]
-                expiryString = year + month + day
+                monthDay = month + day
+                expiryString = year + monthDay
                 type = 'future'
                 future = True
-                symbol = symbol + ':' + settle + '-' + expiryString
+                symbol = base + '/' + quote + ':' + settle + '-' + expiryString
             contract = True
             inverse = (base == settle)
             linear = not inverse
@@ -2779,14 +2787,11 @@ class bitget(Exchange, ImplicitAPI):
         code = self.safe_currency_code(id)
         chains = self.safe_list(entry, 'chains', [])
         networks = {}
-        withdraw = None
-        deposit = None
+        withdraw = False
+        deposit = False
         chainsLength = len(chains)
-        if chainsLength == 0:
-            withdraw = False
-            deposit = False
         for j in range(0, chainsLength):
-            chain = self.safe_dict(chains, j)
+            chain = self.safe_dict(chains, j, {})
             networkId = self.safe_string(chain, 'chain')
             network = self.network_id_to_code(networkId, code)
             if network is None:
@@ -2796,8 +2801,8 @@ class bitget(Exchange, ImplicitAPI):
             rechargeableString = self.safe_string(chain, 'rechargeable')
             withdrawable = (withdrawableString == 'true')
             rechargeable = (rechargeableString == 'true')
-            withdraw = withdrawable if (withdraw is None) else (withdraw or withdrawable)
-            deposit = rechargeable if (deposit is None) else (deposit or rechargeable)
+            withdraw = withdraw or withdrawable
+            deposit = deposit or rechargeable
             withdrawMinScale = self.safe_string(chain, 'withdrawMinScale')
             precision = self.parse_precision(withdrawMinScale)
             networks[network] = {
@@ -2875,7 +2880,7 @@ class bitget(Exchange, ImplicitAPI):
         response = None
         marginMode = None
         productType = None
-        uta = None
+        uta = False
         paramsMarginMode = None
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchMarketLeverageTiers', params, 'isolated')
         productType, paramsMarginMode = self.handle_product_type_and_params(market, paramsMarginMode)
@@ -2887,7 +2892,7 @@ class bitget(Exchange, ImplicitAPI):
             request['symbol'] = market['id']
             request['category'] = productType
             response = await self.publicUtaGetV3MarketPositionTier(self.extend(request, paramsMarginMode))
-        elif (market['swap'] is True) or (market['future'] is True):
+        elif (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)):
             request['productType'] = productType
             request['symbol'] = market['id']
             response = await self.publicMixGetV2MixMarketQueryPositionLever(self.extend(request, paramsMarginMode))
@@ -3031,7 +3036,7 @@ class bitget(Exchange, ImplicitAPI):
         tiers = []
         minNotional = 0
         for i in range(0, len(info)):
-            item = info[i]
+            item = self.safe_dict(info, i, {})
             minimumNotional = self.safe_number_2(item, 'startUnit', 'minTierValue')
             if minimumNotional is not None:
                 minNotional = minimumNotional
@@ -3560,7 +3565,7 @@ class bitget(Exchange, ImplicitAPI):
         isStock = market['stock']
         paramsStock = self.omit(paramsProductType, 'stock')
         uta, paramsUTA = await self.handle_uta_and_params(paramsStock, 'fetchOrderBook', False)
-        isStockSpot = isStock and market['spot']
+        isStockSpot = isStock and (market['spot'] is True)
         isStockOrUta = (isStockSpot or (uta is True))
         if isStockSpot:
             if limit is not None:
@@ -3571,7 +3576,7 @@ class bitget(Exchange, ImplicitAPI):
         elif uta is True:
             request['category'] = productType
             response = await self.publicUtaGetV3MarketOrderbook(self.extend(request, paramsUTA))
-        elif market['spot'] is True:
+        elif self.safe_bool(market, 'spot', False):
             response = await self.publicSpotGetV2SpotMarketOrderbook(self.extend(request, paramsUTA))
         else:
             request['productType'] = productType
@@ -3776,11 +3781,11 @@ class bitget(Exchange, ImplicitAPI):
         isStock = market['stock']
         paramsStock = self.omit(paramsProductType, 'stock')
         uta, paramsUTA = await self.handle_uta_and_params(paramsStock, 'fetchTicker', False)
-        isStockOrUta = ((isStock and market['spot']) or (uta is True))
+        isStockOrUta = ((isStock and (market['spot'] is True)) or (uta is True))
         if isStockOrUta:
             request['category'] = productType
             response = await self.publicUtaGetV3MarketTickers(self.extend(request, paramsUTA))
-        elif market['spot'] is True:
+        elif self.safe_bool(market, 'spot', False):
             response = await self.publicSpotGetV2SpotMarketTickers(self.extend(request, paramsUTA))
         else:
             request['productType'] = productType
@@ -3909,7 +3914,7 @@ class bitget(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_ticker(data[0], market)
+        return self.parse_ticker(self.safe_dict(data, 0, {}), market)
 
     async def fetch_mark_price(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -3928,14 +3933,14 @@ class bitget(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         response = None
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' fetchMarkPrice() is not supported for spot markets')
         else:
             productType, paramsProductType = self.handle_product_type_and_params(market, params)
             request['productType'] = productType
             response = await self.publicMixGetV2MixMarketSymbolPrice(self.extend(request, paramsProductType))
         data = self.safe_list(response, 'data', [])
-        return self.parse_ticker(data[0], market)
+        return self.parse_ticker(self.safe_dict(data, 0, {}), market)
 
     async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -3981,7 +3986,7 @@ class bitget(Exchange, ImplicitAPI):
                     request['symbol'] = self.safe_string(market, 'id')
             if isStock:
                 request['category'] = 'SPOT'
-            elif not ('category' in request):
+            else:
                 request['category'] = productType
             response = await self.publicUtaGetV3MarketTickers(self.extend(request, paramsUTA))
         elif type == 'spot' and passedSubType is None:
@@ -3989,12 +3994,12 @@ class bitget(Exchange, ImplicitAPI):
         else:
             request['productType'] = productType
             response = await self.publicMixGetV2MixMarketTickers(self.extend(request, paramsUTA))
-        symbolsResolved = symbols
+        symbolsResolved = []
         if isStock and (symbols is None):
             # for returning only tokenized stock symbols
-            symbolsResolved = []
-            for i in range(0, len(self.symbols)):
-                symbol = self.symbols[i]
+            allSymbols = self.symbols
+            for i in range(0, len(allSymbols)):
+                symbol = allSymbols[i]
                 entry = self.market(symbol)
                 isStockMarket = self.safe_bool(entry, 'stock', False)
                 if isStockMarket:
@@ -4118,7 +4123,9 @@ class bitget(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_tickers(data, symbolsResolved)
+        if isStock and (symbols is None):
+            return self.parse_tickers(data, symbolsResolved)
+        return self.parse_tickers(data, symbols)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -4243,20 +4250,22 @@ class bitget(Exchange, ImplicitAPI):
         posMode = self.safe_string(trade, 'posMode')
         category = self.safe_string(trade, 'category')
         isFeeStructure = (posMode is not None) or (category is not None)
-        feeStructure = feeDetail[0] if isFeeStructure else feeDetail
+        feeStructure = self.safe_value(feeDetail, 0) if isFeeStructure else feeDetail
         if feeStructure is not None:
             feeCoin = self.safe_string(feeStructure, 'feeCoin')
             currencyCode = self.safe_currency_code(feeCoin)
+            feeCostString = self.safe_string_2(feeStructure, 'totalFee', 'fee')
+            # classic endpoints return a negative totalFee together with a deduction flag
+            # uta endpoints return a positive fee and no deduction flag, so it is used as is
+            deductionString = self.safe_string(feeStructure, 'deduction')
+            shouldNegate = (deductionString is not None) and (deductionString != 'yes')
+            feeCostSigned = feeCostString
+            if shouldNegate:
+                feeCostSigned = Precise.string_neg(feeCostString)
             fee = {
                 'currency': currencyCode,
+                'cost': feeCostSigned,
             }
-            feeCostString = self.safe_string_2(feeStructure, 'totalFee', 'fee')
-            deductionString = self.safe_string(feeStructure, 'deduction')
-            deduction = (deductionString == 'yes')
-            if deduction:
-                fee['cost'] = feeCostString
-            else:
-                fee['cost'] = Precise.string_neg(feeCostString)
         return self.safe_trade({
             'info': trade,
             'id': self.safe_string_2(trade, 'tradeId', 'execId'),
@@ -4300,7 +4309,7 @@ class bitget(Exchange, ImplicitAPI):
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchTrades', 'paginate', False)
         market = self.market(symbol)
         isStock = market['stock']
-        isStockSpot = isStock and market['spot']
+        isStockSpot = isStock and (market['spot'] is True)
         paramsPaginate = self.omit(paramsPaginate, 'stock')
         if paginate:
             if isStockSpot:
@@ -4309,13 +4318,13 @@ class bitget(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        uta = None
+        uta = False
         uta, paramsPaginate = await self.handle_uta_and_params(paramsPaginate, 'fetchTrades', False)
         isStockOrUta = (isStockSpot or (uta is True))
         if limit is not None:
             if isStockOrUta:
                 request['limit'] = min(limit, 100)
-            elif market['contract'] is True:
+            elif self.safe_bool(market, 'contract', False):
                 request['limit'] = min(limit, 1000)
             else:
                 request['limit'] = limit
@@ -4338,7 +4347,7 @@ class bitget(Exchange, ImplicitAPI):
                     productType = 'MARGIN'
             request['category'] = productType
             response = await self.publicUtaGetV3MarketFills(self.extend(request, paramsPaginate))
-        elif market['spot'] is True:
+        elif self.safe_bool(market, 'spot', False):
             spotOptions = self.safe_dict(options, 'spot', {})
             defaultSpotMethod = self.safe_string(spotOptions, 'method', 'publicSpotGetV2SpotMarketFillsHistory')
             spotMethod = self.safe_string(paramsPaginate, 'method', defaultSpotMethod)
@@ -4439,7 +4448,7 @@ class bitget(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        uta = None
+        uta = False
         paramsUTA = None
         uta, paramsUTA = await self.handle_uta_and_params(params, 'fetchTradingFee', False)
         if uta is True:
@@ -4462,7 +4471,7 @@ class bitget(Exchange, ImplicitAPI):
             return self.parse_trading_fee(utaData, market)
         marginMode = None
         marginMode, paramsUTA = self.handle_margin_mode_and_params('fetchTradingFee', paramsUTA)
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             if marginMode is not None:
                 request['businessType'] = 'margin'
             else:
@@ -4507,7 +4516,7 @@ class bitget(Exchange, ImplicitAPI):
         paramsMarginMode = None
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchTradingFees', params)
         marketType, paramsMarginMode = self.handle_market_type_and_params('fetchTradingFees', None, paramsMarginMode)
-        uta = None
+        uta = False
         uta, paramsMarginMode = await self.handle_uta_and_params(paramsMarginMode, 'fetchTradingFees', False)
         if uta is True:
             utaMargin = self.safe_bool(paramsMarginMode, 'margin', False)
@@ -4542,7 +4551,7 @@ class bitget(Exchange, ImplicitAPI):
             rows = self.safe_list(utaResponse, 'data', [])
             utaResult = {}
             for i in range(0, len(rows)):
-                entry = rows[i]
+                entry = self.safe_dict(rows, i, {})
                 entryMarketId = self.safe_string(entry, 'symbol')
                 if (entryMarketId is None) or (self.markets_by_id is None) or not (entryMarketId in self.markets_by_id):
                     continue  # skip ids missing from the loaded market map, a raw id must not become a unified symbol key
@@ -4562,7 +4571,7 @@ class bitget(Exchange, ImplicitAPI):
         elif (marketType == 'swap') or (marketType == 'future'):
             productType = None
             productType, paramsMarginMode = self.handle_product_type_and_params(None, paramsMarginMode)
-            paramsMarginMode['productType'] = productType
+            paramsMarginMode = self.extend(paramsMarginMode, {'productType': productType})
             response = await self.publicMixGetV2MixMarketContracts(paramsMarginMode)
         else:
             raise NotSupported(self.id + ' does not support ' + marketType + ' market')
@@ -4640,7 +4649,7 @@ class bitget(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         result = {}
         for i in range(0, len(data)):
-            entry = data[i]
+            entry = self.safe_dict(data, i, {})
             marketId = self.safe_string(entry, 'symbol')
             symbol = self.safe_symbol(marketId, None, None, marketType)
             market = self.market(symbol)
@@ -4671,8 +4680,8 @@ class bitget(Exchange, ImplicitAPI):
         #         "1399132.341"
         #     ]
         #
-        inverse = self.safe_bool(market, 'inverse')
-        volumeIndex = 6 if (inverse is True) else 5
+        inverse = self.safe_bool(market, 'inverse', False)
+        volumeIndex = 6 if inverse else 5
         return [
             self.safe_integer(ohlcv, 0),
             self.safe_number(ohlcv, 1),
@@ -4728,18 +4737,18 @@ class bitget(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         isStock = market['stock']
-        isStockSpot = isStock and market['spot']
+        isStockSpot = isStock and (market['spot'] is True)
         paramsStock = self.omit(paramsUTA, 'stock')
         marketType = None
         timeframes = None
         timeframesOption = self.handle_option('fetchOHLCV', 'timeframes')
         isStockOrUta = (isStockSpot or (uta is True))
         if isStockOrUta:
-            timeframes = timeframesOption['uta']
+            timeframes = self.safe_dict(timeframesOption, 'uta')
             request['interval'] = self.safe_string(timeframes, timeframe, timeframe)
         else:
-            marketType = 'spot' if (market['spot'] is True) else 'swap'
-            timeframes = timeframesOption[marketType]
+            marketType = 'spot' if (self.safe_bool(market, 'spot', False)) else 'swap'
+            timeframes = self.safe_dict(timeframesOption, marketType)
             request['granularity'] = self.safe_string(timeframes, timeframe, timeframe)
         msInDay = 86400000
         now = self.milliseconds()
@@ -4752,7 +4761,7 @@ class bitget(Exchange, ImplicitAPI):
         # - https://www.bitget.com/api-doc/spot/market/Get-Candle-Data#request-parameters
         # - https://www.bitget.com/api-doc/contract/market/Get-Candle-Data#description
         key = 'swap'
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             key = 'spot'
         ohlcOptions = self.safe_dict(self.options['fetchOHLCV'], key, {})
         maxLimitPerTimeframe = self.safe_dict(ohlcOptions, 'maxLimitPerTimeframe', {})
@@ -4770,13 +4779,14 @@ class bitget(Exchange, ImplicitAPI):
         historicalEndpointNeeded = (useHistoryEndpoint is True)
         # exchange aligns from endTime, so it's important, not startTime
         # startTime is supported only on "recent" endpoint, not on "historical" endpoint
-        calculatedStartTime = None
-        calculatedEndTime = None
+        # the end time stays at now when neither since nor until is given, hasEndTime tells both cases apart
+        hasEndTime = (since is not None) or (until is not None)
+        calculatedEndTime = now
         if since is not None:
-            calculatedStartTime = since
             request['startTime'] = since
             if until is None:
-                calculatedEndTime = self.sum(since, recentDuration)
+                sinceEndTime = self.sum(since, recentDuration)
+                calculatedEndTime = sinceEndTime
                 if since > now - recentDuration:
                     calculatedEndTime = now
                 request['endTime'] = calculatedEndTime
@@ -4788,7 +4798,6 @@ class bitget(Exchange, ImplicitAPI):
             request['endTime'] = untilEndTime
             if since is None:
                 untilStartTime = untilEndTime - recentDuration
-                calculatedStartTime = untilStartTime
                 # we do not need to set "startTime" here
                 if (recentEndpointAvailableDays is not None) and (untilStartTime <= now - (recentEndpointAvailableDays - 1) * msInDay):
                     historicalEndpointNeeded = True
@@ -4797,15 +4806,15 @@ class bitget(Exchange, ImplicitAPI):
             historicalLimit = maxLimitForHistoryEndpoint if (recentLimit > maxLimitForHistoryEndpoint) else recentLimit
             limitResolved = historicalLimit
             historicalDuration = historicalLimit * duration
-            calculatedStartTime = calculatedEndTime - historicalDuration
-            request['startTime'] = calculatedStartTime
-            # for contract, maximum 90 days allowed between start-end times
-            if market['spot'] is not True:
-                maxDistanceForContracts = 90 * msInDay
-                # endTime - startTime is historicalDuration here; an undefined endTime never passed this check
-                if (calculatedEndTime is not None) and (historicalDuration > maxDistanceForContracts):
-                    calculatedEndTime = self.sum(calculatedStartTime, maxDistanceForContracts)
-                    request['endTime'] = calculatedEndTime
+            if hasEndTime:
+                historicalStartTime = calculatedEndTime - historicalDuration
+                request['startTime'] = historicalStartTime
+                # for contract, maximum 90 days allowed between start-end times
+                if not self.safe_bool(market, 'spot', False):
+                    maxDistanceForContracts = 90 * msInDay
+                    # endTime - startTime is historicalDuration here
+                    if historicalDuration > maxDistanceForContracts:
+                        request['endTime'] = self.sum(historicalStartTime, maxDistanceForContracts)
         # we need to set limit to safely cover the period
         request['limit'] = limitResolved
         # make request
@@ -4825,7 +4834,7 @@ class bitget(Exchange, ImplicitAPI):
                 response = await self.publicUtaGetV3MarketHistoryCandles(self.extend(request, paramsProductType))
             else:
                 response = await self.publicUtaGetV3MarketCandles(self.extend(request, paramsProductType))
-        elif market['spot'] is True:
+        elif self.safe_bool(market, 'spot', False):
             # checks if we need history endpoint
             if historicalEndpointNeeded:
                 response = await self.publicSpotGetV2SpotMarketHistoryCandles(self.extend(request, paramsProductType))
@@ -4856,9 +4865,8 @@ class bitget(Exchange, ImplicitAPI):
                         extended['limit'] = 1000
                         limitResolved = 1000
                     response = await self.publicMixGetV2MixMarketCandles(extended)
-        if response == '':
-            return []  # happens when a new token is listed
         #  [ ["1645911960000","39406","39407","39374.5","39379","35.526","1399132.341"] ]
+        # an empty-string response (a newly listed token) reads as no candles below
         candles = []
         if isinstance(response, list):
             candles = response
@@ -4891,7 +4899,7 @@ class bitget(Exchange, ImplicitAPI):
         marginMode = None
         response = None
         stock, paramsStock = self.handle_option_bool_and_params(params, 'fetchBalance', 'stock', False)
-        uta = None
+        uta = False
         paramsUTA = None
         uta, paramsUTA = await self.handle_uta_and_params(paramsStock, 'fetchBalance', False)
         isStock = (stock is True)
@@ -5057,7 +5065,7 @@ class bitget(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_balance(data)
+        return self.parse_balance_list(data)
 
     def parse_uta_balance(self, balance: list[dict], response: dict | None = None) -> Balances:
         info = response if (response is not None) else balance
@@ -5098,7 +5106,7 @@ class bitget(Exchange, ImplicitAPI):
                 result[code] = account
         return self.safe_balance(result)
 
-    def parse_balance(self, balance: object) -> Balances:
+    def parse_balance_list(self, balance: list[dict]) -> Balances:
         result = {'info': balance}
         #
         # spot
@@ -5436,19 +5444,20 @@ class bitget(Exchange, ImplicitAPI):
                 'cost': self.parse_number(Precise.string_neg(feeCostString)),
                 'currency': marketResolved['settle'],
             }
-        feeDetail = self.safe_value(order, 'feeDetail')
         category = self.safe_string(order, 'category')
         uta = (category is not None)
         if uta:
+            feeDetail = self.safe_value(order, 'feeDetail')
             feeResult = self.safe_dict(feeDetail, 0, {})
             utaFee = self.safe_string(feeResult, 'fee')
             fee = {
-                'cost': self.parse_number(Precise.string_neg(utaFee)),
+                'cost': self.parse_number(utaFee),
                 'currency': marketResolved['settle'],
             }
         else:
-            if feeDetail is not None:
-                parsedFeeDetail = json.loads(feeDetail)
+            feeDetailStr = self.safe_string(order, 'feeDetail')
+            if feeDetailStr is not None:
+                parsedFeeDetail = json.loads(feeDetailStr)
                 feeValues = list(parsedFeeDetail.values())
                 feeObject = None
                 for i in range(0, len(feeValues)):
@@ -5501,7 +5510,7 @@ class bitget(Exchange, ImplicitAPI):
             # so the side of the reduceOnly order is inversed
         orderType = self.safe_string(order, 'orderType')
         isBuyMarket = (side == 'buy') and (orderType == 'market')
-        if (marketResolved['spot'] is True) and isBuyMarket:
+        if (self.safe_bool(marketResolved, 'spot', False)) and isBuyMarket:
             # as noted in top comment, for 'buy market' the 'size' field is COST, not AMOUNT
             size = self.safe_string(order, 'baseVolume')
         return self.safe_order({
@@ -5548,7 +5557,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         req = {
             'createMarketBuyOrderRequiresPrice': False,
@@ -5608,7 +5617,7 @@ class bitget(Exchange, ImplicitAPI):
         marginParams = self.handle_margin_mode_and_params('createOrder', params)
         marginMode = marginParams[0]
         isStock = market['stock']
-        isStockSpot = isStock and market['spot']
+        isStockSpot = isStock and (market['spot'] is True)
         paramsStock = self.omit(params, 'stock')
         triggerPrice = self.safe_number_2(paramsStock, 'stopPrice', 'triggerPrice')
         stopLossTriggerPrice = self.safe_number(paramsStock, 'stopLossPrice')
@@ -5639,7 +5648,7 @@ class bitget(Exchange, ImplicitAPI):
                 response = await self.privateUtaPostV3TradePlaceOrder(request)
         else:
             request = self.create_order_request(symbol, type, side, amount, price, paramsUTA)
-            if market['spot'] is True:
+            if self.safe_bool(market, 'spot', False):
                 if isTriggerOrder:
                     response = await self.privateSpotPostV2SpotTradePlacePlanOrder(request)
                 elif marginMode == 'isolated':
@@ -5667,7 +5676,7 @@ class bitget(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     def create_uta_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
@@ -5920,10 +5929,8 @@ class bitget(Exchange, ImplicitAPI):
                     if tpLimitPrice is not None:
                         request['presetStopSurplusExecutePrice'] = self.price_to_precision(symbol, tpLimitPrice)
             if not isStopLossOrTakeProfitTrigger:
-                if marginMode is None:
-                    marginMode = 'cross'
                 marginModeRequest = 'isolated'
-                if marginMode == 'cross':
+                if (marginMode is None) or (marginMode == 'cross'):
                     marginModeRequest = 'crossed'
                 request['marginMode'] = marginModeRequest
                 requestSide = side
@@ -5990,8 +5997,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         ordersRequests = []
-        firstOrder = self.safe_dict(orders, 0)
-        symbol = self.safe_string(firstOrder, 'symbol')
+        symbol = None
         marginMode = None
         for i in range(0, len(orders)):
             rawOrder = self.safe_dict(orders, i)
@@ -6051,14 +6057,13 @@ class bitget(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        uta = None
+        uta = False
         paramsUTA = None
         uta, paramsUTA = await self.handle_uta_and_params(params, 'createOrders', False)
         if uta is True:
             return await self.create_uta_orders(orders, paramsUTA)
         ordersRequests = []
-        firstOrder = self.safe_dict(orders, 0)
-        symbol = self.safe_string(firstOrder, 'symbol')
+        symbol = None
         marginMode = None
         for i in range(0, len(orders)):
             rawOrder = self.safe_dict(orders, i)
@@ -6089,11 +6094,9 @@ class bitget(Exchange, ImplicitAPI):
             'orderList': ordersRequests,
         }
         response = None
-        if (market['swap'] is True) or (market['future'] is True):
-            if marginMode is None:
-                marginMode = 'cross'
+        if (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)):
             marginModeRequest = 'isolated'
-            if marginMode == 'cross':
+            if (marginMode is None) or (marginMode == 'cross'):
                 marginModeRequest = 'crossed'
             request['marginMode'] = marginModeRequest
             request['marginCoin'] = market['settleId']
@@ -6208,7 +6211,7 @@ class bitget(Exchange, ImplicitAPI):
         paramsOmitted = self.omit(params, ['stopPrice', 'triggerType', 'stopLossPrice', 'takeProfitPrice', 'stopLoss', 'takeProfit', 'clientOrderId', 'trailingTriggerPrice', 'trailingPercent'])
         response = None
         productType = None
-        uta = None
+        uta = False
         productType, paramsOmitted = self.handle_product_type_and_params(market, paramsOmitted)
         uta, paramsOmitted = await self.handle_uta_and_params(paramsOmitted, 'editOrder', False)
         if uta is True:
@@ -6239,7 +6242,7 @@ class bitget(Exchange, ImplicitAPI):
                 if price is not None:
                     request['price'] = self.price_to_precision(symbol, price)
                 response = await self.privateUtaPostV3TradeModifyOrder(self.extend(request, paramsOmitted))
-        elif market['spot'] is True:
+        elif self.safe_bool(market, 'spot', False):
             cost = self.safe_string(paramsOmitted, 'cost')
             paramsOmitted = self.omit(paramsOmitted, 'cost')
             editMarketBuyOrderRequiresPrice = self.safe_bool(self.options, 'editMarketBuyOrderRequiresPrice', True)
@@ -6270,8 +6273,8 @@ class bitget(Exchange, ImplicitAPI):
                 request['symbol'] = market['id']
                 response = await self.privateSpotPostV2SpotTradeCancelReplaceOrder(self.extend(request, paramsOmitted))
         else:
-            if (market['swap'] is not True) and (market['future'] is not True):
-                raise NotSupported(self.id + ' editOrder() does not support ' + market['type'] + ' orders')
+            if (not self.safe_bool(market, 'swap', False)) and (not self.safe_bool(market, 'future', False)):
+                raise NotSupported(self.id + ' editOrder() does not support ' + self.safe_string(market, 'type', '') + ' orders')
             request['symbol'] = market['id']
             request['productType'] = productType
             if not isTakeProfitOrder and not isStopLossOrder:
@@ -6337,7 +6340,7 @@ class bitget(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -6374,18 +6377,18 @@ class bitget(Exchange, ImplicitAPI):
         paramsMarginMode = None
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('cancelOrder', params)
         isStock = market['stock']
-        isStockSpot = isStock and market['spot']
+        isStockSpot = isStock and (market['spot'] is True)
         paramsMarginMode = self.omit(paramsMarginMode, 'stock')
         request = {}
-        trailing = self.safe_bool(paramsMarginMode, 'trailing')
+        trailing = self.safe_bool(paramsMarginMode, 'trailing', False)
         trigger = self.safe_bool_2(paramsMarginMode, 'stop', 'trigger')
         paramsMarginMode = self.omit(paramsMarginMode, ['stop', 'trigger', 'trailing'])
-        if not ((market['spot'] is True) and (trigger is True)):
+        if not ((self.safe_bool(market, 'spot', False)) and (trigger is True)):
             request['symbol'] = market['id']
-        uta = None
+        uta = False
         uta, paramsMarginMode = await self.handle_uta_and_params(paramsMarginMode, 'cancelOrder', False)
         isStockOrUta = (isStockSpot or (uta is True))
-        isPlanOrder = (trigger is True) or (trailing is True)
+        isPlanOrder = (trigger is True) or trailing
         isContract = (market['swap'] is True) or (market['future'] is True)
         isContractTriggerEndpoint = isContract and isPlanOrder and not isStockOrUta
         clientOrderId = self.safe_string_2(paramsMarginMode, 'clientOrderId', 'clientOid')
@@ -6414,11 +6417,11 @@ class bitget(Exchange, ImplicitAPI):
                 response = await self.privateUtaPostV3TradeCancelStrategyOrder(self.extend(request, paramsMarginMode))
             else:
                 response = await self.privateUtaPostV3TradeCancelOrder(self.extend(request, paramsMarginMode))
-        elif (market['swap'] is True) or (market['future'] is True):
+        elif (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)):
             productType = None
             productType, paramsMarginMode = self.handle_product_type_and_params(market, paramsMarginMode)
             request['productType'] = productType
-            if trailing is True:
+            if trailing:
                 planType = self.safe_string(paramsMarginMode, 'planType', 'track_plan')
                 request['planType'] = planType
                 response = await self.privateMixPostV2MixOrderCancelPlanOrder(self.extend(request, paramsMarginMode))
@@ -6426,7 +6429,7 @@ class bitget(Exchange, ImplicitAPI):
                 response = await self.privateMixPostV2MixOrderCancelPlanOrder(self.extend(request, paramsMarginMode))
             else:
                 response = await self.privateMixPostV2MixOrderCancelOrder(self.extend(request, paramsMarginMode))
-        elif market['spot'] is True:
+        elif self.safe_bool(market, 'spot', False):
             if marginMode is not None:
                 if marginMode == 'isolated':
                     response = await self.privateMarginPostV2MarginIsolatedCancelOrder(self.extend(request, paramsMarginMode))
@@ -6438,7 +6441,7 @@ class bitget(Exchange, ImplicitAPI):
                 else:
                     response = await self.privateSpotPostV2SpotTradeCancelOrder(self.extend(request, paramsMarginMode))
         else:
-            raise NotSupported(self.id + ' cancelOrder() does not support ' + market['type'] + ' orders')
+            raise NotSupported(self.id + ' cancelOrder() does not support ' + self.safe_string(market, 'type', '') + ' orders')
         #
         # spot, swap, future, spot margin and tokenized stock
         #
@@ -6496,10 +6499,10 @@ class bitget(Exchange, ImplicitAPI):
             order = self.safe_dict(orderInfo, 0, {})
         else:
             if isStockOrUta and (trigger is True):
-                order = response
+                order = self.extend({}, response)
             else:
                 order = data
-        return self.parse_order(order, market)
+        return self.parse_order(self.extend({}, order), market)
 
     async def cancel_uta_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         if symbol is None:
@@ -6510,7 +6513,7 @@ class bitget(Exchange, ImplicitAPI):
         productType = self.handle_product_type_and_params(market, params)[0]
         requestList = []
         for i in range(0, len(ids)):
-            individualId = ids[i]
+            individualId = self.safe_string(ids, i)
             order = {
                 'orderId': individualId,
                 'symbol': market['id'],
@@ -6558,7 +6561,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        uta = None
+        uta = False
         paramsUTA = None
         uta, paramsUTA = await self.handle_uta_and_params(params, 'cancelOrders', False)
         if uta is True:
@@ -6569,7 +6572,7 @@ class bitget(Exchange, ImplicitAPI):
         paramsUTA = self.omit(paramsUTA, ['stop', 'trigger'])
         orderIdList = []
         for i in range(0, len(ids)):
-            individualId = ids[i]
+            individualId = self.safe_string(ids, i)
             orderId = {
                 'orderId': individualId,
             }
@@ -6577,12 +6580,12 @@ class bitget(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        if (market['spot'] is True) and (marginMode is None):
+        if (self.safe_bool(market, 'spot', False)) and (marginMode is None):
             request['orderList'] = orderIdList
         else:
             request['orderIdList'] = orderIdList
         response = None
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             if marginMode is not None:
                 if marginMode == 'cross':
                     response = await self.privateMarginPostV2MarginCrossedBatchCancelOrder(self.extend(request, paramsUTA))
@@ -6651,7 +6654,7 @@ class bitget(Exchange, ImplicitAPI):
         trigger = self.safe_bool_2(paramsMarginMode, 'stop', 'trigger')
         paramsMarginMode = self.omit(paramsMarginMode, ['stop', 'trigger'])
         response = None
-        uta = None
+        uta = False
         uta, paramsMarginMode = await self.handle_uta_and_params(paramsMarginMode, 'cancelAllOrders', False)
         if uta is True:
             if productType == 'SPOT':
@@ -6674,7 +6677,7 @@ class bitget(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-        elif market['spot'] is True:
+        elif self.safe_bool(market, 'spot', False):
             if marginMode is not None:
                 raise NotSupported(self.id + ' cancelAllOrders() does not support margin markets, you can use cancelOrders() instead')
             else:
@@ -6768,15 +6771,15 @@ class bitget(Exchange, ImplicitAPI):
         uta, paramsUTA = await self.handle_uta_and_params(paramsOmitted, 'fetchOrder', False)
         if uta is True:
             response = await self.privateUtaGetV3TradeOrderInfo(self.extend(request, paramsUTA))
-        elif market['spot'] is True:
+        elif self.safe_bool(market, 'spot', False):
             response = await self.privateSpotGetV2SpotTradeOrderInfo(self.extend(request, paramsUTA))
-        elif (market['swap'] is True) or (market['future'] is True):
+        elif (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)):
             request['symbol'] = market['id']
             productType, paramsProductType = self.handle_product_type_and_params(market, paramsUTA)
             request['productType'] = productType
             response = await self.privateMixGetV2MixOrderDetail(self.extend(request, paramsProductType))
         else:
-            raise NotSupported(self.id + ' fetchOrder() does not support ' + market['type'] + ' orders')
+            raise NotSupported(self.id + ' fetchOrder() does not support ' + self.safe_string(market, 'type', '') + ' orders')
         #
         # spot
         #
@@ -6893,13 +6896,13 @@ class bitget(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data')
         if (data is not None):
             if not isinstance(data, list):
-                return self.parse_order(data, market)
+                return self.parse_order(self.extend({}, data), market)
         dataList = self.safe_list(response, 'data', [])
         dataListLength = len(dataList)
         if dataListLength == 0:
             raise OrderNotFound(self.id + ' fetchOrder() could not find order id ' + id + ' in ' + self.json(response))
         first = self.safe_dict(dataList, 0, {})
-        return self.parse_order(first, market)
+        return self.parse_order(self.extend({}, first), market)
         # const first = this.safeDict (data, 0, data);
         # return this.parseOrder (first, market);
 
@@ -6936,15 +6939,16 @@ class bitget(Exchange, ImplicitAPI):
         marginMode = None
         paramsMarginMode = None
         marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOpenOrders', params)
-        uta = None
+        uta = False
         uta, paramsMarginMode = await self.handle_uta_and_params(paramsMarginMode, 'fetchOpenOrders', False)
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
             defaultType = self.safe_string_2(self.options, 'fetchOpenOrders', 'defaultType', 'spot')
             marketType = defaultType
-            if 'type' in market:
-                marketType = market['type']
+            marketTypeValue = self.safe_string(market, 'type')
+            if marketTypeValue is not None:
+                marketType = marketTypeValue
             type = self.safe_string(paramsMarginMode, 'type', marketType)
         else:
             defaultType = self.safe_string_2(self.options, 'fetchOpenOrders', 'defaultType', 'spot')
@@ -6966,7 +6970,7 @@ class bitget(Exchange, ImplicitAPI):
                 cursorSent = 'idLessThan'
             return await self.fetch_paginated_call_cursor('fetchOpenOrders', symbol, since, limit, paramsMarginMode, cursorReceived, cursorSent)
         response = None
-        trailing = self.safe_bool(paramsMarginMode, 'trailing')
+        trailing = self.safe_bool(paramsMarginMode, 'trailing', False)
         trigger = self.safe_bool_2(paramsMarginMode, 'stop', 'trigger')
         planTypeValue = self.safe_string(paramsMarginMode, 'planType')
         planTypeDefined = (planTypeValue is not None)
@@ -7012,7 +7016,7 @@ class bitget(Exchange, ImplicitAPI):
                     response = await self.privateSpotGetV2SpotTradeUnfilledOrders(self.extend(request, paramsMarginMode))
         else:
             request['productType'] = productType
-            if trailing is True:
+            if trailing:
                 planType = self.safe_string(paramsMarginMode, 'planType', 'track_plan')
                 request['planType'] = planType
                 response = await self.privateMixGetV2MixOrderOrdersPlanPending(self.extend(request, paramsMarginMode))
@@ -7376,7 +7380,7 @@ class bitget(Exchange, ImplicitAPI):
         :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        uta = None
+        uta = False
         paramsUTA = None
         uta, paramsUTA = await self.handle_uta_and_params(params, 'fetchCanceledAndClosedOrders', False)
         if uta is True:
@@ -7403,7 +7407,7 @@ class bitget(Exchange, ImplicitAPI):
                 cursorReceived = 'endId'
             return await self.fetch_paginated_call_cursor('fetchCanceledAndClosedOrders', symbol, since, limit, paramsUTA, cursorReceived, 'idLessThan')
         response = None
-        trailing = self.safe_bool(paramsUTA, 'trailing')
+        trailing = self.safe_bool(paramsUTA, 'trailing', False)
         trigger = self.safe_bool_2(paramsUTA, 'stop', 'trigger')
         paramsUTA = self.omit(paramsUTA, ['stop', 'trigger', 'trailing'])
         request, paramsUTA = self.handle_until_option('endTime', request, paramsUTA)
@@ -7446,7 +7450,7 @@ class bitget(Exchange, ImplicitAPI):
             request['productType'] = productType
             planTypeValue = self.safe_string(paramsUTA, 'planType')
             planTypeDefined = (planTypeValue is not None)
-            if trailing is True:
+            if trailing:
                 planType = self.safe_string(paramsUTA, 'planType', 'track_plan')
                 request['planType'] = planType
                 response = await self.privateMixGetV2MixOrderOrdersPlanHistory(self.extend(request, paramsUTA))
@@ -7792,13 +7796,14 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         symbol = self.safe_string(params, 'symbol')
-        paramsOmitted = self.omit(params, 'symbol')
+        paramsNoSymbol = self.omit(params, 'symbol')
         market = None
         if symbol is not None:
             market = self.market(symbol)
         marketType = None
-        marketType, paramsOmitted = self.handle_market_type_and_params('fetchLedger', market, paramsOmitted)
-        uta = None
+        paramsOmitted = None
+        marketType, paramsOmitted = self.handle_market_type_and_params('fetchLedger', market, paramsNoSymbol)
+        uta = False
         uta, paramsOmitted = await self.handle_uta_and_params(paramsOmitted, 'fetchLedger', False)
         paginate = False
         paginate, paramsOmitted = self.handle_option_bool_and_params(paramsOmitted, 'fetchLedger', 'paginate', False)
@@ -7948,11 +7953,12 @@ class bitget(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_value(response, 'data')
         if (marketType == 'swap') or (marketType == 'future'):
+            data = self.safe_dict(response, 'data', {})
             bills = self.safe_list(data, 'bills', [])
             return self.parse_ledger(bills, currency, since, limit)
-        return self.parse_ledger(data, currency, since, limit)
+        rows = self.safe_list(response, 'data', [])
+        return self.parse_ledger(rows, currency, since, limit)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -8260,7 +8266,7 @@ class bitget(Exchange, ImplicitAPI):
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        uta = None
+        uta = False
         paramsUTA = None
         uta, paramsUTA = await self.handle_uta_and_params(params, 'fetchMyTrades', False)
         if (uta is not True) and (symbol is None):
@@ -8284,7 +8290,7 @@ class bitget(Exchange, ImplicitAPI):
             if uta is True:
                 cursorReceived = 'cursor'
                 cursorSent = 'cursor'
-            elif market['spot'] is True:
+            elif self.safe_bool(market, 'spot', False):
                 if marginMode is not None:
                     cursorReceived = 'minId'
                     cursorSent = 'idLessThan'
@@ -8297,7 +8303,7 @@ class bitget(Exchange, ImplicitAPI):
             response = await self.privateUtaGetV3TradeFills(self.extend(request, paramsUTA))
         else:
             request['symbol'] = market['id']
-            if market['spot'] is True:
+            if self.safe_bool(market, 'spot', False):
                 if marginMode is not None:
                     if since is None:
                         request['startTime'] = self.milliseconds() - 7776000000
@@ -8443,17 +8449,17 @@ class bitget(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_value(response, 'data')
+        data = self.safe_dict(response, 'data', {})
         if uta is True:
             fills = self.safe_list(data, 'list', [])
             return self.parse_trades(fills, market, since, limit)
-        elif ((market['swap'] is True) or (market['future'] is True)):
+        elif ((self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False))):
             fills = self.safe_list(data, 'fillList', [])
             return self.parse_trades(fills, market, since, limit)
         elif marginMode is not None:
             fills = self.safe_list(data, 'fills', [])
             return self.parse_trades(fills, market, since, limit)
-        return self.parse_trades(data, market, since, limit)
+        return self.parse_trades(self.safe_list(response, 'data', []), market, since, limit)
 
     async def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
@@ -8475,7 +8481,6 @@ class bitget(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         response = None
-        result = None
         uta, paramsUTA = await self.handle_uta_and_params(paramsProductType, 'fetchPosition', False)
         if uta is True:
             request['category'] = productType
@@ -8519,7 +8524,8 @@ class bitget(Exchange, ImplicitAPI):
             #     }
             #
             data = self.safe_dict(response, 'data', {})
-            result = self.safe_list(data, 'list', [])
+            utaPositionRows = self.safe_list(data, 'list', [])
+            return self.parse_position(self.safe_dict(utaPositionRows, 0, {}), market)
         else:
             request['marginCoin'] = market['settleId']
             request['productType'] = productType
@@ -8554,9 +8560,8 @@ class bitget(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-            result = self.safe_list(response, 'data', [])
-        first = self.safe_dict(result, 0, {})
-        return self.parse_position(first, market)
+            singlePositionRows = self.safe_list(response, 'data', [])
+            return self.parse_position(self.safe_dict(singlePositionRows, 0, {}), market)
 
     async def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
@@ -8600,7 +8605,7 @@ class bitget(Exchange, ImplicitAPI):
         request = {}
         response = None
         isHistory = False
-        uta = None
+        uta = False
         uta, paramsPaginate = await self.handle_uta_and_params(paramsPaginate, 'fetchPositions', False)
         if uta is True:
             request['category'] = productType
@@ -8738,7 +8743,7 @@ class bitget(Exchange, ImplicitAPI):
             position = self.safe_list(response, 'data', [])
         result = []
         for i in range(0, len(position)):
-            parsedPosition = self.parse_position(position[i], market)
+            parsedPosition = self.parse_position(self.safe_dict(position, i, {}), market)
             result.append(parsedPosition)
         symbolsNormalized = self.market_symbols(symbols)
         return self.filter_by_array_positions(result, 'symbol', symbolsNormalized)
@@ -8875,7 +8880,7 @@ class bitget(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(position, 'symbol')
         marketResolved = self.safe_market(marketId, market, None, 'contract')
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer_n(position, ['cTime', 'ctime', 'createdTime'])
         marginMode = self.safe_string(position, 'marginMode')
         collateral = None
@@ -8994,9 +8999,9 @@ class bitget(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         productType = None
-        uta = None
+        uta = False
         response = None
-        result = None
+        result = []
         paramsProductType = None
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         uta, paramsProductType = await self.handle_uta_and_params(paramsProductType, 'fetchFundingRateHistory', False)
@@ -9081,7 +9086,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' fetchFundingRate() supports swap contracts only')
         productType = None
         paramsProductType = None
@@ -9089,7 +9094,7 @@ class bitget(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        uta = None
+        uta = False
         response = None
         uta, paramsProductType = await self.handle_uta_and_params(paramsProductType, 'fetchFundingRate', False)
         if uta is True:
@@ -9151,7 +9156,7 @@ class bitget(Exchange, ImplicitAPI):
                 #     }
                 #
         data = self.safe_list(response, 'data', [])
-        return self.parse_funding_rate(data[0], market)
+        return self.parse_funding_rate(self.safe_dict(data, 0, {}), market)
 
     async def fetch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
         """
@@ -9263,7 +9268,7 @@ class bitget(Exchange, ImplicitAPI):
         paramsExtended = self.extend({'method': 'publicMixGetV2MixMarketCurrentFundRate'}, params)
         return await self.fetch_funding_rates(symbols, paramsExtended)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         # fetchFundingRate: publicMixGetV2MixMarketCurrentFundRate, publicUtaGetV3MarketCurrentFundRate
         #
@@ -9376,7 +9381,7 @@ class bitget(Exchange, ImplicitAPI):
                 return await self.fetch_paginated_call_cursor('fetchFundingHistory', symbol, since, limit, paramsPaginate, 'cursor', 'cursor')
             return await self.fetch_paginated_call_cursor('fetchFundingHistory', symbol, since, limit, paramsPaginate, 'endId', 'idLessThan')
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' fetchFundingHistory() supports swap contracts only')
         productType, paramsProductType = self.handle_product_type_and_params(market, paramsPaginate)
         request = {}
@@ -9442,9 +9447,13 @@ class bitget(Exchange, ImplicitAPI):
             #     }
             #
         data = self.safe_dict(response, 'data', {})
-        bills = self.safe_list_2(data, 'bills', 'list', [])
-        if uta is True:
-            bills = self.filter_by_array(bills, 'type', ['CONTRACT_MAIN_SETTLE_FEE_USER_IN', 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT'], False)
+        rawBills = self.safe_list_2(data, 'bills', 'list', [])
+        bills = []
+        for i in range(0, len(rawBills)):
+            bill = self.safe_dict(rawBills, i, {})
+            billType = self.safe_string(bill, 'type', '')
+            if (uta is not True) or (billType == 'CONTRACT_MAIN_SETTLE_FEE_USER_IN') or (billType == 'CONTRACT_MAIN_SETTLE_FEE_USER_OUT'):
+                bills.append(bill)
         return self.parse_funding_histories(bills, market, since, limit)
 
     def parse_funding_history(self, contract: dict, market: Market = None) -> dict:
@@ -9570,7 +9579,8 @@ class bitget(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `margin structure <https://docs.ccxt.com/?id=margin-structure>`
         """
-        if amount > 0:
+        amountString = self.number_to_string(amount)
+        if Precise.string_gt(amountString, '0'):
             raise BadRequest(self.id + ' reduceMargin() amount parameter must be a negative value')
         holdSide = self.safe_string(params, 'holdSide')
         if holdSide is None:
@@ -9688,7 +9698,7 @@ class bitget(Exchange, ImplicitAPI):
             'symbol': market['id'],
             'leverage': self.number_to_string(leverage),
         }
-        uta = None
+        uta = False
         response = {}
         uta, paramsProductType = await self.handle_uta_and_params(paramsProductType, 'setLeverage', False)
         if uta is True:
@@ -9774,7 +9784,7 @@ class bitget(Exchange, ImplicitAPI):
         #
         return response
 
-    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         set hedged to True or False for a market
 
@@ -9842,7 +9852,7 @@ class bitget(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not self.safe_bool(market, 'contract', False):
             raise BadRequest(self.id + ' fetchOpenInterest() supports contract markets only')
         productType, paramsProductType = self.handle_product_type_and_params(market, params)
         request = {
@@ -10120,17 +10130,19 @@ class bitget(Exchange, ImplicitAPI):
         #
         chains = self.safe_list(fee, 'chains', [])
         chainsLength = len(chains)
+        networks = {}
+        withdraw = {
+            'fee': None,
+            'percentage': None,
+        }
         result = {
             'info': fee,
-            'withdraw': {
-                'fee': None,
-                'percentage': None,
-            },
+            'withdraw': withdraw,
             'deposit': {
                 'fee': None,
                 'percentage': None,
             },
-            'networks': {},
+            'networks': networks,
         }
         for i in range(0, chainsLength):
             chain = self.safe_dict(chains, i)
@@ -10138,13 +10150,13 @@ class bitget(Exchange, ImplicitAPI):
             currencyCode = self.safe_string(currency, 'code')
             networkCode = self.network_id_to_code(networkId, currencyCode)
             if networkCode is not None:
-                result['networks'][networkCode] = {
+                networks[networkCode] = {
                     'deposit': {'fee': None, 'percentage': None},
                     'withdraw': {'fee': self.safe_number(chain, 'withdrawFee'), 'percentage': False},
                 }
             if chainsLength == 1:
-                result['withdraw']['fee'] = self.safe_number(chain, 'withdrawFee')
-                result['withdraw']['percentage'] = False
+                withdraw['fee'] = self.safe_number(chain, 'withdrawFee')
+                withdraw['percentage'] = False
         return result
 
     async def fetch_deposit_withdraw_fees(self, codes: Strings = None, params: dict = {}) -> DepositWithdrawFees:
@@ -10423,7 +10435,8 @@ class bitget(Exchange, ImplicitAPI):
         if since is not None:
             requestUntil['startTime'] = since
         else:
-            requestUntil['startTime'] = self.milliseconds() - 7776000000
+            defaultStart = self.milliseconds() - 7776000000
+            requestUntil['startTime'] = defaultStart
         if limit is not None:
             requestUntil['limit'] = limit
         response = None
@@ -10978,7 +10991,7 @@ class bitget(Exchange, ImplicitAPI):
             #
         data = self.safe_dict(response, 'data', {})
         order = self.safe_list_2(data, 'successList', 'list', [])
-        return self.parse_order(order[0], market)
+        return self.parse_order(self.extend({}, self.safe_dict(order, 0, {})), market)
 
     async def close_all_positions(self, params: dict = {}) -> list[Position]:
         """
@@ -11557,7 +11570,7 @@ class bitget(Exchange, ImplicitAPI):
         if timeframe is not None:
             request['period'] = timeframe
         response = None
-        if (market['swap'] is True) or (market['future'] is True):
+        if (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)):
             response = await self.publicMixGetV2MixMarketAccountLongShort(self.extend(request, params))
             #
             #     {
@@ -11604,7 +11617,7 @@ class bitget(Exchange, ImplicitAPI):
             'longShortRatio': self.safe_number_2(info, 'longShortRatio', 'longShortAccountRatio'),
         }
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if (response is None) or (response is None):
             return None  # fallback to default error handler
         #
@@ -11647,7 +11660,7 @@ class bitget(Exchange, ImplicitAPI):
             raise ExchangeError(feedback)  # unknown message
         return None
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         timeDifference = self.safe_integer(self.options, 'timeDifference')
         if timeDifference is None:
             raise ExchangeError(self.id + ' nonce() requires a numeric options["timeDifference"]')
@@ -11665,15 +11678,13 @@ class bitget(Exchange, ImplicitAPI):
         url = self.implode_hostname(apiUrl) + payload
         query = self.omit(params, self.extract_params(path))
         if not signed and (method == 'GET'):
-            keys = list(query.keys())
-            keysLength = len(keys)
-            if keysLength > 0:
+            if len(query) > 0:
                 url = url + '?' + self.urlencode(query)
         requestBody = None
         requestHeaders = None
         if signed:
             self.check_required_credentials()
-            timestamp = str(self.nonce())
+            timestamp = self.number_to_string(self.nonce())
             auth = timestamp + method + payload
             if method == 'POST':
                 requestBody = self.json(params)

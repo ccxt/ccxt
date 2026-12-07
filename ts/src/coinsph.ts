@@ -3,14 +3,14 @@ import Exchange from './abstract/coinsph.js';
 import { ArgumentsRequired, AuthenticationError, BadRequest, BadResponse, BadSymbol, DuplicateOrderId, ExchangeError, ExchangeNotAvailable, InvalidAddress, InvalidOrder, InsufficientFunds, NotSupported, OrderImmediatelyFillable, OrderNotFound, PermissionDenied, RateLimitExceeded } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
-import type { Balances, Currency, CurrencyInterface, Currencies, Dict, Fee, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, int, DepositAddress, Status, Endpoint } from './base/types.js';
+import type { Balances, Currency, CurrencyInterface, Currencies, Dict, Fee, Int, List, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction, int, DepositAddress, Status, Endpoint, NullableDict, Bool } from './base/types.js';
 
 /**
  * @class coinsph
  * @augments Exchange
  */
 export default class coinsph extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'coinsph',
             'name': 'Coins.ph',
@@ -630,7 +630,7 @@ export default class coinsph extends Exchange {
     override parseCurrency (rawCurrency: Dict): CurrencyInterface {
         const id = this.safeString (rawCurrency, 'coin');
         const code = this.safeCurrencyCode (id);
-        const isFiat = this.safeBool (rawCurrency, 'isLegalMoney');
+        const isFiat = this.safeBool (rawCurrency, 'isLegalMoney', false);
         const networkList: Dict[] = this.safeList (rawCurrency, 'networkList', []);
         const networks: Dict = {};
         for (let j = 0; j < networkList.length; j++) {
@@ -664,7 +664,7 @@ export default class coinsph extends Exchange {
             'id': id,
             'name': this.safeString (rawCurrency, 'name'),
             'code': code,
-            'type': (isFiat === true) ? 'fiat' : 'crypto',
+            'type': isFiat ? 'fiat' : 'crypto',
             'precision': this.parseNumber (this.parsePrecision (this.safeString (rawCurrency, 'transferPrecision'))),
             'info': rawCurrency,
             'active': undefined,
@@ -677,30 +677,32 @@ export default class coinsph extends Exchange {
         });
     }
 
-    override calculateRateLimiterCost (api: string[], method: any, path: any, params: any, config: Dict = {}) {
-        if (('noSymbol' in config) && !('symbol' in params)) {
+    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}) {
+        const hasSymbolParam = (this.safeString (params, 'symbol') !== undefined);
+        const hasSymbolsParam = ('symbols' in params);
+        const limit = this.safeInteger (params, 'limit');
+        if (('noSymbol' in config) && !hasSymbolParam) {
             return config['noSymbol'];
-        } else if (('noSymbolAndNoSymbols' in config) && !('symbol' in params) && !('symbols' in params)) {
+        } else if (('noSymbolAndNoSymbols' in config) && !hasSymbolParam && !hasSymbolsParam) {
             return config['noSymbolAndNoSymbols'];
-        } else if (('byNumberOfSymbols' in config) && ('symbols' in params)) {
-            const symbols = params['symbols'];
+        } else if (('byNumberOfSymbols' in config) && hasSymbolsParam) {
+            const symbols = this.safeList (params, 'symbols', []);
             const symbolsAmount = symbols.length;
-            const byNumberOfSymbols = this.safeList (config, 'byNumberOfSymbols', []);
+            const byNumberOfSymbols: number[][] = this.safeList (config, 'byNumberOfSymbols', []);
             for (let i = 0; i < byNumberOfSymbols.length; i++) {
                 const entry = byNumberOfSymbols[i];
                 const threshold = this.safeInteger (entry, 0);
                 if (threshold !== undefined && symbolsAmount >= threshold) {
-                    return entry[1];
+                    return this.safeInteger (entry, 1);
                 }
             }
-        } else if (('byLimit' in config) && ('limit' in params)) {
-            const limit = this.safeInteger (params, 'limit');
-            const byLimit = this.safeList (config, 'byLimit', []);
+        } else if (('byLimit' in config) && (limit !== undefined)) {
+            const byLimit: number[][] = this.safeList (config, 'byLimit', []);
             for (let i = 0; i < byLimit.length; i++) {
                 const entry = byLimit[i];
                 const threshold = this.safeInteger (entry, 0);
-                if (limit !== undefined && threshold !== undefined && limit >= threshold) {
-                    return entry[1];
+                if (threshold !== undefined && limit >= threshold) {
+                    return this.safeInteger (entry, 1);
                 }
             }
         }
@@ -952,7 +954,7 @@ export default class coinsph extends Exchange {
         } else {
             ticker = await this.publicGetOpenapiQuoteV1Ticker24hr (this.extend (request, params));
         }
-        return this.parseTicker (ticker, market);
+        return this.parseTicker (this.extend ({}, ticker), market);
     }
 
     override parseTicker (ticker: Dict, market: Market = undefined): Ticker {
@@ -1288,13 +1290,12 @@ export default class coinsph extends Exchange {
         //
         const marketId = this.safeString (trade, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const id = this.safeString2 (trade, 'id', 'tradeId');
         const orderId = this.safeString (trade, 'orderId');
         const timestamp = this.safeInteger (trade, 'time');
         const priceString = this.safeString (trade, 'price');
         const amountString = this.safeString (trade, 'qty');
-        const type = undefined;
         let fee: Dict = {};
         const feeCost = this.safeString (trade, 'commission');
         if (feeCost !== undefined) {
@@ -1324,7 +1325,7 @@ export default class coinsph extends Exchange {
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'symbol': symbol,
-            'type': type,
+            'type': undefined,
             'side': side,
             'takerOrMaker': takerOrMaker,
             'price': priceString,
@@ -1372,7 +1373,7 @@ export default class coinsph extends Exchange {
         return this.parseBalance (response);
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         const balances: Dict[] = this.safeList (response, 'balances', []);
         const result: Dict = {
             'info': response,
@@ -1419,7 +1420,7 @@ export default class coinsph extends Exchange {
         let orderType: Str = this.safeString (paramsOmitted, 'type', type);
         orderType = this.encodeOrderType (orderType);
         const paramsType: Dict = this.omit (paramsOmitted, 'type');
-        let paramsQuote = undefined;
+        let paramsQuote: Dict = paramsType;
         const orderSide = this.encodeOrderSide (side);
         const request: Dict = {
             'symbol': market['id'],
@@ -1427,13 +1428,14 @@ export default class coinsph extends Exchange {
             'side': orderSide,
         };
         const options = this.safeDict (this.options, 'createOrder', {});
-        let newOrderRespType = this.safeValue (options, 'newOrderRespType', {});
+        const newOrderRespTypes = this.safeDict (options, 'newOrderRespType', {});
+        let newOrderRespType = 'FULL';
         // if limit order
         if (orderType === 'LIMIT' || orderType === 'STOP_LOSS_LIMIT' || orderType === 'TAKE_PROFIT_LIMIT' || orderType === 'LIMIT_MAKER') {
             if (price === undefined) {
                 throw new ArgumentsRequired (this.id + ' createOrder() requires a price argument for a ' + type + ' order');
             }
-            newOrderRespType = this.safeString (newOrderRespType, 'limit', 'FULL');
+            newOrderRespType = this.safeString (newOrderRespTypes, 'limit', 'FULL');
             request['price'] = this.priceToPrecision (symbol, price);
             request['quantity'] = this.amountToPrecision (symbol, amount);
             if (orderType !== 'LIMIT_MAKER') {
@@ -1441,7 +1443,7 @@ export default class coinsph extends Exchange {
             }
         // if market order
         } else if (orderType === 'MARKET' || orderType === 'STOP_LOSS' || orderType === 'TAKE_PROFIT') {
-            newOrderRespType = this.safeString (newOrderRespType, 'market', 'FULL');
+            newOrderRespType = this.safeString (newOrderRespTypes, 'market', 'FULL');
             if (orderSide === 'SELL') {
                 request['quantity'] = this.amountToPrecision (symbol, amount);
             } else if (orderSide === 'BUY') {
@@ -1474,9 +1476,8 @@ export default class coinsph extends Exchange {
             request['stopPrice'] = this.priceToPrecision (symbol, triggerPrice);
         }
         request['newOrderRespType'] = newOrderRespType;
-        const paramsBase: Dict = (paramsQuote !== undefined) ? paramsQuote : paramsType;
-        const paramsRequest: Dict = this.omit (paramsBase, 'price', 'stopPrice', 'triggerPrice', 'quantity', 'quoteOrderQty');
-        let response: Dict = {};
+        const paramsRequest: Dict = this.omit (paramsQuote, 'price', 'stopPrice', 'triggerPrice', 'quantity', 'quoteOrderQty');
+        let response: NullableDict = undefined;
         if (testOrder) {
             response = await this.privatePostOpenapiV1OrderTest (this.extend (request, paramsRequest));
         } else {
@@ -1767,9 +1768,7 @@ export default class coinsph extends Exchange {
             'buy': 'BUY',
             'sell': 'SELL',
         };
-        if (status === undefined) {
-            return undefined;
-        }
+        // safeString returns the status itself when it is absent, so no early return
         return this.safeString (statuses, status, status);
     }
 
@@ -1799,9 +1798,7 @@ export default class coinsph extends Exchange {
             'take_profit': 'TAKE_PROFIT',
             'take_profit_limit': 'TAKE_PROFIT_LIMIT',
         };
-        if (status === undefined) {
-            return undefined;
-        }
+        // safeString returns the status itself when it is absent, so no early return
         return this.safeString (statuses, status, status);
     }
 
@@ -1891,10 +1888,11 @@ export default class coinsph extends Exchange {
         //     ]
         //
         const result: Dict = {};
-        const fees = this.toArray (response);
+        const fees: Dict[] = this.toArray (response);
         for (let i = 0; i < fees.length; i++) {
-            const fee = this.parseTradingFee (fees[i]);
-            const symbol = fee['symbol'];
+            const feeRow = this.safeDict (fees, i, {});
+            const fee = this.parseTradingFee (feeRow);
+            const symbol = this.safeString (fee, 'symbol');
             if (symbol !== undefined) {
                 result[symbol] = fee;
             }
@@ -1912,7 +1910,7 @@ export default class coinsph extends Exchange {
         //
         const marketId = this.safeString (fee, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         return {
             'info': fee,
             'symbol': symbol,
@@ -2141,7 +2139,6 @@ export default class coinsph extends Exchange {
         const code = this.safeCurrencyCode (currencyId, currency);
         let timestamp: Int = undefined;
         timestamp = this.safeInteger2 (transaction, 'insertTime', 'applyTime');
-        const updated = undefined;
         let type: Str = undefined;
         const withdrawOrderId = this.safeString (transaction, 'withdrawOrderId');
         const depositOrderId = this.safeString (transaction, 'depositOrderId');
@@ -2176,7 +2173,7 @@ export default class coinsph extends Exchange {
             'amount': amount,
             'currency': code,
             'status': status,
-            'updated': updated,
+            'updated': undefined,
             'internal': internal,
             'comment': undefined,
             'fee': fee,
@@ -2289,7 +2286,7 @@ export default class coinsph extends Exchange {
         if (apiUrl === undefined) {
             throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
         }
-        const query = this.omit (params, this.extractParams (path));
+        const query: Dict = this.extend ({}, this.omit (params, this.extractParams (path)));
         const endpoint = this.implodeParams (path, params);
         let url: string = apiUrl + '/' + endpoint;
         if (apiName === 'private') {
@@ -2304,7 +2301,7 @@ export default class coinsph extends Exchange {
             }
             const signedQuery = this.urlEncodeQuery (query);
             const signature = this.hmac (this.encode (signedQuery), this.encode (this.secret), sha256);
-            url = url + '?' + signedQuery + '&signature=' + signature;
+            url = apiUrl + '/' + endpoint + '?' + signedQuery + '&signature=' + signature;
             const signedHeaders: Dict = {
                 'X-COINS-APIKEY': this.apiKey,
             };
@@ -2312,12 +2309,12 @@ export default class coinsph extends Exchange {
         }
         const encodedQuery = this.urlEncodeQuery (query);
         if (encodedQuery.length !== 0) {
-            url += '?' + encodedQuery;
+            url = apiUrl + '/' + endpoint + '?' + encodedQuery;
         }
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

@@ -17,7 +17,7 @@ use ccxt\pro\ArrayCacheBySymbolBySide;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class coinbaseinternational extends \ccxt\async\coinbaseinternational {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -106,20 +106,21 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         ));
     }
 
-    public function request_id() {
+    public function request_id(): int {
         $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
         $this->options['requestId'] = $requestId;
         return $requestId;
     }
 
-    public function get_ws_url($isPrivate = false): string {
-        if ($this->isNativeDeribitCredentials()) {
+    public function get_ws_url(bool $isPrivate = false): string {
+        if ($this->isNativeDeribitCredentials() === true) {
             return 'wss://www.deribit.com/ws/api/v2';
         }
         if ($isPrivate) {
-            return $this->urls['api']['wsPrivate'];
+            return $this->safe_string($this->urls['api'], 'wsPrivate', '');
+        } else {
+            return $this->safe_string($this->urls['api'], 'ws', '');
         }
-        return $this->urls['api']['ws'];
     }
 
     public function ping(Client $client): Dict | Str {
@@ -136,7 +137,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
                 'client_id' => $this->apiKey,
                 'client_secret' => $this->secret,
             );
-            if (!$this->isNativeDeribitCredentials()) {
+            if ($this->isNativeDeribitCredentials() === false) {
                 $params = array(
                     'grant_type' => 'coinbase_cdp',
                     'token' => $this->create_auth_token($this->seconds(), null, null, $this->isEddsaSecret()),
@@ -158,11 +159,11 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         );
     }
 
-    public function subscribe(array $channels, array $messageHashes, $isPrivate = false, $params = array()) {
+    public function subscribe(array $channels, array $messageHashes, bool $isPrivate = false, $params = array()) {
         return Async\async(self::do_subscribe(...))($channels, $messageHashes, $isPrivate, $params);
     }
 
-    private function do_subscribe(array $channels, array $messageHashes, $isPrivate = false, $params = array()) {
+    private function do_subscribe(array $channels, array $messageHashes, bool $isPrivate = false, $params = array()) {
         /**
          * @ignore
          * subscribes to websocket $channels
@@ -199,16 +200,16 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $extendedRequest = $this->deep_extend($request, $paramsResolved);
         $channelsLength = count($channels);
         if ($channelsLength === 1) {
-            return Async\await($this->watch($url, $messageHashes[0], $extendedRequest, $channels[0], $extendedRequest));
+            return Async\await($this->watch($url, $this->safe_string($messageHashes, 0, ''), $extendedRequest, $this->safe_string($channels, 0, ''), $extendedRequest));
         }
         return Async\await($this->watch_multiple($url, $messageHashes, $extendedRequest, $channels, $extendedRequest));
     }
 
-    public function un_subscribe(array $channels, $isPrivate = false, $params = array()) {
+    public function un_subscribe(array $channels, bool $isPrivate = false, $params = array()) {
         return Async\async(self::do_un_subscribe(...))($channels, $isPrivate, $params);
     }
 
-    private function do_un_subscribe(array $channels, $isPrivate = false, $params = array()) {
+    private function do_un_subscribe(array $channels, bool $isPrivate = false, $params = array()) {
         /**
          * @ignore
          * unsubscribes from websocket $channels
@@ -216,7 +217,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @see https://docs.deribit.com/api-reference/subscription-management/public-unsubscribe
          * @see https://docs.deribit.com/api-reference/subscription-management/private-unsubscribe
          *
-         * @param {string[]} $channels exchange channel names
+         * @param {string[]} $channels exchange $channel names
          * @param {boolean} [$isPrivate] whether to authenticate and unsubscribe privately
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
@@ -233,7 +234,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $unWatchMessageHashes = array();
         $channelsLength = count($channels);
         for ($i = 0; $i < $channelsLength; $i++) {
-            $unWatchMessageHashes[] = 'unsubscribe:' . $channels[$i];
+            $unWatchMessageHashes[] = 'unsubscribe:' . $this->safe_string($channels, $i, '');
         }
         $request = array(
             'jsonrpc' => '2.0',
@@ -246,7 +247,9 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $client = $this->client($url);
         $this->watch_multiple($url, $unWatchMessageHashes, $this->deep_extend($request, $paramsResolved), $unWatchMessageHashes);
         for ($i = 0; $i < $channelsLength; $i++) {
-            $this->clean_unsubscription($client, $channels[$i], $unWatchMessageHashes[$i]);
+            $channel = $this->safe_string($channels, $i, '');
+            $unWatchHash = $this->safe_string($unWatchMessageHashes, $i, '');
+            $this->clean_unsubscription($client, $channel, $unWatchHash);
         }
         return true;
     }
@@ -268,7 +271,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @return {array} a ~@link https://docs.ccxt.com/#/?id=balance-structure balance structure~
          */
         $paramsResolved = $this->handleRouteAndParams('watchBalance', $params);
-        list($currency, $paramsCurrency) = $this->handle_option_and_params($paramsResolved, 'watchBalance', 'currency', 'any');
+        list($currency, $paramsCurrency) = $this->handle_option_string_and_params($paramsResolved, 'watchBalance', 'currency', 'any');
         $channel = 'user.portfolio.' . $currency;
         return Async\await($this->subscribe(array( $channel ), array( 'balance' ), true, $paramsCurrency));
     }
@@ -276,7 +279,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
     public function handle_balance(Client $client, array $message) {
         $params = $this->safe_dict($message, 'params', array());
         $data = $this->safe_dict($params, 'data', array());
-        $parsed = $this->parse_balance($data);
+        $parsed = $this->parseBalanceList($data, array( $data ));
         $this->balance = $this->deep_extend($this->balance, $parsed);
         $client->resolve($this->balance, 'balance');
     }
@@ -304,13 +307,13 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        list($interval, $paramsInterval) = $this->handle_option_and_params($paramsResolved, 'watchMyTrades', 'interval', 'raw');
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchMyTrades', 'interval', 'raw');
         $channel = 'user.trades.any.any.' . $interval;
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $market['symbol'];
-            $channel = 'user.trades.' . $market['id'] . '.' . $interval;
+            $symbolResolved = $this->safe_string($market, 'symbol');
+            $channel = 'user.trades.' . $this->safe_string($market, 'id', '') . '.' . $interval;
         }
         $trades = Async\await($this->subscribe(array( $channel ), array( $channel ), true, $paramsInterval));
         return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limit, true);
@@ -333,13 +336,13 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @return {array} the exchange response
          */
         $paramsResolved = $this->handleRouteAndParams('unWatchMyTrades', $params);
-        list($interval, $paramsInterval) = $this->handle_option_and_params($paramsResolved, 'watchMyTrades', 'interval', 'raw');
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchMyTrades', 'interval', 'raw');
         $channel = 'user.trades.any.any.' . $interval;
         if ($symbol !== null) {
             if ($this->markets === null) {
                 Async\await($this->load_markets());
             }
-            $channel = 'user.trades.' . $this->market_id($symbol) . '.' . $interval;
+            $channel = 'user.trades.' . $this->safe_string($this->market($symbol), 'id', '') . '.' . $interval;
         }
         return Async\await($this->un_subscribe(array( $channel ), true, $paramsInterval));
     }
@@ -383,13 +386,13 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        list($interval, $paramsInterval) = $this->handle_option_and_params($paramsResolved, 'watchOrders', 'interval', 'raw');
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchOrders', 'interval', 'raw');
         $channel = 'user.orders.any.any.' . $interval;
         $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbolResolved = $market['symbol'];
-            $channel = 'user.orders.' . $market['id'] . '.' . $interval;
+            $symbolResolved = $this->safe_string($market, 'symbol');
+            $channel = 'user.orders.' . $this->safe_string($market, 'id', '') . '.' . $interval;
         }
         $orders = Async\await($this->subscribe(array( $channel ), array( $channel ), true, $paramsInterval));
         $limitResolved = $limit;
@@ -422,11 +425,11 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             Async\await($this->load_markets());
         }
         $symbolsResolved = $this->market_symbols($symbols, null, false);
-        list($interval, $paramsInterval) = $this->handle_option_and_params($paramsResolved, 'watchOrders', 'interval', 'raw');
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchOrders', 'interval', 'raw');
         $channels = array();
         $symbolsLength = count($symbolsResolved);
         for ($i = 0; $i < $symbolsLength; $i++) {
-            $channels[] = 'user.orders.' . $this->market_id($symbolsResolved[$i]) . '.' . $interval;
+            $channels[] = 'user.orders.' . $this->safe_string($this->market($this->safe_string($symbolsResolved, $i, '')), 'id', '') . '.' . $interval;
         }
         $orders = Async\await($this->subscribe($channels, $channels, true, $paramsInterval));
         $limitResolved = $limit;
@@ -454,13 +457,13 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @return {array} the exchange response
          */
         $paramsResolved = $this->handleRouteAndParams('unWatchOrders', $params);
-        list($interval, $paramsInterval) = $this->handle_option_and_params($paramsResolved, 'watchOrders', 'interval', 'raw');
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchOrders', 'interval', 'raw');
         $channel = 'user.orders.any.any.' . $interval;
         if ($symbol !== null) {
             if ($this->markets === null) {
                 Async\await($this->load_markets());
             }
-            $channel = 'user.orders.' . $this->market_id($symbol) . '.' . $interval;
+            $channel = 'user.orders.' . $this->safe_string($this->market($symbol), 'id', '') . '.' . $interval;
         }
         return Async\await($this->un_subscribe(array( $channel ), true, $paramsInterval));
     }
@@ -472,11 +475,12 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         }
         $params = $this->safe_dict($message, 'params', array());
         $channel = $this->safe_string($params, 'channel');
-        $data = $this->safe_value($params, 'data', array());
+        $dataList = $this->safe_list($params, 'data');
         $orders = array();
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
-            $orders = $this->parse_orders($data);
+        if ($dataList !== null) {
+            $orders = $this->parse_orders($dataList);
         } else {
+            $data = $this->safe_dict($params, 'data', array());
             $orders = array( $this->parse_order($data) );
         }
         $ordersLength = count($orders);
@@ -510,7 +514,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             Async\await($this->load_markets());
         }
         $symbolsResolved = $this->market_symbols($symbols);
-        list($interval, $paramsInterval) = $this->handle_option_and_params($paramsResolved, 'watchPositions', 'interval', 'raw');
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchPositions', 'interval', 'raw');
         $channels = array();
         $symbolsLength = 0;
         if ($symbolsResolved !== null) {
@@ -518,7 +522,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         }
         if (($symbolsResolved !== null) && ($symbolsLength > 0)) {
             for ($i = 0; $i < $symbolsLength; $i++) {
-                $channels[] = 'user.changes.' . $this->market_id($symbolsResolved[$i]) . '.' . $interval;
+                $channels[] = 'user.changes.' . $this->safe_string($this->market($this->safe_string($symbolsResolved, $i, '')), 'id', '') . '.' . $interval;
             }
         } else {
             $channels[] = 'user.changes.any.any.' . $interval;
@@ -551,7 +555,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             Async\await($this->load_markets());
         }
         $symbolsResolved = $this->market_symbols($symbols);
-        list($interval, $paramsInterval) = $this->handle_option_and_params($paramsResolved, 'watchPositions', 'interval', 'raw');
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchPositions', 'interval', 'raw');
         $channels = array();
         $symbolsLength = 0;
         if ($symbolsResolved !== null) {
@@ -559,7 +563,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         }
         if (($symbolsResolved !== null) && ($symbolsLength > 0)) {
             for ($i = 0; $i < $symbolsLength; $i++) {
-                $channels[] = 'user.changes.' . $this->market_id($symbolsResolved[$i]) . '.' . $interval;
+                $channels[] = 'user.changes.' . $this->safe_string($this->market($this->safe_string($symbolsResolved, $i, '')), 'id', '') . '.' . $interval;
             }
         } else {
             $channels[] = 'user.changes.any.any.' . $interval;
@@ -578,7 +582,16 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $positions = $this->parse_positions($rawPositions);
         $positionsLength = count($positions);
         for ($i = 0; $i < $positionsLength; $i++) {
-            $this->positions->append($positions[$i]);
+            $position = $positions[$i];
+            if ($this->safe_string($position, 'side') === null) {
+                // flat (direction: zero) position, the cache is keyed by side so reset both sides
+                $shortPosition = $this->extend($position, array( 'side' => 'short' ));
+                $this->positions->append($shortPosition);
+                $longPosition = $this->extend($position, array( 'side' => 'long' ));
+                $this->positions->append($longPosition);
+                continue;
+            }
+            $this->positions->append($position);
         }
         $client->resolve($this->positions, $channel);
     }
@@ -601,7 +614,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          */
         $paramsResolved = $this->handleRouteAndParams('watchFundingRate', $params);
         $ticker = Async\await($this->watch_ticker($symbol, $paramsResolved));
-        return $this->parse_funding_rate($ticker['info'], $this->market($symbol));
+        return $this->parse_funding_rate($this->extend(array(), $ticker['info']), $this->market($symbol));
     }
 
     public function watch_funding_rates(?array $symbols = null, $params = array()): PromiseInterface {
@@ -634,7 +647,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         for ($i = 0; $i < $tickerSymbolsLength; $i++) {
             $symbol = $tickerSymbols[$i];
             $ticker = $tickers[$symbol];
-            $result[$symbol] = $this->parse_funding_rate($ticker['info'], $this->market($symbol));
+            $result[$symbol] = $this->parse_funding_rate($this->extend(array(), $ticker['info']), $this->market($symbol));
         }
         return $result;
     }
@@ -701,9 +714,9 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        list($interval, $paramsInterval) = $this->handle_option_and_params($paramsResolved, 'watchTicker', 'interval', '100ms');
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchTicker', 'interval', '100ms');
         $isPrivate = $interval === 'raw';
-        $channel = 'ticker.' . $market['id'] . '.' . $interval;
+        $channel = 'ticker.' . $this->safe_string($market, 'id', '') . '.' . $interval;
         return Async\await($this->subscribe(array( $channel ), array( $channel ), $isPrivate, $paramsInterval));
     }
 
@@ -749,13 +762,13 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             Async\await($this->load_markets());
         }
         $symbolsResolved = $this->market_symbols($symbols, null, false);
-        list($interval, $paramsInterval) = $this->handle_option_and_params($paramsResolved, 'watchTickers', 'interval', '100ms');
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchTickers', 'interval', '100ms');
         $isPrivate = $interval === 'raw';
         $channels = array();
         $symbolsLength = count($symbolsResolved);
         for ($i = 0; $i < $symbolsLength; $i++) {
-            $market = $this->market($symbolsResolved[$i]);
-            $channels[] = 'ticker.' . $market['id'] . '.' . $interval;
+            $market = $this->market($this->safe_string($symbolsResolved, $i, ''));
+            $channels[] = 'ticker.' . $this->safe_string($market, 'id', '') . '.' . $interval;
         }
         $ticker = Async\await($this->subscribe($channels, $channels, $isPrivate, $paramsInterval));
         if ($this->newUpdates) {
@@ -790,11 +803,11 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             Async\await($this->load_markets());
         }
         $symbolsResolved = $this->market_symbols($symbols, null, false);
-        list($interval, $paramsInterval) = $this->handle_option_and_params($paramsResolved, 'watchTickers', 'interval', '100ms');
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchTickers', 'interval', '100ms');
         $channels = array();
         $symbolsLength = count($symbolsResolved);
         for ($i = 0; $i < $symbolsLength; $i++) {
-            $channels[] = 'ticker.' . $this->market_id($symbolsResolved[$i]) . '.' . $interval;
+            $channels[] = 'ticker.' . $this->safe_string($this->market($this->safe_string($symbolsResolved, $i, '')), 'id', '') . '.' . $interval;
         }
         return Async\await($this->un_subscribe($channels, $interval === 'raw', $paramsInterval));
     }
@@ -905,13 +918,16 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $channels = array();
         $symbolsLength = count($symbolsResolved);
         for ($i = 0; $i < $symbolsLength; $i++) {
-            $market = $this->market($symbolsResolved[$i]);
-            $channels[] = 'quote.' . $market['id'];
+            $market = $this->market($this->safe_string($symbolsResolved, $i, ''));
+            $channels[] = 'quote.' . $this->safe_string($market, 'id', '');
         }
         $ticker = Async\await($this->subscribe($channels, $channels, false, $paramsResolved));
         if ($this->newUpdates) {
             $result = array();
-            $result[$ticker['symbol']] = $ticker;
+            $tickerSymbol = $this->safe_string($ticker, 'symbol');
+            if ($tickerSymbol !== null) {
+                $result[$tickerSymbol] = $ticker;
+            }
             return $result;
         }
         return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsResolved);
@@ -941,7 +957,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $channels = array();
         $symbolsLength = count($symbolsResolved);
         for ($i = 0; $i < $symbolsLength; $i++) {
-            $channels[] = 'quote.' . $this->market_id($symbolsResolved[$i]);
+            $channels[] = 'quote.' . $this->safe_string($this->market($this->safe_string($symbolsResolved, $i, '')), 'id', '');
         }
         return Async\await($this->un_subscribe($channels, false, $paramsResolved));
     }
@@ -960,7 +976,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $params = $this->safe_dict($message, 'params', array());
         $data = $this->safe_dict($params, 'data', array());
         $ticker = $this->parse_ws_bid_ask($data);
-        $symbol = $ticker['symbol'];
+        $symbol = $this->safe_string($ticker, 'symbol');
         $this->bidsasks[$symbol] = $ticker;
         $channel = $this->safe_string($params, 'channel');
         $client->resolve($ticker, $channel);
@@ -1007,7 +1023,8 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         }
         $symbolResolved = $this->symbol($symbol);
         $ohlcvs = Async\await($this->watch_ohlcv_for_symbols(array( array( $symbolResolved, $timeframe ) ), $since, $limit, $paramsResolved));
-        return $ohlcvs[$symbolResolved][$timeframe];
+        $bySymbol = $ohlcvs[$symbolResolved];
+        return $bySymbol[$timeframe];
     }
 
     public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
@@ -1039,10 +1056,10 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $channels = array();
         for ($i = 0; $i < $symbolsAndTimeframesLength; $i++) {
             $current = $symbolsAndTimeframes[$i];
-            $market = $this->market($current[0]);
-            $currentTimeframe = $current[1];
+            $currentTimeframe = $this->safe_string($current, 1, '');
             $resolution = $this->safe_string($this->timeframes, $currentTimeframe, $currentTimeframe);
-            $channels[] = 'chart.trades.' . $market['id'] . '.' . $resolution;
+            $market = $this->market($this->safe_string($current, 0));
+            $channels[] = 'chart.trades.' . $this->safe_string($market, 'id', '') . '.' . $resolution;
         }
         $resolved = Async\await($this->subscribe($channels, $channels, false, $paramsResolved));
         $symbol = $this->safe_string($resolved, 0);
@@ -1101,10 +1118,10 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $symbolsAndTimeframesLength = count($symbolsAndTimeframes);
         for ($i = 0; $i < $symbolsAndTimeframesLength; $i++) {
             $current = $symbolsAndTimeframes[$i];
-            $market = $this->market($current[0]);
-            $timeframe = $current[1];
+            $timeframe = $this->safe_string($current, 1, '');
             $resolution = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-            $channels[] = 'chart.trades.' . $market['id'] . '.' . $resolution;
+            $market = $this->market($this->safe_string($current, 0));
+            $channels[] = 'chart.trades.' . $this->safe_string($market, 'id', '') . '.' . $resolution;
         }
         return Async\await($this->un_subscribe($channels, false, $paramsResolved));
     }
@@ -1115,7 +1132,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $parts = explode('.', $messageHash);
         $marketId = $this->safe_string($parts, 2);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $resolution = $this->safe_string($parts, 3);
         $wsOptions = $this->safe_dict($this->options, 'ws', array());
         $timeframes = $this->safe_dict($wsOptions, 'timeframes', array());
@@ -1189,13 +1206,13 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             Async\await($this->load_markets());
         }
         $symbolsResolved = $this->market_symbols($symbols, null, false);
-        list($interval, $paramsInterval) = $this->handle_option_and_params($paramsResolved, 'watchTradesForSymbols', 'interval', '100ms');
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchTradesForSymbols', 'interval', '100ms');
         $isPrivate = $interval === 'raw';
         $channels = array();
         $symbolsLength = count($symbolsResolved);
         for ($i = 0; $i < $symbolsLength; $i++) {
-            $market = $this->market($symbolsResolved[$i]);
-            $channels[] = 'trades.' . $market['id'] . '.' . $interval;
+            $market = $this->market($this->safe_string($symbolsResolved, $i, ''));
+            $channels[] = 'trades.' . $this->safe_string($market, 'id', '') . '.' . $interval;
         }
         $trades = Async\await($this->subscribe($channels, $channels, $isPrivate, $paramsInterval));
         $limitResolved = $limit;
@@ -1248,11 +1265,11 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             Async\await($this->load_markets());
         }
         $symbolsResolved = $this->market_symbols($symbols, null, false);
-        list($interval, $paramsInterval) = $this->handle_option_and_params($paramsResolved, 'watchTradesForSymbols', 'interval', '100ms');
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchTradesForSymbols', 'interval', '100ms');
         $channels = array();
         $symbolsLength = count($symbolsResolved);
         for ($i = 0; $i < $symbolsLength; $i++) {
-            $channels[] = 'trades.' . $this->market_id($symbolsResolved[$i]) . '.' . $interval;
+            $channels[] = 'trades.' . $this->safe_string($this->market($this->safe_string($symbolsResolved, $i, '')), 'id', '') . '.' . $interval;
         }
         return Async\await($this->un_subscribe($channels, $interval === 'raw', $paramsInterval));
     }
@@ -1264,8 +1281,8 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $parts = explode('.', $channel);
         $marketId = $this->safe_string($parts, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
-        if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
+        $symbol = $this->safe_string($market, 'symbol', '');
+        if ($symbol !== null && !(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $tradesArrayCache = new ArrayCache($limit);
             $this->trades[$symbol] = $tradesArrayCache;
@@ -1273,12 +1290,11 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $tradesArray = $this->trades[$symbol];
         $dataLength = count($data);
         for ($i = 0; $i < $dataLength; $i++) {
-            $trade = $this->parse_trade($data[$i], $market);
+            $trade = $this->parse_trade($this->safe_dict($data, $i, array()), $market);
             $tradesArray->append($trade);
         }
         $this->trades[$symbol] = $tradesArray;
         $client->resolve($tradesArray, $channel);
-        return $message;
     }
 
     public function watch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1325,22 +1341,22 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        list($interval, $paramsInterval) = $this->handle_option_and_params($paramsResolved, 'watchOrderBookForSymbols', 'interval', '100ms');
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchOrderBookForSymbols', 'interval', '100ms');
         $isPrivate = $interval === 'raw';
-        list($useDepthEndpoint, $paramsDepthEndpoint) = $this->handle_option_and_params($paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
+        list($useDepthEndpoint, $paramsDepthEndpoint) = $this->handle_option_bool_and_params($paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
         $paramsChannel = $paramsDepthEndpoint;
-        $descriptor = $interval;
+        $descriptor = '.' . $interval;
         if ($useDepthEndpoint) {
-            list($depth, $paramsDepth) = $this->handle_option_and_params($paramsDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
-            list($group, $paramsGroup) = $this->handle_option_and_params($paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
+            list($depth, $paramsDepth) = $this->handle_option_string_and_params($paramsDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
+            list($groupKey, $paramsGroup) = $this->handle_option_string_and_params($paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
             $paramsChannel = $paramsGroup;
-            $descriptor = $group . '.' . $depth . '.' . $interval;
+            $descriptor = '.' . $groupKey . '.' . $depth . '.' . $interval;
         }
         $channels = array();
         $symbolsLength = count($symbols);
         for ($i = 0; $i < $symbolsLength; $i++) {
-            $market = $this->market($symbols[$i]);
-            $channels[] = 'book.' . $market['id'] . '.' . $descriptor;
+            $market = $this->market($this->safe_string($symbols, $i, ''));
+            $channels[] = 'book.' . $this->safe_string($market, 'id', '') . $descriptor;
         }
         $orderbook = Async\await($this->subscribe($channels, $channels, $isPrivate, $paramsChannel));
         return $orderbook->limit();
@@ -1386,20 +1402,20 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        list($interval, $paramsInterval) = $this->handle_option_and_params($paramsResolved, 'watchOrderBookForSymbols', 'interval', '100ms');
-        list($useDepthEndpoint, $paramsDepthEndpoint) = $this->handle_option_and_params($paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
+        list($interval, $paramsInterval) = $this->handle_option_string_and_params($paramsResolved, 'watchOrderBookForSymbols', 'interval', '100ms');
+        list($useDepthEndpoint, $paramsDepthEndpoint) = $this->handle_option_bool_and_params($paramsInterval, 'watchOrderBookForSymbols', 'useDepthEndpoint', false);
         $paramsChannel = $paramsDepthEndpoint;
-        $descriptor = $interval;
+        $descriptor = '.' . $interval;
         if ($useDepthEndpoint) {
-            list($depth, $paramsDepth) = $this->handle_option_and_params($paramsDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
-            list($group, $paramsGroup) = $this->handle_option_and_params($paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
+            list($depth, $paramsDepth) = $this->handle_option_string_and_params($paramsDepthEndpoint, 'watchOrderBookForSymbols', 'depth', '20');
+            list($groupKey, $paramsGroup) = $this->handle_option_string_and_params($paramsDepth, 'watchOrderBookForSymbols', 'group', 'none');
             $paramsChannel = $paramsGroup;
-            $descriptor = $group . '.' . $depth . '.' . $interval;
+            $descriptor = '.' . $groupKey . '.' . $depth . '.' . $interval;
         }
         $channels = array();
         $symbolsLength = count($symbols);
         for ($i = 0; $i < $symbolsLength; $i++) {
-            $channels[] = 'book.' . $this->market_id($symbols[$i]) . '.' . $descriptor;
+            $channels[] = 'book.' . $this->safe_string($this->market($this->safe_string($symbols, $i, '')), 'id', '') . $descriptor;
         }
         return Async\await($this->un_subscribe($channels, $interval === 'raw', $paramsChannel));
     }
@@ -1412,23 +1428,30 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $symbol = $this->safe_symbol($marketId);
         $timestamp = $this->safe_integer($data, 'timestamp');
         $channel = $this->safe_string($params, 'channel');
+        if ($channel === null) {
+            throw new ExchangeError($this->id . ' order book update has no channel');
+        }
         $channelParts = explode('.', $channel);
         $channelPartsLength = count($channelParts);
         $isGrouped = $channelPartsLength === 5;
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $limit = $this->safe_integer($this->options, 'watchOrderBookLimit', 1000);
-            $this->orderbooks[$symbol] = $isGrouped ? $this->order_book(array(), $limit) : $this->counted_order_book(array(), $limit);
+            if ($isGrouped) {
+                $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
+            } else {
+                $this->orderbooks[$symbol] = $this->counted_order_book(array(), $limit);
+            }
         }
         $orderbook = $this->orderbooks[$symbol];
-        if (!$isGrouped && ($type !== 'snapshot') && ($orderbook['nonce'] === null)) {
+        $nonce = $this->safe_integer($orderbook, 'nonce');
+        if (!$isGrouped && ($type !== 'snapshot') && ($nonce === null)) {
             return;
         }
         if ($isGrouped) {
-            $parsedSnapshot = $this->parse_order_book($data, $symbol, $timestamp, 'bids', 'asks');
-            $orderbook->reset($parsedSnapshot);
+            $orderbook->reset($this->parse_order_book($data, $symbol, $timestamp, 'bids', 'asks'));
         } else {
             $previousChangeId = $this->safe_integer($data, 'prev_change_id');
-            if (($type !== 'snapshot') && ($orderbook['nonce'] !== null) && ($previousChangeId !== $orderbook['nonce'])) {
+            if (($type !== 'snapshot') && ($nonce !== null) && ($previousChangeId !== $nonce)) {
                 // drop the stale book and reject only this channels future
                 unset($this->orderbooks[$symbol]);
                 if (is_array($client->subscriptions) && array_key_exists($channel ?? '', $client->subscriptions)) {
@@ -1451,7 +1474,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         }
     }
 
-    public function resubscribe_order_book(string $channel) {
+    public function resubscribe_order_book(string $channel): PromiseInterface {
         return Async\async(self::do_resubscribe_order_book(...))($channel);
     }
 
@@ -1493,11 +1516,11 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
     public function handle_deltas(mixed $bookside, array $deltas) {
         $deltasLength = count($deltas);
         for ($i = 0; $i < $deltasLength; $i++) {
-            $this->handle_delta($bookside, $deltas[$i]);
+            $this->handle_delta($bookside, $this->safe_list($deltas, $i));
         }
     }
 
-    public function handle_error_message(Client $client, mixed $message): ?bool {
+    public function handle_error_message(Client $client, array $message): ?bool {
         $error = $this->safe_dict($message, 'error');
         if ($error === null) {
             return false;
@@ -1539,7 +1562,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         }
     }
 
-    public function handle_message(Client $client, mixed $message) {
+    public function handle_message(Client $client, array $message) {
         if ($this->handle_error_message($client, $message) === true) {
             return;
         }
@@ -1587,7 +1610,11 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
                 $this->handle_authentication_message($client, $message);
                 return;
             }
-            $client->resolve($this->safe_value($message, 'result', $message), $requestId);
+            if (is_array($message) && array_key_exists('result' ?? '', $message)) {
+                $client->resolve($this->safe_value($message, 'result'), $requestId);
+            } else {
+                $client->resolve($message, $requestId);
+            }
         }
     }
 
@@ -1635,14 +1662,15 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $client = $this->client($url);
         $messageHash = 'authenticated';
         $future = $this->safe_value($client->subscriptions, $messageHash);
-        if ($future !== null) {
+        $subscribed = ($future !== null);
+        if ($subscribed) {
             $refreshAt = $this->safe_integer($this->options, 'wsAuthRefreshAt');
             if (($refreshAt !== null) && ($this->milliseconds() >= $refreshAt) && !(is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures))) {
                 unset($client->subscriptions[$messageHash]);
-                $future = null;
+                $subscribed = false;
             }
         }
-        if ($future === null) {
+        if (!$subscribed) {
             $this->check_required_credentials();
             $requestId = $this->request_id();
             $this->options['wsAuthRequestId'] = $requestId;
@@ -1651,7 +1679,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
                 'client_id' => $this->apiKey,
                 'client_secret' => $this->secret,
             );
-            if (!$this->isNativeDeribitCredentials()) {
+            if ($this->isNativeDeribitCredentials() === false) {
                 $paramsAuth = array(
                     'grant_type' => 'coinbase_cdp',
                     'token' => $this->create_auth_token($this->seconds(), null, null, $this->isEddsaSecret()),
@@ -1670,11 +1698,11 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         return Async\await($future);
     }
 
-    public function request_ws(string $method, $params = array(), $isPrivate = false) {
+    public function request_ws(string $method, $params = array(), bool $isPrivate = false) {
         return Async\async(self::do_request_ws(...))($method, $params, $isPrivate);
     }
 
-    private function do_request_ws(string $method, $params = array(), $isPrivate = false) {
+    private function do_request_ws(string $method, $params = array(), bool $isPrivate = false) {
         /**
          * @ignore
          * sends a websocket JSON-RPC $request
@@ -1716,7 +1744,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @param {string} $symbol unified $symbol of the $market to create an $order in
          * @param {string} $type 'market' or 'limit'
          * @param {string} $side 'buy' or 'sell'
-         * @param {float} $amount number of contracts for native Deribit derivatives, otherwise the exchange $order $amount (base currency for spot)
+         * @param {float} $amount number of contracts for derivatives, the base currency $amount for spot
          * @param {float} [$price] the $price at which the $order is to be fulfilled
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
@@ -1732,10 +1760,11 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             'amount' => $this->parse_number($this->getOrderAmount($market, $amount)),
             'type' => $type,
         );
-        $triggerPrice = $this->safe_number_n($paramsResolved, array( 'triggerPrice', 'stopPrice', 'stop_price' ));
+        $triggerPrice = $this->safe_number_n($paramsResolved, array( 'triggerPrice', 'stopPrice', 'stop_price', 'trigger_price' ));
         if ($triggerPrice !== null) {
             $request['type'] = ($type === 'limit') ? 'stop_limit' : 'stop_market';
             $request['trigger_price'] = $triggerPrice;
+            $request['trigger'] = $this->safe_string($paramsResolved, 'trigger', 'last_price');
         }
         if ($type === 'limit') {
             if ($price === null) {
@@ -1744,11 +1773,9 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             $request['price'] = $this->parse_number($this->price_to_precision($symbol, $price));
         }
         $postOnly = $this->safe_bool_2($paramsResolved, 'postOnly', 'post_only');
-        if ($this->isNativeDeribitCredentials()) {
-            $reduceOnly = $this->safe_bool_2($paramsResolved, 'reduceOnly', 'reduce_only');
-            if ($reduceOnly !== null) {
-                $request['reduce_only'] = $reduceOnly;
-            }
+        $reduceOnly = $this->safe_bool_2($paramsResolved, 'reduceOnly', 'reduce_only');
+        if ($reduceOnly !== null) {
+            $request['reduce_only'] = $reduceOnly;
         }
         if ($postOnly !== null) {
             $request['post_only'] = $postOnly;
@@ -1773,10 +1800,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
                 $request['label'] = $brokerId . '-' . $this->uuid22();
             }
         }
-        $paramsRequest = $this->omit($paramsResolved, array( 'clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'tif', 'triggerPrice', 'stopPrice', 'stop_price' ));
-        if ($this->isNativeDeribitCredentials()) {
-            $paramsRequest = $this->omit($paramsRequest, array( 'reduceOnly', 'reduce_only' ));
-        }
+        $paramsRequest = $this->omit($paramsResolved, array( 'clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'tif', 'triggerPrice', 'stopPrice', 'stop_price', 'reduceOnly', 'reduce_only' ));
         $result = Async\await($this->request_ws('private/' . $side, $this->extend($request, $paramsRequest), true));
         $order = $this->safe_dict($result, 'order', array());
         $order['trades'] = $this->safe_list($result, 'trades', array());
@@ -1798,7 +1822,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
          * @param {string} $symbol unified $market $symbol
          * @param {string} $type not used by coinbaseinternational editOrderWs
          * @param {string} $side not used by coinbaseinternational editOrderWs
-         * @param {float} [$amount] new $order $amount, in contracts for native Deribit derivatives
+         * @param {float} [$amount] new $order $amount, in contracts for derivatives
          * @param {float} [$price] new $order $price
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->route] auto (default), deribit, or coinbase; overrides options.route
@@ -1853,7 +1877,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             $market = $this->market($symbol);
         }
         $result = Async\await($this->request_ws('private/cancel', $this->extend(array( 'order_id' => $id ), $paramsResolved), true));
-        return $this->parse_order($result, $market);
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function cancel_all_orders_ws(?string $symbol = null, $params = array()): PromiseInterface {
@@ -1915,7 +1939,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             $market = $this->market($symbol);
         }
         $result = Async\await($this->request_ws('private/get_order_state', $this->extend(array( 'order_id' => $id ), $paramsResolved), true));
-        return $this->parse_order($result, $market);
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function fetch_open_orders_ws(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2009,7 +2033,8 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         $balance = array( 'info' => $result );
         $summariesLength = count($summaries);
         for ($i = 0; $i < $summariesLength; $i++) {
-            $balance = $this->deep_extend($balance, $this->parse_balance($summaries[$i]));
+            $summary = $this->safe_dict($summaries, $i, array());
+            $balance = $this->deep_extend($balance, $this->parseBalanceList($summary, array( $summary )));
         }
         return $this->safe_balance($balance);
     }
@@ -2072,7 +2097,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         }
         $symbolsResolved = $this->market_symbols($symbols);
         $result = Async\await($this->request_ws('private/get_positions', $paramsResolved, true));
-        $positions = $this->parse_positions($result);
+        $positions = $this->parse_positions($this->to_array($result));
         return $this->filter_by_array_positions($positions, 'symbol', $symbolsResolved);
     }
 
@@ -2164,11 +2189,11 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         return Async\await($this->request_ws('private/get_cancel_on_disconnect', $paramsResolved, true));
     }
 
-    public function unsubscribe_all_ws($isPrivate = false, $params = array()) {
+    public function unsubscribe_all_ws(bool $isPrivate = false, $params = array()) {
         return Async\async(self::do_unsubscribe_all_ws(...))($isPrivate, $params);
     }
 
-    private function do_unsubscribe_all_ws($isPrivate = false, $params = array()) {
+    private function do_unsubscribe_all_ws(bool $isPrivate = false, $params = array()) {
         /**
          * @ignore
          * unsubscribes from all websocket channels
@@ -2188,7 +2213,7 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
         return Async\await($this->request_ws($method, $paramsResolved, $isPrivate));
     }
 
-    public function logout_ws($params = array()) {
+    public function logout_ws($params = array()): PromiseInterface {
         return Async\async(self::do_logout_ws(...))($params);
     }
 
@@ -2216,6 +2241,5 @@ class coinbaseinternational extends \ccxt\async\coinbaseinternational {
             'params' => $paramsResolved,
         );
         Async\await($client->send($request));
-        return null;
     }
 }

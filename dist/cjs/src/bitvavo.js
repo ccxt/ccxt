@@ -221,35 +221,43 @@ class bitvavo extends bitvavo$1["default"] {
                 },
             },
             'fees': {
+                // https://bitvavo.com/en/fees
                 'trading': {
                     'tierBased': true,
                     'percentage': true,
                     'taker': this.parseNumber('0.0025'),
-                    'maker': this.parseNumber('0.002'),
+                    'maker': this.parseNumber('0.0015'),
                     'tiers': {
                         'taker': [
                             [this.parseNumber('0'), this.parseNumber('0.0025')],
                             [this.parseNumber('100000'), this.parseNumber('0.0020')],
-                            [this.parseNumber('250000'), this.parseNumber('0.0016')],
-                            [this.parseNumber('500000'), this.parseNumber('0.0012')],
-                            [this.parseNumber('1000000'), this.parseNumber('0.0010')],
-                            [this.parseNumber('2500000'), this.parseNumber('0.0008')],
-                            [this.parseNumber('5000000'), this.parseNumber('0.0006')],
-                            [this.parseNumber('10000000'), this.parseNumber('0.0005')],
+                            [this.parseNumber('250000'), this.parseNumber('0.0018')],
+                            [this.parseNumber('500000'), this.parseNumber('0.0016')],
+                            [this.parseNumber('1000000'), this.parseNumber('0.0014')],
+                            [this.parseNumber('2500000'), this.parseNumber('0.0012')],
+                            [this.parseNumber('5000000'), this.parseNumber('0.0010')],
+                            [this.parseNumber('10000000'), this.parseNumber('0.0008')],
                             [this.parseNumber('25000000'), this.parseNumber('0.0004')],
+                            [this.parseNumber('100000000'), this.parseNumber('0.0002')],
                         ],
                         'maker': [
                             [this.parseNumber('0'), this.parseNumber('0.0015')],
                             [this.parseNumber('100000'), this.parseNumber('0.0010')],
-                            [this.parseNumber('250000'), this.parseNumber('0.0008')],
-                            [this.parseNumber('500000'), this.parseNumber('0.0006')],
+                            [this.parseNumber('250000'), this.parseNumber('0.0009')],
+                            [this.parseNumber('500000'), this.parseNumber('0.0008')],
                             [this.parseNumber('1000000'), this.parseNumber('0.0005')],
-                            [this.parseNumber('2500000'), this.parseNumber('0.0004')],
-                            [this.parseNumber('5000000'), this.parseNumber('0.0004')],
-                            [this.parseNumber('10000000'), this.parseNumber('0.0003')],
-                            [this.parseNumber('25000000'), this.parseNumber('0.0003')],
+                            [this.parseNumber('2500000'), this.parseNumber('0.0003')],
+                            [this.parseNumber('5000000'), this.parseNumber('0.0001')],
+                            [this.parseNumber('10000000'), this.parseNumber('0')],
+                            [this.parseNumber('25000000'), this.parseNumber('0')],
+                            [this.parseNumber('100000000'), this.parseNumber('0')],
                         ],
                     },
+                },
+                'byCategory': {
+                    'B': { 'maker': this.parseNumber('0.0005'), 'taker': this.parseNumber('0.0005') },
+                    'C': { 'maker': this.parseNumber('0.001'), 'taker': this.parseNumber('0.001') },
+                    'D': { 'maker': this.parseNumber('0'), 'taker': this.parseNumber('0.0001') },
                 },
             },
             'requiredCredentials': {
@@ -395,6 +403,7 @@ class bitvavo extends bitvavo$1["default"] {
                     '412': errors.InvalidAddress, // {"errorCode":412,"error":"eth_address_invalid."}
                     '413': errors.InvalidAddress, // This address violates the whitelist.
                     '414': errors.ExchangeError, // You cannot withdraw assets within 2 minutes of logging in.
+                    '431': errors.MarketClosed, // {"errorCode":431,"error":"getBook is not available for ACE-EUR in state HALTED"}
                 },
                 'broad': {
                     'start parameter is invalid': errors.BadRequest, // {"errorCode":205,"error":"start parameter is invalid."}
@@ -471,7 +480,8 @@ class bitvavo extends bitvavo$1["default"] {
     }
     parseMarkets(markets) {
         const result = [];
-        const fees = this.fees;
+        const defaultFees = this.safeDict(this.fees, 'trading', {});
+        const feesByCategory = this.safeDict(this.fees, 'byCategory', {});
         for (let i = 0; i < markets.length; i++) {
             const market = this.safeDict(markets, i);
             const id = this.safeString(market, 'market');
@@ -483,6 +493,8 @@ class bitvavo extends bitvavo$1["default"] {
                 continue;
             }
             const status = this.safeString(market, 'status');
+            const feeCategory = this.safeString(market, 'feeCategory');
+            const fees = this.safeDict(feesByCategory, feeCategory, defaultFees);
             result.push(this.safeMarketStructure({
                 'id': id,
                 'symbol': base + '/' + quote,
@@ -507,8 +519,8 @@ class bitvavo extends bitvavo$1["default"] {
                 'expiryDatetime': undefined,
                 'strike': undefined,
                 'optionType': undefined,
-                'taker': fees['trading']['taker'],
-                'maker': fees['trading']['maker'],
+                'taker': this.safeNumber(fees, 'taker'),
+                'maker': this.safeNumber(fees, 'maker'),
                 'precision': {
                     'amount': this.parseNumber(this.parsePrecision(this.safeString(market, 'quantityDecimals'))),
                     'price': this.safeNumber(market, 'tickSize'),
@@ -714,7 +726,7 @@ class bitvavo extends bitvavo$1["default"] {
         //         "timestamp":1590381666900
         //     }
         //
-        return this.parseTicker(response, market);
+        return this.parseTicker(this.extend({}, response), market);
     }
     parseTicker(ticker, market = undefined) {
         //
@@ -985,7 +997,7 @@ class bitvavo extends bitvavo$1["default"] {
         const taker = this.safeNumber(feesValue, 'taker');
         const result = {};
         for (let i = 0; i < this.symbols.length; i++) {
-            const symbol = this.symbols[i];
+            const symbol = this.safeString(this.symbols, i, '');
             result[symbol] = {
                 'info': fees,
                 'symbol': symbol,
@@ -1113,13 +1125,13 @@ class bitvavo extends bitvavo$1["default"] {
             const sinceLimit = (limit === undefined) ? 1440 : Math.min(limit, 1440);
             request['end'] = this.sum(since, sinceLimit * duration * 1000);
         }
-        const [requestUntil, paramsUntil] = this.handleUntilOption('end', request, params);
         if (limit !== undefined) {
-            requestUntil['limit'] = Math.min(limit, 1440); // default 1440, max 1440
+            request['limit'] = Math.min(limit, 1440); // default 1440, max 1440
         }
         else if (since !== undefined) {
-            requestUntil['limit'] = 1440;
+            request['limit'] = 1440;
         }
+        const [requestUntil, paramsUntil] = this.handleUntilOption('end', request, params);
         return this.extend(requestUntil, paramsUntil);
     }
     /**
@@ -1156,7 +1168,7 @@ class bitvavo extends bitvavo$1["default"] {
         //
         return this.parseOHLCVs(this.toArray(response), market, timeframe, since, limit);
     }
-    parseBalance(response) {
+    parseBalanceList(response) {
         const result = {
             'info': response,
             'timestamp': undefined,
@@ -1197,7 +1209,7 @@ class bitvavo extends bitvavo$1["default"] {
         //         }
         //     ]
         //
-        return this.parseBalance(response);
+        return this.parseBalanceList(response);
     }
     /**
      * @method
@@ -1257,23 +1269,18 @@ class bitvavo extends bitvavo$1["default"] {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
-        let subaccountId = this.safeString(params, 'subaccountId');
-        const paramsOmitted = this.omit(params, 'subaccountId');
         let direction = undefined;
+        let subaccountId = undefined;
         if ((fromAccount === 'master') && (toAccount === 'master')) {
             throw new errors.ArgumentsRequired(this.id + ' transfer() requires fromAccount and toAccount to be different (one master and one subaccount id)');
         }
         else if (fromAccount === 'master') {
             direction = 'masterToSub';
-            if (subaccountId === undefined) {
-                subaccountId = toAccount;
-            }
+            subaccountId = this.safeString(params, 'subaccountId', toAccount);
         }
         else if (toAccount === 'master') {
             direction = 'subToMaster';
-            if (subaccountId === undefined) {
-                subaccountId = fromAccount;
-            }
+            subaccountId = this.safeString(params, 'subaccountId', fromAccount);
         }
         else {
             throw new errors.ArgumentsRequired(this.id + ' transfer() requires either fromAccount or toAccount to be master');
@@ -1287,7 +1294,7 @@ class bitvavo extends bitvavo$1["default"] {
             'symbol': currency['id'],
             'amount': this.currencyToPrecision(code, amount),
         };
-        const response = await this.privatePostSubaccountsTransfers(this.extend(request, paramsOmitted));
+        const response = await this.privatePostSubaccountsTransfers(this.extend(request, this.omit(params, 'subaccountId')));
         //
         //     {
         //         "transferId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
@@ -1506,7 +1513,7 @@ class bitvavo extends bitvavo$1["default"] {
                 cost = this.safeNumber(paramsOmitted, 'cost');
             }
             if (cost !== undefined) {
-                const precision = this.currency(market['quote'])['precision'];
+                const precision = this.safeNumber(this.currency(this.safeString(market, 'quote')), 'precision');
                 request['amountQuote'] = this.decimalToPrecision(cost, number.TRUNCATE, precision, this.precisionMode);
             }
             else {
@@ -1659,7 +1666,7 @@ class bitvavo extends bitvavo$1["default"] {
         if (clientOrderId === undefined) {
             request['orderId'] = id;
         }
-        const operatorId = this.handleOptionAndParams(paramsOmitted, 'editOrder', 'operatorId')[0];
+        const [operatorId] = this.handleOptionAndParams(paramsOmitted, 'editOrder', 'operatorId');
         if (operatorId !== undefined) {
             request['operatorId'] = this.parseToInt(operatorId);
         }
@@ -2083,7 +2090,7 @@ class bitvavo extends bitvavo$1["default"] {
         const timestamp = this.safeInteger(order, 'created');
         const marketId = this.safeString(order, 'market');
         const marketResolved = this.safeMarket(marketId, market, '-');
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         const status = this.parseOrderStatus(this.safeString(order, 'status'));
         const side = this.safeString(order, 'side');
         const type = this.safeString(order, 'orderType');
@@ -2514,7 +2521,6 @@ class bitvavo extends bitvavo$1["default"] {
         //         "txId":"0x5167b473fd37811f9ef22364c3d54726a859ef9d98934b3a1e11d7baa8d2c2e2"
         //     }
         //
-        const id = undefined;
         const timestamp = this.safeInteger(transaction, 'timestamp');
         const currencyId = this.safeString(transaction, 'symbol');
         const code = this.safeCurrencyCode(currencyId, currency);
@@ -2531,7 +2537,7 @@ class bitvavo extends bitvavo$1["default"] {
             };
         }
         let type = undefined;
-        if (('success' in transaction) || ('address' in transaction)) {
+        if ((this.safeBool(transaction, 'success') !== undefined) || (this.safeString(transaction, 'address') !== undefined)) {
             type = 'withdrawal';
         }
         else {
@@ -2540,7 +2546,7 @@ class bitvavo extends bitvavo$1["default"] {
         const tag = this.safeString(transaction, 'paymentId');
         return {
             'info': transaction,
-            'id': id,
+            'id': undefined,
             'txid': txid,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
@@ -2598,12 +2604,14 @@ class bitvavo extends bitvavo$1["default"] {
             networkId = currencyCode;
         }
         const networkCode = this.networkIdToCode(networkId, currencyCode);
+        const networkFees = {};
         if (networkCode !== undefined) {
-            result['networks'][networkCode] = {
+            networkFees[networkCode] = {
                 'deposit': result['deposit'],
                 'withdraw': result['withdraw'],
             };
         }
+        result['networks'] = networkFees;
         return result;
     }
     /**
@@ -2649,7 +2657,7 @@ class bitvavo extends bitvavo$1["default"] {
         let url = '/' + this.version + '/' + this.implodeParams(path, params);
         const getOrDelete = (method === 'GET') || (method === 'DELETE');
         if (getOrDelete) {
-            if (Object.keys(query).length > 0) {
+            if (!this.isEmpty(query)) {
                 url += '?' + this.urlencode(query);
             }
         }
@@ -2657,9 +2665,9 @@ class bitvavo extends bitvavo$1["default"] {
             this.checkRequiredCredentials();
             let payload = '';
             if (!getOrDelete) {
-                if (Object.keys(query).length > 0) {
-                    requestBody = this.json(query);
-                    payload = requestBody;
+                if (!this.isEmpty(query)) {
+                    payload = this.json(query);
+                    requestBody = payload;
                 }
             }
             const timestamp = this.milliseconds().toString();
@@ -2683,7 +2691,7 @@ class bitvavo extends bitvavo$1["default"] {
         const fullUrl = apiUrl + url;
         return { 'url': fullUrl, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -2703,10 +2711,11 @@ class bitvavo extends bitvavo$1["default"] {
         return undefined;
     }
     calculateRateLimiterCost(api, method, path, params, config = {}) {
-        if (('noMarket' in config) && !('market' in params)) {
+        const marketId = this.safeString(params, 'market');
+        if (('noMarket' in config) && (marketId === undefined)) {
             return config['noMarket'];
         }
-        return this.safeValue(config, 'cost', 1);
+        return this.safeInteger(config, 'cost', 1);
     }
 }
 

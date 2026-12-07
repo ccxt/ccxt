@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
@@ -16,11 +15,11 @@ pub fn testIncrementingNonce() {
     }));
     // seed lastNonce above the current clock so two successive calls land in the same
     // tick and must return n and n + 1 deterministically (avoids a second-boundary flake)
-    let mut seed: Value = Value::Int(9999999999999);
-    add_element_to_object(&mut exchange.options, &Value::Str("lastNonce".into()), seed.clone());
-    let mut first: Value = exchange.incrementing_nonce();
-    let mut second: Value = exchange.incrementing_nonce();
-    assert!(ccxt::runtime::is_true(&((first.as_f64().unwrap_or(f64::NAN) > seed.as_f64().unwrap_or(f64::NAN)))));
-    assert!(ccxt::runtime::is_true(&((second.as_f64() == (match (&(first), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null }).as_f64()))));
-    assert!(ccxt::runtime::is_true(&((second.as_f64().unwrap_or(f64::NAN) > first.as_f64().unwrap_or(f64::NAN)))));
+    let seed: Value = Value::Int(9999999999999);
+    std::sync::Arc::make_mut(&mut exchange.options).insert("lastNonce".to_string(), seed.clone());
+    let first: i64 = exchange.incrementing_nonce();
+    let mut second: i64 = exchange.incrementing_nonce();
+    assert!((first as f64) > seed.as_f64().unwrap_or(f64::NAN));
+    assert!((second == ((first + 1))));
+    assert!(second > first);
 }

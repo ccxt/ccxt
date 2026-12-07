@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -15,17 +14,17 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchMyLiquidations extends BaseTest {
-    public CompletableFuture<Object> testFetchMyLiquidations(BaseExchange exchange, Object skippedProperties, Object code)
+    public CompletableFuture<Object> testFetchMyLiquidations(BaseExchange exchange, Map<String, Object> skippedProperties, String code)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchMyLiquidations";
-        if (java.util.Objects.equals(((Map<String, Object>)exchange.has).get("fetchMyLiquidations"), null) || java.util.Objects.equals(((Map<String, Object>)exchange.has).get("fetchMyLiquidations"), false))
+        if (java.util.Objects.equals((exchange.has == null ? null : exchange.has.get("fetchMyLiquidations")), null) || java.util.Objects.equals((exchange.has == null ? null : exchange.has.get("fetchMyLiquidations")), false))
         {
             return true;
         }
-        Object items = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchMyLiquidations", new Object[]{Helpers.toStringArg(code), (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+        Object items = (exchange.fetchMyLiquidations(code, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
         Assert((items instanceof List), ((((((exchange.id + " ") + method) + " ") + code) + " must return an array. ") + exchange.json(items)));
         // const now = exchange.milliseconds ();
         for (var i = 0; i < ((List<?>)items).size(); i++)

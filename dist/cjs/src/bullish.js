@@ -823,9 +823,9 @@ class bullish extends bullish$1["default"] {
             contract = false;
             margin = this.safeBool(market, 'marginTradingEnabled');
         }
-        else {
+        else if (settle !== undefined) {
             contractSize = this.safeNumber(market, 'contractMultiplier');
-            symbol += ':' + settle;
+            symbol = base + '/' + quote + ':' + settle;
             linear = settle === quote;
             inverse = !linear;
             if (type === 'swap') {
@@ -836,7 +836,7 @@ class bullish extends bullish$1["default"] {
                 const idParts = id.split('-');
                 const datePart = this.safeString(idParts, 2);
                 const dateYmd = datePart.slice(2);
-                symbol += '-' + dateYmd;
+                symbol = base + '/' + quote + ':' + settle + '-' + dateYmd;
                 if (type === 'future') {
                     future = true;
                 }
@@ -844,10 +844,12 @@ class bullish extends bullish$1["default"] {
                     option = true;
                     optionType = this.safeStringLower(market, 'optionType');
                     strike = this.parseToNumeric(this.safeString(market, 'optionStrikePrice'));
-                    symbol += '-' + this.numberToString(strike) + '-' + this.safeString(idParts, 4);
+                    const optionSide = this.safeString(idParts, 4, '');
+                    symbol = base + '/' + quote + ':' + settle + '-' + dateYmd + '-' + this.numberToString(strike) + '-' + optionSide;
                 }
             }
         }
+        const tradingFees = this.safeDict(this.fees, 'trading', {});
         return this.safeMarketStructure({
             'id': id,
             'symbol': symbol,
@@ -866,8 +868,8 @@ class bullish extends bullish$1["default"] {
             'contract': contract,
             'linear': linear,
             'inverse': inverse,
-            'taker': this.fees['trading']['taker'],
-            'maker': this.fees['trading']['maker'],
+            'taker': tradingFees['taker'],
+            'maker': tradingFees['maker'],
             'contractSize': contractSize,
             'expiry': this.parse8601(expiryDatetime),
             'expiryDatetime': expiryDatetime,
@@ -1019,7 +1021,8 @@ class bullish extends bullish$1["default"] {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     async fetchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         const tradingAccountId = await this.loadAccount(params);
         const request = {
             'tradingAccountId': tradingAccountId,
@@ -1086,11 +1089,11 @@ class bullish extends bullish$1["default"] {
             await this.loadMarkets();
         }
         const clientOrderId = this.safeString(params, 'clientOrderId');
-        let paramsExtended = params;
+        const orderIdParams = {};
         if (clientOrderId === undefined) {
-            paramsExtended = this.extend({ 'orderId': id }, params);
+            orderIdParams['orderId'] = id;
         }
-        return await this.fetchMyTrades(symbol, since, limit, paramsExtended);
+        return await this.fetchMyTrades(symbol, since, limit, this.extend(orderIdParams, params));
     }
     parseTrade(trade, market = undefined) {
         //
@@ -1144,13 +1147,13 @@ class bullish extends bullish$1["default"] {
         //
         const marketId = this.safeString(trade, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger(trade, 'createdAtTimestamp');
         const price = this.safeString(trade, 'price');
         const amount = this.safeString(trade, 'quantity');
         const side = this.safeStringLower(trade, 'side');
-        const isTaker = this.safeBool(trade, 'isTaker');
-        const currency = marketResolved['quote'];
+        const isTaker = this.safeBool(trade, 'isTaker', false);
+        const currency = this.safeString(marketResolved, 'quote');
         const code = this.safeCurrencyCode(currency);
         const feeCost = this.safeNumber(trade, 'quoteFee');
         let fee = undefined;
@@ -1158,7 +1161,7 @@ class bullish extends bullish$1["default"] {
             fee = { 'currency': code, 'cost': feeCost };
         }
         let takerOrMaker = undefined;
-        if (isTaker === true) {
+        if (isTaker) {
             takerOrMaker = 'taker';
         }
         else {
@@ -1317,12 +1320,18 @@ class bullish extends bullish$1["default"] {
         while (errors$1 <= maxRetries) {
             try {
                 if (method === 'fetchOHLCV') {
+                    if (symbol === undefined) {
+                        throw new errors.ArgumentsRequired(this.id + ' market() requires a symbol argument');
+                    }
                     return await this.fetchOHLCV(symbol, timeframe, since, limit, paramsOmitted);
                 }
                 else if (method === 'fetchFundingRateHistory') {
                     return await this.fetchFundingRateHistory(symbol, since, limit, paramsOmitted);
                 }
                 else {
+                    if (symbol === undefined) {
+                        throw new errors.ArgumentsRequired(this.id + ' market() requires a symbol argument');
+                    }
                     return await this.fetchTrades(symbol, since, limit, paramsOmitted);
                 }
             }
@@ -1330,7 +1339,7 @@ class bullish extends bullish$1["default"] {
                 if (e instanceof errors.RateLimitExceeded) {
                     throw e; // if we are rate limited, we should not retry and fail fast
                 }
-                errors$1 += 1;
+                errors$1 = errors$1 + 1;
                 if (errors$1 > maxRetries) {
                     throw e;
                 }
@@ -1388,9 +1397,9 @@ class bullish extends bullish$1["default"] {
         else if (untilParam === undefined) {
             until = this.sum(startTime, maxDelta);
         }
-        requestUntil['createdAtDatetime[gte]'] = this.iso8601(startTime);
-        requestUntil['createdAtDatetime[lte]'] = this.iso8601(until);
-        const response = await this.publicGetV1MarketsSymbolCandle(this.extend(requestUntil, paramsUntil));
+        request['createdAtDatetime[gte]'] = this.iso8601(startTime);
+        request['createdAtDatetime[lte]'] = this.iso8601(until);
+        const response = await this.publicGetV1MarketsSymbolCandle(this.extend(request, paramsUntil));
         //
         //     [
         //         {
@@ -1405,8 +1414,7 @@ class bullish extends bullish$1["default"] {
         //         }, ...
         //     ]
         //
-        const ohlcvs = this.toArray(response);
-        return this.parseOHLCVs(ohlcvs, market, timeframe, since, limit);
+        return this.parseOHLCVs(this.toArray(response), market, timeframe, since, limit);
     }
     parseOHLCV(ohlcv, market = undefined) {
         return [
@@ -1443,7 +1451,7 @@ class bullish extends bullish$1["default"] {
             return await this.fetchPaginatedCallDynamic('fetchFundingRateHistory', symbol, since, limit, paramsPagination, maxLimit);
         }
         const market = this.market(symbol);
-        if (market['swap'] !== true) {
+        if (!this.safeBool(market, 'swap', false)) {
             throw new errors.BadRequest(this.id + ' fetchFundingRateHistory() supports swap markets only');
         }
         const request = {
@@ -1479,8 +1487,7 @@ class bullish extends bullish$1["default"] {
                 'datetime': datetime,
             });
         }
-        const sorted = this.sortBy(rates, 'timestamp');
-        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit(this.sortBy(rates, 'timestamp'), this.safeString(market, 'symbol'), since, limit);
     }
     /**
      * @method
@@ -1501,7 +1508,8 @@ class bullish extends bullish$1["default"] {
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async fetchOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         const tradingAccountId = await this.loadAccount(params);
         const paginate = this.safeBool(params, 'paginate', false);
         if (paginate) {
@@ -1520,11 +1528,9 @@ class bullish extends bullish$1["default"] {
         if (limit !== undefined) {
             request['_pageSize'] = this.getClosestLimit(limit);
         }
-        let method = 'privateGetV2HistoryOrders';
-        let paramsMethod = undefined;
-        [method, paramsMethod] = this.handleOptionStringAndParams(paramsSinceAndUntil, 'fetchOrders', 'method', method);
+        const [methodResolved, paramsMethod] = this.handleOptionStringAndParams(paramsSinceAndUntil, 'fetchOrders', 'method', 'privateGetV2HistoryOrders');
         let response = [];
-        if (method === 'privateGetV2Orders') {
+        if (methodResolved === 'privateGetV2Orders') {
             //
             //     [
             //         {
@@ -1556,7 +1562,7 @@ class bullish extends bullish$1["default"] {
             //
             response = await this.privateGetV2Orders(this.extend(request, paramsMethod));
         }
-        else if (method === 'privateGetV2HistoryOrders') {
+        else if (methodResolved === 'privateGetV2HistoryOrders') {
             response = await this.privateGetV2HistoryOrders(this.extend(request, paramsMethod));
         }
         else {
@@ -1586,10 +1592,7 @@ class bullish extends bullish$1["default"] {
             until = untilParam;
         }
         const sinceFromUntil = (since === undefined) && (untilParam !== undefined);
-        let paramsResult = params;
-        if (sinceFromUntil) {
-            paramsResult = this.omit(params, 'until');
-        }
+        const timeParams = {};
         if ((since !== undefined) || (untilParam !== undefined)) {
             const timeDelta = 7 * 24 * 60 * 60 * 1000; // 7 days
             let sinceResolved = since;
@@ -1606,11 +1609,11 @@ class bullish extends bullish$1["default"] {
                     until = this.sum(since, timeDelta);
                 }
             }
-            const sinceDate = this.iso8601(sinceResolved);
-            const untilDate = this.iso8601(until);
-            paramsResult[sinceKey] = sinceDate;
-            paramsResult[untilKey] = untilDate;
+            timeParams[sinceKey] = this.iso8601(sinceResolved);
+            timeParams[untilKey] = this.iso8601(until);
         }
+        const merged = this.extend(params, timeParams);
+        const paramsResult = sinceFromUntil ? this.omit(merged, 'until') : merged;
         return paramsResult;
     }
     getClosestLimit(limit) {
@@ -1716,7 +1719,8 @@ class bullish extends bullish$1["default"] {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async fetchOrder(id, symbol = undefined, params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         const tradingAccountId = await this.loadAccount(params);
         let market = undefined;
         if (symbol !== undefined) {
@@ -1776,7 +1780,8 @@ class bullish extends bullish$1["default"] {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         const tradingAccountId = await this.loadAccount(params);
         const market = this.market(symbol);
         const request = {
@@ -1792,8 +1797,8 @@ class bullish extends bullish$1["default"] {
         if (postOnly) {
             orderType = 'POST_ONLY';
         }
-        const [timeInForce, paramsTimeInForce] = this.handleOptionStringAndParams(paramsPostOnly, 'createOrder', 'timeInForce', 'GTC'); // is mandatory
-        paramsTimeInForce['timeInForce'] = timeInForce.toUpperCase();
+        const [timeInForce, paramsTimeInForceRaw] = this.handleOptionStringAndParams(paramsPostOnly, 'createOrder', 'timeInForce', 'GTC'); // is mandatory
+        const paramsTimeInForce = this.extend(paramsTimeInForceRaw, { 'timeInForce': timeInForce.toUpperCase() });
         if (!isMarketOrder) {
             request['price'] = this.priceToPrecision(symbol, price);
         }
@@ -1836,7 +1841,8 @@ class bullish extends bullish$1["default"] {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         const tradingAccountId = await this.loadAccount(params);
         const market = this.market(symbol);
         const request = {
@@ -1878,7 +1884,8 @@ class bullish extends bullish$1["default"] {
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async cancelOrder(id, symbol = undefined, params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         const tradingAccountId = await this.loadAccount(params);
         if (symbol === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' cancelOrder() requires a symbol argument');
@@ -1912,7 +1919,8 @@ class bullish extends bullish$1["default"] {
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async cancelAllOrders(symbol = undefined, params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         const tradingAccountId = await this.loadAccount(params);
         const request = {
             'tradingAccountId': tradingAccountId,
@@ -2067,17 +2075,18 @@ class bullish extends bullish$1["default"] {
      * @returns {object} a list of [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     async fetchDepositsWithdrawals(code = undefined, since = undefined, limit = undefined, params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         const request = {};
         const [requestUntil, paramsUntil] = this.handleUntilOption('createdAtDatetime[lte]', request, params);
         const until = this.safeInteger(requestUntil, 'createdAtDatetime[lte]');
         if (until !== undefined) {
-            requestUntil['createdAtDatetime[lte]'] = this.iso8601(until);
+            request['createdAtDatetime[lte]'] = this.iso8601(until);
         }
         if (since !== undefined) {
-            requestUntil['createdAtDatetime[gte]'] = this.iso8601(since);
+            request['createdAtDatetime[gte]'] = this.iso8601(since);
         }
-        const response = await this.privateGetV1WalletsTransactions(this.extend(requestUntil, paramsUntil));
+        const response = await this.privateGetV1WalletsTransactions(this.extend(request, paramsUntil));
         //
         //     {
         //         "data": [
@@ -2135,7 +2144,8 @@ class bullish extends bullish$1["default"] {
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     async withdraw(code, amount, address, params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         // todo check this method properly
         const currency = this.currency(code);
         const request = {
@@ -2271,11 +2281,11 @@ class bullish extends bullish$1["default"] {
                 }
             }
         }
-        if (tradingAccountId === undefined) {
-            throw new errors.ArgumentsRequired(this.id + ' loadAccount() requires a tradingAccountId parameter in options["tradingAccountId"] or params["tradingAccountId"], fetchAccounts() was not able to find the Primary account');
+        if (tradingAccountId !== undefined) {
+            this.options['tradingAccountId'] = tradingAccountId;
+            return this.safeString(this.options, 'tradingAccountId');
         }
-        this.options['tradingAccountId'] = tradingAccountId;
-        return this.safeString(this.options, 'tradingAccountId');
+        throw new errors.ArgumentsRequired(this.id + ' loadAccount() requires a tradingAccountId parameter in options["tradingAccountId"] or params["tradingAccountId"], fetchAccounts() was not able to find the Primary account');
     }
     /**
      * @method
@@ -2286,7 +2296,8 @@ class bullish extends bullish$1["default"] {
      * @returns {object} a dictionary of [account structures]{@link https://docs.ccxt.com/?id=account-structure} indexed by the account type
      */
     async fetchAccounts(params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         const response = await this.privateGetV1AccountsTradingAccounts(params);
         //
         //     [
@@ -2388,7 +2399,8 @@ class bullish extends bullish$1["default"] {
      * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
     async fetchDepositAddress(code, params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         const currency = this.currency(code);
         const request = {
             'symbol': currency['id'],
@@ -2432,7 +2444,7 @@ class bullish extends bullish$1["default"] {
                 }
             }
         }
-        return this.parseDepositAddress(data, currency);
+        return this.parseDepositAddress(this.extend({}, data), currency);
     }
     parseDepositAddress(depositAddress, currency = undefined) {
         const id = this.safeString(depositAddress, 'symbol');
@@ -2458,20 +2470,21 @@ class bullish extends bullish$1["default"] {
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
     async fetchBalance(params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         const tradingAccountId = await this.loadAccount(params);
         const request = {
             'tradingAccountId': tradingAccountId,
         };
-        let response = undefined;
         const code = this.safeString(params, 'code');
         if (code !== undefined) {
-            request['symbol'] = this.currency(code)['id'];
-            response = await this.privateGetV1AccountsAssetSymbol(this.extend(request, params));
+            const currency = this.currency(code);
+            request['symbol'] = currency['id'];
+            const response = await this.privateGetV1AccountsAssetSymbol(this.extend(request, params));
             return this.parseBalanceForSingleCurrency(response, code);
         }
         else {
-            response = await this.privateGetV1AccountsAsset(this.extend(request, params));
+            const response = await this.privateGetV1AccountsAsset(this.extend(request, params));
             //
             //     [
             //         {
@@ -2488,7 +2501,7 @@ class bullish extends bullish$1["default"] {
             //         }, ...
             //     ]
             //
-            return this.parseBalance(response);
+            return this.parseBalanceList(response);
         }
     }
     parseBalanceForSingleCurrency(response, code) {
@@ -2499,12 +2512,13 @@ class bullish extends bullish$1["default"] {
         result[code] = account;
         return this.safeBalance(result);
     }
-    parseBalance(response) {
+    parseBalanceList(response) {
         const result = {
             'info': response,
         };
-        for (let i = 0; i < response.length; i++) {
-            const balance = this.safeDict(response, i);
+        const rows = this.toArray(response);
+        for (let i = 0; i < rows.length; i++) {
+            const balance = this.safeDict(rows, i);
             const symbol = this.safeString(balance, 'assetSymbol');
             const code = this.safeCurrencyCode(symbol);
             const account = this.account();
@@ -2527,7 +2541,8 @@ class bullish extends bullish$1["default"] {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
     async fetchPositions(symbols = undefined, params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         const tradingAccountId = await this.loadAccount(params);
         const request = {
             'tradingAccountId': tradingAccountId,
@@ -2554,8 +2569,7 @@ class bullish extends bullish$1["default"] {
         //         }
         //     ]
         //
-        const results = this.parsePositions(response, symbols);
-        return this.filterByArrayPositions(results, 'symbol', symbols);
+        return this.filterByArrayPositions(this.parsePositions(response, symbols), 'symbol', symbols);
     }
     parsePosition(position, market = undefined) {
         //
@@ -2580,7 +2594,7 @@ class bullish extends bullish$1["default"] {
         //     ]
         //
         const marketResolved = this.safeMarket(this.safeString(position, 'symbol'), market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger(position, 'createdAtTimestamp');
         const side = this.safeString(position, 'side');
         return this.safePosition({
@@ -2634,7 +2648,8 @@ class bullish extends bullish$1["default"] {
      * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     async fetchTransfers(code = undefined, since = undefined, limit = undefined, params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         const tradingAccountId = await this.loadAccount(params);
         const maxLimit = 100;
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchTransfers', 'paginate', false);
@@ -2693,7 +2708,8 @@ class bullish extends bullish$1["default"] {
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     async transfer(code, amount, fromAccount, toAccount, params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         // todo check this method properly
         const currency = this.currency(code);
         const request = {
@@ -2784,7 +2800,8 @@ class bullish extends bullish$1["default"] {
      * @returns {object[]} an array of [borrow rate structures]{@link https://docs.ccxt.com/?id=borrow-rate-structure}
      */
     async fetchBorrowRateHistory(code, since = undefined, limit = undefined, params = {}) {
-        await Promise.all([this.loadMarkets(), this.handleToken()]);
+        await this.loadMarkets();
+        await this.handleToken();
         const tradingAccountId = await this.loadAccount(params);
         const currency = this.currency(code);
         const request = {
@@ -2802,9 +2819,9 @@ class bullish extends bullish$1["default"] {
         if (until === undefined) {
             until = now;
         }
-        requestUntil['createdAtDatetime[gte]'] = this.iso8601(startTimestamp);
-        requestUntil['createdAtDatetime[lte]'] = this.iso8601(until);
-        const response = await this.privateGetV1HistoryBorrowInterest(this.extend(requestUntil, paramsUntil));
+        request['createdAtDatetime[gte]'] = this.iso8601(startTimestamp);
+        request['createdAtDatetime[lte]'] = this.iso8601(until);
+        const response = await this.privateGetV1HistoryBorrowInterest(this.extend(request, paramsUntil));
         //
         //     [
         //         {
@@ -2968,10 +2985,11 @@ class bullish extends bullish$1["default"] {
             this.checkRequiredCredentials();
             const nonce = this.microseconds().toString();
             const timestamp = this.getTimestamp().toString();
+            let headers = {};
             if (method === 'GET') {
                 const payload = timestamp + nonce + method + '/trading-api/' + path;
                 const signature = this.hmac(this.encode(payload), this.encode(this.secret), sha2_js.sha256, 'hex');
-                requestHeaders = {
+                headers = {
                     'BX-TIMESTAMP': timestamp,
                     'BX-NONCE': nonce,
                     'BX-SIGNATURE': signature,
@@ -2980,33 +2998,29 @@ class bullish extends bullish$1["default"] {
             else if (method === 'POST') {
                 requestBody = this.json(params);
                 const payload = timestamp + nonce + method + '/trading-api/' + path + requestBody;
-                const digest = this.hash(this.encode(payload), sha2_js.sha256, 'hex');
-                const signature = this.hmac(this.encode(digest), this.encode(this.secret), sha2_js.sha256, 'hex');
-                requestHeaders = {
+                const signature = this.hmac(this.encode(this.hash(this.encode(payload), sha2_js.sha256, 'hex')), this.encode(this.secret), sha2_js.sha256, 'hex');
+                headers = {
                     'BX-TIMESTAMP': timestamp,
                     'BX-NONCE': nonce,
                     'BX-SIGNATURE': signature,
                     'Content-Type': 'application/json',
                 };
-                requestHeaders['Content-Type'] = 'application/json';
                 const rateLimitToken = this.safeString(request, 'rateLimitToken');
                 if (rateLimitToken !== undefined) {
-                    requestHeaders['BX-RATE-LIMIT-TOKEN'] = rateLimitToken;
+                    headers['BX-RATE-LIMIT-TOKEN'] = rateLimitToken;
                 }
             }
             if (path === 'v1/users/hmac/login') {
-                requestHeaders = (requestHeaders === undefined) ? {} : requestHeaders;
-                requestHeaders['BX-PUBLIC-KEY'] = this.apiKey;
+                headers['BX-PUBLIC-KEY'] = this.apiKey;
             }
             else {
-                const token = this.token;
-                if ((token === undefined)) {
+                if ((this.token === undefined) || (this.token === '')) {
                     throw new errors.AuthenticationError(this.id + ' requires a token, please call signIn() first');
                 }
-                requestHeaders = (requestHeaders === undefined) ? {} : requestHeaders;
-                requestHeaders['Authorization'] = 'Bearer ' + token;
+                headers['Authorization'] = 'Bearer ' + this.token;
                 // headers['BX-NONCE-WINDOW-ENABLED'] = 'false'; // default is false
             }
+            requestHeaders = headers;
         }
         if (method === 'GET') {
             const query = this.urlencode(request);
@@ -3034,24 +3048,27 @@ class bullish extends bullish$1["default"] {
         //     }
         //
         const token = this.safeString(response, 'token');
-        const authorizer = this.safeString(response, 'authorizer');
-        this.options['authorizer'] = authorizer;
-        this.token = token;
+        this.options['authorizer'] = this.safeString(response, 'authorizer');
+        if (token !== undefined) {
+            this.token = token;
+        }
+        else {
+            this.token = '';
+        }
         this.options['tokenExpires'] = this.sum(this.milliseconds(), 1000 * 60 * 60 * 24); // token expires in 24 hours
         return token;
     }
     async handleToken(params = {}) {
         const now = this.milliseconds();
-        const token = this.token;
         const tokenExpires = this.safeInteger(this.options, 'tokenExpires');
-        if ((token === undefined) || (tokenExpires === undefined) || (now > tokenExpires)) {
+        if ((this.token === undefined) || (this.token === '') || (tokenExpires === undefined) || (now > tokenExpires)) {
             return await this.signIn();
         }
         else {
             return this.token;
         }
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -3068,10 +3085,10 @@ class bullish extends bullish$1["default"] {
         //             "errorCodeName": "ORDER_SIZE_OUTSIDE_VALID_RANGE"
         //         }
         //
-        const code = this.safeString(response, 'errorCode');
+        const codeError = this.safeString(response, 'errorCode');
         const type = this.safeString(response, 'type');
-        if ((code !== undefined && code !== '0' && code !== '1001') || (type !== undefined && type === 'HttpInvalidParameterException')) {
-            let message = '';
+        if ((codeError !== undefined && codeError !== '0' && codeError !== '1001') || (type !== undefined && type === 'HttpInvalidParameterException')) {
+            let message = undefined;
             const errorCodeName = this.safeString(response, 'errorCodeName');
             if (errorCodeName !== undefined) {
                 message = errorCodeName;
@@ -3082,7 +3099,7 @@ class bullish extends bullish$1["default"] {
             const feedback = this.id + ' ' + body;
             this.throwExactlyMatchedException(this.exceptions['exact'], message, feedback);
             this.throwBroadlyMatchedException(this.exceptions['broad'], message, feedback);
-            this.throwExactlyMatchedException(this.exceptions['exact'], code, feedback);
+            this.throwExactlyMatchedException(this.exceptions['exact'], codeError, feedback);
             throw new errors.ExchangeError(feedback); // unknown message
         }
         return undefined;

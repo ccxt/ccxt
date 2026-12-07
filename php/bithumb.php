@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\bithumb as Exchange;
 
 class bithumb extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bithumb',
             'name' => 'Bithumb',
@@ -357,6 +357,9 @@ class bithumb extends Exchange {
                 '30m' => 30,
                 '1h' => 60,
                 '4h' => 240,
+                '1d' => 'days',
+                '1w' => 'weeks',
+                '1M' => 'months',
             ),
             'options' => array(
                 'generation' => 2, // either API generation 1 or 2
@@ -399,7 +402,7 @@ class bithumb extends Exchange {
 
     public function amount_to_precision(?string $symbol, mixed $amount): ?string {
         $market = $this->market($symbol);
-        return $this->decimal_to_precision($amount, TRUNCATE, $market['precision']['amount'], DECIMAL_PLACES);
+        return $this->decimal_to_precision($amount, TRUNCATE, $this->safe_integer($market['precision'], 'amount'), DECIMAL_PLACES);
     }
 
     public function get_gen2_market_id(array $market): string {
@@ -407,8 +410,14 @@ class bithumb extends Exchange {
         if (($marketId !== null) && (mb_strpos($marketId, '-') !== false)) {
             return $marketId;
         }
-        $quoteId = $this->safe_string_2($market, 'quoteId', 'quote');
-        $baseId = $this->safe_string_2($market, 'baseId', 'base');
+        $quoteId = $this->safe_string($market, 'quoteId');
+        if ($quoteId === null) {
+            $quoteId = $this->safe_string($market, 'quote', '');
+        }
+        $baseId = $this->safe_string($market, 'baseId');
+        if ($baseId === null) {
+            $baseId = $this->safe_string($market, 'base', '');
+        }
         return $quoteId . '-' . $baseId;
     }
 
@@ -449,8 +458,8 @@ class bithumb extends Exchange {
                 if ($marketId !== null) {
                     $parts = explode('-', $marketId);
                     // to match gen 1, the quoteId is the first currency derived from the market id
-                    $baseId = $parts[1];
-                    $quoteId = $parts[0];
+                    $baseId = $this->safe_string($parts, 1);
+                    $quoteId = $this->safe_string($parts, 0);
                     $base = $this->safe_currency_code($baseId);
                     $quote = $this->safe_currency_code($quoteId);
                 }
@@ -553,7 +562,6 @@ class bithumb extends Exchange {
             $results = $promises;
             for ($i = 0; $i < count($quotes); $i++) {
                 $quote = $quotes[$i];
-                $quoteId = $quote;
                 $response = $this->safe_dict($results, $i);
                 $data = $this->safe_dict($response, 'data', array());
                 $extension = $this->safe_dict($quoteCurrencies, $quote, array());
@@ -582,7 +590,7 @@ class bithumb extends Exchange {
                         'quote' => $quote,
                         'settle' => null,
                         'baseId' => $currencyId,
-                        'quoteId' => $quoteId,
+                        'quoteId' => $quote,
                         'settleId' => null,
                         'type' => 'spot',
                         'spot' => true,
@@ -628,7 +636,7 @@ class bithumb extends Exchange {
         return $result;
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(mixed $response): array {
         //
         // generation 1
         //
@@ -662,23 +670,10 @@ class bithumb extends Exchange {
                 $code = $codes[$i];
                 $account = $this->account();
                 $currency = $this->currency($code);
-                $lowerCurrencyId = $this->safe_string_lower($currency, 'id');
+                $lowerCurrencyId = $this->safe_string_lower($currency, 'id', '');
                 $account['total'] = $this->safe_string($balances, 'total_' . $lowerCurrencyId);
                 $account['used'] = $this->safe_string($balances, 'in_use_' . $lowerCurrencyId);
                 $account['free'] = $this->safe_string($balances, 'available_' . $lowerCurrencyId);
-                $result[$code] = $account;
-            }
-        } else {
-            for ($i = 0; $i < count($response); $i++) {
-                $entry = $this->safe_dict($response, $i);
-                $account = $this->account();
-                $currencyId = $this->safe_string($entry, 'currency');
-                $code = $this->safe_currency_code($currencyId);
-                if ($code === null) {
-                    continue;
-                }
-                $account['free'] = $this->safe_string($entry, 'balance');
-                $account['used'] = $this->safe_string($entry, 'locked');
                 $result[$code] = $account;
             }
         }
@@ -700,9 +695,8 @@ class bithumb extends Exchange {
             $this->load_markets();
         }
         list($generation, $paramsGeneration) = $this->handle_option_integer_and_params($params, 'fetchBalance', 'generation', 2);
-        $response = null;
         if ($generation === 2) {
-            $response = $this->privateGetV1Accounts($paramsGeneration);
+            $accounts = $this->privateGetV1Accounts($paramsGeneration);
             //
             //     [
             //         {
@@ -715,23 +709,36 @@ class bithumb extends Exchange {
             //         },
             //     ]
             //
-        } else {
-            $request = array(
-                'currency' => 'ALL',
-            );
-            $response = $this->privatePostInfoBalance($this->extend($request, $paramsGeneration));
-            //
-            //     {
-            //         "status": "0000",
-            //         "data": {
-            //             "total_krw": "51026.000000",
-            //             "in_use_krw": "0.00000000",
-            //             "available_krw": "51026.00000000",
-            //         }
-            //     }
-            //
+            $result = array( 'info' => $accounts );
+            for ($i = 0; $i < count($accounts); $i++) {
+                $entry = $this->safe_dict($accounts, $i);
+                $account = $this->account();
+                $currencyId = $this->safe_string($entry, 'currency');
+                $code = $this->safe_currency_code($currencyId);
+                if ($code === null) {
+                    continue;
+                }
+                $account['free'] = $this->safe_string($entry, 'balance');
+                $account['used'] = $this->safe_string($entry, 'locked');
+                $result[$code] = $account;
+            }
+            return $this->safe_balance($result);
         }
-        return $this->parse_balance($response);
+        $request = array(
+            'currency' => 'ALL',
+        );
+        $response = $this->privatePostInfoBalance($this->extend($request, $paramsGeneration));
+        //
+        //     {
+        //         "status": "0000",
+        //         "data": {
+        //             "total_krw": "51026.000000",
+        //             "in_use_krw": "0.00000000",
+        //             "available_krw": "51026.00000000",
+        //         }
+        //     }
+        //
+        return $this->parse_balance_list($response);
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
@@ -753,7 +760,6 @@ class bithumb extends Exchange {
         list($generation, $paramsGeneration) = $this->handle_option_integer_and_params($params, 'fetchOrderBook', 'generation', 2);
         $market = $this->market($symbol);
         $request = array();
-        $response = null;
         $data = null;
         $timestamp = null;
         if ($generation === 2) {
@@ -979,7 +985,10 @@ class bithumb extends Exchange {
             // Bithumb v2 ticker payloads are inconsistent for all-market calls,
             // so we aggregate 300 markets per request only when symbols are not provided.
             $marketIds = array();
-            $symbolsForMarketIds = ($symbols === null) ? $this->symbols : $symbols;
+            $symbolsForMarketIds = $this->symbols;
+            if ($symbols !== null) {
+                $symbolsForMarketIds = $symbols;
+            }
             $symbolsForMarketIdsLength = count($symbolsForMarketIds);
             for ($i = 0; $i < $symbolsForMarketIdsLength; $i++) {
                 $market = $this->market($symbolsForMarketIds[$i]);
@@ -989,18 +998,25 @@ class bithumb extends Exchange {
             if ($marketIdsLength === 0) {
                 return $result;
             }
-            $marketIdsChunks = array();
+            $singleMarketIds = array();
             $promises = array();
             // the exchange rejects more than 200 market ids per request
             $maxMarketIdsOption = $this->safe_integer($this->options, 'fetchTickersGeneration2MaxMarketIdsPerRequest', 200);
-            $maxMarketIdsPerRequest = $this->parse_to_int((($maxMarketIdsOption === null) || ($maxMarketIdsOption < 1)) ? 200 : $maxMarketIdsOption);
+            $maxMarketIdsPerRequest = 200;
+            if (($maxMarketIdsOption !== null) && ($maxMarketIdsOption >= 1)) {
+                $maxMarketIdsPerRequest = $this->parse_to_int($maxMarketIdsOption);
+            }
             $marketIdsChunk = array();
             for ($i = 0; $i < $marketIdsLength; $i++) {
                 $marketIdsChunk[] = $marketIds[$i];
                 $marketIdsChunkLength = count($marketIdsChunk);
                 $isLastMarketId = ($i === ($marketIdsLength - 1));
                 if (($marketIdsChunkLength >= $maxMarketIdsPerRequest) || $isLastMarketId) {
-                    $marketIdsChunks[] = $marketIdsChunk;
+                    if ($marketIdsChunkLength === 1) {
+                        $singleMarketIds[] = $marketIds[$i];
+                    } else {
+                        $singleMarketIds[] = '';
+                    }
                     $request['markets'] = implode(',', $marketIdsChunk);
                     $promises[] = $this->publicGetV1Ticker($this->extend($request, $paramsGeneration));
                     $marketIdsChunk = array();
@@ -1041,27 +1057,23 @@ class bithumb extends Exchange {
             $responses = $promises;
             $responsesLength = count($responses);
             for ($i = 0; $i < $responsesLength; $i++) {
-                $response = $responses[$i];
-                if ($this->is_dictionary($response) && (is_array($response) && array_key_exists('data' ?? '', $response)) && ($response['data'] !== null)) {
-                    $response = $response['data'];
+                $response = $this->safe_value($responses, $i);
+                if ($this->is_dictionary($response) && ($this->safe_value($response, 'data') !== null)) {
+                    $response = $this->safe_value($response, 'data');
                 }
-                $expectedMarketId = null;
-                $requestedMarketIds = $this->safe_list($marketIdsChunks, $i, array());
-                $firstMarketId = $this->safe_string($requestedMarketIds, 0);
-                if (($firstMarketId !== null) && ($this->safe_string($requestedMarketIds, 1) === null)) {
-                    $expectedMarketId = $firstMarketId;
-                }
+                $expectedMarketId = $this->safe_string($singleMarketIds, $i);
                 $tickers = array();
                 if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
                     $tickers = $response;
                 } elseif ($this->is_dictionary($response)) {
-                    if ((is_array($response) && array_key_exists('market' ?? '', $response)) || (is_array($response) && array_key_exists('trade_date' ?? '', $response)) || (is_array($response) && array_key_exists('trade_timestamp' ?? '', $response))) {
+                    if (($this->safe_string($response, 'market') !== null) || ($this->safe_string($response, 'trade_date') !== null) || ($this->safe_string($response, 'trade_timestamp') !== null)) {
                         $tickers = array( $response );
                     } else {
-                        $ids = is_array($response) ? array_keys($response) : array();
+                        $responseDict = $this->extend(array(), $response);
+                        $ids = is_array($responseDict) ? array_keys($responseDict) : array();
                         for ($j = 0; $j < count($ids); $j++) {
                             $id = $ids[$j];
-                            $ticker = $this->safe_dict($response, $id);
+                            $ticker = $this->safe_dict($responseDict, $id);
                             if ($ticker !== null) {
                                 $ticker['market'] = $this->safe_string($ticker, 'market', $id);
                                 $tickers[] = $ticker;
@@ -1080,7 +1092,7 @@ class bithumb extends Exchange {
                     if ($symbol === null) {
                         continue;
                     }
-                    $result[$symbol] = $this->parse_ticker($entry, $market);
+                    $result[$symbol] = $this->parse_ticker($this->safe_dict($tickers, $j, array()), $market);
                 }
             }
         } else {
@@ -1138,15 +1150,14 @@ class bithumb extends Exchange {
                 $currencyIds = is_array($tickers) ? array_keys($tickers) : array();
                 for ($j = 0; $j < count($currencyIds); $j++) {
                     $currencyId = $currencyIds[$j];
-                    $ticker = $data[$currencyId];
+                    $ticker = $this->extend(array(), $data[$currencyId]);
                     $base = $this->safe_currency_code($currencyId);
                     if ($base === null) {
                         continue;
                     }
                     $symbol = $base . '/' . $quote;
                     $market = $this->safe_market($symbol);
-                    $ticker['date'] = $timestamp;
-                    $result[$symbol] = $this->parse_ticker($ticker, $market);
+                    $result[$symbol] = $this->parse_ticker($this->extend($ticker, array( 'date' => $timestamp )), $market);
                 }
             }
         }
@@ -1171,7 +1182,6 @@ class bithumb extends Exchange {
         list($generation, $paramsGeneration) = $this->handle_option_integer_and_params($params, 'fetchTicker', 'generation', 2);
         $market = $this->market($symbol);
         $request = array();
-        $response = null;
         $data = array();
         if ($generation === 2) {
             $request['markets'] = $this->get_gen2_market_id($market);
@@ -1234,7 +1244,7 @@ class bithumb extends Exchange {
             //
             $data = $this->safe_dict($response, 'data', array());
         }
-        return $this->parse_ticker($data, $market);
+        return $this->parse_ticker($this->extend(array(), $data), $market);
     }
 
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
@@ -1292,12 +1302,14 @@ class bithumb extends Exchange {
          * @see https://apidocs.bithumb.com/reference/%EC%A3%BCweek-%EC%BA%94%EB%93%A4-%EC%A1%B0%ED%9A%8C
          * @see https://apidocs.bithumb.com/reference/%EC%9B%94month-%EC%BA%94%EB%93%A4-%EC%A1%B0%ED%9A%8C
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $symbol unified $symbol of the $market $to fetch OHLCV $data for
          * @param {string} $timeframe the length of time each candle represents
-         * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of candles to fetch
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {int} [$params->generation] if you want to use the API $generation 1 or 2, default is 2
+         * @param {int} [$since] timestamp in ms of the earliest candle $to fetch
+         * @param {int} [$limit] the maximum amount of candles $to fetch
+         * @param {array} [$params] extra parameters specific $to the exchange API endpoint
+         * @param {int} [$params->generation] if you want $to use the API $generation 1 or 2, default is 2
+         * @param {int} [$params->until] $generation 2 only, timestamp in ms of the latest candle $to fetch
+         * @param {boolean} [$params->paginate] $generation 2 only, default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
@@ -1306,26 +1318,53 @@ class bithumb extends Exchange {
         list($generation, $paramsGeneration) = $this->handle_option_integer_and_params($params, 'fetchOHLCV', 'generation', 2);
         $market = $this->market($symbol);
         $request = array();
-        $response = null;
         $data = array();
         if ($generation === 2) {
+            list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
+            if ($paginate) {
+                return $this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, 200);
+            }
+            $until = $this->safe_integer($paramsGeneration, 'until');
+            $requestParams = $this->omit($paramsGeneration, array( 'until', 'paginate' ));
             $request['market'] = $this->get_gen2_market_id($market);
+            // the v1 candles endpoints return at most 200 candles, and a single candle when count is omitted
+            $count = 200;
             if ($limit !== null) {
-                $request['count'] = $limit;
+                $count = min($limit, 200);
+            }
+            if (($limit !== null) || ($since !== null) || ($until !== null)) {
+                $request['count'] = $count;
+            }
+            // the v1 candles endpoints only page backwards: `to` is the exclusive end of the range,
+            // and it must be a "yyyy-MM-dd HH:mm:ss" string in Korea Standard Time (UTC+9)
+            $to = null;
+            if ($until !== null) {
+                $to = $this->sum($until, 1000); // `to` is exclusive with second precision, keep the candle that opens at `until`
+            }
+            if ($since !== null) {
+                $duration = $this->parse_timeframe($timeframe) * 1000;
+                $sinceEnd = $this->sum($since, $duration * $count);
+                if (($to === null) || ($sinceEnd < $to)) {
+                    $to = $sinceEnd;
+                }
+            }
+            if ($to !== null) {
+                $toKst = $to + 32400000;
+                $request['to'] = $this->ymdhms($toKst, ' ');
             }
             if ($timeframe === '1d') {
-                $response = $this->publicGetV1CandlesDays($this->extend($request, $paramsGeneration));
+                $data = $this->publicGetV1CandlesDays($this->extend($request, $requestParams));
             } elseif ($timeframe === '1w') {
-                $response = $this->publicGetV1CandlesWeeks($this->extend($request, $paramsGeneration));
+                $data = $this->publicGetV1CandlesWeeks($this->extend($request, $requestParams));
             } elseif ($timeframe === '1M') {
-                $response = $this->publicGetV1CandlesMonths($this->extend($request, $paramsGeneration));
+                $data = $this->publicGetV1CandlesMonths($this->extend($request, $requestParams));
             } else {
                 $timeframeInteger = $this->safe_integer($this->timeframes, $timeframe);
                 if ($timeframeInteger === null) {
                     throw new BadRequest($this->id . ' fetchOHLCV() unsupported timeframe ' . $timeframe);
                 }
                 $request['unit'] = $timeframeInteger;
-                $response = $this->publicGetV1CandlesMinutesUnit($this->extend($request, $paramsGeneration));
+                $data = $this->publicGetV1CandlesMinutesUnit($this->extend($request, $requestParams));
             }
             //
             //     [
@@ -1344,7 +1383,6 @@ class bithumb extends Exchange {
             //         },
             //     ]
             //
-            $data = $response;
         } else {
             $legacyTimeframes = array(
                 '1m' => '1m',
@@ -1476,7 +1514,6 @@ class bithumb extends Exchange {
                 }
             }
         }
-        $type = null;
         $side = $this->safe_string_lower_2($trade, 'ask_bid', 'type');
         if ($side === 'bid') {
             $side = 'buy';
@@ -1509,7 +1546,7 @@ class bithumb extends Exchange {
             'datetime' => $this->iso8601($timestamp),
             'symbol' => $marketResolved['symbol'],
             'order' => null,
-            'type' => $type,
+            'type' => null,
             'side' => $side,
             'takerOrMaker' => null,
             'price' => $priceString,
@@ -1542,7 +1579,6 @@ class bithumb extends Exchange {
         if ($limit !== null) {
             $request['count'] = $limit;
         }
-        $response = null;
         $data = array();
         if ($generation === 2) {
             $request['market'] = $this->get_gen2_market_id($market);
@@ -1629,8 +1665,8 @@ class bithumb extends Exchange {
             if ($side === null) {
                 throw new ArgumentsRequired($this->id . ' createOrders() requires each order to have a side');
             }
-            $amount = $this->safe_value($rawOrder, 'amount');
-            $price = $this->safe_value($rawOrder, 'price');
+            $amount = $this->safe_number($rawOrder, 'amount');
+            $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $orderRequest = $this->create_order_request($symbol, $type, $side, $amount, $price, $orderParams);
             $ordersRequests[] = $orderRequest;
@@ -1659,7 +1695,7 @@ class bithumb extends Exchange {
         return $this->parse_orders($data, $market);
     }
 
-    public function create_order_request(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
+    public function create_order_request(string $symbol, string $type, string $side, ?float $amount, ?float $price = null, $params = array()): array {
         /**
          * @ignore
          * helper function to build the $request *for generation 2 createOrder and createOrders only*
@@ -1836,8 +1872,7 @@ class bithumb extends Exchange {
         if ($generation !== 2) {
             throw new BadRequest($this->id . ' createMarketBuyOrderWithCost() is only supported for the generation 2 API');
         }
-        $paramsGeneration['createMarketBuyOrderRequiresPrice'] = false;
-        return $this->create_order($symbol, 'market', 'buy', $cost, null, $paramsGeneration);
+        return $this->create_order($symbol, 'market', 'buy', $cost, null, $this->extend($paramsGeneration, array( 'createMarketBuyOrderRequiresPrice' => false )));
     }
 
     public function create_twap_order(string $symbol, string $side, float $amount, float $duration, $params = array()): array {
@@ -1989,9 +2024,8 @@ class bithumb extends Exchange {
             if ($symbol === null) {
                 throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
             }
-            $marketDefined = $market;
-            $base = $this->safe_string($marketDefined, 'base');
-            $quote = $this->safe_string($marketDefined, 'quote');
+            $base = $this->safe_string($market, 'base');
+            $quote = $this->safe_string($market, 'quote');
             if (($base === null) || ($quote === null)) {
                 throw new ArgumentsRequired($this->id . ' fetchOrder() requires a market with defined base and quote');
             }
@@ -2297,12 +2331,7 @@ class bithumb extends Exchange {
         $response = null;
         if ($generation === 2) {
             $twap = $this->safe_bool($paramsGeneration, 'twap', false);
-            if ($twap) {
-                $paramsGeneration['state'] = 'progress';
-            } else {
-                $paramsGeneration['state'] = 'wait';
-            }
-            $orders = $this->fetch_orders($symbol, $since, $limit, $paramsGeneration);
+            $orders = $this->fetch_orders($symbol, $since, $limit, $this->extend($paramsGeneration, array( 'state' => $twap ? 'progress' : 'wait' )));
             return $this->filter_by_since_limit($orders, $since, $limit);
         } else {
             if ($symbol === null) {
@@ -2385,7 +2414,6 @@ class bithumb extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $response = null;
         $data = null;
         if ($twap) {
             $response = $this->privateGetV1Twap($this->extend($request, $paramsRequest));
@@ -2550,9 +2578,8 @@ class bithumb extends Exchange {
             if ($symbol === null) {
                 throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
             }
-            $marketDefined = $market;
-            $base = $this->safe_string($marketDefined, 'base');
-            $quote = $this->safe_string($marketDefined, 'quote');
+            $base = $this->safe_string($market, 'base');
+            $quote = $this->safe_string($market, 'quote');
             if (($base === null) || ($quote === null)) {
                 throw new ArgumentsRequired($this->id . ' cancelOrder() requires a market with defined base and quote');
             }
@@ -2633,9 +2660,9 @@ class bithumb extends Exchange {
 
     public function cancel_unified_order(array $order, $params = array()): array {
         $request = array(
-            'side' => $order['side'],
+            'side' => $this->safe_string($order, 'side'),
         );
-        return $this->cancel_order(($order['id']), $order['symbol'], $this->extend($request, $params));
+        return $this->cancel_order($this->safe_string($order, 'id', ''), $this->safe_string($order, 'symbol'), $this->extend($request, $params));
     }
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): array {
@@ -2669,7 +2696,8 @@ class bithumb extends Exchange {
             $this->load_markets();
         }
         list($generation, $paramsGeneration) = $this->handle_option_integer_and_params($params, 'withdraw', 'generation', 2);
-        list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($paramsGeneration, 'tag');
+        $tagWithdrawTag = $this->safe_string($paramsGeneration, 'tag');
+        $paramsWithdrawTag = $this->omit($paramsGeneration, 'tag');
         $this->check_address($address, $code, $tagWithdrawTag);
         $network = $this->safe_string_2($paramsWithdrawTag, 'network', 'net_type');
         $paramsNetwork = $this->omit($paramsWithdrawTag, 'network');
@@ -3262,16 +3290,17 @@ class bithumb extends Exchange {
         return $finalNumberStr;
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
     public function urlencode_with_array_brackets(array $query): string {
-        $keys = is_array($query) ? array_keys($query) : array();
+        $queryCopy = $this->extend(array(), $query);
+        $keys = is_array($queryCopy) ? array_keys($queryCopy) : array();
         $result = '';
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            $value = $query[$key];
+            $value = $this->safe_value($query, $key);
             if ((gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value)))) {
                 $encodedKey = $this->encode_uri_component($key) . '[]';
                 for ($j = 0; $j < count($value); $j++) {
@@ -3300,7 +3329,7 @@ class bithumb extends Exchange {
 
     public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $apiName = $api[0];
-        $requestHeaders = null;
+        $requestHeaders = array();
         $requestBody = null;
         $endpoint = '/' . $this->implode_params($path, $params);
         $apiUrl = $this->safe_string($this->urls['api'], $apiName);
@@ -3308,7 +3337,7 @@ class bithumb extends Exchange {
             throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
         $url = $this->implode_hostname($apiUrl) . $endpoint;
-        $query = $this->omit($params, $this->extract_params($path));
+        $query = $this->extend(array(), $this->omit($params, $this->extract_params($path)));
         $queryKeys = is_array($query) ? array_keys($query) : array();
         $queryKeysLength = count($queryKeys);
         $hasQuery = ($queryKeysLength > 0);
@@ -3317,7 +3346,7 @@ class bithumb extends Exchange {
                 'OPEN-API-PARTNER' => 'CCXT',
             );
             if ($hasQuery) {
-                $url .= '?' . $this->urlencode($query);
+                $url = $this->implode_hostname($apiUrl) . $endpoint . '?' . $this->urlencode($query);
             }
         } else {
             $this->check_required_credentials();
@@ -3332,7 +3361,7 @@ class bithumb extends Exchange {
                     'nonce' => $this->uuid(),
                     'timestamp' => $this->milliseconds(),
                 );
-                $auth = null;
+                $auth = '';
                 if (($method !== 'GET') && ($method !== 'DELETE')) {
                     $requestHeaders['Content-Type'] = 'application/json';
                     if ($hasQuery) {
@@ -3341,11 +3370,10 @@ class bithumb extends Exchange {
                     }
                 } elseif ($hasQuery) {
                     $auth = $this->urlencode_with_array_brackets($query);
-                    $url .= '?' . $auth;
+                    $url = $this->implode_hostname($apiUrl) . $endpoint . '?' . $auth;
                 }
                 if ($hasQuery) {
-                    $authString = ($auth === null) ? '' : $auth;
-                    $request['query_hash'] = $this->hash($this->encode($authString), 'sha512');
+                    $request['query_hash'] = $this->hash($this->encode($auth), 'sha512');
                     $request['query_hash_alg'] = 'SHA512';
                 }
                 $token = $this->jwt($request, $this->encode($this->secret), 'sha256');
@@ -3357,9 +3385,9 @@ class bithumb extends Exchange {
                 // bithumb verifies signatures with PHP http_build_query conventions, spaces must be '+'
                 $bodyParts = explode('%20', $encodedBody);
                 $requestBody = implode('+', $bodyParts);
-                $nonce = (string) $this->nonce();
-                $auth = $endpoint . "\0" . $requestBody . "\0" . $nonce; // eslint-disable-line quotes
-                $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha512');
+                $nonce = $this->number_to_string($this->nonce());
+                $authPayload = $endpoint . "\0" . $requestBody . "\0" . $nonce; // eslint-disable-line quotes
+                $signature = $this->hmac($this->encode($authPayload), $this->encode($this->secret), 'sha512');
                 $signature64 = base64_encode($signature);
                 $requestHeaders = array(
                     'Accept' => 'application/json',
@@ -3371,12 +3399,10 @@ class bithumb extends Exchange {
                 );
             }
         }
-        $headersResult = $requestHeaders;
-        $bodyResult = $requestBody;
-        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersResult );
+        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }
@@ -3397,25 +3423,23 @@ class bithumb extends Exchange {
             }
             throw new ExchangeError($feedback);
         }
-        if (is_array($response) && array_key_exists('status' ?? '', $response)) {
-            // generation 1:
-            //
-            //     {"status":"5100","message":"After May 23th, recent_transactions is no longer, hence users will not be able to connect to recent_transactions"}
-            //
-            $status = $this->safe_string($response, 'status');
+        // generation 1:
+        //
+        //     {"status":"5100","message":"After May 23th, recent_transactions is no longer, hence users will not be able to connect to recent_transactions"}
+        //
+        $status = $this->safe_string($response, 'status');
+        if ($status !== null) {
             $message = $this->safe_string($response, 'message');
-            if ($status !== null) {
-                if ($status === '0000') {
-                    return null; // no error
-                } elseif ($message === '거래 진행중인 내역이 존재하지 않습니다.') {
-                    // https://github.com/ccxt/ccxt/issues/9017
-                    return null; // no error
-                }
-                $feedback = $this->id . ' ' . $message;
-                $this->throw_exactly_matched_exception($this->exceptions, $status, $feedback);
-                $this->throw_exactly_matched_exception($this->exceptions, $message, $feedback);
-                throw new ExchangeError($feedback);
+            if ($status === '0000') {
+                return null; // no error
+            } elseif ($message === '거래 진행중인 내역이 존재하지 않습니다.') {
+                // https://github.com/ccxt/ccxt/issues/9017
+                return null; // no error
             }
+            $feedback = $this->id . ' ' . $message;
+            $this->throw_exactly_matched_exception($this->exceptions, $status, $feedback);
+            $this->throw_exactly_matched_exception($this->exceptions, $message, $feedback);
+            throw new ExchangeError($feedback);
         }
         return null;
     }

@@ -645,8 +645,8 @@ func WithFetchLongShortRatioHistoryParams(params map[string]any) FetchLongShortR
 type FetchMarginAdjustmentHistoryOptionsStruct struct {
 	Symbol *string
 	Type   *string
-	Since  *float64
-	Limit  *float64
+	Since  *int64
+	Limit  *int64
 	Params *map[string]any
 }
 
@@ -664,13 +664,13 @@ func WithFetchMarginAdjustmentHistoryType(typeVar string) FetchMarginAdjustmentH
 	}
 }
 
-func WithFetchMarginAdjustmentHistorySince(since float64) FetchMarginAdjustmentHistoryOptions {
+func WithFetchMarginAdjustmentHistorySince(since int64) FetchMarginAdjustmentHistoryOptions {
 	return func(opts *FetchMarginAdjustmentHistoryOptionsStruct) {
 		opts.Since = &since
 	}
 }
 
-func WithFetchMarginAdjustmentHistoryLimit(limit float64) FetchMarginAdjustmentHistoryOptions {
+func WithFetchMarginAdjustmentHistoryLimit(limit int64) FetchMarginAdjustmentHistoryOptions {
 	return func(opts *FetchMarginAdjustmentHistoryOptionsStruct) {
 		opts.Limit = &limit
 	}
@@ -5559,39 +5559,6 @@ func WithFetchVolatilityHistoryParams(params map[string]any) FetchVolatilityHist
 	}
 }
 
-type FetchTransactionsHelperOptionsStruct struct {
-	Code   *string
-	Since  *int64
-	Limit  *int64
-	Params *map[string]any
-}
-
-type FetchTransactionsHelperOptions func(opts *FetchTransactionsHelperOptionsStruct)
-
-func WithFetchTransactionsHelperCode(code string) FetchTransactionsHelperOptions {
-	return func(opts *FetchTransactionsHelperOptionsStruct) {
-		opts.Code = &code
-	}
-}
-
-func WithFetchTransactionsHelperSince(since int64) FetchTransactionsHelperOptions {
-	return func(opts *FetchTransactionsHelperOptionsStruct) {
-		opts.Since = &since
-	}
-}
-
-func WithFetchTransactionsHelperLimit(limit int64) FetchTransactionsHelperOptions {
-	return func(opts *FetchTransactionsHelperOptionsStruct) {
-		opts.Limit = &limit
-	}
-}
-
-func WithFetchTransactionsHelperParams(params map[string]any) FetchTransactionsHelperOptions {
-	return func(opts *FetchTransactionsHelperOptionsStruct) {
-		opts.Params = &params
-	}
-}
-
 type FetchOrdersByStatusOptionsStruct struct {
 	Symbol *string
 	Since  *int64
@@ -5863,6 +5830,39 @@ func WithFetchTransactionsByTypeLimit(limit int64) FetchTransactionsByTypeOption
 
 func WithFetchTransactionsByTypeParams(params map[string]any) FetchTransactionsByTypeOptions {
 	return func(opts *FetchTransactionsByTypeOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchTransactionsHelperOptionsStruct struct {
+	Code   *string
+	Since  *int64
+	Limit  *int64
+	Params *map[string]any
+}
+
+type FetchTransactionsHelperOptions func(opts *FetchTransactionsHelperOptionsStruct)
+
+func WithFetchTransactionsHelperCode(code string) FetchTransactionsHelperOptions {
+	return func(opts *FetchTransactionsHelperOptionsStruct) {
+		opts.Code = &code
+	}
+}
+
+func WithFetchTransactionsHelperSince(since int64) FetchTransactionsHelperOptions {
+	return func(opts *FetchTransactionsHelperOptionsStruct) {
+		opts.Since = &since
+	}
+}
+
+func WithFetchTransactionsHelperLimit(limit int64) FetchTransactionsHelperOptions {
+	return func(opts *FetchTransactionsHelperOptionsStruct) {
+		opts.Limit = &limit
+	}
+}
+
+func WithFetchTransactionsHelperParams(params map[string]any) FetchTransactionsHelperOptions {
+	return func(opts *FetchTransactionsHelperOptionsStruct) {
 		opts.Params = &params
 	}
 }
@@ -6317,6 +6317,96 @@ func WithCancelTwapOrderSymbol(symbol string) CancelTwapOrderOptions {
 
 func WithCancelTwapOrderParams(params map[string]any) CancelTwapOrderOptions {
 	return func(opts *CancelTwapOrderOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchVaultDetailsOptionsStruct struct {
+	Params *map[string]any
+}
+
+type FetchVaultDetailsOptions func(opts *FetchVaultDetailsOptionsStruct)
+
+func WithFetchVaultDetailsParams(params map[string]any) FetchVaultDetailsOptions {
+	return func(opts *FetchVaultDetailsOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type CreateTestOrderOptionsStruct struct {
+	Price  *float64
+	Params *map[string]any
+}
+
+type CreateTestOrderOptions func(opts *CreateTestOrderOptionsStruct)
+
+func WithCreateTestOrderPrice(price float64) CreateTestOrderOptions {
+	return func(opts *CreateTestOrderOptionsStruct) {
+		opts.Price = &price
+	}
+}
+
+func WithCreateTestOrderParams(params map[string]any) CreateTestOrderOptions {
+	return func(opts *CreateTestOrderOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchOrdersByStatusFilterOptionsStruct struct {
+	Symbol *string
+	Since  *int64
+	Limit  *int64
+	Params *map[string]any
+}
+
+type FetchOrdersByStatusFilterOptions func(opts *FetchOrdersByStatusFilterOptionsStruct)
+
+func WithFetchOrdersByStatusFilterSymbol(symbol string) FetchOrdersByStatusFilterOptions {
+	return func(opts *FetchOrdersByStatusFilterOptionsStruct) {
+		opts.Symbol = &symbol
+	}
+}
+
+func WithFetchOrdersByStatusFilterSince(since int64) FetchOrdersByStatusFilterOptions {
+	return func(opts *FetchOrdersByStatusFilterOptionsStruct) {
+		opts.Since = &since
+	}
+}
+
+func WithFetchOrdersByStatusFilterLimit(limit int64) FetchOrdersByStatusFilterOptions {
+	return func(opts *FetchOrdersByStatusFilterOptionsStruct) {
+		opts.Limit = &limit
+	}
+}
+
+func WithFetchOrdersByStatusFilterParams(params map[string]any) FetchOrdersByStatusFilterOptions {
+	return func(opts *FetchOrdersByStatusFilterOptionsStruct) {
+		opts.Params = &params
+	}
+}
+
+type FetchMyTradesFromTransactionsOptionsStruct struct {
+	Since  *int64
+	Limit  *int64
+	Params *map[string]any
+}
+
+type FetchMyTradesFromTransactionsOptions func(opts *FetchMyTradesFromTransactionsOptionsStruct)
+
+func WithFetchMyTradesFromTransactionsSince(since int64) FetchMyTradesFromTransactionsOptions {
+	return func(opts *FetchMyTradesFromTransactionsOptionsStruct) {
+		opts.Since = &since
+	}
+}
+
+func WithFetchMyTradesFromTransactionsLimit(limit int64) FetchMyTradesFromTransactionsOptions {
+	return func(opts *FetchMyTradesFromTransactionsOptionsStruct) {
+		opts.Limit = &limit
+	}
+}
+
+func WithFetchMyTradesFromTransactionsParams(params map[string]any) FetchMyTradesFromTransactionsOptions {
+	return func(opts *FetchMyTradesFromTransactionsOptionsStruct) {
 		opts.Params = &params
 	}
 }

@@ -13,7 +13,7 @@ from ccxt.base.precise import Precise
 
 class upbit(ccxt.async_support.upbit):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(upbit, self).describe(), {
             'has': {
                 'ws': True,
@@ -40,24 +40,23 @@ class upbit(ccxt.async_support.upbit):
     async def watch_public_multiple(self, symbols: Strings, channel: Str, params: dict = {}):
         if self.markets is None:
             await self.load_markets()
-        symbolsRequested = symbols
-        if symbols is None:
-            symbolsRequested = self.symbols
-        symbolsMarket = self.market_symbols(symbolsRequested)
-        symbolsNormalized = [] if (symbolsMarket is None) else symbolsMarket
+        symbolsNormalized = self.symbols
+        requestedSymbols = self.market_symbols(symbols)
+        if requestedSymbols is not None:
+            symbolsNormalized = requestedSymbols
         marketIds = self.market_ids(symbolsNormalized)
-        url = self.implode_params(self.urls['api']['ws'], {
+        url = self.implode_params(self.safe_string(self.urls['api'], 'ws'), {
             'hostname': self.hostname,
         })
         client = self.client(url)
         subscriptionsKey = 'upbitPublicSubscriptions'
         if not (subscriptionsKey in client.subscriptions):
             client.subscriptions[subscriptionsKey] = self.create_safe_dictionary(True)
-        subscriptions = client.subscriptions[subscriptionsKey]
+        subscriptions = self.safe_dict(client.subscriptions, subscriptionsKey, {})
         messageHashes = []
         for i in range(0, len(symbolsNormalized)):
-            marketId = marketIds[i]
-            symbol = symbolsNormalized[i]
+            marketId = self.safe_string(marketIds, i, '')
+            symbol = self.safe_string(symbolsNormalized, i, '')
             messageHash = channel + ':' + symbol
             messageHashes.append(messageHash)
             if not (messageHash in subscriptions):
@@ -70,7 +69,8 @@ class upbit(ccxt.async_support.upbit):
                 'ticket': self.uuid(),
             },
         ]
-        channelKeys = list(subscriptions.keys())
+        channelsByHash = self.extend({}, subscriptions)
+        channelKeys = list(channelsByHash.keys())
         for i in range(0, len(channelKeys)):
             key = channelKeys[i]
             finalMessage.append(subscriptions[key])
@@ -105,9 +105,10 @@ class upbit(ccxt.async_support.upbit):
             if newTickersSymbol is not None:
                 tickers[newTickersSymbol] = newTickers
             return tickers
-        return self.filter_by_array(self.tickers, 'symbol', symbols)
+        tickerSymbols = self.market_symbols(symbols)
+        return self.filter_by_array(self.tickers, 'symbol', tickerSymbols)
 
-    def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
+    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
 
@@ -119,7 +120,7 @@ class upbit(ccxt.async_support.upbit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return self.watch_trades_for_symbols([symbol], since, limit, params)
+        return await self.watch_trades_for_symbols([symbol], since, limit, params)
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -212,11 +213,11 @@ class upbit(ccxt.async_support.upbit):
         #   "acc_trade_volume_24h": 118.38798416,
         #   "stream_type": "SNAPSHOT" }
         ticker = self.parse_ticker(message)
-        symbol = ticker['symbol']
+        symbol = self.safe_string(ticker, 'symbol')
         if symbol is not None:
             self.tickers[symbol] = ticker
-        messageHash = 'ticker:' + symbol
-        client.resolve(ticker, messageHash)
+            messageHash = 'ticker:' + symbol
+            client.resolve(ticker, messageHash)
 
     def handle_order_book(self, client: Client, message: dict):
         # { type: "orderbook",
@@ -285,7 +286,7 @@ class upbit(ccxt.async_support.upbit):
         #   "sequential_id": 1584508285000002,
         #   "stream_type": "REALTIME" }
         trade = self.parse_trade(message)
-        symbol = trade['symbol']
+        symbol = self.safe_string(trade, 'symbol')
         if symbol is None:
             return
         stored = self.safe_value(self.trades, symbol)
@@ -341,46 +342,39 @@ class upbit(ccxt.async_support.upbit):
         request = {
             'type': channel,
         }
-        symbolResolved = None
+        messageHashResolved = messageHash
+        channelKey = channel
         if symbol is not None:
             await self.load_markets()
             market = self.market(symbol)
-            symbolResolved = market['symbol']
-            symbols = [symbolResolved]
-            marketIds = self.market_ids(symbols)
-            request['codes'] = marketIds
-        messageHashResolved = messageHash
-        if symbolResolved is not None:
+            symbolResolved = self.safe_string(market, 'symbol', '')
+            request['codes'] = self.market_ids([symbolResolved])
             messageHashResolved = messageHash + ':' + symbolResolved
-        url = self.implode_params(self.urls['api']['ws'], {
+            channelKey = channel + ':' + symbolResolved
+        url = self.implode_params(self.safe_string(self.urls['api'], 'ws'), {
             'hostname': self.hostname,
-        })
-        url += '/private'
+        }) + '/private'
         client = self.client(url)
         # Track private channel subscriptions to support multiple concurrent watches
         subscriptionsKey = 'upbitPrivateSubscriptions'
         if not (subscriptionsKey in client.subscriptions):
             client.subscriptions[subscriptionsKey] = self.create_safe_dictionary(True)
-        channelKey = channel
-        if symbolResolved is not None:
-            channelKey = channel + ':' + symbolResolved
-        subscriptions = client.subscriptions[subscriptionsKey]
+        subscriptions = self.safe_dict(client.subscriptions, subscriptionsKey, {})
         isNewChannel = not (channelKey in subscriptions)
         if isNewChannel:
             subscriptions[channelKey] = request
         # Build subscription message with all requested private channels
         # Format: [{'ticket': uuid}, {'type': 'myOrder'}, {'type': 'myAsset'}, ...]
-        requests = []
-        channelKeys = list(subscriptions.keys())
-        for i in range(0, len(channelKeys)):
-            requests.append(subscriptions[channelKeys[i]])
         message = [
             {
                 'ticket': self.uuid(),
             },
         ]
-        for i in range(0, len(requests)):
-            message.append(requests[i])
+        channelsByKey = self.extend({}, subscriptions)
+        channelKeys = list(channelsByKey.keys())
+        for i in range(0, len(channelKeys)):
+            storedKey = channelKeys[i]
+            message.append(subscriptions[storedKey])
         return await self.watch(url, messageHashResolved, message, messageHashResolved)
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -582,8 +576,7 @@ class upbit(ccxt.async_support.upbit):
         myTrades.append(trade)
         messageHash = 'myTrades'
         client.resolve(myTrades, messageHash)
-        messageHash = 'myTrades:' + trade['symbol']
-        client.resolve(myTrades, messageHash)
+        client.resolve(myTrades, 'myTrades:' + self.safe_string(trade, 'symbol', ''))
 
     def handle_order(self, client: Client, message: dict):
         parsed = self.parse_ws_order(message)
@@ -625,8 +618,7 @@ class upbit(ccxt.async_support.upbit):
         cachedOrders.append(parsed)
         messageHash = 'myOrder'
         client.resolve(self.orders, messageHash)
-        messageHash = messageHash + ':' + symbol
-        client.resolve(self.orders, messageHash)
+        client.resolve(self.orders, messageHash + ':' + self.safe_string(parsed, 'symbol', ''))
 
     async def watch_balance(self, params: dict = {}) -> Balances:
         """
@@ -689,6 +681,6 @@ class upbit(ccxt.async_support.upbit):
             'candle.1s': self.handle_ohlcv,
         }
         methodName = self.safe_string(message, 'type')
-        method = None if (methodName is None) else self.safe_value(methods, methodName)
+        method = self.safe_value(methods, methodName)
         if method is not None:
             method(client, message)

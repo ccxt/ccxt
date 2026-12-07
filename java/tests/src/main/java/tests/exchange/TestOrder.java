@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -16,10 +15,10 @@ import java.util.Map;
 
 
 public class TestOrder extends BaseTest {
-    public static void testOrder(BaseExchange exchange, Object skippedProperties, Object method, Object entry, Object symbol, Object now)
+    public static void testOrder(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String symbol, Object now)
     {
         // prediction-market orders are keyed by an outcome handle, not a `symbol`
-        if (Helpers.isTrue(exchange.safeBool(exchange.has, "prediction", false)))
+        if (Boolean.TRUE.equals(exchange.safeBool(exchange.has, "prediction", false)))
         {
             skippedProperties = exchange.extend(new HashMap<String, Object>() {{
                 put( "symbol", true );
@@ -64,20 +63,21 @@ public class TestOrder extends BaseTest {
         TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "filled", "0");
         TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "remaining", "0");
         TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", "0");
-        TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", exchange.safeString(entry, "remaining"));
-        TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", exchange.safeString(entry, "filled"));
-        if (!(Helpers.inOp(skippedProperties, "trades")))
+        TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", (String) (exchange.safeString(entry, "remaining")));
+        TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", (String) (exchange.safeString(entry, "filled")));
+        if (!((skippedProperties != null && skippedProperties.containsKey("trades"))))
         {
-            Object skippedNew = exchange.deepExtend(skippedProperties, new HashMap<String, Object>() {{
+            Map<String, Object> skippedNew = exchange.deepExtend(skippedProperties, new HashMap<String, Object>() {{
                 put( "timestamp", true );
                 put( "datetime", true );
                 put( "side", true );
             }});
-            if (!java.util.Objects.equals(((Map<String, Object>)entry).get("trades"), null))
+            List<Object> trades = exchange.safeList(entry, "trades", null);
+            if (!java.util.Objects.equals(trades, null))
             {
-                for (var i = 0; i < Helpers.getArrayLength(((Map<String, Object>)entry).get("trades")); i++)
+                for (var i = 0; i < trades.size(); i++)
                 {
-                    TestTrade.testTrade(exchange, skippedNew, method, Helpers.GetValue(((Map<String, Object>)entry).get("trades"), i), symbol, now, false);
+                    TestTrade.testTrade(exchange, skippedNew, method, (trades == null || i < 0 || i >= trades.size() ? null : trades.get(i)), symbol, now, false);
                 }
             }
         }

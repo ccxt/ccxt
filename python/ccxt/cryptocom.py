@@ -7,7 +7,7 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.cryptocom import ImplicitAPI
 import hashlib
 import math
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderRequest, CancellationRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderRequest, CancellationRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -30,7 +30,7 @@ from ccxt.base.precise import Precise
 
 class cryptocom(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(cryptocom, self).describe(), {
             'id': 'cryptocom',
             'name': 'Crypto.com',
@@ -803,8 +803,8 @@ class cryptocom(Exchange, ImplicitAPI):
             settle = None if spot else self.safe_currency_code(settleId)
             optionType = self.safe_string_lower(market, 'put_call')
             strike = self.safe_string(market, 'strike')
-            marginBuyEnabled = self.safe_bool(market, 'margin_buy_enabled')
-            marginSellEnabled = self.safe_bool(market, 'margin_sell_enabled')
+            marginBuyEnabled = self.safe_bool(market, 'margin_buy_enabled', False)
+            marginSellEnabled = self.safe_bool(market, 'margin_sell_enabled', False)
             expiryRaw = self.safe_integer(market, 'expiry_timestamp_ms')
             expiry = None if (expiryRaw == 0) else expiryRaw
             symbol = base + '/' + quote
@@ -815,16 +815,16 @@ class cryptocom(Exchange, ImplicitAPI):
                 contract = False
             elif inst_type == 'PERPETUAL_SWAP':
                 type = 'swap'
-                symbol = symbol + ':' + quote
+                symbol = base + '/' + quote + ':' + quote
                 contract = True
             elif inst_type == 'FUTURE':
                 type = 'future'
-                symbol = symbol + ':' + quote + '-' + self.yymmdd(expiry)
+                symbol = base + '/' + quote + ':' + quote + '-' + self.yymmdd(expiry)
                 contract = True
             elif inst_type == 'WARRANT':
                 type = 'option'
                 symbolOptionType = 'C' if (optionType == 'call') else 'P'
-                symbol = symbol + ':' + quote + '-' + self.yymmdd(expiry) + '-' + strike + '-' + symbolOptionType
+                symbol = base + '/' + quote + ':' + quote + '-' + self.yymmdd(expiry) + '-' + self.safe_string(market, 'strike', '') + '-' + symbolOptionType
                 contract = True
             isLinear = True if (contract is True) else None
             isInverse = False if (contract is True) else None
@@ -839,7 +839,7 @@ class cryptocom(Exchange, ImplicitAPI):
                 'settleId': settleId,
                 'type': type,
                 'spot': spot,
-                'margin': ((marginBuyEnabled is True) or (marginSellEnabled is True)),
+                'margin': (marginBuyEnabled or marginSellEnabled),
                 'swap': swap,
                 'future': future,
                 'option': option,
@@ -896,13 +896,10 @@ class cryptocom(Exchange, ImplicitAPI):
         request = {}
         if symbols is not None:
             symbol = None
-            if isinstance(symbols, list):
-                symbolsLength = len(symbols)
-                if symbolsLength > 1:
-                    raise BadRequest(self.id + ' fetchTickers() symbols argument cannot contain more than 1 symbol')
-                symbol = symbols[0]
-            else:
-                symbol = symbols
+            symbolsLength = len(symbols)
+            if symbolsLength > 1:
+                raise BadRequest(self.id + ' fetchTickers() symbols argument cannot contain more than 1 symbol')
+            symbol = self.safe_string(symbols, 0)
             market = self.market(symbol)
             request['instrument_name'] = market['id']
         response = self.v1PublicGetPublicGetTickers(self.extend(request, params))
@@ -1111,7 +1108,7 @@ class cryptocom(Exchange, ImplicitAPI):
         limitResolved = limit
         if (limit is not None) and (limit > 300):
             limitResolved = 300
-        if limitResolved is not None:
+        if limit is not None:
             request['count'] = limitResolved
         now = self.microseconds()
         duration = self.parse_timeframe(timeframe)
@@ -1192,11 +1189,11 @@ class cryptocom(Exchange, ImplicitAPI):
         #
         result = self.safe_dict(response, 'result', {})
         data = self.safe_list(result, 'data', [])
-        orderBook = self.safe_dict(data, 0)
+        orderBook = self.safe_dict(data, 0, {})
         timestamp = self.safe_integer(orderBook, 't')
         return self.parse_order_book(orderBook, symbol, timestamp)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         responseResult = self.safe_dict(response, 'result', {})
         data = self.safe_list(responseResult, 'data', [])
         positionBalances = self.safe_list(self.safe_dict(data, 0), 'position_balances', [])
@@ -1323,13 +1320,9 @@ class cryptocom(Exchange, ImplicitAPI):
         #     }
         #
         order = self.safe_dict(response, 'result', {})
-        return self.parse_order(order, market)
+        return self.parse_order(self.extend({}, order), market)
 
-    def create_order_request(self, symbol: Str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}) -> dict:
-        if type is None:
-            raise ArgumentsRequired(self.id + ' requires a type argument')
-        if side is None:
-            raise ArgumentsRequired(self.id + ' requires a side argument')
+    def create_order_request(self, symbol: str, type: str, side: str, amount: float, price: Num = None, params: dict = {}) -> dict:
         market = self.market(symbol)
         uppercaseType = type.upper()
         request = {
@@ -1445,7 +1438,7 @@ class cryptocom(Exchange, ImplicitAPI):
         #     }
         #
         result = self.safe_dict(response, 'result', {})
-        return self.parse_order(result, market)
+        return self.parse_order(self.extend({}, result), market)
 
     def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
@@ -1466,8 +1459,8 @@ class cryptocom(Exchange, ImplicitAPI):
             marketId = self.safe_string(rawOrder, 'symbol')
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
-            amount = self.safe_value(rawOrder, 'amount')
-            price = self.safe_value(rawOrder, 'price')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             orderRequest = self.create_advanced_order_request(marketId, type, side, amount, price, orderParams)
             ordersRequests.append(orderRequest)
@@ -1647,9 +1640,9 @@ class cryptocom(Exchange, ImplicitAPI):
         request = self.edit_order_request(id, symbol, amount, price, params)
         response = self.v1PrivatePostPrivateAmendOrder(request)
         result = self.safe_dict(response, 'result', {})
-        return self.parse_order(result)
+        return self.parse_order(self.extend({}, result))
 
-    def edit_order_request(self, id: str, symbol: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
+    def edit_order_request(self, id: Str, symbol: str, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
         request = {}
         if id is not None:
             request['order_id'] = id
@@ -1719,7 +1712,7 @@ class cryptocom(Exchange, ImplicitAPI):
         #     }
         #
         result = self.safe_dict(response, 'result', {})
-        return self.parse_order(result, market)
+        return self.parse_order(self.extend({}, result), market)
 
     def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -1739,10 +1732,10 @@ class cryptocom(Exchange, ImplicitAPI):
         market = self.market(symbol)
         orderRequests = []
         for i in range(0, len(ids)):
-            id = ids[i]
+            id = self.safe_string(ids, i)
             order = {
                 'instrument_name': market['id'],
-                'order_id': str(id),
+                'order_id': id,
             }
             orderRequests.append(order)
         request = {
@@ -1913,9 +1906,12 @@ class cryptocom(Exchange, ImplicitAPI):
 
     def parse_address(self, addressString: Str) -> list:
         if addressString is not None and addressString.find('?') > 0:
-            address, rawTag = addressString.split('?')
+            addressParts = addressString.split('?')
+            address = addressParts[0]
+            rawTag = addressParts[1]
             splitted = rawTag.split('=')
-            return [address, splitted[1]]
+            tag = self.safe_string(splitted, 1)
+            return [address, tag]
         return [addressString, None]
 
     def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
@@ -2010,7 +2006,7 @@ class cryptocom(Exchange, ImplicitAPI):
             raise ExchangeError(self.id + ' fetchDepositAddressesByNetwork() generating address...')
         result = {}
         for i in range(0, addressesLength):
-            value = self.safe_dict(addresses, i)
+            value = self.safe_dict(addresses, i, {})
             addressString = self.safe_string(value, 'address')
             currencyId = self.safe_string(value, 'currency')
             responseCode = self.safe_currency_code(currencyId)
@@ -2046,7 +2042,8 @@ class cryptocom(Exchange, ImplicitAPI):
             network = self.safe_string(self.networkAliases, networkParam, networkParam)
             if network in depositAddresses:
                 return self.safe_dict(depositAddresses, network)
-        keys = list(depositAddresses.keys())
+        addressesCopy = self.extend({}, depositAddresses)
+        keys = list(addressesCopy.keys())
         return self.safe_dict(depositAddresses, self.safe_string(keys, 0))
 
     def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -2520,7 +2517,7 @@ class cryptocom(Exchange, ImplicitAPI):
             'fee': fee,
         }
 
-    def custom_handle_margin_mode_and_params(self, methodName: object, params: dict = {}) -> list:
+    def custom_handle_margin_mode_and_params(self, methodName: str, params: dict = {}) -> list:
         """
  @ignore
         marginMode specified by params["marginMode"], self.options["marginMode"], self.options["defaultMarginMode"], params["margin"] = True or self.options["defaultType"] = 'margin'
@@ -2560,17 +2557,10 @@ class cryptocom(Exchange, ImplicitAPI):
         #
         networkList = self.safe_list(fee, 'network_list', [])
         networkListLength = len(networkList)
-        result = {
-            'info': fee,
-            'withdraw': {
-                'fee': None,
-                'percentage': None,
-            },
-            'deposit': {
-                'fee': None,
-                'percentage': None,
-            },
-            'networks': {},
+        networks = {}
+        withdrawFees = {
+            'fee': None,
+            'percentage': None,
         }
         if networkList is not None:
             for i in range(0, networkListLength):
@@ -2579,13 +2569,22 @@ class cryptocom(Exchange, ImplicitAPI):
                 currencyCode = self.safe_string(currency, 'code')
                 networkCode = self.network_id_to_code(networkId, currencyCode)
                 if networkCode is not None:
-                    result['networks'][networkCode] = {
+                    networks[networkCode] = {
                         'deposit': {'fee': None, 'percentage': None},
                         'withdraw': {'fee': self.safe_number(networkInfo, 'withdrawal_fee'), 'percentage': False},
                     }
                 if networkListLength == 1:
-                    result['withdraw']['fee'] = self.safe_number(networkInfo, 'withdrawal_fee')
-                    result['withdraw']['percentage'] = False
+                    withdrawFees['fee'] = self.safe_number(networkInfo, 'withdrawal_fee')
+                    withdrawFees['percentage'] = False
+        result = {
+            'info': fee,
+            'withdraw': withdrawFees,
+            'deposit': {
+                'fee': None,
+                'percentage': None,
+            },
+            'networks': networks,
+        }
         return result
 
     def fetch_deposit_withdraw_fees(self, codes: Strings = None, params: dict = {}) -> DepositWithdrawFees:
@@ -2910,7 +2909,8 @@ class cryptocom(Exchange, ImplicitAPI):
         #
         result = []
         for i in range(0, len(settlements)):
-            result.append(self.parse_settlement(settlements[i], market))
+            settlementRow = self.extend({}, settlements[i])
+            result.append(self.parse_settlement(settlementRow, market))
         return result
 
     def fetch_funding_rate(self, symbol: str, params: dict = {}):
@@ -2926,7 +2926,7 @@ class cryptocom(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' fetchFundingRate() supports swap contracts only')
         request = {
             'instrument_name': market['id'],
@@ -2955,7 +2955,7 @@ class cryptocom(Exchange, ImplicitAPI):
         entry = self.safe_dict(data, 0, {})
         return self.parse_funding_rate(entry, market)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #                 {
         #                     "v": "-0.000001884",
@@ -3007,9 +3007,9 @@ class cryptocom(Exchange, ImplicitAPI):
             self.load_markets()
         paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_deterministic('fetchFundingRateHistory', symbol, since, limit, '8h', paramsPaginate)
+            return self.fetch_paginated_call_dynamic('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 1000)
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' fetchFundingRateHistory() supports swap contracts only')
         request = {
             'instrument_name': market['id'],
@@ -3098,7 +3098,7 @@ class cryptocom(Exchange, ImplicitAPI):
         #
         result = self.safe_dict(response, 'result', {})
         data = self.safe_list(result, 'data', [])
-        return self.parse_position(self.safe_dict(data, 0), market)
+        return self.parse_position(self.safe_dict(data, 0, {}), market)
 
     def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
@@ -3116,14 +3116,10 @@ class cryptocom(Exchange, ImplicitAPI):
         request = {}
         market = None
         if symbolsNormalized is not None:
-            symbol = None
-            if isinstance(symbolsNormalized, list):
-                symbolsLength = len(symbolsNormalized)
-                if symbolsLength > 1:
-                    raise BadRequest(self.id + ' fetchPositions() symbols argument cannot contain more than 1 symbol')
-                symbol = symbolsNormalized[0]
-            else:
-                symbol = symbolsNormalized
+            symbolsLength = len(symbolsNormalized)
+            if symbolsLength > 1:
+                raise BadRequest(self.id + ' fetchPositions() symbols argument cannot contain more than 1 symbol')
+            symbol = self.safe_string(symbolsNormalized, 0)
             market = self.market(symbol)
             request['instrument_name'] = market['id']
         response = self.v1PrivatePostPrivateGetPositions(self.extend(request, params))
@@ -3153,10 +3149,10 @@ class cryptocom(Exchange, ImplicitAPI):
         positions = self.safe_list(responseResult, 'data', [])
         result = []
         for i in range(0, len(positions)):
-            entry = positions[i]
-            marketId = self.safe_string(entry, 'instrument_name')
+            marketId = self.safe_string(positions[i], 'instrument_name')
             marketInner = self.safe_market(marketId, None, None, 'contract')
-            result.append(self.parse_position(entry, marketInner))
+            position = self.parse_position(self.safe_dict(positions, i, {}), marketInner)
+            result.append(position)
         return self.filter_by_array_positions(result, 'symbol', None)
 
     def parse_position(self, position: dict, market: Market = None) -> Position:
@@ -3206,34 +3202,44 @@ class cryptocom(Exchange, ImplicitAPI):
             'takeProfitPrice': None,
         })
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
     def params_to_string(self, object: object, level: float) -> str:
         maxLevel = 3
         depth = self.parse_to_int(level)
-        if depth >= maxLevel:
-            return str(object)
-        if isinstance(object, str):
-            return object
         returnString = ''
-        paramsKeys = None
-        if isinstance(object, list):
-            paramsKeys = object
-        else:
-            objectKeys = list(object.keys())
-            paramsKeys = self.sort(objectKeys)
-        for i in range(0, len((paramsKeys))):
-            key = (paramsKeys)[i]
+        if isinstance(object, str):
+            # only an empty string item reaches here, the caller's loop appends the others
+            return returnString
+        if depth >= maxLevel:
+            returnString += self.json(object)
+            return returnString
+        objectDict = self.extend({}, object)
+        objectKeys = list(objectDict.keys())
+        paramsKeys = self.sort(objectKeys)
+        for i in range(0, len(paramsKeys)):
+            key = self.safe_string(paramsKeys, i, '')
             returnString += key
-            value = object[key]
-            if value == 'None':
-                returnString += 'None'
-            elif isinstance(value, list):
+            value = objectDict[key]
+            if isinstance(value, list):
                 for j in range(0, len(value)):
-                    returnString += self.params_to_string(value[j], level + 1)
+                    itemString = self.safe_string(value, j, '')
+                    if itemString != '':
+                        returnString += itemString
+                    else:
+                        returnString += self.params_to_string(value[j], depth + 1)
             else:
-                returnString += str(value)
+                valueString = self.safe_string(objectDict, key)
+                if valueString is not None:
+                    if valueString == 'None':
+                        returnString += 'None'
+                    else:
+                        returnString += valueString
+                else:
+                    jsonValue = self.json(value)
+                    if jsonValue != '""':
+                        returnString += jsonValue
         return returnString
 
     def close_position(self, symbol: str, side: Str = None, params: dict = {}) -> Order:
@@ -3254,6 +3260,7 @@ class cryptocom(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
+        precisionSymbol = self.safe_string(market, 'symbol', '')
         request = {
             'instrument_name': market['id'],
             'type': 'MARKET',
@@ -3263,7 +3270,7 @@ class cryptocom(Exchange, ImplicitAPI):
         if type is not None:
             request['type'] = type
         if price is not None:
-            request['price'] = self.price_to_precision(market['symbol'], price)
+            request['price'] = self.price_to_precision(precisionSymbol, price)
         response = self.v1PrivatePostPrivateClosePosition(self.extend(request, params))
         #
         #    {
@@ -3277,7 +3284,7 @@ class cryptocom(Exchange, ImplicitAPI):
         #    }
         #
         result = self.safe_dict(response, 'result')
-        return self.parse_order(result, market)
+        return self.parse_order(self.extend({}, result), market)
 
     def fetch_trading_fee(self, symbol: str, params: dict = {}) -> TradingFeeInterface:
         """
@@ -3358,14 +3365,14 @@ class cryptocom(Exchange, ImplicitAPI):
         result = {}
         result['info'] = response
         for i in range(0, len(self.symbols)):
-            symbol = self.symbols[i]
+            symbol = self.safe_string(self.symbols, i, '')
             market = self.market(symbol)
-            isSwap = market['swap']
+            isSwap = self.safe_bool(market, 'swap', False)
             takerFeeKey = 'effective_spot_taker_rate_bps'
-            if isSwap is True:
+            if isSwap:
                 takerFeeKey = 'effective_deriv_taker_rate_bps'
             makerFeeKey = 'effective_spot_maker_rate_bps'
-            if isSwap is True:
+            if isSwap:
                 makerFeeKey = 'effective_deriv_maker_rate_bps'
             tradingFee = {
                 'info': response,
@@ -3400,8 +3407,8 @@ class cryptocom(Exchange, ImplicitAPI):
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         requestHeaders = None
         requestBody = None
-        type = self.safe_string(api, 0)
-        access = self.safe_string(api, 1)
+        type = api[0]
+        access = api[1]
         apiUrl = self.safe_string(self.urls['api'], type)
         if apiUrl is None:
             raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
@@ -3412,14 +3419,14 @@ class cryptocom(Exchange, ImplicitAPI):
                 url += '?' + self.urlencode(query)
         else:
             self.check_required_credentials()
-            nonce = str(self.nonce())
+            nonce = self.number_to_string(self.nonce())
             requestParams = self.extend({}, params)
             paramsKeys = list(requestParams.keys())
             strSortKey = self.params_to_string(requestParams, 0)
             payload = path + nonce + self.apiKey + strSortKey + nonce
             signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256)
             paramsKeysLength = len(paramsKeys)
-            requestBody = self.json({
+            jsonBody = self.json({
                 'id': nonce,
                 'method': path,
                 'params': params,
@@ -3435,13 +3442,14 @@ class cryptocom(Exchange, ImplicitAPI):
             if paramsKeysLength == 0:
                 paramsString = '{}'
                 arrayString = '[]'
-                requestBody = requestBody.replace(arrayString, paramsString)
+                jsonBody = jsonBody.replace(arrayString, paramsString)
+            requestBody = jsonBody
             requestHeaders = {
                 'Content-Type': 'application/json',
             }
         return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         errorCode = self.safe_string(response, 'code')
         if errorCode != '0':
             feedback = self.id + ' ' + body

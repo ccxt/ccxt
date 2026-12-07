@@ -77,7 +77,11 @@ export default class pacifica extends pacificaRest {
                 headers['PF-API-KEY'] = this.options['apiKey'];
             }
         }
-        this.options['ws']['options']['headers'] = headers;
+        const wsOptions = this.safeDict(this.options, 'ws', {});
+        const wsSubOptions = this.safeDict(wsOptions, 'options', {});
+        wsSubOptions['headers'] = headers;
+        wsOptions['options'] = wsSubOptions;
+        this.options['ws'] = wsOptions;
     }
     /**
      * @method
@@ -112,7 +116,9 @@ export default class pacifica extends pacificaRest {
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -199,7 +205,9 @@ export default class pacifica extends pacificaRest {
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -263,7 +271,9 @@ export default class pacifica extends pacificaRest {
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -297,7 +307,7 @@ export default class pacifica extends pacificaRest {
         const results = this.safeList(data, 'results', []);
         const ordersToReturn = [];
         for (let i = 0; i < results.length; i++) {
-            const order = this.safeDict(results, i);
+            const order = this.safeDict(results, i, {});
             const error = this.safeString(order, 'error');
             const success = this.safeBool(order, 'success', false);
             const marketId = this.safeString(order, 'symbol');
@@ -344,7 +354,9 @@ export default class pacifica extends pacificaRest {
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -405,7 +417,9 @@ export default class pacifica extends pacificaRest {
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -452,7 +466,9 @@ export default class pacifica extends pacificaRest {
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -491,7 +507,9 @@ export default class pacifica extends pacificaRest {
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -543,7 +561,7 @@ export default class pacifica extends pacificaRest {
         const entry = this.safeDict(message, 'data', {});
         const marketId = this.safeString(entry, 's');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const levels = this.safeList(entry, 'l', []);
         const result = {
             'bids': this.safeList(levels, 0, []),
@@ -555,13 +573,13 @@ export default class pacifica extends pacificaRest {
         if ((nonce !== undefined) && (nonce !== 0)) {
             snapshot['nonce'] = nonce;
         }
+        const messageHash = 'orderbook:' + symbol;
         if (!(symbol in this.orderbooks)) {
             const ob = this.orderBook(snapshot);
             this.orderbooks[symbol] = ob;
         }
         const orderbook = this.orderbooks[symbol];
         orderbook.reset(snapshot);
-        const messageHash = 'orderbook:' + symbol;
         client.resolve(orderbook, messageHash);
     }
     /**
@@ -598,7 +616,9 @@ export default class pacifica extends pacificaRest {
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -635,7 +655,9 @@ export default class pacifica extends pacificaRest {
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -668,14 +690,16 @@ export default class pacifica extends pacificaRest {
         let symbolResolved = undefined;
         if (symbol !== undefined) {
             symbolResolved = this.symbol(symbol);
-            messageHash += ':' + symbolResolved;
+            messageHash = 'myTrades:' + symbolResolved;
         }
         const isTestnet = this.isSandboxModeEnabled;
         let urlKey = 'api';
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -718,7 +742,9 @@ export default class pacifica extends pacificaRest {
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -756,20 +782,16 @@ export default class pacifica extends pacificaRest {
         const parsedTickers = [];
         const data = this.safeList(message, 'data', []);
         for (let i = 0; i < data.length; i++) {
-            const info = data[i];
-            const marketId = this.safeString(info, 'symbol');
+            const marketId = this.safeString(data[i], 'symbol');
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
-            const ticker = this.parseWsTicker(info, market);
+            const symbol = this.safeString(market, 'symbol', '');
+            const ticker = this.parseTicker(this.safeDict(data, i, {}), market);
             this.tickers[symbol] = ticker;
             parsedTickers.push(ticker);
         }
         const tickers = this.indexBy(parsedTickers, 'symbol');
         client.resolve(tickers, 'tickers');
         return true;
-    }
-    parseWsTicker(rawTicker, market = undefined) {
-        return this.parseTicker(rawTicker, market);
     }
     handleMyTrades(client, message) {
         //
@@ -810,7 +832,7 @@ export default class pacifica extends pacificaRest {
         for (let i = 0; i < data.length; i++) {
             const rawTrade = data[i];
             const parsed = this.parseWsTrade(rawTrade);
-            const symbol = parsed['symbol'];
+            const symbol = this.safeString(parsed, 'symbol');
             if (symbol !== undefined) {
                 symbols[symbol] = true;
             }
@@ -818,7 +840,7 @@ export default class pacifica extends pacificaRest {
         }
         const keys = Object.keys(symbols);
         for (let i = 0; i < keys.length; i++) {
-            const currentMessageHash = 'myTrades:' + keys[i];
+            const currentMessageHash = 'myTrades:' + this.safeString(keys, i, '');
             client.resolve(trades, currentMessageHash);
         }
         // non-symbol specific
@@ -841,14 +863,16 @@ export default class pacifica extends pacificaRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const messageHash = 'trade:' + symbolValue;
         const isTestnet = this.isSandboxModeEnabled;
         let urlKey = 'api';
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -881,7 +905,7 @@ export default class pacifica extends pacificaRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const subMessageHash = 'trade:' + symbolValue;
         const messageHash = 'unsubscribe:' + subMessageHash;
         const isTestnet = this.isSandboxModeEnabled;
@@ -889,7 +913,9 @@ export default class pacifica extends pacificaRest {
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -925,7 +951,8 @@ export default class pacifica extends pacificaRest {
         const first = this.safeDict(entry, 0, {});
         const marketId = this.safeString(first, 's');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
+        const messageHash = 'trade:' + symbol;
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
             const stored = new ArrayCache(limit);
@@ -937,7 +964,6 @@ export default class pacifica extends pacificaRest {
             const trade = this.parseWsTrade(data);
             trades.append(trade);
         }
-        const messageHash = 'trade:' + symbol;
         client.resolve(trades, messageHash);
     }
     parseWsTrade(trade, market = undefined) {
@@ -980,7 +1006,7 @@ export default class pacifica extends pacificaRest {
         const amount = this.safeString(trade, 'a');
         const marketId = this.safeString(trade, 's');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const id = this.safeString(trade, 'h');
         const fee = this.safeString(trade, 'f');
         let side = this.safeString2(trade, 'ts', 'd');
@@ -1039,14 +1065,16 @@ export default class pacifica extends pacificaRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const isTestnet = this.isSandboxModeEnabled;
         const parsedTf = this.safeString(this.timeframes, timeframe, timeframe);
         let urlKey = 'api';
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -1082,13 +1110,15 @@ export default class pacifica extends pacificaRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const isTestnet = this.isSandboxModeEnabled;
         let urlKey = 'api';
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -1131,19 +1161,18 @@ export default class pacifica extends pacificaRest {
         if (timeframe === undefined) {
             return;
         }
+        const messageHash = 'candles:' + timeframe + ':' + symbol;
         if (!(symbol in this.ohlcvs)) {
             this.ohlcvs[symbol] = {};
         }
-        const symbolOhlcvs = this.safeDict(this.ohlcvs, symbol, {});
-        let ohlcv = this.safeValue(symbolOhlcvs, timeframe);
+        let ohlcv = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
         if (ohlcv === undefined) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
             ohlcv = new ArrayCacheByTimestamp(limit);
-            symbolOhlcvs[timeframe] = ohlcv;
+            this.ohlcvs[symbol][timeframe] = ohlcv;
         }
         const parsed = this.parseOHLCV(data);
         ohlcv.append(parsed);
-        const messageHash = 'candles:' + timeframe + ':' + symbol;
         client.resolve(ohlcv, messageHash);
     }
     /**
@@ -1169,14 +1198,16 @@ export default class pacifica extends pacificaRest {
         if (symbol !== undefined) {
             market = this.market(symbol);
             symbolResolved = this.safeString(market, 'symbol');
-            messageHash = messageHash + ':' + symbolResolved;
+            messageHash = messageHash + ':' + this.safeString(market, 'symbol', '');
         }
         const isTestnet = this.isSandboxModeEnabled;
         let urlKey = 'api';
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -1218,7 +1249,9 @@ export default class pacifica extends pacificaRest {
         if (isTestnet) {
             urlKey = 'test';
         }
-        const url = this.safeString(this.urls[urlKey]['ws'], 'public');
+        const apiUrls = this.safeDict(this.urls, urlKey, {});
+        const wsUrls = this.safeDict(apiUrls, 'ws', {});
+        const url = this.safeString(wsUrls, 'public');
         if (url === undefined) {
             throw new ExchangeError(this.id + ' has no websocket url for this endpoint');
         }
@@ -1302,8 +1335,11 @@ export default class pacifica extends pacificaRest {
         if (id === undefined) {
             id = this.safeString(data, 'id');
         }
+        const wsOptions = this.safeDict(this.options, 'ws', {});
+        const wsHeaders = this.safeDict(wsOptions, 'options', {});
+        const wsHeadersFinal = this.safeDict(wsHeaders, 'headers', {});
         try {
-            this.handleErrors(0, error, '', postType, this.options['ws']['options']['headers'], this.json(data), message, {}, {});
+            this.handleErrors(0, error, '', postType, wsHeadersFinal, this.json(data), message, {}, undefined);
         }
         catch (e) {
             client.reject(e, id);
@@ -1355,7 +1391,7 @@ export default class pacifica extends pacificaRest {
         const messageHash = 'unsubscribe:' + subMessageHash;
         this.cleanUnsubscription(client, subMessageHash, messageHash);
         if ((symbol !== undefined) && (symbol in this.ohlcvs)) {
-            if ((timeframe !== undefined) && (timeframe in this.ohlcvs[symbol])) {
+            if (timeframe in this.ohlcvs[symbol]) {
                 delete this.ohlcvs[symbol][timeframe];
             }
         }
@@ -1487,18 +1523,23 @@ export default class pacifica extends pacificaRest {
         return message;
     }
     requestId() {
-        return this.uuid(); // uuid v4
+        // millisecond timestamp plus 3 random digits stays a safe integer
+        const ts = this.milliseconds().toString();
+        const randomPart = this.randNumber(3).toString();
+        return this.parseToInt(ts + randomPart);
     }
     wrapAsPostAction(operationType, request) {
-        if (operationType === undefined) {
+        if (operationType === '') {
             throw new ArgumentsRequired(this.id + 'postAction() requires a "operationType" argument!');
         }
-        const requestId = this.requestId();
+        // the venue requires a full uuid v4 request id
+        const requestId = this.uuid();
+        const postParams = {};
+        postParams[operationType] = this.extend({}, request);
         const payload = {
             'id': requestId,
-            'params': {},
+            'params': postParams,
         };
-        payload['params'][operationType] = request;
         return payload;
     }
     handleWsPost(client, message) {

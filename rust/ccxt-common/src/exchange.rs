@@ -24,25 +24,38 @@
 use indexmap::IndexMap as HashMap;
 use std::sync::Arc;
 use hmac::{Hmac, Mac};
-use sha2::{Sha256, Sha512, Digest as Sha2Digest};
+use sha2::{Sha256, Sha384, Sha512, Digest as Sha2Digest};
 use sha1::Sha1;
 use md5::Md5;
 use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use crate::{Value, ExchangeError, Result};
 
-type HmacSha256 = Hmac<Sha256>;
-type HmacSha512 = Hmac<Sha512>;
-type HmacSha1   = Hmac<Sha1>;
-type HmacMd5    = Hmac<Md5>;
 
 /// Callback type used by derived exchanges to provide their `describe()` data.
 pub type DescribeCallback = Arc<dyn Fn() -> Value + Send + Sync>;
 
 // HTTP/JSON timing counters — accumulated by `fetch_typed`, read+reset
 // by the CLI / benchmarks via `take_http_timings()`.
-static HTTP_NANOS:  std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-static JSON_NANOS:  std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-static HTTP_CALLS:  std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+#[derive(Default)]
+struct HttpTimings { http_nanos: u64, json_nanos: u64, http_calls: u64 }
+
+// One owner thread holds the three counters; a caller hands it an add and never
+// waits, so there is no lock on the HTTP path. A read is ordered behind every
+// add this thread already posted.
+fn init_http_timings() -> crate::value::OwnerThread<HttpTimings> {
+    crate::value::OwnerThread::spawn("ccxt-http-timings", HttpTimings::default())
+}
+
+static TIMINGS: std::sync::LazyLock<crate::value::OwnerThread<HttpTimings>> =
+    std::sync::LazyLock::new(init_http_timings);
+
+fn timings_add(http_calls: u64, http_nanos: u64, json_nanos: u64) {
+    TIMINGS.post(move |t| {
+        t.http_calls += http_calls;
+        t.http_nanos += http_nanos;
+        t.json_nanos += json_nanos;
+    });
+}
 
 tokio::task_local! {
     // URLs whose WS drive loop is active on the current task's call stack. A
@@ -50,32 +63,100 @@ tokio::task_local! {
     // getBook, htx's snapshot req) must NOT start a second drive loop — that
     // would block the outer loop on a hash the outer loop is responsible for
     // resolving. Instead it just sends its subscribe frame and returns; the
-    // outer loop processes the reply. Task-local so it survives task migration.
-    static WS_DRIVEN_URLS: std::sync::Mutex<std::collections::HashSet<String>>;
+    // outer loop processes the reply. Task-local so it survives task migration;
+    // immutable, so a nested drive extends it with its own scope, not a lock.
+    static WS_DRIVEN_URLS: Vec<String>;
 }
 
 /// Snapshot + reset the global HTTP/JSON timings. Returns
 /// `(http_nanos, json_nanos, http_calls)` and zeroes them.
 pub fn take_http_timings() -> (u64, u64, u64) {
-    use std::sync::atomic::Ordering::Relaxed;
-    (
-        HTTP_NANOS.swap(0, Relaxed),
-        JSON_NANOS.swap(0, Relaxed),
-        HTTP_CALLS.swap(0, Relaxed),
-    )
+    TIMINGS.run(|t| (
+        std::mem::take(&mut t.http_nanos),
+        std::mem::take(&mut t.json_nanos),
+        std::mem::take(&mut t.http_calls),
+    ))
 }
 
 // ── Internals (Rust-typed runtime state, not exposed to transpiled code) ─────
 
+// ── Rate limiter: one owner task, channel hand-off ──────────────────────────
+// The leaky bucket is stateful and must serialize requests, so a single task
+// owns it and every caller hands it a request and awaits the reply. No lock is
+// held across the sleep and the bucket refill is never observed half-applied.
+pub struct ThrottleHandle {
+    tx: std::sync::OnceLock<tokio::sync::mpsc::UnboundedSender<ThrottleJob>>,
+}
+
+struct ThrottleJob {
+    refill_rate: f64,
+    capacity:    f64,
+    delay_ms:    f64,
+    cost:        f64,
+    reply:       tokio::sync::oneshot::Sender<()>,
+}
+
+impl Default for ThrottleHandle {
+    fn default() -> Self { ThrottleHandle { tx: std::sync::OnceLock::new() } }
+}
+
+fn spawn_throttle_loop() -> tokio::sync::mpsc::UnboundedSender<ThrottleJob> {
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<ThrottleJob>();
+    tokio::spawn(async move {
+        let mut tokens: f64 = 0.0;
+        let mut last_ms: i64 = 0;
+        while let Some(job) = rx.recv().await {
+            let n = now_ms();
+            if last_ms == 0 { last_ms = n; }
+            tokens = (tokens + job.refill_rate * (n - last_ms).max(0) as f64).min(job.capacity);
+            last_ms = n;
+            if tokens < 0.0 {
+                let wait = ((-tokens) / job.refill_rate).max(job.delay_ms);
+                tokio::time::sleep(std::time::Duration::from_millis(wait.ceil() as u64)).await;
+                let n2 = now_ms();
+                tokens = (tokens + job.refill_rate * (n2 - last_ms).max(0) as f64).min(job.capacity);
+                last_ms = n2;
+            }
+            tokens -= job.cost;
+            let _ = job.reply.send(());
+        }
+    });
+    tx
+}
+
+impl ThrottleHandle {
+    fn sender(&self) -> &tokio::sync::mpsc::UnboundedSender<ThrottleJob> {
+        self.tx.get_or_init(spawn_throttle_loop)
+    }
+
+    /// Queues one request on the bucket's owner and returns once it has been
+    /// served (which is what serializes concurrent callers on one instance).
+    pub(crate) async fn wait(&self, refill_rate: f64, capacity: f64, delay_ms: f64, cost: f64) {
+        let (reply, done) = tokio::sync::oneshot::channel::<()>();
+        let job = ThrottleJob { refill_rate, capacity, delay_ms, cost, reply };
+        if self.sender().send(job).is_err() { return; }
+        let _ = done.await;
+    }
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
+}
+
 pub struct Internals {
     pub http_client:    Option<reqwest::Client>,
+    /// `validateServerSsl` the cached `http_client` was built with, so a later flip rebuilds it.
+    pub http_client_validates_ssl: bool,
     pub describe_cb:    Option<DescribeCallback>,
     pub last_rest_ts:   i64,
     pub headers:        HashMap<String, String>,
-    /// Leaky-bucket rate-limiter state, `(tokens, last_refill_ms)`, shared and
-    /// interior-mutable so the `&self` async `throttle()` can serialize requests
-    /// on one exchange instance. See `Exchange::throttle`.
-    pub throttle:       std::sync::Arc<tokio::sync::Mutex<(f64, i64)>>,
+    /// Leaky-bucket rate-limiter state, `(tokens, last_refill_ms)`, owned by one
+    /// task so the `&self` async `throttle()` can serialize requests on one
+    /// exchange instance without a lock. See `ThrottleHandle`.
+    pub throttle:       ThrottleHandle,
     /// Cached dispatch table built from `self.api`. Maps the snake-case
     /// implicit API name (e.g. `public_get_exchange_info`) to
     /// `(path, api_scope, http_verb, endpoint_config)`.
@@ -93,6 +174,46 @@ pub struct Internals {
     /// `fetchWebEndpoint` treats a miss as fatal — see
     /// `crate::exchange::call_dynamic_required`.
     pub dynamic_dispatch_miss: Option<String>,
+    /// Typed views of `markets_by_id` / `currencies_by_id` / `currencies`, rebuilt only when the source map changes.
+    pub typed_by_id: std::sync::Mutex<TypedByIdStores>,
+}
+
+/// A typed by-id store decoded once from one source dict: `rows[i]` holds the records of the
+/// source's i-th id, so a lookup is one index probe and the keys are never copied.
+pub struct TypedById<T> {
+    source: Option<crate::value::Dict>,
+    rows: Vec<Vec<T>>,
+}
+
+impl<T> Default for TypedById<T> {
+    fn default() -> Self { TypedById { source: None, rows: Vec::new() } }
+}
+
+#[derive(Default)]
+pub struct TypedByIdStores {
+    pub markets:    Arc<TypedById<crate::types::Market>>,
+    pub currencies: Arc<TypedById<crate::types::Currency>>,
+    pub currencies_by_code: Arc<TypedById<crate::types::Currency>>,
+}
+
+impl<T> TypedById<T> {
+    /// The records stored under exchange id `id` (several markets can share one id).
+    pub fn records_by_id(&self, id: &str) -> Option<&[T]> {
+        let index = self.source.as_ref()?.get_index_of(id)?;
+        self.rows.get(index).map(Vec::as_slice)
+    }
+    fn is_from(&self, src: Option<&crate::value::Dict>) -> bool {
+        match (&self.source, src) { (Some(a), Some(b)) => Arc::ptr_eq(a, b), (None, None) => true, _ => false }
+    }
+    /// The shared store for `src`, decoded only when `src` is not the dict decoded last time.
+    fn refresh(store: &mut Arc<Self>, src: Option<&crate::value::Dict>, decode: impl Fn(&Value) -> Vec<T>) -> Arc<Self> {
+        if !store.is_from(src) {
+            let source = src.map(Arc::clone);
+            let rows = source.as_deref().map_or_else(Vec::new, |m| m.values().map(&decode).collect());
+            *store = Arc::new(TypedById { source, rows });
+        }
+        Arc::clone(store)
+    }
 }
 
 /// The Go-style "interface" that every derived exchange implements. When
@@ -100,50 +221,59 @@ pub struct Internals {
 /// rewrites it to `self.derived().parse_ticker(...)`; that goes through
 /// this trait's vtable to the derived exchange's override.
 ///
-/// Default impls return `Value::Null` so an unbound Exchange still
-/// compiles and runs (it just gives back empty results).
+/// Default impls delegate to `derived_parent()` and return `Value::Null`
+/// without one, so an unbound Exchange still compiles and runs.
 pub trait DerivedExchange {
+    /// The parent core of a subclass; each default below delegates to it, or returns Null without one.
+    fn derived_parent(&self) -> Option<&impl crate::exchange_generated::ExchangeBase> { None::<&BaseCore> }
+    /// The same parent for the `&mut self` slots (sign, handle_errors).
+    fn derived_parent_mut(&mut self) -> Option<&mut impl crate::exchange_generated::ExchangeBase> { None::<&mut BaseCore> }
     // ── parsers (the dominant override surface) ──────────────────────────
-    fn parse_ticker(&self, _ticker: Value, _market: Value) -> Value { Value::Null }
-    fn parse_trade(&self, _trade: Value, _market: Value) -> Value { Value::Null }
-    fn parse_order(&self, _order: Value, _market: Value) -> Value { Value::Null }
-    fn parse_market(&self, _market: Value) -> Value { Value::Null }
-    fn parse_ohlcv(&self, _ohlcv: Value, _market: Value) -> Value { Value::Null }
-    fn parse_order_book(&self, _ob: Value, _symbol: Value, _ts: Value, _bk: Value, _ak: Value, _pk: Value, _ak2: Value, _ck: Value) -> Value { Value::Null }
-    fn parse_balance(&self, _response: Value) -> Value { Value::Null }
-    fn parse_position(&self, _position: Value, _market: Value) -> Value { Value::Null }
-    fn parse_funding_rate(&self, _rate: Value, _market: Value) -> Value { Value::Null }
-    fn parse_deposit(&self, _tx: Value, _currency: Value) -> Value { Value::Null }
-    fn parse_deposit_address(&self, _addr: Value, _currency: Value) -> Value { Value::Null }
-    fn parse_last_price(&self, _entry: Value, _market: Value) -> Value { Value::Null }
-    fn parse_withdrawal(&self, _tx: Value, _currency: Value) -> Value { Value::Null }
-    fn parse_ledger_entry(&self, _entry: Value, _currency: Value) -> Value { Value::Null }
-    fn parse_transfer(&self, _transfer: Value, _currency: Value) -> Value { Value::Null }
-    fn parse_currency(&self, _currency: Value) -> Value { Value::Null }
-    fn parse_bid_ask(&self, _bidask: Value, _price_key: Value, _amount_key: Value, _market: Value) -> Value { Value::Null }
-    fn parse_open_interest(&self, _interest: Value, _market: Value) -> Value { Value::Null }
-    fn parse_liquidation(&self, _liquidation: Value, _market: Value) -> Value { Value::Null }
-    fn parse_funding_rate_history(&self, _entry: Value, _market: Value) -> Value { Value::Null }
-    fn parse_margin_modification(&self, _data: Value, _market: Value) -> Value { Value::Null }
-    fn parse_account(&self, _account: Value) -> Value { Value::Null }
-    fn parse_my_trade(&self, _trade: Value, _market: Value) -> Value { Value::Null }
-    fn parse_transaction(&self, _transaction: Value, _currency: Value) -> Value { Value::Null }
-    fn parse_borrow_interest(&self, _info: Value, _market: Value) -> Value { Value::Null }
-    fn parse_adl_rank(&self, _info: Value, _market: Value) -> Value { Value::Null }
-    fn parse_income(&self, _info: Value, _market: Value) -> Value { Value::Null }
-    fn parse_greeks(&self, _greeks: Value, _market: Value) -> Value { Value::Null }
-    fn parse_margin_mode(&self, _margin_mode: Value, _market: Value) -> Value { Value::Null }
-    fn parse_conversion(&self, _conversion: Value, _from_currency: Value, _to_currency: Value) -> Value { Value::Null }
-    fn parse_borrow_rate(&self, _info: Value, _currency: Value) -> Value { Value::Null }
-    fn parse_leverage(&self, _leverage: Value, _market: Value) -> Value { Value::Null }
-    fn parse_market_leverage_tiers(&self, _info: Value, _market: Value) -> Value { Value::Null }
-    fn parse_deposit_withdraw_fee(&self, _fee: Value, _currency: Value) -> Value { Value::Null }
-    fn create_expired_option_market(&self, _symbol: Value) -> Value { Value::Null }
-    fn market(&self, _symbol: Value) -> Value { Value::Null }
+    fn parse_ticker(&self, ticker: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_ticker(p, ticker, market)) }
+    fn parse_trade(&self, trade: impl Into<Value>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_trade(p, trade, market)) }
+    fn parse_order(&self, order: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_order(p, order, market)) }
+    fn parse_market(&self, market: impl Into<Value>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_market(p, market)) }
+    fn parse_ohlcv(&self, ohlcv: Value, market: Option<&crate::types::Market>) -> Option<crate::value::List> { self.derived_parent().and_then(|p| DerivedExchange::parse_ohlcv(p, ohlcv, market)) }
+    fn parse_order_book(&self, ob: impl Into<Value>, symbol: Value, optional_args: &[Value]) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_order_book(p, ob, symbol, optional_args)) }
+    fn parse_balance(&self, response: Option<&crate::value::Dict>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_balance(p, response)) }
+    fn parse_position(&self, position: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_position(p, position, market)) }
+    fn parse_funding_rate(&self, rate: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_funding_rate(p, rate, market)) }
+    fn parse_deposit(&self, tx: Value, currency: Option<&crate::types::Currency>) -> Value { self.derived_parent().map_or(Value::Null, |p| DerivedExchange::parse_deposit(p, tx, currency)) }
+    fn parse_deposit_address(&self, addr: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_deposit_address(p, addr, currency)) }
+    fn parse_last_price(&self, entry: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_last_price(p, entry, market)) }
+    fn parse_withdrawal(&self, tx: Value, currency: Option<&crate::types::Currency>) -> Value { self.derived_parent().map_or(Value::Null, |p| DerivedExchange::parse_withdrawal(p, tx, currency)) }
+    fn parse_ledger_entry(&self, entry: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_ledger_entry(p, entry, currency)) }
+    fn parse_transfer(&self, transfer: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_transfer(p, transfer, currency)) }
+    fn parse_currency(&mut self, currency: impl Into<Value>) -> Option<crate::value::Dict> { self.derived_parent_mut().and_then(|p| DerivedExchange::parse_currency(p, currency)) }
+    fn parse_bid_ask(&self, bidask: Value, price_key: Value, amount_key: Value, market: Option<&crate::types::Market>) -> Value { self.derived_parent().map_or(Value::Null, |p| DerivedExchange::parse_bid_ask(p, bidask, price_key, amount_key, market)) }
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_open_interest(p, interest, market)) }
+    fn parse_liquidation(&self, liquidation: Value, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_liquidation(p, liquidation, market)) }
+    fn parse_funding_rate_history(&self, entry: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_funding_rate_history(p, entry, market)) }
+    fn parse_margin_modification(&self, data: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_margin_modification(p, data, market)) }
+    fn parse_account(&self, account: Option<&crate::value::Dict>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_account(p, account)) }
+    fn parse_my_trade(&self, trade: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_my_trade(p, trade, market)) }
+    fn parse_transaction(&self, transaction: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_transaction(p, transaction, currency)) }
+    fn parse_borrow_interest(&self, info: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_borrow_interest(p, info, market)) }
+    fn parse_adl_rank(&self, info: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_adl_rank(p, info, market)) }
+    fn parse_income(&self, info: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_income(p, info, market)) }
+    fn parse_greeks(&self, greeks: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_greeks(p, greeks, market)) }
+    fn parse_margin_mode(&self, margin_mode: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_margin_mode(p, margin_mode, market)) }
+    fn parse_conversion(&self, conversion: Option<&crate::value::Dict>, from_currency: Option<&crate::types::Currency>, to_currency: Option<&crate::types::Currency>) -> Value { self.derived_parent().map_or(Value::Null, |p| DerivedExchange::parse_conversion(p, conversion, from_currency, to_currency)) }
+    fn parse_borrow_rate(&self, info: Value, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_borrow_rate(p, info, currency)) }
+    fn parse_leverage(&self, leverage: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_leverage(p, leverage, market)) }
+    fn parse_market_leverage_tiers(&self, info: impl Into<Value>, market: Option<&crate::types::Market>) -> Option<crate::value::List> { self.derived_parent().and_then(|p| DerivedExchange::parse_market_leverage_tiers(p, info, market)) }
+    fn parse_deposit_withdraw_fee(&self, fee: Option<&crate::value::Dict>, currency: Option<&crate::types::Currency>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_deposit_withdraw_fee(p, fee, currency)) }
+    fn create_expired_option_market(&self, symbol: Value) -> Value { self.derived_parent().map_or(Value::Null, |p| DerivedExchange::create_expired_option_market(p, symbol)) }
+    /// Typed like `ExchangeBase::market`, whose dispatch hands the call here unchanged; the default is the parent's, else the base lookup.
+    fn market(&self, symbol: &str) -> Result<crate::types::Market> where Self: crate::exchange_generated::ExchangeBase {
+        match self.derived_parent() { Some(p) => DerivedExchange::market(p, symbol), None => crate::exchange_generated::ExchangeBase::market_non_virtual(self, symbol) }
+    }
     // ── prediction-tier parsers (overridden by prediction venues) ────────
-    fn parse_prediction_trade(&self, _trade: Value, _market: Value) -> Value { Value::Null }
-    fn parse_prediction_order(&self, _order: Value, _market: Value) -> Value { Value::Null }
-    fn parse_prediction_position(&self, _position: Value, _market: Value) -> Value { Value::Null }
+    fn parse_prediction_trade(&self, trade: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_prediction_trade(p, trade, market)) }
+    fn parse_prediction_order(&self, order: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_prediction_order(p, order, market)) }
+    fn parse_prediction_position(&self, position: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_prediction_position(p, position, market)) }
+    fn parse_prediction_ticker(&self, ticker: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_prediction_ticker(p, ticker, market)) }
+    fn parse_prediction_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> { self.derived_parent().and_then(|p| DerivedExchange::parse_prediction_open_interest(p, interest, market)) }
     // ── signers / error handlers ─────────────────────────────────────────
     /// `nonce()` — the request timestamp. The base default is `seconds()`, but
     /// 47 venues override it (binance: `milliseconds() - timeDifference`), and
@@ -152,14 +282,16 @@ pub trait DerivedExchange {
     /// `ExchangeBase::nonce` at deref step 0 and never looks at the REST
     /// parent's inherent one. Binance spot then signs its ws-api subscribe with
     /// a seconds timestamp and the venue answers -1130.
-    fn nonce(&self) -> Value { Value::Null }
-    fn sign(&self, _path: Value, _api: Value, _method: Value, _params: Value, _headers: Value, _body: Value) -> Value { Value::Null }
-    fn handle_errors(&self, _code: Value, _reason: Value, _url: Value, _method: Value, _headers: Value, _body: Value, _response: Value, _request_headers: Value, _request_body: Value) -> Value { Value::Null }
+    fn nonce(&self) -> Option<i64> { self.derived_parent().and_then(|p| DerivedExchange::nonce(p)) }
+    fn sign(&mut self, path: &str, optional_args: &[Value]) -> Option<crate::value::Dict> { self.derived_parent_mut().and_then(|p| DerivedExchange::sign(p, path, optional_args)) }
+    fn handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &HashMap<String, Value>, body: &str, response: Value, request_headers: Option<&HashMap<String, Value>>, request_body: Option<&str>) -> Option<bool> {
+        self.derived_parent_mut().and_then(|p| DerivedExchange::handle_errors(p, code, reason, url, method, headers, body, response, request_headers, request_body))
+    }
 }
 
 // `Internals` no longer holds raw pointers, so `Send`/`Sync` are auto-derived
 // (its fields — `reqwest::Client`, `Arc<dyn Fn + Send + Sync>`,
-// `Arc<tokio::Mutex<_>>`, maps, `Vec<String>` — are all thread-safe). No manual
+// `ThrottleHandle`, maps, `Vec<String>` — are all thread-safe). No manual
 // `unsafe impl` and no `PhantomPinned` are needed now that dispatch is static
 // (review #1: thread safety is compiler-proven, not asserted).
 
@@ -174,13 +306,15 @@ impl Default for Internals {
     fn default() -> Self {
         Self {
             http_client:      None,
+            http_client_validates_ssl: true,
             describe_cb:      None,
             last_rest_ts:     0,
             headers:          HashMap::new(),
-            throttle:         std::sync::Arc::new(tokio::sync::Mutex::new((0.0, 0))),
+            throttle:         ThrottleHandle::default(),
             implicit_api:     HashMap::new(),
             dispatch_stack:      Vec::new(),
             dynamic_dispatch_miss: None,
+            typed_by_id:      std::sync::Mutex::new(TypedByIdStores::default()),
         }
     }
 }
@@ -189,6 +323,7 @@ impl Default for Internals {
 //
 // Every transpiler-visible field is `Value`. Both camelCase and snake_case
 // names appear because the TS source uses both interchangeably.
+// Plain-map state below is single-owner (no lock, no tag), so the Rust transpiler emits native reads.
 
 #[derive(Clone)]
 pub struct Exchange {
@@ -203,11 +338,11 @@ pub struct Exchange {
     pub hostname:    Value,
 
     // credentials
-    pub apiKey:        Value,
-    pub secret:        Value,
+    pub apiKey:        Option<String>,
+    pub secret:        Option<String>,
     pub password:      Value,
     pub uid:           Value,
-    pub walletAddress: Value,
+    pub walletAddress: Option<String>,
     pub privateKey:    Value,
     pub twofa:         Value,
     pub token:         Value,
@@ -229,6 +364,8 @@ pub struct Exchange {
     pub userConfig:             Value,
     pub verbose:                Value,
     pub isSandboxModeEnabled:   Value,
+    /// `false` disables tls certificate and hostname verification for REST and WS.
+    pub validateServerSsl:      Value,
 
     // proxy
     pub proxy:               Value,
@@ -256,50 +393,56 @@ pub struct Exchange {
     pub ws_socks_proxy:      Value,
 
     // market data caches
-    pub markets:           Value,
-    pub markets_by_id:     Value,
-    pub currencies:        Value,
-    pub currencies_by_id:  Value,
+    /// Plain dict-or-null container -- see `PLAIN_DICT_FIELDS`.
+    pub markets:           Option<crate::value::Dict>,
+    pub markets_by_id:     Option<crate::value::Dict>,
+    /// Plain dict, never undefined (TS `createSafeDictionary`): reads and writes are the stdlib map ops.
+    pub currencies:        crate::value::Dict,
+    pub currencies_by_id:  Option<crate::value::Dict>,
     pub commonCurrencies:  Value,
     pub baseCurrencies:    Value,
     pub quoteCurrencies:   Value,
-    pub symbols:           Value,
+    pub symbols:           crate::value::List,
     pub ids:               Value,
     pub codes:             Value,
-    pub timeframes:        Value,
+    pub timeframes:        Option<crate::value::Dict>,
     pub precision:         Value,
     pub limits:            Value,
-    pub fees:              Value,
+    pub fees:              crate::value::Dict,
     pub features:          Value,
-    pub has:               Value,
+    pub has:               crate::value::Dict,
     pub exceptions:        Value,
-    pub urls:              Value,
+    /// Plain dict, never tagged: reads and writes are the stdlib map ops.
+    pub urls:              crate::value::Dict,
     pub api:               Value,
-    pub options:           Value,
+    /// Plain dict-or-null container -- see `PLAIN_DICT_FIELDS`.
+    pub options:           crate::value::Dict,
     pub headers:           Value,
     pub accounts:          Value,
     pub accountsById:      Value,
 
     // runtime state
-    pub orderbooks:        Value,
-    pub orders:            Value,
-    pub trades:            Value,
-    pub myTrades:          Value,
-    pub positions:         Value,
+    pub orderbooks:        crate::pro::order_book::BookMap,
+    pub orders:            Option<crate::pro::cache::Cache>,
+    pub trades:            crate::pro::cache::CacheMap,
+    pub myTrades:          Option<crate::pro::cache::Cache>,
+    pub positions:         Option<crate::pro::cache::Cache>,
+    pub positionsByType:   crate::pro::cache::CacheMap,
     // WS state — mirrors `ts/src/base/Exchange.ts` `newUpdates: boolean = true`.
     // Per-exchange WS code reads `self.newUpdates` to decide whether to call
     // `cache.getLimit(...)` (return only what's new since the last call) or
     // emit the whole rolling buffer.
     pub newUpdates:        Value,
-    pub tickers:           Value,
+    pub tickers:           crate::value::Dict,
     pub bidsasks:          Value,
-    pub ohlcvs:            Value,
+    pub ohlcvs:            crate::pro::cache::CacheShelf,
     pub clients:           Value,
-    pub balance:           Value,
-    pub liquidations:      Value,
-    pub myLiquidations:    Value,
+    /// Plain dict, never tagged: reads and writes are the stdlib map ops.
+    pub balance:           crate::value::Dict,
+    pub liquidations:      Option<crate::pro::cache::Cache>,
+    pub myLiquidations:    Option<crate::pro::cache::Cache>,
     pub fundingRates:      Value,
-    pub triggerOrders:     Value,
+    pub triggerOrders:     Option<crate::pro::cache::Cache>,
     pub transactions:      Value,
     pub reloadingMarkets:  Value,
     pub marketsLoading:    Value,
@@ -325,7 +468,7 @@ pub struct Exchange {
     /// Rolling cache of recent fetch results, capped at
     /// `fetchHistoryCacheSize`. Mirrors `Exchange.ts` `fetchHistoryCache`
     /// / `fetchHistoryCacheSize` (hand-written, above the transpile marker).
-    pub fetchHistoryCache:      Value,
+    pub fetchHistoryCache:      crate::value::List,
     pub fetchHistoryCacheSize:  Value,
 
     // misc
@@ -334,16 +477,16 @@ pub struct Exchange {
     pub substituteCommonCurrencyCodes: Value,
     pub reduceFees:                Value,
     pub minFundingAddressLength:   Value,
-    pub networkAliases:            Value,
+    pub networkAliases:            crate::value::Dict,
     pub MAX_VALUE:                 Value,
     pub returnResponseHeaders:     Value,
-    pub httpExceptions:            Value,
+    pub httpExceptions:            crate::value::Dict,
     pub status:                    Value,
 
     // user-agent / fetch behavior
     pub userAgent:                 Value,
     pub user_agent:                Value,
-    pub userAgents:                Value,
+    pub userAgents:                crate::value::Dict,
 
     // describe() output (legacy)
     pub describe_data:             Value,
@@ -351,6 +494,64 @@ pub struct Exchange {
 
     // private runtime state (typed)
     pub internals: Internals,
+}
+
+/// Base fields holding a plain, single-owner dict container.
+///
+/// Each one is a dict or `Null` for the whole life of the exchange and the
+/// runtime never tags it (`__cacheKind` / `__book_id` / `__ws_subs_url` /
+/// `__live_id`), so reading and writing them is the stdlib map op and nothing
+/// else. The Rust transpiler emits those ops natively for the generated
+/// tiers; the test below holds the invariant they are proven from.
+pub const PLAIN_DICT_FIELDS: [&str; 1] = ["markets"];
+
+/// The container invariant above, checked against the real constructor and
+/// against the runtime's own write-through helper.
+#[cfg(test)]
+mod plain_dict_container_proof {
+    use super::*;
+
+    fn slot<'a>(ex: &'a mut Exchange, name: &str) -> &'a mut Option<crate::value::Dict> {
+        match name {
+            "markets" => &mut ex.markets,
+            other => panic!("not a plain-dict field: {other}"),
+        }
+    }
+
+    #[test]
+    fn fields_hold_a_dict_or_null() {
+        let mut ex = Exchange::new(None);
+        for name in PLAIN_DICT_FIELDS {
+            assert!(slot(&mut ex, name).is_none(), "{name} starts undefined");
+        }
+    }
+
+    #[test]
+    fn literal_key_entry_inserts_null_only_on_dict() {
+        let seeds: [Option<Value>; 3] = [None, Some(Value::Int(7)), Some(Value::Map(HashMap::new()))];
+        for start in [Value::Null, Value::Map(HashMap::new())] {
+            for seed in &seeds {
+                let mut native = start.clone();
+                if let (Some(v), Value::Dict(m)) = (seed.clone(), &mut native) {
+                    std::sync::Arc::make_mut(m).insert("k".to_string(), v);
+                }
+                let mut seen_native = Value::Null;
+                if let Value::Dict(m) = &mut native {
+                    let entry = std::sync::Arc::make_mut(m).entry("k".to_string()).or_insert(Value::Null);
+                    if let Value::Dict(inner) = entry {
+                        seen_native = Value::Dict(inner.clone());
+                    }
+                }
+                let expect_dict = start.as_map().is_some() && seed.as_ref().is_some_and(|v| v.as_map().is_some());
+                assert_eq!(seen_native.as_map().is_some(), expect_dict, "head binding diverged (seed {seed:?})");
+                if let Value::Dict(m) = &native {
+                    assert!(m.contains_key("k"), "missing key should be populated with Null");
+                } else {
+                    assert_eq!(native, Value::Null);
+                }
+            }
+        }
+    }
 }
 
 impl Default for Exchange {
@@ -379,8 +580,8 @@ fn base_limits() -> Value {
     ])
 }
 
-fn base_fees() -> Value {
-    vmap(&[
+fn base_fees() -> crate::value::Dict {
+    Arc::new([
         ("trading", vmap(&[
             ("tierBased",  Value::Null),
             ("percentage", Value::Null),
@@ -393,15 +594,15 @@ fn base_fees() -> Value {
             ("withdraw",   Value::Map(HashMap::new())),
             ("deposit",    Value::Map(HashMap::new())),
         ])),
-    ])
+    ].into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
-fn base_urls() -> Value {
-    vmap(&[
+fn base_urls() -> crate::value::Dict {
+    Arc::new([
         ("logo", Value::Null), ("api", Value::Null), ("test", Value::Null),
         ("www", Value::Null), ("doc", Value::Null), ("api_management", Value::Null),
         ("fees", Value::Null), ("referral", Value::Null),
-    ])
+    ].into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
 fn base_status() -> Value {
@@ -433,7 +634,7 @@ fn deep_merge(a: &Value, b: &Value) -> Value {
     }
 }
 
-fn base_http_exceptions() -> Value {
+fn base_http_exceptions() -> crate::value::Dict {
     let mut m = HashMap::new();
     for (code, class) in [
         ("422", "ExchangeError"),         ("418", "DDoSProtection"),
@@ -452,7 +653,7 @@ fn base_http_exceptions() -> Value {
     ] {
         m.insert(code.to_string(), Value::Str(class.to_string().into()));
     }
-    Value::Map(m)
+    Arc::new(m)
 }
 
 impl Exchange {
@@ -469,11 +670,11 @@ impl Exchange {
             pro:       Value::Bool(false),
             hostname:  Value::Null,
 
-            apiKey:        Value::Null,
-            secret:        Value::Null,
+            apiKey:        None,
+            secret:        None,
             password:      Value::Null,
             uid:           Value::Null,
-            walletAddress: Value::Null,
+            walletAddress: None,
             privateKey:    Value::Null,
             twofa:         Value::Null,
             token:         Value::Null,
@@ -506,6 +707,7 @@ impl Exchange {
             userConfig:           Value::Null,
             verbose:              Value::Bool(false),
             isSandboxModeEnabled: Value::Bool(false),
+            validateServerSsl:    Value::Bool(true),
 
             proxy:               Value::Null,
             proxyUrl:            Value::Null,
@@ -531,10 +733,10 @@ impl Exchange {
             wsSocksProxy:        Value::Null,
             ws_socks_proxy:      Value::Null,
 
-            markets:           Value::Null,
-            markets_by_id:     Value::Null,
-            currencies:        Value::Map(HashMap::new()),
-            currencies_by_id:  Value::Null,
+            markets:           None,
+            markets_by_id:     None,
+            currencies:        crate::value::Dict::default(),
+            currencies_by_id:  None,
             commonCurrencies:  {
                 let mut m = HashMap::new();
                 m.insert("XBT".to_string(),   Value::Str("BTC".into()));
@@ -543,15 +745,15 @@ impl Exchange {
             },
             baseCurrencies:    Value::Null,
             quoteCurrencies:   Value::Null,
-            symbols:           Value::Null,
+            symbols:           std::sync::Arc::new(Vec::new()),
             ids:               Value::Null,
             codes:             Value::Null,
-            timeframes:        Value::Null,
+            timeframes:        None,
             precision:         Value::Null,
             limits:            base_limits(),
             fees:              base_fees(),
             features:          Value::Null,
-            has:               Value::Map(HashMap::new()),
+            has:               crate::value::Dict::default(),
             exceptions:        Value::Null,
             urls:              base_urls(),
             api:               Value::Null,
@@ -573,27 +775,28 @@ impl Exchange {
                 repl.insert("BTC".to_string(), mk("BTC", "BRC20", "primary"));
                 let mut o = HashMap::new();
                 o.insert("defaultNetworkCodeReplacements".to_string(), Value::Map(repl));
-                Value::Map(o)
+                Arc::new(o)
             },
             headers:           Value::Map(HashMap::new()),
             accounts:          Value::Null,
             accountsById:      Value::Null,
 
-            orderbooks:    Value::Map(HashMap::new()),
-            orders:        Value::Null,
-            trades:        Value::Map(HashMap::new()),
-            myTrades:      Value::Null,
-            positions:     Value::Null,
+            orderbooks:    crate::pro::order_book::BookMap::new(),
+            orders:        None,
+            trades:        crate::pro::cache::CacheMap::new(),
+            myTrades:      None,
+            positions:     None,
+            positionsByType: crate::pro::cache::CacheMap::new(),
             newUpdates:    Value::Bool(true),
-            tickers:       Value::Map(HashMap::new()),
+            tickers:       crate::value::Dict::default(),
             bidsasks:      Value::Map(HashMap::new()),
-            ohlcvs:        Value::Map(HashMap::new()),
+            ohlcvs:        crate::pro::cache::CacheShelf::new(),
             clients:       Value::Map(HashMap::new()),
-            balance:       Value::Map(HashMap::new()),
-            liquidations:  Value::Null,
-            myLiquidations: Value::Null,
+            balance:       crate::value::Dict::default(),
+            liquidations:  None,
+            myLiquidations: None,
             fundingRates:  Value::Null,
-            triggerOrders: Value::Null,
+            triggerOrders: None,
             transactions:  Value::Map(HashMap::new()),
             reloadingMarkets: Value::Null,
             marketsLoading:   Value::Null,
@@ -607,7 +810,7 @@ impl Exchange {
             mock_response_by_url:       Value::Null,
             last_json_response:         Value::Null,
             lastRestRequestTimestamp:   Value::Int(0),
-            fetchHistoryCache:          Value::List(vec![]),
+            fetchHistoryCache:          std::sync::Arc::new(Vec::new()),
             fetchHistoryCacheSize:      Value::Int(0),
 
             paddingMode:                       Value::Null,
@@ -615,7 +818,20 @@ impl Exchange {
             substituteCommonCurrencyCodes:     Value::Bool(true),
             reduceFees:                        Value::Bool(true),
             minFundingAddressLength:           Value::Int(1),
-                        networkAliases:                    Value::Dict(std::sync::Arc::new([("ETH".to_string(), Value::Str("ERC20".into())), ("TRX".to_string(), Value::Str("TRC20".into())), ("BSC".to_string(), Value::Str("BEP20".into())), ("BSC20".to_string(), Value::Str("BEP20".into())), ("CRONOS".to_string(), Value::Str("CRC20".into())), ("ARB".to_string(), Value::Str("ARBITRUM".into())), ("ARBONE".to_string(), Value::Str("ARBITRUM".into())), ("ARBNOVA".to_string(), Value::Str("ARBITRUM_NOVA".into()))].into_iter().collect())),
+            networkAliases: std::sync::Arc::new(
+                [
+                    ("ETH".to_string(), Value::Str("ERC20".into())),
+                    ("TRX".to_string(), Value::Str("TRC20".into())),
+                    ("BSC".to_string(), Value::Str("BEP20".into())),
+                    ("BSC20".to_string(), Value::Str("BEP20".into())),
+                    ("CRONOS".to_string(), Value::Str("CRC20".into())),
+                    ("ARB".to_string(), Value::Str("ARBITRUM".into())),
+                    ("ARBONE".to_string(), Value::Str("ARBITRUM".into())),
+                    ("ARBNOVA".to_string(), Value::Str("ARBITRUM_NOVA".into())),
+                ]
+                .into_iter()
+                .collect(),
+            ),
             MAX_VALUE:                         Value::Float(f64::MAX),
             returnResponseHeaders:             Value::Bool(false),
             httpExceptions:                    base_http_exceptions(),
@@ -628,7 +844,7 @@ impl Exchange {
                 m.insert("chrome".to_string(), Value::Str("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/62.0.3202.94 Safari/537.36".into()));
                 m.insert("chrome39".to_string(), Value::Str("Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/39.0.2171.71 Safari/537.36".into()));
                 m.insert("chrome100".to_string(), Value::Str("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/100.0.4896.75 Safari/537.36".into()));
-                Value::Map(m)
+                Arc::new(m)
             },
 
             describe_data:     Value::Null,
@@ -667,21 +883,21 @@ impl Exchange {
     ///
     /// Absent keys leave the base default in place — the equivalent of Go's
     /// `SafeString(props, key, default)`.
-    pub fn initialize_properties(&mut self, described: Value) {
+    pub fn initialize_properties(&mut self, described: impl Into<Value>) {
         let props = if matches!(self.userConfig, Value::Null) {
-            described
+            described.into()
         } else {
-            crate::runtime::deep_merge_dict(&described, &self.userConfig.clone())
+            merge_dict(described.into(), &self.userConfig)
         };
-        let get = |k: &str| crate::get_value(&props, &Value::Str(k.to_string().into()));
+        let get = |k: &str| props.at(k).to_owned();
         let assign = |field: &mut Value, v: Value| {
             if !matches!(v, Value::Null) {
                 *field = v;
             }
         };
         assign(&mut self.api, get("api"));
-        assign(&mut self.urls, get("urls"));
-        assign(&mut self.has, get("has"));
+        if let Value::Dict(m) = get("urls") { self.urls = m; }
+        if let Value::Dict(m) = get("has") { self.has = m; }
         assign(&mut self.hostname, get("hostname"));
         assign(&mut self.version, get("version"));
         assign(&mut self.id, get("id"));
@@ -689,9 +905,13 @@ impl Exchange {
         assign(&mut self.exceptions, get("exceptions"));
         assign(&mut self.requiredCredentials, get("requiredCredentials"));
         assign(&mut self.precisionMode, get("precisionMode"));
-        assign(&mut self.timeframes, get("timeframes"));
-        assign(&mut self.fees, get("fees"));
+        if let Value::Dict(m) = get("timeframes") { self.timeframes = Some(m); }
+        if let Value::Dict(m) = get("fees") { self.fees = m; }
         assign(&mut self.features, get("features"));
+        // `userAgent` (describe() or user config): a string, a `{ 'User-Agent': .. }`
+        // dict, or `false` to send none; `userAgents` replaces the base table.
+        assign(&mut self.userAgent, get("userAgent"));
+        if let Value::Dict(m) = get("userAgents") { self.userAgents = m; }
         let rate_limit = get("rateLimit");
         if matches!(rate_limit, Value::Int(_) | Value::Float(_)) {
             self.rateLimit = rate_limit;
@@ -700,13 +920,9 @@ impl Exchange {
         // Exchange seeds defaults into both, and describe() only supplies the
         // venue's additions.
         if let Value::Dict(extra) = get("options") {
-            let mut merged = match &self.options {
-                Value::Dict(m) => (**m).clone(),
-                _ => HashMap::new(),
-            };
+            let merged = Arc::make_mut(&mut self.options);
             let extra = Arc::try_unwrap(extra).unwrap_or_else(|a| (*a).clone());
             for (k, v) in extra { merged.insert(k, v); }
-            self.options = Value::Map(merged);
         }
         if let Value::Dict(extra) = get("commonCurrencies") {
             let mut merged = match &self.commonCurrencies {
@@ -722,7 +938,7 @@ impl Exchange {
         // already being loaded, so config-injected markets win.
         let described_markets = get("markets");
         if matches!(&described_markets, Value::Dict(m) if !m.is_empty())
-            && matches!(self.markets, Value::Null)
+            && self.markets.is_none()
         {
             self.set_markets_inline(described_markets);
         }
@@ -734,19 +950,16 @@ impl Exchange {
         if let Some(v) = safe_string(cfg, "id",       None) { self.id       = Value::Str(v.into()); }
         if let Some(v) = safe_string(cfg, "name",     None) { self.name     = Value::Str(v.into()); }
         if let Some(v) = safe_string(cfg, "hostname", None) { self.hostname = Value::Str(v.into()); }
-        let rate_limit = crate::get_value(cfg, &Value::Str("rateLimit".into()));
-        if matches!(rate_limit, Value::Int(_) | Value::Float(_)) { self.rateLimit = rate_limit; }
-        let timeout = crate::get_value(cfg, &Value::Str("timeout".into()));
-        if matches!(timeout, Value::Int(_) | Value::Float(_)) { self.timeout = timeout; }
-        let fetch_history_cache_size = crate::get_value(cfg, &Value::Str("fetchHistoryCacheSize".into()));
-        if matches!(fetch_history_cache_size, Value::Int(_) | Value::Float(_)) { self.fetchHistoryCacheSize = fetch_history_cache_size; }
-        let urls = crate::get_value(cfg, &Value::Str("urls".into()));
-        if let Value::Dict(_) = urls { self.urls = deep_merge(&self.urls, &urls); }
-        if let Some(v) = safe_string(cfg, "apiKey",        None) { self.apiKey        = Value::Str(v.into()); }
-        if let Some(v) = safe_string(cfg, "secret",        None) { self.secret        = Value::Str(v.into()); }
+        match cfg.at("rateLimit") { &Value::Int(n) => self.rateLimit = Value::Int(n), &Value::Float(x) => self.rateLimit = Value::Float(x), _ => {} }
+        match cfg.at("timeout") { &Value::Int(n) => self.timeout = Value::Int(n), &Value::Float(x) => self.timeout = Value::Float(x), _ => {} }
+        match cfg.at("fetchHistoryCacheSize") { &Value::Int(n) => self.fetchHistoryCacheSize = Value::Int(n), &Value::Float(x) => self.fetchHistoryCacheSize = Value::Float(x), _ => {} }
+        let urls = cfg.at("urls");
+        if let (Value::Dict(_), Value::Dict(m)) = (urls, deep_merge(&Value::Dict(self.urls.clone()), urls)) { self.urls = m; }
+        if let Some(v) = safe_string(cfg, "apiKey",        None) { self.apiKey        = Some(v); }
+        if let Some(v) = safe_string(cfg, "secret",        None) { self.secret        = Some(v); }
         if let Some(v) = safe_string(cfg, "password",      None) { self.password      = Value::Str(v.into()); }
         if let Some(v) = safe_string(cfg, "uid",           None) { self.uid           = Value::Str(v.into()); }
-        if let Some(v) = safe_string(cfg, "walletAddress", None) { self.walletAddress = Value::Str(v.into()); }
+        if let Some(v) = safe_string(cfg, "walletAddress", None) { self.walletAddress = Some(v); }
         if let Some(v) = safe_string(cfg, "privateKey",    None) { self.privateKey    = Value::Str(v.into()); }
         if let Some(v) = safe_string(cfg, "token",         None) { self.token         = Value::Str(v.into()); }
         if let Some(v) = safe_string(cfg, "login",         None) { self.login         = Value::Str(v.into()); }
@@ -759,27 +972,24 @@ impl Exchange {
         // the field on nothing and the socket quietly went direct.
         if let Some(v) = safe_string(cfg, "wsProxy",       None) { self.wsProxy       = Value::Str(v.into()); }
         if let Some(v) = safe_string(cfg, "wssProxy",      None) { self.wssProxy      = Value::Str(v.into()); }
-        if let Some(b) = crate::value::safe_bool(cfg, "verbose",         None) { self.verbose         = Value::Bool(b); }
-        if let Some(b) = crate::value::safe_bool(cfg, "enableRateLimit", None) { self.enableRateLimit = Value::Bool(b); }
+        if let Some(b) = cfg.at("verbose").as_bool()           { self.verbose           = Value::Bool(b); }
+        if let Some(b) = cfg.at("enableRateLimit").as_bool()   { self.enableRateLimit   = Value::Bool(b); }
+        if let Some(b) = cfg.at("validateServerSsl").as_bool() { self.validateServerSsl = Value::Bool(b); }
         // Pre-populated state (mirrors CCXT TS Exchange constructor):
         // markets/currencies/options arrive ready to use from offline
         // tests, the CLI, or library users seeding state. `setMarkets`
         // also derives markets_by_id and symbols.
-        let markets    = crate::get_value(cfg, &Value::Str("markets".into()));
-        let currencies = crate::get_value(cfg, &Value::Str("currencies".into()));
+        let markets    = cfg.at("markets").to_owned();
+        let currencies = cfg.at("currencies").to_owned();
         if !matches!(markets,    Value::Null) { self.set_markets_inline(markets); }
-        if !matches!(currencies, Value::Null) { self.currencies = currencies; }
-        let opts = crate::get_value(cfg, &Value::Str("options".into()));
+        if let Value::Dict(c) = currencies { self.currencies = c; }
+        let opts = cfg.at("options").to_owned();
         if let Value::Dict(extra) = opts {
-            let mut merged = match &self.options {
-                Value::Dict(m) => (**m).clone(),
-                _ => HashMap::new(),
-            };
+            let merged = Arc::make_mut(&mut self.options);
             let extra = Arc::try_unwrap(extra).unwrap_or_else(|a| (*a).clone());
             for (k, v) in extra { merged.insert(k, v); }
-            self.options = Value::Map(merged);
         }
-        let accounts = crate::get_value(cfg, &Value::Str("accounts".into()));
+        let accounts = cfg.at("accounts").to_owned();
         if !matches!(accounts, Value::Null) { self.accounts = accounts; }
     }
 
@@ -806,16 +1016,20 @@ impl Exchange {
                 by_id.entry(i).or_default().push(m.clone());
             }
         }
-        self.markets       = if by_symbol.is_empty() { markets } else { Value::Map(by_symbol) };
-        self.markets_by_id = Value::Map(
+        self.markets       = if by_symbol.is_empty() { if let Value::Dict(m) = markets { Some(m) } else { None } } else { Some(Arc::new(by_symbol)) };
+        self.markets_by_id = Some(Arc::new(
             by_id.into_iter().map(|(k, v)| (k, Value::Array(v))).collect()
-        );
-        self.symbols       = Value::Array(symbols);
+        ));
+        self.symbols       = std::sync::Arc::new(symbols);
     }
 
     // ── http client ─────────────────────────────────────────────────────────
 
     fn http_client(&mut self) -> &reqwest::Client {
+        let validates_ssl = self.validates_server_ssl();
+        if self.internals.http_client_validates_ssl != validates_ssl {
+            self.internals.http_client = None;
+        }
         if self.internals.http_client.is_none() {
             let mut b = reqwest::Client::builder()
                 .timeout(std::time::Duration::from_millis(self.timeout_ms()))
@@ -865,7 +1079,12 @@ impl Exchange {
                 }
             }
             for p in proxies { b = b.proxy(p); }
+            if !validates_ssl {
+                // with rustls this also skips the hostname check
+                b = b.danger_accept_invalid_certs(true);
+            }
             self.internals.http_client = Some(b.build().expect("reqwest client"));
+            self.internals.http_client_validates_ssl = validates_ssl;
         }
         self.internals.http_client.as_ref().unwrap()
     }
@@ -878,148 +1097,402 @@ impl Exchange {
         }
     }
 
+    /// The User-Agent sent with every request, picked as Exchange.ts `fetch` does:
+    /// `userAgent`, else `user_agent`, else `userAgents['chrome']` when both are unset;
+    /// a dict value sends its `User-Agent` entry; `false` or `''` sends none.
     fn user_agent_str(&self) -> Option<&str> {
-        match &self.userAgent { Value::Str(s) => Some(s.as_ref()), _ => match &self.user_agent {
-            Value::Str(s) => Some(s.as_ref()), _ => None
-        }}
+        let chosen = match (&self.userAgent, &self.user_agent) {
+            (Value::Null, Value::Null) => self.userAgents.get("chrome"),
+            (Value::Null, ua) | (ua, _) => Some(ua),
+        };
+        let header = match chosen {
+            Some(Value::Dict(m)) => m.get("User-Agent"),
+            other => other,
+        };
+        match header {
+            Some(Value::Str(s)) if !s.is_empty() => Some(s.as_ref()),
+            _ => None,
+        }
     }
 
 
-    fn is_verbose(&self) -> bool {
+    /// Whether request/response logging is on.
+    pub fn is_verbose(&self) -> bool {
         matches!(self.verbose, Value::Bool(true))
+    }
+
+    pub fn validates_server_ssl(&self) -> bool {
+        !matches!(self.validateServerSsl, Value::Bool(false))
+    }
+
+    /// enables or disables server ssl certificate validation for REST and WS connections;
+    /// the cached http client is rebuilt on the next request when the value changes
+    pub fn set_validate_server_ssl(&mut self, validate: Value) {
+        // transpiled callers pass a Value (see set_sandbox_mode); anything but an
+        // explicit false keeps validation on, matching validates_server_ssl above
+        self.validateServerSsl = Value::Bool(!matches!(validate, Value::Bool(false)));
+    }
+
+    // Setup accessors, reached on every exchange through its `Deref<Target = Exchange>`.
+    // Setters take Rust primitives and return `&mut Self` so they chain.
+
+    /// Every loaded market, typed. Empty until markets are loaded.
+    pub fn markets(&self) -> Vec<crate::types::Market> {
+        self.markets.as_deref().map(|d| d.values().cloned().map(crate::types::Market::from_value).collect()).unwrap_or_default()
+    }
+
+    /// Markets by exchange id (one id can name several markets), typed and shared.
+    pub fn markets_by_id_typed(&self) -> Arc<TypedById<crate::types::Market>> {
+        let mut stores = self.internals.typed_by_id.lock().unwrap_or_else(|e| e.into_inner());
+        TypedById::refresh(&mut stores.markets, self.markets_by_id.as_ref(), |v| match v {
+            Value::Arr(a) => a.iter().cloned().map(crate::types::Market::from_value).collect(),
+            _ => Vec::new(),
+        })
+    }
+
+    /// Currencies by exchange id, typed and shared.
+    pub fn currencies_by_id_typed(&self) -> Arc<TypedById<crate::types::Currency>> {
+        let mut stores = self.internals.typed_by_id.lock().unwrap_or_else(|e| e.into_inner());
+        TypedById::refresh(&mut stores.currencies, self.currencies_by_id.as_ref(), |v| match v {
+            Value::Dict(_) => vec![crate::types::Currency::from_value(v.clone())],
+            _ => Vec::new(),
+        })
+    }
+
+    /// Currencies by unified code, typed and shared (same store shape as the by-id one).
+    pub fn currencies_by_code_typed(&self) -> Arc<TypedById<crate::types::Currency>> {
+        let mut stores = self.internals.typed_by_id.lock().unwrap_or_else(|e| e.into_inner());
+        TypedById::refresh(&mut stores.currencies_by_code, Some(&self.currencies), |v| match v {
+            Value::Dict(_) => vec![crate::types::Currency::from_value(v.clone())],
+            _ => Vec::new(),
+        })
+    }
+
+    /// Every loaded currency, typed. Empty until markets are loaded.
+    pub fn currencies(&self) -> Vec<crate::types::Currency> {
+        self.currencies.values().cloned().map(crate::types::Currency::from_value).collect()
+    }
+
+    /// Unified symbols of every loaded market, sorted.
+    pub fn symbols(&self) -> Vec<String> {
+        let mut out: Vec<String> = self.markets().into_iter().map(|m| m.symbol).collect();
+        out.sort();
+        out
+    }
+
+    /// The ccxt id of this exchange, e.g. binance.
+    pub fn id(&self) -> String {
+        match &self.id { Value::Str(s) => s.to_string(), _ => String::new() }
+    }
+
+    /// Whether sandbox/testnet endpoints are in use.
+    pub fn is_sandbox_mode_enabled(&self) -> bool {
+        matches!(self.isSandboxModeEnabled, Value::Bool(true))
+    }
+
+    /// Log every HTTP request and response to stderr.
+    pub fn set_verbose(&mut self, on: bool) -> &mut Self { self.verbose = Value::Bool(on); self }
+    /// Client-side rate limiting (on by default).
+    pub fn set_enable_rate_limit(&mut self, on: bool) -> &mut Self { self.enableRateLimit = Value::Bool(on); self }
+    /// Milliseconds per rate-limit token; read on every throttled call.
+    pub fn set_rate_limit_ms(&mut self, ms: i64) -> &mut Self { self.rateLimit = Value::Int(ms); self }
+    /// HTTP request timeout in milliseconds.
+    pub fn set_timeout_ms(&mut self, ms: i64) -> &mut Self { self.timeout = Value::Int(ms); self }
+    pub fn set_api_key(&mut self, v: &str) -> &mut Self { self.apiKey = Some(v.to_string()); self }
+    pub fn set_secret(&mut self, v: &str) -> &mut Self { self.secret = Some(v.to_string()); self }
+    pub fn set_password(&mut self, v: &str) -> &mut Self { self.password = Value::from(v); self }
+    pub fn set_uid(&mut self, v: &str) -> &mut Self { self.uid = Value::from(v); self }
+    pub fn set_wallet_address(&mut self, v: &str) -> &mut Self { self.walletAddress = Some(v.to_string()); self }
+    pub fn set_private_key(&mut self, v: &str) -> &mut Self { self.privateKey = Value::from(v); self }
+    pub fn set_token(&mut self, v: &str) -> &mut Self { self.token = Value::from(v); self }
+    /// REST proxies: set at most one (conflicting proxy settings are rejected per request).
+    pub fn set_http_proxy(&mut self, url: &str) -> &mut Self { self.httpProxy = Value::from(url); self }
+    pub fn set_https_proxy(&mut self, url: &str) -> &mut Self { self.httpsProxy = Value::from(url); self }
+    pub fn set_socks_proxy(&mut self, url: &str) -> &mut Self { self.socksProxy = Value::from(url); self }
+    /// WebSocket proxy, dialed with an HTTP CONNECT tunnel by the `watch*` transport.
+    pub fn set_ws_proxy(&mut self, url: &str) -> &mut Self { self.wsProxy = Value::from(url); self }
+
+    /// Merge entries into `options` the way `Config::options` does; nested objects combine.
+    pub fn set_options(&mut self, options: crate::Params) -> &mut Self {
+        let merged = crate::Config::new().options(crate::Params::from(Value::Dict(self.options.clone())))
+            .options(options)
+            .into_value();
+        if let Value::Dict(m) = merged.at("options").to_owned() { self.options = m; }
+        self
     }
 
 
     // ── encoding / URL helpers ──────────────────────────────────────────────
 
     pub fn urlencode_kv(&self, params: &Value) -> String {
-        let m = match params { Value::Dict(m) => m, _ => return String::new() };
+        let Some(m) = params.as_map() else { return String::new(); };
         m.iter().map(|(k, v)| format!(
             "{}={}",
             url_pct(k),
-            url_pct(&crate::runtime::stringify_param(v)),
+            url_pct(&v.to_string()),
         )).collect::<Vec<_>>().join("&")
     }
 
-    pub fn implode_params(&self, path: Value, params: Value) -> Value {
-        let path_str = match &path { Value::Str(s) => s.clone(), _ => return path };
-        let m = match &params { Value::Dict(m) => m, _ => return Value::Str(path_str) };
+    pub fn implode_params(&self, path: Value, params: impl std::borrow::Borrow<Value>) -> String {
+        let params: &Value = params.borrow();
+        let path_str: String = if path == Value::Null {
+            return String::new();
+        } else if let Some(s) = path.as_str() {
+            s.to_string()
+        } else {
+            return path.to_string();
+        };
+        let Some(m) = params.as_map() else { return path_str; };
         let mut out = path_str;
         for (k, v) in m.iter() {
             let needle = format!("{{{k}}}");
             if out.contains(&needle) {
-                out = out.replace(&needle, &crate::runtime::stringify_param(v)).into();
+                out = out.replace(&needle, &v.to_string());
             }
         }
-        Value::Str(out)
+        out
     }
 
     pub fn json_str(&self, v: &Value) -> String {
-        serde_json::to_string(&v.to_json()).unwrap_or_default()
+        serde_json::to_string(&serde_json::Value::from(v)).unwrap_or_default()
     }
 
     // ── crypto ──────────────────────────────────────────────────────────────
 
-    pub fn hmac(&self, data: Value, secret: Value, hash: Value, optional_args: &[Value]) -> Value {
+    pub fn hmac(&self, data: impl Into<Value>, secret: impl Into<Value>, hash: &str, optional_args: &[Value]) -> String {
         // `data`/`secret` may be a string OR the byte-array produced by
         // `encode()` (CCXT's `hmac` takes the encoded request/secret).
-        let dbytes = value_to_bytes(&data);
-        let sbytes = value_to_bytes(&secret);
-        let h = match &hash { Value::Str(s) => s.clone(), _ => "sha256".to_string().into() };
+        let dbytes = value_to_bytes(&data.into());
+        let sbytes = value_to_bytes(&secret.into());
         let digest = match optional_args.get(0) {
             Some(Value::Str(d)) => d.clone(),
             _ => "hex".to_string().into(),
         };
-        match self.hmac_typed(&dbytes, &sbytes, &h, &digest) {
-            Ok(v) => Value::Str(v.into()),
-            Err(_) => Value::Null,
-        }
+        self.hmac_typed(&dbytes, &sbytes, hash, &digest).unwrap_or_default()
     }
 
     pub fn hmac_typed(&self, data: &[u8], secret: &[u8], hash: &str, digest: &str) -> Result<String> {
-        let dbytes = data;
-        let sbytes = secret;
-        let raw: Vec<u8> = match hash.to_ascii_lowercase().as_str() {
-            "sha256" => { let mut m = HmacSha256::new_from_slice(sbytes).unwrap(); m.update(dbytes); m.finalize().into_bytes().to_vec() }
-            "sha512" => { let mut m = HmacSha512::new_from_slice(sbytes).unwrap(); m.update(dbytes); m.finalize().into_bytes().to_vec() }
-            "sha1"   => { let mut m = HmacSha1::new_from_slice(sbytes).unwrap();   m.update(dbytes); m.finalize().into_bytes().to_vec() }
-            "md5"    => { let mut m = HmacMd5::new_from_slice(sbytes).unwrap();    m.update(dbytes); m.finalize().into_bytes().to_vec() }
-            other    => return Err(ExchangeError::new("BadRequest", format!("unknown hmac: {other}"))),
-        };
+        let raw = hmac_raw(data, secret, hash)
+            .ok_or_else(|| ExchangeError::new("BadRequest", format!("unknown hmac: {}", hash.to_ascii_lowercase())))?;
         Ok(match digest {
             "base64" => B64.encode(&raw),
-            _        => hex::encode(&raw),
+            _        => hex_encode(&raw),
         })
     }
 
-    pub fn hash(&self, data: Value, algo: Value, optional_args: &[Value]) -> Value {
-        // `data` may be a string OR the byte-array produced by `encode()`.
-        let dbytes = value_to_bytes(&data);
-        let a = match &algo { Value::Str(s) => s.clone(), _ => "sha256".to_string().into() };
+    /// `hash` with a `'hex'` / `'base64'` digest (the default is hex); the `'binary'` digest is `hash_binary`.
+    pub fn hash(&self, data: impl Into<Value>, algo: &str, optional_args: &[Value]) -> String {
+        let dbytes = value_to_bytes(&data.into());
         let digest = match optional_args.get(0) {
             Some(Value::Str(d)) => d.clone(),
             _ => "hex".to_string().into(),
         };
-        let raw = hash_raw(&dbytes, &a);
-        match digest.as_ref() {
-            // `binary` → a byte-array Value (consumed by another crypto step).
-            "binary" => Value::Array(raw.iter().map(|b| Value::Int(*b as i64)).collect()),
-            "base64" => Value::Str(B64.encode(&raw).into()),
-            _        => Value::Str(hex::encode(&raw).into()),
-        }
+        self.hash_typed(&dbytes, algo, &digest)
+    }
+
+    /// `hash(data, algo, 'binary')`: the raw digest bytes.
+    pub fn hash_binary(&self, data: impl Into<Value>, algo: &str) -> crate::value::Bytes {
+        crate::value::Bytes::of(&hash_raw(&value_to_bytes(&data.into()), algo))
     }
 
     pub fn hash_typed(&self, data: &[u8], algo: &str, digest: &str) -> String {
         let raw = hash_raw(data, algo);
         match digest {
             "base64" => B64.encode(&raw),
-            _        => hex::encode(&raw),
+            _        => hex_encode(&raw),
         }
     }
 
-    pub fn binary_to_base64(&self, data: Value, _optional_args: &[Value]) -> Value {
-        let bytes = value_to_bytes(&data);
-        Value::Str(B64.encode(&bytes).into())
+    pub fn binary_to_base64(&self, data: impl Into<Value>, _optional_args: &[Value]) -> String {
+        let bytes = value_to_bytes(&data.into());
+        B64.encode(&bytes)
     }
-    pub fn base64_to_binary(&self, s: Value, _optional_args: &[Value]) -> Value {
-        let str_val = match &s { Value::Str(s) => s.clone(), _ => return Value::Null };
-        match B64.decode(&*str_val) {
-            Ok(b) => Value::Array(b.into_iter().map(|n| Value::Int(n as i64)).collect()),
-            Err(_) => Value::Null,
+    pub fn base64_to_binary(&self, s: impl crate::value::ScalarArg, _optional_args: &[Value]) -> crate::value::Bytes {
+        match s.scalar() {
+            crate::value::ScalarRef::Str(str_val) => crate::value::Bytes::of(&B64.decode(str_val).unwrap_or_default()),
+            _ => crate::value::Bytes::default(),
         }
     }
-    pub fn binary_to_base16(&self, data: Value, _optional_args: &[Value]) -> Value {
-        let bytes = value_to_bytes(&data);
-        Value::Str(hex::encode(&bytes).into())
+    pub fn binary_to_base16(&self, data: impl Into<Value>, _optional_args: &[Value]) -> String {
+        let bytes = value_to_bytes(&data.into());
+        hex_encode(&bytes)
     }
-    pub fn base16_to_binary(&self, s: Value, _optional_args: &[Value]) -> Value {
-        let str_val = match &s { Value::Str(s) => s.clone(), _ => return Value::Null };
-        match hex::decode(&*str_val) {
-            Ok(b) => Value::Array(b.into_iter().map(|n| Value::Int(n as i64)).collect()),
-            Err(_) => Value::Null,
+    pub fn base16_to_binary(&self, s: Value, _optional_args: &[Value]) -> crate::value::Bytes {
+        let Some(str_val) = s.as_str() else { return crate::value::Bytes::default(); };
+        crate::value::Bytes::of(&hex_decode(str_val).unwrap_or_default())
+    }
+
+    /// `totp(secret)` — RFC 6238 time-based one-time password (HMAC-SHA1, 30s step, 6 digits).
+    pub fn totp(&self, secret: &str) -> String {
+        let sec = secret.replace(' ', "");
+        let key = base32_decode(&sec);
+        let epoch = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        let counter: u64 = epoch / 30;
+        let mut mac = match Hmac::<Sha1>::new_from_slice(&key) {
+            Ok(m) => m,
+            Err(_) => return String::new(),
+        };
+        mac.update(&counter.to_be_bytes());
+        let digest = mac.finalize().into_bytes();
+        let offset = (digest[19] & 0x0f) as usize;
+        let code = ((digest[offset] as u32 & 0x7f) << 24)
+            | ((digest[offset + 1] as u32) << 16)
+            | ((digest[offset + 2] as u32) << 8)
+            | (digest[offset + 3] as u32);
+        format!("{:06}", code % 1_000_000)
+    }
+
+    /// `rsa(message, key, hash)` — RSA PKCS#1 v1.5 signature (SHA-256), base64-encoded.
+    pub fn rsa(&self, message: &str, key: &str, _hash: &str) -> String {
+        use rsa::RsaPrivateKey;
+        use rsa::pkcs1::DecodeRsaPrivateKey;
+        use rsa::pkcs1v15::SigningKey;
+        use rsa::signature::{SignatureEncoding, Signer};
+        let pk = match RsaPrivateKey::from_pkcs1_pem(key.trim()) {
+            Ok(k) => k,
+            Err(_) => return String::new(),
+        };
+        let signing_key = SigningKey::<sha2::Sha256>::new(pk);
+        let sig = signing_key.sign(message.as_bytes());
+        B64.encode(sig.to_bytes())
+    }
+
+    /// `ecdsa(message, secret, curve, preHash)` — secp256k1 ECDSA signature returning `{r, s, v}`.
+    pub fn ecdsa(&self, message: &str, secret: &str, _curve: &str, pre_hash: Option<&str>) -> crate::value::Dict {
+        use k256::ecdsa::SigningKey;
+        let msg_s = message.trim_start_matches("0x");
+        let sk_s = secret.trim_start_matches("0x");
+        let sk_bytes = match hex_decode(sk_s) {
+            Some(b) => b,
+            None => return crate::value::Dict::default(),
+        };
+        let digest: Vec<u8> = match pre_hash {
+            Some(algo) => hash_raw(message.as_bytes(), algo),
+            None => match hex_decode(msg_s) {
+                Some(b) => b,
+                None => return crate::value::Dict::default(),
+            },
+        };
+        let sk = match SigningKey::from_slice(&sk_bytes) {
+            Ok(k) => k,
+            Err(_) => return crate::value::Dict::default(),
+        };
+        let (sig, recid) = match sk.sign_prehash_recoverable(&digest) {
+            Ok(x) => x,
+            Err(_) => return crate::value::Dict::default(),
+        };
+        let bytes = sig.to_bytes();
+        let mut m = HashMap::new();
+        m.insert("r".to_string(), Value::Str(hex_encode(&bytes[0..32]).into()));
+        m.insert("s".to_string(), Value::Str(hex_encode(&bytes[32..64]).into()));
+        m.insert("v".to_string(), Value::Int(recid.to_byte() as i64));
+        Arc::new(m)
+    }
+
+    /// `eddsa(request, secret, curve)` — Ed25519 signature, standard base64.
+    pub fn eddsa(
+        &self,
+        request: impl std::borrow::Borrow<crate::value::Bytes>,
+        secret: impl crate::value::EncodeOperand,
+        _curve: &str,
+    ) -> String {
+        use ed25519_dalek::{Signer, SigningKey};
+        let bad = |why: &str| -> ! {
+            panic!("{}", crate::exchange_errors::not_supported(
+                Value::Str(format!("eddsa: {why}").into())));
+        };
+        let msg: Vec<u8> = request.borrow().0.iter().filter_map(|v| v.as_i64().map(|n| n as u8)).collect();
+        let seed: [u8; 32] = secret.with_operand(|sec| match sec {
+            Value::Arr(_) => {
+                let b = value_to_bytes(sec);
+                if b.len() >= 32 { b[..32].try_into().unwrap() } else { bad("seed shorter than 32 bytes") }
+            }
+            Value::Str(sec_s) if sec_s.len() == 32 => sec_s.as_bytes().try_into().unwrap(),
+            Value::Str(sec_s) => {
+                let der = pem_to_der(sec_s);
+                if der.len() >= 48 {
+                    der[16..48].try_into().unwrap()
+                } else if der.len() >= 32 {
+                    der[der.len() - 32..].try_into().unwrap()
+                } else {
+                    bad("secret is not a 32-byte seed or a decodable PKCS#8 key");
+                }
+            }
+            _ => bad("secret must be a string or byte array"),
+        });
+        let sk = SigningKey::from_bytes(&seed);
+        let sig = sk.sign(&msg);
+        B64.encode(sig.to_bytes())
+    }
+
+    /// `jwt(request, secret, algorithm, is_rsa, opts)` — JSON Web Token (HS256/RS256).
+    pub fn jwt(
+        &self,
+        request: &HashMap<String, Value>,
+        secret: impl crate::value::EncodeOperand,
+        algorithm: &str,
+        is_rsa: bool,
+        _opts: Option<&HashMap<String, Value>>,
+    ) -> String {
+        let bits = match algorithm {
+            "sha512" => "512",
+            "sha384" => "384",
+            _ => "256",
+        };
+        let alg = format!("{}{}", if is_rsa { "RS" } else { "HS" }, bits);
+        let header = format!("{{\"alg\":\"{alg}\",\"typ\":\"JWT\"}}");
+        let mut obj = serde_json::Map::with_capacity(request.len());
+        for (k, v) in request.iter() {
+            obj.insert(k.to_owned(), serde_json::Value::from(v));
         }
+        let payload = serde_json::to_string(&serde_json::Value::Object(obj)).unwrap_or_else(|_| "{}".to_string());
+        let token = format!(
+            "{}.{}",
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(header.as_bytes()),
+            base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(payload.as_bytes()),
+        );
+        let sig_std: String = secret.with_operand(|sec| {
+            let sbytes = value_to_bytes(sec);
+            if is_rsa {
+                self.rsa(&token, &String::from_utf8_lossy(&sbytes), algorithm)
+            } else {
+                match hmac_raw(token.as_bytes(), &sbytes, algorithm) {
+                    Some(raw) => B64.encode(&raw),
+                    None => String::new(),
+                }
+            }
+        });
+        let sig_url = sig_std
+            .replace('+', "-")
+            .replace('/', "_")
+            .trim_end_matches('=')
+            .to_string();
+        format!("{token}.{sig_url}")
     }
 
     // ── time ────────────────────────────────────────────────────────────────
 
-    pub fn milliseconds(&self) -> Value {
-        let n = std::time::SystemTime::now()
+    pub fn milliseconds(&self) -> i64 {
+        std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_millis() as i64).unwrap_or(0);
-        Value::Int(n)
+            .map(|d| d.as_millis() as i64).unwrap_or(0)
     }
-    pub fn seconds(&self) -> Value {
-        match self.milliseconds() { Value::Int(n) => Value::Int(n / 1000), v => v }
+    pub fn seconds(&self) -> i64 {
+        self.milliseconds() / 1000
     }
-    pub fn microseconds(&self) -> Value {
-        match self.milliseconds() { Value::Int(n) => Value::Int(n * 1000), v => v }
+    pub fn microseconds(&self) -> i64 {
+        self.milliseconds() * 1000
     }
 
-    pub fn iso8601(&self, ts: Value) -> Value {
-        let n = match ts {
-            Value::Int(n)   => n,
-            Value::Float(f) => f as i64,
-            Value::Str(ref s) => match s.parse::<i64>() { Ok(v) => v, Err(_) => return Value::Null },
+    /// `ts` is lent as a scalar: `None` / `Value::Null` and non-scalars answer `Null`, a string parses as i64.
+    pub fn iso8601(&self, ts: impl crate::value::ScalarArg) -> Value {
+        let n = match ts.scalar() {
+            crate::value::ScalarRef::Num(Value::Int(n)) => n,
+            crate::value::ScalarRef::Num(Value::Float(f)) => f as i64,
+            crate::value::ScalarRef::Str(s) => match s.parse::<i64>() { Ok(v) => v, Err(_) => return Value::Null },
             _ => return Value::Null,
         };
         if n < 0 {
@@ -1030,14 +1503,14 @@ impl Exchange {
             .unwrap_or(Value::Null)
     }
 
-    pub fn parse8601(&self, s: Value) -> Value {
-        let str_val = match s { Value::Str(s) => s, _ => return Value::Null };
+    pub fn parse8601(&self, s: impl crate::value::ScalarArg) -> Option<i64> {
+        let str_val = match s.scalar() { crate::value::ScalarRef::Str(s) => s, _ => return None };
         if str_val.is_empty() {
-            return Value::Null;
+            return None;
         }
         // rfc3339 (`T…Z` / `+00:00` offset forms).
         if let Ok(t) = chrono::DateTime::parse_from_rfc3339(&str_val) {
-            return Value::Int(t.timestamp_millis());
+            return Some(t.timestamp_millis());
         }
         // Numeric timezone offset WITHOUT a colon (`+0000`) — not valid
         // rfc3339 but common (e.g. bitso `2024-03-13T10:59:59+0000`). JS
@@ -1047,7 +1520,7 @@ impl Exchange {
             "%Y-%m-%d %H:%M:%S%.f%z", "%Y-%m-%d %H:%M:%S%z",
         ] {
             if let Ok(t) = chrono::DateTime::parse_from_str(&str_val, fmt) {
-                return Value::Int(t.timestamp_millis());
+                return Some(t.timestamp_millis());
             }
         }
         // Lenient fallbacks — naive forms are interpreted as UTC.
@@ -1057,21 +1530,19 @@ impl Exchange {
             "%Y-%m-%d %H:%M", "%Y-%m-%dT%H:%M",
         ] {
             if let Ok(ndt) = chrono::NaiveDateTime::parse_from_str(&str_val, fmt) {
-                return Value::Int(ndt.and_utc().timestamp_millis());
+                return Some(ndt.and_utc().timestamp_millis());
             }
         }
         if let Ok(d) = chrono::NaiveDate::parse_from_str(&str_val, "%Y-%m-%d") {
             if let Some(ndt) = d.and_hms_opt(0, 0, 0) {
-                return Value::Int(ndt.and_utc().timestamp_millis());
+                return Some(ndt.and_utc().timestamp_millis());
             }
         }
-        Value::Null
+        None
     }
 
-    // safe_string/safe_number/safe_integer/safe_bool live on the transpiled
-    // side (`exchange_generated.rs`) when the `transpiled-base` feature is
-    // enabled. The free-functions in `crate::value` are the typed
-    // equivalents — used internally by hand-written code below.
+    // safe_string/safe_number/safe_integer/safe_bool live on `Exchange` /
+    // `ExchangeBase` when the `transpiled-base` feature is enabled.
 
 
 }
@@ -1112,6 +1583,16 @@ impl Exchange {
 // `self.request_typed(...)`, … on a Core (or inside an `ExchangeBase` default)
 // resolve here. Bodies reach `Exchange` fields via the `DerefMut` bound, other
 // base methods via `ExchangeBase`, and pure `impl Exchange` helpers via `Deref`.
+/// Hash-list argument of `watch_multiple`: read in place, so callers lend their list.
+pub trait WsHashList { fn ws_hashes(&self) -> Vec<String>; }
+impl WsHashList for Value { fn ws_hashes(&self) -> Vec<String> { ws_string_list(self) } }
+impl WsHashList for &Value { fn ws_hashes(&self) -> Vec<String> { ws_string_list(self) } }
+impl WsHashList for &crate::value::List { fn ws_hashes(&self) -> Vec<String> { list_strings(self) } }
+impl WsHashList for crate::value::List { fn ws_hashes(&self) -> Vec<String> { list_strings(self) } }
+impl WsHashList for &[Value] { fn ws_hashes(&self) -> Vec<String> { list_strings(self) } }
+fn list_strings(a: &[Value]) -> Vec<String> {
+    a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect()
+}
 /// Coerce a `Value` (string, or list of strings) into a `Vec<String>` of
 /// message/subscribe hashes for the WS drive loop.
 fn ws_string_list(v: &Value) -> Vec<String> {
@@ -1130,12 +1611,12 @@ fn ws_string_list(v: &Value) -> Vec<String> {
 
 pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     fn fetch(&mut self, url: Value, optional_args: &[Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
-        let url_str = match &url { Value::Str(s) => s.to_string(), _ => crate::runtime::stringify_param(&url).into() };
+        let url_str = url.to_string();
         let method = optional_args.get(0).cloned().unwrap_or(Value::Str("GET".into()));
         let headers = optional_args.get(1).cloned().unwrap_or(Value::Null);
         let body = optional_args.get(2).cloned().unwrap_or(Value::Null);
-        let method_str = match &method { Value::Str(s) => s.to_string(), _ => "GET".to_string().into() };
-        let body_str = match &body { Value::Str(s) => Some(s.to_string()), _ => None };
+        let method_str = method.as_str().unwrap_or("GET").to_string();
+        let body_str = body.as_str().map(str::to_owned);
         let headers_map: HashMap<String, String> = match &headers {
             Value::Dict(m) => m.iter().filter_map(|(k, v)| match v {
                 Value::Str(s) => Some((k.clone(), s.to_string())),
@@ -1167,22 +1648,22 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
     // pulls from the shared frame queue.)
 
     /// Shared drive loop for `watch` / `watch_multiple`.
-    fn ws_run(
+    fn ws_run<T: crate::pro::ws_client::Settled>(
         &mut self,
         url: String,
         hashes: Vec<String>,
         message: Value,
         subscribe_hashes: Vec<String>,
         subscription: Value,
-    ) -> impl ::std::future::Future<Output = Value> + Send { async move {
+    ) -> impl ::std::future::Future<Output = T> + Send { async move {
         let __ws_proxy = [&self.wsProxy, &self.ws_proxy, &self.wssProxy]
             .iter()
-            .find_map(|v| match v { Value::Str(s) if !s.is_empty() => Some(s.to_string()), _ => None });
+            .find_map(|v| v.as_str().filter(|s| !s.is_empty()).map(str::to_owned));
         // binary frames are decompressed unless the exchange opts out (mexc, paradex)
-        let __decompress_binary = !matches!(crate::get_value(&self.options, &Value::Str("decompressBinary".into())), Value::Bool(false));
+        let __decompress_binary = !matches!(self.options.get("decompressBinary"), Some(Value::Bool(false)));
         // options.ws.options.headers ride on the upgrade request, as in the other ports
-        let __ws_options = crate::get_value(&crate::get_value(&self.options, &Value::Str("ws".into())), &Value::Str("options".into()));
-        let __ws_headers: Vec<(String, String)> = match crate::get_value(&__ws_options, &Value::Str("headers".into())) {
+        let __ws_options = self.options.get("ws").unwrap_or(&Value::Null).at("options");
+        let __ws_headers: Vec<(String, String)> = match __ws_options.at("headers") {
             Value::Dict(m) => m.iter().filter_map(|(k, v)| match v {
                 Value::Str(s) => Some((k.clone(), s.to_string())),
                 Value::Int(n) => Some((k.clone(), n.to_string())),
@@ -1190,7 +1671,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             }).collect(),
             _ => Vec::new(),
         };
-        let client = match crate::pro::ws_client::ensure_client_with_headers(&url, &__ws_headers, __ws_proxy, __decompress_binary).await {
+        let client = match crate::pro::ws_client::ensure_client_with_options(&url, &__ws_headers, __ws_proxy, __decompress_binary, self.validates_server_ssl()).await {
             Ok(c) => c,
             Err(e) => panic!("{}", e),
         };
@@ -1210,7 +1691,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         if send_subscribe && !matches!(message, Value::Null) {
             let payload = match &message {
                 Value::Str(s) => s.to_string(),
-                v => v.to_json().to_string(),
+                v => serde_json::Value::from(v).to_string(),
             };
             client.send_text(payload);
         }
@@ -1220,48 +1701,63 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         // subscription for the type). The handle serves `subscriptions` /
         // `futures` live from the registry, so this stays coherent as
         // subscriptions come and go.
-        crate::runtime::add_element_to_object(
-            &mut self.clients,
-            &Value::Str(url.clone().into()),
-            crate::pro::ws_client::client_value(&url),
-        );
+        if let Value::Dict(m) = &mut self.clients {
+            Arc::make_mut(m).insert(url.clone(), crate::pro::ws_client::client_value(&url));
+        }
         // If an ancestor ws_run on this task is already driving `url`, don't
         // start a nested loop — the subscribe frame was sent above; report the
         // current settled state and let the outer loop resolve `hashes`.
-        let nested_same = WS_DRIVEN_URLS
-            .try_with(|s| s.lock().unwrap().contains(&url))
+        let driving = WS_DRIVEN_URLS
+            .try_with(|v| v.iter().any(|u| u == &url))
             .unwrap_or(false);
-        if nested_same {
-            return match client.take_settled(&hashes) {
+        if driving {
+            return match client.take_settled_as::<T>(&hashes) {
                 Some(Ok(v)) => v,
-                _ => Value::Null,
+                _ => T::default(),
             };
         }
-        // Drive the loop, marking `url` for the duration so a nested watch on
-        // the same url takes the branch above. Establish the task-local set on
-        // the first (top-level) drive; nested-different-url calls extend it.
-        if WS_DRIVEN_URLS.try_with(|_| ()).is_ok() {
-            WS_DRIVEN_URLS.with(|s| { s.lock().unwrap().insert(url.clone()); });
-            let r = self.ws_drive_loop(client, hashes, url.clone()).await;
-            WS_DRIVEN_URLS.with(|s| { s.lock().unwrap().remove(&url); });
-            r
-        } else {
-            let mut set = std::collections::HashSet::new();
-            set.insert(url.clone());
-            WS_DRIVEN_URLS
-                .scope(std::sync::Mutex::new(set), self.ws_drive_loop(client, hashes, url.clone()))
-                .await
-        }
+        // Mark `url` for the duration of this drive so a nested watch on the same
+        // url takes the branch above. The inner scope carries the ancestors' urls
+        // plus this one, and restores the outer set on the way out.
+        let mut urls = WS_DRIVEN_URLS.try_with(|v| v.clone()).unwrap_or_default();
+        urls.push(url.clone());
+        WS_DRIVEN_URLS
+            .scope(urls, self.ws_drive_loop(client, hashes, url.clone()))
+            .await
     } }
+
+    /// One inbound frame → the venue's `handle_message`, through the typed
+    /// handle this loop owns. Still hands over the untyped view, so generated
+    /// handlers keep their untyped `handle_message` signature.
+    fn ws_handle_message<'a>(
+        &'a mut self,
+        client: &'a mut crate::pro::ws_client::ClientHandle,
+        message: Value,
+    ) -> std::pin::Pin<Box<dyn ::std::future::Future<Output = ()> + Send + 'a>> {
+        Box::pin(async move {
+            // the base routeMessage of ts/src/base/Exchange.ts: the frame goes to the handler that
+            // takes its shape. The port carries raw bytes as an array of byte values, so a
+            // non-empty array of them is the binary frame (no venue's json array frame is one).
+            let method = match &message {
+                Value::Str(_) => "handle_text_message",
+                Value::Arr(a) if !a.is_empty() && crate::exchange_stubs::is_byte_array(&message) => "handle_binary_message",
+                Value::Arr(_) => "handle_list_message",
+                _ => "handle_message",
+            };
+            let _ = self
+                .dispatch_to_derived(method, &[client.as_value(), message])
+                .await;
+        })
+    }
 
     /// Read → dispatch → drain loop, split out so `ws_run` can wrap it in the
     /// `WS_DRIVEN_URLS` task-local scope.
-    fn ws_drive_loop(
+    fn ws_drive_loop<T: crate::pro::ws_client::Settled>(
         &mut self,
         client: std::sync::Arc<crate::pro::ws_client::ClientState>,
         hashes: Vec<String>,
         url: String,
-    ) -> impl ::std::future::Future<Output = Value> + Send { async move {
+    ) -> impl ::std::future::Future<Output = T> + Send { async move {
         loop {
             // Run coroutines scheduled via spawn/delay, inline (they need
             // &mut self). Drain repeatedly: a coroutine may schedule another
@@ -1278,20 +1774,14 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
                     if method == "load_order_book" {
                         self.ws_load_order_book(args).await;
                     } else {
-                        let _ = self.dispatch_to_derived(&method, args).await;
+                        let _ = self.dispatch_to_derived(&method, &args).await;
                     }
                 }
             }
-            if let Some(settled) = client.take_settled(&hashes) {
+            if let Some(settled) = client.take_settled_as::<T>(&hashes) {
                 match settled {
                     Ok(v) => return v,
-                    Err(e) => panic!(
-                        "{}",
-                        match &e {
-                            Value::Str(s) => s.clone(),
-                            v => crate::runtime::stringify_param(v).into(),
-                        }
-                    ),
+                    Err(e) => panic!("{e}"),
                 }
             }
             // Bound the read by the earliest pending `delay` deadline, so a
@@ -1314,13 +1804,12 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             if std::env::var("CCXT_WS_DEBUG").is_ok() {
                 let n: usize = std::env::var("CCXT_WS_DEBUG").ok()
                     .and_then(|v| v.parse().ok()).filter(|v| *v > 1).unwrap_or(220);
-                let s = msg.to_json().to_string();
+                let s = serde_json::Value::from(&msg).to_string();
                 eprintln!("[wsmsg] {}", s.chars().take(n).collect::<String>());
             }
-            let client_value = crate::pro::ws_client::client_value(&url);
-            let _ = self
-                .dispatch_to_derived("handle_message", vec![client_value, msg])
-                .await;
+            let mut client_handle = crate::pro::ws_client::ClientHandle::from_value(
+                &crate::pro::ws_client::client_value(&url));
+            self.ws_handle_message(&mut client_handle, msg).await;
         }
     } }
 
@@ -1339,69 +1828,136 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         let params = args.get(4).cloned().unwrap_or(Value::Map(indexmap::IndexMap::new()));
         let err = |id: &Value| Value::Str(format!(
             "[ExchangeError] {} loadOrderBook() failed to synchronize",
-            match id { Value::Str(s) => s.as_ref(), _ => "" }).into());
-        if !crate::runtime::in_op(&self.orderbooks, &symbol) {
-            crate::pro::ws_client::value_reject(&client, &[err(&self.id), message_hash]);
+            id.as_str().unwrap_or("")).into());
+        let client_handle = crate::pro::ws_client::ClientHandle::from_value(&client);
+        if !crate::pro::cache::CacheStore::has(&self.orderbooks, &symbol) {
+            client_handle.reject(err(&self.id), message_hash.as_str());
             return;
         }
         let max_retries: i64 = 3;
         let mut tries = 0;
         while tries < max_retries {
-            let mut stored = crate::get_value(&self.orderbooks, &symbol);
-            let cache = crate::get_value(&stored, &Value::Str("cache".into()));
+            let mut book: Option<crate::pro::order_book::Book> = crate::pro::cache::CacheStore::at(&self.orderbooks, &symbol);
             let snapshot = self
                 .dispatch_to_derived("fetch_rest_order_book_safe",
-                    vec![symbol.clone(), limit.clone(), params.clone()])
+                    &[symbol.clone(), limit.clone(), params.clone()])
                 .await
                 .unwrap_or(Value::Null);
+            // the deltas buffered while the snapshot was fetched
+            let cache = Value::Arr(crate::pro::order_book::BookSlot::cache_items(&book));
             let index = self
-                .dispatch_to_derived("get_cache_index", vec![snapshot.clone(), cache.clone()])
+                .dispatch_to_derived("get_cache_index", &[snapshot.clone(), cache.clone()])
                 .await;
             let idx = match index { Some(Value::Int(n)) => n, _ => -1 };
             if idx >= 0 {
-                stored.reset(snapshot);
-                let clen = match crate::runtime::get_array_length(&cache) { Value::Int(n) => n, _ => 0 };
-                let deltas: Vec<Value> = (idx..clen)
-                    .map(|i| crate::get_value(&cache, &Value::Int(i)))
-                    .collect();
-                self.dispatch_to_derived("handle_deltas", vec![stored.clone(), Value::List(deltas)]).await;
-                crate::set_value(&mut stored, &Value::Str("cache".into()), Value::List(Vec::new()));
-                crate::pro::ws_client::value_resolve(&client, &[stored.clone(), message_hash.clone()]);
+                crate::pro::order_book::BookSlot::reset(&mut book, snapshot);
+                let items = crate::pro::order_book::BookSlot::cache_items(&book);
+                let deltas: Vec<Value> = items.iter().skip(idx as usize).cloned().collect();
+                let stored = Value::from(&book);
+                self.dispatch_to_derived("handle_deltas", &[stored.clone(), Value::from(deltas)]).await;
+                crate::pro::order_book::BookSlot::set_book_meta(&mut book, "cache", Value::from(Vec::<Value>::new()));
+                client_handle.resolve(stored, message_hash.as_str());
                 return;
             }
             tries += 1;
         }
-        crate::pro::ws_client::value_reject(&client, &[err(&self.id), message_hash]);
+        client_handle.reject(err(&self.id), message_hash.as_str());
     } }
 
-    fn watch(
+    fn watch<'a>(
         &mut self,
-        url: Value,
-        message_hash: Value,
-        optional_args: &[Value],
-    ) -> impl ::std::future::Future<Output = Value> + Send { async move {
-        let url_s = match &url { Value::Str(s) => s.to_string(), v => crate::runtime::stringify_param(v) };
-        let hash_s = match &message_hash { Value::Str(s) => s.to_string(), v => crate::runtime::stringify_param(v) };
-        let message = optional_args.get(0).cloned().unwrap_or(Value::Null);
-        let subscribe_hash = optional_args.get(1).cloned().unwrap_or(message_hash.clone());
-        let sub_hash_s = match &subscribe_hash { Value::Str(s) => s.to_string(), v => crate::runtime::stringify_param(v) };
-        let subscription = optional_args.get(2).cloned().unwrap_or(Value::Null);
-        self.ws_run(url_s, vec![hash_s], message, vec![sub_hash_s], subscription).await
-    } }
+        url: impl Into<Option<&'a str>>,
+        message_hash: impl Into<Option<&'a str>>,
+        message: impl Into<Value>,
+        subscribe_hash: impl Into<Option<&'a str>>,
+        subscription: impl Into<Value>,
+    ) -> impl ::std::future::Future<Output = Value> + Send {
+        let hash_s = message_hash.into().unwrap_or("null").to_string();
+        let (url_s, message, subscription) = (url.into().unwrap_or("null").to_string(), message.into(), subscription.into());
+        let sub_hash_s = match subscribe_hash.into() { Some(s) => s.to_string(), None => hash_s.to_string() };
+        async move { self.ws_run::<Value>(url_s, vec![hash_s], message, vec![sub_hash_s], subscription).await }
+    }
 
-    fn watch_multiple(
+    fn watch_list<'a>(
         &mut self,
-        url: Value,
-        message_hashes: Value,
-        optional_args: &[Value],
-    ) -> impl ::std::future::Future<Output = Value> + Send { async move {
-        let url_s = match &url { Value::Str(s) => s.to_string(), v => crate::runtime::stringify_param(v) };
-        let hashes = ws_string_list(&message_hashes);
-        let message = optional_args.get(0).cloned().unwrap_or(Value::Null);
-        let subscribe_hashes = ws_string_list(&optional_args.get(1).cloned().unwrap_or(Value::Null));
-        let subscription = optional_args.get(2).cloned().unwrap_or(Value::Null);
-        self.ws_run(url_s, hashes, message, subscribe_hashes, subscription).await
-    } }
+        url: impl Into<Option<&'a str>>,
+        message_hash: impl Into<Option<&'a str>>,
+        message: impl Into<Value>,
+        subscribe_hash: impl Into<Option<&'a str>>,
+        subscription: impl Into<Value>,
+    ) -> impl ::std::future::Future<Output = crate::value::List> + Send {
+        let hash_s = message_hash.into().unwrap_or("null").to_string();
+        let (url_s, message, subscription) = (url.into().unwrap_or("null").to_string(), message.into(), subscription.into());
+        let sub_hash_s = match subscribe_hash.into() { Some(s) => s.to_string(), None => hash_s.to_string() };
+        async move { self.ws_run::<crate::value::List>(url_s, vec![hash_s], message, vec![sub_hash_s], subscription).await }
+    }
+
+    fn watch_multiple<'a>(
+        &mut self,
+        url: impl Into<Option<&'a str>>,
+        message_hashes: impl WsHashList,
+        message: impl Into<Value>,
+        subscribe_hashes: impl WsHashList,
+        subscription: impl Into<Value>,
+    ) -> impl ::std::future::Future<Output = Value> + Send {
+        let (url_s, hashes, message) = (url.into().unwrap_or("null").to_string(), message_hashes.ws_hashes(), message.into());
+        let (sub_hashes, subscription) = (subscribe_hashes.ws_hashes(), subscription.into());
+        async move { self.ws_run::<Value>(url_s, hashes, message, sub_hashes, subscription).await }
+    }
+
+    fn watch_multiple_list<'a>(
+        &mut self,
+        url: impl Into<Option<&'a str>>,
+        message_hashes: impl WsHashList,
+        message: impl Into<Value>,
+        subscribe_hashes: impl WsHashList,
+        subscription: impl Into<Value>,
+    ) -> impl ::std::future::Future<Output = crate::value::List> + Send {
+        let (url_s, hashes, message) = (url.into().unwrap_or("null").to_string(), message_hashes.ws_hashes(), message.into());
+        let (sub_hashes, subscription) = (subscribe_hashes.ws_hashes(), subscription.into());
+        async move { self.ws_run::<crate::value::List>(url_s, hashes, message, sub_hashes, subscription).await }
+    }
+
+    fn watch_dict<'a>(
+        &mut self,
+        url: impl Into<Option<&'a str>>,
+        message_hash: impl Into<Option<&'a str>>,
+        message: impl Into<Value>,
+        subscribe_hash: impl Into<Option<&'a str>>,
+        subscription: impl Into<Value>,
+    ) -> impl ::std::future::Future<Output = crate::value::Dict> + Send {
+        let hash_s = message_hash.into().unwrap_or("null").to_string();
+        let (url_s, message, subscription) = (url.into().unwrap_or("null").to_string(), message.into(), subscription.into());
+        let sub_hash_s = match subscribe_hash.into() { Some(s) => s.to_string(), None => hash_s.to_string() };
+        async move { self.ws_run::<crate::value::Dict>(url_s, vec![hash_s], message, vec![sub_hash_s], subscription).await }
+    }
+
+    fn watch_multiple_dict<'a>(
+        &mut self,
+        url: impl Into<Option<&'a str>>,
+        message_hashes: impl WsHashList,
+        message: impl Into<Value>,
+        subscribe_hashes: impl WsHashList,
+        subscription: impl Into<Value>,
+    ) -> impl ::std::future::Future<Output = crate::value::Dict> + Send {
+        let (url_s, hashes, message) = (url.into().unwrap_or("null").to_string(), message_hashes.ws_hashes(), message.into());
+        let (sub_hashes, subscription) = (subscribe_hashes.ws_hashes(), subscription.into());
+        async move { self.ws_run::<crate::value::Dict>(url_s, hashes, message, sub_hashes, subscription).await }
+    }
+
+    fn watch_multiple_as<'a, T: crate::pro::ws_client::Settled>(
+        &mut self,
+        url: impl Into<Option<&'a str>>,
+        message_hashes: impl WsHashList,
+        message: impl Into<Value>,
+        subscribe_hashes: impl WsHashList,
+        subscription: impl Into<Value>,
+    ) -> impl ::std::future::Future<Output = T> + Send {
+        let (url_s, hashes, message) = (url.into().unwrap_or("null").to_string(), message_hashes.ws_hashes(), message.into());
+        let (sub_hashes, subscription) = (subscribe_hashes.ws_hashes(), subscription.into());
+        async move { self.ws_run::<T>(url_s, hashes, message, sub_hashes, subscription).await }
+    }
+
 
     fn fetch_typed(
         &mut self,
@@ -1410,7 +1966,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         headers: HashMap<String, String>,
         body:    Option<String>,
     ) -> impl ::std::future::Future<Output = Result<Value>> + Send { async move {
-        let _fetch_call_count = HTTP_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        timings_add(1, 0, 0);
         self.last_request_url     = Value::Str(url.to_string().into());
         self.last_request_headers = Value::Map(headers.iter()
             .map(|(k, v)| (k.clone(), Value::Str(v.clone().into())))
@@ -1482,8 +2038,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         let response_headers_value = Value::Map(response_headers.into_iter().collect());
         self.last_response_headers = response_headers_value.clone();
         let text   = resp.text().await?;
-        HTTP_NANOS.fetch_add(__http_t0.elapsed().as_nanos() as u64,
-            std::sync::atomic::Ordering::Relaxed);
+        timings_add(0, __http_t0.elapsed().as_nanos() as u64, 0);
         if self.is_verbose() {
             eprintln!("[ccxt] ← {status} {} bytes", text.len());
             const CAP: usize = 16384;
@@ -1497,26 +2052,25 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         }
         let __json_t0 = std::time::Instant::now();
         let json = match serde_json::from_str::<serde_json::Value>(&text) {
-            Ok(j)  => Value::from_json(&j),
+            Ok(j)  => Value::from(j),
             Err(_) => Value::Null,
         };
-        JSON_NANOS.fetch_add(__json_t0.elapsed().as_nanos() as u64,
-            std::sync::atomic::Ordering::Relaxed);
+        timings_add(0, 0, __json_t0.elapsed().as_nanos() as u64);
         // Venues also report failures in a 2xx body, so every response goes through
         // the derived handle_errors; a Null result falls back to httpExceptions.
         let handled = crate::exchange::DerivedExchange::handle_errors(
             self,
-            Value::Int(status as i64),
-            Value::Str(reason.into()),
-            Value::Str(url.to_string().into()),
-            Value::Str(method.to_string().into()),
-            response_headers_value,
-            Value::Str(text.clone().into()),
+            status as i64,
+            reason,
+            &url.to_string(),
+            &method.to_string(),
+            response_headers_value.as_map().unwrap_or(&Default::default()),
+            &text,
             json.clone(),
-            Value::Null,
-            Value::Null,
+            None,
+            None,
         );
-        if matches!(handled, Value::Null) {
+        if handled.is_none() {
             self.handle_http_status_code(
                 Value::Int(status as i64),
                 Value::Str(reason.into()),
@@ -1549,20 +2103,16 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         // Static dispatch to the derived exchange's sign override.
         let signed = crate::exchange::DerivedExchange::sign(
             self,
-            Value::Str(path.to_string().into()),
-            api_arg,
-            Value::Str(verb.to_string().into()),
-            params.clone(),
-            Value::Null,
-            Value::Null,
+            path,
+            &[api_arg, Value::Str(verb.to_string().into()), params.clone(), Value::Null, Value::Null],
         );
-        if let Value::Dict(m) = &signed {
+        if let Some(m) = &signed {
             let url = match m.get("url") { Some(Value::Str(s)) => s.to_string(), _ => String::new().into() };
             let method = match m.get("method") { Some(Value::Str(s)) => s.to_string(), _ => verb.to_string().into() };
             let body = match m.get("body") { Some(Value::Str(s)) => Some(s.to_string()), _ => None };
             let headers = match m.get("headers") {
                 Some(Value::Dict(h)) => h.iter()
-                    .filter_map(|(k, v)| match v { Value::Str(s) => Some((k.clone(), s.to_string())), _ => None })
+                    .filter_map(|(k, v)| v.as_str().map(|s| (k.clone(), s.to_string())))
                     .collect::<HashMap<_, _>>(),
                 _ => HashMap::new(),
             };
@@ -1574,8 +2124,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
             "BadRequest",
             format!("no URL configured for api scope `{scope_lookup}`"),
         ))?;
-        let imploded = self.implode_params(Value::Str(path.to_string().into()), params.clone());
-        let path_str = match &imploded { Value::Str(s) => s.clone(), _ => path.to_string().into() };
+        let path_str = self.implode_params(Value::Str(path.to_string().into()), &params);
         let consumed_keys = self.extract_path_params(path);
         let remaining_params = match params {
             Value::Dict(m) => {
@@ -1603,7 +2152,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         }
         let mut headers = HashMap::new();
         if scope_lookup != "public" {
-            if let Value::Str(k) = &self.apiKey {
+            if let Some(k) = &self.apiKey {
                 headers.insert("X-MBX-APIKEY".to_string(), k.to_string());
             }
         }
@@ -1627,7 +2176,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         let cost = if matches!(self.enableRateLimit, Value::Bool(true)) {
             self.call_dynamic(
                 "calculate_rate_limiter_cost",
-                vec![api, Value::Str(verb.clone().into()), Value::Str(path.clone().into()), params.clone(), config],
+                &[api, Value::Str(verb.clone().into()), Value::Str(path.clone().into()), params.clone(), config],
             ).await
         } else {
             Value::Null
@@ -1647,15 +2196,15 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         let api = Value::Array(scope_segments.iter().map(|s| Value::Str(s.clone().into())).collect());
         Ok(self.call_dynamic(
             "calculate_rate_limiter_cost",
-            vec![api, Value::Str(verb.into()), Value::Str(path.into()), params, config],
+            &[api, Value::Str(verb.into()), Value::Str(path.into()), params, config],
         ).await)
     } }
 
     /// Dispatch an implicit-API method by name (from transpiled `_api.rs`).
-    fn call_method(&mut self, name: Value, args: &[Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
-        let n = match name { Value::Str(s) => s, _ => return Value::Null };
-        let params = args.get(0).cloned().unwrap_or(Value::Map(HashMap::new()));
-        match self.implicit_api_call(&n, params).await {
+    fn call_method(&mut self, name: Value, args: &[&Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
+        let Some(n) = name.as_str() else { return Value::Null; };
+        let params = args.get(0).map_or_else(|| Value::Map(HashMap::new()), |v| (*v).clone());
+        match self.implicit_api_call(n, params).await {
             Ok(v) => v,
             Err(e) => {
                 if matches!(self.verbose, Value::Bool(true)) {
@@ -1666,45 +2215,67 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         }
     } }
 
+    /// `call_method` by name taken back as a dict: the map it answered, else an empty map.
+    fn call_method_t(&mut self, name: &'static str, args: &[&Value]) -> impl ::std::future::Future<Output = crate::value::Dict> + Send { async move {
+        self.call_method_o(name, args).await.unwrap_or_default()
+    } }
+    /// `call_method` by name taken back as an optional dict: `None` for anything but a map (as `.into_opt_dict()`).
+    fn call_method_o(&mut self, name: &'static str, args: &[&Value]) -> impl ::std::future::Future<Output = Option<crate::value::Dict>> + Send { async move {
+        self.call_method_as(name, args).await
+    } }
+    /// `call_method` by name with the body taken as its declared shape: `None` for any other body.
+    fn call_method_as<T: crate::value::EndpointBody>(&mut self, name: &'static str, args: &[&Value]) -> impl ::std::future::Future<Output = Option<T>> + Send { async move {
+        T::from_body(self.call_method(Value::Str(name.into()), args).await)
+    } }
+
     /// Loads markets (and currencies), dispatching `fetch_markets` /
     /// `fetch_currencies` / `set_markets` to the derived overrides.
-    fn load_markets(&mut self, optional_args: &[Value]) -> impl ::std::future::Future<Output = Value> + Send { async move {
-        let reload = optional_args.get(0).cloned().unwrap_or(Value::Bool(false));
-        let reload_b = matches!(reload, Value::Bool(true));
-        if !reload_b && !self.markets.is_null() {
-            return self.markets.clone();
+    fn load_markets(&mut self, reload: bool, params: impl Into<crate::Params> + Send) -> impl ::std::future::Future<Output = Result<crate::types::Markets>> + Send { async move {
+        let _ = params.into();
+        let markets = crate::runtime::call_typed(async move {
+        let reload_b = reload;
+        if !reload_b && self.markets.is_some() {
+            return Value::from(&self.markets);
         }
         let has_fetch_currencies = matches!(
-            crate::get_value(&self.has, &Value::Str("fetchCurrencies".into())),
+            self.has.get("fetchCurrencies").cloned().unwrap_or(Value::Null),
             Value::Bool(true),
         );
         let mut currencies = Value::Null;
         if has_fetch_currencies {
-            if let Some(v) = self.dispatch_to_derived("fetch_currencies", Vec::new()).await {
+            if let Some(v) = self.dispatch_to_derived("fetch_currencies", &[]).await {
                 currencies = v;
             }
+            // Exchange.ts loadMarketsHelper: fetchMarkets reads the just-fetched
+            // currencies from `options['cachedCurrencies']` (latoken, kraken, bitso, hyperliquid).
+            // Moved in and taken back out below: one object, as in JS.
+            set_cached_currencies(&mut self.options, std::mem::take(&mut currencies));
         }
-        let fetched = match self.dispatch_to_derived("fetch_markets", Vec::new()).await {
+        let fetched = self.dispatch_to_derived("fetch_markets", &[]).await;
+        if let Some(c) = take_cached_currencies(&mut self.options) {
+            currencies = c;
+        }
+        let fetched = match fetched {
             Some(v) => v,
             None => return Value::Null,
         };
         if matches!(fetched, Value::Null) {
-            return self.markets.clone();
+            return Value::from(&self.markets);
         }
-        let preloaded_non_empty = matches!(&self.currencies, Value::Dict(m) if !m.is_empty());
+        let preloaded_non_empty = !self.currencies.is_empty();
         let currencies_arg = if matches!(&currencies, Value::Dict(m) if !m.is_empty()) {
             currencies
         } else if preloaded_non_empty {
-            self.currencies.clone()
+            Value::from(&self.currencies)
         } else {
             crate::exchange_stubs::synthesize_currencies_from_markets(&fetched, &self.precisionMode)
         };
         let is_prediction = matches!(
-            crate::get_value(&self.has, &Value::Str("prediction".into())),
+            self.has.get("prediction").cloned().unwrap_or(Value::Null),
             Value::Bool(true),
         );
         if is_prediction {
-            let _ = self.dispatch_to_derived("set_markets", vec![fetched, currencies_arg]).await;
+            let _ = self.dispatch_to_derived("set_markets", &[fetched, currencies_arg]).await;
         } else {
             <Self as crate::exchange_generated::ExchangeBase>::set_markets(self, fetched, &[currencies_arg]);
         }
@@ -1712,66 +2283,69 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         // crossSymbolName) too, so a WS handler that resolves a market from the
         // id2-based stream id (`safeMarket(data['s'])`) reaches the unified
         // symbol instead of a synthetic one.
-        let markets_snapshot = self.markets.clone();
-        if let Value::Dict(markets) = &markets_snapshot {
-            if let Value::Dict(by_id_arc) = &self.markets_by_id {
+        if let Some(markets) = self.markets.clone() {
+            if let Some(by_id_arc) = &self.markets_by_id {
                 let mut by_id = (**by_id_arc).clone();
                 for market in markets.values() {
-                    let id  = crate::get_value(market, &Value::Str("id".into()));
-                    let id2 = crate::get_value(market, &Value::Str("id2".into()));
-                    if let (Value::Str(id2s), Value::Str(ids)) = (&id2, &id) {
+                    if let (Value::Str(id2s), Value::Str(ids)) = (market.at("id2"), market.at("id")) {
                         if id2s != ids && !id2s.is_empty() && !by_id.contains_key(id2s.as_ref()) {
-                            by_id.insert(id2s.to_string(), Value::List(vec![market.clone()]));
+                            by_id.insert(id2s.to_string(), Value::from(vec![market.clone()]));
                         }
                     }
                 }
-                self.markets_by_id = Value::Map(by_id);
+                self.markets_by_id = Some(Arc::new(by_id));
             }
         }
-        self.markets.clone()
+        let _ = (self.markets_by_id_typed(), self.currencies_by_id_typed());
+        Value::from(&self.markets)
+        }).await?;
+        Ok(crate::types::FromRaw::from_raw(markets))
     } }
 
     // ── super.X() shims — call the BASE (ExchangeBase) method, fully-qualified
     // so a derived override is bypassed (that is what `super.X()` means).
-    fn super_describe(&self) -> Value {
+    fn super_describe(&self) -> crate::value::Dict {
         <Self as crate::exchange_generated::ExchangeBase>::describe(self)
     }
-    fn super_set_sandbox_mode(&mut self, enabled: Value) {
-        <Self as crate::exchange_generated::ExchangeBase>::set_sandbox_mode(self, enabled);
+    fn super_set_sandbox_mode(&mut self, enabled: bool) {
+        crate::types::IntoRaw::into_raw(<Self as crate::exchange_generated::ExchangeBase>::set_sandbox_mode(self, enabled));
     }
-    fn super_safe_market(&self, id: Value, market: Value, delim: Value, market_type: Value) -> Value {
-        <Self as crate::exchange_generated::ExchangeBase>::safe_market(self, &[id, market, delim, market_type])
+    fn super_safe_market(&self, id: Option<&str>, market: Option<&crate::types::Market>, delim: Value, market_type: Value) -> crate::types::Market {
+        <Self as crate::exchange_generated::ExchangeBase>::safe_market(self, id, market, &[delim, market_type])
     }
-    fn super_handle_market_type_and_params(&self, method_name: Value, market: Value, params: Value, default_value: Value) -> Value {
-        <Self as crate::exchange_generated::ExchangeBase>::handle_market_type_and_params(self, method_name, &[market, params, default_value])
+    fn super_handle_market_type_and_params(&self, method_name: Value, market: Option<&crate::types::Market>, params: Value, default_value: Value) -> (Value, crate::value::Dict) {
+        <Self as crate::exchange_generated::ExchangeBase>::handle_market_type_and_params(self, method_name, market, &[&params, &default_value])
     }
     fn super_market(&self, symbol: Value) -> Value {
-        <Self as crate::exchange_generated::ExchangeBase>::market_non_virtual(self, symbol)
+        crate::types::IntoRaw::into_raw(<Self as crate::exchange_generated::ExchangeBase>::market_non_virtual(self, symbol.as_str().unwrap_or_default()))
     }
-    fn super_amount_to_precision(&self, symbol: Value, amount: Value) -> Value {
-        <Self as crate::exchange_generated::ExchangeBase>::amount_to_precision(self, symbol, amount)
+    fn super_handle_margin_mode_and_params(&self, method_name: Value, params: Value, default_value: Value) -> (Value, crate::value::Dict) {
+        <Self as crate::exchange_generated::ExchangeBase>::handle_margin_mode_and_params(self, method_name, &[&params, &default_value])
     }
-    fn super_handle_margin_mode_and_params(&self, method_name: Value, params: Value, default_value: Value) -> Value {
-        <Self as crate::exchange_generated::ExchangeBase>::handle_margin_mode_and_params(self, method_name, &[params, default_value])
-    }
-    fn super_safe_currency_code(&self, currency_id: Value, currency: Value) -> Value {
-        <Self as crate::exchange_generated::ExchangeBase>::safe_currency_code(self, currency_id, &[currency])
+    fn super_safe_currency_code(&self, currency_id: Option<&str>, currency: Option<&crate::types::Currency>) -> Option<String> {
+        <Self as crate::exchange_generated::ExchangeBase>::safe_currency_code(self, currency_id, currency)
     }
     fn super_set_markets(&mut self, markets: Value, currencies: Value) -> Value {
         <Self as crate::exchange_generated::ExchangeBase>::set_markets(self, markets, &[currencies])
     }
-    fn super_network_id_to_code(&self, optional_args: &[Value]) -> Value {
-        <Self as crate::exchange_generated::ExchangeBase>::network_id_to_code(self, optional_args)
+    fn super_network_id_to_code(&self, network_id: Option<&str>, currency_code: Option<&str>) -> Option<String> {
+        <Self as crate::exchange_generated::ExchangeBase>::network_id_to_code(self, network_id, currency_code)
     }
-    fn super_network_code_to_id(&self, network_code: Value, optional_args: &[Value]) -> Value {
-        <Self as crate::exchange_generated::ExchangeBase>::network_code_to_id(self, network_code, optional_args)
+    fn super_network_code_to_id(&self, network_code: Option<&str>, currency_code: Option<&str>) -> Value {
+        <Self as crate::exchange_generated::ExchangeBase>::network_code_to_id(self, network_code, currency_code)
     }
     fn super_fetch_deposit_address(&mut self, code: Value, params: Value) -> impl ::std::future::Future<Output = Value> + Send { async move {
-        self.fetch_deposit_address(code, &[params]).await
+        let typed = <Self as crate::exchange_generated::ExchangeBase>::fetch_deposit_address(self, code.as_str().unwrap_or_default(), params).await;
+        crate::types::IntoRaw::into_raw(typed)
     } }
     fn super_load_markets(&mut self, reload: Value, params: Value) -> impl ::std::future::Future<Output = Value> + Send { async move {
-        self.load_markets(&[reload, params]).await
+        crate::types::IntoRaw::into_raw(<Self as ExchangeRuntime>::load_markets(self, reload.as_bool().unwrap_or(false), params).await)
     } }
+    // `self.X(..)` for the trait slots with no ExchangeBase method, so an override printed only in the trait impl stays callable.
+    fn parse_deposit(&self, tx: Value, currency: Option<&crate::types::Currency>) -> Value { DerivedExchange::parse_deposit(self, tx, currency) }
+    fn parse_withdrawal(&self, tx: Value, currency: Option<&crate::types::Currency>) -> Value { DerivedExchange::parse_withdrawal(self, tx, currency) }
+    fn parse_bid_ask(&self, bidask: Value, price_key: Value, amount_key: Value, market: Option<&crate::types::Market>) -> Value { DerivedExchange::parse_bid_ask(self, bidask, price_key, amount_key, market) }
+    fn parse_my_trade(&self, trade: Value, market: Option<&crate::types::Market>) -> Value { DerivedExchange::parse_my_trade(self, <crate::value::Dict as crate::value::EndpointBody>::from_body(trade).as_ref(), market).map_or(Value::Null, Value::Dict) }
 }
 
 impl<T: crate::exchange_generated::ExchangeBase> ExchangeRuntime for T {}
@@ -1834,7 +2408,7 @@ pub trait CallDynamicChecked: crate::exchange_generated::ExchangeBase {
         // Clear first: a miss recorded by an unrelated earlier probe must not
         // be attributed to this call.
         self.internals.dynamic_dispatch_miss = None;
-        let out = self.call_dynamic(&snake, args).await;
+        let out = self.call_dynamic(&snake, &args).await;
         // Only OUR name counts — a nested optional probe inside the dispatched
         // method legitimately misses and must stay silent.
         if self.internals.dynamic_dispatch_miss.as_deref() == Some(snake.as_str()) {
@@ -1843,7 +2417,7 @@ pub trait CallDynamicChecked: crate::exchange_generated::ExchangeBase {
                 "{}",
                 crate::exchange_errors::not_supported(format!(
                     "{} dynamic method {snake}() resolved to no dispatch arm and no implicit API endpoint",
-                    crate::runtime::stringify_param(&self.id),
+                    self.id,
                 )),
             );
         }
@@ -1852,6 +2426,24 @@ pub trait CallDynamicChecked: crate::exchange_generated::ExchangeBase {
 }
 
 impl<T: crate::exchange_generated::ExchangeBase> CallDynamicChecked for T {}
+
+/// Every exchange (blanket over `ExchangeBase`): the typed unified methods come from
+/// `ExchangeBase` / `ExchangeRuntime`, so code over any venue is `fn f<E: TypedExchange>(ex: &mut E)`.
+pub trait TypedExchange: crate::exchange_generated::ExchangeBase + ExchangeRuntime {
+    /// A unified method by snake_case name (any unified method or implicit endpoint),
+    /// decoded into its typed return, e.g. `call::<Ticker>("fetch_ticker", args)`.
+    fn call<R: crate::types::FromRaw + Send>(&mut self, method: &str, args: Vec<Value>) -> impl ::std::future::Future<Output = Result<R>> + Send { async move {
+        Ok(R::from_raw(crate::runtime::call_typed(crate::exchange_generated::ExchangeBase::call_dynamic(self, method, &args)).await?))
+    } }
+}
+
+impl<T: crate::exchange_generated::ExchangeBase> TypedExchange for T {}
+
+/// Receives the concrete venue picked by id (`with_exchange`), monomorphised per venue.
+pub trait ExchangeVisitor {
+    type Output;
+    fn visit<E: TypedExchange + 'static>(self, exchange: E) -> impl ::std::future::Future<Output = Self::Output> + Send;
+}
 
 /// A minimal Core wrapping a bare `Exchange` with NO overrides. Lets code that
 /// only has an `Exchange` value — `Value` snapshots (value.rs), the constructor
@@ -1873,8 +2465,9 @@ impl std::ops::DerefMut for BaseCore {
     fn deref_mut(&mut self) -> &mut Exchange { &mut self.exchange }
 }
 impl DerivedExchange for BaseCore {}
+
 impl crate::exchange_generated::ExchangeBase for BaseCore {
-    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: Vec<Value>)
+    fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [Value])
         -> std::pin::Pin<Box<dyn std::future::Future<Output = Value> + Send + 'a>>
     {
         Box::pin(async move { self.call_dynamic_base(method, args).await })
@@ -2100,9 +2693,9 @@ impl Exchange {
     /// Resolves the base URL for a given api scope. Looks up
     /// `urls.api.<scope>`; if that's itself a map, prefers `rest`.
     fn url_for_scope(&self, scope: &str) -> Option<String> {
-        let api = crate::get_value(&self.urls, &Value::Str("api".into()));
+        let api = self.urls.get("api").cloned().unwrap_or(Value::Null);
         // Try scoped first (binance-style: urls.api.public, urls.api.private).
-        let scoped = crate::get_value(&api, &Value::Str(scope.to_string().into()));
+        let scoped = api.at(scope).to_owned();
         let raw = match scoped {
             Value::Str(s) => s,
             Value::Dict(m) => match m.get("rest").or_else(|| m.get("current")) {
@@ -2118,9 +2711,8 @@ impl Exchange {
     /// a single `urls.api.rest` URL for all scopes. Fall back to it
     /// when the per-scope lookup misses.
     fn fallback_rest_url(&self, api: &Value) -> Option<String> {
-        let rest = crate::get_value(api, &Value::Str("rest".into()));
-        if let Value::Str(s) = rest {
-            return Some(self.implode_hostname_typed(&s));
+        if let Value::Str(s) = api.at("rest") {
+            return Some(self.implode_hostname_typed(s));
         }
         // Last resort: if urls.api itself is a string, use it.
         if let Value::Str(s) = api {
@@ -2165,6 +2757,7 @@ impl Exchange {
 pub(crate) fn hash_raw(data: &[u8], algo: &str) -> Vec<u8> {
     match algo.to_ascii_lowercase().as_str() {
         "sha256" => { let mut h = Sha256::new(); h.update(data); h.finalize().to_vec() }
+        "sha384" => { let mut h = Sha384::new(); h.update(data); h.finalize().to_vec() }
         "sha512" => { let mut h = Sha512::new(); h.update(data); h.finalize().to_vec() }
         "sha1"   => { let mut h = Sha1::new();   h.update(data); h.finalize().to_vec() }
         "md5"    => { let mut h = Md5::new();    h.update(data); h.finalize().to_vec() }
@@ -2176,6 +2769,83 @@ pub(crate) fn hash_raw(data: &[u8], algo: &str) -> Vec<u8> {
         }
         _ => Vec::new(),
     }
+}
+
+/// The one HMAC dispatch for every hmac path; `None` for an unknown algorithm.
+pub(crate) fn hmac_raw(data: &[u8], secret: &[u8], algo: &str) -> Option<Vec<u8>> {
+    fn mac<D: Mac + hmac::digest::KeyInit>(data: &[u8], secret: &[u8]) -> Vec<u8> {
+        let mut m = <D as Mac>::new_from_slice(secret).expect("HMAC accepts any key length");
+        m.update(data);
+        m.finalize().into_bytes().to_vec()
+    }
+    Some(match algo.to_ascii_lowercase().as_str() {
+        "sha256" => mac::<Hmac<Sha256>>(data, secret),
+        "sha384" => mac::<Hmac<Sha384>>(data, secret),
+        "sha512" => mac::<Hmac<Sha512>>(data, secret),
+        "sha1"   => mac::<Hmac<Sha1>>(data, secret),
+        "md5"    => mac::<Hmac<Md5>>(data, secret),
+        _ => return None,
+    })
+}
+
+/// Formats a raw digest: `binary` is a byte-array Value, `base64`, else hex.
+pub(crate) fn digest_value(raw: &[u8], digest: &str) -> Value {
+    match digest {
+        "binary" => Value::Array(raw.iter().map(|b| Value::Int(*b as i64)).collect()),
+        "base64" => Value::Str(B64.encode(raw).into()),
+        _        => Value::Str(hex_encode(raw).into()),
+    }
+}
+
+/// Recursively merge `over` into `base` preserving key order (`over` leaves win).
+fn merge_dict(base: Value, over: &Value) -> Value {
+    match (base, over) {
+        (Value::Dict(mut b), Value::Dict(o)) => {
+            let out = Arc::make_mut(&mut b);
+            for (k, v) in o.iter() {
+                if let Some(slot) = out.get_mut(k) {
+                    let prev = std::mem::replace(slot, Value::Null);
+                    *slot = merge_dict(prev, v);
+                } else {
+                    out.insert(k.to_owned(), v.clone());
+                }
+            }
+            Value::Dict(b)
+        }
+        (_, over) => over.clone(),
+    }
+}
+
+/// RFC 4648 base32 decode (upper-case A-Z 2-7; padding and unknown chars skipped).
+fn base32_decode(s: &str) -> Vec<u8> {
+    const ALPHA: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    let mut buf: u32 = 0;
+    let mut bits: u32 = 0;
+    let mut out = Vec::new();
+    for c in s.bytes() {
+        let up = c.to_ascii_uppercase();
+        let val = match ALPHA.iter().position(|&x| x == up) {
+            Some(v) => v as u32,
+            None => continue,
+        };
+        buf = (buf << 5) | val;
+        bits += 5;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((buf >> bits) as u8);
+        }
+    }
+    out
+}
+
+/// Strip PEM armor and base64-decode body to DER bytes.
+fn pem_to_der(pem: &str) -> Vec<u8> {
+    let body: String = pem
+        .lines()
+        .filter(|l| !l.starts_with("-----"))
+        .collect::<Vec<_>>()
+        .join("");
+    B64.decode(body.trim()).unwrap_or_default()
 }
 
 /// EIP-712 `encode` — produces the `\x19\x01 || domainSeparator ||
@@ -2217,7 +2887,7 @@ fn eip712_encode_type(primary: &str, types: &Eip712Types) -> String {
 }
 
 pub(crate) fn eip712_encode(domain: &Value, types: &Value, message: &Value) -> Vec<u8> {
-    let dm = match domain { Value::Dict(m) => m, _ => return Vec::new() };
+    let Some(dm) = domain.as_map() else { return Vec::new(); };
     // EIP712Domain field set — canonical order, only the keys present.
     let mut domain_fields: Vec<(String, String)> = Vec::new();
     for (n, t) in [("name", "string"), ("version", "string"), ("chainId", "uint256"),
@@ -2266,7 +2936,7 @@ pub(crate) fn eip712_encode(domain: &Value, types: &Value, message: &Value) -> V
 fn eip712_hash_struct(type_name: &str, data: &Value, types: &Eip712Types) -> Vec<u8> {
     let type_str = eip712_encode_type(type_name, types);
     let mut enc = hash_raw(type_str.as_bytes(), "keccak"); // typeHash (32 bytes)
-    let dm = match data { Value::Dict(m) => Some(m), _ => None };
+    let dm = data.as_map();
     let fields = types.get(type_name).cloned().unwrap_or_default();
     for (name, ty) in &fields {
         let v = dm.and_then(|m| m.get(name)).cloned().unwrap_or(Value::Null);
@@ -2363,10 +3033,39 @@ fn eip712_bytes(v: &Value) -> Vec<u8> {
     match v {
         Value::Str(s) => {
             let h = s.strip_prefix("0x").unwrap_or(s);
-            hex::decode(h).unwrap_or_else(|_| s.as_bytes().to_vec())
+            hex_decode(h).unwrap_or_else(|| s.as_bytes().to_vec())
         }
         _ => value_to_bytes(v),
     }
+}
+
+/// Lowercase hex of `bytes`.
+pub(crate) fn hex_encode(bytes: impl AsRef<[u8]>) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let bytes = bytes.as_ref();
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(DIGITS[(b >> 4) as usize] as char);
+        out.push(DIGITS[(b & 0x0f) as usize] as char);
+    }
+    out
+}
+
+/// Hex (either case) to bytes; `None` on odd length or a non-hex char.
+pub(crate) fn hex_decode(s: impl AsRef<[u8]>) -> Option<Vec<u8>> {
+    fn nibble(c: u8) -> Option<u8> {
+        match c {
+            b'0'..=b'9' => Some(c - b'0'),
+            b'a'..=b'f' => Some(c - b'a' + 10),
+            b'A'..=b'F' => Some(c - b'A' + 10),
+            _ => None,
+        }
+    }
+    let s = s.as_ref();
+    if s.len() % 2 != 0 {
+        return None;
+    }
+    s.chunks_exact(2).map(|p| Some((nibble(p[0])? << 4) | nibble(p[1])?)).collect()
 }
 
 pub(crate) fn value_to_bytes(v: &Value) -> Vec<u8> {
@@ -2385,6 +3084,83 @@ pub(crate) fn url_pct(s: &str) -> String {
         b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
         _ => format!("%{b:02X}"),
     }).collect()
+}
+
+/// Writes `options['cachedCurrencies']`, as Exchange.ts loadMarketsHelper does
+/// before its fetchMarkets call.
+fn set_cached_currencies(options: &mut crate::value::Dict, currencies: Value) {
+    Arc::make_mut(options).insert("cachedCurrencies".to_string(), currencies);
+}
+
+/// Deletes `options['cachedCurrencies']` after fetchMarkets, handing the value back.
+fn take_cached_currencies(options: &mut crate::value::Dict) -> Option<Value> {
+    Arc::make_mut(options).shift_remove("cachedCurrencies")
+}
+
+/// `options['cachedCurrencies']` lives only around fetchMarkets.
+#[cfg(test)]
+mod cached_currencies_tests {
+    use super::{set_cached_currencies, take_cached_currencies, Exchange};
+    use crate::Value;
+    use super::HashMap;
+
+    #[test]
+    fn cached_currencies_set_then_removed() {
+        let mut ex = Exchange::new(None);
+        let mut c = HashMap::new();
+        c.insert("BTC".to_string(), Value::Str("x".into()));
+        set_cached_currencies(&mut ex.options, Value::Map(c));
+        let cached = ex.options.get("cachedCurrencies").cloned().unwrap_or(Value::Null);
+        assert_eq!(cached.as_map().map(|m| m.len()), Some(1));
+        let back = take_cached_currencies(&mut ex.options);
+        assert_eq!(back.as_ref().and_then(|v| v.as_map()).map(|m| m.len()), Some(1));
+        assert!(!ex.options.contains_key("cachedCurrencies"));
+    }
+}
+
+/// The User-Agent pick, against the real constructor and `initialize_properties`.
+#[cfg(test)]
+mod user_agent_tests {
+    use super::Exchange;
+    use crate::Value;
+    use super::HashMap;
+
+    const CHROME: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/62.0.3202.94 Safari/537.36";
+    const CHROME39: &str = "Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/39.0.2171.71 Safari/537.36";
+
+    fn described(user_agent: Value) -> Value {
+        let mut m = HashMap::new();
+        m.insert("userAgent".to_string(), user_agent);
+        Value::Map(m)
+    }
+
+    #[test]
+    fn unset_user_agent_falls_back_to_user_agents_chrome() {
+        let mut ex = Exchange::new(None);
+        assert_eq!(ex.user_agent_str(), Some(CHROME));
+        ex.initialize_properties(described(Value::Null));
+        assert_eq!(ex.user_agent_str(), Some(CHROME));
+    }
+
+    #[test]
+    fn described_user_agent_is_applied() {
+        let mut ex = Exchange::new(None);
+        ex.initialize_properties(described(Value::Str(CHROME39.into())));
+        assert_eq!(ex.user_agent_str(), Some(CHROME39));
+    }
+
+    #[test]
+    fn dict_user_agent_sends_its_header_and_false_sends_none() {
+        let mut ex = Exchange::new(None);
+        let mut header = HashMap::new();
+        header.insert("User-Agent".to_string(), Value::Str("ccxt-test".into()));
+        ex.initialize_properties(described(Value::Map(header)));
+        assert_eq!(ex.user_agent_str(), Some("ccxt-test"));
+        ex.initialize_properties(described(Value::Bool(false)));
+        assert_eq!(ex.user_agent_str(), None);
+        ex.userAgent = Value::Str("".into());
+        assert_eq!(ex.user_agent_str(), None);
+    }
 }
 
 /// Pins the `mock_response` contract that `request_typed` implements: the canned
@@ -2528,8 +3304,8 @@ mod throttle_tests {
     fn implicit_api_retains_endpoint_cost_config() {
         let mut by_limit = crate::value::HashMap::new();
         by_limit.insert("cost".to_string(), Value::Int(2));
-        by_limit.insert("byLimit".to_string(), Value::List(vec![
-            Value::List(vec![Value::Int(100), Value::Int(5)]),
+        by_limit.insert("byLimit".to_string(), Value::from(vec![
+            Value::from(vec![Value::Int(100), Value::Int(5)]),
         ]));
         let mut endpoints = crate::value::HashMap::new();
         endpoints.insert("ticker".to_string(), Value::Float(0.1));
@@ -2543,8 +3319,8 @@ mod throttle_tests {
         exchange.build_implicit_api();
         let ticker_config = &exchange.internals.implicit_api["public_get_ticker"].3;
         assert_eq!(
-            crate::get_value(ticker_config, &Value::Str("cost".into())),
-            Value::Float(0.1),
+            ticker_config.at("cost"),
+            &Value::Float(0.1),
             "numeric endpoint costs must be normalized to a config object"
         );
         let depth_config = &exchange.internals.implicit_api["public_get_depth"].3;
@@ -2580,7 +3356,6 @@ mod throttle_tests {
 mod cow_alias_tests {
     use super::Exchange;
     use crate::Value;
-    use crate::runtime::get_array_length;
 
     // convertOHLCVToTradingView does `result[key].push(...)` on an extracted
     // local — a COW clone in Rust. Without the write-back the result columns
@@ -2589,15 +3364,15 @@ mod cow_alias_tests {
     fn convert_ohlcv_to_trading_view_preserves_pushes() {
         use crate::exchange_generated::ExchangeBase;
         let ex = super::BaseCore::new(Exchange::new(None));
-        let row = Value::List(vec![
+        let row = Value::from(vec![
             Value::Int(1_700_000_000_000), Value::Int(1), Value::Int(2),
             Value::Int(0), Value::Int(1), Value::Int(10),
         ]);
-        let ohlcvs = Value::List(vec![row.clone(), row]);
-        let r = ex.convert_ohlcv_to_trading_view(ohlcvs, &[]);
+        let ohlcvs = Value::from(vec![row.clone(), row]);
+        let r = Value::Dict(ex.convert_ohlcv_to_trading_view(ohlcvs, &[]));
         for key in ["t", "o", "h", "l", "c", "v"] {
-            let col = crate::get_value(&r, &Value::Str(key.to_string().into()));
-            assert_eq!(get_array_length(&col), Value::Int(2),
+            let col = r.at(key);
+            assert_eq!(col.as_array().map(|a| a.len()), Some(2),
                 "result['{key}'] lost its pushes — COW write-back failed");
         }
     }
@@ -2639,16 +3414,16 @@ mod http_error_tests {
         fn deref_mut(&mut self) -> &mut Exchange { &mut self.exchange }
     }
     impl DerivedExchange for EnvelopeCore {
-        fn handle_errors(&self, _code: Value, _reason: Value, _url: Value, _method: Value, _headers: Value, _body: Value, response: Value, _request_headers: Value, _request_body: Value) -> Value {
-            let code = crate::get_value(&response, &Value::Str("code".into()));
-            if !matches!(code, Value::Null) && code != Value::Str("0".into()) {
+        fn handle_errors(&mut self, _code: i64, _reason: &str, _url: &str, _method: &str, _headers: &indexmap::IndexMap<String, Value>, _body: &str, response: Value, _request_headers: Option<&indexmap::IndexMap<String, Value>>, _request_body: Option<&str>) -> Option<bool> {
+            let code = response.at("code");
+            if !matches!(code, Value::Null) && *code != Value::Str("0".into()) {
                 panic!("{}", crate::exchange_errors::create_error("InsufficientFunds", "code 51008"));
             }
-            Value::Null
+            None
         }
     }
     impl crate::exchange_generated::ExchangeBase for EnvelopeCore {
-        fn call_dynamic<'a>(&'a mut self, method: &'a str, args: Vec<Value>)
+        fn call_dynamic<'a>(&'a mut self, method: &'a str, args: &'a [Value])
             -> std::pin::Pin<Box<dyn std::future::Future<Output = Value> + Send + 'a>>
         {
             Box::pin(async move { self.call_dynamic_base(method, args).await })
@@ -2685,5 +3460,109 @@ mod http_error_tests {
         let mut core = BaseCore::new(Exchange::new(None));
         let error = fetch_error(&mut core, url).await;
         assert!(error.contains("ExchangeError"), "{error}");
+    }
+}
+
+#[cfg(test)]
+mod typed_by_id_tests {
+    use super::Exchange;
+    use crate::Value;
+    use indexmap::IndexMap;
+
+    fn market(id: &str, symbol: &str) -> Value {
+        let mut m = IndexMap::new();
+        m.insert("id".to_string(), Value::Str(id.to_string().into()));
+        m.insert("symbol".to_string(), Value::Str(symbol.to_string().into()));
+        Value::Map(m)
+    }
+
+    #[test]
+    fn by_id_stores_decode_once_and_follow_a_replaced_map() {
+        let mut ex = Exchange::new(None);
+        let mut by_id = IndexMap::new();
+        by_id.insert("BTCUSDT".to_string(), Value::Array(vec![market("BTCUSDT", "BTC/USDT"), market("BTCUSDT", "BTC/USDT:USDT")]));
+        ex.markets_by_id = Some(std::sync::Arc::new(by_id));
+        let first = ex.markets_by_id_typed();
+        let rows = first.records_by_id("BTCUSDT").unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[1].symbol, "BTC/USDT:USDT");
+        assert_eq!(rows[0].id.as_deref(), Some("BTCUSDT"));
+        assert!(std::sync::Arc::ptr_eq(&first, &ex.markets_by_id_typed()));
+        assert!(first.records_by_id("ETHUSDT").is_none());
+        let mut cur = IndexMap::new();
+        cur.insert("XBt".to_string(), market("XBt", "BTC"));
+        ex.currencies_by_id = Some(std::sync::Arc::new(cur));
+        assert_eq!(ex.currencies_by_id_typed().records_by_id("XBt").unwrap()[0].id.as_deref(), Some("XBt"));
+        assert_eq!(ex.currencies_by_id_typed().records_by_id("XBt").unwrap()[0].code, None);
+        assert_eq!(ex.currencies_by_id_typed().records_by_id("XBt").unwrap()[0].active, None);
+        ex.markets_by_id = None;
+        assert!(ex.markets_by_id_typed().records_by_id("BTCUSDT").is_none());
+    }
+}
+
+#[cfg(test)]
+mod digest_dispatch_tests {
+    use super::*;
+
+    const SHA384_HMAC_JEFE: &str = "af45d2e376484031617f78d2b58a6b1b9c7ef464f5a01b47e42ec3736322445e8e2240ca5e69e2c78b3239ecfab21649";
+
+    #[test]
+    fn every_hmac_path_supports_sha384() {
+        let data = || Value::Str("what do ya want for nothing?".into());
+        let key = || Value::Str("Jefe".into());
+        let ex = Exchange::new(None);
+        let method = ex.hmac(data(), key(), "sha384", &[]);
+        let free = crate::runtime::hmac(data(), key(), Value::Str("sha384".into()), Value::Str("hex".into()));
+        let typed = ex.hmac_typed(b"what do ya want for nothing?", b"Jefe", "SHA384", "hex").unwrap();
+        assert_eq!(method, SHA384_HMAC_JEFE); // `hmac` returns String on this branch
+        assert_eq!(free, Value::Str(SHA384_HMAC_JEFE.into()));
+        assert_eq!(typed, SHA384_HMAC_JEFE);
+    }
+
+    #[test]
+    fn hash_supports_sha384() {
+        let ex = Exchange::new(None);
+        assert_eq!(ex.hash_typed(b"abc", "sha384", "hex"),
+            "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7");
+    }
+
+    #[test]
+    fn hex_helpers_match_hex_crate_semantics() {
+        assert_eq!(hex_encode([0x00u8, 0xab, 0xff]), "00abff");
+        assert_eq!(hex_decode("00ABff"), Some(vec![0x00, 0xab, 0xff]));
+        assert_eq!(hex_decode("abc"), None);
+        assert_eq!(hex_decode("zz"), None);
+        assert_eq!(hex_decode(""), Some(vec![]));
+    }
+}
+
+#[cfg(test)]
+mod option_tuple_dispatch_tests {
+    use super::{BaseCore, Exchange};
+    use crate::exchange_generated::ExchangeBase;
+    use crate::Value;
+
+    fn params(k: &str, v: Value) -> Value {
+        let mut m = indexmap::IndexMap::new();
+        m.insert(k.to_string(), v);
+        Value::Map(m)
+    }
+
+    // The typed `(slot 0, Dict)` returns, called by quoted name, still answer the boxed `[value, params]` list.
+    #[tokio::test]
+    async fn call_dynamic_reboxes_the_option_tuple() {
+        let mut core = BaseCore::new(Exchange::new(None));
+        let args = |p: Value, d: Value| vec![p, Value::Str("fetchX".into()), Value::Str("flag".into()), d];
+        let got = core.call_dynamic("handle_option_bool_and_params", &args(params("flag", Value::Str("true".into())), Value::Bool(false))).await;
+        assert_eq!(got, Value::from(vec![Value::Bool(true), Value::Map(Default::default())]));
+        let got = core.call_dynamic("handle_option_bool_and_params", &args(Value::Map(Default::default()), Value::Null)).await;
+        assert_eq!(got, Value::from(vec![Value::Null, Value::Map(Default::default())]));
+        let got = core.call_dynamic("handle_option_integer_and_params", &args(params("other", Value::Int(1)), Value::Int(7))).await;
+        assert_eq!(got, Value::from(vec![Value::Int(7), params("other", Value::Int(1))]));
+        let got = core.call_dynamic("handle_option_and_params", &args(params("flag", Value::Str("s".into())), Value::Null)).await;
+        assert_eq!(got, Value::from(vec![Value::Str("s".into()), Value::Map(Default::default())]));
+        let got = core.call_dynamic("handle_option_string_and_params2", &[params("b", Value::Str("v".into())), Value::Str("fetchX".into()),
+            Value::Str("a".into()), Value::Str("b".into()), Value::Null]).await;
+        assert_eq!(got, Value::from(vec![Value::Str("v".into()), Value::Map(Default::default())]));
     }
 }

@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\phemex as Exchange;
 
 class phemex extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'phemex',
             'name' => 'Phemex',
@@ -718,7 +718,8 @@ class phemex extends Exchange {
         if ($settleId !== $quoteId) {
             $inverse = true;
             // some unhandled cases
-            if (!(is_array($market) && array_key_exists('baseCurrency' ?? '', $market)) && $base === $quote) {
+            $marketBaseCurrency = $this->safe_string($market, 'baseCurrency');
+            if (($marketBaseCurrency === null) && $base === $quote) {
                 $base = $settle;
             }
         }
@@ -1103,12 +1104,12 @@ class phemex extends Exchange {
         //     }
         //
         $v2ProductsData = $this->safe_dict($v2Products, 'data', array());
-        $products = $this->safe_list($v2ProductsData, 'products', array());
+        $spotProducts = $this->safe_list($v2ProductsData, 'products', array());
         $perpetualProductsV2 = $this->safe_list($v2ProductsData, 'perpProductsV2', array());
-        $products = $this->array_concat($products, $perpetualProductsV2);
-        $riskLimits = $this->safe_list($v2ProductsData, 'riskLimits', array());
+        $products = $this->array_concat($spotProducts, $perpetualProductsV2);
+        $riskLimitsV1 = $this->safe_list($v2ProductsData, 'riskLimits', array());
         $riskLimitsV2 = $this->safe_list($v2ProductsData, 'riskLimitsV2', array());
-        $riskLimits = $this->array_concat($riskLimits, $riskLimitsV2);
+        $riskLimits = $this->array_concat($riskLimitsV1, $riskLimitsV2);
         $currencies = $this->safe_list($v2ProductsData, 'currencies', array());
         $riskLimitsById = $this->index_by($riskLimits, 'symbol');
         $v1ProductsById = $this->index_by($v1ProductsData, 'symbol');
@@ -1123,16 +1124,18 @@ class phemex extends Exchange {
                 $market = $this->extend($market, $riskLimitValues);
                 $v1ProductsValues = $this->safe_dict($v1ProductsById, $id, array());
                 $market = $this->extend($market, $v1ProductsValues);
-                $market = $this->parse_swap_market($market);
+                $swapMarket = $this->parse_swap_market($market);
+                if ($swapMarket !== null) {
+                    $result[] = $swapMarket;
+                }
             } else {
                 $baseCurrency = $this->safe_string($market, 'baseCurrency');
                 $currencyValues = $this->safe_dict($currenciesByCode, $baseCurrency, array());
                 $valueScale = $this->safe_string($currencyValues, 'valueScale', '8');
-                $market = $this->extend($market, array( 'valueScale' => $valueScale ));
-                $market = $this->parse_spot_market($market);
-            }
-            if ($market !== null) {
-                $result[] = $market;
+                $spotMarket = $this->parse_spot_market($this->extend($market, array( 'valueScale' => $valueScale )));
+                if ($spotMarket !== null) {
+                    $result[] = $spotMarket;
+                }
             }
         }
         return $result;
@@ -1168,7 +1171,7 @@ class phemex extends Exchange {
         $id = $this->safe_string($rawCurrency, 'currency');
         $code = $this->safe_currency_code($id);
         $valueScaleString = $this->safe_string($rawCurrency, 'valueScale');
-        $valueScale = intval($valueScaleString);
+        $valueScale = $this->safe_integer($rawCurrency, 'valueScale');
         $minValueEv = $this->safe_string($rawCurrency, 'minValueEv');
         $maxValueEv = $this->safe_string($rawCurrency, 'maxValueEv');
         $minAmount = null;
@@ -1211,8 +1214,8 @@ class phemex extends Exchange {
             throw new ArgumentsRequired($this->id . ' customParseBidAsk() requires a market argument');
         }
         $amount = $this->safe_string($bidask, $amountKey);
-        if ($market['spot'] === true) {
-            $amount = $this->from_ev($amount, $market);
+        if ($this->safe_bool($market, 'spot', false)) {
+            $amount = $this->from_ev($this->safe_string($bidask, $amountKey), $market);
         }
         return array(
             $this->parse_number($this->from_ep($this->safe_string($bidask, $priceKey), $market)),
@@ -1235,10 +1238,9 @@ class phemex extends Exchange {
             for ($k = 0; $k < count($bidasks); $k++) {
                 $orders[] = $this->custom_parse_bid_ask($bidasks[$k], $priceKey, $amountKey, $market);
             }
-            $result[$side] = $orders;
+            $descending = ($i === 0);
+            $result[$side] = $this->sort_by($orders, 0, $descending);
         }
-        $result[$bidsKey] = $this->sort_by($result[$bidsKey], 0, true);
-        $result[$asksKey] = $this->sort_by($result[$asksKey], 0);
         return $result;
     }
 
@@ -1263,7 +1265,7 @@ class phemex extends Exchange {
         );
         $marketSettle = $this->safe_string($market, 'settle');
         $isStableSettled = ($marketSettle === 'USDT') || ($marketSettle === 'USDC');
-        if (($market['linear'] === true) && $isStableSettled) {
+        if (($this->safe_bool($market, 'linear', false)) && $isStableSettled) {
             $response = $this->v2GetMdV2Orderbook($this->extend($request, $params));
         } else {
             if (($limit !== null) && ($limit <= 30)) {
@@ -1306,60 +1308,60 @@ class phemex extends Exchange {
     }
 
     public function to_en(mixed $n, ?int $scale): ?float {
-        if (($n === null) || ($scale === null)) {
+        $stringN = $this->number_to_string($n);
+        if (($stringN === null) || ($scale === null)) {
             return null;
         }
-        $stringN = $this->number_to_string($n);
         $precise = new Precise($stringN);
-        $precise->decimals = $this->sum($precise->decimals, $scale * -1);
+        $precise->decimals = $this->sum($precise->decimals, $this->parse_to_int($scale * -1));
         $precise->reduce();
         $preciseString = (string) $precise;
         return $this->parse_to_numeric($preciseString);
     }
 
     public function to_ev(mixed $amount, ?array $market = null) {
-        if (($amount === null) || ($market === null)) {
+        if ($market === null) {
             return $amount;
         }
-        return $this->to_en($amount, $this->safe_integer($market, 'valueScale'));
+        return $this->to_en($amount, $this->safe_integer($this->safe_dict($market, 'info'), 'valueScale'));
     }
 
     public function to_ep(mixed $price, ?array $market = null) {
-        if (($price === null) || ($market === null)) {
+        if ($market === null) {
             return $price;
         }
-        return $this->to_en($price, $this->safe_integer($market, 'priceScale'));
+        return $this->to_en($price, $this->safe_integer($this->safe_dict($market, 'info'), 'priceScale'));
     }
 
-    public function from_en(mixed $en, mixed $scale): ?string {
+    public function from_en(?string $en, ?int $scale): ?string {
         if ($en === null || $scale === null) {
             return null;
         }
         $precise = new Precise($en);
-        $precise->decimals = $this->sum($precise->decimals, $scale);
+        $precise->decimals = $this->sum($precise->decimals, $this->parse_to_int($scale));
         $precise->reduce();
         return (string) $precise;
     }
 
-    public function from_ep(mixed $ep, ?array $market = null) {
+    public function from_ep(?string $ep, ?array $market = null): ?string {
         if (($ep === null) || ($market === null)) {
             return $ep;
         }
-        return $this->from_en($ep, $this->safe_integer($market, 'priceScale'));
+        return $this->from_en($ep, $this->safe_integer($this->safe_dict($market, 'info'), 'priceScale'));
     }
 
-    public function from_ev(mixed $ev, ?array $market = null) {
+    public function from_ev(?string $ev, ?array $market = null): ?string {
         if (($ev === null) || ($market === null)) {
             return $ev;
         }
-        return $this->from_en($ev, $this->safe_integer($market, 'valueScale'));
+        return $this->from_en($ev, $this->safe_integer($this->safe_dict($market, 'info'), 'valueScale'));
     }
 
-    public function from_er(mixed $er, ?array $market = null) {
+    public function from_er(?string $er, ?array $market = null): ?string {
         if (($er === null) || ($market === null)) {
             return $er;
         }
-        return $this->from_en($er, $this->safe_integer($market, 'ratioScale'));
+        return $this->from_en($er, $this->safe_integer($this->safe_dict($market, 'info'), 'ratioScale'));
     }
 
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
@@ -1377,7 +1379,7 @@ class phemex extends Exchange {
         //     ]
         //
         $baseVolume = null;
-        if (($market !== null) && ($market['spot'] === true)) {
+        if (($market !== null) && ($this->safe_bool($market, 'spot', false))) {
             $baseVolume = $this->parse_number($this->from_ev($this->safe_string($ohlcv, 7), $market));
         } else {
             $baseVolume = $this->safe_number($ohlcv, 7);
@@ -1420,7 +1422,7 @@ class phemex extends Exchange {
         $paramsOmitted = $this->omit($params, array( 'until' ));
         $marketSettle = $this->safe_string($market, 'settle');
         $isStableSettled = ($marketSettle === 'USDT') || ($marketSettle === 'USDC');
-        $usesSpecialFromToEndpoint = ((($market['linear'] === true) || $isStableSettled)) && (($since !== null) || ($until !== null));
+        $usesSpecialFromToEndpoint = ((($this->safe_bool($market, 'linear', false)) || $isStableSettled)) && (($since !== null) || ($until !== null));
         $maxLimit = 1000;
         if ($usesSpecialFromToEndpoint) {
             $maxLimit = 2000;
@@ -1428,11 +1430,11 @@ class phemex extends Exchange {
         $limitResolved = ($limit === null) ? $maxLimit : min($limit, $maxLimit);
         $request['limit'] = $limitResolved;
         $sinceSeconds = null;
-        if (($market['linear'] === true) || $isStableSettled) {
+        if (($this->safe_bool($market, 'linear', false)) || $isStableSettled) {
             if (($until !== null) || ($since !== null)) {
                 $candleDuration = $this->parse_timeframe($timeframe);
                 if ($since !== null) {
-                    $fromSeconds = (int) round($since / 1000);
+                    $fromSeconds = $this->parse_to_int((int) round($since / 1000));
                     $sinceSeconds = $fromSeconds;
                     $request['from'] = $fromSeconds;
                     if ($until !== null) {
@@ -1440,12 +1442,12 @@ class phemex extends Exchange {
                     } else {
                         // when since is defined 'to' is mandatory
                         $now = $this->seconds();
-                        $to = $this->parse_to_int($fromSeconds . ($maxLimit * $candleDuration));
+                        $to = $this->parse_to_int($this->parse_to_int($fromSeconds) . ($maxLimit * $candleDuration));
                         $request['to'] = ($to > $now) ? $now : $to;
                     }
                 } elseif ($until !== null) {
                     // when 'to' is defined since is mandatory
-                    $untilSeconds = (int) round($until / 1000);
+                    $untilSeconds = $this->parse_to_int((int) round($until / 1000));
                     $sinceSeconds = $untilSeconds - ($maxLimit * $candleDuration);
                     $request['from'] = $sinceSeconds;
                     $request['to'] = $untilSeconds;
@@ -1537,12 +1539,13 @@ class phemex extends Exchange {
         //
         $marketId = $this->safe_string($ticker, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer_product($ticker, 'timestamp', 0.000001);
         $last = $this->from_ep($this->safe_string_2($ticker, 'lastEp', 'closeRp'), $marketResolved);
         $quoteVolume = $this->from_er($this->safe_string_2($ticker, 'turnoverEv', 'turnoverRv'), $marketResolved);
-        $baseVolume = $this->safe_string($ticker, 'volume');
-        if ($baseVolume === null) {
+        $volume = $this->safe_string($ticker, 'volume');
+        $baseVolume = $volume;
+        if ($volume === null) {
             $baseVolume = $this->from_ev($this->safe_string_2($ticker, 'volumeEv', 'volumeRq'), $marketResolved);
         }
         $open = $this->from_ep($this->safe_string($ticker, 'openEp'), $marketResolved);
@@ -1588,8 +1591,8 @@ class phemex extends Exchange {
             'symbol' => $market['id'],
             // 'id': 123456789, // optional request id
         );
-        if ($market['swap'] === true) {
-            if (($market['inverse'] === true) || $market['settle'] === 'USD') {
+        if ($this->safe_bool($market, 'swap', false)) {
+            if (($this->safe_bool($market, 'inverse', false)) || $market['settle'] === 'USD') {
                 $response = $this->v1GetMdTicker24hr($this->extend($request, $params));
             } else {
                 $response = $this->v2GetMdV2Ticker24hr($this->extend($request, $params));
@@ -1701,7 +1704,7 @@ class phemex extends Exchange {
         );
         $marketSettle = $this->safe_string($market, 'settle');
         $isStableSettled = ($marketSettle === 'USDT') || ($marketSettle === 'USDC');
-        if (($market['linear'] === true) && $isStableSettled) {
+        if (($this->safe_bool($market, 'linear', false)) && $isStableSettled) {
             $response = $this->v2GetMdV2Trade($this->extend($request, $params));
         } else {
             $response = $this->v1GetMdTrade($this->extend($request, $params));
@@ -1919,7 +1922,7 @@ class phemex extends Exchange {
         $feeCurrencyCode = null;
         $marketId = $this->safe_string($trade, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $orderId = null;
         $takerOrMaker = null;
         if ((gettype($trade) === 'array' && array_keys($trade) === array_keys(array_keys($trade)))) {
@@ -1929,11 +1932,16 @@ class phemex extends Exchange {
                 $id = $this->safe_string($trade, $tradeLength - 4);
             }
             $side = $this->safe_string_lower($trade, $tradeLength - 3);
-            $priceString = $this->safe_string($trade, $tradeLength - 2);
-            $amountString = $this->safe_string($trade, $tradeLength - 1);
-            if ((is_float($trade[$tradeLength - 2]) || is_int($trade[$tradeLength - 2]))) {
-                $priceString = $this->from_ep($priceString, $marketResolved);
-                $amountString = $this->from_ev($amountString, $marketResolved);
+            $priceIndex = $tradeLength - 2;
+            $amountIndex = $tradeLength - 1;
+            $priceString = $this->safe_string($trade, $priceIndex);
+            $amountString = $this->safe_string($trade, $amountIndex);
+            // v1 rows (spot, inverse, USD-settled) carry scaled integers, v2 USDT/USDC rows carry plain strings
+            $tradeSettle = $this->safe_string($marketResolved, 'settle');
+            $isStableSettled = ($tradeSettle === 'USDT') || ($tradeSettle === 'USDC');
+            if (!$isStableSettled) {
+                $priceString = $this->from_ep($this->safe_string($trade, $priceIndex), $marketResolved);
+                $amountString = $this->from_ev($this->safe_string($trade, $amountIndex), $marketResolved);
             }
         } else {
             $timestamp = $this->safe_integer_product($trade, 'transactTimeNs', 0.000001);
@@ -1958,11 +1966,12 @@ class phemex extends Exchange {
                 $priceString = $this->safe_string($trade, 'execPriceRp');
                 $amountString = $this->safe_string($trade, 'execQtyRq');
                 $costString = $this->safe_string($trade, 'execValueRv');
-                $feeCostString = $this->omit_zero($this->safe_string($trade, 'execFeeRv'));
+                $execFeeRv = $this->omit_zero($this->safe_string($trade, 'execFeeRv'));
                 $feeRateString = $this->safe_string($trade, 'feeRateRr');
-                if ($feeCostString !== null) {
+                if ($execFeeRv !== null) {
                     $currencyId = $this->safe_string($trade, 'currency');
                     $feeCurrencyCode = $this->safe_currency_code($currencyId);
+                    $feeCostString = $execFeeRv;
                 } else {
                     $ptFeeRv = $this->omit_zero($this->safe_string($trade, 'ptFeeRv'));
                     if ($ptFeeRv !== null) {
@@ -1981,10 +1990,10 @@ class phemex extends Exchange {
                 $amountString = $this->from_ev($this->safe_string($trade, 'execBaseQtyEv'), $marketResolved);
                 $amountString = $this->safe_string($trade, 'execQty', $amountString);
                 $costString = $this->from_er($this->safe_string_2($trade, 'execQuoteQtyEv', 'execValueEv'), $marketResolved);
-                $feeCostString = $this->from_er($this->omit_zero($this->safe_string($trade, 'execFeeEv')), $marketResolved);
+                $feeCostString = $this->omit_zero($this->from_er($this->safe_string($trade, 'execFeeEv'), $marketResolved));
                 if ($feeCostString !== null) {
                     $feeRateString = $this->from_er($this->safe_string($trade, 'feeRateEr'), $marketResolved);
-                    if ($marketResolved['spot'] === true) {
+                    if ($this->safe_bool($marketResolved, 'spot', false)) {
                         $feeCurrencyCode = $this->safe_currency_code($this->safe_string($trade, 'feeCurrency'));
                     } else {
                         $info = $this->safe_dict($marketResolved, 'info');
@@ -1994,9 +2003,10 @@ class phemex extends Exchange {
                         }
                     }
                 } else {
-                    $feeCostString = $this->safe_string($trade, 'ptFeeRv');
-                    if ($feeCostString !== null) {
+                    $ptFeeRvString = $this->safe_string($trade, 'ptFeeRv');
+                    if ($ptFeeRvString !== null) {
                         $feeCurrencyCode = 'PT';
+                        $feeCostString = $ptFeeRvString;
                     }
                 }
             }
@@ -2416,7 +2426,7 @@ class phemex extends Exchange {
         }
         $marketId = $this->safe_string($order, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $price = $this->from_ep($this->safe_string($order, 'priceEp'), $marketResolved);
         $amount = $this->from_ev($this->safe_string($order, 'baseQtyEv'), $marketResolved);
         $remaining = $this->omit_zero($this->from_ev($this->safe_string($order, 'leavesBaseQtyEv'), $marketResolved));
@@ -2584,8 +2594,9 @@ class phemex extends Exchange {
         $status = $this->parse_order_status($this->safe_string($order, 'ordStatus'));
         $side = $this->parse_order_side($this->safe_string_lower($order, 'side'));
         $type = $this->parse_order_type($this->safe_string($order, 'orderType'));
-        $price = $this->safe_string($order, 'priceRp');
-        if ($price === null) {
+        $priceRp = $this->safe_string($order, 'priceRp');
+        $price = $priceRp;
+        if ($priceRp === null) {
             $price = $this->from_ep($this->safe_string($order, 'priceEp'), $marketResolved);
         }
         $amount = $this->safe_number_2($order, 'orderQty', 'orderQtyRq');
@@ -2736,7 +2747,7 @@ class phemex extends Exchange {
         } else {
             $request['clOrdID'] = $clientOrderId;
         }
-        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array( 'clOrdID', 'clientOrderId' )) : $params;
+        $paramsOmitted = $this->omit($params, array( 'clOrdID', 'clientOrderId' ));
         $triggerPrice = $this->safe_string_n($paramsOmitted, array( 'stopPx', 'stopPrice', 'triggerPrice' ));
         if ($triggerPrice !== null) {
             if ($isStableSettled) {
@@ -2746,7 +2757,7 @@ class phemex extends Exchange {
             }
         }
         $orderParams = $this->omit($paramsOmitted, array( 'stopPx', 'stopPrice', 'stopLoss', 'takeProfit', 'triggerPrice' ));
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             $qtyType = $this->safe_string($orderParams, 'qtyType', 'ByBase');
             if (($typeValue === 'Market') || ($typeValue === 'Stop') || ($typeValue === 'MarketIfTouched')) {
                 if ($price !== null) {
@@ -2763,7 +2774,11 @@ class phemex extends Exchange {
             }
             $request['qtyType'] = $qtyType;
             if ($qtyType === 'ByQuote') {
-                $cost = $this->safe_number($orderParams, 'cost');
+                $costParam = $this->safe_number($orderParams, 'cost');
+                $cost = $amount;
+                if ($costParam !== null) {
+                    $cost = $this->safe_number($orderParams, 'cost');
+                }
                 $orderParams = $this->omit($orderParams, 'cost');
                 if ($this->safe_bool($this->options, 'createOrderByQuoteRequiresPrice', false)) {
                     if ($price !== null) {
@@ -2771,18 +2786,17 @@ class phemex extends Exchange {
                         $priceString = $this->number_to_string($price);
                         $quoteAmount = Precise::string_mul($amountString, $priceString);
                         $cost = $this->parse_number($quoteAmount);
-                    } elseif ($cost === null) {
+                    } elseif ($costParam === null) {
                         throw new ArgumentsRequired($this->id . ' createOrder() ' . $qtyType . ' requires a price argument or a cost parameter');
                     }
                 }
-                $cost = ($cost === null) ? $amount : $cost;
                 $costString = $this->cost_to_precision($symbol, $cost);
                 $request['quoteQtyEv'] = $this->to_ev($costString, $market);
             } else {
                 $amountString = $this->amount_to_precision($symbol, $amount);
                 $request['baseQtyEv'] = $this->to_ev($amountString, $market);
             }
-        } elseif ($market['swap'] === true) {
+        } elseif ($this->safe_bool($market, 'swap', false)) {
             $hedged = $this->safe_bool($orderParams, 'hedged', false);
             $orderParams = $this->omit($orderParams, 'hedged');
             $posSide = $this->safe_string_lower($orderParams, 'posSide');
@@ -2803,8 +2817,8 @@ class phemex extends Exchange {
                     $posSide = 'Merged';
                 }
             }
-            $posSide = $this->capitalize($posSide);
-            $request['posSide'] = $posSide;
+            $posSideCapitalized = $this->capitalize($posSide);
+            $request['posSide'] = $posSideCapitalized;
             if ($isStableSettled) {
                 $request['orderQtyRq'] = $this->amount_to_precision($symbol, $amount);
             } else {
@@ -2903,7 +2917,7 @@ class phemex extends Exchange {
         }
         if ($isStableSettled) {
             $response = $this->privatePostGOrders($this->extend($request, $orderParams));
-        } elseif ($market['contract'] === true) {
+        } elseif ($this->safe_bool($market, 'contract', false)) {
             $response = $this->privatePostOrders($this->extend($request, $orderParams));
         } else {
             $response = $this->privatePostSpotOrders($this->extend($request, $orderParams));
@@ -2985,7 +2999,7 @@ class phemex extends Exchange {
         //     }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
@@ -3008,6 +3022,7 @@ class phemex extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $precisionSymbol = $this->safe_string($market, 'symbol', '');
         $request = array(
             'symbol' => $market['id'],
         );
@@ -3022,7 +3037,7 @@ class phemex extends Exchange {
         }
         if ($price !== null) {
             if ($isStableSettled) {
-                $request['priceRp'] = $this->price_to_precision($market['symbol'], $price);
+                $request['priceRp'] = $this->price_to_precision($precisionSymbol, $price);
             } else {
                 $request['priceEp'] = $this->to_ep($price, $market);
             }
@@ -3034,7 +3049,7 @@ class phemex extends Exchange {
             $request['baseQtyEV'] = $finalQty;
         } elseif ($amount !== null) {
             if ($isStableSettled) {
-                $request['orderQtyRq'] = $this->amount_to_precision($market['symbol'], $amount);
+                $request['orderQtyRq'] = $this->amount_to_precision($precisionSymbol, $amount);
             } else {
                 $request['baseQtyEV'] = $this->to_ev($amount, $market);
             }
@@ -3054,13 +3069,13 @@ class phemex extends Exchange {
                 $request['posSide'] = 'Merged';
             }
             $response = $this->privatePutGOrdersReplace($this->extend($request, $paramsOmitted3));
-        } elseif ($market['swap'] === true) {
+        } elseif ($this->safe_bool($market, 'swap', false)) {
             $response = $this->privatePutOrdersReplace($this->extend($request, $paramsOmitted3));
         } else {
             $response = $this->privatePutSpotOrders($this->extend($request, $paramsOmitted3));
         }
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -3099,13 +3114,13 @@ class phemex extends Exchange {
                 $request['posSide'] = 'Merged';
             }
             $response = $this->privateDeleteGOrdersCancel($this->extend($request, $paramsOmitted));
-        } elseif ($market['swap'] === true) {
+        } elseif ($this->safe_bool($market, 'swap', false)) {
             $response = $this->privateDeleteOrdersCancel($this->extend($request, $paramsOmitted));
         } else {
             $response = $this->privateDeleteSpotOrders($this->extend($request, $paramsOmitted));
         }
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
@@ -3145,7 +3160,7 @@ class phemex extends Exchange {
             //        data: '1'
             //    }
             //
-        } elseif ($market['swap'] === true) {
+        } elseif ($this->safe_bool($market, 'swap', false)) {
             $response = $this->privateDeleteOrdersAll($this->extend($request, $paramsOmitted));
             //
             //    {
@@ -3204,7 +3219,7 @@ class phemex extends Exchange {
         $marketSettle = $this->safe_string($market, 'settle');
         if ($marketSettle === 'USDT' || $marketSettle === 'USDC') {
             $response = $this->privateGetApiDataGFuturesOrdersByOrderId($this->extend($request, $paramsOmitted));
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $response = $this->privateGetApiDataSpotsOrdersByOrderId($this->extend($request, $paramsOmitted));
         } else {
             $response = $this->privateGetExchangeOrder($this->extend($request, $paramsOmitted));
@@ -3221,7 +3236,7 @@ class phemex extends Exchange {
                 }
             }
             $order = $this->safe_dict($data, 0, array());
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $rows = $this->safe_list($data, 'rows', array());
             $numRows = count($rows);
             if ($numRows < 1) {
@@ -3233,7 +3248,7 @@ class phemex extends Exchange {
             }
             $order = $this->safe_dict($rows, 0, array());
         }
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -3268,7 +3283,7 @@ class phemex extends Exchange {
         if ($marketSettle === 'USDT' || $marketSettle === 'USDC') {
             $request['currency'] = $marketSettle;
             $response = $this->privateGetExchangeOrderV2OrderList($this->extend($request, $params));
-        } elseif ($market['swap'] === true) {
+        } elseif ($this->safe_bool($market, 'swap', false)) {
             $response = $this->privateGetExchangeOrderList($this->extend($request, $params));
         } else {
             $response = $this->privateGetApiDataSpotsOrders($this->extend($request, $params));
@@ -3309,7 +3324,7 @@ class phemex extends Exchange {
         try {
             if ($marketSettle === 'USDT' || $marketSettle === 'USDC') {
                 $response = $this->privateGetGOrdersActiveList($this->extend($request, $params));
-            } elseif ($market['swap'] === true) {
+            } elseif ($this->safe_bool($market, 'swap', false)) {
                 $response = $this->privateGetOrdersActiveList($this->extend($request, $params));
             } else {
                 $response = $this->privateGetSpotOrders($this->extend($request, $params));
@@ -3320,13 +3335,13 @@ class phemex extends Exchange {
             }
             throw $e;
         }
-        $data = $this->safe_value($response, 'data', array());
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
-            return $this->parse_orders($data, $market, $since, $limit);
-        } else {
-            $rows = $this->safe_list($data, 'rows', array());
-            return $this->parse_orders($rows, $market, $since, $limit);
+        $dataList = $this->safe_list($response, 'data');
+        if ($dataList !== null) {
+            return $this->parse_orders($dataList, $market, $since, $limit);
         }
+        $dataDict = $this->safe_dict($response, 'data');
+        $rows = $this->safe_list($dataDict, 'rows', array());
+        return $this->parse_orders($rows, $market, $since, $limit);
     }
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -3366,7 +3381,7 @@ class phemex extends Exchange {
         if (($symbol === null) || ($this->safe_string($market, 'settle') === 'USDT')) {
             $request['currency'] = $this->safe_string($params, 'settle', 'USDT');
             $response = $this->privateGetExchangeOrderV2OrderList($this->extend($request, $params));
-        } elseif ($market !== null && ($market['swap'] === true)) {
+        } elseif ($market !== null && ($this->safe_bool($market, 'swap', false))) {
             $response = $this->privateGetExchangeOrderList($this->extend($request, $params));
         } else {
             $response = $this->privateGetExchangeSpotOrder($this->extend($request, $params));
@@ -3407,13 +3422,13 @@ class phemex extends Exchange {
         //         }
         //     }
         //
-        $data = $this->safe_value($response, 'data', array());
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
-            return $this->parse_orders($data, $market, $since, $limit);
-        } else {
-            $rows = $this->safe_list($data, 'rows', array());
-            return $this->parse_orders($rows, $market, $since, $limit);
+        $dataList = $this->safe_list($response, 'data');
+        if ($dataList !== null) {
+            return $this->parse_orders($dataList, $market, $since, $limit);
         }
+        $dataDict = $this->safe_dict($response, 'data');
+        $rows = $this->safe_list($dataDict, 'rows', array());
+        return $this->parse_orders($rows, $market, $since, $limit);
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -3806,11 +3821,10 @@ class phemex extends Exchange {
         //
         $id = $this->safe_string($transaction, 'id');
         $address = $this->safe_string($transaction, 'address');
-        $tag = null;
         $txid = $this->safe_string($transaction, 'txHash');
         $currencyId = $this->safe_string($transaction, 'currency');
         $currencyResolved = $this->safe_currency($currencyId, $currency);
-        $code = $currencyResolved['code'];
+        $code = $this->safe_string($currencyResolved, 'code');
         $networkId = $this->safe_string($transaction, 'chainName');
         $timestamp = $this->safe_integer_n($transaction, array( 'createdAt', 'submitedAt', 'submittedAt' ));
         $type = $this->safe_string_lower($transaction, 'type');
@@ -3841,8 +3855,8 @@ class phemex extends Exchange {
             'address' => $address,
             'addressTo' => $address,
             'addressFrom' => null,
-            'tag' => $tag,
-            'tagTo' => $tag,
+            'tag' => null,
+            'tagTo' => null,
             'tagFrom' => null,
             'type' => $type,
             'amount' => $amount,
@@ -4149,7 +4163,7 @@ class phemex extends Exchange {
         //
         $marketId = $this->safe_string($position, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $collateral = $this->safe_string_2($position, 'positionMargin', 'positionMarginRv');
         $notionalString = $this->safe_string_2($position, 'value', 'valueRv');
         $maintenanceMarginPercentageString = $this->safe_string_2($position, 'maintMarginReq', 'maintMarginReqRr');
@@ -4174,7 +4188,7 @@ class phemex extends Exchange {
         // Linear long contract:  unRealizedPnl = (posSize * contractSize) * markPrice - (posSize * contractSize) * avgEntryPrice
         // Linear short contract:  unRealizedPnl = (posSize * contractSize) * avgEntryPrice - (posSize * contractSize) * markPrice
         $priceDiff = null;
-        if ($marketResolved['linear'] === true) {
+        if ($this->safe_bool($marketResolved, 'linear', false)) {
             if ($side === 'long') {
                 $priceDiff = Precise::string_sub($markPriceString, $entryPriceString);
             } else {
@@ -4192,7 +4206,7 @@ class phemex extends Exchange {
         // the unrealizedPnl is only available in a specific endpoint which much higher RL limits
         $apiUnrealizedPnl = $this->safe_string($position, 'unRealisedPnlRv', $unrealizedPnl);
         $marginRatio = Precise::string_div($maintenanceMarginString, $collateral);
-        $isCross = $this->safe_bool($position, 'crossMargin');
+        $isCross = $this->safe_bool($position, 'crossMargin', false);
         $timestamp = $this->safe_integer($position, 'openedTimeNs');
         $lastUpdateTimestamp = $this->safe_integer($position, 'updatedTimeNs', $this->safe_integer_product($position, 'transactTimeNs', 0.000001));
         return $this->safe_position(array(
@@ -4219,7 +4233,7 @@ class phemex extends Exchange {
             'marginRatio' => $this->parse_number($marginRatio),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'marginMode' => ($isCross === true) ? 'cross' : 'isolated',
+            'marginMode' => $isCross ? 'cross' : 'isolated',
             'side' => $side,
             'hedged' => $this->safe_string($position, 'posMode') === 'Hedged',
             'percentage' => null,
@@ -4308,7 +4322,7 @@ class phemex extends Exchange {
         return $result;
     }
 
-    public function parse_funding_fee_to_precision(mixed $value, ?array $market = null, ?string $currencyCode = null) {
+    public function parse_funding_fee_to_precision(?string $value, ?array $market = null, ?string $currencyCode = null): mixed {
         if ($value === null || $currencyCode === null || $market === null) {
             return $value;
         }
@@ -4335,14 +4349,14 @@ class phemex extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadSymbol($this->id . ' fetchFundingRate() supports swap contracts only');
         }
         $request = array(
             'symbol' => $market['id'],
         );
         $response = array();
-        if ($market['linear'] !== true) {
+        if (!$this->safe_bool($market, 'linear', false)) {
             $response = $this->v1GetMdTicker24hr($this->extend($request, $params));
         } else {
             $response = $this->v2GetMdV2Ticker24hr($this->extend($request, $params));
@@ -4374,7 +4388,7 @@ class phemex extends Exchange {
         return $this->parse_funding_rate($result, $market);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //     {
         //         "askEp": 2332500,
@@ -4422,16 +4436,16 @@ class phemex extends Exchange {
         return array(
             'info' => $contract,
             'symbol' => $symbol,
-            'markPrice' => $this->safe_number($contract, 'markPriceRp', $markEp),
-            'indexPrice' => $this->safe_number($contract, 'indexPriceRp', $indexEp),
+            'markPrice' => $this->safe_number($contract, 'markPriceRp', $this->parse_number($markEp)),
+            'indexPrice' => $this->safe_number($contract, 'indexPriceRp', $this->parse_number($indexEp)),
             'interestRate' => null,
             'estimatedSettlePrice' => null,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'fundingRate' => $this->safe_number($contract, 'fundingRateRr', $fundingRateEr),
+            'fundingRate' => $this->safe_number($contract, 'fundingRateRr', $this->parse_number($fundingRateEr)),
             'fundingTimestamp' => null,
             'fundingDatetime' => null,
-            'nextFundingRate' => $this->safe_number($contract, 'predFundingRateRr', $nextFundingRateEr),
+            'nextFundingRate' => $this->safe_number($contract, 'predFundingRateRr', $this->parse_number($nextFundingRateEr)),
             'nextFundingTimestamp' => null,
             'nextFundingDatetime' => null,
             'previousFundingRate' => null,
@@ -4489,8 +4503,8 @@ class phemex extends Exchange {
         //     }
         //
         $marketResolved = $this->safe_market(null, $market);
-        $inverse = $this->safe_bool($marketResolved, 'inverse');
-        $codeCurrency = ($inverse === true) ? 'base' : 'quote';
+        $inverse = $this->safe_bool($marketResolved, 'inverse', false);
+        $codeCurrency = $inverse ? 'base' : 'quote';
         return array(
             'info' => $data,
             'symbol' => $this->safe_symbol(null, $marketResolved),
@@ -4523,7 +4537,7 @@ class phemex extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadSymbol($this->id . ' setMarginMode() supports swap contracts only');
         }
         $marginModeValue = strtolower($marginMode);
@@ -4553,7 +4567,7 @@ class phemex extends Exchange {
         return $this->privatePutPositionsLeverage($this->extend($request, $params));
     }
 
-    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()) {
+    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): array {
         /**
          * set $hedged to true or false for a $market
          *
@@ -4702,11 +4716,11 @@ class phemex extends Exchange {
         //
         $marketId = $this->safe_string($info, 'symbol');
         $marketResolved = $this->safe_market($marketId, $market);
-        $riskLimits = ($marketResolved['info']['riskLimits']);
+        $riskLimits = $this->safe_list($marketResolved['info'], 'riskLimits', array());
         $tiers = array();
         $minNotional = 0;
         for ($i = 0; $i < count($riskLimits); $i++) {
-            $tier = $this->safe_dict($riskLimits, $i);
+            $tier = $this->safe_dict($riskLimits, $i, array());
             $maxNotional = $this->safe_integer($tier, 'limit');
             $minNotionalResponse = $minNotional; // java req
             $tiers[] = array(
@@ -4737,27 +4751,25 @@ class phemex extends Exchange {
             }
         }
         $requestBody = null;
-        $privateHeaders = null;
+        $privateHeaders = array();
         if ($apiName === 'private') {
             $this->check_required_credentials();
             $timestamp = $this->seconds();
             $xPhemexRequestExpiry = $this->safe_integer($this->options, 'x-phemex-request-expiry', 60);
             $expiry = $this->sum($timestamp, $xPhemexRequestExpiry);
             $expiryString = (string) $expiry;
-            $privateHeaders = array(
-                'x-phemex-access-token' => $this->apiKey,
-                'x-phemex-request-expiry' => $expiryString,
-            );
+            $privateHeaders['x-phemex-access-token'] = $this->apiKey;
+            $privateHeaders['x-phemex-request-expiry'] = $expiryString;
             $payload = '';
             if ($method === 'POST') {
+                $payload = $this->json($params);
                 $isOrderPlacement = ($path === 'g-orders') || ($path === 'spot/orders') || ($path === 'orders');
                 if ($isOrderPlacement) {
                     if ($this->safe_string($params, 'clOrdID') === null) {
                         $id = $this->safe_string($this->options, 'brokerId', 'CCXT123456');
-                        $params['clOrdID'] = $id . $this->uuid16();
+                        $payload = $this->json($this->extend($params, array( 'clOrdID' => $id . $this->uuid16() )));
                     }
                 }
-                $payload = $this->json($params);
                 $requestBody = $payload;
                 $privateHeaders['Content-Type'] = 'application/json';
             }
@@ -4850,7 +4862,7 @@ class phemex extends Exchange {
         $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
         $fromId = $this->safe_string($accountsByType, $fromAccount, $fromAccount);
         $toId = $this->safe_string($accountsByType, $toAccount, $toAccount);
-        $scaledAmmount = $this->to_ev($amount, $currency);
+        $scaledAmmount = $this->to_en($amount, $this->safe_integer($currency, 'valueScale'));
         $direction = null;
         $transfer = null;
         if ($fromId === 'spot' && $toId === 'future') {
@@ -4902,16 +4914,16 @@ class phemex extends Exchange {
         $transferOptions = $this->safe_dict($this->options, 'transfer', array());
         $fillResponseFromRequest = $this->safe_bool($transferOptions, 'fillResponseFromRequest', true);
         if ($fillResponseFromRequest) {
-            if ($transfer['fromAccount'] === null) {
+            if ($this->safe_string($transfer, 'fromAccount') === null) {
                 $transfer['fromAccount'] = $fromAccount;
             }
-            if ($transfer['toAccount'] === null) {
+            if ($this->safe_string($transfer, 'toAccount') === null) {
                 $transfer['toAccount'] = $toAccount;
             }
-            if ($transfer['amount'] === null) {
+            if ($this->safe_string($transfer, 'amount') === null) {
                 $transfer['amount'] = $amount;
             }
-            if ($transfer['currency'] === null) {
+            if ($this->safe_string($transfer, 'currency') === null) {
                 $transfer['currency'] = $code;
             }
         }
@@ -5021,7 +5033,7 @@ class phemex extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'currency' => $code,
-            'amount' => $amountTransfered,
+            'amount' => $this->parse_number($amountTransfered),
             'fromAccount' => $fromId,
             'toAccount' => $toId,
             'status' => $this->parse_transfer_status($status),
@@ -5061,18 +5073,18 @@ class phemex extends Exchange {
         $market = $this->market($symbol);
         $marketSettle = $this->safe_string($market, 'settle');
         $isUsdtSettled = $marketSettle === 'USDT' || $marketSettle === 'USDC';
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadRequest($this->id . ' fetchFundingRateHistory() supports swap contracts only');
         }
         list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
         if ($paginate) {
-            return $this->fetch_paginated_call_deterministic('fetchFundingRateHistory', $symbol, $since, $limit, '8h', $paramsPaginate, 100);
+            return $this->fetch_paginated_call_dynamic('fetchFundingRateHistory', $symbol, $since, $limit, $paramsPaginate, 100);
         }
         $customSymbol = null;
         if ($isUsdtSettled) {
-            $customSymbol = '.' . $market['id'] . 'FR8H'; // phemex requires a custom symbol for funding rate history
+            $customSymbol = '.' . $this->safe_string($market, 'id', '') . 'FR8H'; // phemex requires a custom symbol for funding rate history
         } else {
-            $customSymbol = '.' . $market['baseId'] . 'FR8H';
+            $customSymbol = '.' . $this->safe_string($market, 'baseId', '') . 'FR8H';
         }
         $request = array(
             'symbol' => $customSymbol,
@@ -5151,7 +5163,7 @@ class phemex extends Exchange {
         $stableCoins = $this->safe_list($this->options, 'stableCoins', array());
         if ($networkId === null) {
             if (!($this->in_array($code, $stableCoins))) {
-                $networkId = $currency['id'];
+                $networkId = $this->safe_string($currency, 'id', $currency['id']);
             } else {
                 throw new ArgumentsRequired($this->id . ' withdraw () requires an extra argument params["network"]');
             }
@@ -5211,7 +5223,7 @@ class phemex extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['contract'] !== true) {
+        if (!$this->safe_bool($market, 'contract', false)) {
             throw new BadRequest($this->id . ' fetchOpenInterest is only supported for contract markets.');
         }
         $request = array(
@@ -5509,7 +5521,7 @@ class phemex extends Exchange {
 
     public function fetch_positions_adl_rank(?array $symbols = null, $params = array()): array {
         /**
-         * fetches the auto deleveraging $rank and risk percentage for a list of $symbols
+         * fetches the auto deleveraging rank and risk percentage for a list of $symbols
          *
          * @see https://phemex-docs.github.io/#query-account-positions
          * @see https://phemex-docs.github.io/#query-trading-account-and-positions
@@ -5712,10 +5724,9 @@ class phemex extends Exchange {
         $ranks = $this->safe_list($data, 'positions', array());
         $result = array();
         for ($i = 0; $i < count($ranks); $i++) {
-            $rank = $ranks[$i];
-            $result[] = $this->parse_adl_rank($rank);
+            $result[] = $this->parse_adl_rank($this->extend(array(), $ranks[$i]));
         }
-        return $this->filter_by_array_adl_ranks($result, 'symbol', $symbolsNormalized, false);
+        return $this->filter_by_array_adl_ranks($result, 'symbol', $symbolsNormalized);
     }
 
     public function parse_adl_rank(array $info, ?array $market = null): array {
@@ -5847,7 +5858,7 @@ class phemex extends Exchange {
         );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

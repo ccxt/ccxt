@@ -5,7 +5,7 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
-from ccxt.base.types import Balances, Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
@@ -26,7 +26,7 @@ from ccxt.base.precise import Precise
 
 class kraken(ccxt.async_support.kraken):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(kraken, self).describe(), {
             'has': {
                 'ws': True,
@@ -137,22 +137,22 @@ class kraken(ccxt.async_support.kraken):
             },
         })
 
-    def order_request_ws(self, method: str, symbol: str, type: str, request: dict, amount: Num, price: Num = None, params: dict = {}) -> list:
+    def order_request_ws(self, method: str, symbol: str, type: str, request: dict, orderParams: dict, amount: Num, price: Num = None, params: dict = {}) -> list:
         isLimitOrder = type.endswith('limit')  # supporting limit, stop-loss-limit, take-profit-limit, etc
         if isLimitOrder:
             if price is None:
                 raise ArgumentsRequired(self.id + ' limit orders require a price argument')
-            request['params']['limit_price'] = self.parse_to_numeric(self.price_to_precision(symbol, price))
+            orderParams['limit_price'] = self.parse_to_numeric(self.price_to_precision(symbol, price))
         isMarket = (type == 'market')
         postOnly, paramsPostOnly = self.handle_post_only(isMarket, False, params)
         if postOnly:
-            request['params']['post_only'] = True
+            orderParams['post_only'] = True
         clientOrderId = self.safe_string(paramsPostOnly, 'clientOrderId')
         if clientOrderId is not None:
-            request['params']['cl_ord_id'] = clientOrderId
+            orderParams['cl_ord_id'] = clientOrderId
         cost = self.safe_string(paramsPostOnly, 'cost')
         if cost is not None:
-            request['params']['order_qty'] = self.parse_to_numeric(self.cost_to_precision(symbol, cost))
+            orderParams['order_qty'] = self.parse_to_numeric(self.cost_to_precision(symbol, cost))
         stopLoss = self.safe_dict(paramsPostOnly, 'stopLoss', {})
         takeProfit = self.safe_dict(paramsPostOnly, 'takeProfit', {})
         presetStopLoss = self.safe_string(stopLoss, 'triggerPrice')
@@ -190,78 +190,82 @@ class kraken(ccxt.async_support.kraken):
         if isTrailingPercentOrder or isTrailingLimitPercentOrder:
             priceType = 'pct'
         if method == 'createOrderWs':
-            reduceOnly = self.safe_bool(paramsPostOnly, 'reduceOnly')
-            if reduceOnly is True:
-                request['params']['reduce_only'] = True
+            reduceOnly = self.safe_bool(paramsPostOnly, 'reduceOnly', False)
+            if reduceOnly:
+                orderParams['reduce_only'] = True
             timeInForce = self.safe_string_lower(paramsPostOnly, 'timeInForce')
             if timeInForce is not None:
-                request['params']['time_in_force'] = timeInForce
-            if isStopLossPriceOrder or isTakeProfitPriceOrder or isTrailingAmountOrder or isTrailingPercentOrder or isTrailingLimitAmountOrder or isTrailingLimitPercentOrder:
-                request['params']['triggers'] = {}
+                orderParams['time_in_force'] = timeInForce
+            triggers = {}
+            conditional = {}
             if isPresetStopLoss or isPresetTakeProfit:
-                request['params']['conditional'] = {}
                 if isPresetStopLoss:
-                    request['params']['conditional']['order_type'] = 'stop-loss'
-                    request['params']['conditional']['trigger_price'] = self.parse_to_numeric(self.price_to_precision(symbol, presetStopLoss))
+                    conditional['order_type'] = 'stop-loss'
+                    conditional['trigger_price'] = self.parse_to_numeric(self.price_to_precision(symbol, presetStopLoss))
                 elif isPresetTakeProfit:
-                    request['params']['conditional']['order_type'] = 'take-profit'
-                    request['params']['conditional']['trigger_price'] = self.parse_to_numeric(self.price_to_precision(symbol, presetTakeProfit))
+                    conditional['order_type'] = 'take-profit'
+                    conditional['trigger_price'] = self.parse_to_numeric(self.price_to_precision(symbol, presetTakeProfit))
                 if presetStopLossLimit is not None:
-                    request['params']['conditional']['order_type'] = 'stop-loss-limit'
-                    request['params']['conditional']['limit_price'] = self.parse_to_numeric(self.price_to_precision(symbol, presetStopLossLimit))
+                    conditional['order_type'] = 'stop-loss-limit'
+                    conditional['limit_price'] = self.parse_to_numeric(self.price_to_precision(symbol, presetStopLossLimit))
                 elif presetTakeProfitLimit is not None:
-                    request['params']['conditional']['order_type'] = 'take-profit-limit'
-                    request['params']['conditional']['limit_price'] = self.parse_to_numeric(self.price_to_precision(symbol, presetTakeProfitLimit))
+                    conditional['order_type'] = 'take-profit-limit'
+                    conditional['limit_price'] = self.parse_to_numeric(self.price_to_precision(symbol, presetTakeProfitLimit))
             elif isStopLossPriceOrder or isTakeProfitPriceOrder:
                 if isStopLossPriceOrder:
-                    request['params']['triggers']['price'] = self.parse_to_numeric(self.price_to_precision(symbol, stopLossPrice))
+                    triggers['price'] = self.parse_to_numeric(self.price_to_precision(symbol, stopLossPrice))
                     if isLimitOrder:
-                        request['params']['order_type'] = 'stop-loss-limit'
+                        orderParams['order_type'] = 'stop-loss-limit'
                     else:
-                        request['params']['order_type'] = 'stop-loss'
+                        orderParams['order_type'] = 'stop-loss'
                 else:
-                    request['params']['triggers']['price'] = self.parse_to_numeric(self.price_to_precision(symbol, takeProfitPrice))
+                    triggers['price'] = self.parse_to_numeric(self.price_to_precision(symbol, takeProfitPrice))
                     if isLimitOrder:
-                        request['params']['order_type'] = 'take-profit-limit'
+                        orderParams['order_type'] = 'take-profit-limit'
                     else:
-                        request['params']['order_type'] = 'take-profit'
+                        orderParams['order_type'] = 'take-profit'
             elif isTrailingAmountOrder or isTrailingPercentOrder or isTrailingLimitAmountOrder or isTrailingLimitPercentOrder:
-                request['params']['triggers']['price_type'] = priceType
+                triggers['price_type'] = priceType
                 if not isLimitOrder and (isTrailingAmountOrder or isTrailingPercentOrder):
-                    request['params']['order_type'] = 'trailing-stop'
+                    orderParams['order_type'] = 'trailing-stop'
                     if isTrailingAmountOrder:
-                        request['params']['triggers']['price'] = self.parse_to_numeric(trailingAmountString)
+                        triggers['price'] = self.parse_to_numeric(trailingAmountString)
                     else:
-                        request['params']['triggers']['price'] = self.parse_to_numeric(trailingPercentString)
+                        triggers['price'] = self.parse_to_numeric(trailingPercentString)
                 else:
                     # trailing limit orders are not conventionally supported because the static limit_price_type param is not available for trailing-stop-limit orders
-                    request['params']['limit_price_type'] = priceType
-                    request['params']['order_type'] = 'trailing-stop-limit'
+                    orderParams['limit_price_type'] = priceType
+                    orderParams['order_type'] = 'trailing-stop-limit'
                     if isTrailingLimitAmountOrder:
-                        request['params']['triggers']['price'] = self.parse_to_numeric(trailingLimitAmountString)
+                        triggers['price'] = self.parse_to_numeric(trailingLimitAmountString)
                     else:
-                        request['params']['triggers']['price'] = self.parse_to_numeric(trailingLimitPercentString)
+                        triggers['price'] = self.parse_to_numeric(trailingLimitPercentString)
+            # attach after the writes so a copy-semantics port sees the filled dict
+            if isStopLossPriceOrder or isTakeProfitPriceOrder or isTrailingAmountOrder or isTrailingPercentOrder or isTrailingLimitAmountOrder or isTrailingLimitPercentOrder:
+                orderParams['triggers'] = triggers
+            if isPresetStopLoss or isPresetTakeProfit:
+                orderParams['conditional'] = conditional
         elif method == 'editOrderWs':
             if isPresetStopLoss or isPresetTakeProfit:
                 raise NotSupported(self.id + ' editing the stopLoss and takeProfit on existing orders is currently not supported')
             if isStopLossPriceOrder or isTakeProfitPriceOrder:
                 if isStopLossPriceOrder:
-                    request['params']['trigger_price'] = self.parse_to_numeric(self.price_to_precision(symbol, stopLossPrice))
+                    orderParams['trigger_price'] = self.parse_to_numeric(self.price_to_precision(symbol, stopLossPrice))
                 else:
-                    request['params']['trigger_price'] = self.parse_to_numeric(self.price_to_precision(symbol, takeProfitPrice))
+                    orderParams['trigger_price'] = self.parse_to_numeric(self.price_to_precision(symbol, takeProfitPrice))
             elif isTrailingAmountOrder or isTrailingPercentOrder or isTrailingLimitAmountOrder or isTrailingLimitPercentOrder:
-                request['params']['trigger_price_type'] = priceType
+                orderParams['trigger_price_type'] = priceType
                 if not isLimitOrder and (isTrailingAmountOrder or isTrailingPercentOrder):
                     if isTrailingAmountOrder:
-                        request['params']['trigger_price'] = self.parse_to_numeric(trailingAmountString)
+                        orderParams['trigger_price'] = self.parse_to_numeric(trailingAmountString)
                     else:
-                        request['params']['trigger_price'] = self.parse_to_numeric(trailingPercentString)
+                        orderParams['trigger_price'] = self.parse_to_numeric(trailingPercentString)
                 else:
-                    request['params']['limit_price_type'] = priceType
+                    orderParams['limit_price_type'] = priceType
                     if isTrailingLimitAmountOrder:
-                        request['params']['trigger_price'] = self.parse_to_numeric(trailingLimitAmountString)
+                        orderParams['trigger_price'] = self.parse_to_numeric(trailingLimitAmountString)
                     else:
-                        request['params']['trigger_price'] = self.parse_to_numeric(trailingLimitPercentString)
+                        orderParams['trigger_price'] = self.parse_to_numeric(trailingLimitPercentString)
         isCreateOrder = (method == 'createOrderWs')
         paramsCreate = paramsPostOnly
         if isCreateOrder:
@@ -270,6 +274,7 @@ class kraken(ccxt.async_support.kraken):
         if isCreateOrder and (isPresetStopLoss or isPresetTakeProfit):
             paramsPreset = self.omit(paramsCreate, ['stopLoss', 'takeProfit'])
         paramsOmitted = self.omit(paramsPreset, ['clientOrderId', 'cost', 'offset', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent'])
+        request['params'] = orderParams
         return [request, paramsOmitted]
 
     async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
@@ -292,18 +297,19 @@ class kraken(ccxt.async_support.kraken):
         url = (self.urls['api'])['ws']['privateV2']
         requestId = self.request_id()
         messageHash = self.number_to_string(requestId)
+        orderParams = {
+            'order_type': type,
+            'side': side,
+            'order_qty': self.parse_to_numeric(self.amount_to_precision(symbol, amount)),
+            'symbol': market['symbol'],
+            'token': token,
+        }
         request = {
             'method': 'add_order',
-            'params': {
-                'order_type': type,
-                'side': side,
-                'order_qty': self.parse_to_numeric(self.amount_to_precision(symbol, amount)),
-                'symbol': market['symbol'],
-                'token': token,
-            },
+            'params': orderParams,
             'req_id': requestId,
         }
-        requestValue, paramsValue = self.order_request_ws('createOrderWs', symbol, type, request, amount, price, params)
+        requestValue, paramsValue = self.order_request_ws('createOrderWs', symbol, type, request, orderParams, amount, price, params)
         return await self.watch(url, messageHash, self.extend(requestValue, paramsValue), messageHash)
 
     def handle_create_edit_order(self, client: Client, message: dict):
@@ -358,16 +364,17 @@ class kraken(ccxt.async_support.kraken):
         url = (self.urls['api'])['ws']['privateV2']
         requestId = self.request_id()
         messageHash = self.number_to_string(requestId)
+        orderParams = {
+            'order_id': id,
+            'order_qty': self.parse_to_numeric(self.amount_to_precision(symbol, amount)),
+            'token': token,
+        }
         request = {
             'method': 'amend_order',
-            'params': {
-                'order_id': id,
-                'order_qty': self.parse_to_numeric(self.amount_to_precision(symbol, amount)),
-                'token': token,
-            },
+            'params': orderParams,
             'req_id': requestId,
         }
-        requestValue, paramsValue = self.order_request_ws('editOrderWs', symbol, type, request, amount, price, params)
+        requestValue, paramsValue = self.order_request_ws('editOrderWs', symbol, type, request, orderParams, amount, price, params)
         return await self.watch(url, messageHash, self.extend(requestValue, paramsValue), messageHash)
 
     async def cancel_orders_ws(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
@@ -604,7 +611,7 @@ class kraken(ccxt.async_support.kraken):
         symbol = self.safe_symbol(marketId)
         if not (symbol in self.ohlcvs):
             self.ohlcvs[symbol] = {}
-        interval = self.safe_integer(first, 'interval')
+        interval = self.safe_string(first, 'interval')
         timeframe = self.find_timeframe(interval)
         messageHash = self.get_message_hash('ohlcv', None, symbol)
         stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
@@ -629,7 +636,7 @@ class kraken(ccxt.async_support.kraken):
             stored.append(parsed)
         client.resolve(stored, messageHash)
 
-    def request_id(self) -> float:
+    def request_id(self) -> int:
         # their support said that reqid must be an int32, not documented
         self.lock_id()
         reqid = self.sum(self.safe_integer(self.options, 'reqid', 0), 1)
@@ -695,7 +702,7 @@ class kraken(ccxt.async_support.kraken):
             return result
         return self.filter_by_array(self.bidsasks, 'symbol', symbolsNormalized)
 
-    def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
+    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
 
@@ -707,7 +714,7 @@ class kraken(ccxt.async_support.kraken):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return self.watch_trades_for_symbols([symbol], since, limit, params)
+        return await self.watch_trades_for_symbols([symbol], since, limit, params)
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -755,7 +762,7 @@ class kraken(ccxt.async_support.kraken):
         symbolsNormalized = self.market_symbols(symbols, None, False, True, False)
         unsubMessageHashes = []
         for i in range(0, len(symbolsNormalized)):
-            unsubMessageHashes.append('unsubscribe:' + self.get_message_hash('trade', None, symbolsNormalized[i]))
+            unsubMessageHashes.append('unsubscribe:' + self.get_message_hash('trade', None, self.symbol(symbolsNormalized[i])))
         request = {
             'method': 'unsubscribe',
             'params': {
@@ -769,7 +776,7 @@ class kraken(ccxt.async_support.kraken):
         # kraken acknowledges each symbol separately, see handleUnsubscriptionStatus
         return await self.watch_multiple(url, unsubMessageHashes, request, unsubMessageHashes)
 
-    def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
+    async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
 
@@ -780,7 +787,7 @@ class kraken(ccxt.async_support.kraken):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        return self.watch_order_book_for_symbols([symbol], limit, params)
+        return await self.watch_order_book_for_symbols([symbol], limit, params)
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
@@ -994,9 +1001,9 @@ class kraken(ccxt.async_support.kraken):
             # size the book from the subscribed depth (10 by default), not from
             # the level count of this snapshot: a thin market's snapshot can
             # carry fewer levels than the subscription and must not cap the book
-            limit = self.safe_integer(subscription, 'limit', 10)
+            limit = self.parse_to_int(self.safe_integer(subscription, 'limit', 10))
             asksLength = len(a)
-            depth = asksLength if (asksLength > limit) else limit
+            depth = self.parse_to_int(asksLength if (asksLength > limit) else limit)
             depths = self.safe_dict(self.options, 'wsOrderBookDepths', {})
             storedDepth = self.safe_integer(depths, symbol)
             if not (symbol in self.orderbooks) or (storedDepth != depth):
@@ -1009,14 +1016,16 @@ class kraken(ccxt.async_support.kraken):
             # updates after a reconnect snapshot (a new object would orphan them)
             orderbook = self.orderbooks[symbol]
             orderbook.reset({})
-            keys = ['asks', 'bids']
-            for i in range(0, len(keys)):
-                key = keys[i]
-                bookside = orderbook[key]
-                deltas = self.safe_list(first, key, [])
-                deltasLength = len(deltas)
-                if deltasLength > 0:
-                    self.custom_handle_deltas(bookside, deltas)
+            snapshotStoredAsks = orderbook['asks']
+            snapshotStoredBids = orderbook['bids']
+            snapshotAsks = self.safe_list(first, 'asks', [])
+            snapshotAsksLength = len(snapshotAsks)
+            if snapshotAsksLength > 0:
+                self.custom_handle_deltas(snapshotStoredAsks, snapshotAsks)
+            snapshotBids = self.safe_list(first, 'bids', [])
+            snapshotBidsLength = len(snapshotBids)
+            if snapshotBidsLength > 0:
+                self.custom_handle_deltas(snapshotStoredBids, snapshotBids)
             orderbook['symbol'] = symbol
         orderbook.limit()
         # checksum temporarily disabled because the exchange checksum was not reliable
@@ -1029,12 +1038,18 @@ class kraken(ccxt.async_support.kraken):
                 # const checkAsks = asks.map ((elem) => [ elem['price'], elem['qty'] ]);
                 # const checkBids = bids.map ((elem) => [ elem['price'], elem['qty'] ]);
                 for i in range(0, 10):
-                    currentAsk = self.safe_value(checkAsks, i, {})
-                    formattedAsk = self.format_number(currentAsk[0]) + self.format_number(currentAsk[1])
+                    currentAsk = self.safe_list(checkAsks, i, [])
+                    currentAskLength = len(currentAsk)
+                    formattedAsk = ''
+                    if currentAskLength > 1:
+                        formattedAsk = self.format_number(self.safe_string(currentAsk, 0, '')) + self.format_number(self.safe_string(currentAsk, 1, ''))
                     payloadArray.append(formattedAsk)
                 for i in range(0, 10):
-                    currentBid = self.safe_value(checkBids, i, {})
-                    formattedBid = self.format_number(currentBid[0]) + self.format_number(currentBid[1])
+                    currentBid = self.safe_list(checkBids, i, [])
+                    currentBidLength = len(currentBid)
+                    formattedBid = ''
+                    if currentBidLength > 1:
+                        formattedBid = self.format_number(self.safe_string(currentBid, 0, '')) + self.format_number(self.safe_string(currentBid, 1, ''))
                     payloadArray.append(formattedBid)
             payload = ''.join(payloadArray)
             localChecksum = self.crc32(payload, False)
@@ -1140,13 +1155,12 @@ class kraken(ccxt.async_support.kraken):
                 #         }
                 #     }
                 #
-                subscription = self.safe_dict(response, 'result')
+                subscription = self.extend(self.safe_dict(response, 'result'), {'start': now})
                 token = self.safe_string(subscription, 'token')
                 if token is None:
                     # reject instead of caching an empty credential, so
                     # waiters retry rather than proceed unauthenticated
                     raise AuthenticationError(self.id + ' authenticate() received an empty token')
-                subscription['start'] = now
                 client.subscriptions[authenticated] = subscription
                 # settle the flight and wake every waiter - resolve () also
                 # clears the registry entry, so the next refresh re-leads
@@ -1158,7 +1172,7 @@ class kraken(ccxt.async_support.kraken):
             # rethrows the leader's own failure and attaches the handler that
             # keeps an alone leader's rejection from killing the process
             await future
-            subscription = self.safe_dict(client.subscriptions, authenticated)
+            return self.safe_string(self.safe_dict(client.subscriptions, authenticated), 'token')
         return self.safe_string(subscription, 'token')
 
     async def watch_private(self, name: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}):
@@ -1166,9 +1180,10 @@ class kraken(ccxt.async_support.kraken):
         token = await self.authenticate()
         subscriptionHash = 'executions'
         messageHash = name
-        symbolResolved = self.symbol(symbol) if (symbol is not None) else None
-        if symbolResolved is not None:
-            messageHash += ':' + symbolResolved
+        symbolResolved = None
+        if symbol is not None:
+            symbolResolved = self.symbol(symbol)
+            messageHash = name + ':' + symbolResolved
         url = (self.urls['api'])['ws']['privateV2']
         requestId = self.request_id()
         subscribe = {
@@ -1246,8 +1261,9 @@ class kraken(ccxt.async_support.kraken):
                 trade = self.safe_dict(allTrades, i, {})
                 parsed = self.parse_ws_trade(trade)
                 stored.append(parsed)
-                symbol = parsed['symbol']
-                symbols[symbol] = True
+                symbol = self.safe_string(parsed, 'symbol')
+                if symbol is not None:
+                    symbols[symbol] = True
             name = 'myTrades'
             client.resolve(self.myTrades, name)
             keys = list(symbols.keys())
@@ -1284,8 +1300,8 @@ class kraken(ccxt.async_support.kraken):
         if market is not None:
             symbol = self.safe_string(market, 'symbol')
         fee = None
-        if 'fees' in trade:
-            fees = self.safe_list(trade, 'fees', [])
+        fees = self.safe_list(trade, 'fees')
+        if fees is not None:
             firstFee = self.safe_dict(fees, 0, {})
             fee = {
                 'cost': self.safe_number(firstFee, 'qty'),
@@ -1371,7 +1387,7 @@ class kraken(ccxt.async_support.kraken):
                 previousOrder = self.safe_dict(previousOrders, id)
                 newOrder = parsed
                 if previousOrder is not None:
-                    newRawOrder = self.extend(previousOrder['info'], newOrder['info'])
+                    newRawOrder = self.extend(previousOrder['info'], parsed['info'])
                     newOrder = self.parse_ws_order(newRawOrder)
                 length = len(stored)
                 if length == limit and (previousOrder is None):
@@ -1542,7 +1558,8 @@ class kraken(ccxt.async_support.kraken):
         if self.balance is None:
             self.balance = {}
         self.balance[type] = self.safe_dict(self.balance, type, {})
-        self.balance[type]['info'] = message
+        balance = self.safe_dict(self.balance, type, {})
+        balance['info'] = message
         data = self.safe_list(message, 'data', [])
         for i in range(0, len(data)):
             currencyId = self.safe_string(data[i], 'asset')
@@ -1550,8 +1567,8 @@ class kraken(ccxt.async_support.kraken):
             account = self.account()
             eq = self.safe_string(data[i], 'balance')
             account['total'] = eq
-            self.balance[type][code] = account
-        self.balance[type] = self.safe_balance(self.balance[type])
+            balance[code] = account
+        self.balance[type] = self.safe_balance(balance)
         channel = self.safe_string(message, 'channel')
         client.resolve(self.balance[type], channel)
 
@@ -1619,17 +1636,18 @@ class kraken(ccxt.async_support.kraken):
         if channel == 'trade':
             subMessageHash = self.get_message_hash('trade', None, symbol)
             self.clean_cache({'topic': 'trades', 'symbols': [symbol]})
-            self.clean_unsubscription(client, subMessageHash, 'unsubscribe:' + subMessageHash)
+            unsubHash = 'unsubscribe:' + subMessageHash
+            self.clean_unsubscription(client, subMessageHash, unsubHash)
         elif channel == 'ohlc':
-            interval = self.safe_integer(result, 'interval')
+            interval = self.safe_string(result, 'interval')
             timeframe = self.find_timeframe(interval)
             subMessageHash = self.get_message_hash('ohlcv', None, symbol)
-            unsubMessageHash = 'unsubscribe:' + self.get_message_hash('ohlcv', self.number_to_string(interval), symbol)
+            unsubMessageHash = 'unsubscribe:' + self.get_message_hash('ohlcv', interval, symbol)
             self.clean_cache({'topic': 'ohlcv', 'symbolsAndTimeframes': [[symbol, timeframe]]})
             self.clean_unsubscription(client, subMessageHash, unsubMessageHash)
         return message
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     {
         #         "errorMessage": "Currency pair not in ISO 4217-A3 format foobar",
@@ -1652,15 +1670,13 @@ class kraken(ccxt.async_support.kraken):
         errorMessage = self.safe_string_2(message, 'errorMessage', 'error')
         if errorMessage is not None:
             requestId = self.safe_string_2(message, 'reqid', 'req_id')
-            broad = self.exceptions['ws']['broad']
-            broadKey = self.find_broadly_matched_key(broad, errorMessage)
-            exception = None
-            if broadKey is None:
-                exception = ExchangeError(errorMessage)  # c# requirement to convert the errorMessage to string
-            else:
-                exception = broad[broadKey](errorMessage)
             if requestId is not None:
-                client.reject(exception, requestId)
+                broad = self.exceptions['ws']['broad']
+                try:
+                    self.throw_broadly_matched_exception(broad, errorMessage, errorMessage)
+                    raise ExchangeError(errorMessage)
+                except Exception as e:
+                    client.reject(e, requestId)
             return False
         return True
 

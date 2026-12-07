@@ -7,7 +7,7 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.indodax import ImplicitAPI
 import hashlib
 import math
-from ccxt.base.types import Balances, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, DepositWithdrawFee, Transaction
+from ccxt.base.types import Balances, Bool, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, DepositWithdrawFee, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
@@ -21,7 +21,7 @@ from ccxt.base.precise import Precise
 
 class indodax(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(indodax, self).describe(), {
             'id': 'indodax',
             'name': 'INDODAX',
@@ -317,7 +317,7 @@ class indodax(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
         })
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
 
     def fetch_time(self, params: dict = {}) -> Int:
@@ -441,7 +441,7 @@ class indodax(Exchange, ImplicitAPI):
             })
         return result
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         balances = self.safe_dict(response, 'return', {})
         free = self.safe_dict(balances, 'balance', {})
         used = self.safe_dict(balances, 'balance_hold', {})
@@ -541,8 +541,10 @@ class indodax(Exchange, ImplicitAPI):
         #
         symbol = self.safe_symbol(None, market)
         timestamp = self.safe_timestamp(ticker, 'server_time')
-        baseVolume = 'vol_' + self.safe_string_lower(market, 'baseId')
-        quoteVolume = 'vol_' + self.safe_string_lower(market, 'quoteId')
+        baseId = self.safe_string_lower(market, 'baseId', '')
+        quoteId = self.safe_string_lower(market, 'quoteId', '')
+        baseVolume = 'vol_' + baseId
+        quoteVolume = 'vol_' + quoteId
         last = self.safe_string(ticker, 'last')
         return self.safe_ticker({
             'symbol': symbol,
@@ -635,10 +637,9 @@ class indodax(Exchange, ImplicitAPI):
         parsedTickers = {}
         for i in range(0, len(keys)):
             key = keys[i]
-            rawTicker = tickers[key]
             marketId = key.replace('_', '')
             market = self.safe_market(marketId)
-            parsed = self.parse_ticker(rawTicker, market)
+            parsed = self.parse_ticker(self.safe_dict(tickers, key, {}), market)
             parsedTickers[marketId] = parsed
         return self.filter_by_array_tickers(parsedTickers, 'symbol', symbols)
 
@@ -798,9 +799,7 @@ class indodax(Exchange, ImplicitAPI):
         #        }
         #    }
         #
-        side = None
-        if 'type' in order:
-            side = self.safe_string(order, 'type')
+        side = self.safe_string(order, 'type')
         status = self.parse_order_status(self.safe_string(order, 'status', 'open'))
         symbol = None
         cost = None
@@ -812,11 +811,11 @@ class indodax(Exchange, ImplicitAPI):
         marketResolved = self.safe_market(marketId, market)
         if marketResolved is not None:
             symbol = marketResolved['symbol']
-            quoteId = marketResolved['quoteId']
-            baseId = marketResolved['baseId']
-            if (marketResolved['quoteId'] == 'idr') and ('order_rp' in order):
+            quoteId = self.safe_string(marketResolved, 'quoteId', '')
+            baseId = self.safe_string(marketResolved, 'baseId', '')
+            if (marketResolved['quoteId'] == 'idr') and (self.safe_string(order, 'order_rp') is not None):
                 quoteId = 'rp'
-            if (marketResolved['baseId'] == 'idr') and ('remain_rp' in order):
+            if (marketResolved['baseId'] == 'idr') and (self.safe_string(order, 'remain_rp') is not None):
                 baseId = 'rp'
             cost = self.safe_string(order, 'order_' + quoteId)
             amount = self.safe_string(order, 'order_' + baseId)
@@ -825,7 +824,6 @@ class indodax(Exchange, ImplicitAPI):
             # only in a dynamic receive_{base} field, https://github.com/ccxt/ccxt/issues/26413
             filled = self.safe_string(order, 'receive_' + baseId)
         timestamp = self.safe_integer(order, 'submit_time')
-        fee = None
         id = self.safe_string(order, 'order_id')
         return self.safe_order({
             'info': order,
@@ -847,7 +845,7 @@ class indodax(Exchange, ImplicitAPI):
             'filled': filled,
             'remaining': remaining,
             'status': status,
-            'fee': fee,
+            'fee': None,
             'trades': None,
         })
 
@@ -898,19 +896,18 @@ class indodax(Exchange, ImplicitAPI):
             request['pair'] = market['id']
         response = self.privatePostOpenOrders(self.extend(request, params))
         openOrdersResult = self.safe_dict(response, 'return', {})
-        rawOrders = openOrdersResult['orders']
         # { success: 1, return: { orders: null }} if no orders
-        if (rawOrders is None) or (rawOrders is None):
-            return []
         # { success: 1, return: { orders: [ ... objects ] }} for orders fetched by symbol
         if symbol is not None:
+            rawOrders = self.safe_list(openOrdersResult, 'orders', [])
             return self.parse_orders(rawOrders, market, since, limit)
         # { success: 1, return: { orders: { marketid: [ ... objects ] }}} if all orders are fetched
-        marketIds = list(rawOrders.keys())
+        ordersDict = self.safe_dict(openOrdersResult, 'orders', {})
+        marketIds = list(ordersDict.keys())
         exchangeOrders = []
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
-            marketOrders = rawOrders[marketId]
+            marketOrders = ordersDict[marketId]
             market = self.safe_market(marketId)
             parsedOrders = self.parse_orders(marketOrders, market, since, limit)
             exchangeOrders = self.array_concat(exchangeOrders, parsedOrders)
@@ -939,8 +936,8 @@ class indodax(Exchange, ImplicitAPI):
         response = self.privatePostOrderHistory(self.extend(request, params))
         historyResult = self.safe_dict(response, 'return', {})
         orders = self.parse_orders(historyResult['orders'], market)
-        orders = self.filter_by(orders, 'status', 'closed')
-        return self.filter_by_symbol_since_limit(orders, symbol, since, limit)
+        closedOrders = self.filter_by(orders, 'status', 'closed')
+        return self.filter_by_symbol_since_limit(closedOrders, symbol, since, limit)
 
     def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -970,6 +967,8 @@ class indodax(Exchange, ImplicitAPI):
         paramsOmitted = params
         if isMarketBuy:
             paramsOmitted = self.omit(params, 'cost')
+        quoteId = self.safe_string(market, 'quoteId', '')
+        baseId = self.safe_string(market, 'baseId', '')
         if type == 'market':
             if side == 'buy':
                 quoteAmount = None
@@ -983,20 +982,20 @@ class indodax(Exchange, ImplicitAPI):
                     priceString = self.number_to_string(price)
                     costRequest = Precise.string_mul(amountString, priceString)
                     quoteAmount = self.cost_to_precision(symbol, costRequest)
-                request[market['quoteId']] = quoteAmount
+                request[quoteId] = quoteAmount
             else:
                 quantityIsRequired = True
         elif type == 'limit':
             priceIsRequired = True
             quantityIsRequired = True
             if side == 'buy':
-                request[market['quoteId']] = self.parse_to_numeric(self.cost_to_precision(symbol, Precise.string_mul(self.number_to_string(amount), self.number_to_string(price))))
+                request[quoteId] = self.parse_to_numeric(self.cost_to_precision(symbol, Precise.string_mul(self.number_to_string(amount), self.number_to_string(price))))
         if priceIsRequired:
             if price is None:
                 raise InvalidOrder(self.id + ' createOrder() requires a price argument for a ' + type + ' order')
             request['price'] = price
         if quantityIsRequired:
-            request[market['baseId']] = self.amount_to_precision(symbol, amount)
+            request[baseId] = self.amount_to_precision(symbol, amount)
         result = self.privatePostTrade(self.extend(request, paramsOmitted))
         data = self.safe_dict(result, 'return', {})
         id = self.safe_string(data, 'order_id')
@@ -1050,7 +1049,7 @@ class indodax(Exchange, ImplicitAPI):
         #    }
         #
         data = self.safe_dict(response, 'return')
-        return self.parse_order(data)
+        return self.parse_order(self.extend({}, data))
 
     def fetch_transaction_fee(self, code: str, params: dict = {}):
         """
@@ -1115,10 +1114,14 @@ class indodax(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'return', {})
         result = self.deposit_withdraw_fee(response)
-        result['withdraw']['fee'] = self.safe_number(data, 'withdraw_fee')
-        result['withdraw']['percentage'] = False
-        result['deposit']['fee'] = 0
-        result['deposit']['percentage'] = False
+        result['withdraw'] = {
+            'fee': self.safe_number(data, 'withdraw_fee'),
+            'percentage': False,
+        }
+        result['deposit'] = {
+            'fee': 0,
+            'percentage': False,
+        }
         return self.assign_default_deposit_withdraw_fees(result, currency)
 
     def fetch_deposits_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -1139,7 +1142,8 @@ class indodax(Exchange, ImplicitAPI):
         if since is not None:
             startTime = self.yyyymmdd(since)
             request['start'] = startTime
-            request['end'] = self.yyyymmdd(self.milliseconds())
+            endMs = self.milliseconds()
+            request['end'] = self.yyyymmdd(endMs)
         response = self.privatePostTransHistory(self.extend(request, params))
         #
         #     {
@@ -1204,13 +1208,13 @@ class indodax(Exchange, ImplicitAPI):
         transactions = []
         currency = None
         if code is None:
-            keys = list(withdraw.keys())
-            for i in range(0, len(keys)):
-                key = keys[i]
+            withdrawKeys = list(withdraw.keys())
+            for i in range(0, len(withdrawKeys)):
+                key = withdrawKeys[i]
                 transactions = self.array_concat(transactions, withdraw[key])
-            keys = list(deposit.keys())
-            for i in range(0, len(keys)):
-                key = keys[i]
+            depositKeys = list(deposit.keys())
+            for i in range(0, len(depositKeys)):
+                key = depositKeys[i]
                 transactions = self.array_concat(transactions, deposit[key])
         else:
             currency = self.currency(code)
@@ -1417,14 +1421,15 @@ class indodax(Exchange, ImplicitAPI):
                     if networkId is None:
                         raise ExchangeError(self.id + ' fetchDepositAddresses() missing networkId')
                     if networkId.find(',') >= 0:
-                        network = []
+                        networkCodes = []
                         if networkId is None:
                             raise ExchangeError(self.id + ' fetchDepositAddresses() missing networkId')
                         networkIds = networkId.split(',')
                         for j in range(0, len(networkIds)):
                             _netIdTmp = self.network_id_to_code(networkIds[j], code)
                             if _netIdTmp is not None:
-                                network.append(_netIdTmp.upper())
+                                networkCodes.append(_netIdTmp.upper())
+                        network = networkCodes
                     else:
                         _netIdTmp = self.network_id_to_code(networkId, code)
                         if _netIdTmp is not None:
@@ -1452,9 +1457,9 @@ class indodax(Exchange, ImplicitAPI):
         if isPublic:
             query = self.omit(params, self.extract_params(path))
             requestPath = '/' + self.implode_params(path, params)
-            url += requestPath
+            url = apiUrl + requestPath
             if len(query) > 0:
-                url += '?' + self.urlencode_with_array_repeat(query)
+                url = apiUrl + requestPath + '?' + self.urlencode_with_array_repeat(query)
         else:
             self.check_required_credentials()
             privateBody = self.urlencode(self.extend({
@@ -1475,7 +1480,7 @@ class indodax(Exchange, ImplicitAPI):
             requestHeaders = None
         return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         # { success: 0, error: "invalid order." }
@@ -1485,9 +1490,9 @@ class indodax(Exchange, ImplicitAPI):
         if isinstance(response, list):
             return None  # public endpoints may return []-arrays
         error = self.safe_string(response, 'error', '')
-        if not ('success' in response) and error == '':
-            return None  # no 'success' property on public responses
         status = self.safe_string(response, 'success')
+        if (status is None) and (error == ''):
+            return None  # no 'success' property on public responses
         if status == 'approved':
             return None
         if self.safe_integer(response, 'success', 0) == 1:

@@ -7,7 +7,7 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.ndax import ImplicitAPI
 import hashlib
 import json
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, IndexType, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, Transaction
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, IndexType, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import BadSymbol
@@ -19,7 +19,7 @@ from ccxt.base.precise import Precise
 
 class ndax(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(ndax, self).describe(), {
             'id': 'ndax',
             'name': 'NDAX',
@@ -624,7 +624,7 @@ class ndax(Exchange, ImplicitAPI):
         if (base is None) or (quote is None):
             return None
         sessionStatus = self.safe_string(market, 'SessionStatus')
-        isDisable = self.safe_bool(market, 'IsDisable')
+        isDisable = self.safe_bool(market, 'IsDisable', False)
         sessionRunning = (sessionStatus == 'Running')
         return self.safe_market_structure({
             'id': id,
@@ -676,7 +676,7 @@ class ndax(Exchange, ImplicitAPI):
             'info': market,
         })
 
-    def parse_order_book(self, orderbook: object, symbol: object, timestamp: Int = None, bidsKey='bids', asksKey='asks', priceKey: IndexType = 6, amountKey: IndexType = 8, countOrIdKey: IndexType = 2):
+    def parse_order_book(self, orderbook: list[object], symbol: object, timestamp: Int = None, bidsKey='bids', asksKey='asks', priceKey: IndexType = 6, amountKey: IndexType = 8, countOrIdKey: IndexType = 2):
         nonce = self.safe_integer(self.safe_list(orderbook, 0), 0)
         latestTimestamp = self.safe_integer([timestamp], 0)
         result = {
@@ -687,8 +687,10 @@ class ndax(Exchange, ImplicitAPI):
             'datetime': None,
             'nonce': None,
         }
+        bids = []
+        asks = []
         for i in range(0, len(orderbook)):
-            level = orderbook[i]
+            level = self.safe_list(orderbook, i)
             newTimestamp = self.safe_integer(level, 2)
             if (newTimestamp is not None) and ((latestTimestamp is None) or (newTimestamp > latestTimestamp)):
                 latestTimestamp = newTimestamp
@@ -697,10 +699,12 @@ class ndax(Exchange, ImplicitAPI):
                 nonce = newNonce
             bidask = self.parse_order_book_bid_ask(level, priceKey, amountKey)
             levelSide = self.safe_integer(level, 9)
-            side = asksKey if (levelSide is not None and levelSide != 0) else bidsKey
-            result[side].append(bidask)
-        result['bids'] = self.sort_by(result['bids'], 0, True)
-        result['asks'] = self.sort_by(result['asks'], 0)
+            if levelSide is not None and levelSide != 0:
+                asks.append(bidask)
+            else:
+                bids.append(bidask)
+        result['bids'] = self.sort_by(bids, 0, True)
+        result['asks'] = self.sort_by(asks, 0)
         result['timestamp'] = latestTimestamp
         result['datetime'] = self.iso8601(latestTimestamp)
         result['nonce'] = nonce
@@ -863,8 +867,7 @@ class ndax(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        tickers = self.parse_tickers(response)
-        return self.filter_by_array_tickers(tickers, 'symbol', symbolsNormalized)
+        return self.filter_by_array_tickers(self.parse_tickers(response), 'symbol', symbolsNormalized)
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -966,14 +969,16 @@ class ndax(Exchange, ImplicitAPI):
         now = self.milliseconds()
         if since is None:
             if limit is not None:
-                request['FromDate'] = self.ymdhms(now - duration * limit * 1000)
+                fromMs = now - duration * limit * 1000
+                request['FromDate'] = self.ymdhms(fromMs)
                 request['ToDate'] = self.ymdhms(now)
         else:
             request['FromDate'] = self.ymdhms(since)
             if limit is None:
                 request['ToDate'] = self.ymdhms(now)
             else:
-                request['ToDate'] = self.ymdhms(self.sum(since, duration * limit * 1000))
+                toMs = self.sum(since, duration * limit * 1000)
+                request['ToDate'] = self.ymdhms(toMs)
         response = self.publicGetGetTickerHistory(self.extend(request, params))
         #
         #     [
@@ -982,10 +987,7 @@ class ndax(Exchange, ImplicitAPI):
         #         [1607299380000,19069.32,19069.32,19069.32,19069.32,0,19069.31,19069.32,8,1607299320000],
         #     ]
         #
-        candles = []
-        if isinstance(response, list):
-            candles = response
-        return self.parse_ohlcvs(candles, market, timeframe, since, limit)
+        return self.parse_ohlcvs(response, market, timeframe, since, limit)
 
     def parse_trade(self, trade: dict | list, market: Market = None) -> Trade:
         #
@@ -1217,7 +1219,7 @@ class ndax(Exchange, ImplicitAPI):
             })
         return result
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: list[dict]) -> Balances:
         result = {
             'info': response,
             'timestamp': None,
@@ -1248,10 +1250,8 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId')
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
-        if accountId is None:
-            accountId = self.parse_to_int(self.accounts[0]['id'])
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         request = {
             'omsId': omsId,
@@ -1289,7 +1289,7 @@ class ndax(Exchange, ImplicitAPI):
         #         },
         #     ]
         #
-        return self.parse_balance(response)
+        return self.parse_balance_list(response)
 
     def parse_ledger_entry_type(self, type: Str) -> Str:
         types = {
@@ -1379,7 +1379,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         request = {
@@ -1539,10 +1539,10 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         clientOrderId = self.safe_integer_2(params, 'ClientOrderId', 'clientOrderId')
-        orderType = self.safe_integer(self.options['orderTypes'], self.capitalize(type))
+        orderType = self.safe_integer(self.safe_dict(self.options, 'orderTypes', {}), self.capitalize(type))
         triggerPrice = self.safe_string(params, 'triggerPrice')
         if triggerPrice is not None:
             if type == 'market':
@@ -1573,10 +1573,7 @@ class ndax(Exchange, ImplicitAPI):
         }
         # If OrderType=1 (Market), Side=0 (Buy), and LimitPrice is supplied, the Market order will execute up to the value specified
         if price is not None:
-            limitPriceString = self.price_to_precision(symbol, price)
-            if limitPriceString is None:
-                limitPriceString = '0'
-            request['LimitPrice'] = self.parse_number(limitPriceString)
+            request['LimitPrice'] = self.parse_number(self.price_to_precision(symbol, price))
         if clientOrderId is not None:
             request['ClientOrderId'] = clientOrderId
         if triggerPrice is not None:
@@ -1610,7 +1607,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         clientOrderId = self.safe_integer_2(params, 'ClientOrderId', 'clientOrderId')
         paramsOmitted = self.omit(params, ['accountId', 'AccountId', 'clientOrderId', 'ClientOrderId'])
@@ -1632,16 +1629,13 @@ class ndax(Exchange, ImplicitAPI):
             # 'UseDisplayQuantity': false, // If you enter a Limit order with a reserve, you must set UseDisplayQuantity to true
             'Side': orderSide,  # 0 Buy, 1 Sell, 2 Short, 3 unknown an error condition
             'Quantity': None if (amountString is None) else self.parse_number(amountString),
-            'OrderType': self.safe_integer(self.options['orderTypes'], self.capitalize(type)),  # 0 Unknown, 1 Market, 2 Limit, 3 StopMarket, 4 StopLimit, 5 TrailingStopMarket, 6 TrailingStopLimit, 7 BlockTrade
+            'OrderType': self.safe_integer(self.safe_dict(self.options, 'orderTypes', {}), self.capitalize(type)),  # 0 Unknown, 1 Market, 2 Limit, 3 StopMarket, 4 StopLimit, 5 TrailingStopMarket, 6 TrailingStopLimit, 7 BlockTrade
             # 'PegPriceType': 3, // 1 Last, 2 Bid, 3 Ask, 4 Midpoint
             # 'LimitPrice': parseFloat (this.priceToPrecision (symbol, price)),
         }
         # If OrderType=1 (Market), Side=0 (Buy), and LimitPrice is supplied, the Market order will execute up to the value specified
         if price is not None:
-            limitPriceString = self.price_to_precision(symbol, price)
-            if limitPriceString is None:
-                limitPriceString = '0'
-            request['LimitPrice'] = self.parse_number(limitPriceString)
+            request['LimitPrice'] = self.parse_number(self.price_to_precision(symbol, price))
         if clientOrderId is not None:
             request['ClientOrderId'] = clientOrderId
         response = self.privatePostCancelReplaceOrder(self.extend(request, paramsOmitted))
@@ -1671,7 +1665,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         request = {
@@ -1755,7 +1749,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         request = {
@@ -1796,7 +1790,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        # const defaultAccountId = this.safeInteger2 (this.options, 'accountId', 'AccountId', this.parseToInt (this.accounts[0]['id']));
+        # const defaultAccountId = this.safeInteger2 (this.options, 'accountId', 'AccountId', this.parseToInt (this.safeString (this.safeDict (this.accounts, 0), 'id')));
         # const accountId = this.safeInteger2 (params, 'accountId', 'AccountId', defaultAccountId);
         # params = this.omit (params, [ 'accountId', 'AccountId' ]);
         market = None
@@ -1835,7 +1829,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         market = None
@@ -1914,7 +1908,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         request = {
@@ -2006,7 +2000,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         market = None
@@ -2085,7 +2079,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        # const defaultAccountId = this.safeInteger2 (this.options, 'accountId', 'AccountId', this.parseToInt (this.accounts[0]['id']));
+        # const defaultAccountId = this.safeInteger2 (this.options, 'accountId', 'AccountId', this.parseToInt (this.safeString (this.safeDict (this.accounts, 0), 'id')));
         # const accountId = this.safeInteger2 (params, 'accountId', 'AccountId', defaultAccountId);
         # params = this.omit (params, [ 'accountId', 'AccountId' ]);
         market = None
@@ -2162,7 +2156,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         currency = self.currency(code)
@@ -2249,7 +2243,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         currency = None
@@ -2289,7 +2283,7 @@ class ndax(Exchange, ImplicitAPI):
         #    ]"
         #
         if isinstance(response, str):
-            return self.parse_transactions(json.loads(response), currency, since, limit)
+            return self.parse_transactions(self.to_array(json.loads(response)), currency, since, limit)
         return self.parse_transactions(response, currency, since, limit)
 
     def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -2308,7 +2302,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(params, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(params, ['accountId', 'AccountId'])
         currency = None
@@ -2446,17 +2440,17 @@ class ndax(Exchange, ImplicitAPI):
         #         "NotionalProductId": 0
         #     }
         #
-        id = None
+        id = self.safe_string(transaction, 'DepositId')
         currencyId = self.safe_string(transaction, 'ProductId')
         code = self.safe_currency_code(currencyId, currency)
         type = None
-        if 'DepositId' in transaction:
-            id = self.safe_string(transaction, 'DepositId')
+        if id is not None:
             type = 'deposit'
-        elif 'WithdrawId' in transaction:
+        else:
             id = self.safe_string(transaction, 'WithdrawId')
-            type = 'withdrawal'
-        templateForm = self.parse_json(self.safe_value_2(transaction, 'TemplateForm', 'DepositInfo'))
+            if id is not None:
+                type = 'withdrawal'
+        templateForm = self.parse_json(self.safe_string_2(transaction, 'TemplateForm', 'DepositInfo'))
         updated = self.safe_integer(transaction, 'LastUpdateTimeStamp')
         if templateForm is not None:
             updated = self.safe_integer(templateForm, 'LastUpdated', updated)
@@ -2500,7 +2494,8 @@ class ndax(Exchange, ImplicitAPI):
         :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        tagWithdrawTag = self.safe_string(params, 'tag')
+        paramsWithdrawTag = self.omit(params, 'tag')
         # this method required login, password and twofa key
         sessionToken = self.safe_string(self.options, 'sessionToken')
         if sessionToken is None:
@@ -2512,7 +2507,7 @@ class ndax(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.accounts[0]['id']))
+        defaultAccountId = self.safe_integer_2(self.options, 'accountId', 'AccountId', self.parse_to_int(self.safe_string(self.safe_dict(self.accounts, 0), 'id')))
         accountId = self.safe_integer_2(paramsWithdrawTag, 'accountId', 'AccountId', defaultAccountId)
         paramsOmitted = self.omit(paramsWithdrawTag, ['accountId', 'AccountId'])
         currency = self.currency(code)
@@ -2558,7 +2553,7 @@ class ndax(Exchange, ImplicitAPI):
         template = self.safe_string(withdrawTemplateResponse, 'Template')
         if template is None:
             raise ExchangeError(self.id + ' withdraw() could not find a withdraw template for ' + currency['code'])
-        withdrawTemplate = json.loads(template)
+        withdrawTemplate = self.extend({}, json.loads(template))
         withdrawTemplate['ExternalAddress'] = address
         if tagWithdrawTag is not None:
             if 'Memo' in withdrawTemplate:
@@ -2578,7 +2573,7 @@ class ndax(Exchange, ImplicitAPI):
         response = self.privatePostCreateWithdrawTicket(self.deep_extend(withdrawRequest, paramsOmitted))
         return self.parse_transaction(response, currency)
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
@@ -2611,22 +2606,36 @@ class ndax(Exchange, ImplicitAPI):
         elif apiName == 'private':
             self.check_required_credentials()
             sessionToken = self.safe_string(self.options, 'sessionToken')
+            isPost = (method == 'POST')
             if sessionToken is None:
                 nonce = str(self.nonce())
                 auth = nonce + self.uid + self.apiKey
                 signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
+                if isPost:
+                    headersSigned = {
+                        'Nonce': nonce,
+                        'APIKey': self.apiKey,
+                        'Signature': signature,
+                        'UserId': self.uid,
+                        'Content-Type': 'application/json',
+                    }
+                else:
+                    headersSigned = {
+                        'Nonce': nonce,
+                        'APIKey': self.apiKey,
+                        'Signature': signature,
+                        'UserId': self.uid,
+                    }
+            elif isPost:
                 headersSigned = {
-                    'Nonce': nonce,
-                    'APIKey': self.apiKey,
-                    'Signature': signature,
-                    'UserId': self.uid,
+                    'APToken': sessionToken,
+                    'Content-Type': 'application/json',
                 }
             else:
                 headersSigned = {
                     'APToken': sessionToken,
                 }
-            if method == 'POST':
-                headersSigned['Content-Type'] = 'application/json'
+            if isPost:
                 bodySigned = self.json(query)
             else:
                 if len(query) > 0:
@@ -2635,7 +2644,7 @@ class ndax(Exchange, ImplicitAPI):
         bodyResolved = bodySigned
         return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if code == 404:
             raise AuthenticationError(self.id + ' ' + body)
         if response is None:

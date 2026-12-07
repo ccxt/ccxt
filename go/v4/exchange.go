@@ -2,6 +2,8 @@ package ccxt
 
 import (
 	"crypto/rand"
+	"crypto/tls"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	j "encoding/json"
@@ -29,108 +31,112 @@ import (
 
 type BaseExchange struct {
 	wsBackoffState map[string][]int64 // per-url reconnect attempts + lastAttempt, see CalculateWsBackoffDelay
-	MarketsMutex   *sync.Mutex
-	// cachedCurrenciesMutex  sync.Mutex
-	loadMu                 sync.Mutex
-	marketsLoading         bool
-	marketsLoaded          bool
-	loadMarketsSubscribers []chan AsyncResult[*sync.Map]
-	Itf                    any
-	DerivedExchange        IDerivedExchange
-	methodCache            sync.Map
-	cacheLoaded            bool
-	Version                string
-	Id                     string
-	Name                   string
-	Options                *sync.Map
-	Has                    map[string]any
-	Api                    map[string]any
-	TransformedApi         map[string]any
-	Markets                *sync.Map
-	Markets_by_id          *sync.Map
-	Currencies_by_id       *sync.Map
-	Currencies             *sync.Map
-	RequiredCredentials    map[string]any
-	HttpExceptions         map[string]any
-	MarketsById            *sync.Map
-	Timeframes             map[string]any
-	Features               map[string]any
-	Exceptions             map[string]any
-	Precision              map[string]any
-	Urls                   map[string]any // config-time writes only (SetSandboxMode, EnableDemoTrading)
-	UserAgents             map[string]any
-	Timeout                int64
-	MAX_VALUE              float64
-	RateLimit              float64
-	RollingWindowSize      float64 // set to 0.0 to use leaky bucket rate limiter
-	RateLimiterAlgorithm   string
-	TokenBucket            map[string]any
-	Throttler              *Throttler
-	NewUpdates             bool
-	Alias                  bool
-	Verbose                bool
-	UserAgent              string
-	EnableRateLimit        bool
-	Url                    string
-	Hostname               string
-	BaseCurrencies         *sync.Map
-	QuoteCurrencies        *sync.Map
-	ReloadingMarkets       bool
-	MarketsLoading         bool
-	Outcomes               any
-	Outcomes_by_id         any
-	Events                 any
-	Events_by_slug         any
-	ReloadingEvents        bool
-	EventsLoading          any
-	Symbols                []string
-	Codes                  []string
-	Ids                    []string
-	CommonCurrencies       map[string]any
-	PrecisionMode          int
-	Limits                 map[string]interface{}
-	Fees                   map[string]interface{}
-	Status                 map[string]interface{}
-	CurrenciesById         *sync.Map
-	ReduceFees             bool
+	// markets loading is one owner goroutine: callers hand a request over the channel
+	// and receive the loaded book back on their own reply channel
+	marketsLoadRequests chan marketsLoadRequest
+	// the aux tables (base/quote currencies, transactions, the method cache) are
+	// owned by one goroutine: callers hand a request over the channel and get a copy back
+	auxTablesRequests chan auxTablesRequest
+	Itf               any
+	DerivedExchange   IDerivedExchange
+	cacheLoaded       bool
+	Version           string
+	Id                string
+	Name              string
+	Options           map[string]any
+	// the market and currency tables are plain maps. A published map is never written in place:
+	// SetMarkets / SetCurrencies / the Add*Entry copies build a whole new map and assign the field
+	// (see exchange_markets_book.go). Values stay map[string]any rows / []any lists, as the TS
+	// types declare them (markets: Dictionary<any>, markets_by_id: Dictionary<any>).
+	Markets              map[string]any
+	Markets_by_id        map[string]any
+	Currencies           map[string]any
+	Currencies_by_id     map[string]any
+	Has                  map[string]any
+	Api                  map[string]any
+	TransformedApi       map[string]any
+	requestIds           map[string]int64
+	lastNonce            int64
+	lastNonceSet         bool
+	requestBook          requestBookMu
+	RequiredCredentials  map[string]any
+	HttpExceptions       map[string]any
+	Timeframes           map[string]any
+	Features             map[string]any
+	Exceptions           map[string]any
+	Precision            map[string]any
+	Urls                 map[string]any // config-time writes only (SetSandboxMode, EnableDemoTrading)
+	UserAgents           map[string]any
+	Timeout              int64
+	MAX_VALUE            float64
+	RateLimit            float64
+	RollingWindowSize    float64 // set to 0.0 to use leaky bucket rate limiter
+	RateLimiterAlgorithm string
+	TokenBucket          map[string]any
+	Throttler            *Throttler
+	NewUpdates           bool
+	Alias                bool
+	Verbose              bool
+	UserAgent            string
+	EnableRateLimit      bool
+	ValidateServerSsl    bool // false disables tls certificate and hostname verification for REST and WS
+	Url                  string
+	Hostname             string
+	ReloadingMarkets     bool
+	MarketsLoading       bool
+	Outcomes             any
+	Outcomes_by_id       any
+	Events               any
+	Events_by_slug       any
+	ReloadingEvents      bool
+	EventsLoading        any
+	Symbols              []string
+	Codes                []string
+	Ids                  []string
+	CommonCurrencies     map[string]any
+	PrecisionMode        int
+	Limits               map[string]interface{}
+	Fees                 map[string]interface{}
+	Status               map[string]interface{}
+	ReduceFees           bool
 
-	AccountsById any
-	Accounts     any
+	AccountsById map[string]any
+	Accounts     []any
 
 	// timestamps
 	LastRestRequestTimestamp int64
-	// lastMu guards the per-instance "last request/response" bookkeeping fields
-	// (timestamp, request headers/body/url, response headers) which are otherwise
-	// written by concurrent request goroutines that share the same *Exchange.
-	lastMu                sync.Mutex
+	// the last request/response fields below are plain fields (exchange_request_book.go)
 	LastRequestHeaders    any
 	Last_request_headers  any
 	Last_response_headers any
 	LastResponseHeaders   any
-	Last_http_response    any
+	Last_http_response    *string
 	LastRequestBody       any
 	Last_request_body     any
 	Last_request_url      any
 	LastRequestUrl        string
-	Headers               any
+	Headers               map[string]any
 	ReturnResponseHeaders bool
 
 	// type check this
 	Number any
-	// keys
-	Secret        interface{}
-	ApiKey        interface{}
-	Password      interface{}
-	Uid           interface{}
-	AccountId     interface{}
-	Token         interface{}
-	Login         interface{}
-	PrivateKey    interface{}
-	WalletAddress interface{}
-	Twofa         interface{}
+	// keys: plain strings, so `this.ApiKey + ":" + this.Secret` is a native Go concat and an
+	// absent key is "" rather than a nil box.
+	Secret        string
+	ApiKey        string
+	Password      string
+	Uid           string
+	AccountId     string
+	Token         string
+	Login         string
+	PrivateKey    string
+	WalletAddress string
+	Twofa         string
 
 	httpClient   *http.Client
 	lastProxyURL string
+	// ValidateServerSsl value the current httpClient transport was built for
+	transportValidatesServerSsl bool
 
 	HttpProxy            interface{}
 	Http_proxy           interface{}
@@ -166,19 +172,19 @@ type BaseExchange struct {
 
 	SubstituteCommonCurrencyCodes bool
 
-	// WS - updated to use thread-safe sync.Map (except cache objects)
-	Ohlcvs         *sync.Map
-	Trades         any // map[string]*ArrayCache
-	Tickers        *TickerCache
-	Orders         any // *ArrayCache  // cache object, not a map
-	MyTrades       any // *ArrayCache  // cache object, not a map
-	Orderbooks     *sync.Map
-	Liquidations   any // *ArrayCacheBySymbolBySide
-	FundingRates   *sync.Map
-	Bidsasks       *TickerCache
-	TriggerOrders  any // *ArrayCache
-	Transactions   *sync.Map
-	MyLiquidations any // *ArrayCacheBySymbolBySide
+	// WS - plain string-keyed caches, one per exchange instance (cache objects stay boxed).
+	// Ohlcvs holds one book per symbol, and a book is the plain map of its timeframes.
+	Ohlcvs         map[string]map[string]any
+	Trades         map[string]WsArrayCache
+	Tickers        map[string]Ticker
+	Orders         WsArrayCache // cache object, not a map
+	MyTrades       WsArrayCache // cache object, not a map
+	Orderbooks     map[string]OrderBookInterface
+	Liquidations   WsArrayCache // *ArrayCache, nil until first use
+	FundingRates   map[string]any
+	Bidsasks       map[string]Ticker
+	TriggerOrders  WsArrayCache // *ArrayCache
+	MyLiquidations WsArrayCache // *ArrayCache, nil until first use
 
 	PaddingMode int
 
@@ -199,19 +205,43 @@ type BaseExchange struct {
 	FetchHistoryCache     *ConcurrentListForRequests
 
 	// ws
-	WsClients   map[string]any // one websocket client per URL
-	WsClientsMu sync.Mutex
-	Balance     any
-	Positions   any
-	Clients     map[string]any
+	WsClients map[string]*WSClient // one websocket client per URL
+	// the venue frame handler, resolved on the first frame
+	wsHandler func(client any, message any)
+	// ownersStarted guards startOwners (markets load and aux tables only); it is set in the
+	// constructing goroutine, before the exchange is handed to any other
+	ownersStarted bool
+	// a plain map; entries stay boxed because TS `balance` is a Dict of Dicts
+	Balance         map[string]any
+	Positions       WsArrayCache            // one cache object, nil until a handler creates it
+	PositionsByType map[string]WsArrayCache // one cache per account type / subaccount
+	// the ws client registry, a plain map keyed by url
+	Clients     map[string]*WSClient
+	wsClientsMu sync.Mutex
 	newUpdates  bool
 	streaming   map[string]any
 
-	// id lock
-	idMutex sync.Mutex
+	// urls views: `urls` holds a Dict per section in the TS base (`urls: { api: Dict }`) and is
+	// written only at config time, so these name the dictionaries it holds (RefreshUrlsViews
+	// re-derives them after every write) and a read is the dictionary's own map index.
+	UrlsApi         map[string]any            // urls["api"], exactly as stored
+	UrlsApiSections map[string]map[string]any // urls["api"] entries that are dictionaries
+	// the string leaves of UrlsApi / UrlsApiSections, as *string (an absent or non-string entry reads nil)
+	UrlsApiStrings        map[string]*string
+	UrlsApiSectionStrings map[string]map[string]*string
 
-	// last nonce lock
-	lastNonceMutex sync.Mutex
+	// exceptions views derived once at options init from this.Exceptions
+	ExceptionsFlat      map[string]func(...any) error
+	ExceptionsExact     map[string]func(...any) error
+	ExceptionsBroad     map[string]func(...any) error
+	ExceptionsWs        map[string]any
+	ExceptionsWsExact   map[string]func(...any) error
+	ExceptionsWsBroad   map[string]func(...any) error
+	ExceptionsBySection map[string]map[string]map[string]func(...any) error
+
+	// typed currency row views re-derived after every Currencies / Currencies_by_id write
+	CurrenciesMap     map[string]map[string]any
+	CurrenciesByIdMap map[string]map[string]any
 }
 
 // Exchange is the thin, public REST exchange type. All shared infrastructure lives in the
@@ -228,7 +258,7 @@ const (
 	TICK_SIZE          int = 4
 )
 
-const TRUNCATE int = 0
+const TRUNCATE = 0
 
 const (
 	NO_PADDING        = 5
@@ -239,12 +269,10 @@ const (
 
 func (this *BaseExchange) InitParent(userConfig map[string]any, exchangeConfig map[string]any, itf any) {
 	// this = &Exchange{}
-	this.FetchHistoryCache = &ConcurrentListForRequests{}
+	this.startOwners()
+	this.FetchHistoryCache = NewConcurrentListForRequests()
 	if this.Options == nil {
-		this.Options = &sync.Map{} // by default sync.map is nil
-	}
-	if this.MarketsMutex == nil {
-		this.MarketsMutex = &sync.Mutex{}
+		this.Options = map[string]any{}
 	}
 	describeValues := this.Describe()
 	if userConfig == nil {
@@ -261,42 +289,44 @@ func (this *BaseExchange) InitParent(userConfig map[string]any, exchangeConfig m
 	// warmup itf cache
 
 	limit := 10000
-	// Initialize WebSocket data structures with thread-safe sync.Map
-	// this.Trades = make(map[string]*ArrayCache)
-	this.Trades = &sync.Map{}
-	this.Tickers = &TickerCache{}
-	this.Orderbooks = &sync.Map{}
-	// this.Ohlcvs = make(map[string]map[string]*ArrayCacheByTimestamp)
-	this.Ohlcvs = &sync.Map{}
+	// Initialize WebSocket data structures: plain maps, mutated by the exchange's own ws loop
+	this.Trades = map[string]WsArrayCache{}
+	this.PositionsByType = map[string]WsArrayCache{}
+	this.Tickers = map[string]Ticker{}
+	this.Orderbooks = map[string]OrderBookInterface{}
+	this.Ohlcvs = map[string]map[string]any{}
 	this.Orders = NewArrayCache(limit)
 	this.TriggerOrders = NewArrayCache(limit)
 	this.MyTrades = NewArrayCache(limit)
-	this.Transactions = &sync.Map{}
-	this.Liquidations = &sync.Map{}
-	this.MyLiquidations = &sync.Map{}
-	this.Clients = make(map[string]any)
-	// this.Balance = make(map[string]any)
-	this.Balance = &sync.Map{}
+	this.PublishTransactions(map[string]any{})
+	// the liquidation caches start empty: every reader creates the ArrayCache on nil
+	this.Liquidations = nil
+	this.MyLiquidations = nil
+	this.Clients = make(map[string]*WSClient)
+	this.Balance = map[string]any{}
 
 	// beforeNs := time.Now().UnixNano()
 	// this.WarmUpCache(this.Itf)
 	// afterNs := time.Now().UnixNano()
 	// fmt.Println("Warmup cache took: ", afterNs-beforeNs)
 
-	this.Currencies = &sync.Map{}
-	// this.FundingRates = make(map[string]any)
-	this.FundingRates = &sync.Map{}
-	this.Bidsasks = &TickerCache{}
+	this.Currencies = map[string]any{}
+	this.FundingRates = map[string]any{}
+	this.Bidsasks = map[string]Ticker{}
 	this.ProxyDictionaries = make(map[string]any)
 	this.AccountsById = make(map[string]any)
 	this.Accounts = make([]any, 0)
 
 	this.initializeProperties(extendedProperties)
+	this.RefreshUrlsViews()
+	this.RefreshCurrenciesViews()
 	this.AfterConstruct(userConfig)
 
 	this.streaming = this.SafeDict(extendedProperties, "streaming", map[string]any{}).(map[string]any)
 	this.transformApiNew(this.Api)
 	transport := newDualStackTransport()
+	transport.TLSClientConfig = this.tlsClientConfig()
+	this.transportValidatesServerSsl = this.ValidateServerSsl
 
 	this.httpClient = &http.Client{
 		Timeout:   30 * time.Second,
@@ -304,17 +334,47 @@ func (this *BaseExchange) InitParent(userConfig map[string]any, exchangeConfig m
 	}
 }
 
+// tlsClientConfig returns the tls config every REST transport and WS dialer
+// uses, nil keeps the Go defaults (full certificate and hostname verification)
+func (this *BaseExchange) tlsClientConfig() *tls.Config {
+	if this.ValidateServerSsl {
+		return nil
+	}
+	return &tls.Config{InsecureSkipVerify: true} //nolint:gosec // opt-in via ValidateServerSsl = false
+}
+
+// SetValidateServerSsl enables or disables tls certificate and hostname verification
+// for REST and WS; a flip after construction rebuilds the transport on the next request
+func (this *BaseExchange) SetValidateServerSsl(validate bool) {
+	this.ValidateServerSsl = validate
+}
+
+// startOwners creates the owner goroutine behind each request channel. It runs from Init or
+// InitParent, before the exchange is handed to any other goroutine. A venue's Describe() can
+// read the tables first, so an accessor that finds its channel nil starts the owners too: both
+// run in the constructing goroutine, so no second owner can race the first.
+func (this *BaseExchange) startOwners() {
+	if this.ownersStarted {
+		return
+	}
+	this.ownersStarted = true
+
+	this.marketsLoadRequests = make(chan marketsLoadRequest)
+	go this.ownMarketsLoad(this.marketsLoadRequests)
+
+	this.auxTablesRequests = make(chan auxTablesRequest)
+	go this.ownAuxTables(this.auxTablesRequests)
+}
+
 func (this *BaseExchange) Init(userConfig map[string]any) {
 	if this.FetchHistoryCache == nil {
-		this.FetchHistoryCache = &ConcurrentListForRequests{}
+		this.FetchHistoryCache = NewConcurrentListForRequests()
 	}
 	if this.Options == nil {
-		this.Options = &sync.Map{} // by default sync.map is nil
+		this.Options = map[string]any{}
 	}
+	this.startOwners()
 
-	if this.MarketsMutex == nil {
-		this.MarketsMutex = &sync.Mutex{}
-	}
 	// to do
 }
 
@@ -366,40 +426,22 @@ func NewExchange() ICoreExchange {
 	return exchange
 }
 
+// WarmUpCache publishes the reflection method table for this exchange object; the aux
+// owner builds it once and every later caller gets the same table.
 func (this *BaseExchange) WarmUpCache() {
-	// itf fields
-	if this.cacheLoaded {
-		return
-	}
-	this.cacheLoaded = true
-	itf := this.Itf
-	baseValue := reflect.ValueOf(itf)
-	baseType := baseValue.Type()
-
-	for i := 0; i < baseType.NumMethod(); i++ {
-		method := baseType.Method(i)
-		name := method.Name
-		cacheKey := fmt.Sprintf("%s", name)
-
-		methodValue := baseValue.MethodByName(name)
-		methodType := method.Type
-		numIn := methodType.NumIn()
-		isVariadic := methodType.IsVariadic()
-
-		cacheValue := map[string]any{
-			"method":      method,
-			"methodValue": methodValue,
-			"methodType":  methodType,
-			"numIn":       numIn,
-			"isVariadic":  isVariadic,
-		}
-
-		this.methodCache.Store(cacheKey, cacheValue)
-	}
+	this.methodsFor(this.Itf)
 }
 
 func (this *BaseExchange) InitThrottler() {
 	this.Throttler = NewThrottler(this.TokenBucket)
+}
+
+// marketsLoadRequest is one loadMarkets call handed to the load owner; the reply
+// channel is buffered, so the owner never blocks on a caller that stopped listening.
+type marketsLoadRequest struct {
+	params []any
+	reload bool
+	reply  chan AsyncResult[map[string]any]
 }
 
 /*
@@ -411,49 +453,63 @@ func (this *BaseExchange) InitThrottler() {
   - @param {object} params - Additional exchange-specific parameters for the request.
   - @throws An error if the markets cannot be loaded or prepared.
 */
-func (this *BaseExchange) LoadMarketsAsync(params ...any) <-chan AsyncResult[*sync.Map] {
-	reload := GetArg(params, 0, false).(bool)
-	this.loadMu.Lock()
-
-	if this.marketsLoaded && !reload {
-		out := make(chan AsyncResult[*sync.Map], 1)
-		out <- AsyncResult[*sync.Map]{Value: this.Markets}
-		close(out)
-		this.loadMu.Unlock()
-		return out
-	}
-
-	ch := make(chan AsyncResult[*sync.Map], 1)
-	this.loadMarketsSubscribers = append(this.loadMarketsSubscribers, ch)
-
-	if !this.marketsLoading || reload {
-		this.marketsLoading = true
-		loaded := <-this.LoadMarketsHelperAsync(params...)
-		markets := AsyncResult[*sync.Map]{Err: loaded.Err}
-		if loaded.Err == nil && loaded.Value != nil {
-			markets.Value = loaded.Value
-		}
-		this.marketsLoaded = true
-		this.marketsLoading = false
-		for _, ch := range this.loadMarketsSubscribers {
-			ch <- markets
-			close(ch)
-		}
-		this.loadMarketsSubscribers = nil
-	}
-
-	this.loadMu.Unlock()
-	return ch
+func (this *BaseExchange) LoadMarketsAsync(reload bool, params map[string]any) <-chan AsyncResult[map[string]any] {
+	reply := make(chan AsyncResult[map[string]any], 1)
+	this.marketsLoadChannel() <- marketsLoadRequest{params: []any{reload, params}, reload: reload, reply: reply}
+	result := <-reply
+	out := make(chan AsyncResult[map[string]any], 1)
+	out <- result
+	close(out)
+	return out
 }
 
-func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResult[*sync.Map] {
-	ch := make(chan AsyncResult[*sync.Map])
+// marketsLoadChannel returns the load owner's request channel, created by startOwners at
+// construction, so a request send can never race the start.
+func (this *BaseExchange) marketsLoadChannel() chan marketsLoadRequest {
+	if this.marketsLoadRequests == nil {
+		this.startOwners()
+	}
+	return this.marketsLoadRequests
+}
+
+// ownMarketsLoad is the only goroutine that runs a load: requests queue on the
+// channel, so concurrent callers serialize here instead of inside a mutex.
+func (this *BaseExchange) ownMarketsLoad(requests <-chan marketsLoadRequest) {
+	loaded := false
+	for request := range requests {
+		if loaded && !request.reload {
+			request.reply <- AsyncResult[map[string]any]{Value: this.Markets}
+			continue
+		}
+		result := this.loadMarketsOwned(request.params)
+		// a failed load still counts as loaded, matching the pre-owner behaviour
+		loaded = true
+		request.reply <- result
+	}
+}
+
+func (this *BaseExchange) loadMarketsOwned(params []any) (result AsyncResult[map[string]any]) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			result = AsyncResult[map[string]any]{Err: RecoveredError(recovered)}
+		}
+	}()
+	loaded := <-this.LoadMarketsHelperAsync(params...)
+	result = AsyncResult[map[string]any]{Err: loaded.Err}
+	if loaded.Err == nil && loaded.Value != nil {
+		result.Value = loaded.Value
+	}
+	return
+}
+
+func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResult[map[string]any] {
+	ch := make(chan AsyncResult[map[string]any])
 
 	go func() {
 		defer close(ch)
 		defer func() {
 			if r := recover(); r != nil {
-				ch <- AsyncResult[*sync.Map]{Err: RecoveredError(r)}
+				ch <- AsyncResult[map[string]any]{Err: RecoveredError(r)}
 			}
 		}()
 		reload := GetArg(params, 0, false).(bool)
@@ -461,28 +517,24 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 		if !reload {
 			if this.Markets != nil {
 				if this.Markets_by_id == nil {
-					// Only lock when writing
-					this.MarketsMutex.Lock()
 					this.SetMarkets(this.Markets, nil) // returns this.Markets
-					this.MarketsMutex.Unlock()
-					ch <- AsyncResult[*sync.Map]{Value: this.Markets}
+					ch <- AsyncResult[map[string]any]{Value: this.Markets}
 					return
 				}
-				ch <- AsyncResult[*sync.Map]{Value: this.Markets}
+				ch <- AsyncResult[map[string]any]{Value: this.Markets}
 				return
 			}
 		}
 
 		var currencies any = nil
 		hasFetchCurrencies := this.Has["fetchCurrencies"]
-		if IsBool(hasFetchCurrencies) && IsTrue(hasFetchCurrencies) {
+		if has, isBool := hasFetchCurrencies.(bool); isBool && has {
 			// a nil currencies map stays untyped nil: SetMarkets reads it as "not fetched"
 			if fetchedCurrencies := (<-this.DerivedExchange.FetchCurrenciesAsync(params)).Value; fetchedCurrencies != nil {
 				currencies = fetchedCurrencies
 			}
 			// this.cachedCurrenciesMutex.Lock()
-			// this.Options["cachedCurrencies"] = currencies
-			this.Options.Store("cachedCurrencies", currencies)
+			this.Options["cachedCurrencies"] = currencies
 			// this.cachedCurrenciesMutex.Unlock()
 		}
 
@@ -493,13 +545,9 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 		markets := MarketInterfacesToList(fetched.Value)
 
 		// this.cachedCurrenciesMutex.Lock()
-		// delete(this.Options, "cachedCurrencies")
-		// this.Options.Del
-		this.Options.Delete("cachedCurrencies")
+		delete(this.Options, "cachedCurrencies")
 		// this.cachedCurrenciesMutex.Unlock()
 
-		// Lock only for writing
-		this.MarketsMutex.Lock()
 		this.SetMarkets(markets, currencies) // returns this.Markets (panics when unset)
 		// prediction exchanges build an outcome lookup from the loaded markets via the
 		// PredictionExchange.SetMarkets override. Go has no virtual dispatch, so the base
@@ -509,9 +557,8 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 		if pred, ok := this.Itf.(interface{ SetOutcomesFromMarkets() }); ok {
 			pred.SetOutcomesFromMarkets()
 		}
-		this.MarketsMutex.Unlock()
 
-		ch <- AsyncResult[*sync.Map]{Value: this.Markets}
+		ch <- AsyncResult[map[string]any]{Value: this.Markets}
 	}()
 	return ch
 }
@@ -556,9 +603,12 @@ func (this *BaseExchange) Sleep(milliseconds any) <-chan bool {
 
 	// Type assertion to handle various types for milliseconds
 	ch := make(chan bool)
-	go func() any {
-		switch v := milliseconds.(type) {
+	go func() {
+		// derefScalar: generated callers may pass typed pointers (SafeInteger's *int64)
+		switch v := derefScalar(milliseconds).(type) {
 		case int:
+			duration = time.Duration(v) * time.Millisecond
+		case int64:
 			duration = time.Duration(v) * time.Millisecond
 		case float64:
 			duration = time.Duration(v * float64(time.Millisecond))
@@ -566,13 +616,14 @@ func (this *BaseExchange) Sleep(milliseconds any) <-chan bool {
 			// If already a time.Duration, use it directly
 			duration = v
 		default:
-			return false
+			// never leave the channel unserved: a silent return deadlocks the caller
+			close(ch)
+			return
 		}
 
 		// Sleep for the specified duration
 		time.Sleep(duration)
 		ch <- true
-		return true
 	}()
 	return ch
 }
@@ -582,45 +633,19 @@ func (this *BaseExchange) Log(args ...any) {
 	fmt.Println(args...)
 }
 
-func (this *BaseExchange) callEndpoint(endpoint2 any, parameters any) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any])
-
-	go func() {
-		defer close(ch)
-		defer ReturnPanicError(ch)
-
-		endpoint := endpoint2.(string)
-		if val, ok := this.TransformedApi[endpoint]; ok {
-			endPointData := val.(map[string]any)
-			// endPointData := this.TransformedApi[endpoint].(map[string]any)
-			method := endPointData["method"].(string)
-			path := endPointData["path"].(string)
-			api := endPointData["api"]
-			var cost float64 = 1
-			if valCost, ok := endPointData["cost"]; ok {
-				if parsed, ok := toCost(valCost); ok {
-					cost = parsed
-				}
-			}
-			ch <- <-this.Fetch2Async(path, api, method, parameters, map[string]any{"cost": cost})
-		} else {
-			ch <- AsyncResult[any]{}
-		}
-	}()
-	return ch
-}
-
-func (this *BaseExchange) ConvertToBigInt(data any) any {
+func (this *BaseExchange) ConvertToBigInt(data any) *string {
 	bigValue := parseStarknetBigInt(data)
 	if bigValue == nil {
 		return nil
 	}
-	return bigValue.String()
+	s := bigValue.String()
+	return &s
 }
 
-func (this *BaseExchange) CreateSafeDictionary(isWs ...bool) *sync.Map {
-	// Create a new sync.Map to hold the safe dictionary
-	return &sync.Map{}
+// CreateSafeDictionary returns a plain dictionary: helpers read map[string]any
+// natively, so the safe dictionary is not a concurrent-map producer any more.
+func (this *BaseExchange) CreateSafeDictionary(isWs ...bool) map[string]any {
+	return map[string]any{}
 }
 
 // error related functions
@@ -639,26 +664,21 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("[ccxtError]::[%s]::[%s]", e.Type, e.Message)
 }
 
-func NewError(errType any, message ...any) error {
-	typeErr := ToString(errType)
+func NewError(errType string, message ...any) *Error {
 	msg := ""
-	stack := ""
 	if len(message) > 0 {
-		msg = ToString(message[0])
+		msg = fmt.Sprint(GetArg(message, 0, nil))
 		// ReturnPanicError appends "\nStack trace:\n<goroutine dump>" to the recovered
 		// message (and the old Error() format appended "]\nStack:") — strip any such tail
-		// out of Message; the dump still reaches the Stack field via the second vararg
+		// out of Message; RecoveredError sets the Stack field itself
 		msgParts := strings.Split(msg, "]\nStack:")
 		msg = msgParts[0]
 		msgParts = strings.Split(msg, "]\nStack trace:")
 		msg = msgParts[0]
 		msgParts = strings.Split(msg, "\nStack trace:")
 		msg = msgParts[0]
-		if len(message) > 1 {
-			stack = ToString(message[1])
-		}
 	}
-	return &Error{Type: ErrorType(string(typeErr)), Message: msg, Stack: stack}
+	return &Error{Type: ErrorType(errType), Message: msg}
 }
 
 func Exception(v ...any) error {
@@ -692,7 +712,7 @@ func CreateReturnError(res any) error {
 // emd of error related functions
 
 func ToSafeFloat(v any) (float64, error) {
-	switch v := v.(type) {
+	switch v := derefScalar(v).(type) {
 	case float64:
 		return v, nil
 	case float32:
@@ -717,18 +737,20 @@ func (this *BaseExchange) Json(object any) string {
 	return string(jsonBytes)
 }
 
-func (this *BaseExchange) ParseNumber(v any, a ...any) any {
+// ParseNumber answers the number a string/number box carries: nil when v is absent or empty
+// or not numeric, else a pointer to it. The optional default is converted the same way.
+func (this *BaseExchange) ParseNumber(v any, a ...any) *float64 {
 	v = derefScalar(v)
 	if (v == nil) || (v == "") {
 		// return default value if exists
 		if len(a) > 0 {
-			return a[0]
+			return toFloat64Ptr(safeOptionalDefault(a))
 		}
 		return nil
 	}
 	f, err := ToSafeFloat(v)
 	if err == nil {
-		return f
+		return &f
 	}
 	return nil
 }
@@ -749,26 +771,107 @@ func (this *BaseExchange) ValueIsDefined(v any) bool {
 	return true
 }
 
-// func (this *BaseExchange) CreateSafeDictionary() any {
-// 	return map[string]any{}
-// }
-
-func (this *BaseExchange) ConvertToSafeDictionary(data any) any {
+func (this *BaseExchange) ConvertToSafeDictionary(data map[string]any) map[string]any {
 	return data
 }
 
+// ReadDhParam reads a PEM-encoded DH parameters file (DER SEQUENCE { INTEGER prime, INTEGER generator }) and returns the prime as a hex string
+func (this *BaseExchange) ReadDhParam(path any) string {
+	pem := this.ReadFile(path)
+	cleaned := regexp.MustCompile(`-----[^-]+-----|\s`).ReplaceAllString(pem, "")
+	der, err := base64.StdEncoding.DecodeString(cleaned)
+	if err != nil {
+		panic(ExchangeError(this.Id + " readDhParam() invalid base64 in the DH_param file: " + err.Error()))
+	}
+	r := dhDerReader{der: der, id: this.Id}
+	if r.readByte() != 0x30 {
+		panic(ExchangeError(this.Id + " readDhParam() expected SEQUENCE while reading DH_param file"))
+	}
+	r.readLen()
+	prime := r.readInt()
+	r.readInt() // generator
+	return prime
+}
+
+type dhDerReader struct {
+	der []byte
+	pos int
+	id  string
+}
+
+func (r *dhDerReader) readByte() int {
+	if r.pos >= len(r.der) {
+		panic(ExchangeError(r.id + " readDhParam() unexpected end of the DH_param file"))
+	}
+	b := int(r.der[r.pos])
+	r.pos++
+	return b
+}
+
+func (r *dhDerReader) readLen() int {
+	length := r.readByte()
+	if length&0x80 != 0 {
+		n := length & 0x7f
+		length = 0
+		for i := 0; i < n; i++ {
+			length = (length << 8) | r.readByte()
+		}
+	}
+	return length
+}
+
+func (r *dhDerReader) readInt() string {
+	if r.readByte() != 0x02 {
+		panic(ExchangeError(r.id + " readDhParam() expected INTEGER while reading DH_param file"))
+	}
+	length := r.readLen()
+	if r.pos+length > len(r.der) {
+		panic(ExchangeError(r.id + " readDhParam() unexpected end of the DH_param file"))
+	}
+	hexValue := hex.EncodeToString(r.der[r.pos : r.pos+length])
+	r.pos += length
+	return strings.TrimPrefix(hexValue, "00") // strip sign byte
+}
+
+// ModPow returns (base ^ exponent) mod modulus; arguments may be *big.Int, integers, decimal or 0x-prefixed hex strings, result is a decimal string (same form as ConvertToBigInt)
+func (this *BaseExchange) ModPow(base any, exponent any, modulus any) any {
+	b := parseStarknetBigInt(base)
+	e := parseStarknetBigInt(exponent)
+	m := parseStarknetBigInt(modulus)
+	if b == nil || e == nil || m == nil || m.Sign() == 0 {
+		panic(ExchangeError(this.Id + " modPow() invalid arguments"))
+	}
+	return new(big.Int).Exp(b, e, m).String()
+}
+
+// BigToBytes returns big-endian two's complement bytes, same as java's BigInteger.toByteArray () expected by IBKR
+func (this *BaseExchange) BigToBytes(value any) []byte {
+	v := parseStarknetBigInt(value)
+	if v == nil {
+		panic(ExchangeError(this.Id + " bigToBytes() invalid value"))
+	}
+	hexValue := v.Text(16)
+	if len(hexValue)%2 == 1 {
+		hexValue = "0" + hexValue
+	}
+	if first, _ := strconv.ParseInt(hexValue[0:1], 16, 64); first >= 8 {
+		hexValue = "00" + hexValue // prepend the sign byte
+	}
+	return this.Base16ToBinary(hexValue)
+}
+
 // a present option value of another type is a user error: panic instead of coercing
-func (this *BaseExchange) CheckOptionString(methodName any, optionName any, value any) *string {
+func (this *BaseExchange) CheckOptionString(methodName any, optionName string, value any) *string {
 	if value = derefScalar(value); value == nil {
 		return nil
 	}
 	if s, ok := value.(string); ok {
 		return &s
 	}
-	panic(BadRequest(this.Id + " " + optionMethodLabel(methodName) + " option " + ToString(optionName) + " must be a string"))
+	panic(BadRequest(this.Id + " " + optionMethodLabel(methodName) + " option " + optionName + " must be a string"))
 }
 
-func (this *BaseExchange) CheckOptionBool(methodName any, optionName any, value any) *bool {
+func (this *BaseExchange) CheckOptionBool(methodName any, optionName string, value any) *bool {
 	if value = derefScalar(value); value == nil {
 		return nil
 	}
@@ -782,18 +885,30 @@ func (this *BaseExchange) CheckOptionBool(methodName any, optionName any, value 
 		} else if v == "false" {
 			return &f
 		}
-	case int, int64, float64:
-		if n := ToFloat64(v); n == 1 {
+	case int:
+		if v == 1 {
 			return &t
-		} else if n == 0 {
+		} else if v == 0 {
+			return &f
+		}
+	case int64:
+		if v == 1 {
+			return &t
+		} else if v == 0 {
+			return &f
+		}
+	case float64:
+		if v == 1 {
+			return &t
+		} else if v == 0 {
 			return &f
 		}
 	}
-	panic(BadRequest(this.Id + " " + optionMethodLabel(methodName) + " option " + ToString(optionName) + " must be a boolean"))
+	panic(BadRequest(this.Id + " " + optionMethodLabel(methodName) + " option " + optionName + " must be a boolean"))
 }
 
 // any JS number box (int, int64, float64) with an integral value reads as int64; fractions, strings and others panic
-func (this *BaseExchange) CheckOptionInteger(methodName any, optionName any, value any) *int64 {
+func (this *BaseExchange) CheckOptionInteger(methodName string, optionName string, value any) *int64 {
 	switch v := derefScalar(value).(type) {
 	case nil:
 		return nil
@@ -808,14 +923,104 @@ func (this *BaseExchange) CheckOptionInteger(methodName any, optionName any, val
 			return &n
 		}
 	}
-	panic(BadRequest(this.Id + " " + optionMethodLabel(methodName) + " option " + ToString(optionName) + " must be an integer"))
+	panic(BadRequest(this.Id + " " + methodName + "() option " + optionName + " must be an integer"))
 }
 
 func optionMethodLabel(methodName any) string {
 	if methodName = derefScalar(methodName); methodName == nil {
 		return "exchange-wide"
 	}
-	return ToString(methodName) + "()"
+	return fmt.Sprint(methodName) + "()"
+}
+
+// RefreshUrlsViews re-derives the typed urls views after a write of urls or of one of its
+// entries (options init, SetSandboxMode, EnableDemoTrading). urls is written at config time
+// only, so the generated reads are plain map indexes on these views.
+func (this *BaseExchange) RefreshUrlsViews() {
+	this.UrlsApi, _ = this.Urls["api"].(map[string]any)
+	this.UrlsApiSections = nil
+	this.UrlsApiStrings = nil
+	this.UrlsApiSectionStrings = nil
+	if this.UrlsApi == nil {
+		return
+	}
+	sections := make(map[string]map[string]any, len(this.UrlsApi))
+	leaves := make(map[string]*string, len(this.UrlsApi))
+	sectionLeaves := make(map[string]map[string]*string, len(this.UrlsApi))
+	for key, value := range this.UrlsApi {
+		leaves[key] = nil
+		if leaf, ok := value.(string); ok {
+			leaves[key] = &leaf
+		}
+		if section, _ := value.(map[string]any); section != nil {
+			sections[key] = section
+			sectionLeaves[key] = make(map[string]*string, len(section))
+			for entry, leaf := range section {
+				sectionLeaves[key][entry] = nil
+				if text, ok := leaf.(string); ok {
+					sectionLeaves[key][entry] = &text
+				}
+			}
+		}
+	}
+	this.UrlsApiSections = sections
+	this.UrlsApiStrings = leaves
+	this.UrlsApiSectionStrings = sectionLeaves
+}
+
+func currencyValueIsPlain(v any) bool {
+	switch p := v.(type) {
+	case *string, *int64, *float64, *bool, *int, *[]string, *[]any, *map[string]any, *any:
+		return false
+	case map[string]any:
+		return p != nil
+	case []any:
+		return p != nil
+	case []string:
+		return p != nil
+	}
+	return true
+}
+
+func plainCurrencyRow(v any) map[string]any {
+	row, ok := v.(map[string]any)
+	if !ok || row == nil {
+		return nil
+	}
+	var plain map[string]any
+	for key, value := range row {
+		if currencyValueIsPlain(value) {
+			continue
+		}
+		if plain == nil {
+			plain = make(map[string]any, len(row))
+			for k, e := range row {
+				plain[k] = e
+			}
+		}
+		plain[key] = derefScalar(value)
+	}
+	if plain != nil {
+		return plain
+	}
+	return row
+}
+
+func currencyTableView(raw map[string]any) map[string]map[string]any {
+	if raw == nil {
+		return nil
+	}
+	view := make(map[string]map[string]any, len(raw))
+	for key, value := range raw {
+		view[key] = plainCurrencyRow(value)
+	}
+	return view
+}
+
+// RefreshCurrenciesViews re-derives the typed currency views after every write of Currencies or Currencies_by_id.
+func (this *BaseExchange) RefreshCurrenciesViews() {
+	this.CurrenciesMap = currencyTableView(this.Currencies)
+	this.CurrenciesByIdMap = currencyTableView(this.Currencies_by_id)
 }
 
 func (this *BaseExchange) CallDynamically(name2 any, args ...any) <-chan AsyncResult[any] {
@@ -827,11 +1032,37 @@ func (this *BaseExchange) Clone(object any) any {
 	if derefScalar(object) == nil {
 		return nil
 	}
+	if m, ok := object.(map[string]any); ok {
+		if m == nil {
+			return nil
+		}
+		return this.CloneMap(m)
+	}
 	result := this.DeepCopy(reflect.ValueOf(object))
 	if !result.IsValid() {
 		return nil
 	}
 	return result.Interface()
+}
+
+func (this *BaseExchange) CloneMap(object map[string]any) map[string]any {
+	if object == nil {
+		return nil
+	}
+	copied := make(map[string]any, len(object))
+	for key, val := range object {
+		if val == nil {
+			copied[key] = nil
+			continue
+		}
+		dv := this.DeepCopy(reflect.ValueOf(val))
+		if dv.IsValid() {
+			copied[key] = dv.Interface()
+		} else {
+			copied[key] = nil
+		}
+	}
+	return copied
 }
 
 func (this *BaseExchange) DeepCopy(value reflect.Value) reflect.Value {
@@ -882,9 +1113,6 @@ func (this *BaseExchange) ArraySlice(array any, first any, second ...any) []any 
 	// limits/indices arrive as typed pointers from the Safe* accessors
 	array = derefScalar(array)
 	first = derefScalar(first)
-	if len(second) > 0 {
-		second[0] = derefScalar(second[0])
-	}
 	// If the incoming object implements IArrayCache convert it first.
 	if cache, ok := array.(IArrayCache); ok {
 		return this.ArraySlice(cache.ToArray(), first, second...)
@@ -898,29 +1126,18 @@ func (this *BaseExchange) ArraySlice(array any, first any, second ...any) []any 
 	}
 
 	length := parsedArray.Len()
-	isArrayCache := reflect.TypeOf(array).Implements(reflect.TypeOf((*IArrayCache)(nil)).Elem())
-
 	if len(second) == 0 {
 		if firstInt < 0 {
 			index := length + firstInt
 			if index < 0 {
 				index = 0
 			}
-			if isArrayCache {
-				return reflect.ValueOf(array).Interface().(IArrayCache).ToArray()[index:]
-			}
 			return this.sliceToInterface(parsedArray.Slice(index, length))
-		}
-		if isArrayCache {
-			return reflect.ValueOf(array).Interface().(IArrayCache).ToArray()[firstInt:]
 		}
 		return this.sliceToInterface(parsedArray.Slice(firstInt, length))
 	}
 
-	secondInt := reflect.ValueOf(second[0]).Convert(reflect.TypeOf(0)).Interface().(int)
-	if isArrayCache {
-		return reflect.ValueOf(array).Interface().(IArrayCache).ToArray()[firstInt:secondInt]
-	}
+	secondInt := reflect.ValueOf(GetArg(second, 0, nil)).Convert(reflect.TypeOf(0)).Interface().(int)
 	return this.sliceToInterface(parsedArray.Slice(firstInt, secondInt))
 }
 
@@ -931,15 +1148,6 @@ func (this *BaseExchange) sliceToInterface(value reflect.Value) []any {
 		result[i] = value.Index(i).Interface()
 	}
 	return result
-}
-
-// Example ArrayCache implementation for testing
-type exampleArrayCache struct {
-	data []any
-}
-
-func (e *exampleArrayCache) ToArray() []any {
-	return e.data
 }
 
 // ParseTimeframe mirrors TS parseTimeframe: seconds as int64; a missing or malformed
@@ -984,7 +1192,46 @@ func Totp(secret any) string {
 }
 
 func (this *BaseExchange) ParseJson(input any) any {
-	return ParseJSON(input)
+	input = derefScalar(input)
+	jsonString, ok := input.(string)
+	if !ok {
+		return nil
+	}
+	result := any(nil)
+	decoder := json.NewDecoder(strings.NewReader(jsonString))
+	decoder.UseNumber()
+	if err := decoder.Decode(&result); err != nil {
+		return nil
+	}
+	return normalizeNumbers(result)
+}
+
+func normalizeNumbers(data any) any {
+	switch v := data.(type) {
+	case map[string]any:
+		for key, val := range v {
+			v[key] = normalizeNumbers(val)
+		}
+		return v
+	case []any:
+		for i, val := range v {
+			v[i] = normalizeNumbers(val)
+		}
+		return v
+	case json.Number:
+		numStr := v.String()
+		if i, err := strconv.ParseInt(numStr, 10, 64); err == nil {
+			return i
+		}
+		if f, err := strconv.ParseFloat(numStr, 64); err == nil {
+			if strconv.FormatFloat(f, 'g', -1, 64) == numStr {
+				return f
+			}
+		}
+		return numStr
+	default:
+		return v
+	}
 }
 
 // type Dict map[string]any
@@ -1110,10 +1357,6 @@ func toCost(value any) (float64, bool) {
 	return 0, false
 }
 
-func (this *BaseExchange) CheckRequiredDependencies() {
-	// to do
-}
-
 func (this *BaseExchange) FixStringifiedJsonMembers(a any) string {
 	aStr := a.(string)
 	aStr = strings.ReplaceAll(aStr, "\\", "")
@@ -1147,43 +1390,218 @@ func (this *BaseExchange) IsEmpty(a any) bool {
 	}
 }
 
+// suffix carried by every transpiled channel-returning (async) method; the plain
+// name is the typed sync method. Mirrors GO_ASYNC_SUFFIX in build/goTranspiler.ts.
+const asyncMethodSuffix = "Async"
+
 func (this *BaseExchange) CallInternal(name2 string, args ...any) <-chan AsyncResult[any] {
 	return this.callInternal(name2, args...)
 }
 
 func (this *BaseExchange) callInternal(name2 string, args ...any) <-chan AsyncResult[any] {
+	name := name2
+	if len(name) > 0 {
+		name = strings.ToUpper(name[:1]) + name[1:]
+	}
 	ch := make(chan AsyncResult[any])
 	go func() {
 		defer close(ch)
-		defer ReturnPanicError(ch)
+		defer func() {
+			if r := recover(); r != nil {
+				ch <- AsyncResult[any]{Err: RecoveredError(r)}
+			}
+		}()
 
-		this.WarmUpCache()
+		methods := this.methodsFor(this.Itf)
+		// dynamic callers name the unified method (fetchTicker); try the Async trampoline first.
+		cachedMethod, found := methods[name+asyncMethodSuffix]
+		if !found {
+			cachedMethod, found = methods[name]
+		}
+		if !found {
+			panic(name + " :method not found")
+		}
 
-		ch <- <-CallInternalMethod(&this.methodCache, this.Itf, name2, args...)
+		cachedMap := cachedMethod.(map[string]any)
+		methodValue := cachedMap["methodValue"].(reflect.Value)
+		methodType := cachedMap["methodType"].(reflect.Type)
+		numIn := cachedMap["numIn"].(int)
+		isVariadic := cachedMap["isVariadic"].(bool)
+
+		var in []reflect.Value
+		for k := 0; k < numIn-1; k++ {
+			paramType := methodType.In(k + 1)
+			raw := any(nil)
+			if k < len(args) {
+				raw = derefScalar(args[k])
+			}
+			if paramType.Kind() == reflect.String {
+				if k < len(args) {
+					if val, ok := raw.(string); ok {
+						in = append(in, reflect.ValueOf(val).Convert(paramType))
+						continue
+					}
+					panic(ArgumentsRequired(fmt.Sprintf("expected a string argument, got %T: %v", args[k], args[k])))
+				}
+				panic(ArgumentsRequired("expected a string argument, got <nil>: <nil>"))
+			} else if paramType.Kind() == reflect.Bool {
+				if k < len(args) && args[k] != nil && raw != nil {
+					if val, ok := raw.(bool); ok {
+						in = append(in, reflect.ValueOf(val).Convert(paramType))
+						continue
+					}
+					panic(ArgumentsRequired(fmt.Sprintf("expected a boolean argument, got %T: %v", args[k], args[k])))
+				}
+				if !isVariadic {
+					in = append(in, reflect.Zero(paramType))
+					continue
+				}
+				panic(ArgumentsRequired("expected a boolean argument, got <nil>: <nil>"))
+			} else if paramType.Kind() == reflect.Int64 {
+				if k < len(args) {
+					if raw != nil {
+						rv := reflect.ValueOf(raw)
+						if rv.Kind() == reflect.Int || rv.Kind() == reflect.Int32 || rv.Kind() == reflect.Int64 {
+							in = append(in, reflect.ValueOf(rv.Int()).Convert(paramType))
+							continue
+						}
+						if f, ok := raw.(float64); ok && (f == math.Trunc(f)) && (math.Abs(f) < 9.2e18) {
+							in = append(in, reflect.ValueOf(int64(f)).Convert(paramType))
+							continue
+						}
+					}
+					panic(ArgumentsRequired(fmt.Sprintf("expected an integer argument, got %T: %v", args[k], args[k])))
+				}
+				panic(ArgumentsRequired("expected an integer argument, got <nil>: <nil>"))
+			} else if paramType.Kind() == reflect.Float64 && k < len(args) && args[k] != nil {
+				f := math.NaN()
+				if parsed, err := ToSafeFloat(raw); err == nil {
+					f = parsed
+				}
+				in = append(in, reflect.ValueOf(f).Convert(paramType))
+			} else if paramType.Kind() == reflect.Float64 {
+				if k < len(args) {
+					panic(ArgumentsRequired(fmt.Sprintf("expected a number argument, got %T: %v", args[k], args[k])))
+				}
+				panic(ArgumentsRequired("expected a number argument, got <nil>: <nil>"))
+			} else if paramType.Kind() == reflect.Ptr && paramType.Elem().Kind() == reflect.String {
+				if k < len(args) && args[k] != nil && !goArgIsEmptyList(args[k]) {
+					if p, ok := args[k].(*string); ok {
+						in = append(in, reflect.ValueOf(p))
+						continue
+					}
+					if raw != nil {
+						if s, ok := raw.(string); ok {
+							in = append(in, reflect.ValueOf(&s))
+							continue
+						}
+						panic(ArgumentsRequired(fmt.Sprintf("expected a string argument, got %T: %v", args[k], args[k])))
+					}
+				}
+				in = append(in, reflect.Zero(paramType))
+			} else if paramType.Kind() == reflect.Ptr && paramType.Elem().Kind() == reflect.Int64 {
+				if k < len(args) && args[k] != nil && !goArgIsEmptyList(args[k]) {
+					if p, ok := args[k].(*int64); ok {
+						in = append(in, reflect.ValueOf(p))
+						continue
+					}
+					if raw != nil {
+						rv := reflect.ValueOf(raw)
+						if rv.Kind() == reflect.Int || rv.Kind() == reflect.Int32 || rv.Kind() == reflect.Int64 || rv.Kind() == reflect.Int16 || rv.Kind() == reflect.Int8 {
+							v := rv.Int()
+							in = append(in, reflect.ValueOf(&v))
+							continue
+						}
+						if rv.Kind() == reflect.Uint || rv.Kind() == reflect.Uint32 || rv.Kind() == reflect.Uint64 {
+							v := int64(rv.Uint())
+							in = append(in, reflect.ValueOf(&v))
+							continue
+						}
+						if f, ok := raw.(float64); ok && (f == math.Trunc(f)) && (math.Abs(f) < 9.2e18) {
+							v := int64(f)
+							in = append(in, reflect.ValueOf(&v))
+							continue
+						}
+						panic(ArgumentsRequired(fmt.Sprintf("expected an integer argument, got %T: %v", args[k], args[k])))
+					}
+				}
+				in = append(in, reflect.Zero(paramType))
+			} else if paramType.Kind() == reflect.Map {
+				if k < len(args) && args[k] != nil {
+					if raw != nil {
+						argValue := reflect.ValueOf(raw)
+						if argValue.Type().AssignableTo(paramType) {
+							in = append(in, argValue)
+							continue
+						}
+					}
+				}
+				in = append(in, reflect.MakeMap(paramType))
+			} else if k < len(args) && args[k] != nil && raw != nil {
+				argValue := reflect.ValueOf(args[k])
+				if paramType.Kind() == reflect.Slice && argValue.Kind() == reflect.Slice && argValue.Type() != paramType && argValue.Type().Elem().Kind() == reflect.Interface {
+					// decoded JSON lists arrive as []any: rebuild them as the typed slice the method declares
+					typed := reflect.MakeSlice(paramType, argValue.Len(), argValue.Len())
+					for j := 0; j < argValue.Len(); j++ {
+						item := argValue.Index(j).Elem()
+						if item.IsValid() && item.Type().ConvertibleTo(paramType.Elem()) {
+							typed.Index(j).Set(item.Convert(paramType.Elem()))
+						}
+					}
+					argValue = typed
+				}
+				in = append(in, argValue)
+			} else {
+				in = append(in, reflect.Zero(paramType))
+			}
+		}
+
+		if isVariadic && len(args) >= numIn-1 {
+			variadicType := methodType.In(numIn - 1).Elem()
+			for k := numIn - 1; k < len(args); k++ {
+				if args[k] == nil || derefScalar(args[k]) == nil {
+					in = append(in, reflect.Zero(variadicType))
+				} else {
+					in = append(in, reflect.ValueOf(args[k]))
+				}
+			}
+		}
+
+		res := methodValue.Call(in)
+		if len(res) > 0 && res[0].Kind() == reflect.Chan {
+			resultChan := res[0]
+			for {
+				val, ok := resultChan.Recv()
+				if !ok {
+					break
+				}
+				out := val.Interface()
+				if outcome, isOutcome := out.(UntypedOutcome); isOutcome {
+					ch <- AsyncResult[any]{Value: DynamicValue(outcome.Untyped()), Err: outcome.Failure()}
+				} else {
+					ch <- AsyncResult[any]{Value: out}
+				}
+			}
+			return
+		}
+		if len(res) > 0 {
+			ch <- AsyncResult[any]{Value: res[0].Interface()}
+		} else {
+			ch <- AsyncResult[any]{}
+		}
 	}()
-	// res := <-CallInternalMethod(this.Itf, name2, args...)
-	// return res
 	return ch
 }
 
 func (this *BaseExchange) BinaryLength(binary any) int {
-	return this.binaryLength(binary)
-}
-
-func (this *BaseExchange) binaryLength(binary any) int {
-	var length int
-
-	// Handle different types for the length parameter
 	switch v := binary.(type) {
 	case []byte:
-		length = len(v)
+		return len(v)
 	case string:
-		length = len(v)
+		return len(v)
 	default:
 		panic(fmt.Sprintf("unsupported binary: %v", reflect.TypeOf(binary)))
 	}
-
-	return length
 }
 
 func (this *BaseExchange) RandomBytes(length any) string {
@@ -1218,19 +1636,8 @@ func (this *BaseExchange) RandomBytes(length any) string {
 	return hex.EncodeToString(x)
 }
 
-func (this *BaseExchange) IsJsonEncodedObject(str any) bool {
-	str = derefScalar(str)
-	// Attempt to assert the input to a string type
-	str2, ok := str.(string)
-	if !ok {
-		return false
-	}
-
-	// Check if the string starts with "{" or "["
-	if strings.HasPrefix(str2, "{") || strings.HasPrefix(str2, "[") {
-		return true
-	}
-	return false
+func (this *BaseExchange) IsJsonEncodedObject(str string) bool {
+	return strings.HasPrefix(str, "{") || strings.HasPrefix(str, "[")
 }
 
 func (this *BaseExchange) StringToCharsArray(value any) []string {
@@ -1253,11 +1660,11 @@ func (this *BaseExchange) StringToCharsArray(value any) []string {
 }
 
 func (this *BaseExchange) GetMarket(symbol string) MarketInterface {
-	if this.Markets == nil {
+	markets := this.Markets
+	if markets == nil {
 		panic("Markets not loaded, please call LoadMarkets() first")
 	}
-	// market := this.Markets[symbol]
-	market, ok := this.Markets.Load(symbol)
+	market, ok := markets[symbol].(map[string]any)
 	if !ok {
 		return NewMarketInterface(nil)
 	}
@@ -1266,36 +1673,28 @@ func (this *BaseExchange) GetMarket(symbol string) MarketInterface {
 
 func (this *BaseExchange) GetMarketsList() []MarketInterface {
 	var markets []MarketInterface
-	// for _, market := range this.Markets {
-	// 	markets = append(markets, NewMarketInterface(market))
-	// }
-	this.Markets.Range(func(key, value any) bool {
-		markets = append(markets, NewMarketInterface(value))
-		return true
-
-	})
+	for key := range this.Markets {
+		marketMap, _ := this.Markets[key].(map[string]any)
+		markets = append(markets, NewMarketInterface(marketMap))
+	}
 	return markets
 }
 
 func (this *BaseExchange) GetCurrency(currencyId string) Currency {
-	// market := this.Currencies[currency]
-	currency, ok := this.Currencies.Load(currencyId)
+	currency, ok := this.Currencies[currencyId]
 	if !ok {
 		return NewCurrency(nil)
 	}
-	return NewCurrency(currency)
+	row, _ := currency.(map[string]any)
+	return NewCurrency(row)
 }
 
 func (this *BaseExchange) GetCurrenciesList() []Currency {
 	var currencies []Currency
-	// for _, currency := range this.Currencies {
-	// 	currencies = append(currencies, NewCurrency(currency))
-	// }
-	// }
-	this.Currencies.Range(func(key, value any) bool {
-		currencies = append(currencies, NewCurrency(value))
-		return true
-	})
+	for _, currency := range this.Currencies {
+		row, _ := currency.(map[string]any)
+		currencies = append(currencies, NewCurrency(row))
+	}
 	return currencies
 }
 
@@ -1316,7 +1715,7 @@ func (this *BaseExchange) SetProperty(obj any, property any, defaultValue any) {
 	// Check if the field exists and is settable
 	if field.IsValid() && field.CanSet() {
 		// only set when the value is assignable to the field type — the test harness can pass a
-		// plain map for a typed field (e.g. Options *sync.Map) and reflect.Set panics on a mismatch
+		// plain value for a typed field and reflect.Set panics on a mismatch
 		valueReflect := reflect.ValueOf(defaultValue)
 		if valueReflect.IsValid() && valueReflect.Type().AssignableTo(field.Type()) {
 			field.Set(valueReflect)
@@ -1419,29 +1818,28 @@ func (this *BaseExchange) ExtendedStarknetSign(a any, b any) any {
 	msgHash := parseStarknetBigInt(a)
 	privateKey := parseStarknetBigInt(b)
 	if msgHash == nil || privateKey == nil {
-		panic(AuthenticationError(Add(this.Id, " extendedStarknetSign() invalid msgHash or privateKey")))
+		panic(AuthenticationError(this.Id + " extendedStarknetSign() invalid msgHash or privateKey"))
 	}
 	r, s, err := starknetSign(msgHash, privateKey)
 	if err != nil {
-		panic(AuthenticationError(Add(this.Id, Add(" extendedStarknetSign() failed: ", err.Error()))))
+		panic(AuthenticationError(this.Id + " extendedStarknetSign() failed: " + err.Error()))
 	}
 	return this.Json([]any{r.String(), s.String()})
 }
 
-func (this *BaseExchange) ExtendedStarknetGetSelectorFromName(a any) string {
-	return starknetGetSelectorFromName(ToString(a)).String()
+func (this *BaseExchange) ExtendedStarknetGetSelectorFromName(a string) string {
+	return starknetGetSelectorFromName(a).String()
 }
 
-func (this *BaseExchange) ExtendedStarknetComputePoseidonHashOnElements(a any) string {
-	values, ok := derefScalar(a).([]any)
-	if !ok {
-		panic(ExchangeError(Add(this.Id, " extendedStarknetComputePoseidonHashOnElements() requires an array")))
+func (this *BaseExchange) ExtendedStarknetComputePoseidonHashOnElements(values []any) string {
+	if values == nil {
+		panic(ExchangeError(this.Id + " extendedStarknetComputePoseidonHashOnElements() requires an array"))
 	}
 	felts := make([]*starkfelt.Felt, 0, len(values))
 	for _, value := range values {
 		bigValue := parseStarknetBigInt(value)
 		if bigValue == nil {
-			panic(ExchangeError(Add(this.Id, " extendedStarknetComputePoseidonHashOnElements() invalid felt value")))
+			panic(ExchangeError(this.Id + " extendedStarknetComputePoseidonHashOnElements() invalid felt value"))
 		}
 		felts = append(felts, new(starkfelt.Felt).SetBigInt(bigValue))
 	}
@@ -1557,8 +1955,8 @@ func (this *BaseExchange) EncodeDydxTxForSigning(
 	chainId any,
 	account any,
 	authenticators any,
-	fee any) any {
-	return nil
+	fee any) (string, map[string]any) {
+	return "", nil
 }
 
 func (this *BaseExchange) EncodeDydxTxRaw(signDoc any, signature any) any {
@@ -1567,8 +1965,7 @@ func (this *BaseExchange) EncodeDydxTxRaw(signDoc any, signature any) any {
 
 func (this *BaseExchange) ExtendExchangeOptions(options2 any) {
 	options := options2.(map[string]any)
-	extended := this.Extend(this.SafeMapToMap(this.Options), options)
-	this.Options = this.MapToSafeMap(extended)
+	this.Options = this.Extend(this.Options, options)
 }
 
 // func (this *BaseExchange) Init(userConfig map[string]any) {
@@ -1600,14 +1997,21 @@ func (this *BaseExchange) RandNumber(size any) int64 {
 }
 
 func (this *BaseExchange) UpdateProxySettings() {
-	proxyUrl := this.CheckProxyUrlSettings(nil, nil, nil, nil)
+	proxyUrl := this.ForceString(this.CheckProxyUrlSettings(nil, nil, nil, nil))
 	proxies := this.CheckProxySettings(nil, "", nil, nil)
 	httProxy := this.SafeString(proxies, 0)
 	httpsProxy := this.SafeString(proxies, 1)
 	socksProxy := this.SafeString(proxies, 2)
 
 	hasHttProxyDefined := (httProxy != nil) || (httpsProxy != nil) || (socksProxy != nil)
-	this.CheckConflictingProxies(hasHttProxyDefined, proxyUrl)
+	// same pick as the ts fetch path: the first non-empty agent proxy, else socksProxy
+	anyProxySet := socksProxy
+	if httProxy != nil && *httProxy != "" {
+		anyProxySet = httProxy
+	} else if httpsProxy != nil && *httpsProxy != "" {
+		anyProxySet = httpsProxy
+	}
+	this.CheckConflictingProxies(anyProxySet, proxyUrl)
 
 	if hasHttProxyDefined {
 		proxyUrlStr := ""
@@ -1618,7 +2022,7 @@ func (this *BaseExchange) UpdateProxySettings() {
 		}
 		// rebuild the transport only when the proxy URL changes, otherwise a
 		// fresh transport (and connection pool) is created on every request
-		if proxyUrlStr != this.lastProxyURL || this.httpClient.Transport == nil {
+		if proxyUrlStr != this.lastProxyURL || this.httpClient.Transport == nil || this.transportValidatesServerSsl != this.ValidateServerSsl {
 			proxyURLParsed, _ := url.Parse(proxyUrlStr)
 			this.httpClient.Transport = &http.Transport{
 				Proxy:               http.ProxyURL(proxyURLParsed),
@@ -1626,9 +2030,18 @@ func (this *BaseExchange) UpdateProxySettings() {
 				MaxConnsPerHost:     8,                                // hard ceiling per target host
 				MaxIdleConnsPerHost: 4,                                // reuse pool
 				IdleConnTimeout:     90 * time.Second,
+				TLSClientConfig:     this.tlsClientConfig(),
 			}
 			this.lastProxyURL = proxyUrlStr
+			this.transportValidatesServerSsl = this.ValidateServerSsl
 		}
+	} else if this.transportValidatesServerSsl != this.ValidateServerSsl {
+		// no proxy: ValidateServerSsl was flipped after construction, rebuild the direct transport
+		transport := newDualStackTransport()
+		transport.TLSClientConfig = this.tlsClientConfig()
+		this.httpClient.Transport = transport
+		this.lastProxyURL = ""
+		this.transportValidatesServerSsl = this.ValidateServerSsl
 	}
 }
 
@@ -1638,7 +2051,21 @@ func (this *BaseExchange) callEndpointAsync(endpointName string, args ...any) <-
 	go func() {
 		defer close(ch)
 		defer ReturnPanicError(ch)
-		ch <- (<-this.callEndpoint(endpointName, parameters))
+		if val, ok := this.TransformedApi[endpointName]; ok {
+			endPointData := val.(map[string]any)
+			method := endPointData["method"].(string)
+			path := endPointData["path"].(string)
+			api := endPointData["api"]
+			var cost float64 = 1
+			if valCost, ok := endPointData["cost"]; ok {
+				if parsed, ok := toCost(valCost); ok {
+					cost = parsed
+				}
+			}
+			ch <- <-this.Fetch2Async(path, api, method, parameters, map[string]any{"cost": cost})
+		} else {
+			ch <- AsyncResult[any]{}
+		}
 	}()
 	return ch
 }
@@ -1659,11 +2086,8 @@ func (this *BaseExchange) CallEndpointAsync(endpointName string, args ...any) <-
 //   - [subscribeHash] key for "subscriptions" map (optional)
 //   - [subscription]  arbitrary value stored in subscriptions (optional)
 func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
-
-	// generated WS code passes pointer-carried strings; a bare assertion would
-	// silently yield "" (an empty url is reported as a malformed ws/wss URL)
-	url, _ := derefScalar(args[0]).(string)
-	messageHash, _ := derefScalar(args[1]).(string)
+	url := GetArgString(args, 0, "")
+	messageHash := GetArgString(args, 1, "")
 	var message any
 	var subscribeHash any
 	var subscription any
@@ -1672,7 +2096,7 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 		message = args[2]
 	}
 	if len(args) >= 4 {
-		subscribeHash = derefScalar(args[3])
+		subscribeHash = GetArg(args, 3, nil)
 	} else {
 		subscribeHash = messageHash
 	}
@@ -1681,8 +2105,6 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 	}
 
 	client := this.Client(url)
-	// todo: calculate the backoff using the clients cache
-	backoffDelay := 0
 	//
 	//  watchOrderBook ---- future ----+---------------+----→ user
 	//                                 |               |
@@ -1695,13 +2117,10 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 	//                             subscribe -----→ receive
 	//
 	if subscribeHash == nil {
-		client.FuturesMu.RLock()
-		// Use read lock when checking for existing futures
-		if fut, ok := client.Futures[messageHash]; ok {
-			client.FuturesMu.RUnlock()
-			return fut.(*Future).Await()
+		// the client store hands back the pending consumer channel, nil when none
+		if pending := client.AwaitExistingFuture(messageHash); pending != nil {
+			return pending
 		}
-		client.FuturesMu.RUnlock()
 	}
 	future := client.NewFuture(messageHash)
 	// read and write subscription, this is done before connecting the client
@@ -1711,7 +2130,7 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 		subValue = subscription
 	}
 	// atomically register the subscription; alreadySubscribed is true if it existed before
-	existing, alreadySubscribed := client.Subscriptions.LoadOrStore(subscribeHash.(string), subValue)
+	existing, alreadySubscribed := client.SubscriptionLoadOrStore(subscribeHash.(string), subValue)
 	var clientSubscription any
 	if alreadySubscribed {
 		clientSubscription = existing
@@ -1720,15 +2139,13 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 	// the policy is to make sure that 100% of promises are resolved or rejected
 	// either with a call to client.resolve or client.reject with
 	//  a proper exception class instance
-	client.ConnectMu.Lock()
-	if !client.StartedConnecting {
-		// count real dials only, see https://github.com/ccxt/ccxt/pull/29627
-		backoffDelay = this.CalculateWsBackoffDelay(url)
-	}
-	connected, err := client.Connect(backoffDelay)
-	client.ConnectMu.Unlock()
+	// the client dial owner runs the first-dial decision, so counting real dials
+	// only (see https://github.com/ccxt/ccxt/pull/29627) needs no lock
+	connected, err := client.ConnectWithBackoff(func() int {
+		return this.CalculateWsBackoffDelay(url)
+	})
 	if err != nil {
-		client.Subscriptions.Delete(subscribeHash.(string))
+		client.SubscriptionDel(subscribeHash.(string))
 		future.Reject(err)
 		return future.Await()
 	}
@@ -1738,7 +2155,7 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 	if clientSubscription == nil {
 		go func() {
 			if err := (<-connected.Await()).Err; err != nil {
-				client.Subscriptions.Delete(subscribeHash.(string))
+				client.SubscriptionDel(subscribeHash.(string))
 				future.Reject(err)
 				return
 			}
@@ -1758,7 +2175,7 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 				}
 				if err := (<-client.SendAsync(message)).Err; err != nil {
 					client.OnError(err)
-					client.Subscriptions.Delete(subscribeHash.(string))
+					client.SubscriptionDel(subscribeHash.(string))
 				}
 			}
 		}()
@@ -1839,6 +2256,9 @@ func (this *BaseExchange) SetProxyAgents(httpProxy any, httpsProxy any, socksPro
 			Dial: dialer.Dial,
 		}
 	}
+	if transport != nil {
+		transport.TLSClientConfig = this.tlsClientConfig()
+	}
 
 	return transport, nil
 }
@@ -1855,49 +2275,44 @@ func (this *BaseExchange) GetHttpAgentIfNeeded(url string) (any, error) {
 	return nil, nil // no agent needed
 }
 
-func (this *BaseExchange) Ping(client any) any {
+func (this *BaseExchange) Ping(client ClientInterface) any {
 	return nil
 }
 
-func (this *BaseExchange) HandleMessage(client any, message any) {
+func (this *BaseExchange) HandleMessage(client ClientInterface, message any) {
 	// stub to override
 }
 
-func (this *BaseExchange) OnConnected(client any, message any) {
+func (this *BaseExchange) OnConnected(client ClientInterface, message any) {
 	// for user hooks
 	// fmt.Println('Connected to', client.url)
 }
 
-func (this *BaseExchange) OnError(client any, err any) {
-	this.WsClientsMu.Lock()
-	if c, ok := this.Clients[client.(ClientInterface).GetUrl()]; ok && c.(ClientInterface).GetError() != nil {
-		delete(this.Clients, client.(ClientInterface).GetUrl())
-	}
-	this.WsClientsMu.Unlock()
-	client.(ClientInterface).SetError(fmt.Errorf("%v", err))
+func (this *BaseExchange) OnError(client ClientInterface, err any) {
+	this.wsClientDeleteIfErrored(client.GetUrl())
+	client.SetError(fmt.Errorf("%v", err))
 }
 
-func (this *BaseExchange) OnClose(client any, err any) {
-	if client.(ClientInterface).GetError() != nil {
+func (this *BaseExchange) OnClose(client ClientInterface, err any) {
+	if client.GetError() != nil {
 		// connection closed due to an error, do nothing
 	} else {
-		this.WsClientsMu.Lock()
-		delete(this.Clients, client.(ClientInterface).GetUrl())
-		this.WsClientsMu.Unlock()
+		this.wsClientDelete(client.GetUrl())
 	}
 }
 
 // Client returns (and caches) a *WSClient for the given WS URL.
 func (this *BaseExchange) Client(url any) *WSClient {
-	// TODO: what to do with errors
 	// callers reach this through generated WS code where the url is a
 	// pointer-carried string; normalize once so the assertions below hold
 	url = derefScalar(url)
-	this.WsClientsMu.Lock()
-	defer this.WsClientsMu.Unlock()
-	if client, ok := this.Clients[url.(string)]; ok {
-		return client.(*WSClient)
-	}
+	// get-or-create: one client per URL
+	return this.wsClientGetOrCreate(url.(string), func() *WSClient { return this.newWsClient(url) })
+}
+
+// newWsClient builds one ws client for url.
+func (this *BaseExchange) newWsClient(url any) *WSClient {
+	// TODO: what to do with errors
 	// TODO: add options to NewWSClient
 	wsOptions := SafeValue(this.Options, "ws", map[string]any{})
 	// proxy agents
@@ -1932,16 +2347,20 @@ func (this *BaseExchange) Client(url any) *WSClient {
 			"Verbose":  this.Verbose,
 			"Throttle": NewThrottler(this.TokenBucket),
 			"Options": map[string]any{
-				"Agent": finalAgent,
+				"Agent":             finalAgent,
+				"ValidateServerSsl": this.ValidateServerSsl,
 			},
-			"DecompressBinary": this.SafeBool(this.Options, "decompressBinary", true),
+			"DecompressBinary": *this.SafeBool(this.Options, "decompressBinary", true),
 		},
 		wsOptions,
 	)
 	var proxyUrl string = this.getWsProxy()
-	client := NewWSClient(url.(string), this.DerivedExchange.HandleMessage, this.DerivedExchange.OnError, this.DerivedExchange.OnClose, this.DerivedExchange.OnConnected, proxyUrl, options)
+	client := NewWSClient(url.(string), this.WsDispatch, this.DerivedExchange.OnError, this.DerivedExchange.OnClose, this.DerivedExchange.OnConnected, proxyUrl, options)
+	// the streaming / ws options may override the default ping-pong rate
+	if keepAlive := this.SafeInteger(options, "keepAlive"); keepAlive != nil {
+		client.SetKeepAlive(keepAlive)
+	}
 
-	this.Clients[url.(string)] = client
 	return client
 }
 
@@ -1964,31 +2383,17 @@ func (this *BaseExchange) getWsProxy() string {
 }
 
 func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
-	url, _ := derefScalar(args[0]).(string)
-	var messageHashes []string
-
-	// Handle both []string and []any for messageHashes
-	hashesArg := derefScalar(args[1])
-	if hashes, ok := hashesArg.([]string); ok {
-		messageHashes = hashes
-	} else if hashesInterface, ok := hashesArg.([]any); ok {
-		// Convert []any to []string
-		messageHashes = make([]string, len(hashesInterface))
-		for i, hash := range hashesInterface {
-			if str, ok := derefScalar(hash).(string); ok {
-				messageHashes[i] = str
-			}
-		}
-	}
+	url := GetArgString(args, 0, "")
+	messageHashes := NewStringArray(GetArg(args, 1, nil))
 	var message any
-	var subscribeHashes any
+	var subscribeHashes []string
 	var subscription any
 
 	if len(args) >= 3 {
 		message = args[2]
 	}
 	if len(args) >= 4 {
-		subscribeHashes = derefScalar(args[3])
+		subscribeHashes = NewStringArray(GetArg(args, 3, nil))
 	} else {
 		subscribeHashes = messageHashes
 	}
@@ -1997,8 +2402,6 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 	}
 
 	client := this.Client(url)
-	// todo: calculate the backoff using the clients cache
-	backoffDelay := 0
 	//
 	//  watchOrderBook ---- future ----+---------------+----→ user
 	//                                 |               |
@@ -2018,46 +2421,29 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 	// read and write subscription, this is done before connecting the client
 	// to avoid race conditions when other parts of the code read or write to the client.subscriptions
 	missingSubscriptions := []string{}
-	if subscribeHashes != nil {
-		// Handle both []string and []any for subscribeHashes
-		var subscribeHashesList []any
-		if hashes, ok := subscribeHashes.([]string); ok {
-			subscribeHashesList = make([]any, len(hashes))
-			for i, hash := range hashes {
-				subscribeHashesList[i] = hash
-			}
-		} else if hashes, ok := subscribeHashes.([]any); ok {
-			subscribeHashesList = hashes
+	for _, hashStr := range subscribeHashes {
+		var subValue any = subscription
+		if subscription == nil {
+			subValue = make(chan AsyncResult[any])
 		}
-
-		for _, subscribeHash := range subscribeHashesList {
-			if hashStr, ok := derefScalar(subscribeHash).(string); ok {
-				var subValue any = subscription
-				if subscription == nil {
-					subValue = make(chan AsyncResult[any])
-				}
-				// atomically register the subscription; only track it as missing if it was newly added
-				if _, loaded := client.Subscriptions.LoadOrStore(hashStr, subValue); !loaded {
-					missingSubscriptions = append(missingSubscriptions, hashStr)
-				}
-			}
+		// atomically register the subscription; only track it as missing if it was newly added
+		if _, loaded := client.SubscriptionLoadOrStore(hashStr, subValue); !loaded {
+			missingSubscriptions = append(missingSubscriptions, hashStr)
 		}
 	}
 	// we intentionally do not use await here to avoid unhandled exceptions
 	// the policy is to make sure that 100% of promises are resolved or rejected
 	// either with a call to client.resolve or client.reject with
 	//  a proper exception class instance
-	client.ConnectMu.Lock()
-	if !client.StartedConnecting {
-		// count real dials only, see https://github.com/ccxt/ccxt/pull/29627
-		backoffDelay = this.CalculateWsBackoffDelay(url)
-	}
-	connected, err := client.Connect(backoffDelay)
-	client.ConnectMu.Unlock()
+	// the client dial owner runs the first-dial decision, so counting real dials
+	// only (see https://github.com/ccxt/ccxt/pull/29627) needs no lock
+	connected, err := client.ConnectWithBackoff(func() int {
+		return this.CalculateWsBackoffDelay(url)
+	})
 	if err != nil {
 		future.Reject(err)
 		for _, h := range missingSubscriptions {
-			client.Subscriptions.Delete(h)
+			client.SubscriptionDel(h)
 		}
 		return future.Await()
 	}
@@ -2068,7 +2454,7 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 		go func() {
 			if err := (<-connected.Await()).Err; err != nil {
 				for _, subscribeHash := range missingSubscriptions {
-					client.Subscriptions.Delete(subscribeHash)
+					client.SubscriptionDel(subscribeHash)
 				}
 				future.Reject(err)
 				return
@@ -2088,7 +2474,7 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 				}
 				if err := (<-client.SendAsync(message)).Err; err != nil {
 					for _, subscribeHash := range missingSubscriptions {
-						client.Subscriptions.Delete(subscribeHash)
+						client.SubscriptionDel(subscribeHash)
 					}
 					future.Reject(err)
 				}
@@ -2096,6 +2482,77 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 		}()
 	}
 	return future.Await()
+}
+
+// WatchMap is Watch for a subscription whose resolved value the caller reads as a dictionary: the
+// coercion the generated send used to inline at every call site is applied here once.
+func (this *BaseExchange) WatchMap(args ...any) <-chan AsyncResult[map[string]any] {
+	return watchResolvedMap(this.Watch(args...))
+}
+
+func (this *BaseExchange) WatchMultipleMap(args ...any) <-chan AsyncResult[map[string]any] {
+	return watchResolvedMap(this.WatchMultiple(args...))
+}
+
+// WatchList and WatchMultipleList are the list-valued twins of the two above.
+func (this *BaseExchange) WatchList(args ...any) <-chan AsyncResult[[]any] {
+	return watchResolvedList(this.Watch(args...))
+}
+
+func (this *BaseExchange) WatchMultipleList(args ...any) <-chan AsyncResult[[]any] {
+	return watchResolvedList(this.WatchMultiple(args...))
+}
+
+// resolvedMapValue is the coercion a dictionary-valued ws core applied at its send: a map passes,
+// an absent value stays absent, any other shape is the same error.
+func resolvedMapValue(value any) map[string]any {
+	switch v := value.(type) {
+	case map[string]any:
+		return v
+	case nil:
+		return nil
+	default:
+		panic(ExchangeError("resolved value is not map[string]any"))
+	}
+}
+
+func resolvedListValue(value any) []any {
+	switch v := value.(type) {
+	case []any:
+		return v
+	case IArrayCache:
+		return v.ToArray()
+	case nil:
+		return nil
+	default:
+		panic(ExchangeError("resolved value is not []any"))
+	}
+}
+
+// watchResolvedMap narrows a watch result to the shape its core declares; a wrong shape reaches the
+// receiver as the Err the core would have panicked with (ReturnPanicError keeps the semantics).
+func watchResolvedMap(in <-chan AsyncResult[any]) <-chan AsyncResult[map[string]any] {
+	out := make(chan AsyncResult[map[string]any], 1)
+	go func() {
+		defer close(out)
+		defer ReturnPanicError(out)
+		if r, ok := <-in; ok {
+			out <- AsyncResult[map[string]any]{Value: resolvedMapValue(r.Value), Err: r.Err}
+		}
+	}()
+	return out
+}
+
+func watchResolvedList(in <-chan AsyncResult[any]) <-chan AsyncResult[[]any] {
+	out := make(chan AsyncResult[[]any], 1)
+	go func() {
+		defer close(out)
+		defer ReturnPanicError(out)
+		if r, ok := <-in; ok {
+			out <- AsyncResult[[]any]{Value: resolvedListValue(r.Value), Err: r.Err}
+		}
+	}()
+	return out
 }
 
 // Spawn starts an async call on its own goroutine and hands back a *Future.
@@ -2182,56 +2639,42 @@ func (this *BaseExchange) Delay(timeout any, method any, args ...any) {
 // 62 symbol-based methods that hang off *Exchange. Only regular WS venues (whose core embeds Exchange)
 // use it; prediction venues embed BaseExchange and never call it.
 // synchronous: it returns a nil channel (nothing to await, Spawn resolves nil); failures panic into Spawn
-func (this *Exchange) LoadOrderBookAsync(client any, messageHash any, symbol any, optionalArgs ...any) <-chan AsyncResult[bool] {
-	// generated callers pass typed pointer locals (*string symbol, *int64 limit); the
-	// `.(string)` assertions below need the plain values, and a panic here would be
-	// swallowed by Spawn and leave the watch future unresolved
+func (this *Exchange) LoadOrderBookAsync(client ClientInterface, messageHash string, symbol any, optionalArgs ...any) <-chan AsyncResult[bool] {
+	// generated callers pass *string symbol (and *int64 limit); unwrap symbol before map lookup
 	symbol = derefScalar(symbol)
-	messageHash = derefScalar(messageHash)
-	limit := derefScalar(GetArg(optionalArgs, 0, nil))
+	limit := GetArg(optionalArgs, 0, nil)
 	params := GetArg(optionalArgs, 1, map[string]any{})
 	maxRetries := this.HandleOption("watchOrderBook", "snapshotMaxRetries", 3)
 	tries := 0
-	if stored, exists := this.Orderbooks.Load(symbol.(string)); exists {
-		orderBookInterface := stored.(OrderBookInterface)
+	symbolKey, _ := symbol.(string)
+	if stored, exists := this.Orderbooks[symbolKey]; exists {
 		for tries < maxRetries.(int) {
-			fetched := <-this.FetchRestOrderBookSafeAsync(symbol, limit, params)
+			fetched := <-this.FetchRestOrderBookSafeAsync(symbolKey, limit, params)
 			if fetched.Err != nil {
 				panic(fetched.Err)
 			}
 			orderBook := StructBox(fetched.Value, OrderBookToMap)
-			cache := (*orderBookInterface.GetCache()).([]any)
-			index := ToFloat64(this.DerivedExchange.GetCacheIndex(orderBook, cache))
-			if index >= 0 {
-				// Call Reset method on stored orderbook
-				orderBookInterface.Reset(orderBook)
-				this.DerivedExchange.HandleBookDeltas(stored, cache[int(index):])
-				orderBookInterface.SetCache(map[string]any{})
-				// this.SetProperty(cache, "length", 0)
-				client.(ClientInterface).Resolve(stored, messageHash)
+			if this.ApplyOrderBookSnapshot(stored, orderBook) {
+				client.Resolve(stored, messageHash)
 				return nil
 			}
 			tries++
 		}
 		errorMsg := fmt.Sprintf("%s nonce is behind the cache after %v tries.", this.Id, maxRetries)
 		err := ExchangeError(errorMsg)
-		client.(ClientInterface).Reject(err, messageHash)
+		client.Reject(err, messageHash)
 		// close the dropped connection, otherwise its read and ping loops keep running
-		if client.(ClientInterface).GetError() == nil {
-			client.(ClientInterface).SetError(fmt.Errorf("%v", err))
+		if client.GetError() == nil {
+			client.SetError(fmt.Errorf("%v", err))
 		}
 		if wsClient, ok := client.(*WSClient); ok {
 			wsClient.Close()
 		}
-		this.WsClientsMu.Lock()
-		if c, ok := this.Clients[client.(ClientInterface).GetUrl()]; ok && c == client {
-			delete(this.Clients, client.(ClientInterface).GetUrl())
-		}
-		this.WsClientsMu.Unlock()
+		this.wsClientDeleteIfSame(client.GetUrl(), client)
 		// clear the orderbook and its cache - issue https://github.com/ccxt/ccxt/issues/26753 (parity with the other ports, see #29399)
-		this.Orderbooks.Store(symbol.(string), this.OrderBook())
+		this.Orderbooks[symbolKey] = this.OrderBook()
 	} else {
-		client.(ClientInterface).Reject(ExchangeError(this.Id+" loadOrderBook() orderbook is not initiated"), messageHash)
+		client.Reject(ExchangeError(this.Id+" loadOrderBook() orderbook is not initiated"), messageHash)
 		return nil
 	}
 	// TODO: don't know where this fits
@@ -2243,15 +2686,17 @@ func (this *Exchange) LoadOrderBookAsync(client any, messageHash any, symbol any
 }
 
 func (this *BaseExchange) Close(cleanInstanceData ...any) []error {
+	// a derived exchange stops its own background loops here (e.g. scheduled keep-alive requests);
+	// dispatched through Itf so the derived override runs, not the BaseExchange no-op
+	if derived, ok := this.Itf.(interface{ BeforeClose() any }); ok {
+		derived.BeforeClose()
+	} else {
+		this.BeforeClose()
+	}
 	// ##### language-specific cleanup of WS & REST resources #####
 	// [WS]
-	this.WsClientsMu.Lock()
-	clients := make([]*WSClient, 0, len(this.Clients))
-	for _, c := range this.Clients {
-		clients = append(clients, c.(*WSClient))
-	}
-	this.Clients = make(map[string]any)
-	this.WsClientsMu.Unlock()
+	// every registered client is closed and the registry is cleared
+	clients := this.wsClientDrain()
 	errs := make([]error, 0)
 	for _, c := range clients {
 		if future := c.Close(); future != nil {
@@ -2311,13 +2756,13 @@ func (this *BaseExchange) IsBinaryMessage(message any) bool {
 	return false
 }
 
-func (this *BaseExchange) DecodeProtoMsg(message any) any {
+func (this *BaseExchange) DecodeProtoMsg(message any) map[string]any {
 	var msg pb.PushDataV3ApiWrapper
 	if err := proto.Unmarshal(message.([]byte), &msg); err != nil {
 		panic(fmt.Sprintf("failed to unmarshal proto message: %v", err))
 	}
 	jsonBytes, _ := protojson.Marshal(&msg)
-	var v any
+	var v map[string]any
 	_ = json.Unmarshal(jsonBytes, &v)
 	return v
 }
@@ -2326,35 +2771,15 @@ func (this *BaseExchange) Uuid5(namespace any, name any) string {
 	return ""
 }
 
-func (this *BaseExchange) LockId() bool {
-	this.idMutex.Lock()
-	return true
-}
-
-func (this *BaseExchange) UnlockId() bool {
-	this.idMutex.Unlock()
-	return true
-}
-
-func (this *BaseExchange) LockLastNonce() bool {
-	this.lastNonceMutex.Lock()
-	return true
-}
-
-func (this *BaseExchange) UnlockLastNonce() bool {
-	this.lastNonceMutex.Unlock()
-	return true
-}
-
 // FetchOutcome is a default stub so every exchange satisfies IDerivedExchange.
 // Prediction exchanges override it (kalshi resolves a single outcome on demand).
-func (this *BaseExchange) FetchOutcomeAsync(outcomeSymbol any) <-chan AsyncResult[PredictionOutcome] {
+func (this *BaseExchange) FetchOutcomeAsync(outcomeSymbol string) <-chan AsyncResult[PredictionOutcome] {
 	ch := make(chan AsyncResult[PredictionOutcome])
-	go func() any {
+	go func() {
 		defer close(ch)
 		defer ReturnPanicError(ch)
 		_ = outcomeSymbol
-		panic(NotSupported(Add(this.Id, " fetchOutcome() is not supported yet")))
+		panic(NotSupported(this.Id + " fetchOutcome() is not supported yet"))
 	}()
 	return ch
 }
@@ -2362,77 +2787,98 @@ func (this *BaseExchange) FetchOutcomeAsync(outcomeSymbol any) <-chan AsyncResul
 // FetchOutcomes is a default stub so every exchange satisfies IDerivedExchange.
 // The prediction base provides the real fallback (a per-outcome fetchOutcome loop) and
 // kalshi/polymarket override it with batched by-id requests.
-func (this *BaseExchange) FetchOutcomesAsync(outcomeSymbols any) <-chan AsyncResult[map[string]PredictionOutcome] {
+func (this *BaseExchange) FetchOutcomesAsync(outcomeSymbols []string) <-chan AsyncResult[map[string]PredictionOutcome] {
 	ch := make(chan AsyncResult[map[string]PredictionOutcome])
-	go func() any {
+	go func() {
 		defer close(ch)
 		defer ReturnPanicError(ch)
 		_ = outcomeSymbols
-		panic(NotSupported(Add(this.Id, " fetchOutcomes() is not supported yet")))
+		panic(NotSupported(this.Id + " fetchOutcomes() is not supported yet"))
 	}()
 	return ch
 }
 
 // SignEvmTransaction is a default stub so every exchange satisfies IDerivedExchange.
 // EVM prediction exchanges (limitless, myriad) override it — it needs the noble crypto imports.
-func (this *BaseExchange) SignEvmTransaction(tx any, privateKey any) any {
+func (this *BaseExchange) SignEvmTransaction(tx map[string]any, privateKey string) string {
 	_ = tx
 	_ = privateKey
-	panic(NotSupported(Add(this.Id, " signEvmTransaction() is not supported yet")))
+	panic(NotSupported(this.Id + " signEvmTransaction() is not supported yet"))
 }
 
 // FetchEvents is a default stub so every exchange satisfies IDerivedExchange.
 // Prediction exchanges (PredictionExchange and its derivatives) override it.
 func (this *BaseExchange) FetchEventsAsync(optionalArgs ...any) <-chan AsyncResult[[]PredictionEvent] {
 	ch := make(chan AsyncResult[[]PredictionEvent])
-	go func() any {
+	go func() {
 		defer close(ch)
 		defer ReturnPanicError(ch)
 		queries := GetArg(optionalArgs, 0, nil)
 		_ = queries
 		params := GetArg(optionalArgs, 1, map[string]any{})
 		_ = params
-		panic(NotSupported(Add(this.Id, " fetchEvents() is not supported yet")))
+		panic(NotSupported(this.Id + " fetchEvents() is not supported yet"))
 	}()
 	return ch
 }
 
 // ############ Requests data ############
 
+// ConcurrentListForRequests keeps the fetch history on one owner goroutine: a write
+// is handed over as a request and a read is answered by that goroutine, so items is
+// only touched in own() and no caller takes a lock.
 type ConcurrentListForRequests struct {
-	mu    sync.Mutex
-	items []any
+	requests chan fetchCacheRequest
 }
 
-func (cl *ConcurrentListForRequests) Lock()   { cl.mu.Lock() }
-func (cl *ConcurrentListForRequests) Unlock() { cl.mu.Unlock() }
-
-func (cl *ConcurrentListForRequests) Add(item any) {
-	cl.mu.Lock()
-	defer cl.mu.Unlock()
-	cl.items = append(cl.items, item)
+// fetchCacheRequest is one access handed to the owner: a write carries the item and
+// the cap, a read carries a reply channel.
+type fetchCacheRequest struct {
+	item  map[string]any
+	limit int
+	read  bool
+	reply chan []map[string]any
 }
 
-func (cl *ConcurrentListForRequests) GetAll() []any {
-	cl.mu.Lock()
-	defer cl.mu.Unlock()
-	cp := make([]any, len(cl.items))
-	copy(cp, cl.items)
-	return cp
+func NewConcurrentListForRequests() *ConcurrentListForRequests {
+	list := &ConcurrentListForRequests{requests: make(chan fetchCacheRequest)}
+	go list.own()
+	return list
 }
 
-func (e *BaseExchange) AddFetchCache(item any) {
-
-	e.FetchHistoryCache.Lock()
-	defer e.FetchHistoryCache.Unlock()
-
-	e.FetchHistoryCache.items = append(e.FetchHistoryCache.items, item)
-
-	if e.FetchHistoryCacheSize > 0 && len(e.FetchHistoryCache.items) > e.FetchHistoryCacheSize {
-		e.FetchHistoryCache.items = e.FetchHistoryCache.items[1:]
+// own is the only place items is read or written.
+func (list *ConcurrentListForRequests) own() {
+	items := []map[string]any{}
+	for request := range list.requests {
+		if !request.read {
+			items = append(items, request.item)
+			if request.limit > 0 && len(items) > request.limit {
+				items = items[1:] // drop the oldest, the cache is capped
+			}
+			continue
+		}
+		snapshot := make([]map[string]any, len(items))
+		copy(snapshot, items)
+		request.reply <- snapshot
 	}
 }
-func (e *BaseExchange) GetFetchCache() []any {
+
+// Add hands one item to the owner; the send returns once the owner has received it,
+// so a read issued afterwards from this goroutine sees it.
+func (list *ConcurrentListForRequests) Add(item map[string]any, limit int) {
+	list.requests <- fetchCacheRequest{item: item, limit: limit}
+}
+
+func (list *ConcurrentListForRequests) GetAll() []map[string]any {
+	reply := make(chan []map[string]any, 1)
+	list.requests <- fetchCacheRequest{read: true, reply: reply}
+	return <-reply
+}
+
+func (e *BaseExchange) AddFetchCache(item map[string]any) {
+	e.FetchHistoryCache.Add(item, e.FetchHistoryCacheSize)
+}
+func (e *BaseExchange) GetFetchCache() []map[string]any {
 	return e.FetchHistoryCache.GetAll()
 }
 
@@ -2446,10 +2892,10 @@ func (this *BaseExchange) CalculateWsBackoffDelay(url string) int {
 	}
 	wsOptions := SafeValue(this.Options, "ws", map[string]interface{}{})
 	backoff := SafeValue(wsOptions, "backoff", map[string]interface{}{})
-	base := ParseInt(SafeInteger(backoff, "base", 1000))
-	factor := ParseInt(SafeInteger(backoff, "factor", 2))
-	maxDelay := ParseInt(SafeInteger(backoff, "max", 60000))
-	stableAfter := ParseInt(SafeInteger(backoff, "stableAfter", 30000))
+	base := *this.SafeInteger(backoff, "base", 1000)
+	factor := *this.SafeInteger(backoff, "factor", 2)
+	maxDelay := *this.SafeInteger(backoff, "max", 60000)
+	stableAfter := *this.SafeInteger(backoff, "stableAfter", 30000)
 	now := this.Milliseconds()
 	state, ok := this.wsBackoffState[url]
 	if !ok {
@@ -2478,4 +2924,156 @@ func (this *BaseExchange) CalculateWsBackoffDelay(url string) int {
 		jittered = maxDelay // the ceiling holds regardless of jitter
 	}
 	return int(jittered)
+}
+
+// auxTables holds the base/quote currency tables, the transactions cache and the
+// reflection method table that used to be concurrent maps. One owner goroutine applies
+// every edit to a copy and publishes it, so a reader only ever sees a complete table.
+type auxTables struct {
+	baseCurrencies  map[string]any
+	quoteCurrencies map[string]any
+	transactions    map[string]any
+	methods         map[string]any
+	methodsItf      any
+}
+
+// auxTablesRequest is one access handed to the owner: edit runs on a fresh copy, read on
+// the published one, so no edit is ever half-visible.
+type auxTablesRequest struct {
+	edit  func(*auxTables) any
+	read  func(*auxTables) any
+	reply chan any
+}
+
+func auxTablesNext(current *auxTables) *auxTables {
+	next := &auxTables{}
+	*next = *current
+	return next
+}
+
+func (this *BaseExchange) auxTablesChannel() chan auxTablesRequest {
+	if this.auxTablesRequests == nil {
+		this.startOwners()
+	}
+	return this.auxTablesRequests
+}
+
+func (this *BaseExchange) ownAuxTables(requests <-chan auxTablesRequest) {
+	current := &auxTables{}
+	for request := range requests {
+		if request.edit == nil {
+			request.reply <- request.read(current)
+			continue
+		}
+		next := auxTablesNext(current)
+		value := request.edit(next)
+		current = next
+		request.reply <- value
+	}
+}
+
+// auxTablesSend is the only way in: the request is queued on the owner and answered
+// before it returns, so a completed write is visible to the next read.
+func (this *BaseExchange) auxTablesSend(request auxTablesRequest) any {
+	request.reply = make(chan any, 1)
+	this.auxTablesChannel() <- request
+	return <-request.reply
+}
+
+func (this *BaseExchange) auxTablesRead(read func(*auxTables) any) any {
+	return this.auxTablesSend(auxTablesRequest{read: read})
+}
+
+func (this *BaseExchange) auxTablesEdit(edit func(*auxTables) any) any {
+	return this.auxTablesSend(auxTablesRequest{edit: edit})
+}
+
+// the table is handed to the owner, which then holds the only copy of record
+func (this *BaseExchange) publishAuxTable(slot func(*auxTables, map[string]any), table map[string]any) {
+	this.auxTablesEdit(func(next *auxTables) any {
+		slot(next, table)
+		return nil
+	})
+}
+
+func (this *BaseExchange) PublishBaseCurrencies(table map[string]any) {
+	this.publishAuxTable(func(next *auxTables, published map[string]any) { next.baseCurrencies = published }, table)
+}
+
+func (this *BaseExchange) PublishQuoteCurrencies(table map[string]any) {
+	this.publishAuxTable(func(next *auxTables, published map[string]any) { next.quoteCurrencies = published }, table)
+}
+
+func (this *BaseExchange) PublishTransactions(table map[string]any) {
+	this.publishAuxTable(func(next *auxTables, published map[string]any) { next.transactions = published }, table)
+}
+
+// auxTablesMap reads one published table; the owner never edits a published table in
+// place, it publishes a replacement, so the pointer stays valid for its holder.
+func (this *BaseExchange) auxTablesMap(read func(*auxTables) map[string]any) map[string]any {
+	table, _ := this.auxTablesRead(func(current *auxTables) any { return read(current) }).(map[string]any)
+	return table
+}
+
+func (this *BaseExchange) BaseCurrenciesTable() map[string]any {
+	return this.auxTablesMap(func(current *auxTables) map[string]any { return current.baseCurrencies })
+}
+
+func (this *BaseExchange) QuoteCurrenciesTable() map[string]any {
+	return this.auxTablesMap(func(current *auxTables) map[string]any { return current.quoteCurrencies })
+}
+
+// auxSameItf compares exchange objects; an uncomparable value never matches, so the
+// method table is rebuilt instead of trusted.
+func auxSameItf(published any, itf any) bool {
+	if (published == nil) || (itf == nil) {
+		return false
+	}
+	publishedType := reflect.TypeOf(published)
+	return (publishedType == reflect.TypeOf(itf)) && publishedType.Comparable() && (published == itf)
+}
+
+// reflectedMethods reads the method set of one exchange object into a lookup table.
+func reflectedMethods(itf any) map[string]any {
+	baseValue := reflect.ValueOf(itf)
+	if !baseValue.IsValid() {
+		return map[string]any{}
+	}
+	baseType := baseValue.Type()
+	methods := map[string]any{}
+
+	for i := 0; i < baseType.NumMethod(); i++ {
+		method := baseType.Method(i)
+		name := method.Name
+		cacheKey := fmt.Sprintf("%s", name)
+
+		methodValue := baseValue.MethodByName(name)
+		methodType := method.Type
+
+		methods[cacheKey] = map[string]any{
+			"method":      method,
+			"methodValue": methodValue,
+			"methodType":  methodType,
+			"numIn":       methodType.NumIn(),
+			"isVariadic":  methodType.IsVariadic(),
+		}
+	}
+	return methods
+}
+
+// methodsFor returns the method table published for itf, building it on the owner the
+// first time that object is seen, so no caller can observe a partial table.
+func (this *BaseExchange) methodsFor(itf any) map[string]any {
+	if itf == nil {
+		return nil
+	}
+	table, _ := this.auxTablesEdit(func(next *auxTables) any {
+		if auxSameItf(next.methodsItf, itf) {
+			return next.methods
+		}
+		next.methods = reflectedMethods(itf)
+		next.methodsItf = itf
+		return next.methods
+	}).(map[string]any)
+	return table
 }

@@ -4,7 +4,7 @@
 import onetradingRest from '../onetrading.js';
 import { ArgumentsRequired, NotSupported, ExchangeError } from '../base/errors.js';
 import { ArrayCacheBySymbolById, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Dict, List, Bool, Market } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Dict, NullableDict, List, Market } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { Precise } from '../base/Precise.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
@@ -12,7 +12,7 @@ import type { WsOrderBook } from '../base/ws/OrderBook.js';
 //  ---------------------------------------------------------------------------
 
 export default class onetrading extends onetradingRest {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'has': {
                 'ws': true,
@@ -89,7 +89,7 @@ export default class onetrading extends onetradingRest {
      */
     override async watchBalance (params: Dict = {}): Promise<Balances> {
         await this.authenticate (params);
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws');
         const messageHash = 'balance';
         const subscribeHash = 'ACCOUNT_HISTORY';
         const bpRemainingQuota = this.safeInteger (this.options, 'bp_remaining_quota', 200);
@@ -142,7 +142,7 @@ export default class onetrading extends onetradingRest {
         // in that window invisible to the consumer forever (same class as
         // issue #26773); the free/used/total aggregates are rebuilt from the
         // merged currencies by safeBalance
-        const balance = this.parseBalance (message);
+        const balance: Dict = this.parseBalance (message);
         if (this.balance === undefined) {
             this.balance = {};
         }
@@ -174,7 +174,7 @@ export default class onetrading extends onetradingRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = market['symbol'];
+        const symbolValue: string = this.safeString (market, 'symbol', '');
         const subscriptionHash = 'MARKET_TICKER';
         const messageHash = 'ticker.' + symbolValue;
         const request: Dict = {
@@ -236,22 +236,22 @@ export default class onetrading extends onetradingRest {
         //         "time": "2022-06-23T16:41:00.004162Z"
         //     }
         //
-        const tickers = this.safeList (message, 'ticker_updates', []);
+        const tickers: Dict[] = this.safeList (message, 'ticker_updates', []);
         const datetime = this.safeString (message, 'time');
         for (let i = 0; i < tickers.length; i++) {
             const ticker = tickers[i];
             const marketId = this.safeString (ticker, 'instrument');
             const symbol = this.safeSymbol (marketId);
-            this.tickers[symbol] = this.parseWSTicker (ticker);
             const timestamp = this.parse8601 (datetime);
-            this.tickers[symbol]['timestamp'] = timestamp;
-            this.tickers[symbol]['datetime'] = this.iso8601 (timestamp);
-            client.resolve (this.tickers[symbol], 'ticker.' + symbol);
+            const isoDatetime = this.iso8601 (timestamp);
+            const parsedTicker = this.parseWSTicker (ticker, undefined, timestamp, isoDatetime);
+            this.tickers[symbol] = parsedTicker;
+            client.resolve (parsedTicker, 'ticker.' + symbol);
         }
         client.resolve (this.tickers, 'tickers');
     }
 
-    parseWSTicker (ticker: Dict, market: Market = undefined): Ticker {
+    parseWSTicker (ticker: Dict, market: Market, timestamp: Int, datetime: Str): Ticker {
         //
         //     {
         //         "instrument": "ETH_BTC",
@@ -266,8 +266,8 @@ export default class onetrading extends onetradingRest {
         const marketId = this.safeString (ticker, 'instrument');
         return this.safeTicker ({
             'symbol': this.safeSymbol (marketId, market),
-            'timestamp': undefined,
-            'datetime': undefined,
+            'timestamp': timestamp,
+            'datetime': datetime,
             'high': this.safeString (ticker, 'high'),
             'low': this.safeString (ticker, 'low'),
             'bid': undefined,
@@ -307,11 +307,12 @@ export default class onetrading extends onetradingRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
-            messageHash += ':' + symbolResolved;
+            const symbolValue = this.safeString (market, 'symbol', '');
+            symbolResolved = symbolValue;
+            messageHash = 'myTrades:' + symbolValue;
         }
         await this.authenticate (params);
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws');
         const subscribeHash = 'ACCOUNT_HISTORY';
         const bpRemainingQuota = this.safeInteger (this.options, 'bp_remaining_quota', 200);
         const subscribe: Dict = {
@@ -324,17 +325,17 @@ export default class onetrading extends onetradingRest {
             ],
         };
         const request = this.deepExtend (subscribe, params);
-        let trades = await this.watch (url, messageHash, request, subscribeHash, request);
+        const trades = await this.watch (url, messageHash, request, subscribeHash, request);
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit (symbolResolved, limit);
         }
-        trades = this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved);
-        const numTrades: number = trades.length;
+        const filtered = this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved);
+        const numTrades: number = filtered.length;
         if (numTrades === 0) {
             return await this.watchMyTrades (symbolResolved, since, limitResolved, params);
         }
-        return trades;
+        return filtered;
     }
 
     /**
@@ -352,7 +353,7 @@ export default class onetrading extends onetradingRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = market['symbol'];
+        const symbolValue: string = this.safeString (market, 'symbol', '');
         const messageHash = 'book:' + symbolValue;
         const subscriptionHash = 'ORDER_BOOK';
         let depth = 0;
@@ -401,7 +402,7 @@ export default class onetrading extends onetradingRest {
         //         "time": "2022-06-23T15:38:02.751301Z"
         //     }
         //
-        const type = this.safeString (message, 'type');
+        const type = this.safeString (message, 'type', '');
         const marketId = this.safeString (message, 'instrument_code');
         const symbol = this.safeSymbol (marketId);
         const dateTime = this.safeString (message, 'time');
@@ -444,7 +445,7 @@ export default class onetrading extends onetradingRest {
         }
     }
 
-    override handleBookDeltas (orderbook: WsOrderBook, deltas: any) {
+    override handleBookDeltas (orderbook: WsOrderBook, deltas: any[]) {
         //
         //    [
         //       [ 'BUY', "0.053593", "0" ],
@@ -476,11 +477,12 @@ export default class onetrading extends onetradingRest {
         let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            symbolResolved = this.safeString (market, 'symbol');
-            messageHash += ':' + symbolResolved;
+            const symbolValue = this.safeString (market, 'symbol', '');
+            symbolResolved = symbolValue;
+            messageHash = 'orders:' + symbolValue;
         }
         await this.authenticate (params);
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws');
         const subscribeHash = this.safeString (params, 'channel', 'ACCOUNT_HISTORY');
         const bpRemainingQuota = this.safeInteger (this.options, 'bp_remaining_quota', 200);
         const subscribe: Dict = {
@@ -493,17 +495,17 @@ export default class onetrading extends onetradingRest {
             ],
         };
         const request = this.deepExtend (subscribe, params);
-        let orders = await this.watch (url, messageHash, request, subscribeHash, request);
+        const orders = await this.watch (url, messageHash, request, subscribeHash, request);
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit (symbolResolved, limit);
         }
-        orders = this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved);
-        const numOrders: number = orders.length;
+        const filtered = this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved);
+        const numOrders: number = filtered.length;
         if (numOrders === 0) {
             return await this.watchOrders (symbolResolved, since, limitResolved, params);
         }
-        return orders;
+        return filtered;
     }
 
     handleTrading (client: Client, message: Dict) {
@@ -558,7 +560,8 @@ export default class onetrading extends onetradingRest {
         const order = this.parseTradingOrder (message);
         const orders = this.orders;
         orders.append (order);
-        client.resolve (this.orders, 'orders:' + order['symbol']);
+        const orderSymbol = this.safeString (order, 'symbol', '');
+        client.resolve (this.orders, 'orders:' + orderSymbol);
         client.resolve (this.orders, 'orders');
     }
 
@@ -759,13 +762,13 @@ export default class onetrading extends onetradingRest {
         }
         const orders = this.orders;
         for (let i = 0; i < rawOrders.length; i++) {
-            const order = this.parseOrder (rawOrders[i]);
+            const order = this.parseOrder (this.safeDict (rawOrders, i, {}));
             let symbol = this.safeString (order, 'symbol', '');
             orders.append (order);
             client.resolve (this.orders, 'orders:' + symbol);
             const rawTrades: Dict[] = this.safeList (rawOrders[i], 'trades', []);
             for (let ii = 0; ii < rawTrades.length; ii++) {
-                const trade = this.parseTrade (rawTrades[ii]);
+                const trade = this.parseTrade (this.safeDict (rawTrades, ii, {}));
                 symbol = this.safeString (trade, 'symbol', symbol);
                 this.myTrades.append (trade);
                 client.resolve (this.myTrades, 'myTrades:' + symbol);
@@ -1101,9 +1104,9 @@ export default class onetrading extends onetradingRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        const symbolValue: string = market['symbol'];
-        const marketId = market['id'];
-        const url = this.urls['api']['ws'];
+        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const marketId: string = this.safeString (market, 'id', '');
+        const url = this.safeString (this.urls['api'], 'ws');
         const timeframes = this.safeDict (this.options, 'timeframes', {});
         const timeframeId = this.safeDict (timeframes, timeframe);
         if (timeframeId === undefined) {
@@ -1127,19 +1130,17 @@ export default class onetrading extends onetradingRest {
                 subscription = {};
             }
         }
-        const subscriptionMarketId = this.safeDict (subscription, marketId);
-        if (subscriptionMarketId === undefined) {
-            if (marketId !== undefined) {
-                subscription[marketId] = {};
-            }
-        }
-        if ((marketId !== undefined) && (timeframe !== undefined)) {
-            subscription[marketId][timeframe] = true;
-        }
+        const marketTimeframes: Dict = this.safeDict (subscription, marketId, {});
+        marketTimeframes[timeframe] = true;
+        const added: Dict = {};
+        added[marketId] = marketTimeframes;
+        subscription = this.extend (subscription, added);
         const properties: List = [];
-        const marketIds = Object.keys (subscription);
+        const subscribed: Dict = this.extend ({}, subscription);
+        const marketIds = Object.keys (subscribed);
         for (let i = 0; i < marketIds.length; i++) {
-            const marketIdtimeframes = Object.keys (subscription[marketIds[i]]);
+            const marketSubscription: Dict = this.safeDict (subscription, marketIds[i], {});
+            const marketIdtimeframes = Object.keys (marketSubscription);
             for (let ii = 0; ii < marketIdtimeframes.length; ii++) {
                 const marketTimeframeId = this.safeDict (timeframes, timeframe);
                 const property: Dict = {
@@ -1204,9 +1205,9 @@ export default class onetrading extends onetradingRest {
         const marketId = this.safeString (message, 'instrument_code');
         const symbol = this.safeSymbol (marketId);
         const dateTime = this.safeString (message, 'time');
-        const timeframeId = this.safeDict (message, 'granularity');
+        const timeframeId = this.safeDict (message, 'granularity', {});
         const timeframes = this.safeDict (this.options, 'timeframes', {});
-        const timeframe = this.findTimeframe (timeframeId, timeframes);
+        const timeframe = this.findTimeframeByGranularity (timeframeId, timeframes);
         const channel = 'ohlcv.' + symbol + '.' + timeframe;
         const parsed = [
             this.parse8601 (dateTime),
@@ -1229,15 +1230,19 @@ export default class onetrading extends onetradingRest {
         client.resolve (stored, channel);
     }
 
-    override findTimeframe (timeframe: any, timeframes: any = undefined): Str {
-        const timeframesResolved = (timeframes === undefined) ? this.timeframes : timeframes;
+    findTimeframeByGranularity (timeframe: Dict, timeframes: NullableDict = undefined): Str {
+        const timeframesResolved: NullableDict = (timeframes === undefined) ? this.timeframes : timeframes;
         if (timeframesResolved === undefined) {
-            throw new ArgumentsRequired (this.id + ' findTimeframe() timeframes is required');
+            throw new ArgumentsRequired (this.id + ' findTimeframeByGranularity() timeframes is required');
         }
+        const unit = this.safeString (timeframe, 'unit');
+        const period = this.safeString (timeframe, 'period');
         const keys = Object.keys (timeframesResolved);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            if (timeframesResolved[key]['unit'] === timeframe['unit'] && timeframesResolved[key]['period'] === timeframe['period']) {
+            const rowUnit = this.safeString (timeframesResolved[key], 'unit');
+            const rowPeriod = this.safeString (timeframesResolved[key], 'period');
+            if (rowUnit === unit && rowPeriod === period) {
                 return key;
             }
         }
@@ -1271,7 +1276,7 @@ export default class onetrading extends onetradingRest {
         return message;
     }
 
-    handleErrorMessage (client: Client, message: Dict): Bool {
+    handleErrorMessage (client: Client, message: Dict): boolean {
         //
         //     {
         //         "error": "MALFORMED_JSON",
@@ -1371,7 +1376,7 @@ export default class onetrading extends onetradingRest {
         } else {
             marketIds = this.marketIds (symbols);
         }
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws');
         const client = this.safeValue (this.clients, url);
         let type = 'SUBSCRIBE';
         let subscription: Dict = {};
@@ -1390,17 +1395,22 @@ export default class onetrading extends onetradingRest {
                 subscription = {};
             }
         }
+        const added: Dict = {};
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
-            subscription[marketId] = true;
+            added[marketId] = true;
         }
+        subscription = this.extend (subscription, added);
         request['type'] = type;
-        request['channels'][0]['instrument_codes'] = Object.keys (subscription);
+        const subscribed: Dict = this.extend ({}, subscription);
+        const instrumentCodes = Object.keys (subscribed);
+        const channel: Dict = this.extend (this.safeDict (this.safeList (request, 'channels', []), 0, {}), { 'instrument_codes': instrumentCodes });
+        request['channels'] = [ channel ];
         return await this.watch (url, messageHash, this.deepExtend (request, params), subscriptionHash, subscription);
     }
 
     async authenticate (params: Dict = {}) {
-        const url = this.urls['api']['ws'];
+        const url = this.safeString (this.urls['api'], 'ws');
         const client = this.client (url);
         const messageHash = 'authenticated';
         const future = client.reusableFuture ('authenticated');

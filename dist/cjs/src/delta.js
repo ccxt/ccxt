@@ -349,23 +349,18 @@ class delta extends delta$1["default"] {
         const optionParts = symbol.split('-');
         const symbolBase = symbol.split('/');
         const hasSlash = symbol.indexOf('/') > -1;
-        let base = undefined;
-        let optionType = undefined;
+        let base = this.safeString(optionParts, 1, '');
         if (hasSlash) {
-            base = this.safeString(symbolBase, 0);
-            optionType = this.safeString(optionParts, 3);
+            base = this.safeString(symbolBase, 0, '');
         }
-        else {
-            base = this.safeString(optionParts, 1);
-            optionType = this.safeString(optionParts, 0);
-        }
-        const rawExpiry = this.safeString(optionParts, hasSlash ? 1 : 3);
-        let expiry = undefined;
-        if (rawExpiry !== undefined) {
-            expiry = rawExpiry.slice(4) + rawExpiry.slice(2, 4) + rawExpiry.slice(0, 2);
-        }
+        const optionType = this.safeString(optionParts, hasSlash ? 3 : 0, '');
+        const rawExpiry = this.safeString(optionParts, hasSlash ? 1 : 3, '');
+        const expiryYear = rawExpiry.slice(4);
+        const expiryMonth = rawExpiry.slice(2, 4);
+        const expiryDay = rawExpiry.slice(0, 2);
+        const expiry = expiryYear + expiryMonth + expiryDay;
         const settle = quote;
-        const strike = this.safeString(optionParts, 2);
+        const strike = this.safeString(optionParts, 2, '');
         const datetime = this.convertExpireDate(expiry);
         const timestamp = this.parse8601(datetime);
         let optionTypeUnified = 'put';
@@ -419,7 +414,7 @@ class delta extends delta$1["default"] {
     }
     safeMarket(marketId = undefined, market = undefined, delimiter = undefined, marketType = undefined) {
         const isOption = (marketId !== undefined) && ((marketId.endsWith('-C')) || (marketId.endsWith('-P')) || (marketId.startsWith('C-')) || (marketId.startsWith('P-')));
-        if (isOption && ((this.markets_by_id === undefined) || !(marketId in this.markets_by_id))) {
+        if ((marketId !== undefined) && isOption && ((this.markets_by_id === undefined) || !(marketId in this.markets_by_id))) {
             // handle expired option contracts
             return this.createExpiredOptionMarket(marketId);
         }
@@ -651,7 +646,7 @@ class delta extends delta$1["default"] {
         const keys = Object.keys(input);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const item = input[key];
+            const item = this.safeDict(input, key, {});
             const numericIdString = this.safeString(item, 'numericId');
             if (numericIdString === undefined) {
                 continue;
@@ -897,9 +892,11 @@ class delta extends delta$1["default"] {
             let optionType = undefined;
             let symbol = base + '/' + quote;
             if (swap || future || option) {
-                symbol = symbol + ':' + settle;
+                const settleCode = this.safeCurrencyCode(settleId);
+                symbol = symbol + ':' + settleCode;
                 if (future || option) {
-                    symbol = symbol + '-' + this.yymmdd(expiry);
+                    const expiryCode = this.yymmdd(expiry);
+                    symbol = symbol + '-' + expiryCode;
                     if (option) {
                         type = 'option';
                         let letter = 'C';
@@ -912,7 +909,8 @@ class delta extends delta$1["default"] {
                             letter = 'M';
                             optionType = 'move';
                         }
-                        symbol = symbol + '-' + strike + '-' + letter;
+                        const strikeString = this.safeString(market, 'strike_price', '');
+                        symbol = symbol + '-' + strikeString + '-' + letter;
                     }
                     else {
                         type = 'future';
@@ -923,7 +921,7 @@ class delta extends delta$1["default"] {
                 }
             }
             const state = this.safeString(market, 'state');
-            result.push(this.safeMarketStructure({
+            const marketStructure = {
                 'id': id,
                 'numericId': numericId,
                 'symbol': symbol,
@@ -941,11 +939,11 @@ class delta extends delta$1["default"] {
                 'option': option,
                 'active': (state === 'live'),
                 'contract': !spot,
-                'linear': spot ? undefined : linear,
-                'inverse': spot ? undefined : !linear,
+                'linear': undefined,
+                'inverse': undefined,
                 'taker': this.safeNumber(market, 'taker_commission_rate'),
                 'maker': this.safeNumber(market, 'maker_commission_rate'),
-                'contractSize': spot ? undefined : contractSize,
+                'contractSize': undefined,
                 'expiry': expiry,
                 'expiryDatetime': this.iso8601(expiry), // do not use raw expiry string
                 'strike': this.parseNumber(strike),
@@ -974,7 +972,13 @@ class delta extends delta$1["default"] {
                 },
                 'created': this.parse8601(this.safeString(market, 'launch_time')),
                 'info': market,
-            }));
+            };
+            if (!spot) {
+                marketStructure['linear'] = linear;
+                marketStructure['inverse'] = !linear;
+                marketStructure['contractSize'] = contractSize;
+            }
+            result.push(this.safeMarketStructure(marketStructure));
         }
         return result;
     }
@@ -1097,7 +1101,7 @@ class delta extends delta$1["default"] {
         const timestamp = this.safeIntegerProduct(ticker, 'timestamp', 0.001);
         const marketId = this.safeString(ticker, 'symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const last = this.safeString(ticker, 'close');
         const quotes = this.safeDict(ticker, 'quotes', {});
         // turnover_symbol names the currency turnover is denominated in, and on
@@ -1420,14 +1424,13 @@ class delta extends delta$1["default"] {
         const tickers = this.safeList(response, 'result', []);
         const result = {};
         for (let i = 0; i < tickers.length; i++) {
-            const rawTicker = tickers[i];
-            const contractType = this.safeString(rawTicker, 'contract_type');
+            const contractType = this.safeString(tickers[i], 'contract_type');
             if ((contractType === 'options_combos') || (contractType === 'binary_call_options') || (contractType === 'binary_put_options')) {
                 // these instruments are excluded from the unified markets, see fetchMarkets
                 continue;
             }
-            const ticker = this.parseTicker(rawTicker);
-            const symbol = ticker['symbol'];
+            const ticker = this.parseTicker(this.safeDict(tickers, i, {}));
+            const symbol = this.safeString(ticker, 'symbol');
             if (symbol !== undefined) {
                 result[symbol] = ticker;
             }
@@ -1657,36 +1660,32 @@ class delta extends delta$1["default"] {
             limitValue = limit; // max 2000
             windowSeconds = limit * duration;
         }
-        let until = this.safeIntegerProduct(params, 'until', 0.001);
-        const untilIsDefined = until !== undefined;
-        if (untilIsDefined) {
-            until = this.parseToInt(until);
-        }
+        const until = this.safeIntegerProduct(params, 'until', 0.001);
         if (since === undefined) {
             let end = this.seconds();
-            if (untilIsDefined) {
+            if (until !== undefined) {
                 end = this.parseToInt(until);
             }
             request['end'] = end;
-            if (end === undefined) {
-                throw new errors.ExchangeError(this.id + ' fetchOHLCV() missing end');
-            }
             request['start'] = end - windowSeconds;
         }
         else {
             const start = this.parseToInt(since / 1000);
             request['start'] = start;
-            request['end'] = untilIsDefined ? until : this.sum(start, windowSeconds);
+            request['end'] = (until !== undefined) ? until : this.sum(start, windowSeconds);
         }
         const price = this.safeString(params, 'price');
+        const marketId = this.safeString(market, 'id', '');
         if (price === 'mark') {
-            request['symbol'] = 'MARK:' + market['id'];
+            request['symbol'] = 'MARK:' + marketId;
         }
         else if (price === 'index') {
-            request['symbol'] = market['info']['spot_index']['symbol'];
+            const marketInfo = this.safeDict(market, 'info');
+            const spotIndex = this.safeDict(marketInfo, 'spot_index');
+            request['symbol'] = this.safeString(spotIndex, 'symbol');
         }
         else {
-            request['symbol'] = market['id'];
+            request['symbol'] = marketId;
         }
         const paramsOmitted = this.omit(params, ['price', 'until']);
         const response = await this.publicGetHistoryCandles(this.extend(request, paramsOmitted));
@@ -1711,11 +1710,16 @@ class delta extends delta$1["default"] {
             const balance = this.safeDict(balances, i);
             const currencyId = this.safeString(balance, 'asset_id');
             const currency = this.safeDict(currenciesByNumericId, currencyId);
-            const code = (currency === undefined) ? currencyId : currency['code'];
+            let code = currencyId;
+            if (currency !== undefined) {
+                code = this.safeString(currency, 'code');
+            }
             const account = this.account();
             account['total'] = this.safeString(balance, 'balance');
             account['free'] = this.safeString(balance, 'available_balance');
-            result[code] = account;
+            if (code !== undefined) {
+                result[code] = account;
+            }
         }
         return this.safeBalance(result);
     }
@@ -1848,7 +1852,7 @@ class delta extends delta$1["default"] {
         //
         const marketId = this.safeString(position, 'product_symbol');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeIntegerProduct(position, 'timestamp', 0.001);
         const sizeString = this.safeString(position, 'size');
         let side = undefined;
@@ -1970,13 +1974,13 @@ class delta extends delta$1["default"] {
         }
         const marketId = this.safeString(order, 'product_id');
         const marketsByNumericId = this.safeDict(this.options, 'marketsByNumericId', {});
-        const marketValue = this.safeValue(marketsByNumericId, marketId, market);
+        const marketValue = this.safeDict(marketsByNumericId, marketId, market);
         let symbol = undefined;
         if (marketValue === undefined) {
             symbol = marketId;
         }
         else {
-            symbol = marketValue['symbol'];
+            symbol = this.safeString(marketValue, 'symbol');
         }
         const status = this.parseOrderStatus(this.safeString(order, 'state'));
         const side = this.safeString(order, 'side');
@@ -1993,7 +1997,8 @@ class delta extends delta$1["default"] {
         if (feeCostString !== undefined) {
             let feeCurrencyCode = undefined;
             if (marketValue !== undefined) {
-                const settlingAsset = this.safeDict(marketValue['info'], 'settling_asset', {});
+                const marketInfo = this.safeDict(marketValue, 'info');
+                const settlingAsset = this.safeDict(marketInfo, 'settling_asset', {});
                 const feeCurrencyId = this.safeString(settlingAsset, 'symbol');
                 feeCurrencyCode = this.safeCurrencyCode(feeCurrencyId);
             }
@@ -2041,10 +2046,11 @@ class delta extends delta$1["default"] {
         await this.loadMarkets();
         const orderType = type + '_order';
         const market = this.market(symbol);
+        const precisionSymbol = this.safeString(market, 'symbol', '');
         const request = {
             'product_id': market['numericId'],
             // 'limit_price': this.priceToPrecision (market['symbol'], price),
-            'size': this.amountToPrecision(market['symbol'], amount),
+            'size': this.amountToPrecision(precisionSymbol, amount),
             'side': side,
             'order_type': orderType,
             // 'client_order_id': 'string',
@@ -2053,7 +2059,7 @@ class delta extends delta$1["default"] {
             // 'reduce_only': 'false', // 'true',
         };
         if (type === 'limit') {
-            request['limit_price'] = this.priceToPrecision(market['symbol'], price);
+            request['limit_price'] = this.priceToPrecision(precisionSymbol, price);
         }
         const clientOrderId = this.safeString2(params, 'clientOrderId', 'client_order_id');
         const paramsOmitted = this.omit(params, ['clientOrderId', 'client_order_id']);
@@ -2123,7 +2129,7 @@ class delta extends delta$1["default"] {
         await this.loadMarkets();
         const market = this.market(symbol);
         const request = {
-            'id': parseInt(id),
+            'id': this.parseToInt(id),
             'product_id': market['numericId'],
             // "limit_price": this.priceToPrecision (symbol, price),
             // "size": this.amountToPrecision (symbol, amount),
@@ -2133,7 +2139,7 @@ class delta extends delta$1["default"] {
             if (sizeString === undefined) {
                 sizeString = '0';
             }
-            request['size'] = parseInt(sizeString);
+            request['size'] = this.parseToInt(sizeString);
         }
         if (price !== undefined) {
             request['limit_price'] = this.priceToPrecision(symbol, price);
@@ -2176,7 +2182,7 @@ class delta extends delta$1["default"] {
         await this.loadMarkets();
         const market = this.market(symbol);
         const request = {
-            'id': parseInt(id),
+            'id': this.parseToInt(id),
             'product_id': market['numericId'],
         };
         const response = await this.privateDeleteOrders(this.extend(request, params));
@@ -2355,7 +2361,7 @@ class delta extends delta$1["default"] {
             request['product_ids'] = market['numericId']; // accepts a comma-separated list of ids
         }
         if (since !== undefined) {
-            request['start_time'] = since.toString() + '000';
+            request['start_time'] = this.numberToString(since * 1000);
         }
         if (limit !== undefined) {
             request['page_size'] = limit;
@@ -2421,7 +2427,7 @@ class delta extends delta$1["default"] {
             request['product_ids'] = market['numericId']; // accepts a comma-separated list of ids
         }
         if (since !== undefined) {
-            request['start_time'] = since.toString() + '000';
+            request['start_time'] = this.numberToString(since * 1000);
         }
         if (limit !== undefined) {
             request['page_size'] = limit;
@@ -2561,10 +2567,8 @@ class delta extends delta$1["default"] {
         //
         const id = this.safeString(item, 'uuid');
         let direction = undefined;
-        const account = undefined;
         const metaData = this.safeDict(item, 'meta_data', {});
         const referenceId = this.safeString(metaData, 'transaction_id');
-        const referenceAccount = undefined;
         let type = this.safeString(item, 'transaction_type');
         if ((type === 'deposit') || (type === 'commission_rebate') || (type === 'referral_bonus') || (type === 'pnl') || (type === 'withdrawal_cancellation') || (type === 'promo_credit')) {
             direction = 'in';
@@ -2576,7 +2580,7 @@ class delta extends delta$1["default"] {
         const currencyId = this.safeString(item, 'asset_id');
         const currenciesByNumericId = this.safeDict(this.options, 'currenciesByNumericId');
         const currencyValue = this.safeValue(currenciesByNumericId, currencyId, currency);
-        const code = (currencyValue === undefined) ? undefined : currencyValue['code'];
+        const code = this.safeString(currencyValue, 'code');
         const amount = this.safeString(item, 'amount');
         const timestamp = this.parse8601(this.safeString(item, 'created_at'));
         const after = this.safeString(item, 'balance');
@@ -2586,9 +2590,9 @@ class delta extends delta$1["default"] {
             'info': item,
             'id': id,
             'direction': direction,
-            'account': account,
+            'account': undefined,
             'referenceId': referenceId,
-            'referenceAccount': referenceAccount,
+            'referenceAccount': undefined,
             'type': type,
             'currency': code,
             'amount': this.parseNumber(amount),
@@ -2681,7 +2685,7 @@ class delta extends delta$1["default"] {
     async fetchFundingRate(symbol, params = {}) {
         await this.loadMarkets();
         const market = this.market(symbol);
-        if (market['swap'] !== true) {
+        if (!this.safeBool(market, 'swap', false)) {
             throw new errors.BadSymbol(this.id + ' fetchFundingRate() supports swap contracts only');
         }
         const request = {
@@ -2899,7 +2903,7 @@ class delta extends delta$1["default"] {
     async modifyMarginHelper(symbol, amount, type, params = {}) {
         await this.loadMarkets();
         const market = this.market(symbol);
-        const amountString = amount.toString();
+        const amountString = this.numberToString(amount);
         const deltaMargin = (type === 'reduce') ? Precise["default"].stringMul(amountString, '-1') : amountString;
         const request = {
             'product_id': market['numericId'],
@@ -2980,7 +2984,7 @@ class delta extends delta$1["default"] {
     async fetchOpenInterest(symbol, params = {}) {
         await this.loadMarkets();
         const market = this.market(symbol);
-        if (market['contract'] !== true) {
+        if (!this.safeBool(market, 'contract', false)) {
             throw new errors.BadRequest(this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const request = {
@@ -3335,7 +3339,8 @@ class delta extends delta$1["default"] {
     parseSettlements(settlements, market) {
         const result = [];
         for (let i = 0; i < settlements.length; i++) {
-            result.push(this.parseSettlement(settlements[i], market));
+            const settlementRow = this.extend({}, settlements[i]);
+            result.push(this.parseSettlement(settlementRow, market));
         }
         return result;
     }
@@ -3507,7 +3512,8 @@ class delta extends delta$1["default"] {
         //
         // {"result":{},"success":true}
         //
-        const position = this.parsePosition(this.safeDict(response, 'result', {}));
+        const positionRow = this.safeDict(response, 'result', {});
+        const position = this.parsePosition(positionRow);
         return [position];
     }
     /**
@@ -3595,7 +3601,7 @@ class delta extends delta$1["default"] {
     parseMarginMode(marginMode, market = undefined) {
         let symbol = undefined;
         if (market !== undefined) {
-            symbol = market['symbol'];
+            symbol = this.safeString(market, 'symbol');
         }
         return {
             'info': marginMode,
@@ -4145,32 +4151,33 @@ class delta extends delta$1["default"] {
         let requestBody = undefined;
         let requestHeaders = undefined;
         if (apiName === 'public') {
-            if (Object.keys(query).length > 0) {
+            if (!this.isEmpty(query)) {
                 url += '?' + this.urlencode(query);
             }
         }
         else if (apiName === 'private') {
             this.checkRequiredCredentials();
             const timestamp = this.seconds().toString();
-            requestHeaders = {
+            const privateHeaders = {
                 'api-key': this.apiKey,
                 'timestamp': timestamp,
             };
             let auth = method + timestamp + requestPath;
             if (method === 'GET') {
-                if (Object.keys(query).length > 0) {
+                if (!this.isEmpty(query)) {
                     const queryString = '?' + this.urlencode(query);
-                    auth += queryString;
+                    auth = method + timestamp + requestPath + queryString;
                     url += queryString;
                 }
             }
             else {
                 requestBody = this.json(query);
-                auth += requestBody;
-                requestHeaders['Content-Type'] = 'application/json';
+                auth = method + timestamp + requestPath + requestBody;
+                privateHeaders['Content-Type'] = 'application/json';
             }
             const signature = this.hmac(this.encode(auth), this.encode(this.secret), sha2_js.sha256);
-            requestHeaders['signature'] = signature;
+            privateHeaders['signature'] = signature;
+            requestHeaders = privateHeaders;
         }
         const bodyResult = requestBody;
         const headersResult = requestHeaders;

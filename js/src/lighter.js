@@ -8,7 +8,7 @@
 import { keccak_256 as keccak } from '@noble/hashes/sha3.js';
 import { secp256k1 } from '@noble/curves/secp256k1.js';
 import Exchange from './abstract/lighter.js';
-import { ArgumentsRequired, BadRequest, ExchangeError, InvalidOrder, NotSupported, RateLimitExceeded } from './base/errors.js';
+import { ArgumentsRequired, AuthenticationError, BadRequest, ExchangeError, InvalidOrder, NotSupported, RateLimitExceeded } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import Precise from './base/Precise.js';
 import { ecdsa } from './base/functions/crypto.js';
@@ -399,7 +399,7 @@ export default class lighter extends Exchange {
     }
     async loadAccount(chainId, privateKey, apiKeyIndex, accountIndex, params = {}) {
         this.initAuthObject(accountIndex, apiKeyIndex);
-        const cachedAuths = this.safeDict(this.options['auths'][accountIndex], apiKeyIndex);
+        const cachedAuths = this.safeDict(this.safeDict(this.safeDict(this.options, 'auths', {}), accountIndex, {}), apiKeyIndex);
         let signer = this.safeValue(cachedAuths, 'signer');
         if (signer !== undefined) {
             return signer;
@@ -409,7 +409,7 @@ export default class lighter extends Exchange {
         if (lighterPrivateKeyIsSet && (libraryPath !== undefined) && (apiKeyIndex !== undefined) && (accountIndex !== undefined)) {
             // load lighter library, and create lighter client
             signer = await this.loadLighterLibrary(libraryPath, chainId, privateKey, this.parseToInt(apiKeyIndex), this.parseToInt(accountIndex), true);
-            this.options['auths'][accountIndex][apiKeyIndex]['signer'] = signer;
+            this.setAuthEntry(accountIndex, apiKeyIndex, { 'signer': signer });
             return signer;
         }
         const privateKeyIsSet = (this.privateKey !== undefined) && (this.privateKey !== '');
@@ -419,33 +419,34 @@ export default class lighter extends Exchange {
             }
             // load lighter library without creating lighter client
             signer = await this.loadLighterLibrary(libraryPath, chainId, '', this.parseToInt(apiKeyIndex), this.parseToInt(accountIndex), false);
-            this.options['auths'][accountIndex][apiKeyIndex]['signer'] = signer;
+            this.setAuthEntry(accountIndex, apiKeyIndex, { 'signer': signer });
             const res = await this.changeApiKey();
             await this.handleBuilderFeeApproval(this.parseToInt(accountIndex), this.parseToInt(apiKeyIndex));
             return res;
         }
         return signer;
     }
+    setAuthEntry(accIdx, keyIdx, entry) {
+        const updated = {};
+        updated[keyIdx] = this.extend(this.safeDict(this.safeDict(this.safeDict(this.options, 'auths', {}), accIdx, {}), keyIdx, {}), entry);
+        const auths = {};
+        auths[accIdx] = this.extend(this.safeDict(this.safeDict(this.options, 'auths', {}), accIdx, {}), updated);
+        this.options['auths'] = this.extend(this.safeDict(this.options, 'auths', {}), auths);
+    }
     initAuthObject(strAccountIndex, strApiKeyIndex) {
-        if (!('auths' in this.options)) {
-            this.options['auths'] = {};
-        }
-        if (!(strAccountIndex in this.options['auths'])) {
-            this.options['auths'][strAccountIndex] = {};
-        }
-        if (!(strApiKeyIndex in this.options['auths'][strAccountIndex])) {
-            this.options['auths'][strAccountIndex][strApiKeyIndex] = {
+        if (this.safeDict(this.safeDict(this.safeDict(this.options, 'auths', {}), strAccountIndex, {}), strApiKeyIndex) === undefined) {
+            this.setAuthEntry(strAccountIndex, strApiKeyIndex, {
                 'signer': undefined,
                 'lighterPrivateKey': undefined,
                 'deadline': undefined,
                 'token': undefined,
-            };
+            });
         }
     }
     getLighterPrivateKey(strAccountIndex, strApiKeyIndex) {
-        const auths = this.safeDict(this.options, 'auths');
-        const accountAuths = this.safeDict(auths, strAccountIndex);
-        const apiKeyAuths = this.safeDict(accountAuths, strApiKeyIndex);
+        const auths = this.safeDict(this.options, 'auths', {});
+        const accountAuths = this.safeDict(auths, strAccountIndex, {});
+        const apiKeyAuths = this.safeDict(accountAuths, strApiKeyIndex, {});
         return this.safeString(apiKeyAuths, 'lighterPrivateKey');
     }
     /**
@@ -465,11 +466,11 @@ export default class lighter extends Exchange {
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
         this.initAuthObject(strAccountIndex, strApiKeyIndex);
-        let signer = this.safeDict(this.options['auths'][strAccountIndex][strApiKeyIndex], 'signer');
-        if (signer !== undefined) {
+        const cachedSigner = this.safeDict(this.safeDict(this.safeDict(this.safeDict(this.options, 'auths', {}), strAccountIndex, {}), strApiKeyIndex, {}), 'signer');
+        if (cachedSigner !== undefined) {
             return true;
         }
-        signer = await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex);
+        const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex);
         await this.handleBuilderFeeApproval(accountIndex, apiKeyIndex);
         const loaded = (signer !== undefined);
         return loaded;
@@ -524,7 +525,7 @@ export default class lighter extends Exchange {
             // }
             //
             const subAccounts = this.safeList(res, 'sub_accounts');
-            if (Array.isArray(subAccounts)) {
+            if (subAccounts !== undefined) {
                 const account = this.safeDict(subAccounts, 0);
                 if (account === undefined) {
                     throw new ArgumentsRequired(this.id + ' ' + methodName1 + '() requires an ' + optionName1 + ' or ' + optionName2 + ' parameter');
@@ -546,7 +547,7 @@ export default class lighter extends Exchange {
         };
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        const signer = await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
+        const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         const [txType, txInfo] = this.lighterSignCreateSubAccount(signer, this.extend(signRaw, paramsAccountIndex));
         const request = {
             'tx_type': txType,
@@ -566,23 +567,29 @@ export default class lighter extends Exchange {
             const res = this.handleOptionAndParams2({}, 'createAuth', 'accountIndex', 'account_index');
             accountIndex = this.safeString(res, 0);
         }
-        const auths = this.safeDict(this.options, 'auths');
-        const accountAuths = this.safeDict(auths, accountIndex);
-        const cachedAuth = this.safeDict(accountAuths, apiKeyIndex);
+        const auths = this.safeDict(this.options, 'auths', {});
+        const accountAuths = this.safeDict(auths, accountIndex, {});
+        const cachedAuth = this.safeDict(accountAuths, apiKeyIndex, {});
         const cachedDeadline = this.safeInteger(cachedAuth, 'deadline');
         const minimumRemaining = this.safeInteger(this.options, 'authDeadlineMinimumRemaining', 60);
         if ((cachedDeadline !== undefined) && (minimumRemaining !== undefined) && (cachedDeadline - minimumRemaining >= this.seconds())) {
             return this.safeString(cachedAuth, 'token');
         }
-        const deadline = this.seconds() + this.safeInteger(this.options, 'authDeadlineExpiry', 28800);
+        const deadline = this.sum(this.seconds(), this.safeInteger(this.options, 'authDeadlineExpiry', 28800));
         const request = {
             'deadline': deadline,
             'api_key_index': this.parseToInt(apiKeyIndex),
             'account_index': this.parseToInt(accountIndex),
         };
-        const token = this.lighterCreateAuthToken(this.options['auths'][accountIndex][apiKeyIndex]['signer'], request);
-        this.options['auths'][accountIndex][apiKeyIndex]['deadline'] = deadline;
-        this.options['auths'][accountIndex][apiKeyIndex]['token'] = token;
+        const signer = this.safeValue(cachedAuth, 'signer');
+        if (signer === undefined) {
+            this.checkRequiredCredentials();
+            throw new AuthenticationError(this.id + ' could not load the signer, set options["libraryPath"] to the lighter signing library. Please check for more details: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-lighter-exchange-in-ccxt');
+        }
+        const token = this.lighterCreateAuthToken(signer, request);
+        if ((accountIndex !== undefined) && (apiKeyIndex !== undefined)) {
+            this.setAuthEntry(accountIndex, apiKeyIndex, { 'deadline': deadline, 'token': token });
+        }
         return token;
     }
     pow(n, m) {
@@ -613,15 +620,15 @@ export default class lighter extends Exchange {
     signHash(hash, privateKey) {
         this.checkRequiredCredentials();
         const signature = ecdsa(hash.slice(-64), privateKey.slice(-64), secp256k1, undefined);
-        const r = signature['r'];
-        const s = signature['s'];
+        const r = this.safeString(signature, 'r', '');
+        const s = this.safeString(signature, 's', '');
         const v = this.intToBase16(this.sum(27, signature['v']));
         return '0x' + r.padStart(64, '0') + s.padStart(64, '0') + v;
     }
     signL1AndPrepareTxInfo(txInfo, message, privateKey) {
         const hashMessage = this.hashMessage(message);
         const signature = this.signHash(hashMessage, privateKey);
-        const decTxInfo = this.parseJson(txInfo);
+        const decTxInfo = this.extend({}, this.parseJson(txInfo));
         decTxInfo['L1Sig'] = signature;
         return this.json(decTxInfo);
     }
@@ -659,7 +666,7 @@ export default class lighter extends Exchange {
     }
     async checkIfStandardTier(accountIndex) {
         const tiersForAccountIndexes = this.safeDict(this.options, 'tiersForAccountIndexes', {});
-        const accountIndexStr = accountIndex.toString();
+        const accountIndexStr = this.numberToString(accountIndex);
         const isStandardTier = this.safeBool(tiersForAccountIndexes, accountIndexStr);
         if (isStandardTier !== undefined) {
             const cachedIsStandard = (isStandardTier === true);
@@ -690,8 +697,10 @@ export default class lighter extends Exchange {
     async approveBuilderFee(builder, takerFeeRate, makerFeeRate, accountIndex, apiKeyIndex, params = {}) {
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        const signer = await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, params);
-        const nonce = await this.fetchNonce(accountIndex, apiKeyIndex, this.extend(params, { 'skipNonce': false }));
+        const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, params);
+        const accountIndexInt = this.parseToInt(accountIndex);
+        const apiKeyIndexInt = this.parseToInt(apiKeyIndex);
+        const nonce = await this.fetchNonce(accountIndexInt, apiKeyIndexInt, this.extend(params, { 'skipNonce': false }));
         const expiry = this.milliseconds() + 365 * 864000;
         const signRaw = {
             'integrator_account_index': builder,
@@ -716,7 +725,7 @@ export default class lighter extends Exchange {
         const [accountIndex, paramsAccountIndex] = await this.handleAccountIndex(paramsApiKeyIndex, 'changeApiKey', 'accountIndex', 'account_index');
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        const signerNotLoad = this.options['auths'][strAccountIndex][strApiKeyIndex]['signer'];
+        const signerNotLoad = this.safeValue(this.safeDict(this.safeDict(this.safeDict(this.options, 'auths', {}), strAccountIndex, {}), strApiKeyIndex, {}), 'signer');
         const [privateKey, publicKey] = this.lighterGenerateApiKey(signerNotLoad);
         const nonce = await this.fetchNonce(accountIndex, apiKeyIndex, this.extend(paramsAccountIndex, { 'skipNonce': false }));
         const signRaw = {
@@ -726,7 +735,7 @@ export default class lighter extends Exchange {
             'account_index': accountIndex,
         };
         // create lighter client
-        const signer = this.lighterCreateClient(signerNotLoad, this.options['chainId'], privateKey, apiKeyIndex, accountIndex);
+        const signer = this.lighterCreateClient(signerNotLoad, this.safeInteger(this.options, 'chainId'), privateKey, apiKeyIndex, accountIndex);
         const [txType, txInfo, messageToSign] = this.lighterSignChangePubkey(signer, this.extend(signRaw, paramsAccountIndex));
         const newTxInfo = this.signL1AndPrepareTxInfo(txInfo, messageToSign, this.privateKey);
         const request = {
@@ -734,8 +743,7 @@ export default class lighter extends Exchange {
             'tx_info': newTxInfo,
         };
         await this.publicPostSendTx(request);
-        this.options['auths'][strAccountIndex][strApiKeyIndex]['lighterPrivateKey'] = privateKey;
-        this.options['auths'][strAccountIndex][strApiKeyIndex]['signer'] = signer; // reassign signer in go
+        this.setAuthEntry(strAccountIndex, strApiKeyIndex, { 'lighterPrivateKey': privateKey, 'signer': signer }); // reassign signer in go
         await this.handleBuilderFeeApproval(accountIndex, apiKeyIndex);
         return signer;
     }
@@ -766,7 +774,7 @@ export default class lighter extends Exchange {
          * @param {int} [params.apiKeyIndex] apiKeyIndex
          * @param {int} [params.accountIndex] accountIndex
          * @param {int} [params.orderExpiry] orderExpiry
-         * @returns {any[]} request to be sent to the exchange
+         * @returns {object[]} request to be sent to the exchange
          */
         if (price === undefined) {
             throw new ArgumentsRequired(this.id + ' createOrder() requires a price argument');
@@ -798,7 +806,7 @@ export default class lighter extends Exchange {
         const isConditional = ((stopLossPrice !== undefined) || (takeProfitPrice !== undefined));
         const isMarketOrder = (orderType === 'MARKET');
         const timeInForce = this.safeStringLower(paramsOrderExpiry, 'timeInForce', 'gtt');
-        const postOnly = this.isPostOnly(isMarketOrder, undefined, paramsOrderExpiry);
+        const postOnly = this.isPostOnly(isMarketOrder, false, paramsOrderExpiry);
         const paramsOmitted = this.omit(paramsOrderExpiry, ['stopLoss', 'takeProfit', 'timeInForce']);
         let orderTypeNum = undefined;
         let timeInForceNum = undefined;
@@ -873,15 +881,16 @@ export default class lighter extends Exchange {
         request['avg_execution_price'] = this.parseToInt(Precise.stringMul(priceStr, priceScale));
         request['trigger_price'] = this.parseToInt(Precise.stringMul(triggerPriceStr, priceScale));
         if (this.safeBool(this.options, 'builderFee', true)) {
-            request['integrator_account_index'] = this.options['integratorAccountIndex'];
-            request['integrator_taker_fee'] = this.options['integratorTakerFee'];
-            request['integrator_maker_fee'] = this.options['integratorMakerFee'];
+            request['integrator_account_index'] = this.safeInteger(this.options, 'integratorAccountIndex');
+            request['integrator_taker_fee'] = this.safeInteger(this.options, 'integratorTakerFee');
+            request['integrator_maker_fee'] = this.safeInteger(this.options, 'integratorMakerFee');
         }
         const orders = [];
-        orders.push(this.extend(request, paramsRequest));
+        const firstOrder = this.extend(request, paramsRequest);
+        orders.push(firstOrder);
         if (hasStopLoss || hasTakeProfit) {
             // group order
-            orders[0]['client_order_index'] = 0; // client order index should be 0
+            firstOrder['client_order_index'] = 0; // client order index should be 0
             let triggerOrderSide = '';
             if (orderSide === 'BUY') {
                 triggerOrderSide = 'sell';
@@ -897,18 +906,18 @@ export default class lighter extends Exchange {
             const takeProfitOrderLimitPrice = this.safeNumber2(takeProfit, 'price', 'takeProfitPrice', takeProfitOrderTriggerPrice);
             // amount should be 0 for child orders
             if (stopLoss !== undefined) {
-                const orderObj = this.createOrderRequest(symbol, stopLossOrderType, triggerOrderSide, 0, stopLossOrderLimitPrice, this.extend(paramsRequest, {
+                const orderObj = this.safeDict(this.createOrderRequest(symbol, stopLossOrderType, triggerOrderSide, 0.0, stopLossOrderLimitPrice, this.extend(paramsRequest, {
                     'stopLossPrice': stopLossOrderTriggerPrice,
                     'reduceOnly': true,
-                }))[0];
+                })), 0, {});
                 orderObj['client_order_index'] = 0;
                 orders.push(orderObj);
             }
             if (takeProfit !== undefined) {
-                const orderObj = this.createOrderRequest(symbol, takeProfitOrderType, triggerOrderSide, 0, takeProfitOrderLimitPrice, this.extend(paramsRequest, {
+                const orderObj = this.safeDict(this.createOrderRequest(symbol, takeProfitOrderType, triggerOrderSide, 0.0, takeProfitOrderLimitPrice, this.extend(paramsRequest, {
                     'takeProfitPrice': takeProfitOrderTriggerPrice,
                     'reduceOnly': true,
-                }))[0];
+                })), 0, {});
                 orderObj['client_order_index'] = 0;
                 orders.push(orderObj);
             }
@@ -946,7 +955,7 @@ export default class lighter extends Exchange {
         // before order-req creation, we need to know account status
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        const signer = await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, params);
+        const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, params);
         try {
             const isStandardTier = await this.checkIfStandardTier(accountIndex);
             if (isStandardTier) {
@@ -959,20 +968,10 @@ export default class lighter extends Exchange {
         const [groupingType, paramsGroupingType] = this.handleOptionIntegerAndParams(params, method, 'groupingType', 3); // default GROUPING_TYPE_ONE_TRIGGERS_A_ONE_CANCELS_THE_OTHER
         const orderRequests = this.createOrderRequest(symbol, type, side, amount, price, paramsGroupingType);
         const totalOrderRequests = orderRequests.length;
-        if (totalOrderRequests > 1) {
-            // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
-            // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
-            const groupOrderExpiry = this.sum(this.milliseconds(), 2419200000); // 28 days
-            for (let i = 0; i < totalOrderRequests; i++) {
-                if (this.safeInteger(orderRequests[i], 'order_expiry') === -1) {
-                    orderRequests[i]['order_expiry'] = groupOrderExpiry;
-                }
-            }
+        if (totalOrderRequests < 1) {
+            throw new InvalidOrder(this.id + ' createOrder() built no order request');
         }
-        let order = undefined;
-        if (totalOrderRequests > 0) {
-            order = orderRequests[0];
-        }
+        const order = this.extend({}, orderRequests[0]);
         // the nonce could be updated
         if (this.safeInteger(order, 'nonce') === undefined) {
             order['nonce'] = await this.fetchNonce(accountIndex, apiKeyIndex);
@@ -983,17 +982,29 @@ export default class lighter extends Exchange {
             [txType, txInfo] = this.lighterSignCreateOrder(signer, order);
         }
         else {
+            // the signer replaces a -1 expiry with now + 28 days reading the clock once per leg, and rejects
+            // a group whose legs differ ("OrderExpiry is invalid"), so resolve the default once for all legs
+            const groupOrderExpiry = this.sum(this.milliseconds(), 2419200000); // 28 days
+            const updatedOrderRequests = [];
+            for (let i = 0; i < totalOrderRequests; i++) {
+                const leg = this.extend({}, this.safeDict(orderRequests, i, {}));
+                const legExpiry = this.safeInteger(leg, 'order_expiry', 0);
+                if (legExpiry === -1) {
+                    leg['order_expiry'] = groupOrderExpiry;
+                }
+                updatedOrderRequests.push(leg);
+            }
             const signingPayload = {
                 'grouping_type': groupingType,
-                'orders': orderRequests,
-                'nonce': order['nonce'],
+                'orders': updatedOrderRequests,
+                'nonce': this.safeInteger(order, 'nonce'),
                 'api_key_index': apiKeyIndex,
                 'account_index': accountIndex,
             };
             if (this.safeBool(this.options, 'builderFee', true)) {
-                signingPayload['integrator_account_index'] = order['integrator_account_index'];
-                signingPayload['integrator_taker_fee'] = order['integrator_taker_fee'];
-                signingPayload['integrator_maker_fee'] = order['integrator_maker_fee'];
+                signingPayload['integrator_account_index'] = this.safeInteger(order, 'integrator_account_index');
+                signingPayload['integrator_taker_fee'] = this.safeInteger(order, 'integrator_taker_fee');
+                signingPayload['integrator_maker_fee'] = this.safeInteger(order, 'integrator_maker_fee');
             }
             [txType, txInfo] = this.lighterSignCreateGroupedOrders(signer, signingPayload);
         }
@@ -1035,7 +1046,7 @@ export default class lighter extends Exchange {
         //     "predicted_execution_time_ms": 1766088500120
         // }
         //
-        return this.parseOrder(this.deepExtend(response, order), market);
+        return this.parseOrder(this.extend({}, this.deepExtend(response, order)), market);
     }
     /**
      * @method
@@ -1060,7 +1071,7 @@ export default class lighter extends Exchange {
         const [accountIndex, paramsAccountIndex] = await this.handleAccountIndex(paramsApiKeyIndex, 'editOrder', 'accountIndex', 'account_index');
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        const signer = await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
+        const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         const market = this.market(symbol);
         const marketInfo = this.safeDict(market, 'info', {});
         const amountScale = this.pow('10', marketInfo['size_decimals']);
@@ -1089,9 +1100,9 @@ export default class lighter extends Exchange {
             'account_index': accountIndex,
         };
         if (this.safeBool(this.options, 'builderFee', true)) {
-            signRaw['integrator_account_index'] = this.options['integratorAccountIndex'];
-            signRaw['integrator_taker_fee'] = this.options['integratorTakerFee'];
-            signRaw['integrator_maker_fee'] = this.options['integratorMakerFee'];
+            signRaw['integrator_account_index'] = this.safeInteger(this.options, 'integratorAccountIndex');
+            signRaw['integrator_taker_fee'] = this.safeInteger(this.options, 'integratorTakerFee');
+            signRaw['integrator_maker_fee'] = this.safeInteger(this.options, 'integratorMakerFee');
         }
         const [txType, txInfo] = this.lighterSignModifyOrder(signer, this.extend(signRaw, paramsOmitted));
         const request = {
@@ -1250,7 +1261,8 @@ export default class lighter extends Exchange {
             const marketSymbol = this.safeString(market, 'symbol');
             let baseId = marketSymbol;
             if (marketSymbol !== undefined && marketSymbol.indexOf('/') !== -1) {
-                baseId = marketSymbol.split('/')[0];
+                const symbolParts = marketSymbol.split('/');
+                baseId = symbolParts[0];
             }
             const quoteId = 'USDC';
             const settleId = (type === 'swap') ? 'USDC' : undefined;
@@ -1360,7 +1372,7 @@ export default class lighter extends Exchange {
     parseCurrency(rawCurrency) {
         const id = this.safeString(rawCurrency, 'asset_id');
         const code = this.safeCurrencyCode(this.safeString(rawCurrency, 'symbol'));
-        const decimals = this.safeString(rawCurrency, 'decimals');
+        const decimals = this.safeString(rawCurrency, 'decimals', '');
         const isUSDC = (code === 'USDC');
         let depositMin = undefined;
         let withdrawMin = undefined;
@@ -1513,7 +1525,7 @@ export default class lighter extends Exchange {
         //
         const marketId = this.safeString(ticker, 'market_id');
         const marketResolved = this.safeMarket(marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         const last = this.safeString(ticker, 'last_trade_price');
         const high = this.safeString(ticker, 'daily_price_high');
         const low = this.safeString(ticker, 'daily_price_low');
@@ -1613,8 +1625,7 @@ export default class lighter extends Exchange {
         const spotTickers = this.safeList(response, 'spot_order_book_details', []);
         const swapTickers = this.safeList(response, 'order_book_details', []);
         const tickers = this.arrayConcat(spotTickers, swapTickers);
-        const first = this.safeDict(tickers, 0, {});
-        return this.parseTicker(first, market);
+        return this.parseTicker(this.safeDict(tickers, 0, {}), market);
     }
     /**
      * @method
@@ -1885,14 +1896,14 @@ export default class lighter extends Exchange {
         const result = { 'info': response };
         const accounts = this.safeList(response, 'accounts', []);
         for (let i = 0; i < accounts.length; i++) {
-            const account = this.safeDict(accounts, i);
+            const account = this.safeDict(accounts, i, {});
             if (type === 'spot') {
                 const assets = this.safeList(account, 'assets', []);
                 for (let j = 0; j < assets.length; j++) {
-                    const asset = this.safeDict(assets, j);
+                    const asset = this.safeDict(assets, j, {});
                     const codeId = this.safeString(asset, 'symbol');
                     const code = this.safeCurrencyCode(codeId);
-                    const balance = this.safeDict(result, code, this.account());
+                    const balance = this.extend(this.account(), this.safeDict(result, code, {}));
                     balance['total'] = Precise.stringAdd(balance['total'], this.safeString(asset, 'balance'));
                     balance['used'] = Precise.stringAdd(balance['used'], this.safeString(asset, 'locked_balance'));
                     if (code !== undefined) {
@@ -1901,7 +1912,7 @@ export default class lighter extends Exchange {
                 }
             }
             else {
-                const perpBalance = this.safeDict(result, 'USDC', this.account());
+                const perpBalance = this.extend(this.account(), this.safeDict(result, 'USDC', {}));
                 const perpTotal = this.safeString(perpBalance, 'total', '0');
                 const perpFree = this.safeString(perpBalance, 'free', '0');
                 const perpUSDCTotal = this.safeString(account, 'collateral', '0');
@@ -2001,7 +2012,7 @@ export default class lighter extends Exchange {
         const allPositions = [];
         const accounts = this.safeList(response, 'accounts', []);
         for (let i = 0; i < accounts.length; i++) {
-            const account = this.safeDict(accounts, i);
+            const account = this.safeDict(accounts, i, {});
             const positions = this.safeList(account, 'positions', []);
             for (let j = 0; j < positions.length; j++) {
                 allPositions.push(positions[j]);
@@ -2195,7 +2206,7 @@ export default class lighter extends Exchange {
         const [apiKeyIndex, paramsApiKeyIndex] = this.handleApiKeyIndex(paramsAccountIndex, 'fetchOpenOrders', 'apiKeyIndex', 'api_key_index');
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
+        await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
         const market = this.market(symbol);
         const request = {
             'market_id': market['id'],
@@ -2270,7 +2281,7 @@ export default class lighter extends Exchange {
         const [apiKeyIndex, paramsApiKeyIndex] = this.handleApiKeyIndex(paramsAccountIndex, 'fetchClosedOrders', 'apiKeyIndex', 'api_key_index');
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
+        await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
         const market = this.market(symbol);
         const request = {
             'market_id': market['id'],
@@ -2371,7 +2382,7 @@ export default class lighter extends Exchange {
         const isAskAsInteger = this.safeInteger(order, 'is_ask');
         let side = undefined;
         if (isAsk !== undefined) {
-            side = (isAsk === true) ? 'sell' : 'buy';
+            side = isAsk ? 'sell' : 'buy';
         }
         else if (isAskAsInteger !== undefined) {
             side = (isAskAsInteger === 1) ? 'sell' : 'buy';
@@ -2497,7 +2508,7 @@ export default class lighter extends Exchange {
             '1': 'good-till-time',
             '2': 'post-only',
         };
-        return this.safeString(timeInForces, tifInteger.toString());
+        return this.safeString(timeInForces, this.numberToString(tifInteger));
     }
     /**
      * @method
@@ -2523,9 +2534,9 @@ export default class lighter extends Exchange {
         const [toAccountIndex, paramsToAccountIndex] = this.handleOptionAndParams2(paramsAccountIndex, 'transfer', 'toAccountIndex', 'to_account_index', accountIndex);
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        const signer = await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsToAccountIndex);
+        const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsToAccountIndex);
         const currency = this.currency(code);
-        const currencyCode = currency['code'];
+        const currencyCode = this.safeString(currency, 'code', '');
         if ((currencyCode !== 'USDC') && (currencyCode !== 'ETH')) {
             throw new ExchangeError(this.id + ' transfer() only supports USDC and ETH transfers');
         }
@@ -2584,7 +2595,7 @@ export default class lighter extends Exchange {
         const [apiKeyIndex, paramsApiKeyIndex] = this.handleApiKeyIndex(paramsAccountIndex, 'fetchTransfers', 'apiKeyIndex', 'api_key_index');
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
+        await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
         let currency = undefined;
         if (code !== undefined) {
             currency = this.currency(code);
@@ -2690,7 +2701,7 @@ export default class lighter extends Exchange {
         const [apiKeyIndex, paramsApiKeyIndex] = this.handleApiKeyIndex(paramsAccountIndex, 'fetchDeposits', 'apiKeyIndex', 'api_key_index');
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
+        await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
         let currency = undefined;
         if (code !== undefined) {
             currency = this.currency(code);
@@ -2749,7 +2760,7 @@ export default class lighter extends Exchange {
         const [apiKeyIndex, paramsApiKeyIndex] = this.handleApiKeyIndex(paramsAccountIndex, 'fetchWithdrawals', 'apiKeyIndex', 'api_key_index');
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
+        await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
         let currency = undefined;
         if (code !== undefined) {
             currency = this.currency(code);
@@ -2866,9 +2877,9 @@ export default class lighter extends Exchange {
         const [accountIndex, paramsAccountIndex] = await this.handleAccountIndex(paramsApiKeyIndex, 'withdraw', 'accountIndex', 'account_index');
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        const signer = await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
+        const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         const currency = this.currency(code);
-        const currencyCode = currency['code'];
+        const currencyCode = this.safeString(currency, 'code', '');
         if ((currencyCode !== 'USDC') && (currencyCode !== 'ETH')) {
             throw new ExchangeError(this.id + ' withdraw() only supports USDC and ETH transfers');
         }
@@ -2967,7 +2978,7 @@ export default class lighter extends Exchange {
         const [apiKeyIndex, paramsApiKeyIndex] = this.handleApiKeyIndex(paramsAccountIndex, 'fetchMyTrades', 'apiKeyIndex', 'api_key_index');
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
+        await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsApiKeyIndex);
         const request = {
             'sort_by': 'timestamp',
             'limit': 100,
@@ -3157,12 +3168,16 @@ export default class lighter extends Exchange {
         const [accountIndex, paramsAccountIndex] = await this.handleAccountIndex(paramsApiKeyIndex, 'modifyLeverageAndMarginMode', 'accountIndex', 'account_index');
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        const signer = await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
+        const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         const market = this.market(symbol);
         const nonce = await this.fetchNonce(accountIndex, apiKeyIndex, paramsAccountIndex);
+        const leverageNum = this.parseNumber(leverage);
+        if ((leverageNum === undefined) || (leverageNum <= 0)) {
+            throw new BadRequest(this.id + ' modifyLeverageAndMarginMode() requires leverage > 0');
+        }
         const signRaw = {
             'market_index': this.parseToInt(market['id']),
-            'initial_margin_fraction': this.parseToInt(10000 / leverage),
+            'initial_margin_fraction': this.parseToInt(10000 / leverageNum),
             'margin_mode': (marginMode === 'cross') ? 0 : 1, // 0: CROSS, 1: ISOLATED
             'nonce': nonce,
             'api_key_index': apiKeyIndex,
@@ -3189,7 +3204,7 @@ export default class lighter extends Exchange {
         const paramsOmitted = this.omit(paramsAccountIndex, ['client_order_index', 'clientOrderId']);
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        const signer = await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsOmitted);
+        const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsOmitted);
         const nonce = await this.fetchNonce(accountIndex, apiKeyIndex, paramsOmitted);
         const signRaw = {
             'market_index': this.parseToInt(market['id']),
@@ -3238,7 +3253,7 @@ export default class lighter extends Exchange {
         const [accountIndex, paramsAccountIndex] = await this.handleAccountIndex(paramsApiKeyIndex, method, 'accountIndex', 'account_index');
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        const signer = await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
+        const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         const nonce = await this.fetchNonce(accountIndex, apiKeyIndex, paramsAccountIndex);
         const signRaw = {
             'time_in_force': 0, // 0: IMMEDIATE 1: SCHEDULED 2: ABORT
@@ -3296,7 +3311,7 @@ export default class lighter extends Exchange {
         const [accountIndex, paramsAccountIndex] = await this.handleAccountIndex(paramsApiKeyIndex, 'cancelAllOrdersAfter', 'accountIndex', 'account_index');
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        const signer = await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
+        const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         const nonce = await this.fetchNonce(accountIndex, apiKeyIndex, paramsAccountIndex);
         let timeInForce = 2; // 0: IMMEDIATE 1: SCHEDULED 2: ABORT
         let cancelTime = 0;
@@ -3378,12 +3393,13 @@ export default class lighter extends Exchange {
         const [accountIndex, paramsAccountIndex] = await this.handleAccountIndex(paramsApiKeyIndex, 'setMargin', 'accountIndex', 'account_index');
         const strAccountIndex = this.numberToString(accountIndex);
         const strApiKeyIndex = this.numberToString(apiKeyIndex);
-        const signer = await this.loadAccount(this.options['chainId'], this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
+        const signer = await this.loadAccount(this.safeInteger(this.options, 'chainId'), this.getLighterPrivateKey(strAccountIndex, strApiKeyIndex), strApiKeyIndex, strAccountIndex, paramsAccountIndex);
         const market = this.market(symbol);
         const nonce = await this.fetchNonce(accountIndex, apiKeyIndex, paramsAccountIndex);
+        const usdcCode = 'USDC';
         const signRaw = {
             'market_index': this.parseToInt(market['id']),
-            'usdc_amount': this.parseToInt(Precise.stringMul(this.pow('10', '6'), this.currencyToPrecision('USDC', amount))),
+            'usdc_amount': this.parseToInt(Precise.stringMul(this.pow('10', '6'), this.currencyToPrecision(usdcCode, amount))),
             'direction': direction,
             'nonce': nonce,
             'api_key_index': apiKeyIndex,
@@ -3435,7 +3451,8 @@ export default class lighter extends Exchange {
                 'Authorization': this.createAuth(params),
             };
         }
-        if (Object.keys(params).length > 0) {
+        const query = this.extend({}, params);
+        if (Object.keys(query).length > 0) {
             if (method === 'POST') {
                 const multipartHeaders = {
                     'Content-Type': 'multipart/form-data',
@@ -3449,7 +3466,7 @@ export default class lighter extends Exchange {
         }
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if ((response === undefined) || (response === null)) {
             return undefined; // fallback to default error handler
         }
@@ -3459,12 +3476,12 @@ export default class lighter extends Exchange {
         //         "message": "string"
         //     }
         //
-        const code = this.safeString(response, 'code');
+        const codeError = this.safeString(response, 'code');
         const message = this.safeString(response, 'message');
-        if (code !== undefined && code !== '0' && code !== '200') {
+        if (codeError !== undefined && codeError !== '0' && codeError !== '200') {
             const feedback = this.id + ' ' + body;
             this.throwBroadlyMatchedException(this.exceptions['broad'], message, feedback);
-            this.throwExactlyMatchedException(this.exceptions['exact'], code, feedback);
+            this.throwExactlyMatchedException(this.exceptions['exact'], codeError, feedback);
             throw new ExchangeError(feedback); // unknown message
         }
         return undefined;

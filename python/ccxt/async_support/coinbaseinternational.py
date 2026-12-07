@@ -6,7 +6,7 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.coinbaseinternational import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, Int, Leverage, Market, Num, Order, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, Transaction, FundingRateHistory, MarketInterface, TransferEntry
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, Int, Leverage, Market, Num, Order, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, Transaction, FundingRateHistory, MarketInterface, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
@@ -19,7 +19,7 @@ from ccxt.base.precise import Precise
 
 class coinbaseinternational(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(coinbaseinternational, self).describe(), {
             'id': 'coinbaseinternational',
             'name': 'Coinbase International',
@@ -325,7 +325,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             },
             'options': {
                 'route': 'auto',  # deribit for native Deribit, coinbase for Coinbase, auto detects known native key formats
-                'brokerId': 'nfqkvdjp',
+                'brokerId': 'ccxt',
                 'portfolio': '',  # default portfolio id
                 'accessTokenRefreshRatio': 0.8,  # refresh the bearer token after 80% of expires_in
                 'networksById': {
@@ -573,7 +573,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         return self.parse_markets(instruments)
 
     def parse_market(self, market: dict) -> Market:
-        instrumentName = self.safe_string(market, 'instrument_name')
+        instrumentName = self.safe_string(market, 'instrument_name', '')
         lowercaseId = self.safe_string_lower(market, 'instrument_name')
         baseId = self.safe_string(market, 'base_currency')
         quoteId = self.safe_string(market, 'counter_currency')
@@ -584,8 +584,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         isPerpetual = (settlementPeriod == 'perpetual')
         isFuture = not isPerpetual and (kind.find('future') >= 0)
         isOption = (kind.find('option') >= 0)
-        comboPosition = kind.find('combo')
-        isComboMarket = comboPosition >= 0
+        isComboMarket = (kind.find('combo') >= 0)
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
         settle = self.safe_currency_code(settleId)
@@ -597,15 +596,21 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         elif isOption:
             type = 'option'
         symbol = instrumentName
-        if not isComboMarket:
+        if not isComboMarket and (base is not None) and (quote is not None):
             symbol = base + '/' + quote
-            if not isSpot:
-                symbol = symbol + ':' + settle
+            if not isSpot and (settle is not None):
+                symbol = base + '/' + quote + ':' + settle
         linear = None if isSpot else (settle == quote)
         inverse = None if isSpot else (settle != quote)
         marketSettle = None if isSpot else settle
         marketSettleId = None if isSpot else settleId
-        minTradeAmount = self.safe_number(market, 'min_trade_amount')
+        # min_trade_amount is in the exchange's order amount unit (USD for inverse futures, the base currency otherwise),
+        # while ccxt's unified amount of a contract market is a number of contracts
+        minTradeAmountString = self.safe_string(market, 'min_trade_amount')
+        contractSizeString = self.safe_string(market, 'contract_size')
+        if not isSpot and (minTradeAmountString is not None) and (contractSizeString is not None):
+            minTradeAmountString = Precise.string_div(minTradeAmountString, contractSizeString)
+        minTradeAmount = self.parse_number(minTradeAmountString)
         tickSize = self.safe_number(market, 'tick_size')
         isFutureOrOption = isFuture or isOption
         expiry = self.safe_integer(market, 'expiration_timestamp') if isFutureOrOption else None
@@ -619,7 +624,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             optionTypeLetter = 'P'
             if optionType == 'call':
                 optionTypeLetter = 'C'
-            strikeString = self.number_to_string(strike)
+            strikeString = self.safe_string(market, 'strike', '')
             symbol = symbol + '-' + strikeString + '-' + optionTypeLetter
         marketStructure = {
             'id': instrumentName,
@@ -842,12 +847,12 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         if self.is_native_deribit_credentials() and self.safe_bool_2(marketInfo, 'is_cbe_routed', 'is_csr', False):
             raise NotSupported(self.id + ' fetchOHLCV() is not supported for Coinbase-routed Deribit spot instruments')
         limitResolved = limit
-        duration = self.parse_timeframe(timeframe)
+        duration = self.parse_to_int(self.parse_timeframe(timeframe))
         now = self.milliseconds()
         if since is None:
             if limitResolved is None:
                 limitResolved = 100
-            request['start_timestamp'] = self.sum(now, -limitResolved * duration * 1000)
+            request['start_timestamp'] = self.sum(now, self.parse_to_int(limitResolved) * duration * -1000)
             request['end_timestamp'] = now
         else:
             sinceResolved = max(since - 1, 0)
@@ -855,7 +860,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             if limitResolved is None:
                 request['end_timestamp'] = now
             else:
-                request['end_timestamp'] = self.sum(sinceResolved, limitResolved * duration * 1000)
+                request['end_timestamp'] = self.sum(sinceResolved, self.parse_to_int(limitResolved) * duration * 1000)
         until = self.safe_integer(paramsPaginate, 'until')
         if until is not None:
             request['end_timestamp'] = until
@@ -887,7 +892,14 @@ class coinbaseinternational(Exchange, ImplicitAPI):
     def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
         isArray = isinstance(ohlcv, list)
         if isArray:
-            return ohlcv
+            return [
+                self.safe_integer(ohlcv, 0),
+                self.safe_number(ohlcv, 1),
+                self.safe_number(ohlcv, 2),
+                self.safe_number(ohlcv, 3),
+                self.safe_number(ohlcv, 4),
+                self.safe_number(ohlcv, 5),
+            ]
         return [
             self.parse8601(self.safe_string_2(ohlcv, 'start', 'time')),
             self.safe_number(ohlcv, 'open'),
@@ -910,16 +922,13 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
         :param int [params.until]: timestamp in ms of the latest funding rate
-        :param boolean [params.paginate]: native Deribit automatic pagination is not supported
+        :param boolean [params.paginate]: automatic pagination is not supported
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
         paramsResolved = self.handle_route_and_params('fetchFundingRateHistory', params)
-        paramsPaginate = paramsResolved
-        if self.is_native_deribit_credentials():
-            paginate, paramsFinal = self.handle_option_bool_and_params(paramsResolved, 'fetchFundingRateHistory', 'paginate', False)
-            if paginate:
-                raise NotSupported(self.id + ' fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until')
-            paramsPaginate = paramsFinal
+        paginate, paramsPaginate = self.handle_option_bool_and_params(paramsResolved, 'fetchFundingRateHistory', 'paginate', False)
+        if paginate:
+            raise NotSupported(self.id + ' fetchFundingRateHistory() automatic pagination is not implemented; use since and params.until')
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a symbol argument')
         if self.markets is None:
@@ -928,7 +937,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         duration = self.parse_timeframe('1h') * 1000
         now = self.milliseconds()
         sinceResolved = since
-        if sinceResolved is None:
+        if since is None:
             sinceResolved = now - (30 * 24 * 60 * 60 * 1000)
         request = {
             'instrument_name': market['id'],
@@ -941,9 +950,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         until = self.safe_integer(paramsPaginate, 'until')
         if until is not None:
             request['end_timestamp'] = until
-        paramsOmitted = paramsPaginate
-        if (until is not None) or self.is_native_deribit_credentials():
-            paramsOmitted = self.omit(paramsPaginate, 'until')
+        paramsOmitted = self.omit(paramsPaginate, 'until')
         response = await self.publicGetGetFundingRateHistory(self.extend(request, paramsOmitted))
         #
         #     {
@@ -966,8 +973,8 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         rawRates = self.safe_list(response, 'result', [])
         return self.parse_funding_rate_histories(rawRates, market, since, limit)
 
-    def parse_funding_rate_history(self, info: object, market: Market = None) -> FundingRateHistory:
-        fundingRate = self.parse_funding_rate(info, market)
+    def parse_funding_rate_history(self, info: dict, market: Market = None) -> FundingRateHistory:
+        fundingRate = self.parse_funding_rate(self.extend({}, info), market)
         return {
             'info': info,
             'symbol': fundingRate['symbol'],
@@ -976,7 +983,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'datetime': fundingRate['datetime'],
         }
 
-    def parse_funding_rate(self, contract: object, market: Market = None):
+    def parse_funding_rate(self, contract: dict, market: Market = None):
         #
         # fetchFundingRateHistory
         #
@@ -1029,8 +1036,8 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchTickers() requires a symbols argument')
         tickers = {}
         for i in range(0, len(symbolsResolved)):
-            symbol = self.safe_string(symbolsResolved, i)
-            if symbol is None:
+            symbol = self.safe_string(symbolsResolved, i, '')
+            if symbol == '':
                 continue
             ticker = await self.fetch_ticker(symbol, paramsResolved)
             tickers[symbol] = ticker
@@ -1091,7 +1098,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         ticker = self.safe_dict(response, 'result', {})
         return self.parse_ticker(ticker, market)
 
-    def parse_ticker(self, ticker: object, market: Market = None) -> Ticker:
+    def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
         #     {
         #         "timestamp": 1788867258984,
@@ -1175,8 +1182,8 @@ class coinbaseinternational(Exchange, ImplicitAPI):
                 if (limit < 1) or (limit > 10000):
                     raise BadRequest(self.id + ' fetchOrderBook() limit must be between 1 and 10000')
                 for i in range(0, len(depths)):
-                    if limit <= depths[i]:
-                        request['depth'] = depths[i]
+                    if limit <= self.parse_to_int(depths[i]):
+                        request['depth'] = self.safe_integer(depths, i, 0)
                         break
         response = await self.publicGetGetOrderBook(self.extend(request, paramsResolved))
         #
@@ -1247,7 +1254,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             await self.load_markets()
         await self.authenticate_v2()
         code = self.safe_string(paramsResolved, 'code')
-        paramsOmitted = paramsResolved
+        paramsOmitted = self.extend({}, paramsResolved)
         if self.is_native_deribit_credentials():
             paramsOmitted = self.omit(paramsResolved, 'code')
         response = None
@@ -1497,23 +1504,21 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         # }
         #
         result = self.safe_dict(response, 'result', {})
+        summaries = self.safe_list(result, 'summaries')
         if not self.is_native_deribit_credentials():
             # Account summaries are arrays; retain the gateway info shape without dropping balances.
-            summaries = self.safe_list(result, 'summaries')
             if summaries is not None:
-                return self.parse_balance(summaries)
-            return self.parse_balance(self.safe_dict(result, 'summaries', []))
-        return self.parse_balance(result)
+                return self.parse_balance_list(summaries, summaries)
+            # a missing summary row has no currency, so the loop skips it
+            return self.parse_balance_list(self.safe_dict(result, 'summaries', []), [self.safe_dict(result, 'summaries', {})])
+        if summaries is not None:
+            return self.parse_balance_list(result, summaries)
+        return self.parse_balance_list(result, [result])
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: object, summaries: list[dict]) -> Balances:
         result = {
             'info': response,
         }
-        summaries = [response]
-        if isinstance(response, list):
-            summaries = response
-        elif self.is_native_deribit_credentials():
-            summaries = self.safe_list(response, 'summaries', [response])
         for i in range(0, len(summaries)):
             data = self.safe_dict(summaries, i)
             currencyId = self.safe_string(data, 'currency')
@@ -1552,7 +1557,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         currency = self.currency(code)
         now = self.milliseconds()
         sinceResolved = since
-        if sinceResolved is None:
+        if since is None:
             sinceResolved = now - (30 * 24 * 60 * 60 * 1000)
         request = {
             'currency': currency['id'],
@@ -1739,25 +1744,30 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         #
         instrumentName = self.safe_string(position, 'instrument_name')
         marketResolved = self.safe_market(instrumentName, market)
-        side = self.safe_string(position, 'direction')
-        if side == 'buy':
+        direction = self.safe_string(position, 'direction')
+        side = None
+        if direction == 'buy':
             side = 'long'
-        elif side == 'sell':
+        elif direction == 'sell':
             side = 'short'
-        notional = self.safe_string(position, 'size_currency')
         initialMargin = self.safe_string(position, 'initial_margin')
         maintenanceMargin = self.safe_string(position, 'maintenance_margin')
-        contracts = self.safe_number(position, 'size')
-        if self.is_native_deribit_credentials():
-            size = self.safe_string(position, 'size')
-            if marketResolved['option'] is not True:
-                notional = size
-                if marketResolved['linear'] is True:
-                    size = self.safe_string(position, 'size_currency')
-            else:
-                notional = Precise.string_mul(size, self.safe_string(position, 'mark_price'))
-            contractsString = self.safe_string(position, 'contracts', Precise.string_div(size, self.safe_string(marketResolved, 'contractSize')))
-            contracts = self.parse_number(Precise.string_abs(contractsString))
+        # size is in the quote currency for futures (USD for inverse, USDC for linear) and in the base currency for options
+        # size_currency is in the base currency, futures only
+        # contractSize is in USD for inverse futures and in the base currency otherwise
+        size = self.safe_string(position, 'size')
+        amount = size  # `contract_size` converts between `amount` and `contracts`
+        notional = None
+        if self.safe_bool(marketResolved, 'option', False):
+            # For options, "size" is the base currency (e.g. BTC) instead of quote currency
+            notional = Precise.string_mul(size, self.safe_string(position, 'mark_price'))
+        elif self.safe_bool(marketResolved, 'linear', False):
+            amount = self.safe_string(position, 'size_currency')  # The size of the position in terms of base currency (e.g. BTC for BTC/USDC:USDC)
+            notional = size
+        else:
+            # Inverse markets in Coinbase all settle in the base currency (per Coinbase's get_instruments), so size_currency is already the notional
+            notional = self.safe_string(position, 'size_currency')
+        contractsString = Precise.string_div(amount, self.safe_string(marketResolved, 'contractSize'))
         return self.safe_position({
             'info': position,
             'id': None,
@@ -1768,7 +1778,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'collateral': None,
             'unrealizedPnl': self.safe_number(position, 'floating_profit_loss'),
             'side': side,
-            'contracts': contracts,
+            'contracts': self.parse_number(Precise.string_abs(contractsString)),
             'contractSize': self.safe_number(marketResolved, 'contractSize'),
             'timestamp': None,
             'datetime': None,
@@ -1864,7 +1874,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         currency = self.currency(code)
         now = self.milliseconds()
         sinceResolved = since
-        if sinceResolved is None:
+        if since is None:
             sinceResolved = now - (30 * 24 * 60 * 60 * 1000)
         request = {
             'currency': currency['id'],
@@ -2039,15 +2049,18 @@ class coinbaseinternational(Exchange, ImplicitAPI):
     def get_order_amount(self, market: MarketInterface, amount: Num) -> Str:
         """
  @ignore
-        converts unified native Deribit contract quantities to exchange amount units
+        converts unified contract quantities to exchange amount units(USD for inverse futures, the base currency otherwise)
+
+        https://docs.cdp.coinbase.com/api-reference/trading/private-buy
+
         :param dict market: unified market
         :param float amount: unified order quantity
         :returns str: precision-formatted exchange order amount
         """
-        exchangeAmount = self.number_to_string(amount)
-        if self.is_native_deribit_credentials() and (market['contract'] is True):
-            exchangeAmount = Precise.string_mul(exchangeAmount, self.safe_string(market, 'contractSize'))
-        return self.amount_to_precision(market['symbol'], exchangeAmount)
+        amountString = self.amount_to_precision(self.safe_string(market, 'symbol'), amount)
+        if self.safe_bool(market, 'contract', False):
+            return Precise.string_mul(amountString, self.safe_string(market, 'contractSize'))
+        return amountString
 
     async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -2061,7 +2074,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
-        :param float amount: number of contracts for native Deribit derivatives, otherwise the exchange order amount(base currency for spot)
+        :param float amount: number of contracts for derivatives, the base currency amount for spot
         :param float [price]: the price to fulfill the order, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
@@ -2078,15 +2091,13 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        triggerPrice = self.safe_number_n(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price'])
+        triggerPrice = self.safe_number_n(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price', 'trigger_price'])
         if side is None:
             raise ArgumentsRequired(self.id + ' createOrder() requires a side argument')
-        if self.is_native_deribit_credentials():
-            triggerPrice = self.safe_number_n(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price', 'trigger_price'])
-            if (side != 'buy') and (side != 'sell'):
-                raise ArgumentsRequired(self.id + ' createOrder() requires a buy or sell side argument')
-            if (self.safe_number(paramsResolved, 'stopLossPrice') is not None) or (self.safe_number(paramsResolved, 'takeProfitPrice') is not None):
-                raise NotSupported(self.id + ' createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice')
+        if (side != 'buy') and (side != 'sell'):
+            raise ArgumentsRequired(self.id + ' createOrder() requires a buy or sell side argument')
+        if (self.safe_number(paramsResolved, 'stopLossPrice') is not None) or (self.safe_number(paramsResolved, 'takeProfitPrice') is not None):
+            raise NotSupported(self.id + ' createOrder() supports triggerPrice, not stopLossPrice or takeProfitPrice')
         request = {
             'instrument_name': market['id'],
             'amount': self.get_order_amount(market, amount),
@@ -2097,21 +2108,17 @@ class coinbaseinternational(Exchange, ImplicitAPI):
                 request['type'] = 'stop_limit'
             else:
                 request['type'] = 'stop_market'
-            request['trigger_price'] = triggerPrice
-            if self.is_native_deribit_credentials():
-                request['trigger'] = self.safe_string(paramsResolved, 'trigger', 'last_price')
+            request['trigger_price'] = self.number_to_string(triggerPrice)
+            request['trigger'] = self.safe_string(paramsResolved, 'trigger', 'last_price')
         if type == 'limit':
             if price is None:
                 raise InvalidOrder(self.id + ' createOrder() requires a price parameter for a limit order types')
-            request['price'] = price
-            if self.is_native_deribit_credentials():
-                request['price'] = self.price_to_precision(symbol, price)
+            request['price'] = self.price_to_precision(symbol, price)
         postOnly = self.safe_bool_2(paramsResolved, 'postOnly', 'post_only')
         timeInForce = self.safe_string_2(paramsResolved, 'tif', 'timeInForce')
-        if self.is_native_deribit_credentials():
-            reduceOnly = self.safe_bool_2(paramsResolved, 'reduceOnly', 'reduce_only')
-            if reduceOnly is not None:
-                request['reduce_only'] = reduceOnly
+        reduceOnly = self.safe_bool_2(paramsResolved, 'reduceOnly', 'reduce_only')
+        if reduceOnly is not None:
+            request['reduce_only'] = reduceOnly
         if postOnly is not None:
             request['post_only'] = postOnly
             request['reject_post_only'] = postOnly
@@ -2130,15 +2137,13 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             brokerId = self.safe_string(self.options, 'brokerId')
             if brokerId is not None:
                 request['label'] = brokerId + '-' + self.uuid22()
-        if self.is_native_deribit_credentials() and ((timeInForce == 'PO') or (postOnly is True)):
+        if (timeInForce == 'PO') or (postOnly is True):
             if type == 'market':
                 raise InvalidOrder(self.id + ' createOrder() cannot create post-only market orders')
             request['post_only'] = True
             request['reject_post_only'] = True
             request['time_in_force'] = 'good_til_cancelled'
-        paramsOrder = self.omit(paramsResolved, ['clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'tif', 'timeInForce', 'triggerPrice', 'stopPrice', 'stop_price'])
-        if self.is_native_deribit_credentials():
-            paramsOrder = self.omit(paramsOrder, ['reduceOnly', 'reduce_only'])
+        paramsOrder = self.omit(paramsResolved, ['clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'tif', 'timeInForce', 'triggerPrice', 'stopPrice', 'stop_price', 'reduceOnly', 'reduce_only'])
         await self.authenticate_v2()
         response = None
         if side == 'buy':
@@ -2288,7 +2293,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         lastUpdateTimestamp = self.safe_integer(order, 'last_update_timestamp')
         filled = self.safe_number(order, 'filled_amount')
         amount = self.safe_number(order, 'amount')
-        if self.is_native_deribit_credentials() and (marketResolved['contract'] is True):
+        if self.safe_bool(marketResolved, 'contract', False):
             contractSize = self.safe_string(marketResolved, 'contractSize')
             amount = self.parse_number(self.safe_string(order, 'contracts', Precise.string_div(self.safe_string(order, 'amount'), contractSize)))
             filled = self.parse_number(Precise.string_div(self.safe_string(order, 'filled_amount'), contractSize))
@@ -2302,24 +2307,17 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         cost = None
         if (filledString is not None) and (averageString is not None):
             cost = self.parse_number(Precise.string_mul(filledString, averageString))
-            if self.is_native_deribit_credentials() and (marketResolved['inverse'] is True) and (marketResolved['option'] is not True):
+            if (self.safe_bool(marketResolved, 'inverse', False)) and (not self.safe_bool(marketResolved, 'option', False)):
                 cost = self.parse_number(Precise.string_div(filledString, averageString))
-        lastTradeTimestamp = lastUpdateTimestamp
-        nativeLastUpdateTimestamp = None
-        orderType = self.safe_string_lower(order, 'order_type')
-        reduceOnly = False
-        fee = {}
-        if self.is_native_deribit_credentials():
-            lastTradeTimestamp = None
-            if (filled is not None) and (filled > 0):
-                lastTradeTimestamp = lastUpdateTimestamp
-            nativeLastUpdateTimestamp = lastUpdateTimestamp
-            orderType = self.safe_string_lower_2(order, 'original_order_type', 'order_type')
-            reduceOnly = self.safe_bool(order, 'reduce_only', False)
-            fee = {
-                'cost': self.safe_number(order, 'commission'),
-                'currency': self.safe_string(marketResolved, 'settle', self.safe_string(marketResolved, 'quote')),
-            }
+        lastTradeTimestamp = None
+        if (filled is not None) and (filled > 0):
+            lastTradeTimestamp = lastUpdateTimestamp
+        orderType = self.safe_string_lower_2(order, 'original_order_type', 'order_type')
+        reduceOnly = self.safe_bool(order, 'reduce_only', False)
+        fee = {
+            'cost': self.safe_number(order, 'commission'),
+            'currency': self.safe_string(marketResolved, 'settle', self.safe_string(marketResolved, 'quote')),
+        }
         return self.safe_order({
             'info': order,
             'id': self.safe_string(order, 'order_id'),
@@ -2327,7 +2325,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': lastTradeTimestamp,
-            'lastUpdateTimestamp': nativeLastUpdateTimestamp,
+            'lastUpdateTimestamp': lastUpdateTimestamp,
             'symbol': marketResolved['symbol'],
             'type': self.parse_order_type(orderType),
             'timeInForce': self.parse_time_in_force(self.safe_string(order, 'time_in_force')),
@@ -2346,7 +2344,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'trades': self.safe_list(order, 'trades'),
         }, marketResolved)
 
-    def parse_time_in_force(self, timeInForce: Str):
+    def parse_time_in_force(self, timeInForce: Str) -> Str:
         timeInForces = {
             'good_til_cancelled': 'GTC',
             'fill_or_kill': 'FOK',
@@ -2477,7 +2475,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
         :param str side: 'buy' or 'sell'
-        :param float amount: number of contracts for native Deribit derivatives, otherwise the exchange order amount(base currency for spot)
+        :param float amount: number of contracts for derivatives, the base currency amount for spot
         :param float [price]: the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
@@ -2485,8 +2483,8 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         paramsResolved = self.handle_route_and_params('editOrder', params)
-        if self.is_native_deribit_credentials() and (amount is None) and (self.safe_number(paramsResolved, 'contracts') is None):
-            raise ArgumentsRequired(self.id + ' editOrder() requires amount or params.contracts on Deribit')
+        if (amount is None) and (self.safe_number(paramsResolved, 'contracts') is None):
+            raise ArgumentsRequired(self.id + ' editOrder() requires amount or params.contracts')
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
@@ -2499,7 +2497,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             request['price'] = self.price_to_precision(symbol, price)
         triggerPrice = self.safe_number_n(paramsResolved, ['stopPrice', 'stop_price', 'triggerPrice'])
         if triggerPrice is not None:
-            request['trigger_price'] = triggerPrice
+            request['trigger_price'] = self.number_to_string(triggerPrice)
         paramsOrder = self.omit(paramsResolved, ['triggerPrice', 'stopPrice', 'stop_price'])
         await self.authenticate_v2()
         response = await self.privateGetEdit(self.extend(request, paramsOrder))
@@ -2629,18 +2627,15 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param int [limit]: the maximum number of open order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
-        :param boolean [params.paginate]: native Deribit pagination is not supported
+        :param boolean [params.paginate]: pagination is not supported
         :param int [params.offset]: offset
         :param str [params.event_type]: The most recent type of event that happened to the order. Allowed values: NEW, TRADE, REPLACED
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         paramsResolved = self.handle_route_and_params('fetchOpenOrders', params)
-        paramsPaginate = paramsResolved
-        if self.is_native_deribit_credentials():
-            paginate, paramsFinal = self.handle_option_bool_and_params(paramsResolved, 'fetchOpenOrders', 'paginate', False)
-            if paginate:
-                raise NotSupported(self.id + ' fetchOpenOrders() does not support pagination')
-            paramsPaginate = paramsFinal
+        paginate, paramsPaginate = self.handle_option_bool_and_params(paramsResolved, 'fetchOpenOrders', 'paginate', False)
+        if paginate:
+            raise NotSupported(self.id + ' fetchOpenOrders() does not support pagination')
         if self.markets is None:
             await self.load_markets()
         if symbol is None:
@@ -2649,8 +2644,6 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         request = {
             'instrument_name': market['id'],
         }
-        if not self.is_native_deribit_credentials() and (limit is not None):
-            request['count'] = limit
         await self.authenticate_v2()
         response = await self.privateGetGetOpenOrdersByInstrument(self.extend(request, paramsPaginate))
         #
@@ -2690,6 +2683,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         fetch all trades made by the user
 
         https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by-instrument
+        https://docs.cdp.coinbase.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
         https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument
         https://docs.deribit.com/api-reference/trading/private-get_user_trades_by_instrument_and_time
 
@@ -2699,17 +2693,14 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
         :param boolean [params.historical]: native Deribit indexed history, excludes recent trades
-        :param int [params.until]: native Deribit latest time in ms to fetch trades for
-        :param boolean [params.paginate]: native Deribit automatic pagination is not supported
+        :param int [params.until]: latest time in ms to fetch trades for
+        :param boolean [params.paginate]: automatic pagination is not supported
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         paramsResolved = self.handle_route_and_params('fetchMyTrades', params)
-        paramsPaginate = paramsResolved
-        if self.is_native_deribit_credentials():
-            paginate, paramsFinal = self.handle_option_bool_and_params(paramsResolved, 'fetchMyTrades', 'paginate', False)
-            if paginate:
-                raise NotSupported(self.id + ' fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters')
-            paramsPaginate = paramsFinal
+        paginate, paramsPaginate = self.handle_option_bool_and_params(paramsResolved, 'fetchMyTrades', 'paginate', False)
+        if paginate:
+            raise NotSupported(self.id + ' fetchMyTrades() automatic pagination is not implemented; use since, until or native pagination parameters')
         if self.markets is None:
             await self.load_markets()
         if symbol is None:
@@ -2722,16 +2713,13 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         if limit is not None:
             request['count'] = limit
         until = self.safe_integer(paramsPaginate, 'until')
-        paramsOmitted = paramsPaginate
-        if self.is_native_deribit_credentials():
-            paramsOmitted = self.omit(paramsPaginate, 'until')
+        paramsOmitted = self.omit(paramsPaginate, 'until')
         await self.authenticate_v2()
         response = None
-        if self.is_native_deribit_credentials() and ((since is not None) or (until is not None)):
+        if (since is not None) or (until is not None):
             request['start_timestamp'] = since if (since is not None) else 0
             request['end_timestamp'] = until if (until is not None) else self.milliseconds()
-            if self.is_native_deribit_credentials():
-                del request['include_old']
+            del request['include_old']
             response = await self.privateGetGetUserTradesByInstrumentAndTime(self.extend(request, paramsOmitted))
             # Documentation example, shared result envelope with get_user_trades_by_instrument.
             # { "jsonrpc": "2.0", "result": { "has_more": false, "trades": [] } }
@@ -2851,13 +2839,13 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         price = self.safe_number(trade, 'price')
         amount = self.safe_number(trade, 'amount')
         amountString = self.safe_string(trade, 'amount')
-        if self.is_native_deribit_credentials() and (marketResolved['contract'] is True):
+        if self.safe_bool(marketResolved, 'contract', False):
             amount = self.parse_number(self.safe_string(trade, 'contracts', Precise.string_div(amountString, self.safe_string(marketResolved, 'contractSize'))))
         priceString = self.safe_string(trade, 'price')
         cost = None
         if (amountString is not None) and (priceString is not None):
             cost = self.parse_number(Precise.string_mul(amountString, priceString))
-            if self.is_native_deribit_credentials() and (marketResolved['inverse'] is True) and (marketResolved['option'] is not True):
+            if (self.safe_bool(marketResolved, 'inverse', False)) and (not self.safe_bool(marketResolved, 'option', False)):
                 cost = self.parse_number(Precise.string_div(amountString, priceString))
         feeCurrencyId = self.safe_string(trade, 'fee_currency')
         feeCurrency = self.safe_currency_code(feeCurrencyId)
@@ -2865,10 +2853,8 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'cost': self.safe_number(trade, 'fee'),
             'currency': feeCurrency,
         }
-        takerOrMaker = None
-        if self.is_native_deribit_credentials():
-            liquidities = {'M': 'maker', 'T': 'taker'}
-            takerOrMaker = self.safe_string(liquidities, self.safe_string(trade, 'liquidity'))
+        liquidities = {'M': 'maker', 'T': 'taker'}
+        takerOrMaker = self.safe_string(liquidities, self.safe_string(trade, 'liquidity'))
         return self.safe_trade({
             'info': trade,
             'id': self.safe_string(trade, 'trade_id'),
@@ -2973,7 +2959,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         #
         return response
 
-    def create_auth_token(self, seconds: Int, method: Str = None, url: Str = None, useEddsa=False):
+    def create_auth_token(self, seconds: Int, method: Str = None, url: Str = None, useEddsa: bool = False):
         """
  @ignore
         signs a short-lived CDP JWT that public/auth exchanges for a gateway access token
@@ -2995,11 +2981,13 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :returns str: signed JWT
         """
         uri = None
-        if url is not None:
-            uri = method + ' ' + url.replace('https://', '')
-            quesPos = uri.find('?')
+        if (url is not None) and (method is not None):
+            fullUri = method + ' ' + url.replace('https://', '')
+            quesPos = fullUri.find('?')
             if quesPos > 0:
-                uri = uri[0:quesPos]
+                uri = fullUri[0:quesPos]
+            else:
+                uri = fullUri
         nonce = self.random_bytes(16)
         aud = 'retail_rest_api_proxy'
         if useEddsa:
@@ -3012,7 +3000,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             'sub': self.apiKey,
             'iss': iss,
             'nbf': seconds,
-            'exp': seconds + 120,
+            'exp': self.parse_to_int(seconds) + 120,
             'iat': seconds,
         }
         if uri is not None:
@@ -3083,15 +3071,10 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         the cached gateway access token, options.v2AccessToken takes precedence over exchange.token
         :returns str|None: the access token
         """
-        token = self.safe_string(self.options, 'v2AccessToken')
-        if (token is not None) and (token != ''):
-            return token
-        if (self.token is None) or (self.token == ''):
-            return None
-        return self.token
+        return self.safe_string(self.options, 'v2AccessToken', self.token)
 
-    def sign(self, path: str, api: list[str] | str = 'public', method: str = 'GET', params: dict = {}) -> dict:
-        access = api[0] if isinstance(api, list) else api
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        access = api[0]
         rpcMethod = access + '/' + path
         requestParams = self.handle_route_and_params('sign', params)
         isNativeDeribit = self.is_native_deribit_credentials()
@@ -3099,7 +3082,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         if isNativeDeribit:
             baseApiUrl = 'https://www.deribit.com/api/v2'
         url = baseApiUrl + '/' + rpcMethod
-        requestHeaders = None
+        requestHeaders = {}
         if isNativeDeribit and ((path == 'get_leverage') or (path == 'set_leverage')):
             raise NotSupported(self.id + ' ' + rpcMethod + ' is only documented on the Coinbase gateway')
         if (access == 'public') and (path == 'auth'):
@@ -3118,7 +3101,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         elif (access == 'private') and isNativeDeribit:
             self.check_required_credentials()
             timestamp = str(self.milliseconds())
-            nonce = str(self.nonce())
+            nonce = self.number_to_string(self.nonce())
             signedRequest = '/' + 'api/' + self.version + '/' + access + '/' + path
             if len(requestParams) > 0:
                 signedRequest += '?' + self.urlencode(requestParams)
@@ -3131,7 +3114,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             }
         elif access == 'private':
             accessToken = self.get_v2_access_token()
-            if accessToken is None:
+            if (accessToken is None) or (accessToken == ''):
                 raise AuthenticationError(self.id + ' requires an access token from public/auth')
             requestHeaders = {
                 'Content-Type': 'application/json',
@@ -3173,11 +3156,12 @@ class coinbaseinternational(Exchange, ImplicitAPI):
         :param str [params.route]: auto(default), deribit, or coinbase; overrides options.route
         :returns dict: cleaned parameters; options.route persists the selection for nested calls and Pro
         """
-        route, paramsResolved = self.handle_option_and_params(params, methodName, 'route', 'auto')
+        route, paramsResolved = self.handle_option_string_and_params(params, methodName, 'route', 'auto')
         deribit = self.resolve_route(route)
         previousBackend = self.safe_bool(self.options, 'routeBackend')
         configuredBackend = self.is_native_deribit_credentials()
-        hasToken = self.get_v2_access_token() is not None
+        currentToken = self.get_v2_access_token()
+        hasToken = (currentToken is not None) and (currentToken != '')
         hasWsState = self.safe_integer(self.options, 'wsAuthRefreshAt') is not None
         if (previousBackend is not None) and (previousBackend != deribit):
             raise BadRequest(self.id + ' cannot switch route backend on an initialized instance; use a separate exchange instance')
@@ -3220,7 +3204,7 @@ class coinbaseinternational(Exchange, ImplicitAPI):
             return False
         return(len(self.apiKey) == 8) and (len(self.secret) == 43)
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         #
         #     { "jsonrpc": "2.0", "id": 1, "error": { "code": 13004, "message": "invalid_credentials" } }
         #

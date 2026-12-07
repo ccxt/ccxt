@@ -9,11 +9,10 @@ type Bequant struct {
 
 func newBequant() *Bequant {
 	p := &Bequant{}
-	setDefaults(p)
 	return p
 }
 
-func (this *Bequant) Describe() any {
+func (this *Bequant) Describe() map[string]any {
 	return this.DeepExtend(this.Hitbtc.Describe(), map[string]any{
 		"id":        "bequant",
 		"name":      "Bequant",

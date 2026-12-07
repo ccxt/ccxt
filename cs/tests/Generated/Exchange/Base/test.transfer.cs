@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testTransfer(BaseExchange exchange, object skippedProperties, object method, object entry, object requestedCode)
+    public static void testTransfer(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, IDictionary<string, object> entry, object requestedCode)
     {
         Dictionary<string, object> format = new Dictionary<string, object>() {
             { "info", new Dictionary<string, object>() {} },
@@ -23,7 +23,7 @@ public partial class testMainClass : BaseTest
         List<object> emptyAllowedFor = new List<object>() {"fromAccount", "toAccount"};
         testSharedMethods.assertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
         testSharedMethods.assertTimestampAndDatetime(exchange, skippedProperties, method, entry, exchange.milliseconds());
-        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, getValue(entry, "currency"), requestedCode);
+        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, (entry != null && entry.ContainsKey("currency") ? entry["currency"] : null), requestedCode);
         //
         testSharedMethods.assertInArray(exchange, skippedProperties, method, entry, "status", new List<object>() {"ok", "pending", "failed"});
         testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", "0");

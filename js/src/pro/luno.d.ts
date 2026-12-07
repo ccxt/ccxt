@@ -1,9 +1,10 @@
 import lunoRest from '../luno.js';
-import type { Int, Trade, OrderBook, IndexType, Dict, Market, Str } from '../base/types.js';
+import type { Int, Trade, OrderBook, IndexType, Dict, Market, Str, List } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class luno extends lunoRest {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name luno#watchTrades
@@ -31,16 +32,9 @@ export default class luno extends lunoRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBook(client: Client, message: Dict, subscription: Dict): void;
-    customParseOrderBook(orderbook: Dict, symbol: Str, timestamp?: Int, bidsKey?: Str, asksKey?: IndexType, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): {
-        symbol: Str;
-        bids: any[];
-        asks: any[];
-        timestamp: Int;
-        datetime: string | undefined;
-        nonce: undefined;
-    };
+    customParseOrderBook(orderbook: Dict, symbol: Str, timestamp?: Int, bidsKey?: Str, asksKey?: IndexType, priceKey?: IndexType, amountKey?: IndexType, countOrIdKey?: IndexType): Dict;
     parseOrderBookBidsAsks(bidasks: any, priceKey?: IndexType, amountKey?: IndexType, thirdKey?: IndexType): any[];
-    customParseBidAsk(bidask: any, priceKey?: IndexType, amountKey?: IndexType, thirdKey?: IndexType): import("../base/types.js").Num[];
+    customParseBidAsk(bidask: any, priceKey?: IndexType, amountKey?: IndexType, thirdKey?: IndexType): List;
     handleBookDelta(orderbook: WsOrderBook, message: any): void;
     /**
      * @ignore
@@ -52,7 +46,7 @@ export default class luno extends lunoRest {
      * @param {string} tradedAmount the traded amount in base currency, as a string
      * @returns {boolean} true if the order was found in this side, false otherwise
      */
-    reduceOrderVolume(orderSide: any, orderId: string, tradedAmount: string): boolean;
+    reduceOrderVolume(orderSide: OrderBookSide, orderId: string, tradedAmount: string): boolean;
     /**
      * @ignore
      * @method
@@ -64,5 +58,5 @@ export default class luno extends lunoRest {
      * @returns {boolean} true if the delta can be applied to the stored book, false if it must be discarded
      */
     isOrderBookDeltaInSequence(client: Client, message: Dict, symbol: string): boolean;
-    handleMessage(client: Client, message: any): void;
+    handleMessage(client: Client, message: Dict): void;
 }

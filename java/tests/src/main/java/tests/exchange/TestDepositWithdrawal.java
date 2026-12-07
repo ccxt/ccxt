@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -16,7 +15,7 @@ import java.util.Map;
 
 
 public class TestDepositWithdrawal extends BaseTest {
-    public static void testDepositWithdrawal(BaseExchange exchange, Object skippedProperties, Object method, Object entry, Object requestedCode, Object now)
+    public static void testDepositWithdrawal(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String requestedCode, Object now)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "info", new HashMap<String, Object>() {{}} );
@@ -41,8 +40,8 @@ public class TestDepositWithdrawal extends BaseTest {
         List<String> emptyAllowedFor = new ArrayList<String>(Arrays.asList("address", "addressTo", "addressFrom", "tag", "tagTo", "tagFrom")); // below we still do Assertion for to/from
         TestSharedMethods.AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
         TestSharedMethods.AssertTimestampAndDatetime(exchange, skippedProperties, method, entry, now);
-        TestSharedMethods.AssertCurrencyCode(exchange, skippedProperties, method, entry, ((Map<String, Object>)entry).get("currency"), requestedCode);
-        TestSharedMethods.AssertUnifiedNetworkCode(exchange, skippedProperties, method, entry, exchange.safeString(entry, "network"));
+        TestSharedMethods.AssertCurrencyCode(exchange, skippedProperties, method, entry, (String) (((Map<String, Object>)entry).get("currency")), requestedCode);
+        TestSharedMethods.AssertUnifiedNetworkCode(exchange, skippedProperties, method, entry, (String) (exchange.safeString(entry, "network")));
         //
         TestSharedMethods.AssertInArray(exchange, skippedProperties, method, entry, "status", new ArrayList<Object>(Arrays.asList("ok", "pending", "failed", "rejected", "canceled")));
         TestSharedMethods.AssertInArray(exchange, skippedProperties, method, entry, "type", new ArrayList<Object>(Arrays.asList("deposit", "withdrawal")));

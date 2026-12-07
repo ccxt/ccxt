@@ -17,7 +17,7 @@ use ccxt\pro\ArrayCacheBySymbolById;
 use ccxt\pro\ArrayCacheBySymbolBySide;
 
 class derive extends \ccxt\async\derive {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -57,11 +57,12 @@ class derive extends \ccxt\async\derive {
         ));
     }
 
-    public function request_id(string $url): float {
+    public function request_id(string $url): int {
         $options = $this->safe_dict($this->options, 'requestId', array());
         $previousValue = $this->safe_integer($options, $url, 0);
         $newValue = $this->sum($previousValue, 1);
-        $this->options['requestId'][$url] = $newValue;
+        $options[$url] = $newValue;
+        $this->options['requestId'] = $options;
         return $newValue;
     }
 
@@ -102,7 +103,8 @@ class derive extends \ccxt\async\derive {
         }
         $limitResolved = ($limit === null) ? 10 : $limit;
         $market = $this->market($symbol);
-        $topic = 'orderbook.' . $market['id'] . '.10.' . $this->number_to_string($limitResolved);
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = 'orderbook.' . $marketId . '.10.' . $this->number_to_string($limitResolved);
         $request = array(
             'method' => 'subscribe',
             'params' => array(
@@ -141,7 +143,7 @@ class derive extends \ccxt\async\derive {
         $data = $this->safe_dict($params, 'data', array());
         $marketId = $this->safe_string($data, 'instrument_name');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $topic = $this->safe_string($params, 'channel');
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $defaultLimit = $this->safe_integer($this->options, 'watchOrderBookLimit', 1000);
@@ -174,7 +176,8 @@ class derive extends \ccxt\async\derive {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $topic = 'ticker_slim.' . $market['id'] . '.100'; // v3 removed the fat ticker channel, ticker_slim is the only ticker feed
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = 'ticker_slim.' . $marketId . '.100'; // v3 removed the fat ticker channel, ticker_slim is the only ticker feed
         $request = array(
             'method' => 'subscribe',
             'params' => array(
@@ -209,7 +212,8 @@ class derive extends \ccxt\async\derive {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $topic = 'ticker_slim.' . $market['id'] . '.100';
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = 'ticker_slim.' . $marketId . '.100';
         $messageHash = 'unwatch' . $topic;
         $request = array(
             'method' => 'unsubscribe',
@@ -247,8 +251,10 @@ class derive extends \ccxt\async\derive {
         $messageHashes = array();
         for ($i = 0; $i < count($symbolsResolved); $i++) {
             $market = $this->market($symbolsResolved[$i]);
-            $topics[] = 'ticker_slim.' . $market['id'] . '.100';
-            $messageHashes[] = 'bidask:' . $market['symbol'];
+            $marketId = $this->safe_string($market, 'id', '');
+            $marketSymbol = $this->safe_string($market, 'symbol', '');
+            $topics[] = 'ticker_slim.' . $marketId . '.100';
+            $messageHashes[] = 'bidask:' . $marketSymbol;
         }
         $url = $this->urls['api']['ws'];
         $requestId = $this->request_id($url);
@@ -266,7 +272,8 @@ class derive extends \ccxt\async\derive {
         $ticker = Async\await($this->watch_multiple($url, $messageHashes, $this->extend($request, $params), $messageHashes, $subscription));
         if ($this->newUpdates) {
             $result = array();
-            $result[$ticker['symbol']] = $ticker;
+            $tickerSymbol = $this->safe_string($ticker, 'symbol', '');
+            $result[$tickerSymbol] = $ticker;
             return $result;
         }
         return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsResolved);
@@ -316,7 +323,7 @@ class derive extends \ccxt\async\derive {
         $marketId = $this->safe_string($parts, 1);
         $market = $this->safe_market($marketId);
         $ticker = $this->parse_ticker($data, $market);
-        $tickerSymbol = $ticker['symbol'];
+        $tickerSymbol = $this->safe_string($ticker, 'symbol');
         if ($tickerSymbol !== null) {
             $this->tickers[$tickerSymbol] = $ticker;
             $bidAsk = $this->safe_ticker(array(
@@ -351,12 +358,11 @@ class derive extends \ccxt\async\derive {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $limit = $this->safe_integer($params, 'limit');
-        if ($limit === null) {
-            $limit = 10;
-        }
+        $limitRaw = $this->safe_integer($params, 'limit');
+        $limit = ($limitRaw === null) ? 10 : $limitRaw;
         $market = $this->market($symbol);
-        $topic = 'orderbook.' . $market['id'] . '.10.' . $this->number_to_string($limit);
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = 'orderbook.' . $marketId . '.10.' . (string) $limit;
         $messageHash = 'unwatch' . $topic;
         $request = array(
             'method' => 'unsubscribe',
@@ -387,7 +393,8 @@ class derive extends \ccxt\async\derive {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $topic = 'trades.' . $market['id'];
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = 'trades.' . $marketId;
         $messageHah = 'unwatch' . $topic;
         $request = array(
             'method' => 'unsubscribe',
@@ -428,25 +435,27 @@ class derive extends \ccxt\async\derive {
         if (is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks)) {
             unset($this->orderbooks[$symbol]);
         }
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash);
     }
 
     public function handle_trades_un_subscription(Client $client, string $topic) {
         $parsedTopic = explode('.', $topic);
         $marketId = $this->safe_string($parsedTopic, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         if (is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades)) {
             unset($this->trades[$symbol]);
         }
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash);
     }
 
     public function handle_ticker_un_subscription(Client $client, string $topic) {
         $parsedTopic = explode('.', $topic);
         $marketId = $this->safe_string($parsedTopic, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         if (is_array($this->tickers) && array_key_exists($symbol ?? '', $this->tickers)) {
             unset($this->tickers[$symbol]);
         }
@@ -459,17 +468,20 @@ class derive extends \ccxt\async\derive {
             $error = new UnsubscribeError($this->id . ' ' . $bidAskHash);
             $client->reject($error, $bidAskHash);
         }
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash);
     }
 
     public function handle_orders_un_subscription(Client $client, string $topic) {
         $this->orders = null;
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic, true);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash, true);
     }
 
     public function handle_my_trades_un_subscription(Client $client, string $topic) {
         $this->myTrades = null;
-        $this->clean_unsubscription($client, $topic, 'unwatch' . $topic, true);
+        $unwatchHash = 'unwatch' . $topic;
+        $this->clean_unsubscription($client, $topic, $unwatchHash, true);
     }
 
     public function handle_un_subscribe(Client $client, array $message): array {
@@ -526,7 +538,8 @@ class derive extends \ccxt\async\derive {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $topic = 'trades.' . $market['id'];
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = 'trades.' . $marketId;
         $request = array(
             'method' => 'subscribe',
             'params' => array(
@@ -552,19 +565,19 @@ class derive extends \ccxt\async\derive {
         //
         //
         $params = $this->safe_dict($message, 'params');
-        $data = $this->safe_dict($params, 'data', array());
+        $data = $this->safe_list($params, 'data', array());
         $topic = $this->safe_string($params, 'channel', '');
         $parsedTopic = explode('.', $topic);
         $marketId = $this->safe_string($parsedTopic, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $tradesArray = $this->safe_value($this->trades, $symbol);
         if ($tradesArray === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $tradesArray = new ArrayCache($limit);
         }
         for ($i = 0; $i < count($data); $i++) {
-            $trade = $this->parse_trade($data[$i]);
+            $trade = $this->parse_trade($this->safe_dict($data, $i, array()));
             $tradesArray->append($trade);
         }
         $this->trades[$symbol] = $tradesArray;
@@ -648,10 +661,12 @@ class derive extends \ccxt\async\derive {
             Async\await($this->load_markets());
         }
         list($subaccountId, $paramsDeriveSubaccountId) = $this->handleDeriveSubaccountId('watchOrders', $params);
-        $topic = $this->number_to_string($subaccountId) . '.orders';
+        $subaccountIdString = $this->number_to_string($subaccountId);
+        $topic = $subaccountIdString . '.orders';
         $messageHash = $topic;
-        $symbolResolved = ($symbol !== null) ? $this->symbol($symbol) : $symbol;
-        if ($symbolResolved !== null) {
+        $symbolResolved = null;
+        if ($symbol !== null) {
+            $symbolResolved = $this->symbol($symbol);
             $messageHash .= ':' . $symbolResolved;
         }
         $request = array(
@@ -775,7 +790,8 @@ class derive extends \ccxt\async\derive {
             Async\await($this->load_markets());
         }
         list($subaccountId, $paramsDeriveSubaccountId) = $this->handleDeriveSubaccountId('unWatchOrders', $params);
-        $topic = $this->number_to_string($subaccountId) . '.orders';
+        $subaccountIdString = $this->number_to_string($subaccountId);
+        $topic = $subaccountIdString . '.orders';
         $messageHash = 'unwatch' . $topic;
         $request = array(
             'method' => 'unsubscribe',
@@ -813,10 +829,12 @@ class derive extends \ccxt\async\derive {
             Async\await($this->load_markets());
         }
         list($subaccountId, $paramsDeriveSubaccountId) = $this->handleDeriveSubaccountId('watchMyTrades', $params);
-        $topic = $this->number_to_string($subaccountId) . '.trades';
+        $subaccountIdString = $this->number_to_string($subaccountId);
+        $topic = $subaccountIdString . '.trades';
         $messageHash = $topic;
-        $symbolResolved = ($symbol !== null) ? $this->symbol($symbol) : $symbol;
-        if ($symbolResolved !== null) {
+        $symbolResolved = null;
+        if ($symbol !== null) {
+            $symbolResolved = $this->symbol($symbol);
             $messageHash .= ':' . $symbolResolved;
         }
         $request = array(
@@ -853,7 +871,7 @@ class derive extends \ccxt\async\derive {
         $topic = $this->safe_string($params, 'channel');
         $rawTrades = $this->safe_list($params, 'data', array());
         for ($i = 0; $i < count($rawTrades); $i++) {
-            $trade = $this->parse_trade($rawTrades[$i]);
+            $trade = $this->parse_trade($this->safe_dict($rawTrades, $i, array()));
             $myTrades->append($trade);
             $client->resolve($myTrades, $topic);
             if ($topic !== null) {
@@ -882,7 +900,8 @@ class derive extends \ccxt\async\derive {
             Async\await($this->load_markets());
         }
         list($subaccountId, $paramsDeriveSubaccountId) = $this->handleDeriveSubaccountId('unWatchMyTrades', $params);
-        $topic = $this->number_to_string($subaccountId) . '.trades';
+        $subaccountIdString = $this->number_to_string($subaccountId);
+        $topic = $subaccountIdString . '.trades';
         $messageHash = 'unwatch' . $topic;
         $request = array(
             'method' => 'unsubscribe',
@@ -925,6 +944,9 @@ class derive extends \ccxt\async\derive {
         }
         // the balance state and the snapshot are tracked per subaccount, mirroring the subaccount-scoped channel and fetchBalance (params.subaccount_id)
         $subaccountIdKey = $this->number_to_string($subaccountId);
+        if ($subaccountIdKey === null) {
+            throw new ExchangeError($this->id . ' watchBalance() could not resolve the subaccount id');
+        }
         if ($fetchSnapshot && !(is_array($this->balance) && array_key_exists($subaccountIdKey ?? '', $this->balance))) {
             $snapshotRequest = array(
                 'subaccount_id' => $subaccountId,
@@ -935,7 +957,8 @@ class derive extends \ccxt\async\derive {
             $seeded = $this->extend($snapshot, $emptyBalance); // the extra extend keeps the csharp assignment dictionary-typed (CS0266 otherwise)
             $this->balance[$subaccountIdKey] = $seeded;
         }
-        $topic = $this->number_to_string($subaccountId) . '.balances';
+        $subaccountIdString = $this->number_to_string($subaccountId);
+        $topic = $subaccountIdString . '.balances';
         $request = array(
             'method' => 'subscribe',
             'params' => array(
@@ -976,16 +999,14 @@ class derive extends \ccxt\async\derive {
         $symbolsResolved = $this->market_symbols($symbols, null, true);
         list($fetchSnapshot, $paramsSnapshot) = $this->handle_option_bool_and_params($params, 'watchPositions', 'fetchPositionsSnapshot', true);
         list($subaccountId, $paramsDeriveSubaccountId) = $this->handleDeriveSubaccountId('watchPositions', $paramsSnapshot);
-        if ($this->positions === null) {
-            $emptyCaches = array();
-            $this->positions = $emptyCaches;
+        if ($this->is_empty($this->positionsByType)) {
             $emptySnapshots = array();
             $this->options['loadedPositionsSnapshots'] = $emptySnapshots;
         }
         // the cache and the snapshot are tracked per subaccount, so subaccounts holding the same instrument and side do not overwrite each other
         $subaccountIdKey = $this->number_to_string($subaccountId);
-        if (!(is_array($this->positions) && array_key_exists($subaccountIdKey ?? '', $this->positions))) {
-            $this->positions[$subaccountIdKey] = new ArrayCacheBySymbolBySide();
+        if (!(is_array($this->positionsByType) && array_key_exists($subaccountIdKey ?? '', $this->positionsByType))) {
+            $this->positionsByType[$subaccountIdKey] = new ArrayCacheBySymbolBySide();
         }
         $loadedSnapshots = $this->safe_dict($this->options, 'loadedPositionsSnapshots', array());
         if ($fetchSnapshot && !(is_array($loadedSnapshots) && array_key_exists($subaccountIdKey ?? '', $loadedSnapshots))) {
@@ -994,14 +1015,16 @@ class derive extends \ccxt\async\derive {
             );
             $snapshotParams = $this->extend($snapshotRequest, $paramsDeriveSubaccountId);
             $positionsSnapshot = Async\await($this->fetch_positions(null, $snapshotParams));
-            $cache = $this->positions[$subaccountIdKey];
+            $cache = $this->safe_value($this->positionsByType, $subaccountIdKey);
             for ($i = 0; $i < count($positionsSnapshot); $i++) {
-                $cache->append($positionsSnapshot[$i]);
+                $snapshotPosition = $this->safe_dict($positionsSnapshot, $i);
+                $cache->append($snapshotPosition);
             }
             $loadedSnapshots[$subaccountIdKey] = true;
             $this->options['loadedPositionsSnapshots'] = $loadedSnapshots;
         }
-        $topic = $this->number_to_string($subaccountId) . '.balances';
+        $subaccountIdString = $this->number_to_string($subaccountId);
+        $topic = $subaccountIdString . '.balances';
         $messageHash = 'positions:' . $topic;
         $request = array(
             'method' => 'subscribe',
@@ -1020,18 +1043,18 @@ class derive extends \ccxt\async\derive {
         if ($this->newUpdates) {
             return $newPositions;
         }
-        return $this->filter_by_symbols_since_limit($this->positions[$subaccountIdKey], $symbolsResolved, $since, $limit, true);
+        return $this->filter_by_symbols_since_limit($this->safe_value($this->positionsByType, $subaccountIdKey), $symbolsResolved, $since, $limit, true);
     }
 
     public function handle_position_delta(string $subaccountIdKey, array $entry): array {
         $marketId = $this->safe_string($entry, 'name');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $newSize = $this->safe_string($entry, 'new_balance', '0');
         $isShort = Precise::string_lt($newSize, '0');
         $side = $isShort ? 'short' : 'long';
         $contracts = Precise::string_abs($newSize);
-        $cache = $this->positions[$subaccountIdKey];
+        $cache = $this->safe_value($this->positionsByType, $subaccountIdKey);
         $symbolPositions = $this->safe_dict($cache->hashmap, $symbol, array());
         // a fill through zero flattens the opposite side first
         $oppositeSide = $isShort ? 'long' : 'short';
@@ -1082,7 +1105,7 @@ class derive extends \ccxt\async\derive {
         //     }
         //
         $params = $this->safe_dict($message, 'params');
-        $topic = $this->safe_string($params, 'channel');
+        $topic = $this->safe_string($params, 'channel', '');
         $topicParts = explode('.', $topic);
         $subaccountIdKey = $this->safe_string($topicParts, 0);
         $data = $this->safe_list($params, 'data', array());
@@ -1097,7 +1120,7 @@ class derive extends \ccxt\async\derive {
             $name = $this->safe_string($entry, 'name', '');
             if (mb_strpos($name, '-') !== false) {
                 // position deltas carry instrument names and do not belong into the balance structure
-                if (($this->positions !== null) && (is_array($this->positions) && array_key_exists($subaccountIdKey ?? '', $this->positions))) {
+                if (is_array($this->positionsByType) && array_key_exists($subaccountIdKey ?? '', $this->positionsByType)) {
                     $position = $this->handle_position_delta($subaccountIdKey, $entry);
                     $positionUpdates[] = $position;
                 }
@@ -1121,7 +1144,7 @@ class derive extends \ccxt\async\derive {
         }
         if ($updated) {
             $this->balance[$subaccountIdKey] = $this->safe_balance($subBalance);
-            $client->resolve($this->balance[$subaccountIdKey], $topic);
+            $client->resolve($this->safe_value($this->balance, $subaccountIdKey), $topic);
         }
         $positionUpdatesLength = count($positionUpdates);
         if ($positionUpdatesLength > 0) {
@@ -1192,7 +1215,7 @@ class derive extends \ccxt\async\derive {
                 }
             }
         }
-        $method = ($event === null) ? null : $this->safe_value($methods, $event);
+        $method = $this->safe_value($methods, $event);
         if ($method !== null) {
             $method($client, $message);
             return;

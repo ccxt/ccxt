@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.deribit import ImplicitAPI
 import hashlib
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Greeks, Int, Liquidation, Market, Num, Option, OptionChain, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Greeks, Int, Liquidation, Market, Num, Option, OptionChain, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -26,7 +26,7 @@ from ccxt.base.precise import Precise
 
 class deribit(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(deribit, self).describe(), {
             'id': 'deribit',
             'name': 'Deribit',
@@ -534,43 +534,47 @@ class deribit(Exchange, ImplicitAPI):
     def create_expired_option_market(self, symbol: str) -> MarketInterface:
         # support expired option contracts
         quote = 'USD'
-        settle = None
+        settle = ''
         optionParts = symbol.split('-')
         symbolBase = symbol.split('/')
+        hasSlash = symbol.find('/') > -1
+        hasUsdc = symbol.find('USDC') > -1
         base = None
         expiry = None
-        if symbol.find('/') > -1:
-            base = self.safe_string(symbolBase, 0)
+        if hasSlash:
+            base = self.safe_string(symbolBase, 0, '')
             expiry = self.safe_string(optionParts, 1)
-            if symbol.find('USDC') > -1:
-                base = base + '_USDC'
         else:
-            base = self.safe_string(optionParts, 0)
+            base = self.safe_string(optionParts, 0, '')
             expiry = self.convert_market_id_expire_date(self.safe_string(optionParts, 1))
-        if symbol.find('USDC') > -1:
+        if (base is None) or (expiry is None):
+            raise ExchangeError(self.id + ' createExpiredOptionMarket() missing base or expiry')
+        # the slash form of a usdc instrument carries its settlement currency in the base
+        baseSuffix = ''
+        if hasSlash and hasUsdc:
+            baseSuffix = '_USDC'
+        baseResolved = base + baseSuffix
+        if hasUsdc:
             quote = 'USDC'
             settle = 'USDC'
         else:
-            settle = base
-        splitBase = base
-        if base is None:
-            raise ExchangeError(self.id + ' createExpiredOptionMarket() missing base')
-        if base.find('_') > -1:
-            splitSymbol = base.split('_')
-            splitBase = self.safe_string(splitSymbol, 0)
-        strike = self.safe_string(optionParts, 2)
-        optionType = self.safe_string(optionParts, 3)
+            # no usdc suffix on this path, so the resolved base is the settle currency
+            settle = baseResolved
+        # the part of the base before the first underscore, or the whole base when it has none
+        splitBase = self.safe_string(baseResolved.split('_'), 0, '')
+        strike = self.safe_string(optionParts, 2, '')
+        optionType = self.safe_string(optionParts, 3, '')
         datetime = self.convert_expire_date(expiry)
-        timestamp = self.parse8601(datetime)
-        id = base + '-' + self.convert_expire_date_to_market_id_date(expiry) + '-' + strike + '-' + optionType
-        symbolExpired = splitBase + '/' + quote + ':' + settle + '-' + expiry + '-' + strike + '-' + optionType
+        idDate = self.convert_expire_date_to_market_id_date(expiry)
+        if idDate is None:
+            raise ExchangeError(self.id + ' createExpiredOptionMarket() could not convert the expiry')
         return {
-            'id': id,
-            'symbol': symbolExpired,
-            'base': base,
+            'id': baseResolved + '-' + idDate + ('-' + strike + '-' + optionType),
+            'symbol': splitBase + '/' + quote + ':' + settle + '-' + expiry + ('-' + strike + '-' + optionType),
+            'base': baseResolved,
             'quote': quote,
             'settle': settle,
-            'baseId': base,
+            'baseId': baseResolved,
             'quoteId': quote,
             'settleId': settle,
             'active': False,
@@ -584,7 +588,7 @@ class deribit(Exchange, ImplicitAPI):
             'margin': False,
             'contract': True,
             'contractSize': None,
-            'expiry': timestamp,
+            'expiry': self.parse8601(datetime),
             'expiryDatetime': datetime,
             'optionType': 'call' if (optionType == 'C') else 'put',
             'strike': self.parse_number(strike),
@@ -611,7 +615,7 @@ class deribit(Exchange, ImplicitAPI):
 
     def safe_market(self, marketId: Str = None, market: Market = None, delimiter: Str = None, marketType: Str = None) -> MarketInterface:
         isOption = (marketId is not None) and ((marketId.endswith('-C')) or (marketId.endswith('-P')))
-        if isOption and ((self.markets_by_id is None) or not (marketId in self.markets_by_id)):
+        if (marketId is not None) and isOption and ((self.markets_by_id is None) or not (marketId in self.markets_by_id)):
             # handle expired option contracts
             return self.create_expired_option_market(marketId)
         return super(deribit, self).safe_market(marketId, market, delimiter, marketType)
@@ -982,14 +986,17 @@ class deribit(Exchange, ImplicitAPI):
                 if isSpot:
                     symbol = base + '/' + quote
                 elif not isComboMarket:
-                    symbol = base + '/' + quote + ':' + settle
+                    symbolSuffix = ''
                     if option or future:
-                        symbol = symbol + '-' + self.yymmdd(expiry, '')
+                        symbolSuffix = '-' + self.yymmdd(expiry, '')
                         if option:
                             strike = self.safe_number(market, 'strike')
                             optionType = self.safe_string(market, 'option_type')
                             letter = 'C' if (optionType == 'call') else 'P'
-                            symbol = symbol + '-' + self.number_to_string(strike) + '-' + letter
+                            strikeString = self.number_to_string(strike)
+                            if strikeString is not None:
+                                symbolSuffix = symbolSuffix + '-' + strikeString + '-' + letter
+                    symbol = base + '/' + quote + ':' + settle + symbolSuffix
                     inverse = (quote != settle)
                     linear = (settle == quote)
                 parsedMarketValue = self.safe_bool(parsedMarkets, symbol)
@@ -1052,7 +1059,7 @@ class deribit(Exchange, ImplicitAPI):
                 })
         return result
 
-    def parse_balance(self, balance: object) -> Balances:
+    def parse_balance(self, balance: dict) -> Balances:
         result = {
             'info': balance,
         }
@@ -1385,15 +1392,12 @@ class deribit(Exchange, ImplicitAPI):
             'currency': currency['id'],
         }
         if type is not None:
-            requestType = None
             if type == 'spot':
-                requestType = 'spot'
+                request['kind'] = 'spot'
             elif type == 'future' or (type == 'contract'):
-                requestType = 'future'
+                request['kind'] = 'future'
             elif type == 'option':
-                requestType = 'option'
-            if requestType is not None:
-                request['kind'] = requestType
+                request['kind'] = 'option'
         response = self.publicGetGetBookSummaryByCurrency(self.extend(request, paramsOmitted))
         #
         #     {
@@ -1428,8 +1432,8 @@ class deribit(Exchange, ImplicitAPI):
         result = self.safe_list(response, 'result', [])
         tickers = {}
         for i in range(0, len(result)):
-            ticker = self.parse_ticker(result[i])
-            symbol = ticker['symbol']
+            ticker = self.parse_ticker(self.safe_dict(result, i, {}))
+            symbol = self.safe_string(ticker, 'symbol')
             if symbol is not None:
                 tickers[symbol] = ticker
         return self.filter_by_array_tickers(tickers, 'symbol', symbolsNormalized)
@@ -1465,7 +1469,9 @@ class deribit(Exchange, ImplicitAPI):
         defaultLimit = 1000
         windowLimit = defaultLimit if (limit is None) else limit
         limitResolved = defaultLimit if ((since is None) and (limit is None)) else limit
-        sinceResolved = None if (since is None) else max(since - 1, 0)
+        sinceResolved = None
+        if since is not None:
+            sinceResolved = max(since - 1, 0)
         if since is None:
             request['start_timestamp'] = now - (windowLimit - 1) * duration * 1000
             request['end_timestamp'] = now
@@ -1557,7 +1563,7 @@ class deribit(Exchange, ImplicitAPI):
         # For options amount and linear is in corresponding cryptocurrency contracts, e.g., BTC or ETH
         amount = self.safe_string(trade, 'amount')
         cost = Precise.string_mul(amount, priceString)
-        if marketResolved['inverse'] is True:
+        if self.safe_bool(marketResolved, 'inverse', False):
             cost = Precise.string_div(amount, priceString)
         liquidity = self.safe_string(trade, 'liquidity')
         takerOrMaker = None
@@ -1615,7 +1621,9 @@ class deribit(Exchange, ImplicitAPI):
         if limit is not None:
             request['count'] = min(limit, 1000)  # default 10
         until = self.safe_integer_2(params, 'until', 'end_timestamp')
-        paramsOmitted = self.omit(params, ['until']) if (until is not None) else params
+        paramsOmitted = self.omit(params, [])
+        if until is not None:
+            paramsOmitted = self.omit(params, ['until'])
         if until is not None:
             request['end_timestamp'] = until
         response = None
@@ -1725,25 +1733,25 @@ class deribit(Exchange, ImplicitAPI):
         futureFee = {}
         optionFee = {}
         for i in range(0, len(fees)):
-            fee = fees[i]
-            instrumentType = self.safe_string(fee, 'instrument_type')
+            feeEntry = fees[i]
+            instrumentType = self.safe_string(feeEntry, 'instrument_type')
             if instrumentType == 'future':
                 futureFee = {
-                    'info': fee,
-                    'maker': self.safe_number(fee, 'maker_fee'),
-                    'taker': self.safe_number(fee, 'taker_fee'),
+                    'info': feeEntry,
+                    'maker': self.safe_number(feeEntry, 'maker_fee'),
+                    'taker': self.safe_number(feeEntry, 'taker_fee'),
                 }
             elif instrumentType == 'perpetual':
                 perpetualFee = {
-                    'info': fee,
-                    'maker': self.safe_number(fee, 'maker_fee'),
-                    'taker': self.safe_number(fee, 'taker_fee'),
+                    'info': feeEntry,
+                    'maker': self.safe_number(feeEntry, 'maker_fee'),
+                    'taker': self.safe_number(feeEntry, 'taker_fee'),
                 }
             elif instrumentType == 'option':
                 optionFee = {
-                    'info': fee,
-                    'maker': self.safe_number(fee, 'maker_fee'),
-                    'taker': self.safe_number(fee, 'taker_fee'),
+                    'info': feeEntry,
+                    'maker': self.safe_number(feeEntry, 'maker_fee'),
+                    'taker': self.safe_number(feeEntry, 'taker_fee'),
                 }
         parsedFees = {}
         symbols = self.symbols
@@ -1758,11 +1766,11 @@ class deribit(Exchange, ImplicitAPI):
                 'maker': market['maker'],
                 'taker': market['taker'],
             }
-            if market['swap'] is True:
+            if self.safe_bool(market, 'swap', False):
                 fee = self.extend(fee, perpetualFee)
-            elif market['future'] is True:
+            elif self.safe_bool(market, 'future', False):
                 fee = self.extend(fee, futureFee)
-            elif market['option'] is True:
+            elif self.safe_bool(market, 'option', False):
                 fee = self.extend(fee, optionFee)
             parsedFees[symbol] = fee
         return parsedFees
@@ -1999,7 +2007,7 @@ class deribit(Exchange, ImplicitAPI):
         #     }
         #
         result = self.safe_dict(response, 'result', {})
-        return self.parse_order(result, market)
+        return self.parse_order(self.extend({}, result), market)
 
     def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -2056,8 +2064,8 @@ class deribit(Exchange, ImplicitAPI):
         isStopOrder = isStopLossOrder or isTakeProfitOrder
         isLimitOrder = (type == 'limit') or isStopLimit or isTakeLimit
         isMarketOrder = (type == 'market') or isStopMarket or isTakeMarket
-        exchangeSpecificPostOnly = self.safe_value(params, 'post_only')
-        postOnly = self.is_post_only(isMarketOrder, exchangeSpecificPostOnly, params)
+        exchangeSpecificPostOnly = self.safe_bool(params, 'post_only')
+        postOnly = self.is_post_only(isMarketOrder, exchangeSpecificPostOnly is True, params)
         if isLimitOrder:
             request['type'] = 'limit'
             request['price'] = self.price_to_precision(symbol, price)
@@ -2156,9 +2164,7 @@ class deribit(Exchange, ImplicitAPI):
         #     }
         #
         result = self.safe_dict(response, 'result', {})
-        order = self.safe_value(result, 'order')
-        trades = self.safe_list(result, 'trades', [])
-        order['trades'] = trades
+        order = self.extend(self.safe_dict(result, 'order'), {'trades': self.safe_list(result, 'trades', [])})
         return self.parse_order(order, market)
 
     def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
@@ -2194,16 +2200,14 @@ class deribit(Exchange, ImplicitAPI):
             request['price'] = self.price_to_precision(symbol, price)
         trailingAmount = self.safe_string_2(params, 'trailingAmount', 'trigger_offset')
         isTrailingAmountOrder = trailingAmount is not None
-        paramsOmitted = params
+        paramsOmitted = self.omit(params, [])
         if isTrailingAmountOrder:
-            paramsOmitted = self.omit(params, 'trigger_offset')
+            paramsOmitted = self.omit(paramsOmitted, 'trigger_offset')
         if isTrailingAmountOrder:
             request['trigger_offset'] = self.parse_to_numeric(trailingAmount)
         response = self.privateGetEdit(self.extend(request, paramsOmitted))
         result = self.safe_dict(response, 'result', {})
-        order = self.safe_value(result, 'order')
-        trades = self.safe_list(result, 'trades', [])
-        order['trades'] = trades
+        order = self.extend(self.safe_dict(result, 'order'), {'trades': self.safe_list(result, 'trades', [])})
         return self.parse_order(order)
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -2224,7 +2228,7 @@ class deribit(Exchange, ImplicitAPI):
         }
         response = self.privateGetCancel(self.extend(request, params))
         result = self.safe_dict(response, 'result', {})
-        return self.parse_order(result)
+        return self.parse_order(self.extend({}, result))
 
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -2662,8 +2666,7 @@ class deribit(Exchange, ImplicitAPI):
         #
         contract = self.safe_string(position, 'instrument_name')
         marketResolved = self.safe_market(contract, market)
-        side = self.safe_string(position, 'direction')
-        side = 'long' if (side == 'buy') else 'short'
+        side = 'long' if (self.safe_string(position, 'direction') == 'buy') else 'short'
         unrealizedPnl = self.safe_string(position, 'floating_profit_loss')
         initialMarginString = self.safe_string(position, 'initial_margin')
         notionalString = self.safe_string(position, 'size_currency')
@@ -3168,18 +3171,21 @@ class deribit(Exchange, ImplicitAPI):
         duration = self.parse_timeframe(eachItemDuration) * 1000
         now = self.milliseconds()
         month = 30 * 24 * 60 * 60 * 1000
-        defaultSince = now - month
-        sinceResolved = defaultSince if (since is None) else since
-        time = now if (since is None) else since + month
+        sinceResolved = (now - month) if (since is None) else since
+        time = now
+        if since is not None:
+            time = self.parse_to_int(since + month)
         request = {
             'instrument_name': market['id'],
             'start_timestamp': sinceResolved - 1,
         }
         until = self.safe_integer_2(paramsPaginate, 'until', 'end_timestamp')
         paramsUntil = self.omit(paramsPaginate, ['until']) if (until is not None) else paramsPaginate
-        endTimestamp = until if (until is not None) else time
+        endTimestamp = time
+        if until is not None:
+            endTimestamp = self.parse_to_int(until)
         request['end_timestamp'] = endTimestamp
-        isPaginationCall = ('isDeribitPaginationCall' in paramsUntil)
+        isPaginationCall = self.safe_bool(paramsUntil, 'isDeribitPaginationCall', False)
         paramsOmitted = paramsUntil
         if isPaginationCall:
             paramsOmitted = self.omit(paramsUntil, 'isDeribitPaginationCall')
@@ -3207,12 +3213,12 @@ class deribit(Exchange, ImplicitAPI):
         rates = []
         result = self.safe_list(response, 'result', [])
         for i in range(0, len(result)):
-            fr = self.safe_dict(result, i)
+            fr = self.safe_dict(result, i, {})
             rate = self.parse_funding_rate(fr, market)
             rates.append(rate)
         return self.filter_by_symbol_since_limit(rates, symbol, sinceResolved, limit)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #   {
         #       "jsonrpc":"2.0",
@@ -3274,8 +3280,8 @@ class deribit(Exchange, ImplicitAPI):
         if paginate:
             return self.fetch_paginated_call_cursor('fetchLiquidations', symbol, since, limit, paramsPaginate, 'continuation', 'continuation', None)
         market = self.market(symbol)
-        if market['spot'] is True:
-            raise NotSupported(self.id + ' fetchLiquidations() does not support ' + market['type'] + ' markets')
+        if self.safe_bool(market, 'spot', False):
+            raise NotSupported(self.id + ' fetchLiquidations() does not support ' + self.safe_string(market, 'type', '') + ' markets')
         request = {
             'instrument_name': market['id'],
             'type': 'bankruptcy',
@@ -3316,16 +3322,14 @@ class deribit(Exchange, ImplicitAPI):
         return self.parse_liquidations(settlementsWithCursor, market, since, limit)
 
     def add_pagination_cursor_to_result(self, cursor: Str, data: list) -> list:
-        if cursor is not None:
-            dataLength = len(data)
-            if dataLength > 0:
-                first = data[0]
-                last = data[dataLength - 1]
-                first['continuation'] = cursor
-                last['continuation'] = cursor
-                data[0] = first
-                data[dataLength - 1] = last
-        return data
+        dataLength = len(data)
+        withCursor = []
+        for i in range(0, dataLength):
+            if (cursor is not None) and ((i == 0) or (i == dataLength - 1)):
+                withCursor.append(self.extend(self.safe_dict(data, i, {}), {'continuation': cursor}))
+            else:
+                withCursor.append(self.safe_dict(data, i, {}))
+        return withCursor
 
     def fetch_my_liquidations(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
         """
@@ -3344,8 +3348,8 @@ class deribit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
-            raise NotSupported(self.id + ' fetchMyLiquidations() does not support ' + market['type'] + ' markets')
+        if self.safe_bool(market, 'spot', False):
+            raise NotSupported(self.id + ' fetchMyLiquidations() does not support ' + self.safe_string(market, 'type', '') + ' markets')
         request = {
             'instrument_name': market['id'],
             'type': 'bankruptcy',
@@ -3709,7 +3713,7 @@ class deribit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not self.safe_bool(market, 'contract', False):
             raise BadRequest(self.id + ' fetchOpenInterest() supports contract markets only')
         request = {
             'instrument_name': market['id'],
@@ -3781,7 +3785,7 @@ class deribit(Exchange, ImplicitAPI):
         openInterest = self.safe_number(interest, 'open_interest')
         openInterestAmount = None
         openInterestValue = None
-        if (marketResolved['option'] is True) or ((marketResolved['future'] is True) and (marketResolved['linear'] is True)):
+        if (self.safe_bool(marketResolved, 'option', False)) or ((self.safe_bool(marketResolved, 'future', False)) and (self.safe_bool(marketResolved, 'linear', False))):
             openInterestAmount = openInterest
         else:
             openInterestValue = openInterest
@@ -3794,7 +3798,7 @@ class deribit(Exchange, ImplicitAPI):
             'info': interest,
         }, marketResolved)
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
     def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
@@ -3827,7 +3831,7 @@ class deribit(Exchange, ImplicitAPI):
         url = apiUrl + request
         return {'url': url, 'method': method, 'body': None, 'headers': None}
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if (response is None) or (response is None):
             return None  # fallback to default error handler
         #

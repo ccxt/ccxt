@@ -5,7 +5,7 @@ import { sha512 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/p2b.js';
 import { InsufficientFunds, AuthenticationError, BadRequest, ExchangeNotAvailable, ArgumentsRequired, ExchangeError, RateLimitExceeded } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Dict, Int, Num, OHLCV, Order, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, Market, NullableDict, Endpoint, OrderBook } from './base/types.js';
+import type { Balances, Dict, Int, Num, OHLCV, Order, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, Market, NullableDict, Endpoint, OrderBook, Bool } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -14,7 +14,7 @@ import type { Balances, Dict, Int, Num, OHLCV, Order, OrderSide, OrderType, Str,
  * @augments Exchange
  */
 export default class p2b extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'p2b',
             'name': 'p2b',
@@ -248,7 +248,7 @@ export default class p2b extends Exchange {
                     'fetchMyTrades': {
                         'marginMode': false,
                         'limit': 100,
-                        'daysBack': 100000, // todo
+                        'daysBack': 90, // 3 months
                         'untilDays': 1,
                         'symbolRequired': true,
                     },
@@ -264,8 +264,8 @@ export default class p2b extends Exchange {
                     'fetchClosedOrders': {
                         'marginMode': false,
                         'limit': 100,
-                        'daysBack': 100000, // todo
-                        'daysBackCanceled': 1 / 12, // todo
+                        'daysBack': 90, // 3 months
+                        'daysBackCanceled': undefined, // the orders history endpoint returns only filled or partially filled orders
                         'untilDays': 1,
                         'trigger': false,
                         'trailing': false,
@@ -389,7 +389,7 @@ export default class p2b extends Exchange {
         if ((base === undefined) || (quote === undefined)) {
             return undefined;
         }
-        const limits = this.safeDict (market, 'limits');
+        const limits: Dict = this.safeDict (market, 'limits', {});
         const maxAmount = this.safeString (limits, 'max_amount');
         const maxPrice = this.safeString (limits, 'max_price');
         return {
@@ -528,7 +528,7 @@ export default class p2b extends Exchange {
         return this.parseTicker (result, market);
     }
 
-    override parseTicker (ticker: any, market: Market = undefined) {
+    override parseTicker (ticker: NullableDict, market: Market = undefined): Ticker {
         //
         // parseTickers
         //
@@ -561,10 +561,7 @@ export default class p2b extends Exchange {
         //    }
         //
         const timestamp = this.safeIntegerProduct (ticker, 'at', 1000);
-        let tickerInner = ticker;
-        if ('ticker' in ticker) {
-            tickerInner = this.safeDict (ticker, 'ticker');
-        }
+        const tickerInner = this.safeDict (ticker, 'ticker', ticker);
         const last = this.safeString (tickerInner, 'last');
         return this.safeTicker ({
             'symbol': this.safeString (market, 'symbol'),
@@ -788,7 +785,7 @@ export default class p2b extends Exchange {
             'interval': timeframe,
         };
         if (limit !== undefined) {
-            request['limit'] = limit;
+            request['limit'] = Math.min (limit, 500);
         }
         const response = await this.publicGetMarketKline (this.extend (request, params));
         //
@@ -874,7 +871,7 @@ export default class p2b extends Exchange {
         return this.parseBalance (result);
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         //
         //    {
         //        "USDT": {
@@ -893,7 +890,7 @@ export default class p2b extends Exchange {
         const keys = Object.keys (response);
         for (let i = 0; i < keys.length; i++) {
             const currencyId = keys[i];
-            const balance = this.safeDict (response, currencyId);
+            const balance: Dict = this.safeDict (response, currencyId, {});
             const code = this.safeCurrencyCode (currencyId);
             const used = this.safeString (balance, 'freeze');
             const available = this.safeString (balance, 'available');
@@ -957,7 +954,7 @@ export default class p2b extends Exchange {
         //    }
         //
         const result = this.safeDict (response, 'result') as Dict;
-        return this.parseOrder (result, market);
+        return this.parseOrder (this.extend ({}, result), market);
     }
 
     /**
@@ -1006,7 +1003,7 @@ export default class p2b extends Exchange {
         //    }
         //
         const result = this.safeDict (response, 'result') as Dict;
-        return this.parseOrder (result);
+        return this.parseOrder (this.extend ({}, result));
     }
 
     /**
@@ -1146,24 +1143,24 @@ export default class p2b extends Exchange {
         }
         const untilParam = this.safeInteger (params, 'until');
         const paramsOmitted: Dict = this.omit (params, 'until');
-        let until: Int = undefined;
-        let sinceResolved: Int = 0;
+        let until = 0;
+        let sinceResolved = 0;
         if (untilParam !== undefined) {
-            until = untilParam;
+            until = this.parseToInt (untilParam);
             if (since !== undefined) {
                 if ((untilParam - since) > 86400000) {
                     throw new BadRequest (this.id + ' fetchMyTrades () the time between since and params["until"] cannot be greater than 24 hours');
                 }
-                sinceResolved = since;
+                sinceResolved = this.parseToInt (since);
             } else {
                 sinceResolved = untilParam - 86400000;
             }
         } else if (since !== undefined) {
-            until = since + 86400000;
-            sinceResolved = since;
+            until = this.parseToInt (since + 86400000);
+            sinceResolved = this.parseToInt (since);
         } else {
             const now = this.milliseconds ();
-            until = now;
+            until = this.parseToInt (now);
             sinceResolved = now - 86400000;
         }
         const market = this.market (symbol);
@@ -1234,24 +1231,24 @@ export default class p2b extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        let until: Int = undefined;
-        let sinceResolved: Int = 0;
+        let until = 0;
+        let sinceResolved = 0;
         if (untilParam !== undefined) {
-            until = untilParam;
+            until = this.parseToInt (untilParam);
             if (since !== undefined) {
                 if ((untilParam - since) > 86400000) {
                     throw new BadRequest (this.id + ' fetchClosedOrders () the time between since and params["until"] cannot be greater than 24 hours');
                 }
-                sinceResolved = since;
+                sinceResolved = this.parseToInt (since);
             } else {
                 sinceResolved = untilParam - 86400000;
             }
         } else if (since !== undefined) {
-            until = since + 86400000;
-            sinceResolved = since;
+            until = this.parseToInt (since + 86400000);
+            sinceResolved = this.parseToInt (since);
         } else {
             const now = this.milliseconds ();
-            until = now;
+            until = this.parseToInt (now);
             sinceResolved = now - 86400000;
         }
         const sinceSec = this.parseToInt (sinceResolved / 1000);
@@ -1382,17 +1379,19 @@ export default class p2b extends Exchange {
         }
         const baseUrl: string = baseApiUrl;
         let url = baseUrl + '/' + this.implodeParams (path, params);
-        const paramsOmitted: Dict = this.omit (params, this.extractParams (path));
+        let paramsOmitted: Dict = this.omit (params, this.extractParams (path));
         if (method === 'GET') {
             if (Object.keys (paramsOmitted).length > 0) {
                 url += '?' + this.urlencode (paramsOmitted);
             }
         }
         if (apiName === 'private') {
-            paramsOmitted['request'] = '/api/v2/' + path;
             // p2b rejects a repeated nonce within 10 seconds (error 1016) — a dedup window, not a server-time check, so the counter drifting ahead of the clock under bursts is harmless
             // the nonce deliberately stays on the second-resolution base nonce: the venue documents second-scale (int32-range) nonce values and millisecond nonces are unverified against the live API
-            paramsOmitted['nonce'] = this.incrementingNonce ().toString ();
+            paramsOmitted = this.extend (paramsOmitted, {
+                'request': '/api/v2/' + path,
+                'nonce': this.incrementingNonce ().toString (),
+            });
             const payload = this.stringToBase64 (this.json (paramsOmitted));  // Body json encoded in base64
             const headersSigned: NullableDict = {
                 'Content-Type': 'application/json',
@@ -1406,7 +1405,7 @@ export default class p2b extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
