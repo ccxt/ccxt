@@ -7,102 +7,132 @@
 
 package ccxt
 
-func (this *BitteamCore) HistoryGetApiTwHistoryPairNameResolution(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("historyGetApiTwHistoryPairNameResolution", args...)
+// HistoryGetApiTwHistoryPairNameResolution returns a channel that yields a JSON object.
+func (this *Bitteam) HistoryGetApiTwHistoryPairNameResolution(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("api/tw/history/{pairName}/{resolution}", []string{"history"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiAsset(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiAsset", args...)
+// PublicGetTradeApiAsset returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiAsset(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/asset", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiCurrencies", args...)
+// PublicGetTradeApiCurrencies returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/currencies", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiOrderbooksSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiOrderbooksSymbol", args...)
+// PublicGetTradeApiOrderbooksSymbol returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiOrderbooksSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/orderbooks/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiOrders", args...)
+// PublicGetTradeApiOrders returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/orders", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiPairName(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiPairName", args...)
+// PublicGetTradeApiPairName returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiPairName(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/pair/{name}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiPairs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiPairs", args...)
+// PublicGetTradeApiPairs returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiPairs(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/pairs", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiPairsPrecisions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiPairsPrecisions", args...)
+// PublicGetTradeApiPairsPrecisions returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiPairsPrecisions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/pairs/precisions", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiRates(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiRates", args...)
+// PublicGetTradeApiRates returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiRates(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/rates", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiTradeId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiTradeId", args...)
+// PublicGetTradeApiStats returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiStats(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/stats", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiTrades", args...)
+// PublicGetTradeApiTradeId returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiTradeId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/trade/{id}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiCcxtPairs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiCcxtPairs", args...)
+// PublicGetTradeApiTrades returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/trades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiCmcAssets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiCmcAssets", args...)
+// PublicGetTradeApiCcxtPairs returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiCcxtPairs(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/ccxt/pairs", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiCmcOrderbookPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiCmcOrderbookPair", args...)
+// PublicGetTradeApiCmcAssets returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiCmcAssets(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/cmc/assets", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiCmcSummary(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiCmcSummary", args...)
+// PublicGetTradeApiCmcOrderbookPair returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiCmcOrderbookPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/cmc/orderbook/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiCmcTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiCmcTicker", args...)
+// PublicGetTradeApiCmcSummary returns a channel that yields a JSON array.
+func (this *Bitteam) PublicGetTradeApiCmcSummary(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trade/api/cmc/summary", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PublicGetTradeApiCmcTradesPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradeApiCmcTradesPair", args...)
+// PublicGetTradeApiCmcTicker returns a channel that yields a JSON object.
+func (this *Bitteam) PublicGetTradeApiCmcTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/cmc/ticker", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PrivateGetTradeApiCcxtBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeApiCcxtBalance", args...)
+// PublicGetTradeApiCmcTradesPair returns a channel that yields a JSON array.
+func (this *Bitteam) PublicGetTradeApiCmcTradesPair(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trade/api/cmc/trades/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PrivateGetTradeApiCcxtOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeApiCcxtOrderId", args...)
+// PrivateGetTradeApiCcxtBalance returns a channel that yields a JSON object.
+func (this *Bitteam) PrivateGetTradeApiCcxtBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/ccxt/balance", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PrivateGetTradeApiCcxtOrdersOfUser(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeApiCcxtOrdersOfUser", args...)
+// PrivateGetTradeApiCcxtOrderId returns a channel that yields a JSON object.
+func (this *Bitteam) PrivateGetTradeApiCcxtOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/ccxt/order/{id}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PrivateGetTradeApiCcxtTradesOfUser(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeApiCcxtTradesOfUser", args...)
+// PrivateGetTradeApiCcxtOrdersOfUser returns a channel that yields a JSON object.
+func (this *Bitteam) PrivateGetTradeApiCcxtOrdersOfUser(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/ccxt/ordersOfUser", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PrivateGetTradeApiTransactionsOfUser(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeApiTransactionsOfUser", args...)
+// PrivateGetTradeApiCcxtTradesOfUser returns a channel that yields a JSON object.
+func (this *Bitteam) PrivateGetTradeApiCcxtTradesOfUser(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/ccxt/tradesOfUser", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PrivatePostTradeApiCcxtCancelAllOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTradeApiCcxtCancelAllOrder", args...)
+// PrivateGetTradeApiTransactionsOfUser returns a channel that yields a JSON object.
+func (this *Bitteam) PrivateGetTradeApiTransactionsOfUser(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/transactionsOfUser", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PrivatePostTradeApiCcxtCancelorder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTradeApiCcxtCancelorder", args...)
+// PrivatePostTradeApiCcxtCancelAllOrder returns a channel that yields a JSON object.
+func (this *Bitteam) PrivatePostTradeApiCcxtCancelAllOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/ccxt/cancel-all-order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitteamCore) PrivatePostTradeApiCcxtOrdercreate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTradeApiCcxtOrdercreate", args...)
+// PrivatePostTradeApiCcxtCancelorder returns a channel that yields a JSON object.
+func (this *Bitteam) PrivatePostTradeApiCcxtCancelorder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/ccxt/cancelorder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostTradeApiCcxtOrdercreate returns a channel that yields a JSON object.
+func (this *Bitteam) PrivatePostTradeApiCcxtOrdercreate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/api/ccxt/ordercreate", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

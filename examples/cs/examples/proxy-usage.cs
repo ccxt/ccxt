@@ -5,7 +5,7 @@ namespace examples;
 
 partial class Examples
 {
-// ABOUT CCXT PROXIES, READ MORE AT: https://docs.ccxt.com/#/README?id=proxy
+// ABOUT CCXT PROXIES, READ MORE AT: https://docs.ccxt.com/README?id=proxy
     async public Task proxyUsage_proxyUrl()
     {
         var myEx = new ccxt.kucoin();
@@ -37,7 +37,7 @@ partial class Examples
         await myEx.loadMarkets();
         while (true)
         {
-            var ticker = await myEx.watchTicker("BTC/USDT");
+            var ticker = await myEx.WatchTicker("BTC/USDT");
             Console.WriteLine(ticker);
         }
     }

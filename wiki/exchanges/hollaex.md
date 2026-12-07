@@ -5,6 +5,7 @@
 **Kind**: global class  
 **Extends**: <code>Exchange</code>  
 
+* [fetchStatus](#fetchstatus)
 * [fetchMarkets](#fetchmarkets)
 * [fetchCurrencies](#fetchcurrencies)
 * [fetchOrderBooks](#fetchorderbooks)
@@ -14,6 +15,7 @@
 * [fetchTrades](#fetchtrades)
 * [fetchTradingFees](#fetchtradingfees)
 * [fetchOHLCV](#fetchohlcv)
+* [fetchConvertQuote](#fetchconvertquote)
 * [fetchBalance](#fetchbalance)
 * [fetchOpenOrder](#fetchopenorder)
 * [fetchOpenOrders](#fetchopenorders)
@@ -36,6 +38,26 @@
 * [watchOrders](#watchorders)
 * [watchBalance](#watchbalance)
 
+<a name="fetchStatus" id="fetchstatus"></a>
+
+### fetchStatus{docsify-ignore}
+the latest known information on the availability of the exchange API
+
+**Kind**: instance method of [<code>hollaex</code>](#hollaex)  
+**Returns**: <code>object</code> - a [status structure](https://docs.ccxt.com/?id=exchange-status-structure)
+
+**See**: https://apidocs.hollaex.com/#health  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hollaex.fetchStatus (params?)
+```
+
+
 <a name="fetchMarkets" id="fetchmarkets"></a>
 
 ### fetchMarkets{docsify-ignore}
@@ -52,7 +74,7 @@ retrieves data on all markets for hollaex
 
 
 ```javascript
-hollaex.fetchMarkets ([params])
+hollaex.fetchMarkets (params?)
 ```
 
 
@@ -72,7 +94,7 @@ fetches all available currencies on an exchange
 
 
 ```javascript
-hollaex.fetchCurrencies ([params])
+hollaex.fetchCurrencies (params?)
 ```
 
 
@@ -88,13 +110,13 @@ fetches information on open orders with bid (buy) and ask (sell) prices, volumes
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
-| symbols | <code>Array&lt;string&gt;</code>, <code>undefined</code> | Yes | not used by hollaex fetchOrderBooks () |
-| limit | <code>int</code> | No | not used by hollaex fetchOrderBooks () |
+| symbols | <code>Array&lt;string&gt;</code>, <code>undefined</code> | Yes | not used by fetchOrderBooks () |
+| limit | <code>int</code> | No | not used by fetchOrderBooks () |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 
 ```javascript
-hollaex.fetchOrderBooks (symbols[, limit, params])
+hollaex.fetchOrderBooks (symbols, limit?, params?)
 ```
 
 
@@ -104,7 +126,7 @@ hollaex.fetchOrderBooks (symbols[, limit, params])
 fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
 **Kind**: instance method of [<code>hollaex</code>](#hollaex)  
-**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure) indexed by market symbols
+**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
 
 **See**: https://apidocs.hollaex.com/#orderbook  
 
@@ -116,7 +138,7 @@ fetches information on open orders with bid (buy) and ask (sell) prices, volumes
 
 
 ```javascript
-hollaex.fetchOrderBook (symbol[, limit, params])
+hollaex.fetchOrderBook (symbol, limit?, params?)
 ```
 
 
@@ -137,7 +159,7 @@ fetches a price ticker, a statistical calculation with the information calculate
 
 
 ```javascript
-hollaex.fetchTicker (symbol[, params])
+hollaex.fetchTicker (symbol, params?)
 ```
 
 
@@ -158,7 +180,7 @@ fetches price tickers for multiple markets, statistical information calculated o
 
 
 ```javascript
-hollaex.fetchTickers (symbols[, params])
+hollaex.fetchTickers (symbols, params?)
 ```
 
 
@@ -181,7 +203,7 @@ get the list of most recent trades for a particular symbol
 
 
 ```javascript
-hollaex.fetchTrades (symbol[, since, limit, params])
+hollaex.fetchTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -201,7 +223,7 @@ fetch the trading fees for multiple markets
 
 
 ```javascript
-hollaex.fetchTradingFees ([params])
+hollaex.fetchTradingFees (params?)
 ```
 
 
@@ -226,7 +248,31 @@ hollaex has large gaps between candles, so it's recommended to specify since
 
 
 ```javascript
-hollaex.fetchOHLCV (symbol, timeframe[, since, limit, params])
+hollaex.fetchOHLCV (symbol, timeframe, since?, limit?, params?)
+```
+
+
+<a name="fetchConvertQuote" id="fetchconvertquote"></a>
+
+### fetchConvertQuote{docsify-ignore}
+fetch a quote for converting from one currency to another
+
+**Kind**: instance method of [<code>hollaex</code>](#hollaex)  
+**Returns**: <code>object</code> - a [conversion structure](https://docs.ccxt.com/?id=conversion-structure)
+
+**See**: https://apidocs.hollaex.com/#convert-quote  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| fromCode | <code>string</code> | Yes | the currency that you want to sell and convert from |
+| toCode | <code>string</code> | Yes | the currency that you want to buy and convert into |
+| amount | <code>float</code> | No | how much you want to trade in units of the from currency |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.receiving_amount | <code>float</code> | No | the amount to receive in units of the to currency, instead of amount |
+
+
+```javascript
+hollaex.fetchConvertQuote (fromCode, toCode, amount?, params?)
 ```
 
 
@@ -246,7 +292,7 @@ query for balance and get the amount of funds available for trading or funds loc
 
 
 ```javascript
-hollaex.fetchBalance ([params])
+hollaex.fetchBalance (params?)
 ```
 
 
@@ -263,12 +309,12 @@ fetch an open order by it's id
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | id | <code>string</code> | Yes | order id |
-| symbol | <code>string</code> | Yes | not used by hollaex fetchOpenOrder () |
+| symbol | <code>string</code> | Yes | not used by fetchOpenOrder () |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 
 ```javascript
-hollaex.fetchOpenOrder (id, symbol[, params])
+hollaex.fetchOpenOrder (id, symbol, params?)
 ```
 
 
@@ -291,7 +337,7 @@ fetch all unfilled currently open orders
 
 
 ```javascript
-hollaex.fetchOpenOrders (symbol[, since, limit, params])
+hollaex.fetchOpenOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -314,7 +360,7 @@ fetches information on multiple closed orders made by the user
 
 
 ```javascript
-hollaex.fetchClosedOrders (symbol[, since, limit, params])
+hollaex.fetchClosedOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -336,7 +382,7 @@ fetches information on an order made by the user
 
 
 ```javascript
-hollaex.fetchOrder (id, symbol[, params])
+hollaex.fetchOrder (id, symbol, params?)
 ```
 
 
@@ -359,7 +405,7 @@ fetches information on multiple orders made by the user
 
 
 ```javascript
-hollaex.fetchOrders (symbol[, since, limit, params])
+hollaex.fetchOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -386,7 +432,7 @@ create a trade order
 
 
 ```javascript
-hollaex.createOrder (symbol, type, side, amount[, price, params])
+hollaex.createOrder (symbol, type, side, amount, price?, params?)
 ```
 
 
@@ -408,7 +454,7 @@ cancels an open order
 
 
 ```javascript
-hollaex.cancelOrder (id, symbol[, params])
+hollaex.cancelOrder (id, symbol, params?)
 ```
 
 
@@ -429,7 +475,7 @@ cancel all open orders in a market
 
 
 ```javascript
-hollaex.cancelAllOrders (symbol[, params])
+hollaex.cancelAllOrders (symbol, params?)
 ```
 
 
@@ -452,7 +498,7 @@ fetch all trades made by the user
 
 
 ```javascript
-hollaex.fetchMyTrades (symbol[, since, limit, params])
+hollaex.fetchMyTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -473,7 +519,7 @@ fetch deposit addresses for multiple currencies and chain types
 
 
 ```javascript
-hollaex.fetchDepositAddresses (codes[, params])
+hollaex.fetchDepositAddresses (codes, params?)
 ```
 
 
@@ -496,7 +542,7 @@ fetch all deposits made to an account
 
 
 ```javascript
-hollaex.fetchDeposits (code[, since, limit, params])
+hollaex.fetchDeposits (code, since?, limit?, params?)
 ```
 
 
@@ -518,7 +564,7 @@ fetch data on a currency withdrawal via the withdrawal id
 
 
 ```javascript
-hollaex.fetchWithdrawal (id, code[, params])
+hollaex.fetchWithdrawal (id, code, params?)
 ```
 
 
@@ -541,7 +587,7 @@ fetch all withdrawals made from an account
 
 
 ```javascript
-hollaex.fetchWithdrawals (code[, since, limit, params])
+hollaex.fetchWithdrawals (code, since?, limit?, params?)
 ```
 
 
@@ -560,12 +606,12 @@ make a withdrawal
 | code | <code>string</code> | Yes | unified currency code |
 | amount | <code>float</code> | Yes | the amount to withdraw |
 | address | <code>string</code> | Yes | the address to withdraw to |
-| tag | <code>string</code> | Yes |  |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.tag | <code>string</code> | No | memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies'] |
 
 
 ```javascript
-hollaex.withdraw (code, amount, address, tag[, params])
+hollaex.withdraw (code, amount, address, params?)
 ```
 
 
@@ -586,7 +632,7 @@ fetch deposit and withdraw fees
 
 
 ```javascript
-hollaex.fetchDepositWithdrawFees (codes[, params])
+hollaex.fetchDepositWithdrawFees (codes, params?)
 ```
 
 
@@ -596,7 +642,7 @@ hollaex.fetchDepositWithdrawFees (codes[, params])
 watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
 **Kind**: instance method of [<code>hollaex</code>](#hollaex)  
-**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure) indexed by market symbols
+**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
 
 **See**: https://apidocs.hollaex.com/#sending-receiving-messages  
 
@@ -608,7 +654,7 @@ watches information on open orders with bid (buy) and ask (sell) prices, volumes
 
 
 ```javascript
-hollaex.watchOrderBook (symbol[, limit, params])
+hollaex.watchOrderBook (symbol, limit?, params?)
 ```
 
 
@@ -631,7 +677,7 @@ get the list of most recent trades for a particular symbol
 
 
 ```javascript
-hollaex.watchTrades (symbol[, since, limit, params])
+hollaex.watchTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -654,7 +700,7 @@ watches information on multiple trades made by the user
 
 
 ```javascript
-hollaex.watchMyTrades (symbol[, since, limit, params])
+hollaex.watchMyTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -677,7 +723,7 @@ watches information on multiple orders made by the user
 
 
 ```javascript
-hollaex.watchOrders (symbol[, since, limit, params])
+hollaex.watchOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -697,6 +743,6 @@ watch balance and get the amount of funds available for trading or funds locked 
 
 
 ```javascript
-hollaex.watchBalance ([params])
+hollaex.watchBalance (params?)
 ```
 

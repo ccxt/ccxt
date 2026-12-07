@@ -7,3154 +7,4152 @@
 
 package ccxt
 
-func (this *BinanceCore) SapiGetCopyTradingFuturesUserStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetCopyTradingFuturesUserStatus", args...)
+// SapiGetCopyTradingFuturesUserStatus returns a channel that yields a JSON object.
+func (this *Binance) SapiGetCopyTradingFuturesUserStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copyTrading/futures/userStatus", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) SapiGetCopyTradingFuturesLeadSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetCopyTradingFuturesLeadSymbol", args...)
+// SapiGetCopyTradingFuturesLeadSymbol returns a channel that yields a JSON object.
+func (this *Binance) SapiGetCopyTradingFuturesLeadSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copyTrading/futures/leadSymbol", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) SapiGetSystemStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSystemStatus", args...)
+// SapiGetSystemStatus returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSystemStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetSystemStatus", args...))
 }
 
-func (this *BinanceCore) SapiGetAccountSnapshot(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAccountSnapshot", args...)
+// SapiGetAccountSnapshot returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAccountSnapshot(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accountSnapshot", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(240)}))
 }
 
-func (this *BinanceCore) SapiGetAccountInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAccountInfo", args...)
+// SapiGetAccountInfo returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAccountInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAccountInfo", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginAsset(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginAsset", args...)
+// SapiGetMarginAsset returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginAsset(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/asset", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginPair", args...)
+// SapiGetMarginPair returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/pair", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginAllAssets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginAllAssets", args...)
+// SapiGetMarginAllAssets returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginAllAssets(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetMarginAllAssets", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginAllPairs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginAllPairs", args...)
+// SapiGetMarginAllPairs returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginAllPairs(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetMarginAllPairs", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginPriceIndex(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginPriceIndex", args...)
+// SapiGetMarginPriceIndex returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginPriceIndex(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/priceIndex", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetSpotDelistSchedule(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSpotDelistSchedule", args...)
+// SapiGetSpotDelistSchedule returns a channel that yields a JSON array.
+func (this *Binance) SapiGetSpotDelistSchedule(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("spot/delist-schedule", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BinanceCore) SapiGetAssetAssetDividend(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAssetAssetDividend", args...)
+// SapiGetAssetAssetDividend returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAssetAssetDividend(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset/assetDividend", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetAssetDribblet(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAssetDribblet", args...)
+// SapiGetAssetDribblet returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAssetDribblet(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAssetDribblet", args...))
 }
 
-func (this *BinanceCore) SapiGetAssetTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAssetTransfer", args...)
+// SapiGetAssetTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAssetTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAssetTransfer", args...))
 }
 
-func (this *BinanceCore) SapiGetAssetAssetDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAssetAssetDetail", args...)
+// SapiGetAssetAssetDetail returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAssetAssetDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAssetAssetDetail", args...))
 }
 
-func (this *BinanceCore) SapiGetAssetTradeFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAssetTradeFee", args...)
+// SapiGetAssetTradeFee returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAssetTradeFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAssetTradeFee", args...))
 }
 
-func (this *BinanceCore) SapiGetAssetLedgerTransferCloudMiningQueryByPage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAssetLedgerTransferCloudMiningQueryByPage", args...)
+// SapiGetAssetLedgerTransferCloudMiningQueryByPage returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAssetLedgerTransferCloudMiningQueryByPage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAssetLedgerTransferCloudMiningQueryByPage", args...))
 }
 
-func (this *BinanceCore) SapiGetAssetConvertTransferQueryByPage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAssetConvertTransferQueryByPage", args...)
+// SapiGetAssetConvertTransferQueryByPage returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAssetConvertTransferQueryByPage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAssetConvertTransferQueryByPage", args...))
 }
 
-func (this *BinanceCore) SapiGetAssetWalletBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAssetWalletBalance", args...)
+// SapiGetAssetWalletBalance returns a channel that yields a JSON array.
+func (this *Binance) SapiGetAssetWalletBalance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("asset/wallet/balance", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *BinanceCore) SapiGetAssetCustodyTransferHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAssetCustodyTransferHistory", args...)
+// SapiGetAssetCustodyTransferHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAssetCustodyTransferHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset/custody/transfer-history", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *BinanceCore) SapiGetMarginBorrowRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginBorrowRepay", args...)
+// SapiGetMarginBorrowRepay returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginBorrowRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/borrow-repay", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginLoan(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginLoan", args...)
+// SapiGetMarginLoan returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginLoan(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/loan", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginRepay", args...)
+// SapiGetMarginRepay returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/repay", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginAccount", args...)
+// SapiGetMarginAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/account", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginTransfer", args...)
+// SapiGetMarginTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMarginTransfer", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginInterestHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginInterestHistory", args...)
+// SapiGetMarginInterestHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginInterestHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMarginInterestHistory", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginForceLiquidationRec(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginForceLiquidationRec", args...)
+// SapiGetMarginForceLiquidationRec returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginForceLiquidationRec(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMarginForceLiquidationRec", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginOrder", args...)
+// SapiGetMarginOrder returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/order", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginOpenOrders", args...)
+// SapiGetMarginOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/openOrders", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginAllOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginAllOrders", args...)
+// SapiGetMarginAllOrders returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginAllOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/allOrders", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) SapiGetMarginMyTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginMyTrades", args...)
+// SapiGetMarginMyTrades returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginMyTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/myTrades", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginMaxBorrowable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginMaxBorrowable", args...)
+// SapiGetMarginMaxBorrowable returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginMaxBorrowable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/maxBorrowable", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) SapiGetMarginMaxTransferable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginMaxTransferable", args...)
+// SapiGetMarginMaxTransferable returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginMaxTransferable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/maxTransferable", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) SapiGetMarginTradeCoeff(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginTradeCoeff", args...)
+// SapiGetMarginTradeCoeff returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginTradeCoeff(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/tradeCoeff", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginIsolatedTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginIsolatedTransfer", args...)
+// SapiGetMarginIsolatedTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginIsolatedTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMarginIsolatedTransfer", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginIsolatedAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginIsolatedAccount", args...)
+// SapiGetMarginIsolatedAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginIsolatedAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/isolated/account", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginIsolatedPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginIsolatedPair", args...)
+// SapiGetMarginIsolatedPair returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginIsolatedPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/isolated/pair", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginIsolatedAllPairs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginIsolatedAllPairs", args...)
+// SapiGetMarginIsolatedAllPairs returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginIsolatedAllPairs(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/isolated/allPairs", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginIsolatedAccountLimit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginIsolatedAccountLimit", args...)
+// SapiGetMarginIsolatedAccountLimit returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginIsolatedAccountLimit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMarginIsolatedAccountLimit", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginInterestRateHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginInterestRateHistory", args...)
+// SapiGetMarginInterestRateHistory returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginInterestRateHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetMarginInterestRateHistory", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginOrderList", args...)
+// SapiGetMarginOrderList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginOrderList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/orderList", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginAllOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginAllOrderList", args...)
+// SapiGetMarginAllOrderList returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginAllOrderList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/allOrderList", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) SapiGetMarginOpenOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginOpenOrderList", args...)
+// SapiGetMarginOpenOrderList returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginOpenOrderList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/openOrderList", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetMarginCrossMarginData(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginCrossMarginData", args...)
+// SapiGetMarginCrossMarginData returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginCrossMarginData(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetMarginCrossMarginData", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginIsolatedMarginData(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginIsolatedMarginData", args...)
+// SapiGetMarginIsolatedMarginData returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginIsolatedMarginData(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetMarginIsolatedMarginData", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginIsolatedMarginTier(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginIsolatedMarginTier", args...)
+// SapiGetMarginIsolatedMarginTier returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginIsolatedMarginTier(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetMarginIsolatedMarginTier", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginRateLimitOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginRateLimitOrder", args...)
+// SapiGetMarginRateLimitOrder returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginRateLimitOrder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/rateLimit/order", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) SapiGetMarginDribblet(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginDribblet", args...)
+// SapiGetMarginDribblet returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginDribblet(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMarginDribblet", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginDust(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginDust", args...)
+// SapiGetMarginDust returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginDust(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMarginDust", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginCrossMarginCollateralRatio(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginCrossMarginCollateralRatio", args...)
+// SapiGetMarginCrossMarginCollateralRatio returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginCrossMarginCollateralRatio(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/crossMarginCollateralRatio", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BinanceCore) SapiGetMarginExchangeSmallLiability(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginExchangeSmallLiability", args...)
+// SapiGetMarginExchangeSmallLiability returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginExchangeSmallLiability(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetMarginExchangeSmallLiability", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginExchangeSmallLiabilityHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginExchangeSmallLiabilityHistory", args...)
+// SapiGetMarginExchangeSmallLiabilityHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginExchangeSmallLiabilityHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMarginExchangeSmallLiabilityHistory", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginNextHourlyInterestRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginNextHourlyInterestRate", args...)
+// SapiGetMarginNextHourlyInterestRate returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginNextHourlyInterestRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetMarginNextHourlyInterestRate", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginCapitalFlow(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginCapitalFlow", args...)
+// SapiGetMarginCapitalFlow returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginCapitalFlow(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/capital-flow", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BinanceCore) SapiGetMarginDelistSchedule(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginDelistSchedule", args...)
+// SapiGetMarginDelistSchedule returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginDelistSchedule(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/delist-schedule", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BinanceCore) SapiGetMarginAvailableInventory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginAvailableInventory", args...)
+// SapiGetMarginAvailableInventory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMarginAvailableInventory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMarginAvailableInventory", args...))
 }
 
-func (this *BinanceCore) SapiGetMarginLeverageBracket(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMarginLeverageBracket", args...)
+// SapiGetMarginLeverageBracket returns a channel that yields a JSON array.
+func (this *Binance) SapiGetMarginLeverageBracket(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetMarginLeverageBracket", args...))
 }
 
-func (this *BinanceCore) SapiGetLoanVipLoanableData(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanVipLoanableData", args...)
+// SapiGetLoanVipLoanableData returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanVipLoanableData(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/vip/loanable/data", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) SapiGetLoanVipCollateralData(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanVipCollateralData", args...)
+// SapiGetLoanVipCollateralData returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanVipCollateralData(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/vip/collateral/data", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) SapiGetLoanVipRequestData(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanVipRequestData", args...)
+// SapiGetLoanVipRequestData returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanVipRequestData(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetLoanVipRequestData", args...))
 }
 
-func (this *BinanceCore) SapiGetLoanVipRequestInterestRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanVipRequestInterestRate", args...)
+// SapiGetLoanVipRequestInterestRate returns a channel that yields a JSON array.
+func (this *Binance) SapiGetLoanVipRequestInterestRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetLoanVipRequestInterestRate", args...))
 }
 
-func (this *BinanceCore) SapiGetLoanIncome(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanIncome", args...)
+// SapiGetLoanIncome returns a channel that yields a JSON array.
+func (this *Binance) SapiGetLoanIncome(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetLoanIncome", args...))
 }
 
-func (this *BinanceCore) SapiGetLoanOngoingOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanOngoingOrders", args...)
+// SapiGetLoanOngoingOrders returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanOngoingOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/ongoing/orders", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) SapiGetLoanLtvAdjustmentHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanLtvAdjustmentHistory", args...)
+// SapiGetLoanLtvAdjustmentHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanLtvAdjustmentHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/ltv/adjustment/history", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) SapiGetLoanBorrowHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanBorrowHistory", args...)
+// SapiGetLoanBorrowHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanBorrowHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/borrow/history", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) SapiGetLoanRepayHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanRepayHistory", args...)
+// SapiGetLoanRepayHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanRepayHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/repay/history", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) SapiGetLoanLoanableData(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanLoanableData", args...)
+// SapiGetLoanLoanableData returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanLoanableData(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/loanable/data", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) SapiGetLoanCollateralData(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanCollateralData", args...)
+// SapiGetLoanCollateralData returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanCollateralData(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/collateral/data", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) SapiGetLoanRepayCollateralRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanRepayCollateralRate", args...)
+// SapiGetLoanRepayCollateralRate returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanRepayCollateralRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/repay/collateral/rate", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(600)}))
 }
 
-func (this *BinanceCore) SapiGetLoanFlexibleOngoingOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanFlexibleOngoingOrders", args...)
+// SapiGetLoanFlexibleOngoingOrders returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanFlexibleOngoingOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/flexible/ongoing/orders", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *BinanceCore) SapiGetLoanFlexibleBorrowHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanFlexibleBorrowHistory", args...)
+// SapiGetLoanFlexibleBorrowHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanFlexibleBorrowHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/flexible/borrow/history", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) SapiGetLoanFlexibleRepayHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanFlexibleRepayHistory", args...)
+// SapiGetLoanFlexibleRepayHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanFlexibleRepayHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/flexible/repay/history", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) SapiGetLoanFlexibleLtvAdjustmentHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanFlexibleLtvAdjustmentHistory", args...)
+// SapiGetLoanFlexibleLtvAdjustmentHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanFlexibleLtvAdjustmentHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/flexible/ltv/adjustment/history", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) SapiGetLoanVipOngoingOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanVipOngoingOrders", args...)
+// SapiGetLoanVipOngoingOrders returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanVipOngoingOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/vip/ongoing/orders", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) SapiGetLoanVipRepayHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanVipRepayHistory", args...)
+// SapiGetLoanVipRepayHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanVipRepayHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/vip/repay/history", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) SapiGetLoanVipCollateralAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLoanVipCollateralAccount", args...)
+// SapiGetLoanVipCollateralAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLoanVipCollateralAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/vip/collateral/account", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(600)}))
 }
 
-func (this *BinanceCore) SapiGetFiatOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetFiatOrders", args...)
+// SapiGetFiatOrders returns a channel that yields a JSON object.
+func (this *Binance) SapiGetFiatOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetFiatOrders", args...))
 }
 
-func (this *BinanceCore) SapiGetFiatPayments(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetFiatPayments", args...)
+// SapiGetFiatPayments returns a channel that yields a JSON object.
+func (this *Binance) SapiGetFiatPayments(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetFiatPayments", args...))
 }
 
-func (this *BinanceCore) SapiGetFuturesTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetFuturesTransfer", args...)
+// SapiGetFuturesTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiGetFuturesTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("futures/transfer", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetFuturesHistDataLink(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetFuturesHistDataLink", args...)
+// SapiGetFuturesHistDataLink returns a channel that yields a JSON object.
+func (this *Binance) SapiGetFuturesHistDataLink(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetFuturesHistDataLink", args...))
 }
 
-func (this *BinanceCore) SapiGetRebateTaxQuery(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetRebateTaxQuery", args...)
+// SapiGetRebateTaxQuery returns a channel that yields a JSON object.
+func (this *Binance) SapiGetRebateTaxQuery(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetRebateTaxQuery", args...))
 }
 
-func (this *BinanceCore) SapiGetCapitalConfigGetall(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetCapitalConfigGetall", args...)
+// SapiGetCapitalConfigGetall returns a channel that yields a JSON array.
+func (this *Binance) SapiGetCapitalConfigGetall(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("capital/config/getall", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetCapitalDepositAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetCapitalDepositAddress", args...)
+// SapiGetCapitalDepositAddress returns a channel that yields a JSON object.
+func (this *Binance) SapiGetCapitalDepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("capital/deposit/address", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetCapitalDepositAddressList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetCapitalDepositAddressList", args...)
+// SapiGetCapitalDepositAddressList returns a channel that yields a JSON array.
+func (this *Binance) SapiGetCapitalDepositAddressList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("capital/deposit/address/list", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetCapitalDepositHisrec(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetCapitalDepositHisrec", args...)
+// SapiGetCapitalDepositHisrec returns a channel that yields a JSON array.
+func (this *Binance) SapiGetCapitalDepositHisrec(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetCapitalDepositHisrec", args...))
 }
 
-func (this *BinanceCore) SapiGetCapitalDepositSubAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetCapitalDepositSubAddress", args...)
+// SapiGetCapitalDepositSubAddress returns a channel that yields a JSON object.
+func (this *Binance) SapiGetCapitalDepositSubAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetCapitalDepositSubAddress", args...))
 }
 
-func (this *BinanceCore) SapiGetCapitalDepositSubHisrec(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetCapitalDepositSubHisrec", args...)
+// SapiGetCapitalDepositSubHisrec returns a channel that yields a JSON array.
+func (this *Binance) SapiGetCapitalDepositSubHisrec(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetCapitalDepositSubHisrec", args...))
 }
 
-func (this *BinanceCore) SapiGetCapitalWithdrawHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetCapitalWithdrawHistory", args...)
+// SapiGetCapitalWithdrawHistory returns a channel that yields a JSON array.
+func (this *Binance) SapiGetCapitalWithdrawHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("capital/withdraw/history", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) SapiGetCapitalWithdrawAddressList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetCapitalWithdrawAddressList", args...)
+// SapiGetCapitalWithdrawAddressList returns a channel that yields a JSON array.
+func (this *Binance) SapiGetCapitalWithdrawAddressList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("capital/withdraw/address/list", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BinanceCore) SapiGetCapitalContractConvertibleCoins(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetCapitalContractConvertibleCoins", args...)
+// SapiGetCapitalContractConvertibleCoins returns a channel that yields a JSON object.
+func (this *Binance) SapiGetCapitalContractConvertibleCoins(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetCapitalContractConvertibleCoins", args...))
 }
 
-func (this *BinanceCore) SapiGetConvertTradeFlow(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetConvertTradeFlow", args...)
+// SapiGetConvertTradeFlow returns a channel that yields a JSON object.
+func (this *Binance) SapiGetConvertTradeFlow(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetConvertTradeFlow", args...))
 }
 
-func (this *BinanceCore) SapiGetConvertExchangeInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetConvertExchangeInfo", args...)
+// SapiGetConvertExchangeInfo returns a channel that yields a JSON array.
+func (this *Binance) SapiGetConvertExchangeInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("convert/exchangeInfo", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(50)}))
 }
 
-func (this *BinanceCore) SapiGetConvertAssetInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetConvertAssetInfo", args...)
+// SapiGetConvertAssetInfo returns a channel that yields a JSON array.
+func (this *Binance) SapiGetConvertAssetInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("convert/assetInfo", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BinanceCore) SapiGetConvertOrderStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetConvertOrderStatus", args...)
+// SapiGetConvertOrderStatus returns a channel that yields a JSON object.
+func (this *Binance) SapiGetConvertOrderStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetConvertOrderStatus", args...))
 }
 
-func (this *BinanceCore) SapiGetConvertLimitQueryOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetConvertLimitQueryOpenOrders", args...)
+// SapiGetConvertLimitQueryOpenOrders returns a channel that yields a JSON object.
+func (this *Binance) SapiGetConvertLimitQueryOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetConvertLimitQueryOpenOrders", args...))
 }
 
-func (this *BinanceCore) SapiGetAccountStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAccountStatus", args...)
+// SapiGetAccountStatus returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAccountStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAccountStatus", args...))
 }
 
-func (this *BinanceCore) SapiGetAccountApiTradingStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAccountApiTradingStatus", args...)
+// SapiGetAccountApiTradingStatus returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAccountApiTradingStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAccountApiTradingStatus", args...))
 }
 
-func (this *BinanceCore) SapiGetAccountApiRestrictionsIpRestriction(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAccountApiRestrictionsIpRestriction", args...)
+// SapiGetAccountApiRestrictionsIpRestriction returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAccountApiRestrictionsIpRestriction(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAccountApiRestrictionsIpRestriction", args...))
 }
 
-func (this *BinanceCore) SapiGetBnbBurn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBnbBurn", args...)
+// SapiGetBnbBurn returns a channel that yields a JSON object.
+func (this *Binance) SapiGetBnbBurn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetBnbBurn", args...))
 }
 
-func (this *BinanceCore) SapiGetSubAccountFuturesAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountFuturesAccount", args...)
+// SapiGetSubAccountFuturesAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSubAccountFuturesAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/futures/account", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetSubAccountFuturesAccountSummary(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountFuturesAccountSummary", args...)
+// SapiGetSubAccountFuturesAccountSummary returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSubAccountFuturesAccountSummary(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetSubAccountFuturesAccountSummary", args...))
 }
 
-func (this *BinanceCore) SapiGetSubAccountFuturesPositionRisk(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountFuturesPositionRisk", args...)
+// SapiGetSubAccountFuturesPositionRisk returns a channel that yields a JSON array.
+func (this *Binance) SapiGetSubAccountFuturesPositionRisk(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("sub-account/futures/positionRisk", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetSubAccountFuturesInternalTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountFuturesInternalTransfer", args...)
+// SapiGetSubAccountFuturesInternalTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSubAccountFuturesInternalTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetSubAccountFuturesInternalTransfer", args...))
 }
 
-func (this *BinanceCore) SapiGetSubAccountList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountList", args...)
+// SapiGetSubAccountList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSubAccountList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetSubAccountList", args...))
 }
 
-func (this *BinanceCore) SapiGetSubAccountMarginAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountMarginAccount", args...)
+// SapiGetSubAccountMarginAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSubAccountMarginAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/margin/account", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetSubAccountMarginAccountSummary(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountMarginAccountSummary", args...)
+// SapiGetSubAccountMarginAccountSummary returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSubAccountMarginAccountSummary(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/margin/accountSummary", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetSubAccountSpotSummary(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountSpotSummary", args...)
+// SapiGetSubAccountSpotSummary returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSubAccountSpotSummary(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetSubAccountSpotSummary", args...))
 }
 
-func (this *BinanceCore) SapiGetSubAccountStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountStatus", args...)
+// SapiGetSubAccountStatus returns a channel that yields a JSON array.
+func (this *Binance) SapiGetSubAccountStatus(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("sub-account/status", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetSubAccountSubTransferHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountSubTransferHistory", args...)
+// SapiGetSubAccountSubTransferHistory returns a channel that yields a JSON array.
+func (this *Binance) SapiGetSubAccountSubTransferHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetSubAccountSubTransferHistory", args...))
 }
 
-func (this *BinanceCore) SapiGetSubAccountTransferSubUserHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountTransferSubUserHistory", args...)
+// SapiGetSubAccountTransferSubUserHistory returns a channel that yields a JSON array.
+func (this *Binance) SapiGetSubAccountTransferSubUserHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetSubAccountTransferSubUserHistory", args...))
 }
 
-func (this *BinanceCore) SapiGetSubAccountUniversalTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountUniversalTransfer", args...)
+// SapiGetSubAccountUniversalTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSubAccountUniversalTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetSubAccountUniversalTransfer", args...))
 }
 
-func (this *BinanceCore) SapiGetSubAccountApiRestrictionsIpRestrictionThirdPartyList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountApiRestrictionsIpRestrictionThirdPartyList", args...)
+// SapiGetSubAccountApiRestrictionsIpRestrictionThirdPartyList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSubAccountApiRestrictionsIpRestrictionThirdPartyList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/apiRestrictions/ipRestriction/thirdPartyList", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetSubAccountTransactionStatistics(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountTransactionStatistics", args...)
+// SapiGetSubAccountTransactionStatistics returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSubAccountTransactionStatistics(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetSubAccountTransactionStatistics", args...))
 }
 
-func (this *BinanceCore) SapiGetSubAccountSubAccountApiIpRestriction(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSubAccountSubAccountApiIpRestriction", args...)
+// SapiGetSubAccountSubAccountApi returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSubAccountSubAccountApi(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetSubAccountSubAccountApi", args...))
 }
 
-func (this *BinanceCore) SapiGetManagedSubaccountAsset(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetManagedSubaccountAsset", args...)
+// SapiGetSubAccountSubAccountApiIpRestriction returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSubAccountSubAccountApiIpRestriction(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetSubAccountSubAccountApiIpRestriction", args...))
 }
 
-func (this *BinanceCore) SapiGetManagedSubaccountAccountSnapshot(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetManagedSubaccountAccountSnapshot", args...)
+// SapiGetManagedSubaccountAsset returns a channel that yields a JSON array.
+func (this *Binance) SapiGetManagedSubaccountAsset(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetManagedSubaccountAsset", args...))
 }
 
-func (this *BinanceCore) SapiGetManagedSubaccountQueryTransLogForInvestor(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetManagedSubaccountQueryTransLogForInvestor", args...)
+// SapiGetManagedSubaccountAccountSnapshot returns a channel that yields a JSON object.
+func (this *Binance) SapiGetManagedSubaccountAccountSnapshot(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("managed-subaccount/accountSnapshot", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(240)}))
 }
 
-func (this *BinanceCore) SapiGetManagedSubaccountQueryTransLogForTradeParent(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetManagedSubaccountQueryTransLogForTradeParent", args...)
+// SapiGetManagedSubaccountQueryTransLogForInvestor returns a channel that yields a JSON object.
+func (this *Binance) SapiGetManagedSubaccountQueryTransLogForInvestor(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetManagedSubaccountQueryTransLogForInvestor", args...))
 }
 
-func (this *BinanceCore) SapiGetManagedSubaccountFetchFutureAsset(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetManagedSubaccountFetchFutureAsset", args...)
+// SapiGetManagedSubaccountQueryTransLogForTradeParent returns a channel that yields a JSON object.
+func (this *Binance) SapiGetManagedSubaccountQueryTransLogForTradeParent(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetManagedSubaccountQueryTransLogForTradeParent", args...))
 }
 
-func (this *BinanceCore) SapiGetManagedSubaccountMarginAsset(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetManagedSubaccountMarginAsset", args...)
+// SapiGetManagedSubaccountFetchFutureAsset returns a channel that yields a JSON object.
+func (this *Binance) SapiGetManagedSubaccountFetchFutureAsset(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetManagedSubaccountFetchFutureAsset", args...))
 }
 
-func (this *BinanceCore) SapiGetManagedSubaccountInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetManagedSubaccountInfo", args...)
+// SapiGetManagedSubaccountMarginAsset returns a channel that yields a JSON object.
+func (this *Binance) SapiGetManagedSubaccountMarginAsset(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetManagedSubaccountMarginAsset", args...))
 }
 
-func (this *BinanceCore) SapiGetManagedSubaccountDepositAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetManagedSubaccountDepositAddress", args...)
+// SapiGetManagedSubaccountInfo returns a channel that yields a JSON object.
+func (this *Binance) SapiGetManagedSubaccountInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetManagedSubaccountInfo", args...))
 }
 
-func (this *BinanceCore) SapiGetManagedSubaccountQueryTransLog(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetManagedSubaccountQueryTransLog", args...)
+// SapiGetManagedSubaccountDepositAddress returns a channel that yields a JSON object.
+func (this *Binance) SapiGetManagedSubaccountDepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetManagedSubaccountDepositAddress", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingDailyProductList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingDailyProductList", args...)
+// SapiGetManagedSubaccountQueryTransLog returns a channel that yields a JSON object.
+func (this *Binance) SapiGetManagedSubaccountQueryTransLog(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetManagedSubaccountQueryTransLog", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingDailyUserLeftQuota(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingDailyUserLeftQuota", args...)
+// SapiGetLendingDailyProductList returns a channel that yields a JSON array.
+func (this *Binance) SapiGetLendingDailyProductList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetLendingDailyProductList", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingDailyUserRedemptionQuota(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingDailyUserRedemptionQuota", args...)
+// SapiGetLendingDailyUserLeftQuota returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLendingDailyUserLeftQuota(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetLendingDailyUserLeftQuota", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingDailyTokenPosition(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingDailyTokenPosition", args...)
+// SapiGetLendingDailyUserRedemptionQuota returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLendingDailyUserRedemptionQuota(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetLendingDailyUserRedemptionQuota", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingUnionAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingUnionAccount", args...)
+// SapiGetLendingDailyTokenPosition returns a channel that yields a JSON array.
+func (this *Binance) SapiGetLendingDailyTokenPosition(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetLendingDailyTokenPosition", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingUnionPurchaseRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingUnionPurchaseRecord", args...)
+// SapiGetLendingUnionAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLendingUnionAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetLendingUnionAccount", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingUnionRedemptionRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingUnionRedemptionRecord", args...)
+// SapiGetLendingUnionPurchaseRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiGetLendingUnionPurchaseRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetLendingUnionPurchaseRecord", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingUnionInterestHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingUnionInterestHistory", args...)
+// SapiGetLendingUnionRedemptionRecord returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLendingUnionRedemptionRecord(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetLendingUnionRedemptionRecord", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingProjectList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingProjectList", args...)
+// SapiGetLendingUnionInterestHistory returns a channel that yields a JSON array.
+func (this *Binance) SapiGetLendingUnionInterestHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetLendingUnionInterestHistory", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingProjectPositionList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingProjectPositionList", args...)
+// SapiGetLendingProjectList returns a channel that yields a JSON array.
+func (this *Binance) SapiGetLendingProjectList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetLendingProjectList", args...))
 }
 
-func (this *BinanceCore) SapiGetEthStakingEthHistoryStakingHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetEthStakingEthHistoryStakingHistory", args...)
+// SapiGetLendingProjectPositionList returns a channel that yields a JSON array.
+func (this *Binance) SapiGetLendingProjectPositionList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetLendingProjectPositionList", args...))
 }
 
-func (this *BinanceCore) SapiGetEthStakingEthHistoryRedemptionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetEthStakingEthHistoryRedemptionHistory", args...)
+// SapiGetEthStakingEthHistoryStakingHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEthStakingEthHistoryStakingHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth-staking/eth/history/stakingHistory", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetEthStakingEthHistoryRewardsHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetEthStakingEthHistoryRewardsHistory", args...)
+// SapiGetEthStakingEthHistoryRedemptionHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEthStakingEthHistoryRedemptionHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth-staking/eth/history/redemptionHistory", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetEthStakingEthQuota(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetEthStakingEthQuota", args...)
+// SapiGetEthStakingEthHistoryRewardsHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEthStakingEthHistoryRewardsHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth-staking/eth/history/rewardsHistory", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetEthStakingEthHistoryRateHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetEthStakingEthHistoryRateHistory", args...)
+// SapiGetEthStakingEthQuota returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEthStakingEthQuota(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth-staking/eth/quota", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetEthStakingAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetEthStakingAccount", args...)
+// SapiGetEthStakingEthHistoryRateHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEthStakingEthHistoryRateHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth-staking/eth/history/rateHistory", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetEthStakingWbethHistoryWrapHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetEthStakingWbethHistoryWrapHistory", args...)
+// SapiGetEthStakingAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEthStakingAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth-staking/account", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetEthStakingWbethHistoryUnwrapHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetEthStakingWbethHistoryUnwrapHistory", args...)
+// SapiGetEthStakingWbethHistoryWrapHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEthStakingWbethHistoryWrapHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth-staking/wbeth/history/wrapHistory", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetEthStakingEthHistoryWbethRewardsHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetEthStakingEthHistoryWbethRewardsHistory", args...)
+// SapiGetEthStakingWbethHistoryUnwrapHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEthStakingWbethHistoryUnwrapHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth-staking/wbeth/history/unwrapHistory", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSolStakingSolHistoryStakingHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSolStakingSolHistoryStakingHistory", args...)
+// SapiGetEthStakingEthHistoryWbethRewardsHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEthStakingEthHistoryWbethRewardsHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth-staking/eth/history/wbethRewardsHistory", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSolStakingSolHistoryRedemptionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSolStakingSolHistoryRedemptionHistory", args...)
+// SapiGetSolStakingSolHistoryStakingHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSolStakingSolHistoryStakingHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sol-staking/sol/history/stakingHistory", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSolStakingSolHistoryBnsolRewardsHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSolStakingSolHistoryBnsolRewardsHistory", args...)
+// SapiGetSolStakingSolHistoryRedemptionHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSolStakingSolHistoryRedemptionHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sol-staking/sol/history/redemptionHistory", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSolStakingSolHistoryRateHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSolStakingSolHistoryRateHistory", args...)
+// SapiGetSolStakingSolHistoryBnsolRewardsHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSolStakingSolHistoryBnsolRewardsHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sol-staking/sol/history/bnsolRewardsHistory", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSolStakingAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSolStakingAccount", args...)
+// SapiGetSolStakingSolHistoryRateHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSolStakingSolHistoryRateHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sol-staking/sol/history/rateHistory", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSolStakingSolQuota(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSolStakingSolQuota", args...)
+// SapiGetSolStakingAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSolStakingAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sol-staking/account", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetMiningPubAlgoList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMiningPubAlgoList", args...)
+// SapiGetSolStakingSolQuota returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSolStakingSolQuota(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sol-staking/sol/quota", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetMiningPubCoinList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMiningPubCoinList", args...)
+// SapiGetMiningPubAlgoList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMiningPubAlgoList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMiningPubAlgoList", args...))
 }
 
-func (this *BinanceCore) SapiGetMiningWorkerDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMiningWorkerDetail", args...)
+// SapiGetMiningPubCoinList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMiningPubCoinList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMiningPubCoinList", args...))
 }
 
-func (this *BinanceCore) SapiGetMiningWorkerList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMiningWorkerList", args...)
+// SapiGetMiningWorkerDetail returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMiningWorkerDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMiningWorkerDetail", args...))
 }
 
-func (this *BinanceCore) SapiGetMiningPaymentList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMiningPaymentList", args...)
+// SapiGetMiningWorkerList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMiningWorkerList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMiningWorkerList", args...))
 }
 
-func (this *BinanceCore) SapiGetMiningStatisticsUserStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMiningStatisticsUserStatus", args...)
+// SapiGetMiningPaymentList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMiningPaymentList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMiningPaymentList", args...))
 }
 
-func (this *BinanceCore) SapiGetMiningStatisticsUserList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMiningStatisticsUserList", args...)
+// SapiGetMiningStatisticsUserStatus returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMiningStatisticsUserStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMiningStatisticsUserStatus", args...))
 }
 
-func (this *BinanceCore) SapiGetMiningPaymentUid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetMiningPaymentUid", args...)
+// SapiGetMiningStatisticsUserList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMiningStatisticsUserList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMiningStatisticsUserList", args...))
 }
 
-func (this *BinanceCore) SapiGetBswapPools(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBswapPools", args...)
+// SapiGetMiningPaymentUid returns a channel that yields a JSON object.
+func (this *Binance) SapiGetMiningPaymentUid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetMiningPaymentUid", args...))
 }
 
-func (this *BinanceCore) SapiGetBswapLiquidity(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBswapLiquidity", args...)
+// SapiGetBswapPools returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBswapPools(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetBswapPools", args...))
 }
 
-func (this *BinanceCore) SapiGetBswapLiquidityOps(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBswapLiquidityOps", args...)
+// SapiGetBswapLiquidity returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBswapLiquidity(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetBswapLiquidity", args...))
 }
 
-func (this *BinanceCore) SapiGetBswapQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBswapQuote", args...)
+// SapiGetBswapLiquidityOps returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBswapLiquidityOps(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetBswapLiquidityOps", args...))
 }
 
-func (this *BinanceCore) SapiGetBswapSwap(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBswapSwap", args...)
+// SapiGetBswapQuote returns a channel that yields a JSON object.
+func (this *Binance) SapiGetBswapQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetBswapQuote", args...))
 }
 
-func (this *BinanceCore) SapiGetBswapPoolConfigure(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBswapPoolConfigure", args...)
+// SapiGetBswapSwap returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBswapSwap(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetBswapSwap", args...))
 }
 
-func (this *BinanceCore) SapiGetBswapAddLiquidityPreview(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBswapAddLiquidityPreview", args...)
+// SapiGetBswapPoolConfigure returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBswapPoolConfigure(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetBswapPoolConfigure", args...))
 }
 
-func (this *BinanceCore) SapiGetBswapRemoveLiquidityPreview(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBswapRemoveLiquidityPreview", args...)
+// SapiGetBswapAddLiquidityPreview returns a channel that yields a JSON object.
+func (this *Binance) SapiGetBswapAddLiquidityPreview(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetBswapAddLiquidityPreview", args...))
 }
 
-func (this *BinanceCore) SapiGetBswapUnclaimedRewards(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBswapUnclaimedRewards", args...)
+// SapiGetBswapRemoveLiquidityPreview returns a channel that yields a JSON object.
+func (this *Binance) SapiGetBswapRemoveLiquidityPreview(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetBswapRemoveLiquidityPreview", args...))
 }
 
-func (this *BinanceCore) SapiGetBswapClaimedHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBswapClaimedHistory", args...)
+// SapiGetBswapUnclaimedRewards returns a channel that yields a JSON object.
+func (this *Binance) SapiGetBswapUnclaimedRewards(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetBswapUnclaimedRewards", args...))
 }
 
-func (this *BinanceCore) SapiGetBlvtTokenInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBlvtTokenInfo", args...)
+// SapiGetBswapClaimedHistory returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBswapClaimedHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetBswapClaimedHistory", args...))
 }
 
-func (this *BinanceCore) SapiGetBlvtSubscribeRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBlvtSubscribeRecord", args...)
+// SapiGetBlvtTokenInfo returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBlvtTokenInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetBlvtTokenInfo", args...))
 }
 
-func (this *BinanceCore) SapiGetBlvtRedeemRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBlvtRedeemRecord", args...)
+// SapiGetBlvtSubscribeRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBlvtSubscribeRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetBlvtSubscribeRecord", args...))
 }
 
-func (this *BinanceCore) SapiGetBlvtUserLimit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBlvtUserLimit", args...)
+// SapiGetBlvtRedeemRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBlvtRedeemRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetBlvtRedeemRecord", args...))
 }
 
-func (this *BinanceCore) SapiGetApiReferralIfNewUser(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetApiReferralIfNewUser", args...)
+// SapiGetBlvtUserLimit returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBlvtUserLimit(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetBlvtUserLimit", args...))
 }
 
-func (this *BinanceCore) SapiGetApiReferralCustomization(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetApiReferralCustomization", args...)
+// SapiGetApiReferralIfNewUser returns a channel that yields a JSON object.
+func (this *Binance) SapiGetApiReferralIfNewUser(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("apiReferral/ifNewUser", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetApiReferralUserCustomization(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetApiReferralUserCustomization", args...)
+// SapiGetApiReferralCustomization returns a channel that yields a JSON array.
+func (this *Binance) SapiGetApiReferralCustomization(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("apiReferral/customization", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetApiReferralRebateRecentRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetApiReferralRebateRecentRecord", args...)
+// SapiGetApiReferralUserCustomization returns a channel that yields a JSON object.
+func (this *Binance) SapiGetApiReferralUserCustomization(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("apiReferral/userCustomization", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetApiReferralRebateHistoricalRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetApiReferralRebateHistoricalRecord", args...)
+// SapiGetApiReferralRebateRecentRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiGetApiReferralRebateRecentRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("apiReferral/rebate/recentRecord", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetApiReferralKickbackRecentRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetApiReferralKickbackRecentRecord", args...)
+// SapiGetApiReferralRebateHistoricalRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiGetApiReferralRebateHistoricalRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("apiReferral/rebate/historicalRecord", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetApiReferralKickbackHistoricalRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetApiReferralKickbackHistoricalRecord", args...)
+// SapiGetApiReferralKickbackRecentRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiGetApiReferralKickbackRecentRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("apiReferral/kickback/recentRecord", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerSubAccountApi(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerSubAccountApi", args...)
+// SapiGetApiReferralKickbackHistoricalRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiGetApiReferralKickbackHistoricalRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("apiReferral/kickback/historicalRecord", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerSubAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerSubAccount", args...)
+// SapiGetBrokerSubAccountApi returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBrokerSubAccountApi(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("broker/subAccountApi", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerSubAccountApiCommissionFutures(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerSubAccountApiCommissionFutures", args...)
+// SapiGetBrokerSubAccount returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBrokerSubAccount(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("broker/subAccount", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerSubAccountApiCommissionCoinFutures(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerSubAccountApiCommissionCoinFutures", args...)
+// SapiGetBrokerSubAccountApiCommissionFutures returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBrokerSubAccountApiCommissionFutures(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("broker/subAccountApi/commission/futures", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerInfo", args...)
+// SapiGetBrokerSubAccountApiCommissionCoinFutures returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBrokerSubAccountApiCommissionCoinFutures(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("broker/subAccountApi/commission/coinFutures", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerTransfer", args...)
+// SapiGetBrokerInfo returns a channel that yields a JSON object.
+func (this *Binance) SapiGetBrokerInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/info", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerTransferFutures(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerTransferFutures", args...)
+// SapiGetBrokerTransfer returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBrokerTransfer(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("broker/transfer", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerRebateRecentRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerRebateRecentRecord", args...)
+// SapiGetBrokerTransferFutures returns a channel that yields a JSON object.
+func (this *Binance) SapiGetBrokerTransferFutures(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/transfer/futures", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerRebateHistoricalRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerRebateHistoricalRecord", args...)
+// SapiGetBrokerRebateRecentRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBrokerRebateRecentRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("broker/rebate/recentRecord", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerSubAccountBnbBurnStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerSubAccountBnbBurnStatus", args...)
+// SapiGetBrokerRebateHistoricalRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBrokerRebateHistoricalRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("broker/rebate/historicalRecord", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerSubAccountDepositHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerSubAccountDepositHist", args...)
+// SapiGetBrokerSubAccountBnbBurnStatus returns a channel that yields a JSON object.
+func (this *Binance) SapiGetBrokerSubAccountBnbBurnStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccount/bnbBurn/status", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerSubAccountSpotSummary(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerSubAccountSpotSummary", args...)
+// SapiGetBrokerSubAccountDepositHist returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBrokerSubAccountDepositHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("broker/subAccount/depositHist", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerSubAccountMarginSummary(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerSubAccountMarginSummary", args...)
+// SapiGetBrokerSubAccountSpotSummary returns a channel that yields a JSON object.
+func (this *Binance) SapiGetBrokerSubAccountSpotSummary(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccount/spotSummary", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerSubAccountFuturesSummary(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerSubAccountFuturesSummary", args...)
+// SapiGetBrokerSubAccountMarginSummary returns a channel that yields a JSON object.
+func (this *Binance) SapiGetBrokerSubAccountMarginSummary(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccount/marginSummary", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerRebateFuturesRecentRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerRebateFuturesRecentRecord", args...)
+// SapiGetBrokerSubAccountFuturesSummary returns a channel that yields a JSON object.
+func (this *Binance) SapiGetBrokerSubAccountFuturesSummary(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccount/futuresSummary", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerSubAccountApiIpRestriction(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerSubAccountApiIpRestriction", args...)
+// SapiGetBrokerRebateFuturesRecentRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBrokerRebateFuturesRecentRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("broker/rebate/futures/recentRecord", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetBrokerUniversalTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetBrokerUniversalTransfer", args...)
+// SapiGetBrokerSubAccountApiIpRestriction returns a channel that yields a JSON object.
+func (this *Binance) SapiGetBrokerSubAccountApiIpRestriction(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccountApi/ipRestriction", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetAccountApiRestrictions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAccountApiRestrictions", args...)
+// SapiGetBrokerUniversalTransfer returns a channel that yields a JSON array.
+func (this *Binance) SapiGetBrokerUniversalTransfer(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("broker/universalTransfer", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiGetC2cOrderMatchListUserOrderHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetC2cOrderMatchListUserOrderHistory", args...)
+// SapiGetAccountApiRestrictions returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAccountApiRestrictions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAccountApiRestrictions", args...))
 }
 
-func (this *BinanceCore) SapiGetNftHistoryTransactions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetNftHistoryTransactions", args...)
+// SapiGetC2cOrderMatchListUserOrderHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetC2cOrderMatchListUserOrderHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetC2cOrderMatchListUserOrderHistory", args...))
 }
 
-func (this *BinanceCore) SapiGetNftHistoryDeposit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetNftHistoryDeposit", args...)
+// SapiGetNftHistoryTransactions returns a channel that yields a JSON object.
+func (this *Binance) SapiGetNftHistoryTransactions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetNftHistoryTransactions", args...))
 }
 
-func (this *BinanceCore) SapiGetNftHistoryWithdraw(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetNftHistoryWithdraw", args...)
+// SapiGetNftHistoryDeposit returns a channel that yields a JSON object.
+func (this *Binance) SapiGetNftHistoryDeposit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetNftHistoryDeposit", args...))
 }
 
-func (this *BinanceCore) SapiGetNftUserGetAsset(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetNftUserGetAsset", args...)
+// SapiGetNftHistoryWithdraw returns a channel that yields a JSON object.
+func (this *Binance) SapiGetNftHistoryWithdraw(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetNftHistoryWithdraw", args...))
 }
 
-func (this *BinanceCore) SapiGetPayTransactions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetPayTransactions", args...)
+// SapiGetNftUserGetAsset returns a channel that yields a JSON object.
+func (this *Binance) SapiGetNftUserGetAsset(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetNftUserGetAsset", args...))
 }
 
-func (this *BinanceCore) SapiGetGiftcardVerify(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetGiftcardVerify", args...)
+// SapiGetPayTransactions returns a channel that yields a JSON object.
+func (this *Binance) SapiGetPayTransactions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetPayTransactions", args...))
 }
 
-func (this *BinanceCore) SapiGetGiftcardCryptographyRsaPublicKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetGiftcardCryptographyRsaPublicKey", args...)
+// SapiGetGiftcardVerify returns a channel that yields a JSON object.
+func (this *Binance) SapiGetGiftcardVerify(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetGiftcardVerify", args...))
 }
 
-func (this *BinanceCore) SapiGetGiftcardBuyCodeTokenLimit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetGiftcardBuyCodeTokenLimit", args...)
+// SapiGetGiftcardCryptographyRsaPublicKey returns a channel that yields a JSON object.
+func (this *Binance) SapiGetGiftcardCryptographyRsaPublicKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetGiftcardCryptographyRsaPublicKey", args...))
 }
 
-func (this *BinanceCore) SapiGetAlgoSpotOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAlgoSpotOpenOrders", args...)
+// SapiGetGiftcardBuyCodeTokenLimit returns a channel that yields a JSON object.
+func (this *Binance) SapiGetGiftcardBuyCodeTokenLimit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetGiftcardBuyCodeTokenLimit", args...))
 }
 
-func (this *BinanceCore) SapiGetAlgoSpotHistoricalOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAlgoSpotHistoricalOrders", args...)
+// SapiGetAlgoSpotOpenOrders returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAlgoSpotOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAlgoSpotOpenOrders", args...))
 }
 
-func (this *BinanceCore) SapiGetAlgoSpotSubOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAlgoSpotSubOrders", args...)
+// SapiGetAlgoSpotHistoricalOrders returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAlgoSpotHistoricalOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAlgoSpotHistoricalOrders", args...))
 }
 
-func (this *BinanceCore) SapiGetAlgoFuturesOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAlgoFuturesOpenOrders", args...)
+// SapiGetAlgoSpotSubOrders returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAlgoSpotSubOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAlgoSpotSubOrders", args...))
 }
 
-func (this *BinanceCore) SapiGetAlgoFuturesHistoricalOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAlgoFuturesHistoricalOrders", args...)
+// SapiGetAlgoFuturesOpenOrders returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAlgoFuturesOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAlgoFuturesOpenOrders", args...))
 }
 
-func (this *BinanceCore) SapiGetAlgoFuturesSubOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAlgoFuturesSubOrders", args...)
+// SapiGetAlgoFuturesHistoricalOrders returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAlgoFuturesHistoricalOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAlgoFuturesHistoricalOrders", args...))
 }
 
-func (this *BinanceCore) SapiGetPortfolioAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetPortfolioAccount", args...)
+// SapiGetAlgoFuturesSubOrders returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAlgoFuturesSubOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAlgoFuturesSubOrders", args...))
 }
 
-func (this *BinanceCore) SapiGetPortfolioCollateralRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetPortfolioCollateralRate", args...)
+// SapiGetPortfolioAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiGetPortfolioAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetPortfolioAccount", args...))
 }
 
-func (this *BinanceCore) SapiGetPortfolioPmLoan(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetPortfolioPmLoan", args...)
+// SapiGetPortfolioCollateralRate returns a channel that yields a JSON array.
+func (this *Binance) SapiGetPortfolioCollateralRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("portfolio/collateralRate", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) SapiGetPortfolioInterestHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetPortfolioInterestHistory", args...)
+// SapiGetPortfolioPmLoan returns a channel that yields a JSON object.
+func (this *Binance) SapiGetPortfolioPmLoan(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetPortfolioPmLoan", args...))
 }
 
-func (this *BinanceCore) SapiGetPortfolioAssetIndexPrice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetPortfolioAssetIndexPrice", args...)
+// SapiGetPortfolioInterestHistory returns a channel that yields a JSON array.
+func (this *Binance) SapiGetPortfolioInterestHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetPortfolioInterestHistory", args...))
 }
 
-func (this *BinanceCore) SapiGetPortfolioRepayFuturesSwitch(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetPortfolioRepayFuturesSwitch", args...)
+// SapiGetPortfolioAssetIndexPrice returns a channel that yields a JSON array.
+func (this *Binance) SapiGetPortfolioAssetIndexPrice(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetPortfolioAssetIndexPrice", args...))
 }
 
-func (this *BinanceCore) SapiGetPortfolioMarginAssetLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetPortfolioMarginAssetLeverage", args...)
+// SapiGetPortfolioRepayFuturesSwitch returns a channel that yields a JSON object.
+func (this *Binance) SapiGetPortfolioRepayFuturesSwitch(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/repay-futures-switch", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *BinanceCore) SapiGetPortfolioBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetPortfolioBalance", args...)
+// SapiGetPortfolioMarginAssetLeverage returns a channel that yields a JSON array.
+func (this *Binance) SapiGetPortfolioMarginAssetLeverage(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("portfolio/margin-asset-leverage", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) SapiGetPortfolioNegativeBalanceExchangeRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetPortfolioNegativeBalanceExchangeRecord", args...)
+// SapiGetPortfolioBalance returns a channel that yields a JSON array.
+func (this *Binance) SapiGetPortfolioBalance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("portfolio/balance", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) SapiGetPortfolioPmloanHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetPortfolioPmloanHistory", args...)
+// SapiGetPortfolioNegativeBalanceExchangeRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiGetPortfolioNegativeBalanceExchangeRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("portfolio/negative-balance-exchange-record", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) SapiGetPortfolioEarnAssetBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetPortfolioEarnAssetBalance", args...)
+// SapiGetPortfolioPmloanHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetPortfolioPmloanHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/pmloan-history", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) SapiGetPortfolioDeltaMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetPortfolioDeltaMode", args...)
+// SapiGetPortfolioEarnAssetBalance returns a channel that yields a JSON object.
+func (this *Binance) SapiGetPortfolioEarnAssetBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/earn-asset-balance", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) SapiGetStakingProductList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetStakingProductList", args...)
+// SapiGetPortfolioDeltaMode returns a channel that yields a JSON object.
+func (this *Binance) SapiGetPortfolioDeltaMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/delta-mode", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) SapiGetStakingPosition(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetStakingPosition", args...)
+// SapiGetPortfolioMarginCallLevel returns a channel that yields a JSON object.
+func (this *Binance) SapiGetPortfolioMarginCallLevel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/margin-call-level", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) SapiGetStakingStakingRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetStakingStakingRecord", args...)
+// SapiGetStakingProductList returns a channel that yields a JSON array.
+func (this *Binance) SapiGetStakingProductList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetStakingProductList", args...))
 }
 
-func (this *BinanceCore) SapiGetStakingPersonalLeftQuota(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetStakingPersonalLeftQuota", args...)
+// SapiGetStakingPosition returns a channel that yields a JSON array.
+func (this *Binance) SapiGetStakingPosition(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetStakingPosition", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingAutoInvestTargetAssetList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingAutoInvestTargetAssetList", args...)
+// SapiGetStakingStakingRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiGetStakingStakingRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetStakingStakingRecord", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingAutoInvestTargetAssetRoiList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingAutoInvestTargetAssetRoiList", args...)
+// SapiGetStakingPersonalLeftQuota returns a channel that yields a JSON array.
+func (this *Binance) SapiGetStakingPersonalLeftQuota(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetStakingPersonalLeftQuota", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingAutoInvestAllAsset(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingAutoInvestAllAsset", args...)
+// SapiGetLendingAutoInvestTargetAssetList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLendingAutoInvestTargetAssetList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetLendingAutoInvestTargetAssetList", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingAutoInvestSourceAssetList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingAutoInvestSourceAssetList", args...)
+// SapiGetLendingAutoInvestTargetAssetRoiList returns a channel that yields a JSON array.
+func (this *Binance) SapiGetLendingAutoInvestTargetAssetRoiList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetLendingAutoInvestTargetAssetRoiList", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingAutoInvestPlanList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingAutoInvestPlanList", args...)
+// SapiGetLendingAutoInvestAllAsset returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLendingAutoInvestAllAsset(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetLendingAutoInvestAllAsset", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingAutoInvestPlanId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingAutoInvestPlanId", args...)
+// SapiGetLendingAutoInvestSourceAssetList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLendingAutoInvestSourceAssetList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetLendingAutoInvestSourceAssetList", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingAutoInvestHistoryList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingAutoInvestHistoryList", args...)
+// SapiGetLendingAutoInvestPlanList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLendingAutoInvestPlanList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetLendingAutoInvestPlanList", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingAutoInvestIndexInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingAutoInvestIndexInfo", args...)
+// SapiGetLendingAutoInvestPlanId returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLendingAutoInvestPlanId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetLendingAutoInvestPlanId", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingAutoInvestIndexUserSummary(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingAutoInvestIndexUserSummary", args...)
+// SapiGetLendingAutoInvestHistoryList returns a channel that yields a JSON array.
+func (this *Binance) SapiGetLendingAutoInvestHistoryList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetLendingAutoInvestHistoryList", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingAutoInvestOneOffStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingAutoInvestOneOffStatus", args...)
+// SapiGetLendingAutoInvestIndexInfo returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLendingAutoInvestIndexInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetLendingAutoInvestIndexInfo", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingAutoInvestRedeemHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingAutoInvestRedeemHistory", args...)
+// SapiGetLendingAutoInvestIndexUserSummary returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLendingAutoInvestIndexUserSummary(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetLendingAutoInvestIndexUserSummary", args...))
 }
 
-func (this *BinanceCore) SapiGetLendingAutoInvestRebalanceHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetLendingAutoInvestRebalanceHistory", args...)
+// SapiGetLendingAutoInvestOneOffStatus returns a channel that yields a JSON object.
+func (this *Binance) SapiGetLendingAutoInvestOneOffStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetLendingAutoInvestOneOffStatus", args...))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnFlexibleList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnFlexibleList", args...)
+// SapiGetLendingAutoInvestRedeemHistory returns a channel that yields a JSON array.
+func (this *Binance) SapiGetLendingAutoInvestRedeemHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetLendingAutoInvestRedeemHistory", args...))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnLockedList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnLockedList", args...)
+// SapiGetLendingAutoInvestRebalanceHistory returns a channel that yields a JSON array.
+func (this *Binance) SapiGetLendingAutoInvestRebalanceHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetLendingAutoInvestRebalanceHistory", args...))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnFlexiblePersonalLeftQuota(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnFlexiblePersonalLeftQuota", args...)
+// SapiGetSimpleEarnFlexibleList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnFlexibleList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/flexible/list", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnLockedPersonalLeftQuota(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnLockedPersonalLeftQuota", args...)
+// SapiGetSimpleEarnLockedList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnLockedList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/locked/list", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnFlexibleSubscriptionPreview(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnFlexibleSubscriptionPreview", args...)
+// SapiGetSimpleEarnFlexiblePersonalLeftQuota returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnFlexiblePersonalLeftQuota(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/flexible/personalLeftQuota", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnLockedSubscriptionPreview(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnLockedSubscriptionPreview", args...)
+// SapiGetSimpleEarnLockedPersonalLeftQuota returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnLockedPersonalLeftQuota(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/locked/personalLeftQuota", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnFlexibleHistoryRateHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnFlexibleHistoryRateHistory", args...)
+// SapiGetSimpleEarnFlexibleSubscriptionPreview returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnFlexibleSubscriptionPreview(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/flexible/subscriptionPreview", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnFlexiblePosition(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnFlexiblePosition", args...)
+// SapiGetSimpleEarnLockedSubscriptionPreview returns a channel that yields a JSON array.
+func (this *Binance) SapiGetSimpleEarnLockedSubscriptionPreview(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("simple-earn/locked/subscriptionPreview", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnLockedPosition(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnLockedPosition", args...)
+// SapiGetSimpleEarnFlexibleHistoryRateHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnFlexibleHistoryRateHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/flexible/history/rateHistory", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnAccount", args...)
+// SapiGetSimpleEarnFlexiblePosition returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnFlexiblePosition(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/flexible/position", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnFlexibleHistorySubscriptionRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnFlexibleHistorySubscriptionRecord", args...)
+// SapiGetSimpleEarnLockedPosition returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnLockedPosition(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/locked/position", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnLockedHistorySubscriptionRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnLockedHistorySubscriptionRecord", args...)
+// SapiGetSimpleEarnAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/account", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnFlexibleHistoryRedemptionRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnFlexibleHistoryRedemptionRecord", args...)
+// SapiGetSimpleEarnFlexibleHistorySubscriptionRecord returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnFlexibleHistorySubscriptionRecord(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/flexible/history/subscriptionRecord", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnLockedHistoryRedemptionRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnLockedHistoryRedemptionRecord", args...)
+// SapiGetSimpleEarnLockedHistorySubscriptionRecord returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnLockedHistorySubscriptionRecord(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/locked/history/subscriptionRecord", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnFlexibleHistoryRewardsRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnFlexibleHistoryRewardsRecord", args...)
+// SapiGetSimpleEarnFlexibleHistoryRedemptionRecord returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnFlexibleHistoryRedemptionRecord(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/flexible/history/redemptionRecord", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnLockedHistoryRewardsRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnLockedHistoryRewardsRecord", args...)
+// SapiGetSimpleEarnLockedHistoryRedemptionRecord returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnLockedHistoryRedemptionRecord(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/locked/history/redemptionRecord", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetSimpleEarnFlexibleHistoryCollateralRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetSimpleEarnFlexibleHistoryCollateralRecord", args...)
+// SapiGetSimpleEarnFlexibleHistoryRewardsRecord returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnFlexibleHistoryRewardsRecord(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/flexible/history/rewardsRecord", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetDciProductList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetDciProductList", args...)
+// SapiGetSimpleEarnLockedHistoryRewardsRecord returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnLockedHistoryRewardsRecord(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/locked/history/rewardsRecord", []string{"sapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiGetDciProductPositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetDciProductPositions", args...)
+// SapiGetSimpleEarnFlexibleHistoryCollateralRecord returns a channel that yields a JSON object.
+func (this *Binance) SapiGetSimpleEarnFlexibleHistoryCollateralRecord(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetSimpleEarnFlexibleHistoryCollateralRecord", args...))
 }
 
-func (this *BinanceCore) SapiGetDciProductAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetDciProductAccounts", args...)
+// SapiGetDciProductList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetDciProductList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetDciProductList", args...))
 }
 
-func (this *BinanceCore) SapiGetAccumulatorProductList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAccumulatorProductList", args...)
+// SapiGetDciProductPositions returns a channel that yields a JSON object.
+func (this *Binance) SapiGetDciProductPositions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetDciProductPositions", args...))
 }
 
-func (this *BinanceCore) SapiGetAccumulatorProductPositionList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAccumulatorProductPositionList", args...)
+// SapiGetDciProductAccounts returns a channel that yields a JSON object.
+func (this *Binance) SapiGetDciProductAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetDciProductAccounts", args...))
 }
 
-func (this *BinanceCore) SapiGetAccumulatorProductSumHolding(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiGetAccumulatorProductSumHolding", args...)
+// SapiGetAccumulatorProductList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAccumulatorProductList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAccumulatorProductList", args...))
 }
 
-func (this *BinanceCore) SapiPostAssetDust(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostAssetDust", args...)
+// SapiGetAccumulatorProductPositionList returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAccumulatorProductPositionList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAccumulatorProductPositionList", args...))
 }
 
-func (this *BinanceCore) SapiPostAssetDustBtc(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostAssetDustBtc", args...)
+// SapiGetAccumulatorProductSumHolding returns a channel that yields a JSON object.
+func (this *Binance) SapiGetAccumulatorProductSumHolding(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetAccumulatorProductSumHolding", args...))
 }
 
-func (this *BinanceCore) SapiPostAssetTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostAssetTransfer", args...)
+// SapiGetEquityMarketExchangeInfo returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEquityMarketExchangeInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetEquityMarketExchangeInfo", args...))
 }
 
-func (this *BinanceCore) SapiPostAssetGetFundingAsset(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostAssetGetFundingAsset", args...)
+// SapiGetEquityMarketTokenizedAssets returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEquityMarketTokenizedAssets(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetEquityMarketTokenizedAssets", args...))
 }
 
-func (this *BinanceCore) SapiPostAssetConvertTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostAssetConvertTransfer", args...)
+// SapiGetEquityMarketQuote returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEquityMarketQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetEquityMarketQuote", args...))
 }
 
-func (this *BinanceCore) SapiPostAccountDisableFastWithdrawSwitch(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostAccountDisableFastWithdrawSwitch", args...)
+// SapiGetEquityOrderOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) SapiGetEquityOrderOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiGetEquityOrderOpenOrders", args...))
 }
 
-func (this *BinanceCore) SapiPostAccountEnableFastWithdrawSwitch(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostAccountEnableFastWithdrawSwitch", args...)
+// SapiGetEquityOrderHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEquityOrderHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetEquityOrderHistory", args...))
 }
 
-func (this *BinanceCore) SapiPostCapitalWithdrawApply(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostCapitalWithdrawApply", args...)
+// SapiGetEquityOrderDetail returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEquityOrderDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetEquityOrderDetail", args...))
 }
 
-func (this *BinanceCore) SapiPostCapitalContractConvertibleCoins(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostCapitalContractConvertibleCoins", args...)
+// SapiGetEquityTradeHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEquityTradeHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetEquityTradeHistory", args...))
 }
 
-func (this *BinanceCore) SapiPostCapitalDepositCreditApply(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostCapitalDepositCreditApply", args...)
+// SapiGetEquityTokenizedConvertStatus returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEquityTokenizedConvertStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetEquityTokenizedConvertStatus", args...))
 }
 
-func (this *BinanceCore) SapiPostMarginBorrowRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostMarginBorrowRepay", args...)
+// SapiGetEquityTokenizedHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiGetEquityTokenizedHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiGetEquityTokenizedHistory", args...))
 }
 
-func (this *BinanceCore) SapiPostMarginTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostMarginTransfer", args...)
+// SapiPostAssetDust returns a channel that yields a JSON object.
+func (this *Binance) SapiPostAssetDust(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostAssetDust", args...))
 }
 
-func (this *BinanceCore) SapiPostMarginLoan(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostMarginLoan", args...)
+// SapiPostAssetDustBtc returns a channel that yields a JSON object.
+func (this *Binance) SapiPostAssetDustBtc(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostAssetDustBtc", args...))
 }
 
-func (this *BinanceCore) SapiPostMarginRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostMarginRepay", args...)
+// SapiPostAssetTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostAssetTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostAssetTransfer", args...))
 }
 
-func (this *BinanceCore) SapiPostMarginOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostMarginOrder", args...)
+// SapiPostAssetGetFundingAsset returns a channel that yields a JSON array.
+func (this *Binance) SapiPostAssetGetFundingAsset(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiPostAssetGetFundingAsset", args...))
 }
 
-func (this *BinanceCore) SapiPostMarginOrderOco(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostMarginOrderOco", args...)
+// SapiPostAssetConvertTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostAssetConvertTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostAssetConvertTransfer", args...))
 }
 
-func (this *BinanceCore) SapiPostMarginDust(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostMarginDust", args...)
+// SapiPostAccountDisableFastWithdrawSwitch returns a channel that yields a JSON object.
+func (this *Binance) SapiPostAccountDisableFastWithdrawSwitch(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostAccountDisableFastWithdrawSwitch", args...))
 }
 
-func (this *BinanceCore) SapiPostMarginExchangeSmallLiability(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostMarginExchangeSmallLiability", args...)
+// SapiPostAccountEnableFastWithdrawSwitch returns a channel that yields a JSON object.
+func (this *Binance) SapiPostAccountEnableFastWithdrawSwitch(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostAccountEnableFastWithdrawSwitch", args...))
 }
 
-func (this *BinanceCore) SapiPostMarginIsolatedTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostMarginIsolatedTransfer", args...)
+// SapiPostCapitalWithdrawApply returns a channel that yields a JSON object.
+func (this *Binance) SapiPostCapitalWithdrawApply(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostCapitalWithdrawApply", args...))
 }
 
-func (this *BinanceCore) SapiPostMarginIsolatedAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostMarginIsolatedAccount", args...)
+// SapiPostCapitalContractConvertibleCoins returns a channel that yields a JSON object.
+func (this *Binance) SapiPostCapitalContractConvertibleCoins(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostCapitalContractConvertibleCoins", args...))
 }
 
-func (this *BinanceCore) SapiPostMarginMaxLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostMarginMaxLeverage", args...)
+// SapiPostCapitalDepositCreditApply returns a channel that yields a JSON object.
+func (this *Binance) SapiPostCapitalDepositCreditApply(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostCapitalDepositCreditApply", args...))
 }
 
-func (this *BinanceCore) SapiPostBnbBurn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBnbBurn", args...)
+// SapiPostMarginBorrowRepay returns a channel that yields a JSON object.
+func (this *Binance) SapiPostMarginBorrowRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostMarginBorrowRepay", args...))
 }
 
-func (this *BinanceCore) SapiPostSubAccountVirtualSubAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSubAccountVirtualSubAccount", args...)
+// SapiPostMarginTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostMarginTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostMarginTransfer", args...))
 }
 
-func (this *BinanceCore) SapiPostSubAccountMarginTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSubAccountMarginTransfer", args...)
+// SapiPostMarginLoan returns a channel that yields a JSON object.
+func (this *Binance) SapiPostMarginLoan(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostMarginLoan", args...))
 }
 
-func (this *BinanceCore) SapiPostSubAccountMarginEnable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSubAccountMarginEnable", args...)
+// SapiPostMarginRepay returns a channel that yields a JSON object.
+func (this *Binance) SapiPostMarginRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostMarginRepay", args...))
 }
 
-func (this *BinanceCore) SapiPostSubAccountFuturesEnable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSubAccountFuturesEnable", args...)
+// SapiPostMarginOrder returns a channel that yields a JSON object.
+func (this *Binance) SapiPostMarginOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostMarginOrder", args...))
 }
 
-func (this *BinanceCore) SapiPostSubAccountFuturesTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSubAccountFuturesTransfer", args...)
+// SapiPostMarginOrderOco returns a channel that yields a JSON object.
+func (this *Binance) SapiPostMarginOrderOco(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostMarginOrderOco", args...))
 }
 
-func (this *BinanceCore) SapiPostSubAccountFuturesInternalTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSubAccountFuturesInternalTransfer", args...)
+// SapiPostMarginDust returns a channel that yields a JSON object.
+func (this *Binance) SapiPostMarginDust(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostMarginDust", args...))
 }
 
-func (this *BinanceCore) SapiPostSubAccountTransferSubToSub(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSubAccountTransferSubToSub", args...)
+// SapiPostMarginExchangeSmallLiability returns a channel that yields a JSON object.
+func (this *Binance) SapiPostMarginExchangeSmallLiability(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostMarginExchangeSmallLiability", args...))
 }
 
-func (this *BinanceCore) SapiPostSubAccountTransferSubToMaster(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSubAccountTransferSubToMaster", args...)
+// SapiPostMarginIsolatedTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostMarginIsolatedTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostMarginIsolatedTransfer", args...))
 }
 
-func (this *BinanceCore) SapiPostSubAccountUniversalTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSubAccountUniversalTransfer", args...)
+// SapiPostMarginIsolatedAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiPostMarginIsolatedAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostMarginIsolatedAccount", args...))
 }
 
-func (this *BinanceCore) SapiPostSubAccountOptionsEnable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSubAccountOptionsEnable", args...)
+// SapiPostMarginMaxLeverage returns a channel that yields a JSON object.
+func (this *Binance) SapiPostMarginMaxLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/max-leverage", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(300)}))
 }
 
-func (this *BinanceCore) SapiPostManagedSubaccountDeposit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostManagedSubaccountDeposit", args...)
+// SapiPostBnbBurn returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBnbBurn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostBnbBurn", args...))
 }
 
-func (this *BinanceCore) SapiPostManagedSubaccountWithdraw(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostManagedSubaccountWithdraw", args...)
+// SapiPostSubAccountVirtualSubAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSubAccountVirtualSubAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSubAccountVirtualSubAccount", args...))
 }
 
-func (this *BinanceCore) SapiPostUserDataStream(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostUserDataStream", args...)
+// SapiPostSubAccountSubAccountApi returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSubAccountSubAccountApi(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSubAccountSubAccountApi", args...))
 }
 
-func (this *BinanceCore) SapiPostUserDataStreamIsolated(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostUserDataStreamIsolated", args...)
+// SapiPostSubAccountSubAccountApiPermission returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSubAccountSubAccountApiPermission(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSubAccountSubAccountApiPermission", args...))
 }
 
-func (this *BinanceCore) SapiPostUserListenToken(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostUserListenToken", args...)
+// SapiPostSubAccountMarginTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSubAccountMarginTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSubAccountMarginTransfer", args...))
 }
 
-func (this *BinanceCore) SapiPostFuturesTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostFuturesTransfer", args...)
+// SapiPostSubAccountMarginEnable returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSubAccountMarginEnable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSubAccountMarginEnable", args...))
 }
 
-func (this *BinanceCore) SapiPostLendingCustomizedFixedPurchase(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLendingCustomizedFixedPurchase", args...)
+// SapiPostSubAccountFuturesEnable returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSubAccountFuturesEnable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSubAccountFuturesEnable", args...))
 }
 
-func (this *BinanceCore) SapiPostLendingDailyPurchase(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLendingDailyPurchase", args...)
+// SapiPostSubAccountFuturesTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSubAccountFuturesTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSubAccountFuturesTransfer", args...))
 }
 
-func (this *BinanceCore) SapiPostLendingDailyRedeem(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLendingDailyRedeem", args...)
+// SapiPostSubAccountFuturesInternalTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSubAccountFuturesInternalTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSubAccountFuturesInternalTransfer", args...))
 }
 
-func (this *BinanceCore) SapiPostBswapLiquidityAdd(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBswapLiquidityAdd", args...)
+// SapiPostSubAccountTransferSubToSub returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSubAccountTransferSubToSub(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSubAccountTransferSubToSub", args...))
 }
 
-func (this *BinanceCore) SapiPostBswapLiquidityRemove(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBswapLiquidityRemove", args...)
+// SapiPostSubAccountTransferSubToMaster returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSubAccountTransferSubToMaster(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSubAccountTransferSubToMaster", args...))
 }
 
-func (this *BinanceCore) SapiPostBswapSwap(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBswapSwap", args...)
+// SapiPostSubAccountUniversalTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSubAccountUniversalTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSubAccountUniversalTransfer", args...))
 }
 
-func (this *BinanceCore) SapiPostBswapClaimRewards(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBswapClaimRewards", args...)
+// SapiPostSubAccountOptionsEnable returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSubAccountOptionsEnable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSubAccountOptionsEnable", args...))
 }
 
-func (this *BinanceCore) SapiPostBlvtSubscribe(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBlvtSubscribe", args...)
+// SapiPostManagedSubaccountDeposit returns a channel that yields a JSON object.
+func (this *Binance) SapiPostManagedSubaccountDeposit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostManagedSubaccountDeposit", args...))
 }
 
-func (this *BinanceCore) SapiPostBlvtRedeem(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBlvtRedeem", args...)
+// SapiPostManagedSubaccountWithdraw returns a channel that yields a JSON object.
+func (this *Binance) SapiPostManagedSubaccountWithdraw(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostManagedSubaccountWithdraw", args...))
 }
 
-func (this *BinanceCore) SapiPostApiReferralCustomization(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostApiReferralCustomization", args...)
+// SapiPostUserDataStream returns a channel that yields a JSON object.
+func (this *Binance) SapiPostUserDataStream(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostUserDataStream", args...))
 }
 
-func (this *BinanceCore) SapiPostApiReferralUserCustomization(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostApiReferralUserCustomization", args...)
+// SapiPostUserDataStreamIsolated returns a channel that yields a JSON object.
+func (this *Binance) SapiPostUserDataStreamIsolated(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostUserDataStreamIsolated", args...))
 }
 
-func (this *BinanceCore) SapiPostApiReferralRebateHistoricalRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostApiReferralRebateHistoricalRecord", args...)
+// SapiPostUserListenToken returns a channel that yields a JSON object.
+func (this *Binance) SapiPostUserListenToken(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostUserListenToken", args...))
 }
 
-func (this *BinanceCore) SapiPostApiReferralKickbackHistoricalRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostApiReferralKickbackHistoricalRecord", args...)
+// SapiPostFuturesTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostFuturesTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostFuturesTransfer", args...))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccount", args...)
+// SapiPostLendingCustomizedFixedPurchase returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLendingCustomizedFixedPurchase(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLendingCustomizedFixedPurchase", args...))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccountMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccountMargin", args...)
+// SapiPostLendingDailyPurchase returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLendingDailyPurchase(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLendingDailyPurchase", args...))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccountFutures(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccountFutures", args...)
+// SapiPostLendingDailyRedeem returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLendingDailyRedeem(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLendingDailyRedeem", args...))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccountApi(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccountApi", args...)
+// SapiPostBswapLiquidityAdd returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBswapLiquidityAdd(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bswap/liquidityAdd", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(60)}))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccountApiPermission(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccountApiPermission", args...)
+// SapiPostBswapLiquidityRemove returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBswapLiquidityRemove(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bswap/liquidityRemove", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(60)}))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccountApiCommission(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccountApiCommission", args...)
+// SapiPostBswapSwap returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBswapSwap(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bswap/swap", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(60)}))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccountApiCommissionFutures(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccountApiCommissionFutures", args...)
+// SapiPostBswapClaimRewards returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBswapClaimRewards(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostBswapClaimRewards", args...))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccountApiCommissionCoinFutures(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccountApiCommissionCoinFutures", args...)
+// SapiPostBlvtSubscribe returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBlvtSubscribe(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostBlvtSubscribe", args...))
 }
 
-func (this *BinanceCore) SapiPostBrokerTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerTransfer", args...)
+// SapiPostBlvtRedeem returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBlvtRedeem(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostBlvtRedeem", args...))
 }
 
-func (this *BinanceCore) SapiPostBrokerTransferFutures(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerTransferFutures", args...)
+// SapiPostApiReferralCustomization returns a channel that yields a JSON object.
+func (this *Binance) SapiPostApiReferralCustomization(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("apiReferral/customization", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostBrokerRebateHistoricalRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerRebateHistoricalRecord", args...)
+// SapiPostApiReferralUserCustomization returns a channel that yields a JSON object.
+func (this *Binance) SapiPostApiReferralUserCustomization(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("apiReferral/userCustomization", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccountBnbBurnSpot(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccountBnbBurnSpot", args...)
+// SapiPostApiReferralRebateHistoricalRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiPostApiReferralRebateHistoricalRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("apiReferral/rebate/historicalRecord", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccountBnbBurnMarginInterest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccountBnbBurnMarginInterest", args...)
+// SapiPostApiReferralKickbackHistoricalRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiPostApiReferralKickbackHistoricalRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("apiReferral/kickback/historicalRecord", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccountBlvt(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccountBlvt", args...)
+// SapiPostBrokerSubAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccount", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccountApiIpRestriction(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccountApiIpRestriction", args...)
+// SapiPostBrokerSubAccountMargin returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccountMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccount/margin", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccountApiIpRestrictionIpList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccountApiIpRestrictionIpList", args...)
+// SapiPostBrokerSubAccountFutures returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccountFutures(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccount/futures", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostBrokerUniversalTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerUniversalTransfer", args...)
+// SapiPostBrokerSubAccountApi returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccountApi(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccountApi", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccountApiPermissionUniversalTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccountApiPermissionUniversalTransfer", args...)
+// SapiPostBrokerSubAccountApiPermission returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccountApiPermission(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccountApi/permission", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostBrokerSubAccountApiPermissionVanillaOptions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostBrokerSubAccountApiPermissionVanillaOptions", args...)
+// SapiPostBrokerSubAccountApiCommission returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccountApiCommission(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccountApi/commission", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostGiftcardCreateCode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostGiftcardCreateCode", args...)
+// SapiPostBrokerSubAccountApiCommissionFutures returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccountApiCommissionFutures(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccountApi/commission/futures", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostGiftcardRedeemCode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostGiftcardRedeemCode", args...)
+// SapiPostBrokerSubAccountApiCommissionCoinFutures returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccountApiCommissionCoinFutures(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccountApi/commission/coinFutures", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostGiftcardBuyCode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostGiftcardBuyCode", args...)
+// SapiPostBrokerTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/transfer", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostAlgoSpotNewOrderTwap(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostAlgoSpotNewOrderTwap", args...)
+// SapiPostBrokerTransferFutures returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerTransferFutures(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/transfer/futures", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostAlgoFuturesNewOrderVp(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostAlgoFuturesNewOrderVp", args...)
+// SapiPostBrokerRebateHistoricalRecord returns a channel that yields a JSON array.
+func (this *Binance) SapiPostBrokerRebateHistoricalRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("broker/rebate/historicalRecord", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostAlgoFuturesNewOrderTwap(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostAlgoFuturesNewOrderTwap", args...)
+// SapiPostBrokerSubAccountBnbBurnSpot returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccountBnbBurnSpot(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccount/bnbBurn/spot", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostStakingPurchase(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostStakingPurchase", args...)
+// SapiPostBrokerSubAccountBnbBurnMarginInterest returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccountBnbBurnMarginInterest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccount/bnbBurn/marginInterest", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostStakingRedeem(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostStakingRedeem", args...)
+// SapiPostBrokerSubAccountBlvt returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccountBlvt(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccount/blvt", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostStakingSetAutoStaking(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostStakingSetAutoStaking", args...)
+// SapiPostBrokerSubAccountApiIpRestriction returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccountApiIpRestriction(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccountApi/ipRestriction", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostEthStakingEthStake(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostEthStakingEthStake", args...)
+// SapiPostBrokerSubAccountApiIpRestrictionIpList returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccountApiIpRestrictionIpList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccountApi/ipRestriction/ipList", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostEthStakingEthRedeem(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostEthStakingEthRedeem", args...)
+// SapiPostBrokerUniversalTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerUniversalTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/universalTransfer", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostEthStakingWbethWrap(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostEthStakingWbethWrap", args...)
+// SapiPostBrokerSubAccountApiPermissionUniversalTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccountApiPermissionUniversalTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccountApi/permission/universalTransfer", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostSolStakingSolStake(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSolStakingSolStake", args...)
+// SapiPostBrokerSubAccountApiPermissionVanillaOptions returns a channel that yields a JSON object.
+func (this *Binance) SapiPostBrokerSubAccountApiPermissionVanillaOptions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccountApi/permission/vanillaOptions", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiPostSolStakingSolRedeem(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSolStakingSolRedeem", args...)
+// SapiPostGiftcardCreateCode returns a channel that yields a JSON object.
+func (this *Binance) SapiPostGiftcardCreateCode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostGiftcardCreateCode", args...))
 }
 
-func (this *BinanceCore) SapiPostMiningHashTransferConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostMiningHashTransferConfig", args...)
+// SapiPostGiftcardRedeemCode returns a channel that yields a JSON object.
+func (this *Binance) SapiPostGiftcardRedeemCode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostGiftcardRedeemCode", args...))
 }
 
-func (this *BinanceCore) SapiPostMiningHashTransferConfigCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostMiningHashTransferConfigCancel", args...)
+// SapiPostGiftcardBuyCode returns a channel that yields a JSON object.
+func (this *Binance) SapiPostGiftcardBuyCode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostGiftcardBuyCode", args...))
 }
 
-func (this *BinanceCore) SapiPostPortfolioRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostPortfolioRepay", args...)
+// SapiPostAlgoSpotNewOrderTwap returns a channel that yields a JSON object.
+func (this *Binance) SapiPostAlgoSpotNewOrderTwap(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostAlgoSpotNewOrderTwap", args...))
 }
 
-func (this *BinanceCore) SapiPostLoanVipRenew(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLoanVipRenew", args...)
+// SapiPostAlgoFuturesNewOrderVp returns a channel that yields a JSON object.
+func (this *Binance) SapiPostAlgoFuturesNewOrderVp(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostAlgoFuturesNewOrderVp", args...))
 }
 
-func (this *BinanceCore) SapiPostLoanVipBorrow(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLoanVipBorrow", args...)
+// SapiPostAlgoFuturesNewOrderTwap returns a channel that yields a JSON object.
+func (this *Binance) SapiPostAlgoFuturesNewOrderTwap(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostAlgoFuturesNewOrderTwap", args...))
 }
 
-func (this *BinanceCore) SapiPostLoanBorrow(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLoanBorrow", args...)
+// SapiPostStakingPurchase returns a channel that yields a JSON object.
+func (this *Binance) SapiPostStakingPurchase(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostStakingPurchase", args...))
 }
 
-func (this *BinanceCore) SapiPostLoanRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLoanRepay", args...)
+// SapiPostStakingRedeem returns a channel that yields a JSON object.
+func (this *Binance) SapiPostStakingRedeem(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostStakingRedeem", args...))
 }
 
-func (this *BinanceCore) SapiPostLoanAdjustLtv(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLoanAdjustLtv", args...)
+// SapiPostStakingSetAutoStaking returns a channel that yields a JSON object.
+func (this *Binance) SapiPostStakingSetAutoStaking(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostStakingSetAutoStaking", args...))
 }
 
-func (this *BinanceCore) SapiPostLoanCustomizeMarginCall(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLoanCustomizeMarginCall", args...)
+// SapiPostEthStakingEthStake returns a channel that yields a JSON object.
+func (this *Binance) SapiPostEthStakingEthStake(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth-staking/eth/stake", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiPostLoanFlexibleRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLoanFlexibleRepay", args...)
+// SapiPostEthStakingEthRedeem returns a channel that yields a JSON object.
+func (this *Binance) SapiPostEthStakingEthRedeem(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth-staking/eth/redeem", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiPostLoanFlexibleAdjustLtv(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLoanFlexibleAdjustLtv", args...)
+// SapiPostEthStakingWbethWrap returns a channel that yields a JSON object.
+func (this *Binance) SapiPostEthStakingWbethWrap(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth-staking/wbeth/wrap", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiPostLoanVipRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLoanVipRepay", args...)
+// SapiPostSolStakingSolStake returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSolStakingSolStake(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sol-staking/sol/stake", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiPostConvertGetQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostConvertGetQuote", args...)
+// SapiPostSolStakingSolRedeem returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSolStakingSolRedeem(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sol-staking/sol/redeem", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiPostConvertAcceptQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostConvertAcceptQuote", args...)
+// SapiPostMiningHashTransferConfig returns a channel that yields a JSON object.
+func (this *Binance) SapiPostMiningHashTransferConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostMiningHashTransferConfig", args...))
 }
 
-func (this *BinanceCore) SapiPostConvertLimitPlaceOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostConvertLimitPlaceOrder", args...)
+// SapiPostMiningHashTransferConfigCancel returns a channel that yields a JSON object.
+func (this *Binance) SapiPostMiningHashTransferConfigCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostMiningHashTransferConfigCancel", args...))
 }
 
-func (this *BinanceCore) SapiPostConvertLimitCancelOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostConvertLimitCancelOrder", args...)
+// SapiPostPortfolioRepay returns a channel that yields a JSON object.
+func (this *Binance) SapiPostPortfolioRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostPortfolioRepay", args...))
 }
 
-func (this *BinanceCore) SapiPostPortfolioAutoCollection(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostPortfolioAutoCollection", args...)
+// SapiPostLoanVipRenew returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLoanVipRenew(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLoanVipRenew", args...))
 }
 
-func (this *BinanceCore) SapiPostPortfolioAssetCollection(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostPortfolioAssetCollection", args...)
+// SapiPostLoanVipBorrow returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLoanVipBorrow(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLoanVipBorrow", args...))
 }
 
-func (this *BinanceCore) SapiPostPortfolioBnbTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostPortfolioBnbTransfer", args...)
+// SapiPostLoanBorrow returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLoanBorrow(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLoanBorrow", args...))
 }
 
-func (this *BinanceCore) SapiPostPortfolioRepayFuturesSwitch(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostPortfolioRepayFuturesSwitch", args...)
+// SapiPostLoanRepay returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLoanRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLoanRepay", args...))
 }
 
-func (this *BinanceCore) SapiPostPortfolioRepayFuturesNegativeBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostPortfolioRepayFuturesNegativeBalance", args...)
+// SapiPostLoanAdjustLtv returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLoanAdjustLtv(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLoanAdjustLtv", args...))
 }
 
-func (this *BinanceCore) SapiPostPortfolioMint(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostPortfolioMint", args...)
+// SapiPostLoanCustomizeMarginCall returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLoanCustomizeMarginCall(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLoanCustomizeMarginCall", args...))
 }
 
-func (this *BinanceCore) SapiPostPortfolioRedeem(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostPortfolioRedeem", args...)
+// SapiPostLoanFlexibleRepay returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLoanFlexibleRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLoanFlexibleRepay", args...))
 }
 
-func (this *BinanceCore) SapiPostPortfolioEarnAssetTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostPortfolioEarnAssetTransfer", args...)
+// SapiPostLoanFlexibleAdjustLtv returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLoanFlexibleAdjustLtv(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLoanFlexibleAdjustLtv", args...))
 }
 
-func (this *BinanceCore) SapiPostPortfolioDeltaMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostPortfolioDeltaMode", args...)
+// SapiPostLoanVipRepay returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLoanVipRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLoanVipRepay", args...))
 }
 
-func (this *BinanceCore) SapiPostLendingAutoInvestPlanAdd(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLendingAutoInvestPlanAdd", args...)
+// SapiPostConvertGetQuote returns a channel that yields a JSON object.
+func (this *Binance) SapiPostConvertGetQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostConvertGetQuote", args...))
 }
 
-func (this *BinanceCore) SapiPostLendingAutoInvestPlanEdit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLendingAutoInvestPlanEdit", args...)
+// SapiPostConvertAcceptQuote returns a channel that yields a JSON object.
+func (this *Binance) SapiPostConvertAcceptQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostConvertAcceptQuote", args...))
 }
 
-func (this *BinanceCore) SapiPostLendingAutoInvestPlanEditStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLendingAutoInvestPlanEditStatus", args...)
+// SapiPostConvertLimitPlaceOrder returns a channel that yields a JSON object.
+func (this *Binance) SapiPostConvertLimitPlaceOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostConvertLimitPlaceOrder", args...))
 }
 
-func (this *BinanceCore) SapiPostLendingAutoInvestOneOff(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLendingAutoInvestOneOff", args...)
+// SapiPostConvertLimitCancelOrder returns a channel that yields a JSON object.
+func (this *Binance) SapiPostConvertLimitCancelOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostConvertLimitCancelOrder", args...))
 }
 
-func (this *BinanceCore) SapiPostLendingAutoInvestRedeem(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostLendingAutoInvestRedeem", args...)
+// SapiPostPortfolioAutoCollection returns a channel that yields a JSON object.
+func (this *Binance) SapiPostPortfolioAutoCollection(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/auto-collection", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) SapiPostSimpleEarnFlexibleSubscribe(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSimpleEarnFlexibleSubscribe", args...)
+// SapiPostPortfolioAssetCollection returns a channel that yields a JSON object.
+func (this *Binance) SapiPostPortfolioAssetCollection(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/asset-collection", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *BinanceCore) SapiPostSimpleEarnLockedSubscribe(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSimpleEarnLockedSubscribe", args...)
+// SapiPostPortfolioBnbTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostPortfolioBnbTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/bnb-transfer", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) SapiPostSimpleEarnFlexibleRedeem(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSimpleEarnFlexibleRedeem", args...)
+// SapiPostPortfolioRepayFuturesSwitch returns a channel that yields a JSON object.
+func (this *Binance) SapiPostPortfolioRepayFuturesSwitch(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/repay-futures-switch", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) SapiPostSimpleEarnLockedRedeem(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSimpleEarnLockedRedeem", args...)
+// SapiPostPortfolioRepayFuturesNegativeBalance returns a channel that yields a JSON object.
+func (this *Binance) SapiPostPortfolioRepayFuturesNegativeBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/repay-futures-negative-balance", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) SapiPostSimpleEarnFlexibleSetAutoSubscribe(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSimpleEarnFlexibleSetAutoSubscribe", args...)
+// SapiPostPortfolioMint returns a channel that yields a JSON object.
+func (this *Binance) SapiPostPortfolioMint(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/mint", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) SapiPostSimpleEarnLockedSetAutoSubscribe(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSimpleEarnLockedSetAutoSubscribe", args...)
+// SapiPostPortfolioRedeem returns a channel that yields a JSON object.
+func (this *Binance) SapiPostPortfolioRedeem(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/redeem", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) SapiPostSimpleEarnLockedSetRedeemOption(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostSimpleEarnLockedSetRedeemOption", args...)
+// SapiPostPortfolioEarnAssetTransfer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostPortfolioEarnAssetTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/earn-asset-transfer", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) SapiPostDciProductSubscribe(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostDciProductSubscribe", args...)
+// SapiPostPortfolioDeltaMode returns a channel that yields a JSON object.
+func (this *Binance) SapiPostPortfolioDeltaMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/delta-mode", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) SapiPostDciProductAutoCompoundEdit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostDciProductAutoCompoundEdit", args...)
+// SapiPostPortfolioMarginCallLevel returns a channel that yields a JSON object.
+func (this *Binance) SapiPostPortfolioMarginCallLevel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/margin-call-level", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) SapiPostAccumulatorProductSubscribe(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPostAccumulatorProductSubscribe", args...)
+// SapiPostLendingAutoInvestPlanAdd returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLendingAutoInvestPlanAdd(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLendingAutoInvestPlanAdd", args...))
 }
 
-func (this *BinanceCore) SapiPutUserDataStream(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPutUserDataStream", args...)
+// SapiPostLendingAutoInvestPlanEdit returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLendingAutoInvestPlanEdit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLendingAutoInvestPlanEdit", args...))
 }
 
-func (this *BinanceCore) SapiPutUserDataStreamIsolated(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPutUserDataStreamIsolated", args...)
+// SapiPostLendingAutoInvestPlanEditStatus returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLendingAutoInvestPlanEditStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLendingAutoInvestPlanEditStatus", args...))
 }
 
-func (this *BinanceCore) SapiDeleteMarginOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiDeleteMarginOpenOrders", args...)
+// SapiPostLendingAutoInvestOneOff returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLendingAutoInvestOneOff(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLendingAutoInvestOneOff", args...))
 }
 
-func (this *BinanceCore) SapiDeleteMarginOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiDeleteMarginOrder", args...)
+// SapiPostLendingAutoInvestRedeem returns a channel that yields a JSON object.
+func (this *Binance) SapiPostLendingAutoInvestRedeem(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostLendingAutoInvestRedeem", args...))
 }
 
-func (this *BinanceCore) SapiDeleteMarginOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiDeleteMarginOrderList", args...)
+// SapiPostSimpleEarnFlexibleSubscribe returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSimpleEarnFlexibleSubscribe(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSimpleEarnFlexibleSubscribe", args...))
 }
 
-func (this *BinanceCore) SapiDeleteMarginIsolatedAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiDeleteMarginIsolatedAccount", args...)
+// SapiPostSimpleEarnLockedSubscribe returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSimpleEarnLockedSubscribe(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSimpleEarnLockedSubscribe", args...))
 }
 
-func (this *BinanceCore) SapiDeleteUserDataStream(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiDeleteUserDataStream", args...)
+// SapiPostSimpleEarnFlexibleRedeem returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSimpleEarnFlexibleRedeem(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSimpleEarnFlexibleRedeem", args...))
 }
 
-func (this *BinanceCore) SapiDeleteUserDataStreamIsolated(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiDeleteUserDataStreamIsolated", args...)
+// SapiPostSimpleEarnLockedRedeem returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSimpleEarnLockedRedeem(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostSimpleEarnLockedRedeem", args...))
 }
 
-func (this *BinanceCore) SapiDeleteBrokerSubAccountApi(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiDeleteBrokerSubAccountApi", args...)
+// SapiPostSimpleEarnFlexibleSetAutoSubscribe returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSimpleEarnFlexibleSetAutoSubscribe(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/flexible/setAutoSubscribe", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiDeleteBrokerSubAccountApiIpRestrictionIpList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiDeleteBrokerSubAccountApiIpRestrictionIpList", args...)
+// SapiPostSimpleEarnLockedSetAutoSubscribe returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSimpleEarnLockedSetAutoSubscribe(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/locked/setAutoSubscribe", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) SapiDeleteAlgoSpotOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiDeleteAlgoSpotOrder", args...)
+// SapiPostSimpleEarnLockedSetRedeemOption returns a channel that yields a JSON object.
+func (this *Binance) SapiPostSimpleEarnLockedSetRedeemOption(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("simple-earn/locked/setRedeemOption", []string{"sapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) SapiDeleteAlgoFuturesOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiDeleteAlgoFuturesOrder", args...)
+// SapiPostDciProductSubscribe returns a channel that yields a JSON object.
+func (this *Binance) SapiPostDciProductSubscribe(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostDciProductSubscribe", args...))
 }
 
-func (this *BinanceCore) SapiDeleteSubAccountSubAccountApiIpRestrictionIpList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiDeleteSubAccountSubAccountApiIpRestrictionIpList", args...)
+// SapiPostDciProductAutoCompoundEdit returns a channel that yields a JSON object.
+func (this *Binance) SapiPostDciProductAutoCompoundEdit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostDciProductAutoCompoundEdit", args...))
 }
 
-func (this *BinanceCore) SapiV2GetEthStakingAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2GetEthStakingAccount", args...)
+// SapiPostAccumulatorProductSubscribe returns a channel that yields a JSON object.
+func (this *Binance) SapiPostAccumulatorProductSubscribe(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostAccumulatorProductSubscribe", args...))
 }
 
-func (this *BinanceCore) SapiV2GetSubAccountFuturesAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2GetSubAccountFuturesAccount", args...)
+// SapiPostEquityOrderPlace returns a channel that yields a JSON object.
+func (this *Binance) SapiPostEquityOrderPlace(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostEquityOrderPlace", args...))
 }
 
-func (this *BinanceCore) SapiV2GetSubAccountFuturesAccountSummary(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2GetSubAccountFuturesAccountSummary", args...)
+// SapiPostEquityOrderCancel returns a channel that yields a JSON object.
+func (this *Binance) SapiPostEquityOrderCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostEquityOrderCancel", args...))
 }
 
-func (this *BinanceCore) SapiV2GetSubAccountFuturesPositionRisk(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2GetSubAccountFuturesPositionRisk", args...)
+// SapiPostEquityOrderCancelAll returns a channel that yields a JSON object.
+func (this *Binance) SapiPostEquityOrderCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostEquityOrderCancelAll", args...))
 }
 
-func (this *BinanceCore) SapiV2GetLoanFlexibleOngoingOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2GetLoanFlexibleOngoingOrders", args...)
+// SapiPostEquityTokenizedMint returns a channel that yields a JSON object.
+func (this *Binance) SapiPostEquityTokenizedMint(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostEquityTokenizedMint", args...))
 }
 
-func (this *BinanceCore) SapiV2GetLoanFlexibleBorrowHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2GetLoanFlexibleBorrowHistory", args...)
+// SapiPostEquityTokenizedRedeem returns a channel that yields a JSON object.
+func (this *Binance) SapiPostEquityTokenizedRedeem(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostEquityTokenizedRedeem", args...))
 }
 
-func (this *BinanceCore) SapiV2GetLoanFlexibleRepayHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2GetLoanFlexibleRepayHistory", args...)
+// SapiPostEquityAccountDisclaimer returns a channel that yields a JSON object.
+func (this *Binance) SapiPostEquityAccountDisclaimer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostEquityAccountDisclaimer", args...))
 }
 
-func (this *BinanceCore) SapiV2GetLoanFlexibleLtvAdjustmentHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2GetLoanFlexibleLtvAdjustmentHistory", args...)
+// SapiPostEquityListenKey returns a channel that yields a JSON object.
+func (this *Binance) SapiPostEquityListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPostEquityListenKey", args...))
 }
 
-func (this *BinanceCore) SapiV2GetLoanFlexibleLoanableData(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2GetLoanFlexibleLoanableData", args...)
+// SapiPutUserDataStream returns a channel that yields a JSON object.
+func (this *Binance) SapiPutUserDataStream(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPutUserDataStream", args...))
 }
 
-func (this *BinanceCore) SapiV2GetLoanFlexibleCollateralData(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2GetLoanFlexibleCollateralData", args...)
+// SapiPutUserDataStreamIsolated returns a channel that yields a JSON object.
+func (this *Binance) SapiPutUserDataStreamIsolated(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiPutUserDataStreamIsolated", args...))
 }
 
-func (this *BinanceCore) SapiV2GetPortfolioAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2GetPortfolioAccount", args...)
+// SapiDeletePortfolioMarginCallLevel returns a channel that yields a JSON object.
+func (this *Binance) SapiDeletePortfolioMarginCallLevel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/margin-call-level", []string{"sapi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) SapiV2PostEthStakingEthStake(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2PostEthStakingEthStake", args...)
+// SapiDeleteMarginOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) SapiDeleteMarginOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiDeleteMarginOpenOrders", args...))
 }
 
-func (this *BinanceCore) SapiV2PostSubAccountSubAccountApiIpRestriction(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2PostSubAccountSubAccountApiIpRestriction", args...)
+// SapiDeleteMarginOrder returns a channel that yields a JSON object.
+func (this *Binance) SapiDeleteMarginOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiDeleteMarginOrder", args...))
 }
 
-func (this *BinanceCore) SapiV2PostLoanFlexibleBorrow(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2PostLoanFlexibleBorrow", args...)
+// SapiDeleteMarginOrderList returns a channel that yields a JSON object.
+func (this *Binance) SapiDeleteMarginOrderList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiDeleteMarginOrderList", args...))
 }
 
-func (this *BinanceCore) SapiV2PostLoanFlexibleRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2PostLoanFlexibleRepay", args...)
+// SapiDeleteMarginIsolatedAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiDeleteMarginIsolatedAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiDeleteMarginIsolatedAccount", args...))
 }
 
-func (this *BinanceCore) SapiV2PostLoanFlexibleAdjustLtv(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV2PostLoanFlexibleAdjustLtv", args...)
+// SapiDeleteUserDataStream returns a channel that yields a JSON object.
+func (this *Binance) SapiDeleteUserDataStream(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiDeleteUserDataStream", args...))
 }
 
-func (this *BinanceCore) SapiV3GetSubAccountAssets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV3GetSubAccountAssets", args...)
+// SapiDeleteUserDataStreamIsolated returns a channel that yields a JSON object.
+func (this *Binance) SapiDeleteUserDataStreamIsolated(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiDeleteUserDataStreamIsolated", args...))
 }
 
-func (this *BinanceCore) SapiV3PostAssetGetUserAsset(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV3PostAssetGetUserAsset", args...)
+// SapiDeleteBrokerSubAccountApi returns a channel that yields a JSON object.
+func (this *Binance) SapiDeleteBrokerSubAccountApi(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccountApi", []string{"sapi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) SapiV4GetSubAccountAssets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiV4GetSubAccountAssets", args...)
+// SapiDeleteBrokerSubAccountApiIpRestrictionIpList returns a channel that yields a JSON object.
+func (this *Binance) SapiDeleteBrokerSubAccountApiIpRestrictionIpList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/subAccountApi/ipRestriction/ipList", []string{"sapi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPublicGetPing(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetPing", args...)
+// SapiDeleteAlgoSpotOrder returns a channel that yields a JSON object.
+func (this *Binance) SapiDeleteAlgoSpotOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiDeleteAlgoSpotOrder", args...))
 }
 
-func (this *BinanceCore) DapiPublicGetTime(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetTime", args...)
+// SapiDeleteAlgoFuturesOrder returns a channel that yields a JSON object.
+func (this *Binance) SapiDeleteAlgoFuturesOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiDeleteAlgoFuturesOrder", args...))
 }
 
-func (this *BinanceCore) DapiPublicGetExchangeInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetExchangeInfo", args...)
+// SapiDeleteSubAccountSubAccountApi returns a channel that yields a JSON object.
+func (this *Binance) SapiDeleteSubAccountSubAccountApi(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiDeleteSubAccountSubAccountApi", args...))
 }
 
-func (this *BinanceCore) DapiPublicGetDepth(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetDepth", args...)
+// SapiDeleteSubAccountSubAccountApiIpRestrictionIpList returns a channel that yields a JSON object.
+func (this *Binance) SapiDeleteSubAccountSubAccountApiIpRestrictionIpList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiDeleteSubAccountSubAccountApiIpRestrictionIpList", args...))
 }
 
-func (this *BinanceCore) DapiPublicGetTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetTrades", args...)
+// SapiV2GetEthStakingAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiV2GetEthStakingAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth-staking/account", []string{"sapiV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) DapiPublicGetHistoricalTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetHistoricalTrades", args...)
+// SapiV2GetSubAccountFuturesAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiV2GetSubAccountFuturesAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiV2GetSubAccountFuturesAccount", args...))
 }
 
-func (this *BinanceCore) DapiPublicGetAggTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetAggTrades", args...)
+// SapiV2GetSubAccountFuturesAccountSummary returns a channel that yields a JSON object.
+func (this *Binance) SapiV2GetSubAccountFuturesAccountSummary(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/futures/accountSummary", []string{"sapiV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPublicGetPremiumIndex(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetPremiumIndex", args...)
+// SapiV2GetSubAccountFuturesPositionRisk returns a channel that yields a JSON object.
+func (this *Binance) SapiV2GetSubAccountFuturesPositionRisk(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiV2GetSubAccountFuturesPositionRisk", args...))
 }
 
-func (this *BinanceCore) DapiPublicGetFundingRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetFundingRate", args...)
+// SapiV2GetLoanFlexibleOngoingOrders returns a channel that yields a JSON object.
+func (this *Binance) SapiV2GetLoanFlexibleOngoingOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/flexible/ongoing/orders", []string{"sapiV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *BinanceCore) DapiPublicGetKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetKlines", args...)
+// SapiV2GetLoanFlexibleBorrowHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiV2GetLoanFlexibleBorrowHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/flexible/borrow/history", []string{"sapiV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) DapiPublicGetContinuousKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetContinuousKlines", args...)
+// SapiV2GetLoanFlexibleRepayHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiV2GetLoanFlexibleRepayHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/flexible/repay/history", []string{"sapiV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) DapiPublicGetIndexPriceKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetIndexPriceKlines", args...)
+// SapiV2GetLoanFlexibleLtvAdjustmentHistory returns a channel that yields a JSON object.
+func (this *Binance) SapiV2GetLoanFlexibleLtvAdjustmentHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/flexible/ltv/adjustment/history", []string{"sapiV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) DapiPublicGetMarkPriceKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetMarkPriceKlines", args...)
+// SapiV2GetLoanFlexibleLoanableData returns a channel that yields a JSON object.
+func (this *Binance) SapiV2GetLoanFlexibleLoanableData(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/flexible/loanable/data", []string{"sapiV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) DapiPublicGetPremiumIndexKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetPremiumIndexKlines", args...)
+// SapiV2GetLoanFlexibleCollateralData returns a channel that yields a JSON object.
+func (this *Binance) SapiV2GetLoanFlexibleCollateralData(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("loan/flexible/collateral/data", []string{"sapiV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) DapiPublicGetTicker24hr(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetTicker24hr", args...)
+// SapiV2GetPortfolioAccount returns a channel that yields a JSON object.
+func (this *Binance) SapiV2GetPortfolioAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("portfolio/account", []string{"sapiV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) DapiPublicGetTickerPrice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetTickerPrice", args...)
+// SapiV2PostEthStakingEthStake returns a channel that yields a JSON object.
+func (this *Binance) SapiV2PostEthStakingEthStake(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth-staking/eth/stake", []string{"sapiV2"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *BinanceCore) DapiPublicGetTickerBookTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetTickerBookTicker", args...)
+// SapiV2PostSubAccountSubAccountApi returns a channel that yields a JSON object.
+func (this *Binance) SapiV2PostSubAccountSubAccountApi(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiV2PostSubAccountSubAccountApi", args...))
 }
 
-func (this *BinanceCore) DapiPublicGetConstituents(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetConstituents", args...)
+// SapiV2PostSubAccountSubAccountApiIpRestriction returns a channel that yields a JSON object.
+func (this *Binance) SapiV2PostSubAccountSubAccountApiIpRestriction(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiV2PostSubAccountSubAccountApiIpRestriction", args...))
 }
 
-func (this *BinanceCore) DapiPublicGetOpenInterest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetOpenInterest", args...)
+// SapiV2PostLoanFlexibleBorrow returns a channel that yields a JSON object.
+func (this *Binance) SapiV2PostLoanFlexibleBorrow(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiV2PostLoanFlexibleBorrow", args...))
 }
 
-func (this *BinanceCore) DapiPublicGetFundingInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPublicGetFundingInfo", args...)
+// SapiV2PostLoanFlexibleRepay returns a channel that yields a JSON object.
+func (this *Binance) SapiV2PostLoanFlexibleRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiV2PostLoanFlexibleRepay", args...))
 }
 
-func (this *BinanceCore) DapiDataGetDeliveryPrice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiDataGetDeliveryPrice", args...)
+// SapiV2PostLoanFlexibleAdjustLtv returns a channel that yields a JSON object.
+func (this *Binance) SapiV2PostLoanFlexibleAdjustLtv(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiV2PostLoanFlexibleAdjustLtv", args...))
 }
 
-func (this *BinanceCore) DapiDataGetOpenInterestHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiDataGetOpenInterestHist", args...)
+// SapiV3GetSubAccountAssets returns a channel that yields a JSON object.
+func (this *Binance) SapiV3GetSubAccountAssets(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiV3GetSubAccountAssets", args...))
 }
 
-func (this *BinanceCore) DapiDataGetTopLongShortAccountRatio(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiDataGetTopLongShortAccountRatio", args...)
+// SapiV3PostAssetGetUserAsset returns a channel that yields a JSON array.
+func (this *Binance) SapiV3PostAssetGetUserAsset(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("sapiV3PostAssetGetUserAsset", args...))
 }
 
-func (this *BinanceCore) DapiDataGetTopLongShortPositionRatio(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiDataGetTopLongShortPositionRatio", args...)
+// SapiV4GetSubAccountAssets returns a channel that yields a JSON object.
+func (this *Binance) SapiV4GetSubAccountAssets(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("sapiV4GetSubAccountAssets", args...))
 }
 
-func (this *BinanceCore) DapiDataGetGlobalLongShortAccountRatio(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiDataGetGlobalLongShortAccountRatio", args...)
+// DapiPublicGetPing returns a channel that yields a JSON object.
+func (this *Binance) DapiPublicGetPing(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ping", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiDataGetTakerBuySellVol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiDataGetTakerBuySellVol", args...)
+// DapiPublicGetTime returns a channel that yields a JSON object.
+func (this *Binance) DapiPublicGetTime(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("time", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiDataGetBasis(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiDataGetBasis", args...)
+// DapiPublicGetExchangeInfo returns a channel that yields a JSON object.
+func (this *Binance) DapiPublicGetExchangeInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchangeInfo", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetPositionSideDual(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetPositionSideDual", args...)
+// DapiPublicGetDepth returns a channel that yields a JSON object.
+func (this *Binance) DapiPublicGetDepth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("depth", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetOrderAmendment(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetOrderAmendment", args...)
+// DapiPublicGetTrades returns a channel that yields a JSON array.
+func (this *Binance) DapiPublicGetTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trades", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetOrder", args...)
+// DapiPublicGetHistoricalTrades returns a channel that yields a JSON array.
+func (this *Binance) DapiPublicGetHistoricalTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("historicalTrades", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(200)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetOpenOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetOpenOrder", args...)
+// DapiPublicGetAggTrades returns a channel that yields a JSON array.
+func (this *Binance) DapiPublicGetAggTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("aggTrades", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetOpenOrders", args...)
+// DapiPublicGetPremiumIndex returns a channel that yields a JSON array.
+func (this *Binance) DapiPublicGetPremiumIndex(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("premiumIndex", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetAllOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetAllOrders", args...)
+// DapiPublicGetFundingRate returns a channel that yields a JSON array.
+func (this *Binance) DapiPublicGetFundingRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("fundingRate", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetBalance", args...)
+// DapiPublicGetKlines returns a channel that yields a JSON array.
+func (this *Binance) DapiPublicGetKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("klines", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetAccount", args...)
+// DapiPublicGetContinuousKlines returns a channel that yields a JSON array.
+func (this *Binance) DapiPublicGetContinuousKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("continuousKlines", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetPositionMarginHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetPositionMarginHistory", args...)
+// DapiPublicGetIndexPriceKlines returns a channel that yields a JSON array.
+func (this *Binance) DapiPublicGetIndexPriceKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("indexPriceKlines", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetPositionRisk(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetPositionRisk", args...)
+// DapiPublicGetMarkPriceKlines returns a channel that yields a JSON array.
+func (this *Binance) DapiPublicGetMarkPriceKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("markPriceKlines", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetUserTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetUserTrades", args...)
+// DapiPublicGetPremiumIndexKlines returns a channel that yields a JSON array.
+func (this *Binance) DapiPublicGetPremiumIndexKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("premiumIndexKlines", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetIncome(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetIncome", args...)
+// DapiPublicGetTicker24hr returns a channel that yields a JSON array.
+func (this *Binance) DapiPublicGetTicker24hr(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("ticker/24hr", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetLeverageBracket(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetLeverageBracket", args...)
+// DapiPublicGetTickerPrice returns a channel that yields a JSON array.
+func (this *Binance) DapiPublicGetTickerPrice(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("ticker/price", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetForceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetForceOrders", args...)
+// DapiPublicGetTickerBookTicker returns a channel that yields a JSON array.
+func (this *Binance) DapiPublicGetTickerBookTicker(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("ticker/bookTicker", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetAdlQuantile(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetAdlQuantile", args...)
+// DapiPublicGetConstituents returns a channel that yields a JSON object.
+func (this *Binance) DapiPublicGetConstituents(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("constituents", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetCommissionRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetCommissionRate", args...)
+// DapiPublicGetOpenInterest returns a channel that yields a JSON object.
+func (this *Binance) DapiPublicGetOpenInterest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("openInterest", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetIncomeAsyn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetIncomeAsyn", args...)
+// DapiPublicGetFundingInfo returns a channel that yields a JSON array.
+func (this *Binance) DapiPublicGetFundingInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("fundingInfo", []string{"dapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetIncomeAsynId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetIncomeAsynId", args...)
+// DapiDataGetDeliveryPrice returns a channel that yields a JSON array.
+func (this *Binance) DapiDataGetDeliveryPrice(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("delivery-price", []string{"dapiData"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetTradeAsyn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetTradeAsyn", args...)
+// DapiDataGetOpenInterestHist returns a channel that yields a JSON array.
+func (this *Binance) DapiDataGetOpenInterestHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("openInterestHist", []string{"dapiData"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetTradeAsynId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetTradeAsynId", args...)
+// DapiDataGetTopLongShortAccountRatio returns a channel that yields a JSON array.
+func (this *Binance) DapiDataGetTopLongShortAccountRatio(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("topLongShortAccountRatio", []string{"dapiData"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetOrderAsyn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetOrderAsyn", args...)
+// DapiDataGetTopLongShortPositionRatio returns a channel that yields a JSON array.
+func (this *Binance) DapiDataGetTopLongShortPositionRatio(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("topLongShortPositionRatio", []string{"dapiData"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetOrderAsynId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetOrderAsynId", args...)
+// DapiDataGetGlobalLongShortAccountRatio returns a channel that yields a JSON array.
+func (this *Binance) DapiDataGetGlobalLongShortAccountRatio(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("globalLongShortAccountRatio", []string{"dapiData"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetPmExchangeInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetPmExchangeInfo", args...)
+// DapiDataGetTakerBuySellVol returns a channel that yields a JSON array.
+func (this *Binance) DapiDataGetTakerBuySellVol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("takerBuySellVol", []string{"dapiData"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateGetPmAccountInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateGetPmAccountInfo", args...)
+// DapiDataGetBasis returns a channel that yields a JSON array.
+func (this *Binance) DapiDataGetBasis(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("basis", []string{"dapiData"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivatePostPositionSideDual(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivatePostPositionSideDual", args...)
+// DapiPrivateGetPositionSideDual returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetPositionSideDual(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positionSide/dual", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *BinanceCore) DapiPrivatePostOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivatePostOrder", args...)
+// DapiPrivateGetOrderAmendment returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateGetOrderAmendment(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("orderAmendment", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivatePostBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivatePostBatchOrders", args...)
+// DapiPrivateGetOrder returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivatePostCountdownCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivatePostCountdownCancelAll", args...)
+// DapiPrivateGetOpenOrder returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetOpenOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("openOrder", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivatePostLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivatePostLeverage", args...)
+// DapiPrivateGetOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateGetOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("openOrders", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivatePostMarginType(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivatePostMarginType", args...)
+// DapiPrivateGetOpenAlgoOrders returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateGetOpenAlgoOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("openAlgoOrders", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivatePostPositionMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivatePostPositionMargin", args...)
+// DapiPrivateGetAlgoOrder returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetAlgoOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algoOrder", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivatePostListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivatePostListenKey", args...)
+// DapiPrivateGetAllAlgoOrders returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateGetAllAlgoOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("allAlgoOrders", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) DapiPrivatePutListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivatePutListenKey", args...)
+// DapiPrivateGetAllOrders returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateGetAllOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("allOrders", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) DapiPrivatePutOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivatePutOrder", args...)
+// DapiPrivateGetBalance returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateGetBalance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("balance", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivatePutBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivatePutBatchOrders", args...)
+// DapiPrivateGetAccount returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) DapiPrivateDeleteOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateDeleteOrder", args...)
+// DapiPrivateGetPositionMarginHistory returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateGetPositionMarginHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("positionMargin/history", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateDeleteAllOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateDeleteAllOpenOrders", args...)
+// DapiPrivateGetPositionRisk returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateGetPositionRisk(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("positionRisk", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) DapiPrivateDeleteBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateDeleteBatchOrders", args...)
+// DapiPrivateGetUserTrades returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateGetUserTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("userTrades", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) DapiPrivateDeleteListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateDeleteListenKey", args...)
+// DapiPrivateGetIncome returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateGetIncome(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("income", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) DapiPrivateV2GetLeverageBracket(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("dapiPrivateV2GetLeverageBracket", args...)
+// DapiPrivateGetLeverageBracket returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateGetLeverageBracket(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("leverageBracket", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) FapiPublicGetPing(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetPing", args...)
+// DapiPrivateGetForceOrders returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetForceOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("forceOrders", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) FapiPublicGetTime(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetTime", args...)
+// DapiPrivateGetAdlQuantile returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateGetAdlQuantile(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("adlQuantile", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPublicGetExchangeInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetExchangeInfo", args...)
+// DapiPrivateGetCommissionRate returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetCommissionRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("commissionRate", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) FapiPublicGetDepth(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetDepth", args...)
+// DapiPrivateGetIncomeAsyn returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetIncomeAsyn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("income/asyn", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPublicGetRpiDepth(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetRpiDepth", args...)
+// DapiPrivateGetIncomeAsynId returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetIncomeAsynId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("income/asyn/id", []string{"dapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPublicGetTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetTrades", args...)
+// DapiPrivateGetTradeAsyn returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetTradeAsyn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("dapiPrivateGetTradeAsyn", args...))
 }
 
-func (this *BinanceCore) FapiPublicGetHistoricalTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetHistoricalTrades", args...)
+// DapiPrivateGetTradeAsynId returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetTradeAsynId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("dapiPrivateGetTradeAsynId", args...))
 }
 
-func (this *BinanceCore) FapiPublicGetAggTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetAggTrades", args...)
+// DapiPrivateGetOrderAsyn returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetOrderAsyn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("dapiPrivateGetOrderAsyn", args...))
 }
 
-func (this *BinanceCore) FapiPublicGetKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetKlines", args...)
+// DapiPrivateGetOrderAsynId returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetOrderAsynId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("dapiPrivateGetOrderAsynId", args...))
 }
 
-func (this *BinanceCore) FapiPublicGetContinuousKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetContinuousKlines", args...)
+// DapiPrivateGetPmExchangeInfo returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetPmExchangeInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("dapiPrivateGetPmExchangeInfo", args...))
 }
 
-func (this *BinanceCore) FapiPublicGetMarkPriceKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetMarkPriceKlines", args...)
+// DapiPrivateGetPmAccountInfo returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateGetPmAccountInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("dapiPrivateGetPmAccountInfo", args...))
 }
 
-func (this *BinanceCore) FapiPublicGetIndexPriceKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetIndexPriceKlines", args...)
+// DapiPrivatePostPositionSideDual returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivatePostPositionSideDual(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positionSide/dual", []string{"dapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPublicGetPremiumIndexKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetPremiumIndexKlines", args...)
+// DapiPrivatePostOrder returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivatePostOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"dapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) FapiPublicGetFundingRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetFundingRate", args...)
+// DapiPrivatePostAlgoOrder returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivatePostAlgoOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algoOrder", []string{"dapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPublicGetFundingInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetFundingInfo", args...)
+// DapiPrivatePostBatchOrders returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivatePostBatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("batchOrders", []string{"dapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPublicGetPremiumIndex(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetPremiumIndex", args...)
+// DapiPrivatePostCountdownCancelAll returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivatePostCountdownCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("countdownCancelAll", []string{"dapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BinanceCore) FapiPublicGetTicker24hr(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetTicker24hr", args...)
+// DapiPrivatePostLeverage returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivatePostLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("leverage", []string{"dapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPublicGetTickerPrice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetTickerPrice", args...)
+// DapiPrivatePostMarginType returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivatePostMarginType(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("marginType", []string{"dapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPublicGetTickerBookTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetTickerBookTicker", args...)
+// DapiPrivatePostPositionMargin returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivatePostPositionMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positionMargin", []string{"dapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPublicGetOpenInterest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetOpenInterest", args...)
+// DapiPrivatePostListenKey returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivatePostListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("listenKey", []string{"dapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPublicGetIndexInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetIndexInfo", args...)
+// DapiPrivatePutListenKey returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivatePutListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("listenKey", []string{"dapiPrivate"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPublicGetAssetIndex(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetAssetIndex", args...)
+// DapiPrivatePutOrder returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivatePutOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"dapiPrivate"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPublicGetConstituents(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetConstituents", args...)
+// DapiPrivatePutBatchOrders returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivatePutBatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("batchOrders", []string{"dapiPrivate"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPublicGetApiTradingStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetApiTradingStatus", args...)
+// DapiPrivateDeleteOrder returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateDeleteOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"dapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPublicGetLvtKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetLvtKlines", args...)
+// DapiPrivateDeleteAlgoOrder returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateDeleteAlgoOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algoOrder", []string{"dapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPublicGetConvertExchangeInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetConvertExchangeInfo", args...)
+// DapiPrivateDeleteAlgoOpenOrders returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateDeleteAlgoOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algoOpenOrders", []string{"dapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPublicGetInsuranceBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetInsuranceBalance", args...)
+// DapiPrivateDeleteAllOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateDeleteAllOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("allOpenOrders", []string{"dapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPublicGetSymbolAdlRisk(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetSymbolAdlRisk", args...)
+// DapiPrivateDeleteBatchOrders returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateDeleteBatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("batchOrders", []string{"dapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPublicGetTradingSchedule(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetTradingSchedule", args...)
+// DapiPrivateDeleteListenKey returns a channel that yields a JSON object.
+func (this *Binance) DapiPrivateDeleteListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("listenKey", []string{"dapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiDataGetDeliveryPrice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiDataGetDeliveryPrice", args...)
+// DapiPrivateV2GetLeverageBracket returns a channel that yields a JSON array.
+func (this *Binance) DapiPrivateV2GetLeverageBracket(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("leverageBracket", []string{"dapiPrivateV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiDataGetOpenInterestHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiDataGetOpenInterestHist", args...)
+// FapiPublicGetPing returns a channel that yields a JSON object.
+func (this *Binance) FapiPublicGetPing(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ping", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiDataGetTopLongShortAccountRatio(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiDataGetTopLongShortAccountRatio", args...)
+// FapiPublicGetTime returns a channel that yields a JSON object.
+func (this *Binance) FapiPublicGetTime(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("time", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiDataGetTopLongShortPositionRatio(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiDataGetTopLongShortPositionRatio", args...)
+// FapiPublicGetExchangeInfo returns a channel that yields a JSON object.
+func (this *Binance) FapiPublicGetExchangeInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchangeInfo", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiDataGetGlobalLongShortAccountRatio(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiDataGetGlobalLongShortAccountRatio", args...)
+// FapiPublicGetDepth returns a channel that yields a JSON object.
+func (this *Binance) FapiPublicGetDepth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("depth", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) FapiDataGetTakerlongshortRatio(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiDataGetTakerlongshortRatio", args...)
+// FapiPublicGetRpiDepth returns a channel that yields a JSON object.
+func (this *Binance) FapiPublicGetRpiDepth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rpiDepth", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) FapiDataGetBasis(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiDataGetBasis", args...)
+// FapiPublicGetTrades returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trades", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetForceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetForceOrders", args...)
+// FapiPublicGetHistoricalTrades returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetHistoricalTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("historicalTrades", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(200)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetAllOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetAllOrders", args...)
+// FapiPublicGetAggTrades returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetAggTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("aggTrades", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetOpenOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetOpenOrder", args...)
+// FapiPublicGetKlines returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("klines", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetOpenOrders", args...)
+// FapiPublicGetContinuousKlines returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetContinuousKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("continuousKlines", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetOrder", args...)
+// FapiPublicGetMarkPriceKlines returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetMarkPriceKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("markPriceKlines", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetAccount", args...)
+// FapiPublicGetIndexPriceKlines returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetIndexPriceKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("indexPriceKlines", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetBalance", args...)
+// FapiPublicGetPremiumIndexKlines returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetPremiumIndexKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("premiumIndexKlines", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetLeverageBracket(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetLeverageBracket", args...)
+// FapiPublicGetFundingRate returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetFundingRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("fundingRate", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetPositionMarginHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetPositionMarginHistory", args...)
+// FapiPublicGetFundingInfo returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetFundingInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("fundingInfo", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetPositionRisk(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetPositionRisk", args...)
+// FapiPublicGetPremiumIndex returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetPremiumIndex(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("premiumIndex", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetPositionSideDual(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetPositionSideDual", args...)
+// FapiPublicGetTicker24hr returns a channel that yields a JSON object or a JSON array.
+func (this *Binance) FapiPublicGetTicker24hr(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("ticker/24hr", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
 }
 
-func (this *BinanceCore) FapiPrivateGetUserTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetUserTrades", args...)
+// FapiPublicGetTickerPrice returns a channel that yields a JSON object or a JSON array.
+func (this *Binance) FapiPublicGetTickerPrice(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("ticker/price", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
 }
 
-func (this *BinanceCore) FapiPrivateGetIncome(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetIncome", args...)
+// FapiPublicGetTickerBookTicker returns a channel that yields a JSON object or a JSON array.
+func (this *Binance) FapiPublicGetTickerBookTicker(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("ticker/bookTicker", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)})
 }
 
-func (this *BinanceCore) FapiPrivateGetCommissionRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetCommissionRate", args...)
+// FapiPublicGetOpenInterest returns a channel that yields a JSON object.
+func (this *Binance) FapiPublicGetOpenInterest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("openInterest", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetRateLimitOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetRateLimitOrder", args...)
+// FapiPublicGetIndexInfo returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetIndexInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("indexInfo", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetApiTradingStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetApiTradingStatus", args...)
+// FapiPublicGetAssetIndex returns a channel that yields a JSON object.
+func (this *Binance) FapiPublicGetAssetIndex(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("assetIndex", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetMultiAssetsMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetMultiAssetsMargin", args...)
+// FapiPublicGetConstituents returns a channel that yields a JSON object.
+func (this *Binance) FapiPublicGetConstituents(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("constituents", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetApiReferralIfNewUser(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetApiReferralIfNewUser", args...)
+// FapiPublicGetApiTradingStatus returns a channel that yields a JSON object.
+func (this *Binance) FapiPublicGetApiTradingStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("apiTradingStatus", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetApiReferralCustomization(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetApiReferralCustomization", args...)
+// FapiPublicGetLvtKlines returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetLvtKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("lvtKlines", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetApiReferralUserCustomization(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetApiReferralUserCustomization", args...)
+// FapiPublicGetConvertExchangeInfo returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetConvertExchangeInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("convert/exchangeInfo", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetApiReferralTraderNum(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetApiReferralTraderNum", args...)
+// FapiPublicGetInsuranceBalance returns a channel that yields a JSON array.
+func (this *Binance) FapiPublicGetInsuranceBalance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("insuranceBalance", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetApiReferralOverview(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetApiReferralOverview", args...)
+// FapiPublicGetSymbolAdlRisk returns a channel that yields a JSON object.
+func (this *Binance) FapiPublicGetSymbolAdlRisk(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("symbolAdlRisk", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetApiReferralTradeVol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetApiReferralTradeVol", args...)
+// FapiPublicGetTradingSchedule returns a channel that yields a JSON object.
+func (this *Binance) FapiPublicGetTradingSchedule(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tradingSchedule", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetApiReferralRebateVol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetApiReferralRebateVol", args...)
+// FapiDataGetDeliveryPrice returns a channel that yields a JSON array.
+func (this *Binance) FapiDataGetDeliveryPrice(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("delivery-price", []string{"fapiData"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetApiReferralTraderSummary(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetApiReferralTraderSummary", args...)
+// FapiDataGetOpenInterestHist returns a channel that yields a JSON array.
+func (this *Binance) FapiDataGetOpenInterestHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("openInterestHist", []string{"fapiData"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetAdlQuantile(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetAdlQuantile", args...)
+// FapiDataGetTopLongShortAccountRatio returns a channel that yields a JSON array.
+func (this *Binance) FapiDataGetTopLongShortAccountRatio(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("topLongShortAccountRatio", []string{"fapiData"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetPmAccountInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetPmAccountInfo", args...)
+// FapiDataGetTopLongShortPositionRatio returns a channel that yields a JSON array.
+func (this *Binance) FapiDataGetTopLongShortPositionRatio(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("topLongShortPositionRatio", []string{"fapiData"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetOrderAmendment(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetOrderAmendment", args...)
+// FapiDataGetGlobalLongShortAccountRatio returns a channel that yields a JSON array.
+func (this *Binance) FapiDataGetGlobalLongShortAccountRatio(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("globalLongShortAccountRatio", []string{"fapiData"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetIncomeAsyn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetIncomeAsyn", args...)
+// FapiDataGetTakerlongshortRatio returns a channel that yields a JSON array.
+func (this *Binance) FapiDataGetTakerlongshortRatio(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("takerlongshortRatio", []string{"fapiData"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetIncomeAsynId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetIncomeAsynId", args...)
+// FapiDataGetBasis returns a channel that yields a JSON array.
+func (this *Binance) FapiDataGetBasis(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("basis", []string{"fapiData"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetOrderAsyn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetOrderAsyn", args...)
+// FapiPrivateGetForceOrders returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetForceOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("forceOrders", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetOrderAsynId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetOrderAsynId", args...)
+// FapiPrivateGetAllOrders returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetAllOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("allOrders", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetTradeAsyn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetTradeAsyn", args...)
+// FapiPrivateGetOpenOrder returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetOpenOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("openOrder", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetTradeAsynId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetTradeAsynId", args...)
+// FapiPrivateGetOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("openOrders", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetFeeBurn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetFeeBurn", args...)
+// FapiPrivateGetOrder returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetSymbolConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetSymbolConfig", args...)
+// FapiPrivateGetAccount returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetAccountConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetAccountConfig", args...)
+// FapiPrivateGetBalance returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetBalance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("balance", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetConvertOrderStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetConvertOrderStatus", args...)
+// FapiPrivateGetLeverageBracket returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetLeverageBracket(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("leverageBracket", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetAlgoOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetAlgoOrder", args...)
+// FapiPrivateGetPositionMarginHistory returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetPositionMarginHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("positionMargin/history", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetOpenAlgoOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetOpenAlgoOrders", args...)
+// FapiPrivateGetPositionRisk returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetPositionRisk(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("positionRisk", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetAllAlgoOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetAllAlgoOrders", args...)
+// FapiPrivateGetPositionSideDual returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetPositionSideDual(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positionSide/dual", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *BinanceCore) FapiPrivateGetStockContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetStockContract", args...)
+// FapiPrivateGetUserTrades returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetUserTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("userTrades", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostBatchOrders", args...)
+// FapiPrivateGetIncome returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetIncome(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("income", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostPositionSideDual(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostPositionSideDual", args...)
+// FapiPrivateGetCommissionRate returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetCommissionRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("commissionRate", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostPositionMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostPositionMargin", args...)
+// FapiPrivateGetRateLimitOrder returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetRateLimitOrder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("rateLimit/order", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostMarginType(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostMarginType", args...)
+// FapiPrivateGetApiTradingStatus returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetApiTradingStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("apiTradingStatus", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostOrder", args...)
+// FapiPrivateGetMultiAssetsMargin returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetMultiAssetsMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("multiAssetsMargin", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostOrderTest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostOrderTest", args...)
+// FapiPrivateGetApiReferralIfNewUser returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetApiReferralIfNewUser(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("apiReferral/ifNewUser", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostLeverage", args...)
+// FapiPrivateGetApiReferralCustomization returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetApiReferralCustomization(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("apiReferral/customization", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostListenKey", args...)
+// FapiPrivateGetApiReferralUserCustomization returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetApiReferralUserCustomization(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("apiReferral/userCustomization", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostCountdownCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostCountdownCancelAll", args...)
+// FapiPrivateGetApiReferralTraderNum returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetApiReferralTraderNum(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("apiReferral/traderNum", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostMultiAssetsMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostMultiAssetsMargin", args...)
+// FapiPrivateGetApiReferralOverview returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetApiReferralOverview(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("apiReferral/overview", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostApiReferralCustomization(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostApiReferralCustomization", args...)
+// FapiPrivateGetApiReferralTradeVol returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetApiReferralTradeVol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("apiReferral/tradeVol", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostApiReferralUserCustomization(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostApiReferralUserCustomization", args...)
+// FapiPrivateGetApiReferralRebateVol returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetApiReferralRebateVol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("apiReferral/rebateVol", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostFeeBurn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostFeeBurn", args...)
+// FapiPrivateGetApiReferralTraderSummary returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetApiReferralTraderSummary(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("apiReferral/traderSummary", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostConvertGetQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostConvertGetQuote", args...)
+// FapiPrivateGetAdlQuantile returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetAdlQuantile(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("adlQuantile", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostConvertAcceptQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostConvertAcceptQuote", args...)
+// FapiPrivateGetPmAccountInfo returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetPmAccountInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("pmAccountInfo", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPrivatePostAlgoOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostAlgoOrder", args...)
+// FapiPrivateGetOrderAmendment returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetOrderAmendment(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("orderAmendment", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivatePutListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePutListenKey", args...)
+// FapiPrivateGetIncomeAsyn returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetIncomeAsyn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("income/asyn", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1000)}))
 }
 
-func (this *BinanceCore) FapiPrivatePutOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePutOrder", args...)
+// FapiPrivateGetIncomeAsynId returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetIncomeAsynId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("income/asyn/id", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BinanceCore) FapiPrivatePutBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePutBatchOrders", args...)
+// FapiPrivateGetOrderAsyn returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetOrderAsyn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/asyn", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1000)}))
 }
 
-func (this *BinanceCore) FapiPrivateDeleteBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateDeleteBatchOrders", args...)
+// FapiPrivateGetOrderAsynId returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetOrderAsynId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/asyn/id", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BinanceCore) FapiPrivateDeleteOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateDeleteOrder", args...)
+// FapiPrivateGetTradeAsyn returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetTradeAsyn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/asyn", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1000)}))
 }
 
-func (this *BinanceCore) FapiPrivateDeleteAllOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateDeleteAllOpenOrders", args...)
+// FapiPrivateGetTradeAsynId returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetTradeAsynId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/asyn/id", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BinanceCore) FapiPrivateDeleteListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateDeleteListenKey", args...)
+// FapiPrivateGetFeeBurn returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetFeeBurn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("feeBurn", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateDeleteAlgoOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateDeleteAlgoOrder", args...)
+// FapiPrivateGetSymbolConfig returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetSymbolConfig(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("symbolConfig", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPrivateDeleteAlgoOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateDeleteAlgoOpenOrders", args...)
+// FapiPrivateGetAccountConfig returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetAccountConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accountConfig", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPublicV2GetTickerPrice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicV2GetTickerPrice", args...)
+// FapiPrivateGetConvertOrderStatus returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetConvertOrderStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/orderStatus", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPrivateV2GetAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateV2GetAccount", args...)
+// FapiPrivateGetAlgoOrder returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetAlgoOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algoOrder", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateV2GetBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateV2GetBalance", args...)
+// FapiPrivateGetOpenAlgoOrders returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetOpenAlgoOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("openAlgoOrders", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) FapiPrivateV2GetPositionRisk(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateV2GetPositionRisk", args...)
+// FapiPrivateGetAllAlgoOrders returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateGetAllAlgoOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("allAlgoOrders", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPrivateV3GetAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateV3GetAccount", args...)
+// FapiPrivateGetStockContract returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateGetStockContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stock/contract", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(50)}))
 }
 
-func (this *BinanceCore) FapiPrivateV3GetBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateV3GetBalance", args...)
+// FapiPrivatePostBatchOrders returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivatePostBatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("batchOrders", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) FapiPrivateV3GetPositionRisk(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateV3GetPositionRisk", args...)
+// FapiPrivatePostPositionSideDual returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostPositionSideDual(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positionSide/dual", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPublicGetPing(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPublicGetPing", args...)
+// FapiPrivatePostPositionMargin returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostPositionMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positionMargin", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPublicGetTime(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPublicGetTime", args...)
+// FapiPrivatePostMarginType returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostMarginType(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("marginType", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPublicGetExchangeInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPublicGetExchangeInfo", args...)
+// FapiPrivatePostOrder returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) EapiPublicGetIndex(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPublicGetIndex", args...)
+// FapiPrivatePostOrderTest returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostOrderTest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/test", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPublicGetTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPublicGetTicker", args...)
+// FapiPrivatePostLeverage returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("leverage", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPublicGetMark(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPublicGetMark", args...)
+// FapiPrivatePostListenKey returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("listenKey", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPublicGetDepth(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPublicGetDepth", args...)
+// FapiPrivatePostCountdownCancelAll returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostCountdownCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("countdownCancelAll", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BinanceCore) EapiPublicGetKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPublicGetKlines", args...)
+// FapiPrivatePostMultiAssetsMargin returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostMultiAssetsMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("multiAssetsMargin", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPublicGetTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPublicGetTrades", args...)
+// FapiPrivatePostApiReferralCustomization returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostApiReferralCustomization(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("apiReferral/customization", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPublicGetHistoricalTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPublicGetHistoricalTrades", args...)
+// FapiPrivatePostApiReferralUserCustomization returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostApiReferralUserCustomization(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("apiReferral/userCustomization", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPublicGetExerciseHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPublicGetExerciseHistory", args...)
+// FapiPrivatePostFeeBurn returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostFeeBurn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("feeBurn", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPublicGetOpenInterest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPublicGetOpenInterest", args...)
+// FapiPrivatePostConvertGetQuote returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostConvertGetQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/getQuote", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(200)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetAccount", args...)
+// FapiPrivatePostConvertAcceptQuote returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostConvertAcceptQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/acceptQuote", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetPosition(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetPosition", args...)
+// FapiPrivatePostAlgoOrder returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePostAlgoOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algoOrder", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetOpenOrders", args...)
+// FapiPrivatePutListenKey returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePutListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("listenKey", []string{"fapiPrivate"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetHistoryOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetHistoryOrders", args...)
+// FapiPrivatePutOrder returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivatePutOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"fapiPrivate"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetUserTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetUserTrades", args...)
+// FapiPrivatePutBatchOrders returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivatePutBatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("batchOrders", []string{"fapiPrivate"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetExerciseRecord(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetExerciseRecord", args...)
+// FapiPrivateDeleteBatchOrders returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateDeleteBatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("batchOrders", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetBill(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetBill", args...)
+// FapiPrivateDeleteOrder returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateDeleteOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetIncomeAsyn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetIncomeAsyn", args...)
+// FapiPrivateDeleteAllOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateDeleteAllOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("allOpenOrders", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetIncomeAsynId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetIncomeAsynId", args...)
+// FapiPrivateDeleteListenKey returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateDeleteListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("listenKey", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetMarginAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetMarginAccount", args...)
+// FapiPrivateDeleteAlgoOrder returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateDeleteAlgoOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algoOrder", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetMmp(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetMmp", args...)
+// FapiPrivateDeleteAlgoOpenOrders returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateDeleteAlgoOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algoOpenOrders", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetCountdownCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetCountdownCancelAll", args...)
+// FapiPublicV2GetTickerPrice returns a channel that yields a JSON object or a JSON array.
+func (this *Binance) FapiPublicV2GetTickerPrice(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("ticker/price", []string{"fapiPublicV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(0)})
 }
 
-func (this *BinanceCore) EapiPrivateGetOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetOrder", args...)
+// FapiPrivateV2GetAccount returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateV2GetAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account", []string{"fapiPrivateV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetBlockOrderOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetBlockOrderOrders", args...)
+// FapiPrivateV2GetBalance returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateV2GetBalance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("balance", []string{"fapiPrivateV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetBlockOrderExecute(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetBlockOrderExecute", args...)
+// FapiPrivateV2GetPositionRisk returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateV2GetPositionRisk(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("positionRisk", []string{"fapiPrivateV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetBlockUserTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetBlockUserTrades", args...)
+// FapiPrivateV3GetAccount returns a channel that yields a JSON object.
+func (this *Binance) FapiPrivateV3GetAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account", []string{"fapiPrivateV3"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetBlockTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetBlockTrades", args...)
+// FapiPrivateV3GetBalance returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateV3GetBalance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("balance", []string{"fapiPrivateV3"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateGetComission(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateGetComission", args...)
+// FapiPrivateV3GetPositionRisk returns a channel that yields a JSON array.
+func (this *Binance) FapiPrivateV3GetPositionRisk(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("positionRisk", []string{"fapiPrivateV3"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivatePostOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivatePostOrder", args...)
+// EapiPublicGetPing returns a channel that yields a JSON object.
+func (this *Binance) EapiPublicGetPing(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ping", []string{"eapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivatePostBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivatePostBatchOrders", args...)
+// EapiPublicGetTime returns a channel that yields a JSON object.
+func (this *Binance) EapiPublicGetTime(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("time", []string{"eapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivatePostListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivatePostListenKey", args...)
+// EapiPublicGetExchangeInfo returns a channel that yields a JSON object.
+func (this *Binance) EapiPublicGetExchangeInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchangeInfo", []string{"eapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivatePostMmpSet(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivatePostMmpSet", args...)
+// EapiPublicGetIndex returns a channel that yields a JSON object.
+func (this *Binance) EapiPublicGetIndex(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("index", []string{"eapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivatePostMmpReset(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivatePostMmpReset", args...)
+// EapiPublicGetTicker returns a channel that yields a JSON array.
+func (this *Binance) EapiPublicGetTicker(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("ticker", []string{"eapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) EapiPrivatePostCountdownCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivatePostCountdownCancelAll", args...)
+// EapiPublicGetMark returns a channel that yields a JSON array.
+func (this *Binance) EapiPublicGetMark(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("mark", []string{"eapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) EapiPrivatePostCountdownCancelAllHeartBeat(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivatePostCountdownCancelAllHeartBeat", args...)
+// EapiPublicGetDepth returns a channel that yields a JSON object.
+func (this *Binance) EapiPublicGetDepth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("depth", []string{"eapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivatePostBlockOrderCreate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivatePostBlockOrderCreate", args...)
+// EapiPublicGetKlines returns a channel that yields a JSON array.
+func (this *Binance) EapiPublicGetKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("klines", []string{"eapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivatePostBlockOrderExecute(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivatePostBlockOrderExecute", args...)
+// EapiPublicGetTrades returns a channel that yields a JSON array.
+func (this *Binance) EapiPublicGetTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trades", []string{"eapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) EapiPrivatePutListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivatePutListenKey", args...)
+// EapiPublicGetHistoricalTrades returns a channel that yields a JSON array.
+func (this *Binance) EapiPublicGetHistoricalTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("historicalTrades", []string{"eapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) EapiPrivatePutBlockOrderCreate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivatePutBlockOrderCreate", args...)
+// EapiPublicGetExerciseHistory returns a channel that yields a JSON array.
+func (this *Binance) EapiPublicGetExerciseHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("exerciseHistory", []string{"eapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *BinanceCore) EapiPrivateDeleteOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateDeleteOrder", args...)
+// EapiPublicGetOpenInterest returns a channel that yields a JSON array.
+func (this *Binance) EapiPublicGetOpenInterest(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("openInterest", []string{"eapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *BinanceCore) EapiPrivateDeleteBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateDeleteBatchOrders", args...)
+// EapiPrivateGetAccount returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivateGetAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *BinanceCore) EapiPrivateDeleteAllOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateDeleteAllOpenOrders", args...)
+// EapiPrivateGetPosition returns a channel that yields a JSON array.
+func (this *Binance) EapiPrivateGetPosition(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("position", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) EapiPrivateDeleteAllOpenOrdersByUnderlying(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateDeleteAllOpenOrdersByUnderlying", args...)
+// EapiPrivateGetOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) EapiPrivateGetOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("openOrders", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) EapiPrivateDeleteListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateDeleteListenKey", args...)
+// EapiPrivateGetHistoryOrders returns a channel that yields a JSON array.
+func (this *Binance) EapiPrivateGetHistoryOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("historyOrders", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *BinanceCore) EapiPrivateDeleteBlockOrderCreate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("eapiPrivateDeleteBlockOrderCreate", args...)
+// EapiPrivateGetUserTrades returns a channel that yields a JSON array.
+func (this *Binance) EapiPrivateGetUserTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("userTrades", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) PublicGetPing(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPing", args...)
+// EapiPrivateGetExerciseRecord returns a channel that yields a JSON array.
+func (this *Binance) EapiPrivateGetExerciseRecord(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("exerciseRecord", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) PublicGetTime(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTime", args...)
+// EapiPrivateGetBill returns a channel that yields a JSON array.
+func (this *Binance) EapiPrivateGetBill(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("bill", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PublicGetDepth(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetDepth", args...)
+// EapiPrivateGetIncomeAsyn returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivateGetIncomeAsyn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("income/asyn", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) PublicGetTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTrades", args...)
+// EapiPrivateGetIncomeAsynId returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivateGetIncomeAsynId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("income/asyn/id", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) PublicGetAggTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAggTrades", args...)
+// EapiPrivateGetMarginAccount returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivateGetMarginAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("marginAccount", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *BinanceCore) PublicGetHistoricalTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetHistoricalTrades", args...)
+// EapiPrivateGetMmp returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivateGetMmp(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("mmp", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PublicGetKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetKlines", args...)
+// EapiPrivateGetCountdownCancelAll returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivateGetCountdownCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("countdownCancelAll", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PublicGetUiKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetUiKlines", args...)
+// EapiPrivateGetOrder returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivateGetOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PublicGetTicker24hr(args ...interface{}) <-chan interface{} {
+// EapiPrivateGetBlockOrderOrders returns a channel that yields a JSON array.
+func (this *Binance) EapiPrivateGetBlockOrderOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("block/order/orders", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// EapiPrivateGetBlockOrderExecute returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivateGetBlockOrderExecute(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("block/order/execute", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// EapiPrivateGetBlockUserTrades returns a channel that yields a JSON array.
+func (this *Binance) EapiPrivateGetBlockUserTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("block/user-trades", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// EapiPrivateGetBlockTrades returns a channel that yields a JSON array.
+func (this *Binance) EapiPrivateGetBlockTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("blockTrades", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// EapiPrivateGetComission returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivateGetComission(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("comission", []string{"eapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// EapiPrivatePostOrder returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivatePostOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"eapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// EapiPrivatePostBatchOrders returns a channel that yields a JSON array.
+func (this *Binance) EapiPrivatePostBatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("batchOrders", []string{"eapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// EapiPrivatePostListenKey returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivatePostListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("listenKey", []string{"eapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// EapiPrivatePostMmpSet returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivatePostMmpSet(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("mmpSet", []string{"eapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// EapiPrivatePostMmpReset returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivatePostMmpReset(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("mmpReset", []string{"eapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// EapiPrivatePostCountdownCancelAll returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivatePostCountdownCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("countdownCancelAll", []string{"eapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// EapiPrivatePostCountdownCancelAllHeartBeat returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivatePostCountdownCancelAllHeartBeat(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("countdownCancelAllHeartBeat", []string{"eapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
+}
+
+// EapiPrivatePostBlockOrderCreate returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivatePostBlockOrderCreate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("block/order/create", []string{"eapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// EapiPrivatePostBlockOrderExecute returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivatePostBlockOrderExecute(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("block/order/execute", []string{"eapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// EapiPrivatePostStockContract returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivatePostStockContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stock/contract", []string{"eapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(50)}))
+}
+
+// EapiPrivatePutListenKey returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivatePutListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("listenKey", []string{"eapiPrivate"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// EapiPrivatePutBlockOrderCreate returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivatePutBlockOrderCreate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("block/order/create", []string{"eapiPrivate"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// EapiPrivateDeleteOrder returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivateDeleteOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"eapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// EapiPrivateDeleteBatchOrders returns a channel that yields a JSON array.
+func (this *Binance) EapiPrivateDeleteBatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("batchOrders", []string{"eapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// EapiPrivateDeleteAllOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) EapiPrivateDeleteAllOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("allOpenOrders", []string{"eapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// EapiPrivateDeleteAllOpenOrdersByUnderlying returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivateDeleteAllOpenOrdersByUnderlying(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("allOpenOrdersByUnderlying", []string{"eapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// EapiPrivateDeleteListenKey returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivateDeleteListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("listenKey", []string{"eapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// EapiPrivateDeleteBlockOrderCreate returns a channel that yields a JSON object.
+func (this *Binance) EapiPrivateDeleteBlockOrderCreate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("block/order/create", []string{"eapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// PublicGetPing returns a channel that yields a JSON object.
+func (this *Binance) PublicGetPing(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("publicGetPing", args...))
+}
+
+// PublicGetTime returns a channel that yields a JSON object.
+func (this *Binance) PublicGetTime(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("publicGetTime", args...))
+}
+
+// PublicGetDepth returns a channel that yields a JSON object.
+func (this *Binance) PublicGetDepth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("depth", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PublicGetTrades returns a channel that yields a JSON array.
+func (this *Binance) PublicGetTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// PublicGetAggTrades returns a channel that yields a JSON array.
+func (this *Binance) PublicGetAggTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetAggTrades", args...))
+}
+
+// PublicGetHistoricalTrades returns a channel that yields a JSON array.
+func (this *Binance) PublicGetHistoricalTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("historicalTrades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// PublicGetKlines returns a channel that yields a JSON array.
+func (this *Binance) PublicGetKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetKlines", args...))
+}
+
+// PublicGetUiKlines returns a channel that yields a JSON array.
+func (this *Binance) PublicGetUiKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetUiKlines", args...))
+}
+
+// PublicGetTicker24hr returns a channel that yields a JSON object or a JSON array.
+func (this *Binance) PublicGetTicker24hr(args ...any) <-chan AsyncResult[any] {
 	return this.callEndpointAsync("publicGetTicker24hr", args...)
 }
 
-func (this *BinanceCore) PublicGetTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTicker", args...)
+// PublicGetTicker returns a channel that yields a JSON array.
+func (this *Binance) PublicGetTicker(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetTicker", args...))
 }
 
-func (this *BinanceCore) PublicGetTickerTradingDay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTickerTradingDay", args...)
+// PublicGetTickerTradingDay returns a channel that yields a JSON object.
+func (this *Binance) PublicGetTickerTradingDay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("publicGetTickerTradingDay", args...))
 }
 
-func (this *BinanceCore) PublicGetTickerPrice(args ...interface{}) <-chan interface{} {
+// PublicGetTickerPrice returns a channel that yields a JSON object or a JSON array.
+func (this *Binance) PublicGetTickerPrice(args ...any) <-chan AsyncResult[any] {
 	return this.callEndpointAsync("publicGetTickerPrice", args...)
 }
 
-func (this *BinanceCore) PublicGetTickerBookTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTickerBookTicker", args...)
+// PublicGetTickerBookTicker returns a channel that yields a JSON array.
+func (this *Binance) PublicGetTickerBookTicker(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetTickerBookTicker", args...))
 }
 
-func (this *BinanceCore) PublicGetExchangeInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetExchangeInfo", args...)
+// PublicGetExchangeInfo returns a channel that yields a JSON object.
+func (this *Binance) PublicGetExchangeInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchangeInfo", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) PublicGetAvgPrice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAvgPrice", args...)
+// PublicGetExecutionRules returns a channel that yields a JSON object.
+func (this *Binance) PublicGetExecutionRules(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("publicGetExecutionRules", args...))
 }
 
-func (this *BinanceCore) PublicPutUserDataStream(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPutUserDataStream", args...)
+// PublicGetAvgPrice returns a channel that yields a JSON object.
+func (this *Binance) PublicGetAvgPrice(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("publicGetAvgPrice", args...))
 }
 
-func (this *BinanceCore) PublicPostUserDataStream(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostUserDataStream", args...)
+// PublicGetReferencePrice returns a channel that yields a JSON object.
+func (this *Binance) PublicGetReferencePrice(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("publicGetReferencePrice", args...))
 }
 
-func (this *BinanceCore) PublicDeleteUserDataStream(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicDeleteUserDataStream", args...)
+// PublicGetReferencePriceCalculation returns a channel that yields a JSON object.
+func (this *Binance) PublicGetReferencePriceCalculation(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("publicGetReferencePriceCalculation", args...))
 }
 
-func (this *BinanceCore) PrivateGetAllOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAllOrderList", args...)
+// PublicGetHistoricalBlockTrades returns a channel that yields a JSON array.
+func (this *Binance) PublicGetHistoricalBlockTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("historicalBlockTrades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) PrivateGetOpenOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOpenOrderList", args...)
+// PublicPutUserDataStream returns a channel that yields a JSON object.
+func (this *Binance) PublicPutUserDataStream(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("publicPutUserDataStream", args...))
 }
 
-func (this *BinanceCore) PrivateGetOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrderList", args...)
+// PublicPostUserDataStream returns a channel that yields a JSON object.
+func (this *Binance) PublicPostUserDataStream(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("publicPostUserDataStream", args...))
 }
 
-func (this *BinanceCore) PrivateGetOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrder", args...)
+// PublicDeleteUserDataStream returns a channel that yields a JSON object.
+func (this *Binance) PublicDeleteUserDataStream(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("publicDeleteUserDataStream", args...))
 }
 
-func (this *BinanceCore) PrivateGetOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOpenOrders", args...)
+// PrivateGetAllOrderList returns a channel that yields a JSON array.
+func (this *Binance) PrivateGetAllOrderList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("allOrderList", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) PrivateGetAllOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAllOrders", args...)
+// PrivateGetOpenOrderList returns a channel that yields a JSON array.
+func (this *Binance) PrivateGetOpenOrderList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateGetOpenOrderList", args...))
 }
 
-func (this *BinanceCore) PrivateGetAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccount", args...)
+// PrivateGetOrderList returns a channel that yields a JSON object.
+func (this *Binance) PrivateGetOrderList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetOrderList", args...))
 }
 
-func (this *BinanceCore) PrivateGetMyTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMyTrades", args...)
+// PrivateGetOrder returns a channel that yields a JSON object.
+func (this *Binance) PrivateGetOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetOrder", args...))
 }
 
-func (this *BinanceCore) PrivateGetRateLimitOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetRateLimitOrder", args...)
+// PrivateGetOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) PrivateGetOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateGetOpenOrders", args...))
 }
 
-func (this *BinanceCore) PrivateGetMyPreventedMatches(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMyPreventedMatches", args...)
+// PrivateGetAllOrders returns a channel that yields a JSON array.
+func (this *Binance) PrivateGetAllOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("allOrders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) PrivateGetMyAllocations(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMyAllocations", args...)
+// PrivateGetAccount returns a channel that yields a JSON object.
+func (this *Binance) PrivateGetAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) PrivateGetAccountCommission(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountCommission", args...)
+// PrivateGetMyTrades returns a channel that yields a JSON array.
+func (this *Binance) PrivateGetMyTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("myTrades", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) PrivatePostOrderOco(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderOco", args...)
+// PrivateGetRateLimitOrder returns a channel that yields a JSON array.
+func (this *Binance) PrivateGetRateLimitOrder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("rateLimit/order", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *BinanceCore) PrivatePostOrderListOco(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderListOco", args...)
+// PrivateGetMyPreventedMatches returns a channel that yields a JSON array.
+func (this *Binance) PrivateGetMyPreventedMatches(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("myPreventedMatches", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) PrivatePostOrderListOto(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderListOto", args...)
+// PrivateGetMyAllocations returns a channel that yields a JSON array.
+func (this *Binance) PrivateGetMyAllocations(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("myAllocations", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) PrivatePostOrderListOtoco(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderListOtoco", args...)
+// PrivateGetAccountCommission returns a channel that yields a JSON object.
+func (this *Binance) PrivateGetAccountCommission(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/commission", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) PrivatePostOrderListOpo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderListOpo", args...)
+// PrivatePostOrderOco returns a channel that yields a JSON object.
+func (this *Binance) PrivatePostOrderOco(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrderOco", args...))
 }
 
-func (this *BinanceCore) PrivatePostOrderListOpoco(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderListOpoco", args...)
+// PrivatePostOrderListOco returns a channel that yields a JSON object.
+func (this *Binance) PrivatePostOrderListOco(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrderListOco", args...))
 }
 
-func (this *BinanceCore) PrivatePostSorOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSorOrder", args...)
+// PrivatePostOrderListOto returns a channel that yields a JSON object.
+func (this *Binance) PrivatePostOrderListOto(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrderListOto", args...))
 }
 
-func (this *BinanceCore) PrivatePostSorOrderTest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSorOrderTest", args...)
+// PrivatePostOrderListOtoco returns a channel that yields a JSON object.
+func (this *Binance) PrivatePostOrderListOtoco(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrderListOtoco", args...))
 }
 
-func (this *BinanceCore) PrivatePostOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrder", args...)
+// PrivatePostOrderListOpo returns a channel that yields a JSON object.
+func (this *Binance) PrivatePostOrderListOpo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrderListOpo", args...))
 }
 
-func (this *BinanceCore) PrivatePostOrderCancelReplace(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderCancelReplace", args...)
+// PrivatePostOrderListOpoco returns a channel that yields a JSON object.
+func (this *Binance) PrivatePostOrderListOpoco(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrderListOpoco", args...))
 }
 
-func (this *BinanceCore) PrivatePostOrderTest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderTest", args...)
+// PrivatePostSorOrder returns a channel that yields a JSON object.
+func (this *Binance) PrivatePostSorOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostSorOrder", args...))
 }
 
-func (this *BinanceCore) PrivateDeleteOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteOpenOrders", args...)
+// PrivatePostSorOrderTest returns a channel that yields a JSON object.
+func (this *Binance) PrivatePostSorOrderTest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostSorOrderTest", args...))
 }
 
-func (this *BinanceCore) PrivateDeleteOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteOrderList", args...)
+// PrivatePostOrder returns a channel that yields a JSON object.
+func (this *Binance) PrivatePostOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrder", args...))
 }
 
-func (this *BinanceCore) PrivateDeleteOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteOrder", args...)
+// PrivatePostOrderCancelReplace returns a channel that yields a JSON object.
+func (this *Binance) PrivatePostOrderCancelReplace(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrderCancelReplace", args...))
 }
 
-func (this *BinanceCore) PapiGetPing(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetPing", args...)
+// PrivatePostOrderTest returns a channel that yields a JSON object.
+func (this *Binance) PrivatePostOrderTest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrderTest", args...))
 }
 
-func (this *BinanceCore) PapiGetUmOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmOrder", args...)
+// PrivateDeleteOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) PrivateDeleteOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateDeleteOpenOrders", args...))
 }
 
-func (this *BinanceCore) PapiGetUmOpenOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmOpenOrder", args...)
+// PrivateDeleteOrderList returns a channel that yields a JSON object.
+func (this *Binance) PrivateDeleteOrderList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeleteOrderList", args...))
 }
 
-func (this *BinanceCore) PapiGetUmOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmOpenOrders", args...)
+// PrivateDeleteOrder returns a channel that yields a JSON object.
+func (this *Binance) PrivateDeleteOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeleteOrder", args...))
 }
 
-func (this *BinanceCore) PapiGetUmAllOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmAllOrders", args...)
+// PapiGetPing returns a channel that yields a JSON object.
+func (this *Binance) PapiGetPing(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("papiGetPing", args...))
 }
 
-func (this *BinanceCore) PapiGetCmOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmOrder", args...)
+// PapiGetUmOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/order", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetCmOpenOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmOpenOrder", args...)
+// PapiGetUmOpenOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmOpenOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/openOrder", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetCmOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmOpenOrders", args...)
+// PapiGetUmOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiGetUmOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/openOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetCmAllOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmAllOrders", args...)
+// PapiGetUmAllOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiGetUmAllOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/allOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) PapiGetUmConditionalOpenOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmConditionalOpenOrder", args...)
+// PapiGetCmOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiGetCmOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/order", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetUmConditionalOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmConditionalOpenOrders", args...)
+// PapiGetCmOpenOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiGetCmOpenOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/openOrder", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetUmConditionalOrderHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmConditionalOrderHistory", args...)
+// PapiGetCmOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiGetCmOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("cm/openOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetUmConditionalAllOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmConditionalAllOrders", args...)
+// PapiGetCmAllOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiGetCmAllOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("cm/allOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) PapiGetCmConditionalOpenOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmConditionalOpenOrder", args...)
+// PapiGetUmConditionalOpenOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmConditionalOpenOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/conditional/openOrder", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetCmConditionalOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmConditionalOpenOrders", args...)
+// PapiGetUmConditionalOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiGetUmConditionalOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/conditional/openOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetCmConditionalOrderHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmConditionalOrderHistory", args...)
+// PapiGetUmConditionalOrderHistory returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmConditionalOrderHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/conditional/orderHistory", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetCmConditionalAllOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmConditionalAllOrders", args...)
+// PapiGetUmConditionalAllOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiGetUmConditionalAllOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/conditional/allOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetMarginOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetMarginOrder", args...)
+// PapiGetUmAlgoAlgoOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmAlgoAlgoOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/algo/algoOrder", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetMarginOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetMarginOpenOrders", args...)
+// PapiGetUmAlgoOpenAlgoOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiGetUmAlgoOpenAlgoOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/algo/openAlgoOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetMarginAllOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetMarginAllOrders", args...)
+// PapiGetUmAlgoAllAlgoOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiGetUmAlgoAllAlgoOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/algo/allAlgoOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) PapiGetMarginOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetMarginOrderList", args...)
+// PapiGetCmConditionalOpenOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiGetCmConditionalOpenOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/conditional/openOrder", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetMarginAllOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetMarginAllOrderList", args...)
+// PapiGetCmConditionalOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiGetCmConditionalOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("cm/conditional/openOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetMarginOpenOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetMarginOpenOrderList", args...)
+// PapiGetCmConditionalOrderHistory returns a channel that yields a JSON object.
+func (this *Binance) PapiGetCmConditionalOrderHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/conditional/orderHistory", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetMarginMyTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetMarginMyTrades", args...)
+// PapiGetCmConditionalAllOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiGetCmConditionalAllOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("cm/conditional/allOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *BinanceCore) PapiGetBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetBalance", args...)
+// PapiGetMarginOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiGetMarginOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/order", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BinanceCore) PapiGetAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetAccount", args...)
+// PapiGetMarginOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiGetMarginOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/openOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) PapiGetMarginMaxBorrowable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetMarginMaxBorrowable", args...)
+// PapiGetMarginAllOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiGetMarginAllOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/allOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(100)}))
 }
 
-func (this *BinanceCore) PapiGetMarginMaxWithdraw(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetMarginMaxWithdraw", args...)
+// PapiGetMarginOrderList returns a channel that yields a JSON object.
+func (this *Binance) PapiGetMarginOrderList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/orderList", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) PapiGetUmPositionRisk(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmPositionRisk", args...)
+// PapiGetMarginAllOrderList returns a channel that yields a JSON array.
+func (this *Binance) PapiGetMarginAllOrderList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/allOrderList", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(100)}))
 }
 
-func (this *BinanceCore) PapiGetCmPositionRisk(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmPositionRisk", args...)
+// PapiGetMarginOpenOrderList returns a channel that yields a JSON array.
+func (this *Binance) PapiGetMarginOpenOrderList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/openOrderList", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) PapiGetUmPositionSideDual(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmPositionSideDual", args...)
+// PapiGetMarginMyTrades returns a channel that yields a JSON array.
+func (this *Binance) PapiGetMarginMyTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/myTrades", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) PapiGetCmPositionSideDual(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmPositionSideDual", args...)
+// PapiGetBalance returns a channel that yields a JSON array.
+func (this *Binance) PapiGetBalance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("balance", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) PapiGetUmUserTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmUserTrades", args...)
+// PapiGetAccount returns a channel that yields a JSON object.
+func (this *Binance) PapiGetAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) PapiGetCmUserTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmUserTrades", args...)
+// PapiGetMarginMaxBorrowable returns a channel that yields a JSON object.
+func (this *Binance) PapiGetMarginMaxBorrowable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/maxBorrowable", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetUmLeverageBracket(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmLeverageBracket", args...)
+// PapiGetMarginMaxWithdraw returns a channel that yields a JSON object.
+func (this *Binance) PapiGetMarginMaxWithdraw(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/maxWithdraw", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetCmLeverageBracket(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmLeverageBracket", args...)
+// PapiGetUmPositionRisk returns a channel that yields a JSON array.
+func (this *Binance) PapiGetUmPositionRisk(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/positionRisk", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetMarginForceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetMarginForceOrders", args...)
+// PapiGetCmPositionRisk returns a channel that yields a JSON array.
+func (this *Binance) PapiGetCmPositionRisk(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("papiGetCmPositionRisk", args...))
 }
 
-func (this *BinanceCore) PapiGetUmForceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmForceOrders", args...)
+// PapiGetUmPositionSideDual returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmPositionSideDual(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/positionSide/dual", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *BinanceCore) PapiGetCmForceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmForceOrders", args...)
+// PapiGetCmPositionSideDual returns a channel that yields a JSON object.
+func (this *Binance) PapiGetCmPositionSideDual(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/positionSide/dual", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *BinanceCore) PapiGetUmApiTradingStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmApiTradingStatus", args...)
+// PapiGetUmUserTrades returns a channel that yields a JSON array.
+func (this *Binance) PapiGetUmUserTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/userTrades", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) PapiGetUmCommissionRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmCommissionRate", args...)
+// PapiGetCmUserTrades returns a channel that yields a JSON array.
+func (this *Binance) PapiGetCmUserTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("cm/userTrades", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) PapiGetCmCommissionRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmCommissionRate", args...)
+// PapiGetUmLeverageBracket returns a channel that yields a JSON array.
+func (this *Binance) PapiGetUmLeverageBracket(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("papiGetUmLeverageBracket", args...))
 }
 
-func (this *BinanceCore) PapiGetMarginMarginLoan(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetMarginMarginLoan", args...)
+// PapiGetCmLeverageBracket returns a channel that yields a JSON array.
+func (this *Binance) PapiGetCmLeverageBracket(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("papiGetCmLeverageBracket", args...))
 }
 
-func (this *BinanceCore) PapiGetMarginRepayLoan(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetMarginRepayLoan", args...)
+// PapiGetMarginForceOrders returns a channel that yields a JSON object.
+func (this *Binance) PapiGetMarginForceOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/forceOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetMarginMarginInterestHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetMarginMarginInterestHistory", args...)
+// PapiGetUmForceOrders returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmForceOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/forceOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) PapiGetPortfolioInterestHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetPortfolioInterestHistory", args...)
+// PapiGetCmForceOrders returns a channel that yields a JSON object.
+func (this *Binance) PapiGetCmForceOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/forceOrders", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *BinanceCore) PapiGetUmIncome(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmIncome", args...)
+// PapiGetUmApiTradingStatus returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmApiTradingStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("papiGetUmApiTradingStatus", args...))
 }
 
-func (this *BinanceCore) PapiGetCmIncome(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmIncome", args...)
+// PapiGetUmCommissionRate returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmCommissionRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/commissionRate", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) PapiGetUmAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmAccount", args...)
+// PapiGetCmCommissionRate returns a channel that yields a JSON object.
+func (this *Binance) PapiGetCmCommissionRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/commissionRate", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BinanceCore) PapiGetCmAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmAccount", args...)
+// PapiGetMarginMarginLoan returns a channel that yields a JSON object.
+func (this *Binance) PapiGetMarginMarginLoan(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/marginLoan", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) PapiGetRepayFuturesSwitch(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetRepayFuturesSwitch", args...)
+// PapiGetMarginRepayLoan returns a channel that yields a JSON object.
+func (this *Binance) PapiGetMarginRepayLoan(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/repayLoan", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) PapiGetUmAdlQuantile(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmAdlQuantile", args...)
+// PapiGetMarginMarginInterestHistory returns a channel that yields a JSON object.
+func (this *Binance) PapiGetMarginMarginInterestHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("papiGetMarginMarginInterestHistory", args...))
 }
 
-func (this *BinanceCore) PapiGetCmAdlQuantile(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmAdlQuantile", args...)
+// PapiGetPortfolioInterestHistory returns a channel that yields a JSON array.
+func (this *Binance) PapiGetPortfolioInterestHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("portfolio/interest-history", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BinanceCore) PapiGetUmTradeAsyn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmTradeAsyn", args...)
+// PapiGetUmIncome returns a channel that yields a JSON array.
+func (this *Binance) PapiGetUmIncome(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/income", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *BinanceCore) PapiGetUmTradeAsynId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmTradeAsynId", args...)
+// PapiGetCmIncome returns a channel that yields a JSON array.
+func (this *Binance) PapiGetCmIncome(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("cm/income", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *BinanceCore) PapiGetUmOrderAsyn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmOrderAsyn", args...)
+// PapiGetUmAccount returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/account", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetUmOrderAsynId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmOrderAsynId", args...)
+// PapiGetCmAccount returns a channel that yields a JSON object.
+func (this *Binance) PapiGetCmAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/account", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiGetUmIncomeAsyn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmIncomeAsyn", args...)
+// PapiGetRepayFuturesSwitch returns a channel that yields a JSON object.
+func (this *Binance) PapiGetRepayFuturesSwitch(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("repay-futures-switch", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *BinanceCore) PapiGetUmIncomeAsynId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmIncomeAsynId", args...)
+// PapiGetUmAdlQuantile returns a channel that yields a JSON array.
+func (this *Binance) PapiGetUmAdlQuantile(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/adlQuantile", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) PapiGetUmOrderAmendment(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmOrderAmendment", args...)
+// PapiGetCmAdlQuantile returns a channel that yields a JSON array.
+func (this *Binance) PapiGetCmAdlQuantile(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("cm/adlQuantile", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BinanceCore) PapiGetCmOrderAmendment(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmOrderAmendment", args...)
+// PapiGetUmTradeAsyn returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmTradeAsyn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/trade/asyn", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(300)}))
 }
 
-func (this *BinanceCore) PapiGetUmFeeBurn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmFeeBurn", args...)
+// PapiGetUmTradeAsynId returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmTradeAsynId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/trade/asyn/id", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) PapiGetUmAccountConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmAccountConfig", args...)
+// PapiGetUmOrderAsyn returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmOrderAsyn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/order/asyn", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(300)}))
 }
 
-func (this *BinanceCore) PapiGetUmSymbolConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetUmSymbolConfig", args...)
+// PapiGetUmOrderAsynId returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmOrderAsynId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/order/asyn/id", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) PapiGetCmAccountConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmAccountConfig", args...)
+// PapiGetUmIncomeAsyn returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmIncomeAsyn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/income/asyn", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(300)}))
 }
 
-func (this *BinanceCore) PapiGetCmSymbolConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetCmSymbolConfig", args...)
+// PapiGetUmIncomeAsynId returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmIncomeAsynId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/income/asyn/id", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *BinanceCore) PapiGetRateLimitOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiGetRateLimitOrder", args...)
+// PapiGetUmOrderAmendment returns a channel that yields a JSON array.
+func (this *Binance) PapiGetUmOrderAmendment(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/orderAmendment", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiPostUmOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostUmOrder", args...)
+// PapiGetCmOrderAmendment returns a channel that yields a JSON array.
+func (this *Binance) PapiGetCmOrderAmendment(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("cm/orderAmendment", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiPostUmConditionalOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostUmConditionalOrder", args...)
+// PapiGetUmFeeBurn returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmFeeBurn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/feeBurn", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *BinanceCore) PapiPostCmOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostCmOrder", args...)
+// PapiGetUmAccountConfig returns a channel that yields a JSON object.
+func (this *Binance) PapiGetUmAccountConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/accountConfig", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiPostCmConditionalOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostCmConditionalOrder", args...)
+// PapiGetUmSymbolConfig returns a channel that yields a JSON array.
+func (this *Binance) PapiGetUmSymbolConfig(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/symbolConfig", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiPostMarginOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostMarginOrder", args...)
+// PapiGetCmAccountConfig returns a channel that yields a JSON object.
+func (this *Binance) PapiGetCmAccountConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/accountConfig", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiPostMarginLoan(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostMarginLoan", args...)
+// PapiGetCmSymbolConfig returns a channel that yields a JSON object.
+func (this *Binance) PapiGetCmSymbolConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/symbolConfig", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiPostRepayLoan(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostRepayLoan", args...)
+// PapiGetRateLimitOrder returns a channel that yields a JSON array.
+func (this *Binance) PapiGetRateLimitOrder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("rateLimit/order", []string{"papi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiPostMarginOrderOco(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostMarginOrderOco", args...)
+// PapiPostUmOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiPostUmOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/order", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiPostUmLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostUmLeverage", args...)
+// PapiPostUmConditionalOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiPostUmConditionalOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/conditional/order", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiPostCmLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostCmLeverage", args...)
+// PapiPostUmAlgoOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiPostUmAlgoOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/algo/order", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiPostUmPositionSideDual(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostUmPositionSideDual", args...)
+// PapiPostCmOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiPostCmOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/order", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiPostCmPositionSideDual(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostCmPositionSideDual", args...)
+// PapiPostCmConditionalOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiPostCmConditionalOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/conditional/order", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiPostAutoCollection(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostAutoCollection", args...)
+// PapiPostMarginOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiPostMarginOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/order", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiPostBnbTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostBnbTransfer", args...)
+// PapiPostMarginLoan returns a channel that yields a JSON object.
+func (this *Binance) PapiPostMarginLoan(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("marginLoan", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(100)}))
 }
 
-func (this *BinanceCore) PapiPostRepayFuturesSwitch(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostRepayFuturesSwitch", args...)
+// PapiPostRepayLoan returns a channel that yields a JSON object.
+func (this *Binance) PapiPostRepayLoan(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("repayLoan", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(100)}))
 }
 
-func (this *BinanceCore) PapiPostRepayFuturesNegativeBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostRepayFuturesNegativeBalance", args...)
+// PapiPostMarginOrderOco returns a channel that yields a JSON object.
+func (this *Binance) PapiPostMarginOrderOco(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/order/oco", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiPostListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostListenKey", args...)
+// PapiPostUmLeverage returns a channel that yields a JSON object.
+func (this *Binance) PapiPostUmLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("papiPostUmLeverage", args...))
 }
 
-func (this *BinanceCore) PapiPostAssetCollection(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostAssetCollection", args...)
+// PapiPostCmLeverage returns a channel that yields a JSON object.
+func (this *Binance) PapiPostCmLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("papiPostCmLeverage", args...))
 }
 
-func (this *BinanceCore) PapiPostMarginRepayDebt(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostMarginRepayDebt", args...)
+// PapiPostUmPositionSideDual returns a channel that yields a JSON object.
+func (this *Binance) PapiPostUmPositionSideDual(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("papiPostUmPositionSideDual", args...))
 }
 
-func (this *BinanceCore) PapiPostUmFeeBurn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPostUmFeeBurn", args...)
+// PapiPostCmPositionSideDual returns a channel that yields a JSON object.
+func (this *Binance) PapiPostCmPositionSideDual(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("papiPostCmPositionSideDual", args...))
 }
 
-func (this *BinanceCore) PapiPutListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPutListenKey", args...)
+// PapiPostAutoCollection returns a channel that yields a JSON object.
+func (this *Binance) PapiPostAutoCollection(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("auto-collection", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) PapiPutUmOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPutUmOrder", args...)
+// PapiPostBnbTransfer returns a channel that yields a JSON object.
+func (this *Binance) PapiPostBnbTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bnb-transfer", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) PapiPutCmOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiPutCmOrder", args...)
+// PapiPostRepayFuturesSwitch returns a channel that yields a JSON object.
+func (this *Binance) PapiPostRepayFuturesSwitch(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("repay-futures-switch", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) PapiDeleteUmOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiDeleteUmOrder", args...)
+// PapiPostRepayFuturesNegativeBalance returns a channel that yields a JSON object.
+func (this *Binance) PapiPostRepayFuturesNegativeBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("repay-futures-negative-balance", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(150)}))
 }
 
-func (this *BinanceCore) PapiDeleteUmConditionalOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiDeleteUmConditionalOrder", args...)
+// PapiPostListenKey returns a channel that yields a JSON object.
+func (this *Binance) PapiPostListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("papiPostListenKey", args...))
 }
 
-func (this *BinanceCore) PapiDeleteUmAllOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiDeleteUmAllOpenOrders", args...)
+// PapiPostAssetCollection returns a channel that yields a JSON object.
+func (this *Binance) PapiPostAssetCollection(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset-collection", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *BinanceCore) PapiDeleteUmConditionalAllOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiDeleteUmConditionalAllOpenOrders", args...)
+// PapiPostMarginRepayDebt returns a channel that yields a JSON object.
+func (this *Binance) PapiPostMarginRepayDebt(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/repay-debt", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(3000)}))
 }
 
-func (this *BinanceCore) PapiDeleteCmOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiDeleteCmOrder", args...)
+// PapiPostUmFeeBurn returns a channel that yields a JSON object.
+func (this *Binance) PapiPostUmFeeBurn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/feeBurn", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiDeleteCmConditionalOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiDeleteCmConditionalOrder", args...)
+// PapiPostUmStockContract returns a channel that yields a JSON object.
+func (this *Binance) PapiPostUmStockContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/stock/contract", []string{"papi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiDeleteCmAllOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiDeleteCmAllOpenOrders", args...)
+// PapiPutListenKey returns a channel that yields a JSON object.
+func (this *Binance) PapiPutListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("papiPutListenKey", args...))
 }
 
-func (this *BinanceCore) PapiDeleteCmConditionalAllOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiDeleteCmConditionalAllOpenOrders", args...)
+// PapiPutUmOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiPutUmOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/order", []string{"papi"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiDeleteMarginOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiDeleteMarginOrder", args...)
+// PapiPutCmOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiPutCmOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/order", []string{"papi"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiDeleteMarginAllOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiDeleteMarginAllOpenOrders", args...)
+// PapiDeleteUmOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiDeleteUmOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/order", []string{"papi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiDeleteMarginOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiDeleteMarginOrderList", args...)
+// PapiDeleteUmConditionalOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiDeleteUmConditionalOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/conditional/order", []string{"papi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiDeleteListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiDeleteListenKey", args...)
+// PapiDeleteUmAllOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiDeleteUmAllOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/allOpenOrders", []string{"papi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BinanceCore) PapiV2GetUmAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("papiV2GetUmAccount", args...)
+// PapiDeleteUmConditionalAllOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiDeleteUmConditionalAllOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/conditional/allOpenOrders", []string{"papi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PapiDeleteUmAlgoOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiDeleteUmAlgoOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/algo/order", []string{"papi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PapiDeleteUmAlgoAllOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiDeleteUmAlgoAllOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("um/algo/allOpenOrders", []string{"papi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PapiDeleteCmOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiDeleteCmOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/order", []string{"papi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PapiDeleteCmConditionalOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiDeleteCmConditionalOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cm/conditional/order", []string{"papi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PapiDeleteCmAllOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiDeleteCmAllOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("cm/allOpenOrders", []string{"papi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PapiDeleteCmConditionalAllOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiDeleteCmConditionalAllOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("cm/conditional/allOpenOrders", []string{"papi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PapiDeleteMarginOrder returns a channel that yields a JSON object.
+func (this *Binance) PapiDeleteMarginOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/order", []string{"papi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// PapiDeleteMarginAllOpenOrders returns a channel that yields a JSON array.
+func (this *Binance) PapiDeleteMarginAllOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/allOpenOrders", []string{"papi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// PapiDeleteMarginOrderList returns a channel that yields a JSON object.
+func (this *Binance) PapiDeleteMarginOrderList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/orderList", []string{"papi"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// PapiDeleteListenKey returns a channel that yields a JSON object.
+func (this *Binance) PapiDeleteListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("papiDeleteListenKey", args...))
+}
+
+// PapiV2GetUmAccount returns a channel that yields a JSON object.
+func (this *Binance) PapiV2GetUmAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("um/account", []string{"papiV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

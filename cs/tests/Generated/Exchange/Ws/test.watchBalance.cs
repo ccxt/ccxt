@@ -8,21 +8,21 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task testWatchBalance(Exchange exchange, object skippedProperties, object code)
+    async static public Task testWatchBalance(Exchange exchange, IDictionary<string, object> skippedProperties, object code)
     {
-        object method = "watchBalance";
-        object now = exchange.milliseconds();
-        object ends = add(now, 15000);
-        while (isLessThan(now, ends))
+        string method = "watchBalance";
+        Int64 now = exchange.milliseconds();
+        Int64 ends = (now + 15000);
+        while (now < ends)
         {
-            object response = null;
-            object success = true;
+            Dictionary<string, object> response = new Dictionary<string, object>() {};
+            bool success = true;
             try
             {
-                response = await exchange.watchBalance();
+                response = detypeForComparison(await exchange.WatchBalance());
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
@@ -30,7 +30,7 @@ public partial class testMainClass : BaseTest
                 // continue;
                 success = false;
             }
-            if (isTrue(isEqual(success, false)))
+            if (!success)
             {
                 continue;
             }

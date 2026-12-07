@@ -7,118 +7,162 @@
 
 package ccxt
 
-func (this *CoincheckCore) PublicGetExchangeOrdersRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetExchangeOrdersRate", args...)
+// PublicGetExchangeOrdersRate returns a channel that yields a JSON object.
+func (this *Coincheck) PublicGetExchangeOrdersRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchange/orders/rate", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PublicGetOrderBooks(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetOrderBooks", args...)
+// PublicGetExchangeStatus returns a channel that yields a JSON object.
+func (this *Coincheck) PublicGetExchangeStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchange_status", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PublicGetRatePair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetRatePair", args...)
+// PublicGetOrderBooks returns a channel that yields a JSON object.
+func (this *Coincheck) PublicGetOrderBooks(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order_books", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PublicGetTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTicker", args...)
+// PublicGetRatePair returns a channel that yields a JSON object.
+func (this *Coincheck) PublicGetRatePair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rate/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PublicGetTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTrades", args...)
+// PublicGetTicker returns a channel that yields a JSON object.
+func (this *Coincheck) PublicGetTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateGetAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccounts", args...)
+// PublicGetTrades returns a channel that yields a JSON object.
+func (this *Coincheck) PublicGetTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateGetAccountsBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountsBalance", args...)
+// PrivateGetAccounts returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateGetAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateGetAccountsLeverageBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountsLeverageBalance", args...)
+// PrivateGetAccountsBalance returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateGetAccountsBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts/balance", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateGetBankAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetBankAccounts", args...)
+// PrivateGetAccountsLeverageBalance returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateGetAccountsLeverageBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts/leverage_balance", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateGetDepositMoney(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetDepositMoney", args...)
+// PrivateGetBankAccounts returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateGetBankAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bank_accounts", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateGetExchangeOrdersOpens(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetExchangeOrdersOpens", args...)
+// PrivateGetDepositMoney returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateGetDepositMoney(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("deposit_money", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateGetExchangeOrdersTransactions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetExchangeOrdersTransactions", args...)
+// PrivateGetExchangeOrdersId returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateGetExchangeOrdersId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchange/orders/{id}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateGetExchangeOrdersTransactionsPagination(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetExchangeOrdersTransactionsPagination", args...)
+// PrivateGetExchangeOrdersOpens returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateGetExchangeOrdersOpens(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchange/orders/opens", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateGetExchangeLeveragePositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetExchangeLeveragePositions", args...)
+// PrivateGetExchangeOrdersCancelStatus returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateGetExchangeOrdersCancelStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchange/orders/cancel_status", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateGetLendingBorrowsMatches(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetLendingBorrowsMatches", args...)
+// PrivateGetExchangeOrdersTransactions returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateGetExchangeOrdersTransactions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchange/orders/transactions", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateGetSendMoney(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSendMoney", args...)
+// PrivateGetExchangeOrdersTransactionsPagination returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateGetExchangeOrdersTransactionsPagination(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchange/orders/transactions_pagination", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateGetWithdraws(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWithdraws", args...)
+// PrivateGetExchangeLeveragePositions returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateGetExchangeLeveragePositions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchange/leverage/positions", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivatePostBankAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBankAccounts", args...)
+// PrivateGetLendingBorrowsMatches returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateGetLendingBorrowsMatches(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("lending/borrows/matches", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivatePostDepositMoneyIdFast(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDepositMoneyIdFast", args...)
+// PrivateGetSendMoney returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateGetSendMoney(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("send_money", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivatePostExchangeOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostExchangeOrders", args...)
+// PrivateGetWithdraws returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateGetWithdraws(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdraws", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivatePostExchangeTransfersToLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostExchangeTransfersToLeverage", args...)
+// PrivatePostBankAccounts returns a channel that yields a JSON object.
+func (this *Coincheck) PrivatePostBankAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bank_accounts", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivatePostExchangeTransfersFromLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostExchangeTransfersFromLeverage", args...)
+// PrivatePostDepositMoneyIdFast returns a channel that yields a JSON object.
+func (this *Coincheck) PrivatePostDepositMoneyIdFast(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("deposit_money/{id}/fast", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivatePostLendingBorrows(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLendingBorrows", args...)
+// PrivatePostExchangeOrders returns a channel that yields a JSON object.
+func (this *Coincheck) PrivatePostExchangeOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchange/orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivatePostLendingBorrowsIdRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLendingBorrowsIdRepay", args...)
+// PrivatePostExchangeTransfersToLeverage returns a channel that yields a JSON object.
+func (this *Coincheck) PrivatePostExchangeTransfersToLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchange/transfers/to_leverage", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivatePostSendMoney(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSendMoney", args...)
+// PrivatePostExchangeTransfersFromLeverage returns a channel that yields a JSON object.
+func (this *Coincheck) PrivatePostExchangeTransfersFromLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchange/transfers/from_leverage", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivatePostWithdraws(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdraws", args...)
+// PrivatePostLendingBorrows returns a channel that yields a JSON object.
+func (this *Coincheck) PrivatePostLendingBorrows(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("lending/borrows", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateDeleteBankAccountsId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteBankAccountsId", args...)
+// PrivatePostLendingBorrowsIdRepay returns a channel that yields a JSON object.
+func (this *Coincheck) PrivatePostLendingBorrowsIdRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("lending/borrows/{id}/repay", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateDeleteExchangeOrdersId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteExchangeOrdersId", args...)
+// PrivatePostSendMoney returns a channel that yields a JSON object.
+func (this *Coincheck) PrivatePostSendMoney(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("send_money", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoincheckCore) PrivateDeleteWithdrawsId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteWithdrawsId", args...)
+// PrivatePostWithdraws returns a channel that yields a JSON object.
+func (this *Coincheck) PrivatePostWithdraws(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdraws", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateDeleteBankAccountsId returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateDeleteBankAccountsId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bank_accounts/{id}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateDeleteExchangeOrdersId returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateDeleteExchangeOrdersId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchange/orders/{id}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateDeleteWithdrawsId returns a channel that yields a JSON object.
+func (this *Coincheck) PrivateDeleteWithdrawsId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdraws/{id}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

@@ -9,25 +9,25 @@ public partial class testMainClass : BaseTest
 {
     public partial class SharedMethods
     {
-        public object logTemplate(Exchange exchange, object method, object entry)
+        public string logTemplate(BaseExchange exchange, object method, object entry)
         {
             // there are cases when exchange is undefined (eg. base tests)
-            object id = ((bool) isTrue((!isEqual(exchange, null)))) ? exchange.id : "undefined";
-            object methodString = ((bool) isTrue((!isEqual(method, null)))) ? method : "undefined";
-            object entryString = ((bool) isTrue((!isEqual(exchange, null)))) ? exchange.json(entry) : "";
-            return add(add(add(add(add(add(" <<< ", id), " "), methodString), " ::: "), entryString), " >>> ");
+            string id = ((exchange != null)) ? exchange.id : "undefined";
+            object methodString = ((method != null)) ? method : "undefined";
+            string entryString = ((exchange != null) && (entry != null)) ? exchange.json(entry) : "";
+            return ((((((" <<< " + id) + " ") + (methodString)) + " ::: ") + entryString) + " >>> ");
         }
-        public object isTemporaryFailure(object e)
+        public bool isTemporaryFailure(object e)
         {
-            return isTrue((e is OperationFailed)) && isTrue((!isTrue((e is OnMaintenance))));
+            return (e is OperationFailed) && (!(e is OnMaintenance));
         }
-        public object stringValue(object value)
+        public string stringValue(object value)
         {
-            object stringVal = null;
-            if (isTrue((value is string)))
+            string stringVal = null;
+            if (value is string __strVal)
             {
-                stringVal = value;
-            } else if (isTrue(isEqual(value, null)))
+                stringVal = __strVal;
+            } else if ((value == null))
             {
                 stringVal = "undefined";
             } else
@@ -36,437 +36,475 @@ public partial class testMainClass : BaseTest
             }
             return stringVal;
         }
-        public object assertType(Exchange exchange, object skippedProperties, object entry, object key, object format)
+        public object assertType(BaseExchange exchange, IDictionary<string, object> skippedProperties, object entry, object key, object format)
         {
-            if (isTrue(inOp(skippedProperties, key)))
+            if ((skippedProperties != null && key is string inOpKey0 && skippedProperties.ContainsKey(inOpKey0)))
             {
                 return null;
             }
             // because "typeof" string is not transpilable without === 'name', we list them manually at this moment
             object entryKeyVal = exchange.safeValue(entry, key);
             object formatKeyVal = exchange.safeValue(format, key);
-            object same_string = isTrue(((entryKeyVal is string))) && isTrue(((formatKeyVal is string)));
-            object same_numeric = isTrue(((entryKeyVal is Int64 || entryKeyVal is int || entryKeyVal is float || entryKeyVal is double))) && isTrue(((formatKeyVal is Int64 || formatKeyVal is int || formatKeyVal is float || formatKeyVal is double)));
-            object same_boolean = isTrue((isTrue((isEqual(entryKeyVal, true))) || isTrue((isEqual(entryKeyVal, false))))) && isTrue((isTrue((isEqual(formatKeyVal, true))) || isTrue((isEqual(formatKeyVal, false)))));
-            object same_array = isTrue(((entryKeyVal is IList<object>) || (entryKeyVal.GetType().IsGenericType && entryKeyVal.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))) && isTrue(((formatKeyVal is IList<object>) || (formatKeyVal.GetType().IsGenericType && formatKeyVal.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))));
-            object same_object = isTrue(((entryKeyVal is IDictionary<string, object>))) && isTrue(((formatKeyVal is IDictionary<string, object>)));
-            object result = isTrue(isTrue(isTrue(isTrue(isTrue((isEqual(entryKeyVal, null))) || isTrue(same_string)) || isTrue(same_numeric)) || isTrue(same_boolean)) || isTrue(same_array)) || isTrue(same_object);
+            bool same_string = ((entryKeyVal is string)) && ((formatKeyVal is string));
+            bool same_numeric = ((entryKeyVal is Int64 || entryKeyVal is int || entryKeyVal is float || entryKeyVal is double)) && ((formatKeyVal is Int64 || formatKeyVal is int || formatKeyVal is float || formatKeyVal is double));
+            bool same_boolean = (((entryKeyVal is true)) || ((entryKeyVal is false))) && (((formatKeyVal is true)) || ((formatKeyVal is false)));
+            bool same_array = ((entryKeyVal is IList<object>) || (entryKeyVal is not null && entryKeyVal.GetType().IsGenericType && entryKeyVal.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))
+                && ((formatKeyVal is IList<object>) || (formatKeyVal is not null && formatKeyVal.GetType().IsGenericType && formatKeyVal.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
+            // PHP cannot tell an empty dict {} from an empty list [] (both are array()), so isDictionary
+            // returns false for an empty {} format marker — accept a dict entry against an empty-array format
+            bool formatIsEmptyArray = false;
+            if ((((formatKeyVal is IList<object>) || (formatKeyVal is not null && formatKeyVal.GetType().IsGenericType && formatKeyVal.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && formatKeyVal is System.Collections.IList hxLen2301))
+            {
+                int formatLen = hxLen2301.Count;
+                formatIsEmptyArray = ((formatLen == 0));
+            }
+            bool same_object = exchange.isDictionary(entryKeyVal) && (exchange.isDictionary(formatKeyVal) || formatIsEmptyArray);
+            bool result = ((entryKeyVal == null)) || same_string || same_numeric || same_boolean || same_array || same_object;
             return result;
         }
-        public void assertStructure(Exchange exchange, object skippedProperties, object method, object entry, object format, object emptyAllowedFor = null, object deep = null)
+        public void assertStructure(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object format, IList<object> emptyAllowedFor = null, bool? deep = null)
         {
             deep ??= false;
-            object logText = logTemplate(exchange, method, entry);
-            assert(!isEqual(entry, null), add("item is null/undefined", logText));
+            string logText = logTemplate(exchange, method, entry);
+            assert((entry != null), ("item is null/undefined" + (logText)));
             // get all expected & predefined keys for this specific item and ensure thos ekeys exist in parsed structure
-            object allowEmptySkips = exchange.safeList(skippedProperties, "allowNull", new List<object>() {});
-            if (isTrue(!isEqual(emptyAllowedFor, null)))
+            List<object> allowEmptySkips = exchange.safeList(skippedProperties, "allowNull", new List<object>() {});
+            if ((emptyAllowedFor != null))
             {
                 emptyAllowedFor = concat(emptyAllowedFor, allowEmptySkips);
             }
-            if (isTrue(((format is IList<object>) || (format.GetType().IsGenericType && format.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if ((((format is IList<object>) || (format is not null && format.GetType().IsGenericType && format.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && format is System.Collections.IList hxLen3347))
             {
-                assert(((entry is IList<object>) || (entry.GetType().IsGenericType && entry.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add("entry is not an array", logText));
-                object realLength = getArrayLength(entry);
-                object expectedLength = getArrayLength(format);
-                assert(isEqual(realLength, expectedLength), add(add("entry length is not equal to expected length of ", ((object)expectedLength).ToString()), logText));
-                for (object i = 0; isLessThan(i, getArrayLength(format)); postFixIncrement(ref i))
+                if (!(((entry is IList<object>) || (entry is not null && entry.GetType().IsGenericType && entry.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && entry is System.Collections.IList hxArr3381))
                 {
-                    object emptyAllowedForThisKey = isTrue((isEqual(emptyAllowedFor, null))) || isTrue(exchange.inArray(i, emptyAllowedFor));
-                    object value = getValue(entry, i);
-                    if (isTrue(inOp(skippedProperties, i)))
-                    {
-                        continue;
-                    }
+                    assert(false, ("entry is not an array" + (logText)));
+                    throw new Exception();
+                }
+                int realLength = hxArr3381.Count;
+                int expectedLength = hxLen3347.Count;
+                assert((realLength == expectedLength), (("entry length is not equal to expected length of " + ((object)expectedLength).ToString()) + (logText)));
+                for (int i = 0; i < hxLen3347.Count; i++)
+                {
+                    bool emptyAllowedForThisKey = ((emptyAllowedFor == null)) || exchange.inArray(i, emptyAllowedFor);
+                    object value = (i >= 0 && i < hxArr3381.Count ? hxArr3381[i] : null);
                     // check when:
                     // - it's not inside "allowe empty values" list
                     // - it's not undefined
-                    if (isTrue(isTrue(emptyAllowedForThisKey) && isTrue((isEqual(value, null)))))
+                    if ((emptyAllowedForThisKey && ((value == null))) || ((skippedProperties != null && skippedProperties.ContainsKey(i.ToString()))))
                     {
                         continue;
                     }
-                    assert(!isEqual(value, null), add(add(((object)i).ToString(), " index is expected to have a value"), logText));
+                    assert((value != null), ((((object)i).ToString() + " index is expected to have a value") + (logText)));
                     // because of other langs, this is needed for arrays
-                    object typeAssertion = assertType(exchange, skippedProperties, entry, i, format);
-                    assert(typeAssertion, add(add(((object)i).ToString(), " index does not have an expected type "), logText));
+                    object typeAssertion = assertType(exchange, new Dictionary<string, object>() {}, entry, i, format);
+                    assert((typeAssertion is true), ((((object)i).ToString() + " index does not have an expected type ") + (logText)));
                 }
             } else
             {
-                assert((entry is IDictionary<string, object>), add("entry is not an object", logText));
-                object keys = new List<object>(((IDictionary<string,object>)format).Keys);
-                for (object i = 0; isLessThan(i, getArrayLength(keys)); postFixIncrement(ref i))
+                assert(exchange.isDictionary(entry), ("entry is not a dict" + (logText)));
+                Dictionary<string, object> entryDict = exchange.extend(entry, new Dictionary<string, object>() {});
+                Dictionary<string, object> formatDict = exchange.extend(format, new Dictionary<string, object>() {});
+                List<object> keys = new List<object>(((IDictionary<string,object>)formatDict).Keys);
+                for (int i = 0; i < keys.Count; i++)
                 {
-                    object key = getValue(keys, i);
-                    if (isTrue(inOp(skippedProperties, key)))
+                    string? key = ((string)keys[i]);
+                    if ((skippedProperties != null && key != null && skippedProperties.ContainsKey(key)))
                     {
                         continue;
                     }
-                    assert(inOp(entry, key), add(add(add("\"", stringValue(key)), "\" key is missing from structure"), logText));
-                    if (isTrue(inOp(skippedProperties, key)))
-                    {
-                        continue;
-                    }
-                    object emptyAllowedForThisKey = isTrue((isEqual(emptyAllowedFor, null))) || isTrue(exchange.inArray(key, emptyAllowedFor));
-                    object value = getValue(entry, key);
+                    assert(((key != null) && (entryDict?.ContainsKey(key) == true)), ((("\"" + (stringValue(key))) + "\" key is missing from structure") + (logText)));
+                    bool emptyAllowedForThisKey = ((emptyAllowedFor == null)) || exchange.inArray(key, emptyAllowedFor);
+                    object value = (entryDict != null && key != null && entryDict.ContainsKey(key) ? entryDict[key] : null);
                     // check when:
-                    // - it's not inside "allowe empty values" list
+                    // - it's not inside "allowed empty values" list
                     // - it's not undefined
-                    if (isTrue(isTrue(emptyAllowedForThisKey) && isTrue((isEqual(value, null)))))
+                    if (emptyAllowedForThisKey && ((value == null)))
                     {
                         continue;
                     }
                     // if it was in needed keys, then it should have value.
-                    assert(!isEqual(value, null), add(add(add("\"", stringValue(key)), "\" key is expected to have a value"), logText));
+                    assert((value != null), ((("\"" + (stringValue(key))) + "\" key is expected to have a value") + (logText)));
                     // add exclusion for info key, as it can be any type
-                    if (isTrue(!isEqual(key, "info")))
+                    if (key != "info")
                     {
-                        object typeAssertion = assertType(exchange, skippedProperties, entry, key, format);
-                        assert(typeAssertion, add(add(add("\"", stringValue(key)), "\" key is neither undefined, neither of expected type"), logText));
-                        if (isTrue(deep))
+                        object typeAssertion = assertType(exchange, new Dictionary<string, object>() {}, entry, key, format);
+                        assert((typeAssertion is true), ((("\"" + (stringValue(key))) + "\" key is neither undefined, neither of expected type") + (logText)));
+                        if ((deep == true))
                         {
-                            if (isTrue((value is IDictionary<string, object>)))
+                            if (exchange.isDictionary(value) || ((value is IList<object>) || (value is not null && value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
                             {
-                                assertStructure(exchange, skippedProperties, method, value, getValue(format, key), emptyAllowedFor, deep);
+                                assertStructure(exchange, skippedProperties, method, value, (formatDict != null && key != null && formatDict.ContainsKey(key) ? formatDict[key] : null), emptyAllowedFor, deep);
                             }
                         }
                     }
                 }
             }
         }
-        public void assertTimestamp(Exchange exchange, object skippedProperties, object method, object entry, object nowToCheck = null, object keyNameOrIndex = null, object allowNull = null)
+        public void assertTimestamp(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object nowToCheck = null, object keyNameOrIndex = null, bool? allowNull = null)
         {
             keyNameOrIndex ??= "timestamp";
             allowNull ??= true;
-            object logText = logTemplate(exchange, method, entry);
+            string logText = logTemplate(exchange, method, entry);
             object skipValue = exchange.safeValue(skippedProperties, keyNameOrIndex);
-            if (isTrue(!isEqual(skipValue, null)))
+            if ((skipValue != null))
             {
                 return;  // skipped
             }
-            object isDateTimeObject = (keyNameOrIndex is string);
-            if (isTrue(isDateTimeObject))
+            bool isDateTimeObject = (keyNameOrIndex is string);
+            if (isDateTimeObject)
             {
-                assert((inOp(entry, keyNameOrIndex)), add(add(add("timestamp key \"", keyNameOrIndex), "\" is missing from structure"), logText));
+                Dictionary<string, object> entryDict = exchange.extend(entry, new Dictionary<string, object>() {});
+                assert(((entryDict != null && keyNameOrIndex is string inOpKey1 && entryDict.ContainsKey(inOpKey1))), ((("timestamp key \"" + (keyNameOrIndex)) + "\" is missing from structure") + (logText)));
             } else
             {
                 // if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
-                assert(!isTrue((isEqual(getValue(entry, keyNameOrIndex), null))), add(add(add("timestamp index ", stringValue(keyNameOrIndex)), " is undefined"), logText));
+                assert(!((exchange.safeValue(entry, keyNameOrIndex) == null)), ((("timestamp index " + (stringValue(keyNameOrIndex))) + " is undefined") + (logText)));
             }
-            object ts = getValue(entry, keyNameOrIndex);
-            assert(isTrue(!isEqual(ts, null)) || isTrue(allowNull), add("timestamp is null", logText));
-            if (isTrue(!isEqual(ts, null)))
+            object ts = exchange.safeValue(entry, keyNameOrIndex);
+            assert((ts != null) || (allowNull == true), ("timestamp is null" + (logText)));
+            if ((ts != null))
             {
-                assert((ts is Int64 || ts is int || ts is float || ts is double), add("timestamp is not numeric", logText));
-                assert(((ts is int) || (ts is long) || (ts is Int32) || (ts is Int64)), add("timestamp should be an integer", logText));
-                object minTs = 1230940800000; // 03 Jan 2009 - first block
-                object maxTs = 2147483648000; // 19 Jan 2038 - max int
-                assert(isGreaterThan(ts, minTs), add(add(add("timestamp is impossible to be before ", ((object)minTs).ToString()), " (03.01.2009)"), logText)); // 03 Jan 2009 - first block
-                assert(isLessThan(ts, maxTs), add(add(add("timestamp more than ", ((object)maxTs).ToString()), " (19.01.2038)"), logText)); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
-                if (isTrue(!isEqual(nowToCheck, null)))
+                assert((ts is Int64 || ts is int || ts is float || ts is double), ("timestamp is not numeric" + (logText)));
+                assert(((ts is int) || (ts is long) || (ts is Int32) || (ts is Int64)), ("timestamp should be an integer" + (logText)));
+                Int64? tsInt = exchange.parseToInt(ts);
+                Int64? minTs = 1230940800000; // 03 Jan 2009 - first block
+                Int64? maxTs = 2147483648000; // 19 Jan 2038 - max int
+                assert(tsInt > minTs.GetValueOrDefault(), ((("timestamp is impossible to be before " + ((object)minTs).ToString()) + " (03.01.2009)") + (logText))); // 03 Jan 2009 - first block
+                assert((maxTs != null && (tsInt == null || tsInt < maxTs)), ((("timestamp more than " + ((object)maxTs).ToString()) + " (19.01.2038)") + (logText))); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
+                if ((nowToCheck != null))
                 {
-                    object maxMsOffset = 60000; // 1 min
-                    assert(isLessThan(ts, add(nowToCheck, maxMsOffset)), add(add(add(add(add("returned item timestamp (", exchange.iso8601(ts)), ") is ahead of the current time ("), exchange.iso8601(nowToCheck)), ")"), logText));
+                    int maxMsOffset = 60000; // 1 min
+                    Int64? nowInt = exchange.parseToInt(nowToCheck);
+                    assert((tsInt < (nowInt + maxMsOffset)), ((((("returned item timestamp (" + exchange.iso8601(ts)) + ") is ahead of the current time (") + exchange.iso8601(nowToCheck)) + ")") + (logText)));
                 }
             }
         }
-        public void assertTimestampAndDatetime(Exchange exchange, object skippedProperties, object method, object entry, object nowToCheck = null, object keyNameOrIndex = null, object allowNull = null)
+        public void assertTimestampAndDatetime(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object nowToCheck = null, object keyNameOrIndex = null, bool? allowNull = null)
         {
             keyNameOrIndex ??= "timestamp";
             allowNull ??= true;
-            object logText = logTemplate(exchange, method, entry);
+            string logText = logTemplate(exchange, method, entry);
             object skipValue = exchange.safeValue(skippedProperties, keyNameOrIndex);
-            if (isTrue(!isEqual(skipValue, null)))
+            if ((skipValue != null))
             {
                 return;
             }
             assertTimestamp(exchange, skippedProperties, method, entry, nowToCheck, keyNameOrIndex);
-            object isDateTimeObject = (keyNameOrIndex is string);
+            bool isDateTimeObject = (keyNameOrIndex is string);
             // only in case if the entry is a dictionary, thus it must have 'timestamp' & 'datetime' string keys
-            if (isTrue(isDateTimeObject))
+            if (isDateTimeObject)
             {
                 // we also test 'datetime' here because it's certain sibling of 'timestamp'
-                assert((inOp(entry, "datetime")), add("\"datetime\" key is missing from structure", logText));
-                object dt = getValue(entry, "datetime");
-                assert(isTrue(!isEqual(dt, null)) || isTrue(allowNull), add("timestamp is null", logText));
-                if (isTrue(!isEqual(dt, null)))
+                Dictionary<string, object> entryDict = exchange.extend(entry, new Dictionary<string, object>() {});
+                assert((entryDict.ContainsKey("datetime")), ("\"datetime\" key is missing from structure" + (logText)));
+                object dt = (entryDict != null && entryDict.ContainsKey("datetime") ? entryDict["datetime"] : null);
+                assert((dt != null) || (allowNull == true), ("timestamp is null" + (logText)));
+                if ((dt != null))
                 {
-                    assert((dt is string), add("\"datetime\" key does not have a string value", logText));
+                    assert((dt is string), ("\"datetime\" key does not have a string value" + (logText)));
                     // there are exceptional cases, like getting microsecond-targeted string '2022-08-08T22:03:19.014680Z', so parsed unified timestamp, which carries only 13 digits (millisecond precision) can not be stringified back to microsecond accuracy, causing the bellow assertion to fail
                     //    assert (dt === exchange.iso8601 (entry['timestamp']))
                     // so, we have to compare with millisecond accururacy
-                    object dtParsed = exchange.parse8601(dt);
-                    object tsMs = getValue(entry, "timestamp");
-                    object diff = Math.Abs(Convert.ToDouble(subtract(dtParsed, tsMs)));
-                    if (isTrue(isGreaterThanOrEqual(diff, 500)))
+                    Int64? dtParsed = exchange.parse8601(dt);
+                    Int64? tsMs = exchange.safeInteger(entry, "timestamp");
+                    if ((dtParsed == null))
                     {
-                        object dtParsedString = exchange.iso8601(dtParsed);
-                        object dtEntryString = exchange.iso8601(tsMs);
-                        assert(false, add(add(add(add(add("datetime is not iso8601 of timestamp:", dtParsedString), "(string) != "), dtEntryString), "(from ts)"), logText));
+                        assert(false, (("datetime is not parseable: " + (dt)) + (logText)));
+                    }
+                    if ((tsMs != null))
+                    {
+                        double diff = Math.Abs(Convert.ToDouble((dtParsed - tsMs)));
+                        if ((diff >= 500))
+                        {
+                            string? dtParsedString = exchange.iso8601(dtParsed);
+                            string? dtEntryString = exchange.iso8601(tsMs);
+                            assert(false, ((((("datetime is not iso8601 of timestamp:" + dtParsedString) + "(string) != ") + dtEntryString) + "(from ts)") + (logText)));
+                        }
                     }
                 }
             }
         }
-        public void assertCurrencyCode(Exchange exchange, object skippedProperties, object method, object entry, object actualCode, object expectedCode = null, object allowNull = null)
+        public void assertCurrencyCode(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object actualCode, object expectedCode = null, bool? allowNull = null)
         {
             allowNull ??= true;
-            if (isTrue(isTrue((inOp(skippedProperties, "currency"))) || isTrue((inOp(skippedProperties, "currencyIdAndCode")))))
+            if (((skippedProperties != null && skippedProperties.ContainsKey("currency"))) || ((skippedProperties != null && skippedProperties.ContainsKey("currencyIdAndCode"))))
             {
                 return;
             }
-            object logText = logTemplate(exchange, method, entry);
-            assert(isTrue(!isEqual(actualCode, null)) || isTrue(allowNull), add("currency code is null", logText));
-            if (isTrue(!isEqual(actualCode, null)))
+            string logText = logTemplate(exchange, method, entry);
+            assert((actualCode != null) || (allowNull == true), ("currency code is null" + (logText)));
+            if ((actualCode != null))
             {
-                assert((actualCode is string), add("currency code should be either undefined or a string", logText));
-                assert((inOp(exchange.currencies, actualCode)), add(add(add("currency code (\"", actualCode), "\") should be present in exchange.currencies"), logText));
-                if (isTrue(!isEqual(expectedCode, null)))
+                assert((actualCode is string), ("currency code should be either undefined or a string" + (logText)));
+                assert(((exchange.currenciesDict != null && actualCode is string inOpKey2 && exchange.currenciesDict.ContainsKey(inOpKey2))), ((("currency code (\"" + (actualCode)) + "\") should be present in exchange.currencies") + (logText)));
+                if ((expectedCode != null))
                 {
-                    assert(isEqual(actualCode, expectedCode), add(add(add(add(add("currency code in response (\"", stringValue(actualCode)), "\") should be equal to expected code (\""), stringValue(expectedCode)), "\")"), logText));
+                    assert(object.Equals(actualCode, expectedCode), ((((("currency code in response (\"" + (stringValue(actualCode))) + "\") should be equal to expected code (\"") + (stringValue(expectedCode))) + "\")") + (logText)));
                 }
             }
         }
-        public void assertValidCurrencyIdAndCode(Exchange exchange, object skippedProperties, object method, object entry, object currencyId, object currencyCode, object allowNull = null)
+        public void assertValidCurrencyIdAndCode(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object currencyId, object currencyCode, bool? allowNull = null)
         {
             // this is exclusive exceptional key name to be used in `skip-tests.json`, to skip check for currency id and code
             allowNull ??= true;
-            if (isTrue(isTrue((inOp(skippedProperties, "currency"))) || isTrue((inOp(skippedProperties, "currencyIdAndCode")))))
+            if (((skippedProperties != null && skippedProperties.ContainsKey("currency"))) || ((skippedProperties != null && skippedProperties.ContainsKey("currencyIdAndCode"))))
             {
                 return;
             }
-            object logText = logTemplate(exchange, method, entry);
-            object undefinedValues = isTrue(isEqual(currencyId, null)) && isTrue(isEqual(currencyCode, null));
-            object definedValues = isTrue(!isEqual(currencyId, null)) && isTrue(!isEqual(currencyCode, null));
-            assert(isTrue(undefinedValues) || isTrue(definedValues), add("currencyId and currencyCode should be either both defined or both undefined", logText));
-            assert(isTrue(definedValues) || isTrue(allowNull), add("currency code and id is not defined", logText));
-            if (isTrue(definedValues))
+            string logText = logTemplate(exchange, method, entry);
+            bool undefinedValues = (currencyId == null) && (currencyCode == null);
+            bool definedValues = (currencyId != null) && (currencyCode != null);
+            assert(undefinedValues || definedValues, ("currencyId and currencyCode should be either both defined or both undefined" + (logText)));
+            assert(definedValues || (allowNull == true), ("currency code and id is not defined" + (logText)));
+            if (definedValues)
             {
                 // check by code
-                object currencyByCode = exchange.currency(currencyCode);
-                assert(isEqual(getValue(currencyByCode, "id"), currencyId), add(add(add(add(add("currencyId \"", stringValue(currencyId)), "\" does not match currency id from instance: \""), stringValue(getValue(currencyByCode, "id"))), "\""), logText));
+                Dictionary<string, object> currencyByCode = exchange.currency(((string)currencyCode));
+                assert(object.Equals((currencyByCode != null && currencyByCode.ContainsKey("id") ? currencyByCode["id"] : null), currencyId), ((((("currencyId \"" + (stringValue(currencyId))) + "\" does not match currency id from instance: \"") + (stringValue((currencyByCode != null && currencyByCode.ContainsKey("id") ? currencyByCode["id"] : null)))) + "\"") + (logText)));
                 // check by id
-                object currencyById = exchange.safeCurrency(currencyId);
-                assert(isEqual(getValue(currencyById, "code"), currencyCode), add(add(add(add("currencyCode ", stringValue(currencyCode)), " does not match currency of id: "), stringValue(currencyId)), logText));
+                Dictionary<string, object> currencyById = exchange.safeCurrency(currencyId);
+                assert(object.Equals((currencyById != null && currencyById.ContainsKey("code") ? currencyById["code"] : null), currencyCode), (((("currencyCode " + (stringValue(currencyCode))) + " does not match currency of id: ") + (stringValue(currencyId))) + (logText)));
             }
         }
-        public void assertSymbol(Exchange exchange, object skippedProperties, object method, object entry, object key, object expectedSymbol = null, object allowNull = null)
+        public void assertSymbol(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key, object expectedSymbol = null, bool? allowNull = null)
         {
             allowNull ??= true;
-            if (isTrue(inOp(skippedProperties, key)))
+            if ((skippedProperties != null && key is string inOpKey3 && skippedProperties.ContainsKey(inOpKey3)))
             {
                 return;
             }
-            object logText = logTemplate(exchange, method, entry);
-            object actualSymbol = exchange.safeString(entry, key);
-            if (isTrue(!isEqual(actualSymbol, null)))
+            string logText = logTemplate(exchange, method, entry);
+            string? actualSymbol = exchange.safeString(entry, key);
+            if ((actualSymbol != null))
             {
-                assert((actualSymbol is string), add("symbol should be either undefined or a string", logText));
+                assert((actualSymbol is string), ("symbol should be either undefined or a string" + (logText)));
             }
-            if (isTrue(!isEqual(expectedSymbol, null)))
+            if ((expectedSymbol != null))
             {
-                assert(isEqual(actualSymbol, expectedSymbol), add(add(add(add(add("symbol in response (\"", stringValue(actualSymbol)), "\") should be equal to expected symbol (\""), stringValue(expectedSymbol)), "\")"), logText));
+                assert(object.Equals(actualSymbol, expectedSymbol), ((((("symbol in response (\"" + (stringValue(actualSymbol))) + "\") should be equal to expected symbol (\"") + (stringValue(expectedSymbol))) + "\")") + (logText)));
             }
-            object definedValues = isTrue(!isEqual(actualSymbol, null)) && isTrue(!isEqual(expectedSymbol, null));
-            assert(isTrue(definedValues) || isTrue(allowNull), add("symbols are not defined", logText));
+            bool definedValues = (actualSymbol != null) && (expectedSymbol != null);
+            assert(definedValues || (allowNull == true), ("symbols are not defined" + (logText)));
         }
-        public void assertSymbolInMarkets(Exchange exchange, object skippedProperties, object method, object symbol)
+        public void assertSymbolInMarkets(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object symbol)
         {
-            object logText = logTemplate(exchange, method, new Dictionary<string, object>() {});
-            assert((inOp(exchange.markets, symbol)), add("symbol should be present in exchange.symbols", logText));
+            string logText = logTemplate(exchange, method, new Dictionary<string, object>() {});
+            assert(((exchange.markets != null)) && ((exchange.markets != null && symbol is string inOpKey4 && exchange.markets.ContainsKey(inOpKey4))), ("symbol should be present in exchange.symbols" + (logText)));
         }
-        public void assertGreater(Exchange exchange, object skippedProperties, object method, object entry, object key, object compareTo, object allowNull = null)
+        public void assertGreater(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key, object compareTo, bool? allowNull = null)
         {
             allowNull ??= true;
-            if (isTrue(inOp(skippedProperties, key)))
+            if ((skippedProperties != null && key is string inOpKey5 && skippedProperties.ContainsKey(inOpKey5)))
             {
                 return;
             }
-            object logText = logTemplate(exchange, method, entry);
-            object value = exchange.safeString(entry, key);
-            assert(isTrue(!isEqual(value, null)) || isTrue(allowNull), add("value is null", logText));
-            if (isTrue(!isEqual(value, null)))
+            string logText = logTemplate(exchange, method, entry);
+            string? value = exchange.safeString(entry, key);
+            assert((value != null) || (allowNull == true), ("value is null" + (logText)));
+            if ((value != null))
             {
-                assert(Precise.stringGt(value, compareTo), add(add(add(add(add(stringValue(key), " key (with a value of "), stringValue(value)), ") was expected to be > "), stringValue(compareTo)), logText));
+                assert(Precise.stringGt(value, compareTo), (((((stringValue(key) + " key (with a value of ") + stringValue(value)) + ") was expected to be > ") + stringValue(compareTo)) + logText));
             }
         }
-        public void assertGreaterOrEqual(Exchange exchange, object skippedProperties, object method, object entry, object key, object compareTo, object allowNull = null)
+        public void assertGreaterOrEqual(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key, object compareTo, bool? allowNull = null)
         {
             allowNull ??= true;
-            if (isTrue(inOp(skippedProperties, key)))
+            if ((skippedProperties != null && key is string inOpKey6 && skippedProperties.ContainsKey(inOpKey6)))
             {
                 return;
             }
-            object logText = logTemplate(exchange, method, entry);
-            object value = exchange.safeString(entry, key);
-            assert(isTrue(!isEqual(value, null)) || isTrue(allowNull), add("value is null", logText));
-            if (isTrue(isTrue(!isEqual(value, null)) && isTrue(!isEqual(compareTo, null))))
+            string logText = logTemplate(exchange, method, entry);
+            string? value = exchange.safeString(entry, key);
+            assert((value != null) || (allowNull == true), ("value is null" + (logText)));
+            if ((value != null) && (compareTo != null))
             {
-                assert(Precise.stringGe(value, compareTo), add(add(add(add(add(stringValue(key), " key (with a value of "), stringValue(value)), ") was expected to be >= "), stringValue(compareTo)), logText));
+                assert(Precise.stringGe(value, compareTo), (((((stringValue(key) + " key (with a value of ") + stringValue(value)) + ") was expected to be >= ") + stringValue(compareTo)) + logText));
             }
         }
-        public void assertLess(Exchange exchange, object skippedProperties, object method, object entry, object key, object compareTo, object allowNull = null)
+        public void assertLess(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key, object compareTo, bool? allowNull = null)
         {
             allowNull ??= true;
-            if (isTrue(inOp(skippedProperties, key)))
+            if ((skippedProperties != null && key is string inOpKey7 && skippedProperties.ContainsKey(inOpKey7)))
             {
                 return;
             }
-            object logText = logTemplate(exchange, method, entry);
-            object value = exchange.safeString(entry, key);
-            assert(isTrue(!isEqual(value, null)) || isTrue(allowNull), add("value is null", logText));
-            if (isTrue(isTrue(!isEqual(value, null)) && isTrue(!isEqual(compareTo, null))))
+            string logText = logTemplate(exchange, method, entry);
+            string? value = exchange.safeString(entry, key);
+            assert((value != null) || (allowNull == true), ("value is null" + (logText)));
+            if ((value != null) && (compareTo != null))
             {
-                assert(Precise.stringLt(value, compareTo), add(add(add(add(add(stringValue(key), " key (with a value of "), stringValue(value)), ") was expected to be < "), stringValue(compareTo)), logText));
+                assert(Precise.stringLt(value, compareTo), (((((stringValue(key) + " key (with a value of ") + stringValue(value)) + ") was expected to be < ") + stringValue(compareTo)) + logText));
             }
         }
-        public void assertLessOrEqual(Exchange exchange, object skippedProperties, object method, object entry, object key, object compareTo, object allowNull = null)
+        public void assertLessOrEqual(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key, object compareTo, bool? allowNull = null)
         {
             allowNull ??= true;
-            if (isTrue(inOp(skippedProperties, key)))
+            if ((skippedProperties != null && key is string inOpKey8 && skippedProperties.ContainsKey(inOpKey8)))
             {
                 return;
             }
-            object logText = logTemplate(exchange, method, entry);
-            object value = exchange.safeString(entry, key);
-            assert(isTrue(!isEqual(value, null)) || isTrue(allowNull), add("value is null", logText));
-            if (isTrue(isTrue(!isEqual(value, null)) && isTrue(!isEqual(compareTo, null))))
+            string logText = logTemplate(exchange, method, entry);
+            string? value = exchange.safeString(entry, key);
+            assert((value != null) || (allowNull == true), ("value is null" + (logText)));
+            if ((value != null) && (compareTo != null))
             {
-                assert(Precise.stringLe(value, compareTo), add(add(add(add(add(stringValue(key), " key (with a value of "), stringValue(value)), ") was expected to be <= "), stringValue(compareTo)), logText));
+                assert(Precise.stringLe(value, compareTo), (((((stringValue(key) + " key (with a value of ") + stringValue(value)) + ") was expected to be <= ") + stringValue(compareTo)) + logText));
             }
         }
-        public void assertEqual(Exchange exchange, object skippedProperties, object method, object entry, object key, object compareTo, object allowNull = null)
+        public void assertEqual(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key, object compareTo, bool? allowNull = null)
         {
             allowNull ??= true;
-            if (isTrue(inOp(skippedProperties, key)))
+            if ((skippedProperties != null && key is string inOpKey9 && skippedProperties.ContainsKey(inOpKey9)))
             {
                 return;
             }
-            object logText = logTemplate(exchange, method, entry);
-            object value = exchange.safeString(entry, key);
-            assert(isTrue(!isEqual(value, null)) || isTrue(allowNull), add("value is null", logText));
-            if (isTrue(isTrue(!isEqual(value, null)) && isTrue(!isEqual(compareTo, null))))
+            string logText = logTemplate(exchange, method, entry);
+            string? value = exchange.safeString(entry, key);
+            assert((value != null) || (allowNull == true), ("value is null" + (logText)));
+            if ((value != null) && (compareTo != null))
             {
-                assert(Precise.stringEq(value, compareTo), add(add(add(add(add(stringValue(key), " key (with a value of "), stringValue(value)), ") was expected to be equal to "), stringValue(compareTo)), logText));
+                assert(Precise.stringEq(value, compareTo), (((((stringValue(key) + " key (with a value of ") + stringValue(value)) + ") was expected to be equal to ") + stringValue(compareTo)) + logText));
             }
         }
-        public void assertNonEqual(Exchange exchange, object skippedProperties, object method, object entry, object key, object compareTo, object allowNull = null)
+        public void assertUnifiedNetworkCode(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object networkCode)
         {
-            allowNull ??= true;
-            if (isTrue(inOp(skippedProperties, key)))
+            // returned network codes must be the unified code, never one of its aliases (e.g. ERC20, not ETH)
+            if (((skippedProperties != null && skippedProperties.ContainsKey("network"))) || ((networkCode == null)))
             {
                 return;
             }
-            object logText = logTemplate(exchange, method, entry);
-            object value = exchange.safeString(entry, key);
-            assert(isTrue(!isEqual(value, null)) || isTrue(allowNull), add("value is null", logText));
-            if (isTrue(!isEqual(value, null)))
-            {
-                assert(!isTrue(Precise.stringEq(value, compareTo)), add(add(add(add(add(stringValue(key), " key (with a value of "), stringValue(value)), ") was expected not to be equal to "), stringValue(compareTo)), logText));
-            }
+            string logText = logTemplate(exchange, method, entry);
+            string? unifiedCode = exchange.safeString(exchange.networkAliases, networkCode, networkCode);
+            assert(object.Equals(unifiedCode, networkCode), (((("network code " + (networkCode)) + " is an alias, expected the unified code ") + unifiedCode) + (logText)));
         }
-        public void assertInArray(Exchange exchange, object skippedProperties, object method, object entry, object key, object expectedArray, object allowNull = null)
+        public void assertNonEqual(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key, object compareTo, bool? allowNull = null)
         {
             allowNull ??= true;
-            if (isTrue(inOp(skippedProperties, key)))
+            if ((skippedProperties != null && key is string inOpKey10 && skippedProperties.ContainsKey(inOpKey10)))
             {
                 return;
             }
-            object logText = logTemplate(exchange, method, entry);
+            string logText = logTemplate(exchange, method, entry);
+            string? value = exchange.safeString(entry, key);
+            assert((value != null) || (allowNull == true), ("value is null" + (logText)));
+            if ((value != null))
+            {
+                assert(!Precise.stringEq(value, compareTo), (((((stringValue(key) + " key (with a value of ") + stringValue(value)) + ") was expected not to be equal to ") + stringValue(compareTo)) + logText));
+            }
+        }
+        public void assertInArray(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key, object expectedArray, bool? allowNull = null)
+        {
+            allowNull ??= true;
+            if ((skippedProperties != null && key is string inOpKey11 && skippedProperties.ContainsKey(inOpKey11)))
+            {
+                return;
+            }
+            string logText = logTemplate(exchange, method, entry);
             object value = exchange.safeValue(entry, key);
-            assert(isTrue(!isEqual(value, null)) || isTrue(allowNull), add("value is null", logText));
+            assert((value != null) || (allowNull == true), ("value is null" + (logText)));
             // todo: remove undefined check
-            if (isTrue(!isEqual(value, null)))
+            if ((value != null))
             {
-                object stingifiedArrayValue = exchange.json(expectedArray); // don't use expectedArray.join (','), as it bugs in other languages, if values are bool, undefined or etc..
-                assert(exchange.inArray(value, expectedArray), add(add(add(add(add(add(add("\"", stringValue(key)), "\" key (value \""), stringValue(value)), "\") is not from the expected list : ["), stingifiedArrayValue), "]"), logText));
+                string stingifiedArrayValue = exchange.json(expectedArray); // don't use expectedArray.join (','), as it bugs in other languages, if values are bool, undefined or etc..
+                assert(exchange.inArray(value, expectedArray), ((((((("\"" + (stringValue(key))) + "\" key (value \"") + (stringValue(value))) + "\") is not from the expected list : [") + stingifiedArrayValue) + "]") + (logText)));
             }
         }
-        public void assertFeeStructure(Exchange exchange, object skippedProperties, object method, object entry, object key, object allowNull = null)
+        public void assertFeeStructure(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key, bool? allowNull = null)
         {
             allowNull ??= true;
-            object logText = logTemplate(exchange, method, entry);
-            object keyString = stringValue(key);
-            if (isTrue(((key is int) || (key is long) || (key is Int32) || (key is Int64))))
+            string logText = logTemplate(exchange, method, entry);
+            string keyString = stringValue(key);
+            if (((key is int) || (key is long) || (key is Int32) || (key is Int64)))
             {
-                assert(((entry is IList<object>) || (entry.GetType().IsGenericType && entry.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add("fee container is expected to be an array", logText));
-                assert(isLessThan(key, getArrayLength(entry)), add(add(add("fee key ", keyString), " was expected to be present in entry"), logText));
+                if (!(((entry is IList<object>) || (entry is not null && entry.GetType().IsGenericType && entry.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && entry is System.Collections.IList hxArr20717))
+                {
+                    assert(false, ("fee container is expected to be an array" + (logText)));
+                    throw new Exception();
+                }
+                assert((exchange.parseToInt(key) < hxArr20717.Count), ((("fee key " + (keyString)) + " was expected to be present in entry") + (logText)));
             } else
             {
-                assert((entry is IDictionary<string, object>), add("fee container is expected to be an object", logText));
-                assert(inOp(entry, key), add(add(add("fee key \"", key), "\" was expected to be present in entry"), logText));
+                assert(exchange.isDictionary(entry), ("fee container is expected to be a dict" + (logText)));
+                Dictionary<string, object> entryDict = exchange.extend(entry, new Dictionary<string, object>() {});
+                assert((entryDict != null && key is string inOpKey12 && entryDict.ContainsKey(inOpKey12)), ((("fee key \"" + (key)) + "\" was expected to be present in entry") + (logText)));
             }
-            object feeObject = exchange.safeValue(entry, key);
-            assert(isTrue(!isEqual(feeObject, null)) || isTrue(allowNull), add("fee object is null", logText));
+            object feeValue = exchange.safeValue(entry, key);
+            assert((feeValue != null) || (allowNull == true), ("fee object is null" + (logText)));
             // todo: remove undefined check to make stricter
-            if (isTrue(!isEqual(feeObject, null)))
+            if ((feeValue != null))
             {
-                assert(inOp(feeObject, "cost"), add(add(keyString, " fee object should contain \"cost\" key"), logText));
-                if (isTrue(isEqual(getValue(feeObject, "cost"), null)))
+                IDictionary<string, object> feeObject = exchange.safeDict(entry, key, new Dictionary<string, object>() {});
+                assert(feeObject.ContainsKey("cost"), ((keyString + " fee object should contain \"cost\" key") + logText));
+                if (((feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) == null))
                 {
                     return;  // todo: remove undefined check to make stricter
                 }
-                assert((getValue(feeObject, "cost") is Int64 || getValue(feeObject, "cost") is int || getValue(feeObject, "cost") is float || getValue(feeObject, "cost") is double), add(add(keyString, " \"cost\" must be numeric type"), logText));
+                assert(((feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is Int64 || (feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is int || (feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is float
+                    || (feeObject != null && feeObject.ContainsKey("cost") ? feeObject["cost"] : null) is double), ((keyString + " \"cost\" must be numeric type") + logText));
                 // assertGreaterOrEqual (exchange, skippedProperties, method, feeObject, 'cost', '0'); // fee might be negative in the case of a rebate or reward
-                assert(inOp(feeObject, "currency"), add(add(add("\"", keyString), "\" fee object should contain \"currency\" key"), logText));
-                assertCurrencyCode(exchange, skippedProperties, method, entry, getValue(feeObject, "currency"));
+                assert(feeObject.ContainsKey("currency"), ((("\"" + (keyString)) + "\" fee object should contain \"currency\" key") + (logText)));
+                assertCurrencyCode(exchange, skippedProperties, method, entry, (feeObject != null && feeObject.ContainsKey("currency") ? feeObject["currency"] : null));
             }
         }
-        public void assertTimestampOrder(Exchange exchange, object method, object codeOrSymbol, object items, object ascending = null)
+        public void assertTimestampOrder(BaseExchange exchange, object method, object codeOrSymbol, IReadOnlyList<object> items, bool? ascending = null)
         {
             ascending ??= true;
-            for (object i = 0; isLessThan(i, getArrayLength(items)); postFixIncrement(ref i))
+            for (int i = 0; (i < (items?.Count ?? 0)); i++)
             {
-                if (isTrue(isGreaterThan(i, 0)))
+                if ((i > 0))
                 {
-                    object currentTs = getValue(getValue(items, subtract(i, 1)), "timestamp");
-                    object nextTs = getValue(getValue(items, i), "timestamp");
-                    if (isTrue(isTrue(!isEqual(currentTs, null)) && isTrue(!isEqual(nextTs, null))))
+                    IDictionary<string, object> currentItem = exchange.safeDict(items, (i - 1), new Dictionary<string, object>() {});
+                    IDictionary<string, object> nextItem = exchange.safeDict(items, i, new Dictionary<string, object>() {});
+                    Int64? currentTs = exchange.safeInteger(currentItem, "timestamp");
+                    Int64? nextTs = exchange.safeInteger(nextItem, "timestamp");
+                    if ((currentTs != null) && (nextTs != null))
                     {
-                        object ascendingOrDescending = ((bool) isTrue(ascending)) ? "ascending" : "descending";
-                        object comparison = ((bool) isTrue(ascending)) ? (isLessThanOrEqual(currentTs, nextTs)) : (isGreaterThanOrEqual(currentTs, nextTs));
-                        assert(comparison, add(add(add(add(add(add(add(add(add(add(add(add(exchange.id, " "), method), " "), stringValue(codeOrSymbol)), " must return a "), ascendingOrDescending), " sorted array of items by timestamp, but "), ((object)currentTs).ToString()), " is opposite with its next "), ((object)nextTs).ToString()), " "), exchange.json(items)));
+                        string ascendingOrDescending = ascending == true ? "ascending" : "descending";
+                        bool comparison = ascending == true ? (currentTs.Value <= nextTs.Value) : (currentTs.Value >= nextTs.Value);
+                        assert(comparison, ((((((((((((exchange.id + " ") + method) + " ") + stringValue(codeOrSymbol)) + " must return a ") + ascendingOrDescending) + " sorted array of items by timestamp, but ") + ((object)currentTs).ToString()) + " is opposite with its next ") + ((object)nextTs).ToString()) + " ") + exchange.json(items)));
                     }
                 }
             }
         }
-        public void assertInteger(Exchange exchange, object skippedProperties, object method, object entry, object key, object allowNull = null)
+        public void assertInteger(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key, bool? allowNull = null)
         {
             allowNull ??= true;
-            if (isTrue(inOp(skippedProperties, key)))
+            if ((skippedProperties != null && key is string inOpKey13 && skippedProperties.ContainsKey(inOpKey13)))
             {
                 return;
             }
-            object logText = logTemplate(exchange, method, entry);
-            if (isTrue(!isEqual(entry, null)))
+            string logText = logTemplate(exchange, method, entry);
+            if ((entry != null))
             {
                 object value = exchange.safeValue(entry, key);
-                assert(isTrue(!isEqual(value, null)) || isTrue(allowNull), add("value is null", logText));
-                if (isTrue(!isEqual(value, null)))
+                assert((value != null) || (allowNull == true), ("value is null" + (logText)));
+                if ((value != null))
                 {
-                    object isInteger = ((value is int) || (value is long) || (value is Int32) || (value is Int64));
-                    assert(isInteger, add(add(add(add(add("\"", stringValue(key)), "\" key (value \""), stringValue(value)), "\") is not an integer"), logText));
+                    bool isInteger = ((value is int) || (value is long) || (value is Int32) || (value is Int64));
+                    assert(isInteger, ((((("\"" + (stringValue(key))) + "\" key (value \"") + (stringValue(value))) + "\") is not an integer") + (logText)));
                 }
             }
         }
-        public void checkPrecisionAccuracy(Exchange exchange, object skippedProperties, object method, object entry, object key)
+        public void checkPrecisionAccuracy(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key)
         {
-            if (isTrue(inOp(skippedProperties, key)))
+            if ((skippedProperties != null && key is string inOpKey14 && skippedProperties.ContainsKey(inOpKey14)))
             {
                 return;
             }
-            if (isTrue(exchange.isTickPrecision()))
+            if (exchange.isTickPrecision())
             {
                 // TICK_SIZE should be above zero
                 assertGreater(exchange, skippedProperties, method, entry, key, "0");
                 // the below array of integers are inexistent tick-sizes (theoretically technically possible, but not in real-world cases), so in our case, such values probably indicate an incorrectly implemented tick-sizes calculation, so we throw error
-                object decimalNumbers = new List<object>() {"2", "3", "4", "5", "6", "7", "8", "9", "11", "12", "13", "14", "15", "16"};
-                if (isTrue(isTrue(isEqual(key, "amount")) && isTrue(inOp(skippedProperties, "precisionAmountAbnormal"))))
+                List<object> decimalNumbers = new List<object>() {"2", "3", "4", "5", "6", "7", "8", "9", "11", "12", "13", "14", "15", "16"};
+                if ((key is "amount") && (skippedProperties != null && skippedProperties.ContainsKey("precisionAmountAbnormal")))
                 {
                     return;
                 }
-                for (object i = 0; isLessThan(i, getArrayLength(decimalNumbers)); postFixIncrement(ref i))
+                for (int i = 0; i < (decimalNumbers?.Count ?? 0); i++)
                 {
-                    object num = getValue(decimalNumbers, i);
-                    object numStr = num;
+                    string? num = ((string)decimalNumbers[i]);
+                    string? numStr = num;
                     assertNonEqual(exchange, skippedProperties, method, entry, key, numStr);
                 }
             } else
@@ -477,64 +515,64 @@ public partial class testMainClass : BaseTest
                 assertGreaterOrEqual(exchange, skippedProperties, method, entry, key, "-8"); // in real-world cases, there would not be less than that
             }
         }
-        async public Task<object> fetchBestBidAsk(Exchange exchange, object method, object symbol)
+        async public Task<object> fetchBestBidAsk(BaseExchange exchange, object method, object symbol)
         {
-            object logText = logTemplate(exchange, method, new Dictionary<string, object>() {});
+            string logText = logTemplate(exchange, method, new Dictionary<string, object>() {});
             // find out best bid/ask price
-            object bestBid = null;
-            object bestAsk = null;
-            object usedMethod = null;
-            if (isTrue(getValue(exchange.has, "fetchOrderBook")))
+            double? bestBid = null;
+            double? bestAsk = null;
+            string? usedMethod = null;
+            if ((((exchange.has != null && exchange.has.ContainsKey("fetchOrderBook") ? exchange.has["fetchOrderBook"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("fetchOrderBook") ? exchange.has["fetchOrderBook"] : null) is false)))
             {
                 usedMethod = "fetchOrderBook";
-                object orderbook = await exchange.fetchOrderBook(symbol);
-                object bids = exchange.safeList(orderbook, "bids");
-                object asks = exchange.safeList(orderbook, "asks");
-                object bestBidArray = exchange.safeList(bids, 0);
-                object bestAskArray = exchange.safeList(asks, 0);
+                object orderbook = await invokeExchangeDynamically(exchange, "fetchOrderBook", symbol);
+                List<object> bids = exchange.safeList(orderbook, "bids");
+                List<object> asks = exchange.safeList(orderbook, "asks");
+                List<object> bestBidArray = exchange.safeList(bids, 0);
+                List<object> bestAskArray = exchange.safeList(asks, 0);
                 bestBid = exchange.safeNumber(bestBidArray, 0);
                 bestAsk = exchange.safeNumber(bestAskArray, 0);
-            } else if (isTrue(getValue(exchange.has, "fetchBidsAsks")))
+            } else if ((((exchange.has != null && exchange.has.ContainsKey("fetchBidsAsks") ? exchange.has["fetchBidsAsks"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("fetchBidsAsks") ? exchange.has["fetchBidsAsks"] : null) is false)))
             {
                 usedMethod = "fetchBidsAsks";
-                object tickers = await exchange.fetchBidsAsks(new List<object>() {symbol});
-                object ticker = exchange.safeDict(tickers, symbol);
+                object tickers = await invokeExchangeDynamically(exchange, "fetchBidsAsks", new List<object>() {symbol});
+                IDictionary<string, object> ticker = exchange.safeDict(tickers, symbol);
                 bestBid = exchange.safeNumber(ticker, "bid");
                 bestAsk = exchange.safeNumber(ticker, "ask");
-            } else if (isTrue(getValue(exchange.has, "fetchTicker")))
+            } else if ((((exchange.has != null && exchange.has.ContainsKey("fetchTicker") ? exchange.has["fetchTicker"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("fetchTicker") ? exchange.has["fetchTicker"] : null) is false)))
             {
                 usedMethod = "fetchTicker";
-                object ticker = await exchange.fetchTicker(symbol);
+                object ticker = await invokeExchangeDynamicallyDict(exchange, "fetchTicker", symbol);
                 bestBid = exchange.safeNumber(ticker, "bid");
                 bestAsk = exchange.safeNumber(ticker, "ask");
-            } else if (isTrue(getValue(exchange.has, "fetchTickers")))
+            } else if ((((exchange.has != null && exchange.has.ContainsKey("fetchTickers") ? exchange.has["fetchTickers"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("fetchTickers") ? exchange.has["fetchTickers"] : null) is false)))
             {
                 usedMethod = "fetchTickers";
-                object tickers = await exchange.fetchTickers(new List<object>() {symbol});
-                object ticker = exchange.safeDict(tickers, symbol);
+                object tickers = await invokeExchangeDynamically(exchange, "fetchTickers", new List<object>() {symbol});
+                IDictionary<string, object> ticker = exchange.safeDict(tickers, symbol);
                 bestBid = exchange.safeNumber(ticker, "bid");
                 bestAsk = exchange.safeNumber(ticker, "ask");
             }
             //
-            assert(isTrue(!isEqual(bestBid, null)) && isTrue(!isEqual(bestAsk, null)), add(add(add(add(add(add(add(add(logText, " "), exchange.id), " could not get best bid/ask for "), symbol), " using "), usedMethod), " while testing "), method));
+            assert((bestBid != null) && (bestAsk != null), ((((((((logText + " ") + exchange.id) + " could not get best bid/ask for ") + symbol) + " using ") + usedMethod) + " while testing ") + method));
             return new List<object>() {bestBid, bestAsk};
         }
-        async public Task<object> fetchOrder(Exchange exchange, object symbol, object orderId, object skippedProperties)
+        async public Task<IDictionary<string, object>> fetchOrder(BaseExchange exchange, object symbol, object orderId, IDictionary<string, object> skippedProperties)
         {
-            object fetchedOrder = null;
+            IDictionary<string, object> fetchedOrder = null;
             object originalId = orderId;
             // set 'since' to 5 minute ago for optimal results
-            object sinceTime = subtract(exchange.milliseconds(), multiply(multiply(1000, 60), 5));
+            Int64 sinceTime = (exchange.milliseconds() - ((1000L * 60L) * 5));
             // iterate
-            object methods_singular = new List<object>() {"fetchOrder", "fetchOpenOrder", "fetchClosedOrder", "fetchCanceledOrder"};
-            for (object i = 0; isLessThan(i, getArrayLength(methods_singular)); postFixIncrement(ref i))
+            List<object> methods_singular = new List<object>() {"fetchOrder", "fetchOpenOrder", "fetchClosedOrder", "fetchCanceledOrder"};
+            for (int i = 0; i < (methods_singular?.Count ?? 0); i++)
             {
-                object singularFetchName = getValue(methods_singular, i);
-                if (isTrue(getValue(exchange.has, singularFetchName)))
+                string? singularFetchName = ((string)methods_singular[i]);
+                if ((((exchange.has != null && singularFetchName != null && exchange.has.ContainsKey(singularFetchName) ? exchange.has[singularFetchName] : null) != null)) && (!((exchange.has != null && singularFetchName != null && exchange.has.ContainsKey(singularFetchName) ? exchange.has[singularFetchName] : null) is false)))
                 {
-                    object currentOrder = await ((Task<object>)callDynamically(exchange, singularFetchName, new object[] { originalId, symbol }));
+                    Dictionary<string, object> currentOrder = await invokeExchangeDynamicallyDict(exchange, singularFetchName, originalId, symbol);
                     // if there is an id inside the order, it means the order was fetched successfully
-                    if (isTrue(isEqual(getValue(currentOrder, "id"), originalId)))
+                    if (object.Equals(exchange.safeString(currentOrder, "id"), originalId))
                     {
                         fetchedOrder = currentOrder;
                         break;
@@ -543,27 +581,30 @@ public partial class testMainClass : BaseTest
             }
             //
             // search through plural methods
-            if (isTrue(isEqual(fetchedOrder, null)))
+            if ((fetchedOrder == null))
             {
-                object methods_plural = new List<object>() {"fetchOrders", "fetchOpenOrders", "fetchClosedOrders", "fetchCanceledOrders"};
-                for (object i = 0; isLessThan(i, getArrayLength(methods_plural)); postFixIncrement(ref i))
+                List<object> methods_plural = new List<object>() {"fetchOrders", "fetchOpenOrders", "fetchClosedOrders", "fetchCanceledOrders"};
+                for (int i = 0; i < (methods_plural?.Count ?? 0); i++)
                 {
-                    object pluralFetchName = getValue(methods_plural, i);
-                    if (isTrue(getValue(exchange.has, pluralFetchName)))
+                    string? pluralFetchName = ((string)methods_plural[i]);
+                    if ((((exchange.has != null && pluralFetchName != null && exchange.has.ContainsKey(pluralFetchName) ? exchange.has[pluralFetchName] : null) != null)) && (!((exchange.has != null && pluralFetchName != null && exchange.has.ContainsKey(pluralFetchName) ? exchange.has[pluralFetchName] : null) is false)))
                     {
-                        object orders = await ((Task<object>)callDynamically(exchange, pluralFetchName, new object[] { symbol, sinceTime }));
-                        object found = false;
-                        for (object j = 0; isLessThan(j, getArrayLength(orders)); postFixIncrement(ref j))
+                        object ordersRaw = await invokeExchangeDynamically(exchange, pluralFetchName, symbol, sinceTime);
+                        List<object> orders = exchange.safeList(new Dictionary<string, object>() {
+                            { "orders", ordersRaw },
+                        }, "orders", new List<object>() {});
+                        bool found = false;
+                        for (int j = 0; j < (orders?.Count ?? 0); j++)
                         {
-                            object currentOrder = getValue(orders, j);
-                            if (isTrue(isEqual(getValue(currentOrder, "id"), originalId)))
+                            IDictionary<string, object> currentOrder = exchange.safeDict(orders, j);
+                            if (object.Equals(exchange.safeString(currentOrder, "id"), originalId))
                             {
                                 fetchedOrder = currentOrder;
                                 found = true;
                                 break;
                             }
                         }
-                        if (isTrue(found))
+                        if (found)
                         {
                             break;
                         }
@@ -572,32 +613,33 @@ public partial class testMainClass : BaseTest
             }
             return fetchedOrder;
         }
-        public void assertOrderState(Exchange exchange, object skippedProperties, object method, object order, object assertedStatus, object strictCheck)
+        public void assertOrderState(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object order, object assertedStatus, bool strictCheck)
         {
             // note, `strictCheck` is `true` only from "fetchOrder" cases
-            object logText = logTemplate(exchange, method, order);
-            object msg = add(add(add("order should be ", assertedStatus), ", but it was not asserted"), logText);
-            object filled = exchange.safeString(order, "filled");
-            object amount = exchange.safeString(order, "amount");
+            string logText = logTemplate(exchange, method, order);
+            string msg = ((("order should be " + (assertedStatus)) + ", but it was not asserted") + (logText));
+            string? filled = exchange.safeString(order, "filled");
+            string? amount = exchange.safeString(order, "amount");
             // shorthand variables
-            object statusUndefined = (isEqual(getValue(order, "status"), null));
-            object statusOpen = (isEqual(getValue(order, "status"), "open"));
-            object statusClosed = (isEqual(getValue(order, "status"), "closed"));
-            object statusClanceled = (isEqual(getValue(order, "status"), "canceled"));
-            object filledDefined = (!isEqual(filled, null));
-            object amountDefined = (!isEqual(amount, null));
-            object condition = null;
+            string? status = exchange.safeString(order, "status");
+            bool statusUndefined = ((status == null));
+            bool statusOpen = ((status == "open"));
+            bool statusClosed = ((status == "closed"));
+            bool statusClanceled = ((status == "canceled"));
+            bool filledDefined = ((filled != null));
+            bool amountDefined = ((amount != null));
+            bool? condition = null;
             //
             // ### OPEN STATUS
             //
             // if strict check, then 'status' must be 'open' and filled amount should be less then whole order amount
-            object strictOpen = isTrue(statusOpen) && isTrue((isTrue(isTrue(filledDefined) && isTrue(amountDefined)) && isTrue(isLessThan(filled, amount))));
+            bool strictOpen = statusOpen && (filledDefined && amountDefined && (string.CompareOrdinal(filled, amount) < 0));
             // if non-strict check, then accept & ignore undefined values
-            object nonstrictOpen = isTrue((isTrue(statusOpen) || isTrue(statusUndefined))) && isTrue((isTrue((!isTrue(filledDefined) || !isTrue(amountDefined))) || isTrue(Precise.stringLt(filled, amount))));
+            bool nonstrictOpen = (statusOpen || statusUndefined) && ((!filledDefined || !amountDefined) || Precise.stringLt(filled, amount));
             // check
-            if (isTrue(isEqual(assertedStatus, "open")))
+            if ((assertedStatus is "open"))
             {
-                condition = ((bool) isTrue(strictCheck)) ? strictOpen : nonstrictOpen;
+                condition = strictCheck ? strictOpen : nonstrictOpen;
                 assert(condition, msg);
                 return;
             }
@@ -605,13 +647,13 @@ public partial class testMainClass : BaseTest
             // ### CLOSED STATUS
             //
             // if strict check, then 'status' must be 'closed' and filled amount should be equal to the whole order amount
-            object closedStrict = isTrue(statusClosed) && isTrue((isTrue(isTrue(filledDefined) && isTrue(amountDefined)) && isTrue(Precise.stringEq(filled, amount))));
+            bool closedStrict = statusClosed && (filledDefined && amountDefined && Precise.stringEq(filled, amount));
             // if non-strict check, then accept & ignore undefined values
-            object closedNonStrict = isTrue((isTrue(statusClosed) || isTrue(statusUndefined))) && isTrue((isTrue((!isTrue(filledDefined) || !isTrue(amountDefined))) || isTrue(Precise.stringEq(filled, amount))));
+            bool closedNonStrict = (statusClosed || statusUndefined) && ((!filledDefined || !amountDefined) || Precise.stringEq(filled, amount));
             // check
-            if (isTrue(isEqual(assertedStatus, "closed")))
+            if ((assertedStatus is "closed"))
             {
-                condition = ((bool) isTrue(strictCheck)) ? closedStrict : closedNonStrict;
+                condition = strictCheck ? closedStrict : closedNonStrict;
                 assert(condition, msg);
                 return;
             }
@@ -619,38 +661,38 @@ public partial class testMainClass : BaseTest
             // ### CANCELED STATUS
             //
             // if strict check, then 'status' must be 'canceled' and filled amount should be less then whole order amount
-            object canceledStrict = isTrue(statusClanceled) && isTrue((isTrue(isTrue(filledDefined) && isTrue(amountDefined)) && isTrue(Precise.stringLt(filled, amount))));
+            bool canceledStrict = statusClanceled && (filledDefined && amountDefined && Precise.stringLt(filled, amount));
             // if non-strict check, then accept & ignore undefined values
-            object canceledNonStrict = isTrue((isTrue(statusClanceled) || isTrue(statusUndefined))) && isTrue((isTrue((!isTrue(filledDefined) || !isTrue(amountDefined))) || isTrue(Precise.stringLt(filled, amount))));
+            bool canceledNonStrict = (statusClanceled || statusUndefined) && ((!filledDefined || !amountDefined) || Precise.stringLt(filled, amount));
             // check
-            if (isTrue(isEqual(assertedStatus, "canceled")))
+            if ((assertedStatus is "canceled"))
             {
-                condition = ((bool) isTrue(strictCheck)) ? canceledStrict : canceledNonStrict;
+                condition = strictCheck ? canceledStrict : canceledNonStrict;
                 assert(condition, msg);
                 return;
             }
             //
             // ### CLOSED_or_CANCELED STATUS
             //
-            if (isTrue(isEqual(assertedStatus, "closed_or_canceled")))
+            if ((assertedStatus is "closed_or_canceled"))
             {
-                condition = ((bool) isTrue(strictCheck)) ? (isTrue(closedStrict) || isTrue(canceledStrict)) : (isTrue(closedNonStrict) || isTrue(canceledNonStrict));
+                condition = strictCheck ? (closedStrict || canceledStrict) : (closedNonStrict || canceledNonStrict);
                 assert(condition, msg);
                 return;
             }
         }
-        public object getActiveMarkets(Exchange exchange, object includeUnknown = null)
+        public List<object> getActiveMarkets(BaseExchange exchange, bool? includeUnknown = null)
         {
             includeUnknown ??= true;
-            object filteredActive = exchange.filterBy(exchange.markets, "active", true);
-            if (isTrue(includeUnknown))
+            List<object> filteredActive = exchange.filterBy(exchange.markets, "active", true);
+            if ((includeUnknown == true))
             {
-                object filteredUndefined = exchange.filterBy(exchange.markets, "active", null);
+                List<object> filteredUndefined = exchange.filterBy(exchange.markets, "active", null);
                 return exchange.arrayConcat(filteredActive, filteredUndefined);
             }
             return filteredActive;
         }
-        public object removeProxyOptions(Exchange exchange, object skippedProperties)
+        public object removeProxyOptions(BaseExchange exchange, IDictionary<string, object> skippedProperties)
         {
             object proxyUrl = exchange.checkProxyUrlSettings();
             var httpProxyhttpsProxysocksProxyVariable = exchange.checkProxySettings();
@@ -668,68 +710,155 @@ public partial class testMainClass : BaseTest
             exchange.setProperty(exchange, "socks_proxy", null);
             return new List<object>() {proxyUrl, httpProxy, httpsProxy, socksProxy};
         }
-        public void setProxyOptions(Exchange exchange, object skippedProperties, object proxyUrl, object httpProxy, object httpsProxy, object socksProxy)
+        public void setProxyOptions(BaseExchange exchange, IDictionary<string, object> skippedProperties, object proxyUrl, object httpProxy, object httpsProxy, object socksProxy)
         {
             exchange.proxyUrl = proxyUrl;
             exchange.httpProxy = httpProxy;
             exchange.httpsProxy = httpsProxy;
             exchange.socksProxy = socksProxy;
         }
-        public object concat(object a = null, object b = null)
+        public IList<object> concat(IList<object> a = null, IList<object> b = null)
         {
             // we use this method temporarily, because of ast-transpiler issue across langs
-            if (isTrue(isEqual(a, null)))
+            if ((a == null))
             {
                 return b;
-            } else if (isTrue(isEqual(b, null)))
+            } else if ((b == null))
             {
                 return a;
             } else
             {
-                object result = new List<object>() {};
-                for (object i = 0; isLessThan(i, getArrayLength(a)); postFixIncrement(ref i))
+                List<object> result = new List<object>() {};
+                for (int i = 0; i < (a?.Count ?? 0); i++)
                 {
-                    ((IList<object>)result).Add(getValue(a, i));
+                    result.Add((a != null && i >= 0 && i < a.Count ? a[i] : null));
                 }
-                for (object j = 0; isLessThan(j, getArrayLength(b)); postFixIncrement(ref j))
+                for (int j = 0; j < (b?.Count ?? 0); j++)
                 {
-                    ((IList<object>)result).Add(getValue(b, j));
+                    result.Add((b != null && j >= 0 && j < b.Count ? b[j] : null));
                 }
                 return result;
             }
         }
-        public void assertNonEmtpyArray(Exchange exchange, object skippedProperties, object method, object entry, object hint = null)
+        public void assertDictionaryResponse(BaseExchange exchange, object method, object response, object hint = null)
         {
-            object logText = logTemplate(exchange, method, entry);
-            if (isTrue(!isEqual(hint, null)))
+            // php cannot distinguish an empty dict from an empty list, both are a plain array
+            // there, so an empty array response is shape indeterminate and accepted, observed
+            // as false positive FAILs in the live tests on https://github.com/ccxt/ccxt/pull/29696
+            bool isEmptyArrayResponse = false;
+            if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen35357))
             {
-                logText = add(add(logText, " "), hint);
+                int responseLength = hxLen35357.Count;
+                isEmptyArrayResponse = ((responseLength == 0));
             }
-            assert(((entry is IList<object>) || (entry.GetType().IsGenericType && entry.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add("response is expected to be an array", logText));
-            if (!isTrue((inOp(skippedProperties, "emptyResponse"))))
+            string hintText = "";
+            if ((hint != null))
+            {
+                hintText = (" " + (hint));
+            }
+            assert(exchange.isDictionary(response) || isEmptyArrayResponse, (((((exchange.id + " ") + method) + hintText) + " must return a dict. ") + exchange.json(response)));
+        }
+        public void assertNonEmtpyArray(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object hint = null)
+        {
+            string logText = logTemplate(exchange, method, entry);
+            if ((hint != null))
+            {
+                logText = ((logText + " ") + hint);
+            }
+            if (!(((entry is IList<object>) || (entry is not null && entry.GetType().IsGenericType && entry.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && entry is System.Collections.IList hxArr36032))
+            {
+                assert(false, ("response is expected to be an array" + (logText)));
+                throw new Exception();
+            }
+            if (!((skippedProperties != null && skippedProperties.ContainsKey("emptyResponse"))))
             {
                 return;
             }
-            assert(isGreaterThan(getArrayLength(entry), 0), add(add("response is expected to be a non-empty array", logText), " (add \"emptyResponse\" in skip-tests.json to skip this check)"));
+            assert(hxArr36032.Count > 0, (("response is expected to be a non-empty array" + (logText)) + " (add \"emptyResponse\" in skip-tests.json to skip this check)"));
         }
-        public void assertRoundMinuteTimestamp(Exchange exchange, object skippedProperties, object method, object entry, object key)
+        public void assertRoundMinuteTimestamp(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object key)
         {
-            if (isTrue(inOp(skippedProperties, key)))
+            if ((skippedProperties != null && key is string inOpKey15 && skippedProperties.ContainsKey(inOpKey15)))
             {
                 return;
             }
-            object logText = logTemplate(exchange, method, entry);
-            object ts = exchange.safeString(entry, key);
-            assert(isEqual(Precise.stringMod(ts, "60000"), "0"), add("timestamp should be a multiple of 60 seconds (1 minute)", logText));
+            string logText = logTemplate(exchange, method, entry);
+            string? ts = exchange.safeString(entry, key);
+            assert((Precise.stringMod(ts, "60000") == "0"), ("timestamp should be a multiple of 60 seconds (1 minute)" + (logText)));
         }
-        public object deepEqual(Exchange exchange, object a, object b)
+        public object deepEqual(BaseExchange exchange, object a, object b)
         {
-            return isEqual(json(a), json(b));
+            return (Exchange.Json(a) == Exchange.Json(b));
         }
-        public void assertDeepEqual(Exchange exchange, object skippedProperties, object method, object a, object b)
+        public void assertDeepEqual(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object a, object b)
         {
-            object logText = logTemplate(exchange, method, new Dictionary<string, object>() {});
-            assert(deepEqual(exchange, a, b), add(add(add(add("two dicts do not match: ", json(a)), " != "), json(b)), logText));
+            string logText = logTemplate(exchange, method, new Dictionary<string, object>() {});
+            assert(deepEqual(exchange, a, b), (((("two dicts do not match: " + (Exchange.Json(a))) + " != ") + (Exchange.Json(b))) + (logText)));
+        }
+        public object exchangeProp(BaseExchange exchange, object key, object defaultValue = null)
+        {
+            object value = exchange.getProperty(exchange, ((object)key).ToString());
+            if ((value != null))
+            {
+                return value;
+            }
+            // try UpperCase key also, for other langs
+            string keyUpper = exchange.capitalize(((object)key).ToString());
+            return exchange.getProperty(exchange, keyUpper, defaultValue);
+        }
+        public bool tickerExceptionNeedsOhlcv(object ex, BaseExchange exchange, object ticker)
+        {
+            // pure helper (no awaits): files under test/Exchange/base transpile into a single
+            // sync-flavored php shared by both lanes, so the actual fetchOHLCV await must live
+            // in the per-lane callers - this tells them whether the probe is needed
+            object eMessage = exchange.exceptionMessage(ex, false); // typed string so the php transpile uses mb_strpos, not in_array
+            if (((string)eMessage).IndexOf("percentage should be above", StringComparison.Ordinal) >= 0 || ((string)eMessage).IndexOf("percentage should be below", StringComparison.Ordinal) >= 0)
+            {
+                string? symbol = exchange.safeString(ticker, "symbol");
+                if ((symbol != null))
+                {
+                    if (((exchange.markets != null)) && ((exchange.markets != null && symbol != null && exchange.markets.ContainsKey(symbol))))
+                    {
+                        if ((exchange.featureValue(symbol, "fetchOHLCV") != null))
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+            return false;
+        }
+        public void validateTickerExceptionForPercentage(object ex, BaseExchange exchange, object ticker, object ohlcv = null)
+        {
+            // only skip cases of "too far price" when it's the first day of listing, otherwise rethrow abnormality
+            // pure (no awaits) for the sync-shared php transpile - the ohlcv candles, when needed
+            // per tickerExceptionNeedsOhlcv, are fetched by the per-lane caller and passed in
+            object eMessage = exchange.exceptionMessage(ex, false); // typed string so the php transpile uses mb_strpos, not in_array
+            if (((string)eMessage).IndexOf("percentage should be above", StringComparison.Ordinal) >= 0 || ((string)eMessage).IndexOf("percentage should be below", StringComparison.Ordinal) >= 0)
+            {
+                string? symbol = exchange.safeString(ticker, "symbol");
+                if ((symbol != null))
+                {
+                    // if it's not in markets, then maybe newly added symbol, so can can compromise there
+                    if (((exchange.markets == null)) || !((exchange.markets != null && symbol != null && exchange.markets.ContainsKey(symbol))))
+                    {
+                        return;
+                    }
+                    if ((ohlcv != null))
+                    {
+                        List<object> ohlcvList = exchange.safeList(new Dictionary<string, object>() {
+                            { "ohlcv", ohlcv },
+                        }, "ohlcv", new List<object>() {});
+                        int ohlcvLength = (ohlcvList?.Count ?? 0);
+                        if (ohlcvLength <= 1)
+                        {
+                            // if only 1 day of listing, then allow it
+                            return;
+                        }
+                    }
+                }
+            }
+            assert((eMessage is ""), eMessage); // trigger error
         }
 
     }

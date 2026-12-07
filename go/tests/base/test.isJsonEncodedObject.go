@@ -8,9 +8,9 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestIsJsonEncodedObject() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]interface{}{
+	exchange.InitParent(map[string]any{
 		"id": "sampleexchange",
-	}, map[string]interface{}{}, exchange)
+	}, map[string]any{}, exchange)
 	Assert(exchange.IsJsonEncodedObject("{\"key\":\"value\"}"))
 	Assert(exchange.IsJsonEncodedObject("{}"))
 	Assert(exchange.IsJsonEncodedObject("[]"))
@@ -20,10 +20,10 @@ func TestIsJsonEncodedObject() {
 	Assert(exchange.IsJsonEncodedObject("{"))
 	Assert(exchange.IsJsonEncodedObject("["))
 	// invalid
-	Assert(!ccxt.IsTrue(exchange.IsJsonEncodedObject("x")))
-	Assert(!ccxt.IsTrue(exchange.IsJsonEncodedObject("")))
-	Assert(!ccxt.IsTrue(exchange.IsJsonEncodedObject("}")))
-	Assert(!ccxt.IsTrue(exchange.IsJsonEncodedObject("]")))
-	Assert(!ccxt.IsTrue(exchange.IsJsonEncodedObject("null")))
-	Assert(!ccxt.IsTrue(exchange.IsJsonEncodedObject("undefined")))
+	Assert(!exchange.IsJsonEncodedObject("x"))
+	Assert(!exchange.IsJsonEncodedObject(""))
+	Assert(!exchange.IsJsonEncodedObject("}"))
+	Assert(!exchange.IsJsonEncodedObject("]"))
+	Assert(!exchange.IsJsonEncodedObject("null"))
+	Assert(!exchange.IsJsonEncodedObject("undefined"))
 }

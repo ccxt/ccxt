@@ -8,46 +8,55 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testWatchOHLCV(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchOHLCV(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
-        object method = "watchOHLCV";
-        object now = exchange.milliseconds();
-        object ends = add(now, 15000);
-        object timeframeKeys = new List<object>(((IDictionary<string,object>)exchange.timeframes).Keys);
-        assert(getArrayLength(timeframeKeys), add(add(add(exchange.id, " "), method), " - no timeframes found"));
+        string method = "watchOHLCV";
+        Int64 now = exchange.milliseconds();
+        Int64 ends = (now + 15000);
+        List<object> timeframeKeys = new List<object>(((IDictionary<string,object>)exchange.timeframes).Keys);
+        assert(timeframeKeys.Count > 0, (((exchange.id + " ") + method) + " - no timeframes found"));
         // prefer 1m timeframe if available, otherwise return the first one
         object chosenTimeframeKey = "1m";
-        if (!isTrue(exchange.inArray(chosenTimeframeKey, timeframeKeys)))
+        if (!exchange.inArray(chosenTimeframeKey, timeframeKeys))
         {
-            chosenTimeframeKey = getValue(timeframeKeys, 0);
+            chosenTimeframeKey = (timeframeKeys != null && 0 < timeframeKeys.Count ? timeframeKeys[0] : null);
         }
-        object limit = 10;
-        object duration = exchange.parseTimeframe(chosenTimeframeKey);
-        object since = subtract(subtract(exchange.milliseconds(), multiply(multiply(duration, limit), 1000)), 1000);
-        while (isLessThan(now, ends))
+        Int64 limit = 10;
+        int duration = exchange.parseTimeframe(chosenTimeframeKey);
+        Int64 since = ((exchange.milliseconds() - ((duration * limit) * 1000)) - 1000);
+        int maxIdleTime = 5000;
+        bool idle = false;
+        while ((now < ends) && !idle)
         {
-            object response = null;
-            object success = true;
+            List<object> response = null;
+            bool success = true;
+            Int64 startTime = exchange.milliseconds();
             try
             {
-                response = await exchange.watchOHLCV(symbol, chosenTimeframeKey, since, limit);
+                response = detypeForComparison(await exchange.WatchOHLCV(((string)symbol),((string)chosenTimeframeKey), since, limit));
+                if ((response == null))
+                {
+                    throw new Exception ((exchange.id + " watch returned undefined response")) ;
+                }
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
-                now = exchange.milliseconds();
-                // continue;
                 success = false;
             }
-            if (isTrue(isEqual(success, true)))
+            now = exchange.milliseconds();
+            if ((success) && ((response != null)))
             {
                 testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
-                now = exchange.milliseconds();
-                for (object i = 0; isLessThan(i, getArrayLength(response)); postFixIncrement(ref i))
+                for (int i = 0; i < (response?.Count ?? 0); i++)
                 {
-                    testOHLCV(exchange, skippedProperties, method, getValue(response, i), symbol, now);
+                    testOHLCV(exchange, skippedProperties, method, exchange.safeList(response, i, new List<object>() {}), symbol, now);
+                }
+                if ((((now - startTime)) > maxIdleTime))
+                {
+                    idle = true;
                 }
             }
         }

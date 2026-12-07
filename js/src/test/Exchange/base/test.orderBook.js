@@ -8,6 +8,10 @@ import assert from 'assert';
 import Precise from '../../../base/Precise.js';
 import testSharedMethods from './test.sharedMethods.js';
 function testOrderBook(exchange, skippedProperties, method, orderbook, symbol) {
+    // prediction-market structures are keyed by an outcome handle, not a `symbol`
+    if (exchange.safeBool(exchange.has, 'prediction', false)) {
+        skippedProperties = exchange.extend({ 'symbol': true }, skippedProperties);
+    }
     const format = {
         'symbol': 'ETH/BTC',
         'asks': [
@@ -24,14 +28,12 @@ function testOrderBook(exchange, skippedProperties, method, orderbook, symbol) {
         // 'info': {},
     };
     const emptyAllowedFor = ['nonce'];
-    // turn into copy: https://discord.com/channels/690203284119617602/921046068555313202/1220626834887282728
-    orderbook = exchange.deepExtend({}, orderbook);
     testSharedMethods.assertStructure(exchange, skippedProperties, method, orderbook, format, emptyAllowedFor);
     testSharedMethods.assertTimestampAndDatetime(exchange, skippedProperties, method, orderbook);
     testSharedMethods.assertSymbol(exchange, skippedProperties, method, orderbook, 'symbol', symbol);
     const logText = testSharedMethods.logTemplate(exchange, method, orderbook);
     // todo: check non-emtpy arrays for bids/asks for toptier exchanges
-    const bids = orderbook['bids'];
+    const bids = exchange.safeList(orderbook, 'bids', []);
     const bidsLength = bids.length;
     for (let i = 0; i < bidsLength; i++) {
         const currentBidString = exchange.safeString(bids[i], 0);
@@ -48,7 +50,7 @@ function testOrderBook(exchange, skippedProperties, method, orderbook, symbol) {
             testSharedMethods.assertGreater(exchange, skippedProperties, method, bids[i], 1, '0');
         }
     }
-    const asks = orderbook['asks'];
+    const asks = exchange.safeList(orderbook, 'asks', []);
     const asksLength = asks.length;
     for (let i = 0; i < asksLength; i++) {
         const currentAskString = exchange.safeString(asks[i], 0);
@@ -66,7 +68,7 @@ function testOrderBook(exchange, skippedProperties, method, orderbook, symbol) {
         }
     }
     if (!('spread' in skippedProperties)) {
-        if (bidsLength && asksLength) {
+        if ((bidsLength > 0) && (asksLength > 0)) {
             const firstBid = exchange.safeString(bids[0], 0);
             const firstAsk = exchange.safeString(asks[0], 0);
             // check bid-ask spread

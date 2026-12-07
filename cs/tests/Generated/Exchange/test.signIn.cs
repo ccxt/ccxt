@@ -7,12 +7,12 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testSignIn(Exchange exchange, object skippedProperties)
+    async static public Task<object> testSignIn(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
-        object method = "signIn";
-        if (isTrue(getValue(exchange.has, method)))
+        string method = "signIn";
+        if (((exchange.has != null && method != null && exchange.has.ContainsKey(method) ? exchange.has[method] : null) != null) && !((exchange.has != null && method != null && exchange.has.ContainsKey(method) ? exchange.has[method] : null) is false))
         {
-            await exchange.signIn();
+            await invokeExchangeDynamically(exchange, "signIn");
         }
         return true;
     }

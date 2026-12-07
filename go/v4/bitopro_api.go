@@ -7,106 +7,132 @@
 
 package ccxt
 
-func (this *BitoproCore) PublicGetOrderBookPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetOrderBookPair", args...)
+// PublicGetOrderBookPair returns a channel that yields a JSON object.
+func (this *Bitopro) PublicGetOrderBookPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order-book/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PublicGetTickers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTickers", args...)
+// PublicGetTickers returns a channel that yields a JSON object.
+func (this *Bitopro) PublicGetTickers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tickers", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PublicGetTickersPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTickersPair", args...)
+// PublicGetTickersPair returns a channel that yields a JSON object.
+func (this *Bitopro) PublicGetTickersPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tickers/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PublicGetTradesPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradesPair", args...)
+// PublicGetTradesPair returns a channel that yields a JSON object.
+func (this *Bitopro) PublicGetTradesPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trades/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PublicGetProvisioningCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetProvisioningCurrencies", args...)
+// PublicGetProvisioningCurrencies returns a channel that yields a JSON object.
+func (this *Bitopro) PublicGetProvisioningCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("provisioning/currencies", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PublicGetProvisioningTradingPairs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetProvisioningTradingPairs", args...)
+// PublicGetProvisioningTradingPairs returns a channel that yields a JSON object.
+func (this *Bitopro) PublicGetProvisioningTradingPairs(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("provisioning/trading-pairs", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PublicGetProvisioningLimitationsAndFees(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetProvisioningLimitationsAndFees", args...)
+// PublicGetProvisioningLimitationsAndFees returns a channel that yields a JSON object.
+func (this *Bitopro) PublicGetProvisioningLimitationsAndFees(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("provisioning/limitations-and-fees", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PublicGetTradingHistoryPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradingHistoryPair", args...)
+// PublicGetTradingHistoryPair returns a channel that yields a JSON object.
+func (this *Bitopro) PublicGetTradingHistoryPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trading-history/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PublicGetPriceOtcCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPriceOtcCurrency", args...)
+// PublicGetPriceOtcCurrency returns a channel that yields a JSON object.
+func (this *Bitopro) PublicGetPriceOtcCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("price/otc/{currency}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PrivateGetAccountsBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountsBalance", args...)
+// PrivateGetAccountsBalance returns a channel that yields a JSON object.
+func (this *Bitopro) PrivateGetAccountsBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts/balance", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PrivateGetOrdersHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrdersHistory", args...)
+// PrivateGetOrdersHistory returns a channel that yields a JSON object.
+func (this *Bitopro) PrivateGetOrdersHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/history", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PrivateGetOrdersAllPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrdersAllPair", args...)
+// PrivateGetOrdersAllPair returns a channel that yields a JSON object.
+func (this *Bitopro) PrivateGetOrdersAllPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/all/{pair}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PrivateGetOrdersTradesPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrdersTradesPair", args...)
+// PrivateGetOrdersTradesPair returns a channel that yields a JSON object.
+func (this *Bitopro) PrivateGetOrdersTradesPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/trades/{pair}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PrivateGetOrdersPairOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrdersPairOrderId", args...)
+// PrivateGetOrdersPairOrderId returns a channel that yields a JSON object.
+func (this *Bitopro) PrivateGetOrdersPairOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{pair}/{orderId}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PrivateGetWalletWithdrawCurrencySerial(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletWithdrawCurrencySerial", args...)
+// PrivateGetWalletWithdrawCurrencySerial returns a channel that yields a JSON object.
+func (this *Bitopro) PrivateGetWalletWithdrawCurrencySerial(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/withdraw/{currency}/{serial}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PrivateGetWalletWithdrawCurrencyIdId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletWithdrawCurrencyIdId", args...)
+// PrivateGetWalletWithdrawCurrencyIdId returns a channel that yields a JSON object.
+func (this *Bitopro) PrivateGetWalletWithdrawCurrencyIdId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/withdraw/{currency}/id/{id}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PrivateGetWalletDepositHistoryCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletDepositHistoryCurrency", args...)
+// PrivateGetWalletDepositHistoryCurrency returns a channel that yields a JSON object.
+func (this *Bitopro) PrivateGetWalletDepositHistoryCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/depositHistory/{currency}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PrivateGetWalletWithdrawHistoryCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletWithdrawHistoryCurrency", args...)
+// PrivateGetWalletWithdrawHistoryCurrency returns a channel that yields a JSON object.
+func (this *Bitopro) PrivateGetWalletWithdrawHistoryCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/withdrawHistory/{currency}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PrivateGetOrdersOpen(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrdersOpen", args...)
+// PrivateGetOrdersOpen returns a channel that yields a JSON object.
+func (this *Bitopro) PrivateGetOrdersOpen(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/open", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitoproCore) PrivatePostOrdersPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrdersPair", args...)
+// PrivatePostOrdersPair returns a channel that yields a JSON object.
+func (this *Bitopro) PrivatePostOrdersPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrdersPair", args...))
 }
 
-func (this *BitoproCore) PrivatePostOrdersBatch(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrdersBatch", args...)
+// PrivatePostOrdersBatch returns a channel that yields a JSON object.
+func (this *Bitopro) PrivatePostOrdersBatch(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrdersBatch", args...))
 }
 
-func (this *BitoproCore) PrivatePostWalletWithdrawCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWalletWithdrawCurrency", args...)
+// PrivatePostWalletWithdrawCurrency returns a channel that yields a JSON object.
+func (this *Bitopro) PrivatePostWalletWithdrawCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/withdraw/{currency}", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BitoproCore) PrivatePutOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePutOrders", args...)
+// PrivatePutOrders returns a channel that yields a JSON object.
+func (this *Bitopro) PrivatePutOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"private"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BitoproCore) PrivateDeleteOrdersPairId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteOrdersPairId", args...)
+// PrivateDeleteOrdersPairId returns a channel that yields a JSON object.
+func (this *Bitopro) PrivateDeleteOrdersPairId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeleteOrdersPairId", args...))
 }
 
-func (this *BitoproCore) PrivateDeleteOrdersAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteOrdersAll", args...)
+// PrivateDeleteOrdersAll returns a channel that yields a JSON object.
+func (this *Bitopro) PrivateDeleteOrdersAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/all", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BitoproCore) PrivateDeleteOrdersPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteOrdersPair", args...)
+// PrivateDeleteOrdersPair returns a channel that yields a JSON object.
+func (this *Bitopro) PrivateDeleteOrdersPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{pair}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }

@@ -7,14 +7,14 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchFundingRateHistory(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchFundingRateHistory(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
-        object method = "fetchFundingRateHistory";
-        object fundingRatesHistory = await exchange.fetchFundingRateHistory(symbol);
+        string method = "fetchFundingRateHistory";
+        List<object> fundingRatesHistory = await invokeExchangeDynamicallyList(exchange, "fetchFundingRateHistory", symbol);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, fundingRatesHistory, symbol);
-        for (object i = 0; isLessThan(i, getArrayLength(fundingRatesHistory)); postFixIncrement(ref i))
+        for (int i = 0; i < (fundingRatesHistory?.Count ?? 0); i++)
         {
-            testFundingRateHistory(exchange, skippedProperties, method, getValue(fundingRatesHistory, i), symbol);
+            testFundingRateHistory(exchange, skippedProperties, method, (fundingRatesHistory != null && i >= 0 && i < fundingRatesHistory.Count ? fundingRatesHistory[i] : null), symbol);
         }
         testSharedMethods.assertTimestampOrder(exchange, method, symbol, fundingRatesHistory);
         return true;

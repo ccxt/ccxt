@@ -7,318 +7,897 @@
 
 package ccxt
 
-func (this *AsterCore) FapiPublicGetV1Ping(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1Ping", args...)
+// FapiPublicGetV1Ping returns a channel that yields a JSON object.
+func (this *Aster) FapiPublicGetV1Ping(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/ping", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1Time(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1Time", args...)
+// FapiPublicGetV3Ping returns a channel that yields a JSON object.
+func (this *Aster) FapiPublicGetV3Ping(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/ping", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1ExchangeInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1ExchangeInfo", args...)
+// FapiPublicGetV1Time returns a channel that yields a JSON object.
+func (this *Aster) FapiPublicGetV1Time(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/time", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1Depth(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1Depth", args...)
+// FapiPublicGetV3Time returns a channel that yields a JSON object.
+func (this *Aster) FapiPublicGetV3Time(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/time", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1Trades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1Trades", args...)
+// FapiPublicGetV1ExchangeInfo returns a channel that yields a JSON object.
+func (this *Aster) FapiPublicGetV1ExchangeInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/exchangeInfo", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1HistoricalTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1HistoricalTrades", args...)
+// FapiPublicGetV3ExchangeInfo returns a channel that yields a JSON object.
+func (this *Aster) FapiPublicGetV3ExchangeInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/exchangeInfo", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1AggTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1AggTrades", args...)
+// FapiPublicGetV1Depth returns a channel that yields a JSON object.
+func (this *Aster) FapiPublicGetV1Depth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/depth", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1Klines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1Klines", args...)
+// FapiPublicGetV3Depth returns a channel that yields a JSON object.
+func (this *Aster) FapiPublicGetV3Depth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/depth", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1IndexPriceKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1IndexPriceKlines", args...)
+// FapiPublicGetV1Trades returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV1Trades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/trades", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1MarkPriceKlines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1MarkPriceKlines", args...)
+// FapiPublicGetV3Trades returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV3Trades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/trades", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1PremiumIndex(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1PremiumIndex", args...)
+// FapiPublicGetV1HistoricalTrades returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV1HistoricalTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/historicalTrades", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1FundingRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1FundingRate", args...)
+// FapiPublicGetV3HistoricalTrades returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV3HistoricalTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/historicalTrades", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1FundingInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1FundingInfo", args...)
+// FapiPublicGetV1AggTrades returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV1AggTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/aggTrades", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1Ticker24hr(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1Ticker24hr", args...)
+// FapiPublicGetV3AggTrades returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV3AggTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/aggTrades", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1TickerPrice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1TickerPrice", args...)
+// FapiPublicGetV1Klines returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV1Klines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/klines", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1TickerBookTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1TickerBookTicker", args...)
+// FapiPublicGetV3Klines returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV3Klines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/klines", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1AdlQuantile(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1AdlQuantile", args...)
+// FapiPublicGetV1IndexPriceKlines returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV1IndexPriceKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/indexPriceKlines", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPublicGetV1ForceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPublicGetV1ForceOrders", args...)
+// FapiPublicGetV3IndexPriceKlines returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV3IndexPriceKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/indexPriceKlines", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV1PositionSideDual(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV1PositionSideDual", args...)
+// FapiPublicGetV1MarkPriceKlines returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV1MarkPriceKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/markPriceKlines", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV1MultiAssetsMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV1MultiAssetsMargin", args...)
+// FapiPublicGetV3MarkPriceKlines returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV3MarkPriceKlines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/markPriceKlines", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV1Order(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV1Order", args...)
+// FapiPublicGetV1PremiumIndex returns a channel that yields a JSON object.
+func (this *Aster) FapiPublicGetV1PremiumIndex(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/premiumIndex", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV1OpenOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV1OpenOrder", args...)
+// FapiPublicGetV3PremiumIndex returns a channel that yields a JSON object or a JSON array.
+func (this *Aster) FapiPublicGetV3PremiumIndex(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("v3/premiumIndex", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
 }
 
-func (this *AsterCore) FapiPrivateGetV1OpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV1OpenOrders", args...)
+// FapiPublicGetV1FundingRate returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV1FundingRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/fundingRate", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV1AllOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV1AllOrders", args...)
+// FapiPublicGetV3FundingRate returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV3FundingRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/fundingRate", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV2Balance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV2Balance", args...)
+// FapiPublicGetV1FundingInfo returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV1FundingInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/fundingInfo", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV3Balance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV3Balance", args...)
+// FapiPublicGetV3FundingInfo returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV3FundingInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/fundingInfo", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV3Account(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV3Account", args...)
+// FapiPublicGetV1Ticker24hr returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV1Ticker24hr(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/ticker/24hr", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV4Account(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV4Account", args...)
+// FapiPublicGetV3Ticker24hr returns a channel that yields a JSON object or a JSON array.
+func (this *Aster) FapiPublicGetV3Ticker24hr(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("v3/ticker/24hr", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
 }
 
-func (this *AsterCore) FapiPrivateGetV1PositionMarginHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV1PositionMarginHistory", args...)
+// FapiPublicGetV1TickerPrice returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV1TickerPrice(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/ticker/price", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV2PositionRisk(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV2PositionRisk", args...)
+// FapiPublicGetV3TickerPrice returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV3TickerPrice(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/ticker/price", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV3PositionRisk(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV3PositionRisk", args...)
+// FapiPublicGetV1TickerBookTicker returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV1TickerBookTicker(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/ticker/bookTicker", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV1UserTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV1UserTrades", args...)
+// FapiPublicGetV3TickerBookTicker returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV3TickerBookTicker(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/ticker/bookTicker", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV1Income(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV1Income", args...)
+// FapiPublicGetV1AdlQuantile returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV1AdlQuantile(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/adlQuantile", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV1LeverageBracket(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV1LeverageBracket", args...)
+// FapiPublicGetV1ForceOrders returns a channel that yields a JSON array.
+func (this *Aster) FapiPublicGetV1ForceOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/forceOrders", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateGetV1CommissionRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateGetV1CommissionRate", args...)
+// FapiPublicGetV3Indexreferences returns a channel that yields a JSON object.
+func (this *Aster) FapiPublicGetV3Indexreferences(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/indexreferences", []string{"fapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivatePostV1PositionSideDual(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostV1PositionSideDual", args...)
+// FapiPrivateGetV1PositionSideDual returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV1PositionSideDual(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/positionSide/dual", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivatePostV1MultiAssetsMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostV1MultiAssetsMargin", args...)
+// FapiPrivateGetV3PositionSideDual returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV3PositionSideDual(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/positionSide/dual", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *AsterCore) FapiPrivatePostV1Order(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostV1Order", args...)
+// FapiPrivateGetV1MultiAssetsMargin returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV1MultiAssetsMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/multiAssetsMargin", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivatePostV1OrderTest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostV1OrderTest", args...)
+// FapiPrivateGetV3MultiAssetsMargin returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV3MultiAssetsMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/multiAssetsMargin", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivatePostV1BatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostV1BatchOrders", args...)
+// FapiPrivateGetV1Order returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV1Order(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/order", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivatePostV1AssetWalletTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostV1AssetWalletTransfer", args...)
+// FapiPrivateGetV3Order returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV3Order(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/order", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivatePostV1CountdownCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostV1CountdownCancelAll", args...)
+// FapiPrivateGetV1OpenOrder returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV1OpenOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/openOrder", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivatePostV1Leverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostV1Leverage", args...)
+// FapiPrivateGetV3OpenOrder returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV3OpenOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/openOrder", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivatePostV1MarginType(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostV1MarginType", args...)
+// FapiPrivateGetV1OpenOrders returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV1OpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/openOrders", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivatePostV1PositionMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostV1PositionMargin", args...)
+// FapiPrivateGetV3OpenOrders returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV3OpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/openOrders", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivatePostV1ListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePostV1ListenKey", args...)
+// FapiPrivateGetV1AllOrders returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV1AllOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/allOrders", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivatePutV1ListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivatePutV1ListenKey", args...)
+// FapiPrivateGetV3AllOrders returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV3AllOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/allOrders", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateDeleteV1Order(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateDeleteV1Order", args...)
+// FapiPrivateGetV2Balance returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV2Balance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v2/balance", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateDeleteV1AllOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateDeleteV1AllOpenOrders", args...)
+// FapiPrivateGetV3Balance returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV3Balance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/balance", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateDeleteV1BatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateDeleteV1BatchOrders", args...)
+// FapiPrivateGetV3Account returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV3Account(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/account", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) FapiPrivateDeleteV1ListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiPrivateDeleteV1ListenKey", args...)
+// FapiPrivateGetV1PositionMarginHistory returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV1PositionMarginHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/positionMargin/history", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPublicGetV1Ping(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPublicGetV1Ping", args...)
+// FapiPrivateGetV3PositionMarginHistory returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV3PositionMarginHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/positionMargin/history", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPublicGetV1Time(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPublicGetV1Time", args...)
+// FapiPrivateGetV2PositionRisk returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV2PositionRisk(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v2/positionRisk", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPublicGetV1ExchangeInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPublicGetV1ExchangeInfo", args...)
+// FapiPrivateGetV3PositionRisk returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV3PositionRisk(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/positionRisk", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPublicGetV1Depth(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPublicGetV1Depth", args...)
+// FapiPrivateGetV1UserTrades returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV1UserTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/userTrades", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPublicGetV1Trades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPublicGetV1Trades", args...)
+// FapiPrivateGetV3UserTrades returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV3UserTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/userTrades", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *AsterCore) SapiPublicGetV1HistoricalTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPublicGetV1HistoricalTrades", args...)
+// FapiPrivateGetV1Income returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV1Income(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/income", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPublicGetV1AggTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPublicGetV1AggTrades", args...)
+// FapiPrivateGetV3Income returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV3Income(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/income", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPublicGetV1Klines(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPublicGetV1Klines", args...)
+// FapiPrivateGetV1LeverageBracket returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV1LeverageBracket(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/leverageBracket", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPublicGetV1Ticker24hr(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPublicGetV1Ticker24hr", args...)
+// FapiPrivateGetV3LeverageBracket returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV3LeverageBracket(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/leverageBracket", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPublicGetV1TickerPrice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPublicGetV1TickerPrice", args...)
+// FapiPrivateGetV1CommissionRate returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV1CommissionRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/commissionRate", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPublicGetV1TickerBookTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPublicGetV1TickerBookTicker", args...)
+// FapiPrivateGetV3CommissionRate returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV3CommissionRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/commissionRate", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPublicGetV1AsterWithdrawEstimateFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPublicGetV1AsterWithdrawEstimateFee", args...)
+// FapiPrivateGetV3AdlQuantile returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV3AdlQuantile(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/adlQuantile", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPrivateGetV1CommissionRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivateGetV1CommissionRate", args...)
+// FapiPrivateGetV3ForceOrders returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV3ForceOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/forceOrders", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPrivateGetV1Order(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivateGetV1Order", args...)
+// FapiPrivateGetV3Mmp returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV3Mmp(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/mmp", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPrivateGetV1OpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivateGetV1OpenOrders", args...)
+// FapiPrivateGetV3AccountWithJoinMargin returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV3AccountWithJoinMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/accountWithJoinMargin", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPrivateGetV1AllOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivateGetV1AllOrders", args...)
+// FapiPrivateGetV4Account returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV4Account(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v4/account", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPrivateGetV1TransactionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivateGetV1TransactionHistory", args...)
+// FapiPrivateGetV3Agent returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV3Agent(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/agent", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPrivateGetV1Account(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivateGetV1Account", args...)
+// FapiPrivateGetV3Builder returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateGetV3Builder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/builder", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPrivateGetV1UserTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivateGetV1UserTrades", args...)
+// FapiPrivateGetV3BuilderUserTrades returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV3BuilderUserTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/builder/userTrades", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *AsterCore) SapiPrivatePostV1Order(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivatePostV1Order", args...)
+// FapiPrivateGetV3BuilderApprovedUserList returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV3BuilderApprovedUserList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/builder/approvedUserList", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *AsterCore) SapiPrivatePostV1AssetWalletTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivatePostV1AssetWalletTransfer", args...)
+// FapiPrivateGetV3StpMode returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV3StpMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/stpMode", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *AsterCore) SapiPrivatePostV1AssetSendToAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivatePostV1AssetSendToAddress", args...)
+// FapiPrivateGetV3AssetMigrateUserHistory returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV3AssetMigrateUserHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/asset/migrateUser/history", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(50)}))
 }
 
-func (this *AsterCore) SapiPrivatePostV1AsterUserWithdraw(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivatePostV1AsterUserWithdraw", args...)
+// FapiPrivateGetV3StrategyOpenOrder returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV3StrategyOpenOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/strategyOpenOrder", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *AsterCore) SapiPrivatePostV1ListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivatePostV1ListenKey", args...)
+// FapiPrivateGetV3StrategyHistoryOrder returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateGetV3StrategyHistoryOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/strategyHistoryOrder", []string{"fapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *AsterCore) SapiPrivatePutV1ListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivatePutV1ListenKey", args...)
+// FapiPrivatePostV1PositionSideDual returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV1PositionSideDual(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/positionSide/dual", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPrivateDeleteV1Order(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivateDeleteV1Order", args...)
+// FapiPrivatePostV3PositionSideDual returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3PositionSideDual(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/positionSide/dual", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPrivateDeleteV1AllOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivateDeleteV1AllOpenOrders", args...)
+// FapiPrivatePostV1MultiAssetsMargin returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV1MultiAssetsMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/multiAssetsMargin", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *AsterCore) SapiPrivateDeleteV1ListenKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("sapiPrivateDeleteV1ListenKey", args...)
+// FapiPrivatePostV3MultiAssetsMargin returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3MultiAssetsMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/multiAssetsMargin", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV1Order returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV1Order(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/order", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3Order returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3Order(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/order", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV1OrderTest returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV1OrderTest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/order/test", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3OrderTest returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3OrderTest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/order/test", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV1BatchOrders returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivatePostV1BatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/batchOrders", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3BatchOrders returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivatePostV3BatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/batchOrders", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV1AssetWalletTransfer returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV1AssetWalletTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/asset/wallet/transfer", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3AssetWalletTransfer returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3AssetWalletTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/asset/wallet/transfer", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV1CountdownCancelAll returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV1CountdownCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/countdownCancelAll", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3CountdownCancelAll returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3CountdownCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/countdownCancelAll", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV1Leverage returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV1Leverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/leverage", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3Leverage returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3Leverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/leverage", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV1MarginType returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV1MarginType(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/marginType", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3MarginType returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3MarginType(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/marginType", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV1PositionMargin returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV1PositionMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/positionMargin", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3PositionMargin returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3PositionMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/positionMargin", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV1ListenKey returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV1ListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/listenKey", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3ListenKey returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3ListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/listenKey", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3Mmp returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivatePostV3Mmp(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/mmp", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3MmpReset returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3MmpReset(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/mmpReset", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3Noop returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3Noop(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/noop", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3ApproveAgent returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3ApproveAgent(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/approveAgent", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3UpdateAgent returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3UpdateAgent(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/updateAgent", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3ApproveBuilder returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3ApproveBuilder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/approveBuilder", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3UpdateBuilder returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3UpdateBuilder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/updateBuilder", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3RegisterAndApproveAgent returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3RegisterAndApproveAgent(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/registerAndApproveAgent", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(50)}))
+}
+
+// FapiPrivatePostV3AssetMigrateUser returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3AssetMigrateUser(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/asset/migrateUser", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(50)}))
+}
+
+// FapiPrivatePostV3Chase returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3Chase(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/chase", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3StpMode returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3StpMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/stpMode", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePostV3PlaceStrategyOrder returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePostV3PlaceStrategyOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/placeStrategyOrder", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(50)}))
+}
+
+// FapiPrivatePostV3UpdateStrategyOrder returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivatePostV3UpdateStrategyOrder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/updateStrategyOrder", []string{"fapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(50)}))
+}
+
+// FapiPrivatePutV1ListenKey returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePutV1ListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/listenKey", []string{"fapiPrivate"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivatePutV3ListenKey returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivatePutV3ListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/listenKey", []string{"fapiPrivate"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivateDeleteV1Order returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateDeleteV1Order(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/order", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivateDeleteV3Order returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateDeleteV3Order(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/order", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivateDeleteV1AllOpenOrders returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateDeleteV1AllOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/allOpenOrders", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivateDeleteV3AllOpenOrders returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateDeleteV3AllOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/allOpenOrders", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivateDeleteV1BatchOrders returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateDeleteV1BatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/batchOrders", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivateDeleteV3BatchOrders returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateDeleteV3BatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/batchOrders", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivateDeleteV3GuardedCancelOrder returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateDeleteV3GuardedCancelOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/guardedCancelOrder", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivateDeleteV3GuardedBatchOrders returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateDeleteV3GuardedBatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/guardedBatchOrders", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivateDeleteV3Mmp returns a channel that yields a JSON array.
+func (this *Aster) FapiPrivateDeleteV3Mmp(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/mmp", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivateDeleteV1ListenKey returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateDeleteV1ListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/listenKey", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivateDeleteV3ListenKey returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateDeleteV3ListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/listenKey", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivateDeleteV3Agent returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateDeleteV3Agent(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/agent", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiPrivateDeleteV3Builder returns a channel that yields a JSON object.
+func (this *Aster) FapiPrivateDeleteV3Builder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/builder", []string{"fapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV1Ping returns a channel that yields a JSON object.
+func (this *Aster) SapiPublicGetV1Ping(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/ping", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV1Time returns a channel that yields a JSON object.
+func (this *Aster) SapiPublicGetV1Time(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/time", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV1ExchangeInfo returns a channel that yields a JSON object.
+func (this *Aster) SapiPublicGetV1ExchangeInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/exchangeInfo", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV1Depth returns a channel that yields a JSON object.
+func (this *Aster) SapiPublicGetV1Depth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/depth", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV1Trades returns a channel that yields a JSON array.
+func (this *Aster) SapiPublicGetV1Trades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/trades", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV1HistoricalTrades returns a channel that yields a JSON array.
+func (this *Aster) SapiPublicGetV1HistoricalTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/historicalTrades", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV1AggTrades returns a channel that yields a JSON array.
+func (this *Aster) SapiPublicGetV1AggTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/aggTrades", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV1Klines returns a channel that yields a JSON array.
+func (this *Aster) SapiPublicGetV1Klines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/klines", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV1Ticker24hr returns a channel that yields a JSON array.
+func (this *Aster) SapiPublicGetV1Ticker24hr(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/ticker/24hr", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV1TickerPrice returns a channel that yields a JSON array.
+func (this *Aster) SapiPublicGetV1TickerPrice(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/ticker/price", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV1TickerBookTicker returns a channel that yields a JSON array.
+func (this *Aster) SapiPublicGetV1TickerBookTicker(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/ticker/bookTicker", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV1AsterWithdrawEstimateFee returns a channel that yields a JSON object.
+func (this *Aster) SapiPublicGetV1AsterWithdrawEstimateFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/aster/withdraw/estimateFee", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV3Ping returns a channel that yields a JSON object.
+func (this *Aster) SapiPublicGetV3Ping(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/ping", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV3Time returns a channel that yields a JSON object.
+func (this *Aster) SapiPublicGetV3Time(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/time", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV3ExchangeInfo returns a channel that yields a JSON object.
+func (this *Aster) SapiPublicGetV3ExchangeInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/exchangeInfo", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV3Depth returns a channel that yields a JSON object.
+func (this *Aster) SapiPublicGetV3Depth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/depth", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// SapiPublicGetV3Trades returns a channel that yields a JSON array.
+func (this *Aster) SapiPublicGetV3Trades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/trades", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV3HistoricalTrades returns a channel that yields a JSON array.
+func (this *Aster) SapiPublicGetV3HistoricalTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/historicalTrades", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
+}
+
+// SapiPublicGetV3AggTrades returns a channel that yields a JSON array.
+func (this *Aster) SapiPublicGetV3AggTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/aggTrades", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
+}
+
+// SapiPublicGetV3Klines returns a channel that yields a JSON array.
+func (this *Aster) SapiPublicGetV3Klines(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/klines", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV3Ticker24hr returns a channel that yields a JSON object or a JSON array.
+func (this *Aster) SapiPublicGetV3Ticker24hr(args ...any) <-chan AsyncResult[any] {
+	return this.RequestAsync("v3/ticker/24hr", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)})
+}
+
+// SapiPublicGetV3TickerPrice returns a channel that yields a JSON array.
+func (this *Aster) SapiPublicGetV3TickerPrice(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/ticker/price", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV3TickerBookTicker returns a channel that yields a JSON array.
+func (this *Aster) SapiPublicGetV3TickerBookTicker(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/ticker/bookTicker", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPublicGetV3AsterWithdrawEstimateFee returns a channel that yields a JSON object.
+func (this *Aster) SapiPublicGetV3AsterWithdrawEstimateFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/aster/withdraw/estimateFee", []string{"sapiPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateGetV1CommissionRate returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivateGetV1CommissionRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/commissionRate", []string{"sapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateGetV1Order returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivateGetV1Order(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/order", []string{"sapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateGetV1OpenOrders returns a channel that yields a JSON array.
+func (this *Aster) SapiPrivateGetV1OpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/openOrders", []string{"sapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateGetV1AllOrders returns a channel that yields a JSON array.
+func (this *Aster) SapiPrivateGetV1AllOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/allOrders", []string{"sapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateGetV1TransactionHistory returns a channel that yields a JSON array.
+func (this *Aster) SapiPrivateGetV1TransactionHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/transactionHistory", []string{"sapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateGetV1Account returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivateGetV1Account(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/account", []string{"sapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateGetV1UserTrades returns a channel that yields a JSON array.
+func (this *Aster) SapiPrivateGetV1UserTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v1/userTrades", []string{"sapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateGetV3CommissionRate returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivateGetV3CommissionRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/commissionRate", []string{"sapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateGetV3Order returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivateGetV3Order(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/order", []string{"sapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateGetV3OpenOrders returns a channel that yields a JSON array.
+func (this *Aster) SapiPrivateGetV3OpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/openOrders", []string{"sapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateGetV3AllOrders returns a channel that yields a JSON array.
+func (this *Aster) SapiPrivateGetV3AllOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/allOrders", []string{"sapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// SapiPrivateGetV3Account returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivateGetV3Account(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/account", []string{"sapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// SapiPrivateGetV3UserTrades returns a channel that yields a JSON array.
+func (this *Aster) SapiPrivateGetV3UserTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/userTrades", []string{"sapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// SapiPrivateGetV3OpenOrder returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivateGetV3OpenOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/openOrder", []string{"sapiPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivatePostV1Order returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivatePostV1Order(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/order", []string{"sapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivatePostV1AssetWalletTransfer returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivatePostV1AssetWalletTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/asset/wallet/transfer", []string{"sapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// SapiPrivatePostV1AssetSendToAddress returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivatePostV1AssetSendToAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/asset/sendToAddress", []string{"sapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivatePostV1ListenKey returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivatePostV1ListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/listenKey", []string{"sapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivatePostV3Order returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivatePostV3Order(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/order", []string{"sapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivatePostV3AssetWalletTransfer returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivatePostV3AssetWalletTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/asset/wallet/transfer", []string{"sapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
+}
+
+// SapiPrivatePostV3AsterUserWithdraw returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivatePostV3AsterUserWithdraw(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/aster/user-withdraw", []string{"sapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivatePostV3ListenKey returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivatePostV3ListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/listenKey", []string{"sapiPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivatePutV1ListenKey returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivatePutV1ListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/listenKey", []string{"sapiPrivate"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivatePutV3ListenKey returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivatePutV3ListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/listenKey", []string{"sapiPrivate"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateDeleteV1Order returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivateDeleteV1Order(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/order", []string{"sapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateDeleteV1AllOpenOrders returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivateDeleteV1AllOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/allOpenOrders", []string{"sapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateDeleteV1ListenKey returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivateDeleteV1ListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v1/listenKey", []string{"sapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateDeleteV3AllOpenOrders returns a channel that yields a JSON array.
+func (this *Aster) SapiPrivateDeleteV3AllOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("v3/allOpenOrders", []string{"sapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateDeleteV3Order returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivateDeleteV3Order(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/order", []string{"sapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// SapiPrivateDeleteV3ListenKey returns a channel that yields a JSON object.
+func (this *Aster) SapiPrivateDeleteV3ListenKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/listenKey", []string{"sapiPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

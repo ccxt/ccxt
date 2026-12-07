@@ -8,14 +8,21 @@
 * [fetchTime](#fetchtime)
 * [fetchStatus](#fetchstatus)
 * [fetchMarkets](#fetchmarkets)
+* [fetchTradingFee](#fetchtradingfee)
+* [fetchTradingFees](#fetchtradingfees)
 * [fetchOHLCV](#fetchohlcv)
 * [fetchTickers](#fetchtickers)
 * [fetchTicker](#fetchticker)
+* [fetchFundingRates](#fetchfundingrates)
+* [fetchFundingRate](#fetchfundingrate)
 * [fetchOrderBook](#fetchorderbook)
 * [fetchTrades](#fetchtrades)
 * [fetchOpenInterest](#fetchopeninterest)
 * [createOrder](#createorder)
+* [editOrder](#editorder)
+* [createOrders](#createorders)
 * [cancelOrder](#cancelorder)
+* [cancelOrders](#cancelorders)
 * [cancelAllOrders](#cancelallorders)
 * [fetchOrder](#fetchorder)
 * [fetchOrders](#fetchorders)
@@ -24,15 +31,19 @@
 * [fetchMyTrades](#fetchmytrades)
 * [fetchPosition](#fetchposition)
 * [fetchPositions](#fetchpositions)
-* [fetchLiquidations](#fetchliquidations)
-* [fetchTransfers](#fetchtransfers)
+* [fetchMyLiquidations](#fetchmyliquidations)
+* [fetchDeposits](#fetchdeposits)
 * [fetchWithdrawals](#fetchwithdrawals)
+* [fetchTransfers](#fetchtransfers)
 * [fetchMarginMode](#fetchmarginmode)
 * [setMarginMode](#setmarginmode)
 * [fetchLeverage](#fetchleverage)
 * [setLeverage](#setleverage)
 * [fetchGreeks](#fetchgreeks)
 * [fetchAllGreeks](#fetchallgreeks)
+* [fetchOption](#fetchoption)
+* [fetchOptionChain](#fetchoptionchain)
+* [fetchFundingHistory](#fetchfundinghistory)
 * [fetchFundingRateHistory](#fetchfundingratehistory)
 
 <a name="paradex" id="paradex"></a>
@@ -40,7 +51,6 @@
 ### paradex{docsify-ignore}
 Paradex is a decentralized exchange built on the StarkWare layer 2 scaling solution. To access private methods you can either use the ETH public key and private key by setting (exchange.privateKey and exchange.walletAddress)
 or alternatively you can provide the startknet private key and public key by setting exchange.options['paradexAccount'] with  add {"privateKey": A, "publicKey": B, "address": C}
-
 
 
 ```javascript
@@ -64,7 +74,7 @@ fetches the current integer timestamp in milliseconds from the exchange server
 
 
 ```javascript
-paradex.fetchTime ([params])
+paradex.fetchTime (params?)
 ```
 
 
@@ -84,14 +94,14 @@ the latest known information on the availability of the exchange API
 
 
 ```javascript
-paradex.fetchStatus ([params])
+paradex.fetchStatus (params?)
 ```
 
 
 <a name="fetchMarkets" id="fetchmarkets"></a>
 
 ### fetchMarkets{docsify-ignore}
-retrieves data on all markets for bitget
+retrieves data on all markets for paradex
 
 **Kind**: instance method of [<code>paradex</code>](#paradex)  
 **Returns**: <code>Array&lt;object&gt;</code> - an array of objects representing market data
@@ -101,10 +111,52 @@ retrieves data on all markets for bitget
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.types | <code>Array&lt;string&gt;</code>, <code>string</code> | No | the market types to load, any of 'swap', 'spot' and 'option' as a list or a comma separated string, default is options.fetchMarkets.types, which loads all of them |
 
 
 ```javascript
-paradex.fetchMarkets ([params])
+paradex.fetchMarkets (params?)
+```
+
+
+<a name="fetchTradingFee" id="fetchtradingfee"></a>
+
+### fetchTradingFee{docsify-ignore}
+fetch the trading fees for a market
+
+**Kind**: instance method of [<code>paradex</code>](#paradex)  
+**Returns**: <code>object</code> - a [fee structure](https://docs.ccxt.com/?id=fee-structure)
+
+**See**: https://docs.paradex.trade/api/prod/markets/get-markets  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified market symbol |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+paradex.fetchTradingFee (symbol, params?)
+```
+
+
+<a name="fetchTradingFees" id="fetchtradingfees"></a>
+
+### fetchTradingFees{docsify-ignore}
+fetch the trading fees for multiple markets
+
+**Kind**: instance method of [<code>paradex</code>](#paradex)  
+**Returns**: <code>object</code> - a dictionary of [fee structures](https://docs.ccxt.com/?id=fee-structure) indexed by market symbols
+
+**See**: https://docs.paradex.trade/api/prod/markets/get-markets  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+paradex.fetchTradingFees (params?)
 ```
 
 
@@ -126,11 +178,12 @@ fetches historical candlestick data containing the open, high, low, and close pr
 | limit | <code>int</code> | No | the maximum amount of candles to fetch |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.until | <code>int</code> | No | timestamp in ms of the latest candle to fetch |
-| params.price | <code>string</code> | No | "last", "mark", "index", default is "last" |
+| params.price | <code>string</code> | No | "last", "mark", "index" (sent as "underlying"), default is "last" |
+| params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
 
 
 ```javascript
-paradex.fetchOHLCV (symbol, timeframe[, since, limit, params])
+paradex.fetchOHLCV (symbol, timeframe, since?, limit?, params?)
 ```
 
 
@@ -151,7 +204,7 @@ fetches price tickers for multiple markets, statistical information calculated o
 
 
 ```javascript
-paradex.fetchTickers (symbols[, params])
+paradex.fetchTickers (symbols, params?)
 ```
 
 
@@ -172,7 +225,49 @@ fetches a price ticker, a statistical calculation with the information calculate
 
 
 ```javascript
-paradex.fetchTicker (symbol[, params])
+paradex.fetchTicker (symbol, params?)
+```
+
+
+<a name="fetchFundingRates" id="fetchfundingrates"></a>
+
+### fetchFundingRates{docsify-ignore}
+fetches the current funding rate for multiple markets
+
+**Kind**: instance method of [<code>paradex</code>](#paradex)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [funding rate structures](https://docs.ccxt.com/?id=funding-rate-structure)
+
+**See**: https://docs.paradex.trade/api/prod/markets/get-markets-summary  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | No | unified market symbols |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+paradex.fetchFundingRates (symbols?, params?)
+```
+
+
+<a name="fetchFundingRate" id="fetchfundingrate"></a>
+
+### fetchFundingRate{docsify-ignore}
+fetches the current funding rate
+
+**Kind**: instance method of [<code>paradex</code>](#paradex)  
+**Returns**: <code>object</code> - a [funding rate structure](https://docs.ccxt.com/?id=funding-rate-structure)
+
+**See**: https://docs.paradex.trade/api/prod/markets/get-markets-summary  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified market symbol |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+paradex.fetchFundingRate (symbol, params?)
 ```
 
 
@@ -182,19 +277,20 @@ paradex.fetchTicker (symbol[, params])
 fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
 **Kind**: instance method of [<code>paradex</code>](#paradex)  
-**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure) indexed by market symbols
+**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
 
 **See**: https://docs.paradex.trade/api/prod/markets/get-orderbook  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | symbol | <code>string</code> | Yes | unified symbol of the market to fetch the order book for |
-| limit | <code>int</code> | No | the maximum amount of order book entries to return |
+| limit | <code>int</code> | No | the maximum amount of order book entries to return, up to 100 per side, default is 20 |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.price_tick | <code>string</code> | No | aggregate the levels to this price increment, one of the values the market allows |
 
 
 ```javascript
-paradex.fetchOrderBook (symbol[, limit, params])
+paradex.fetchOrderBook (symbol, limit?, params?)
 ```
 
 
@@ -219,7 +315,7 @@ get the list of most recent trades for a particular symbol
 
 
 ```javascript
-paradex.fetchTrades (symbol[, since, limit, params])
+paradex.fetchTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -240,7 +336,7 @@ retrieves the open interest of a contract trading pair
 
 
 ```javascript
-paradex.fetchOpenInterest (symbol[, params])
+paradex.fetchOpenInterest (symbol, params?)
 ```
 
 
@@ -264,16 +360,68 @@ create a trade order
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.stopPrice | <code>float</code> | No | alias for triggerPrice |
 | params.triggerPrice | <code>float</code> | No | The price a trigger order is triggered at |
-| params.stopLossPrice | <code>float</code> | No | the price that a stop loss order is triggered at |
-| params.takeProfitPrice | <code>float</code> | No | the price that a take profit order is triggered at |
-| params.timeInForce | <code>string</code> | No | "GTC", "IOC", or "POST_ONLY" |
+| params.stopLossPrice | <code>float</code> | No | the price that a stop loss order is triggered at, an amount of 0 closes the whole position |
+| params.takeProfitPrice | <code>float</code> | No | the price that a take profit order is triggered at, an amount of 0 closes the whole position |
+| params.timeInForce | <code>string</code> | No | "GTC", "IOC", "PO" or "RPI" (retail price improvement), "FOK" and "GTD" are not supported |
 | params.postOnly | <code>bool</code> | No | true or false |
 | params.reduceOnly | <code>bool</code> | No | Ensures that the executed order does not flip the opened position. |
 | params.clientOrderId | <code>string</code> | No | a unique id for the order |
+| params.recvWindow | <code>int</code> | No | the number of milliseconds after the signature timestamp the order is accepted for, the exchange applies its own default when omitted |
 
 
 ```javascript
-paradex.createOrder (symbol, type, side, amount[, price, params])
+paradex.createOrder (symbol, type, side, amount, price?, params?)
+```
+
+
+<a name="editOrder" id="editorder"></a>
+
+### editOrder{docsify-ignore}
+edit an open limit order or TPSL order
+
+**Kind**: instance method of [<code>paradex</code>](#paradex)  
+**Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
+
+**See**: https://docs.paradex.trade/api/prod/orders/modify  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| id | <code>string</code> | Yes | order id |
+| symbol | <code>string</code> | Yes | unified symbol of the market to edit an order in |
+| type | <code>string</code> | Yes | 'limit' or a TPSL order type |
+| side | <code>string</code> | Yes | 'buy' or 'sell' |
+| amount | <code>float</code> | Yes | how much of the currency you want to trade in units of the base currency |
+| price | <code>float</code> | No | the price at which the order is to be fulfilled, in units of the quote currency, required for limit orders and ignored for market orders |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.stopPrice | <code>float</code> | No | alias for triggerPrice |
+| params.triggerPrice | <code>float</code> | No | The price a trigger order is triggered at |
+| params.stopLossPrice | <code>float</code> | No | the price a stop loss order is triggered at |
+| params.takeProfitPrice | <code>float</code> | No | the price a take profit order is triggered at |
+
+
+```javascript
+paradex.editOrder (id, symbol, type, side, amount, price?, params?)
+```
+
+
+<a name="createOrders" id="createorders"></a>
+
+### createOrders{docsify-ignore}
+create a list of trade orders
+
+**Kind**: instance method of [<code>paradex</code>](#paradex)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+
+**See**: https://docs.paradex.trade/api/prod/orders/batch  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| orders | <code>Array</code> | Yes | list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+paradex.createOrders (orders, params?)
 ```
 
 
@@ -300,7 +448,30 @@ cancels an open order
 
 
 ```javascript
-paradex.cancelOrder (id, symbol[, params])
+paradex.cancelOrder (id, symbol, params?)
+```
+
+
+<a name="cancelOrders" id="cancelorders"></a>
+
+### cancelOrders{docsify-ignore}
+cancel multiple orders
+
+**Kind**: instance method of [<code>paradex</code>](#paradex)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+
+**See**: https://docs.paradex.trade/api/prod/orders/cancel-batch  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| ids | <code>Array&lt;string&gt;</code> | Yes | order ids |
+| symbol | <code>string</code> | No | unified market symbol, not used by cancelOrders() |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.clientOrderIds | <code>Array&lt;string&gt;</code> | No | client order ids |
+
+
+```javascript
+paradex.cancelOrders (ids, symbol?, params?)
 ```
 
 
@@ -321,7 +492,7 @@ cancel all open orders in a market
 
 
 ```javascript
-paradex.cancelAllOrders (symbol[, params])
+paradex.cancelAllOrders (symbol, params?)
 ```
 
 
@@ -348,7 +519,7 @@ fetches information on an order made by the user
 
 
 ```javascript
-paradex.fetchOrder (id, symbol[, params])
+paradex.fetchOrder (id, symbol, params?)
 ```
 
 
@@ -374,7 +545,7 @@ fetches information on multiple orders made by the user
 
 
 ```javascript
-paradex.fetchOrders (symbol[, since, limit, params])
+paradex.fetchOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -397,7 +568,7 @@ fetches information on multiple orders made by the user
 
 
 ```javascript
-paradex.fetchOpenOrders (symbol[, since, limit, params])
+paradex.fetchOpenOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -417,7 +588,7 @@ query for balance and get the amount of funds available for trading or funds loc
 
 
 ```javascript
-paradex.fetchBalance ([params])
+paradex.fetchBalance (params?)
 ```
 
 
@@ -442,14 +613,14 @@ fetch all trades made by the user
 
 
 ```javascript
-paradex.fetchMyTrades (symbol[, since, limit, params])
+paradex.fetchMyTrades (symbol, since?, limit?, params?)
 ```
 
 
 <a name="fetchPosition" id="fetchposition"></a>
 
 ### fetchPosition{docsify-ignore}
-fetch data on an open position
+fetch data on a single position, a closed one included
 
 **Kind**: instance method of [<code>paradex</code>](#paradex)  
 **Returns**: <code>object</code> - a [position structure](https://docs.ccxt.com/?id=position-structure)
@@ -463,7 +634,7 @@ fetch data on an open position
 
 
 ```javascript
-paradex.fetchPosition (symbol[, params])
+paradex.fetchPosition (symbol, params?)
 ```
 
 
@@ -484,14 +655,14 @@ fetch all open positions
 
 
 ```javascript
-paradex.fetchPositions ([symbols, params])
+paradex.fetchPositions (symbols?, params?)
 ```
 
 
-<a name="fetchLiquidations" id="fetchliquidations"></a>
+<a name="fetchMyLiquidations" id="fetchmyliquidations"></a>
 
-### fetchLiquidations{docsify-ignore}
-retrieves the public liquidations of a trading pair
+### fetchMyLiquidations{docsify-ignore}
+retrieves the users liquidated positions
 
 **Kind**: instance method of [<code>paradex</code>](#paradex)  
 **Returns**: <code>object</code> - an array of [liquidation structures](https://docs.ccxt.com/?id=liquidation-structure)
@@ -500,21 +671,21 @@ retrieves the public liquidations of a trading pair
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified CCXT market symbol |
+| symbol | <code>string</code> | No | unified CCXT market symbol |
 | since | <code>int</code> | No | the earliest time in ms to fetch liquidations for |
 | limit | <code>int</code> | No | the maximum number of liquidation structures to retrieve |
-| params | <code>object</code> | No | exchange specific parameters for the huobi api endpoint |
+| params | <code>object</code> | No | exchange specific parameters |
 | params.until | <code>int</code> | No | timestamp in ms of the latest liquidation |
 
 
 ```javascript
-paradex.fetchLiquidations (symbol[, since, limit, params])
+paradex.fetchMyLiquidations (symbol?, since?, limit?, params?)
 ```
 
 
-<a name="fetchTransfers" id="fetchtransfers"></a>
+<a name="fetchDeposits" id="fetchdeposits"></a>
 
-### fetchTransfers{docsify-ignore}
+### fetchDeposits{docsify-ignore}
 fetch all deposits made to an account
 
 **Kind**: instance method of [<code>paradex</code>](#paradex)  
@@ -529,11 +700,11 @@ fetch all deposits made to an account
 | limit | <code>int</code> | No | the maximum number of deposits structures to retrieve |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.until | <code>int</code> | No | the latest time in ms to fetch entries for |
-| params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
+| params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
 
 
 ```javascript
-paradex.fetchTransfers (code[, since, limit, params])
+paradex.fetchDeposits (code, since?, limit?, params?)
 ```
 
 
@@ -554,11 +725,36 @@ fetch all withdrawals made from an account
 | limit | <code>int</code> | No | the maximum number of withdrawals structures to retrieve |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.until | <code>int</code> | No | the latest time in ms to fetch withdrawals for |
+| params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
+
+
+```javascript
+paradex.fetchWithdrawals (code, since?, limit?, params?)
+```
+
+
+<a name="fetchTransfers" id="fetchtransfers"></a>
+
+### fetchTransfers{docsify-ignore}
+fetch a history of transfers made on an account
+
+**Kind**: instance method of [<code>paradex</code>](#paradex)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [transfer structures](https://docs.ccxt.com/?id=transfer-structure)
+
+**See**: https://docs.paradex.trade/api/prod/transfers/get  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| code | <code>string</code> | Yes | unified currency code |
+| since | <code>int</code> | No | the earliest time in ms to fetch transfers for |
+| limit | <code>int</code> | No | the maximum number of transfer structures to retrieve |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.until | <code>int</code> | No | the latest time in ms to fetch entries for |
 | params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
 
 
 ```javascript
-paradex.fetchWithdrawals (code[, since, limit, params])
+paradex.fetchTransfers (code, since?, limit?, params?)
 ```
 
 
@@ -579,7 +775,7 @@ fetches the margin mode of a specific symbol
 
 
 ```javascript
-paradex.fetchMarginMode (symbol[, params])
+paradex.fetchMarginMode (symbol, params?)
 ```
 
 
@@ -598,11 +794,11 @@ set margin mode to 'cross' or 'isolated'
 | marginMode | <code>string</code> | Yes | 'cross' or 'isolated' |
 | symbol | <code>string</code> | Yes | unified market symbol |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.leverage | <code>float</code> | No | the rate of leverage |
+| params.leverage | <code>float</code> | No | the rate of leverage, the current leverage of the market is kept when omitted |
 
 
 ```javascript
-paradex.setMarginMode (marginMode, symbol[, params])
+paradex.setMarginMode (marginMode, symbol, params?)
 ```
 
 
@@ -623,7 +819,7 @@ fetch the set leverage for a market
 
 
 ```javascript
-paradex.fetchLeverage (symbol[, params])
+paradex.fetchLeverage (symbol, params?)
 ```
 
 
@@ -646,7 +842,7 @@ set the level of leverage for a market
 
 
 ```javascript
-paradex.setLeverage (leverage[, symbol, params])
+paradex.setLeverage (leverage, symbol?, params?)
 ```
 
 
@@ -667,7 +863,7 @@ fetches an option contracts greeks, financial metrics used to measure the factor
 
 
 ```javascript
-paradex.fetchGreeks (symbol[, params])
+paradex.fetchGreeks (symbol, params?)
 ```
 
 
@@ -677,18 +873,86 @@ paradex.fetchGreeks (symbol[, params])
 fetches all option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
 
 **Kind**: instance method of [<code>paradex</code>](#paradex)  
-**Returns**: <code>object</code> - a [greeks structure](https://docs.ccxt.com/?id=greeks-structure)
+**Returns**: <code>object</code> - a dictionary of [greeks structures](https://docs.ccxt.com/?id=greeks-structure) indexed by market symbol
 
 **See**: https://docs.paradex.trade/api/prod/markets/get-markets-summary  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
-| symbols | <code>Array&lt;string&gt;</code> | No | unified symbols of the markets to fetch greeks for, all markets are returned if not assigned |
+| symbols | <code>Array&lt;string&gt;</code> | No | unified symbols of the option markets to fetch greeks for, all options are returned if not assigned |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 
 ```javascript
-paradex.fetchAllGreeks ([symbols, params])
+paradex.fetchAllGreeks (symbols?, params?)
+```
+
+
+<a name="fetchOption" id="fetchoption"></a>
+
+### fetchOption{docsify-ignore}
+fetches option data that is commonly found in an option chain
+
+**Kind**: instance method of [<code>paradex</code>](#paradex)  
+**Returns**: <code>object</code> - an [option chain structure](https://docs.ccxt.com/?id=option-chain-structure)
+
+**See**: https://docs.paradex.trade/api/prod/markets/get-markets-summary  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified market symbol |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+paradex.fetchOption (symbol, params?)
+```
+
+
+<a name="fetchOptionChain" id="fetchoptionchain"></a>
+
+### fetchOptionChain{docsify-ignore}
+fetches data for an underlying asset that is commonly found in an option chain
+
+**Kind**: instance method of [<code>paradex</code>](#paradex)  
+**Returns**: <code>object</code> - a list of [option chain structures](https://docs.ccxt.com/?id=option-chain-structure)
+
+**See**: https://docs.paradex.trade/api/prod/markets/get-markets-summary  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| code | <code>string</code> | Yes | base currency to fetch an option chain for |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+paradex.fetchOptionChain (code, params?)
+```
+
+
+<a name="fetchFundingHistory" id="fetchfundinghistory"></a>
+
+### fetchFundingHistory{docsify-ignore}
+fetch the history of funding payments paid and received on this account
+
+**Kind**: instance method of [<code>paradex</code>](#paradex)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [funding history structures](https://docs.ccxt.com/?id=funding-history-structure)
+
+**See**: https://docs.paradex.trade/api/prod/account/get-funding  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified market symbol |
+| since | <code>int</code> | No | the earliest time in ms to fetch funding history for |
+| limit | <code>int</code> | No | the maximum number of funding history structures to retrieve |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.cursor | <code>string</code> | No | returns the next paginated page |
+| params.until | <code>int</code> | No | the latest time in ms to fetch entries for |
+| params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
+
+
+```javascript
+paradex.fetchFundingHistory (symbol, since?, limit?, params?)
 ```
 
 
@@ -709,9 +973,10 @@ fetches historical funding rate prices
 | limit | <code>int</code> | No | the maximum amount of funding rate structures |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.until | <code>int</code> | No | timestamp in ms of the latest funding rate to fetch |
+| params.paginate | <code>boolean</code> | No | default false, when true will automatically paginate by calling this endpoint multiple times, back from until (default now) to since, which is required. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params) |
 
 
 ```javascript
-paradex.fetchFundingRateHistory (symbol[, since, limit, params])
+paradex.fetchFundingRateHistory (symbol, since?, limit?, params?)
 ```
 

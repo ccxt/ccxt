@@ -24,6 +24,8 @@ async def test_watch_positions(exchange, skipped_properties, symbol):
         success = True
         try:
             response = await exchange.watch_positions([symbol])
+            if response is None:
+                raise Error(exchange.id + ' watch returned undefined response')
         except Exception as e:
             if not test_shared_methods.is_temporary_failure(e):
                 raise e
@@ -31,10 +33,12 @@ async def test_watch_positions(exchange, skipped_properties, symbol):
             # continue;
             success = False
         if success:
+            if response is None:
+                raise Error(exchange.id + ' watch returned undefined response')
             test_shared_methods.assert_non_emtpy_array(exchange, skipped_properties, method, response, symbol)
             now = exchange.milliseconds()
             for i in range(0, len(response)):
-                test_position(exchange, skipped_properties, method, response[i], None, now)
+                test_position(exchange, skipped_properties, method, exchange.safe_value(response, i), None, now)
             test_shared_methods.assert_timestamp_order(exchange, method, symbol, response)
         #
         # Test with specific symbol

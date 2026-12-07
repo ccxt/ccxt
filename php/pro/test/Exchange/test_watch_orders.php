@@ -20,7 +20,10 @@ function test_watch_orders($exchange, $skipped_properties, $symbol) {
             $response = null;
             $success = true;
             try {
-                $response = Async\await($exchange->watch_orders($symbol));
+                $response = \React\Async\await($exchange->watch_orders($symbol));
+                if ($response === null) {
+                    throw new Exception($exchange->id . ' watch returned undefined response');
+                }
             } catch(\Throwable $e) {
                 if (!is_temporary_failure($e)) {
                     throw $e;
@@ -29,11 +32,14 @@ function test_watch_orders($exchange, $skipped_properties, $symbol) {
                 // continue;
                 $success = false;
             }
-            if ($success === true) {
+            if ($success) {
+                if ($response === null) {
+                    throw new Exception($exchange->id . ' watch returned undefined response');
+                }
                 assert_non_emtpy_array($exchange, $skipped_properties, $method, $response, $symbol);
                 $now = $exchange->milliseconds();
                 for ($i = 0; $i < count($response); $i++) {
-                    test_order($exchange, $skipped_properties, $method, $response[$i], $symbol, $now);
+                    test_order($exchange, $skipped_properties, $method, $exchange->safe_value($response, $i), $symbol, $now);
                 }
                 assert_timestamp_order($exchange, $method, $symbol, $response);
             }

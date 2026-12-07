@@ -8,21 +8,21 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testWatchMyTrades(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchMyTrades(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
-        object method = "watchMyTrades";
-        object now = exchange.milliseconds();
-        object ends = add(now, 15000);
-        while (isLessThan(now, ends))
+        string method = "watchMyTrades";
+        Int64 now = exchange.milliseconds();
+        Int64 ends = (now + 15000);
+        while (now < ends)
         {
-            object success = true;
-            object response = null;
+            bool success = true;
+            List<object> response = new List<object>() {};
             try
             {
-                response = await exchange.watchMyTrades(symbol);
+                response = detypeForComparison(await exchange.WatchMyTrades(((string)symbol)));
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
@@ -30,13 +30,13 @@ public partial class testMainClass : BaseTest
                 // continue;
                 success = false;
             }
-            if (isTrue(isEqual(success, true)))
+            if (success)
             {
                 testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
                 now = exchange.milliseconds();
-                for (object i = 0; isLessThan(i, getArrayLength(response)); postFixIncrement(ref i))
+                for (int i = 0; i < (response?.Count ?? 0); i++)
                 {
-                    testTrade(exchange, skippedProperties, method, getValue(response, i), symbol, now);
+                    testTrade(exchange, skippedProperties, method, (response != null && i >= 0 && i < response.Count ? response[i] : null), symbol, now, false);
                 }
                 testSharedMethods.assertTimestampOrder(exchange, method, symbol, response);
             }

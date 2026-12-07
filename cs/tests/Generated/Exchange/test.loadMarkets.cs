@@ -7,22 +7,53 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testLoadMarkets(Exchange exchange, object skippedProperties)
+    async static public Task<object> testLoadMarkets(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
-        object method = "loadMarkets";
-        object markets = await exchange.loadMarkets();
-        assert((exchange.markets is IDictionary<string, object>), ".markets is not an object");
-        assert(((exchange.symbols is IList<object>) || (exchange.symbols.GetType().IsGenericType && exchange.symbols.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ".symbols is not an array");
-        object symbolsLength = getArrayLength(exchange.symbols);
-        object marketKeys = new List<object>(((IDictionary<string,object>)exchange.markets).Keys);
-        object marketKeysLength = getArrayLength(marketKeys);
-        assert(isGreaterThan(symbolsLength, 0), ".symbols count <= 0 (less than or equal to zero)");
-        assert(isGreaterThan(marketKeysLength, 0), ".markets objects keys length <= 0 (less than or equal to zero)");
-        assert(isEqual(symbolsLength, marketKeysLength), "number of .symbols is not equal to the number of .markets");
-        object marketValues = new List<object>(((IDictionary<string,object>)markets).Values);
-        for (object i = 0; isLessThan(i, getArrayLength(marketValues)); postFixIncrement(ref i))
+        string method = "loadMarkets";
+        object markets = await invokeExchangeDynamically(exchange, "loadMarkets");
+        assert(exchange.isDictionary(exchange.markets), ".markets is not a dict");
+        assert(((exchange.symbols is IList<object>) || (exchange.symbols is not null && exchange.symbols.GetType().IsGenericType && exchange.symbols.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ".symbols is not an array");
+        int symbolsLength = (exchange.symbols?.Count ?? 0);
+        assert((exchange.markets != null), ".markets is undefined");
+        List<object> marketKeys = new List<object>(((IDictionary<string,object>)exchange.markets).Keys);
+        int marketKeysLength = marketKeys.Count;
+        assert(symbolsLength > 0, ".symbols count <= 0 (less than or equal to zero)");
+        assert(marketKeysLength > 0, ".markets objects keys length <= 0 (less than or equal to zero)");
+        assert((symbolsLength == marketKeysLength), "number of .symbols is not equal to the number of .markets");
+        Dictionary<string, object> marketsDict = exchange.extend(markets, new Dictionary<string, object>() {});
+        List<object> marketValues = new List<object>(((IDictionary<string,object>)marketsDict).Values);
+        for (int i = 0; i < marketValues.Count; i++)
         {
-            testMarket(exchange, skippedProperties, method, getValue(marketValues, i));
+            IDictionary<string, object> marketItem = exchange.safeDict(marketValues, i, new Dictionary<string, object>() {});
+            testMarket(exchange, skippedProperties, method, marketItem);
+        }
+        // market-type coverage (inlined: a nested helper breaks Java emit into a missing TestLoadedMarketTypes class)
+        List<object> marketTypes = new List<object>() {"spot", "swap", "future", "option", "index"};
+        List<object> collectedTypes = new List<object>() {};
+        List<object> allMarkets = new List<object>(((IDictionary<string,object>)exchange.markets).Values);
+        for (int i = 0; i < allMarkets.Count; i++)
+        {
+            IDictionary<string, object> market = exchange.safeDict(allMarkets, i, new Dictionary<string, object>() {});
+            if (!exchange.inArray((market.ContainsKey("type") ? market["type"] : null), collectedTypes))
+            {
+                collectedTypes.Add((market.ContainsKey("type") ? market["type"] : null));
+            }
+        }
+        for (int i = 0; i < (marketTypes?.Count ?? 0); i++)
+        {
+            string? mType = ((string)marketTypes[i]);
+            if (((exchange.has != null && mType != null && exchange.has.ContainsKey(mType) ? exchange.has[mType] : null) != null) && !((exchange.has != null && mType != null && exchange.has.ContainsKey(mType) ? exchange.has[mType] : null) is false))
+            {
+                bool skipMarketTypes = ((skippedProperties != null && skippedProperties.ContainsKey("optionsNotLoadedByDefault"))) && mType == "option";
+                assert(exchange.inArray(mType, collectedTypes) || skipMarketTypes, (((("exchange.has[" + mType) + "] is true, but no markets of type ") + mType) + " were found in exchange.markets"));
+            } else if (((exchange.has != null && mType != null && exchange.has.ContainsKey(mType) ? exchange.has[mType] : null) is false))
+            {
+                // some exchanges might have a couple of markets of a certain type loaded even though 'has[type]' is
+                // marked as false (e.g. a legacy/edge-case market); such known exceptions can be whitelisted per-exchange
+                // in skip-tests.json by adding a key matching the market type (e.g. "swap") under that method's skips
+                bool isKnownException = ((skippedProperties != null && mType != null && skippedProperties.ContainsKey(mType)));
+                assert(!exchange.inArray(mType, collectedTypes) || isKnownException, (((("exchange.has[" + mType) + "] is false, but markets of type ") + mType) + " were found in exchange.markets"));
+            }
         }
         return true;
     }

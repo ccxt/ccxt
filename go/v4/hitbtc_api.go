@@ -7,446 +7,607 @@
 
 package ccxt
 
-func (this *HitbtcCore) PublicGetPublicCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicCurrency", args...)
+// PublicGetPublicCurrency returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/currency", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicCurrencyCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicCurrencyCurrency", args...)
+// PublicGetPublicCurrencyCurrency returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicCurrencyCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/currency/{currency}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicSymbol", args...)
+// PublicGetPublicSymbol returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/symbol", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicSymbolSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicSymbolSymbol", args...)
+// PublicGetPublicSymbolSymbol returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicSymbolSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/symbol/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicTicker", args...)
+// PublicGetPublicTicker returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/ticker", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicTickerSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicTickerSymbol", args...)
+// PublicGetPublicTickerSymbol returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicTickerSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/ticker/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicPriceRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicPriceRate", args...)
+// PublicGetPublicPriceRate returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicPriceRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/price/rate", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicPriceHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicPriceHistory", args...)
+// PublicGetPublicPriceHistory returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicPriceHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/price/history", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicPriceTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicPriceTicker", args...)
+// PublicGetPublicPriceTicker returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicPriceTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/price/ticker", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicPriceTickerSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicPriceTickerSymbol", args...)
+// PublicGetPublicPriceTickerSymbol returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicPriceTickerSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/price/ticker/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicTrades", args...)
+// PublicGetPublicTrades returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/trades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicTradesSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicTradesSymbol", args...)
+// PublicGetPublicTradesSymbol returns a channel that yields a JSON array.
+func (this *Hitbtc) PublicGetPublicTradesSymbol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("public/trades/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicOrderbook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicOrderbook", args...)
+// PublicGetPublicOrderbook returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicOrderbook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/orderbook", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicOrderbookSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicOrderbookSymbol", args...)
+// PublicGetPublicOrderbookSymbol returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicOrderbookSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/orderbook/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicCandles(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicCandles", args...)
+// PublicGetPublicCandles returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicCandles(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/candles", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicCandlesSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicCandlesSymbol", args...)
+// PublicGetPublicCandlesSymbol returns a channel that yields a JSON array.
+func (this *Hitbtc) PublicGetPublicCandlesSymbol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("public/candles/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicConvertedCandles(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicConvertedCandles", args...)
+// PublicGetPublicConvertedCandles returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicConvertedCandles(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/converted/candles", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicConvertedCandlesSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicConvertedCandlesSymbol", args...)
+// PublicGetPublicConvertedCandlesSymbol returns a channel that yields a JSON array.
+func (this *Hitbtc) PublicGetPublicConvertedCandlesSymbol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("public/converted/candles/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicFuturesInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicFuturesInfo", args...)
+// PublicGetPublicFuturesInfo returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicFuturesInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/futures/info", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicFuturesInfoSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicFuturesInfoSymbol", args...)
+// PublicGetPublicFuturesInfoSymbol returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicFuturesInfoSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/futures/info/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicFuturesHistoryFunding(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicFuturesHistoryFunding", args...)
+// PublicGetPublicFuturesHistoryFunding returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicFuturesHistoryFunding(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/futures/history/funding", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicFuturesHistoryFundingSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicFuturesHistoryFundingSymbol", args...)
+// PublicGetPublicFuturesHistoryFundingSymbol returns a channel that yields a JSON array.
+func (this *Hitbtc) PublicGetPublicFuturesHistoryFundingSymbol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("public/futures/history/funding/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicFuturesCandlesIndexPrice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicFuturesCandlesIndexPrice", args...)
+// PublicGetPublicFuturesCandlesIndexPrice returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicFuturesCandlesIndexPrice(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/futures/candles/index_price", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicFuturesCandlesIndexPriceSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicFuturesCandlesIndexPriceSymbol", args...)
+// PublicGetPublicFuturesCandlesIndexPriceSymbol returns a channel that yields a JSON array.
+func (this *Hitbtc) PublicGetPublicFuturesCandlesIndexPriceSymbol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("public/futures/candles/index_price/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicFuturesCandlesMarkPrice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicFuturesCandlesMarkPrice", args...)
+// PublicGetPublicFuturesCandlesMarkPrice returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicFuturesCandlesMarkPrice(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/futures/candles/mark_price", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicFuturesCandlesMarkPriceSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicFuturesCandlesMarkPriceSymbol", args...)
+// PublicGetPublicFuturesCandlesMarkPriceSymbol returns a channel that yields a JSON array.
+func (this *Hitbtc) PublicGetPublicFuturesCandlesMarkPriceSymbol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("public/futures/candles/mark_price/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicFuturesCandlesPremiumIndex(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicFuturesCandlesPremiumIndex", args...)
+// PublicGetPublicFuturesCandlesPremiumIndex returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicFuturesCandlesPremiumIndex(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/futures/candles/premium_index", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicFuturesCandlesPremiumIndexSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicFuturesCandlesPremiumIndexSymbol", args...)
+// PublicGetPublicFuturesCandlesPremiumIndexSymbol returns a channel that yields a JSON array.
+func (this *Hitbtc) PublicGetPublicFuturesCandlesPremiumIndexSymbol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("public/futures/candles/premium_index/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicFuturesCandlesOpenInterest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicFuturesCandlesOpenInterest", args...)
+// PublicGetPublicFuturesCandlesOpenInterest returns a channel that yields a JSON object.
+func (this *Hitbtc) PublicGetPublicFuturesCandlesOpenInterest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("public/futures/candles/open_interest", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PublicGetPublicFuturesCandlesOpenInterestSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPublicFuturesCandlesOpenInterestSymbol", args...)
+// PublicGetPublicFuturesCandlesOpenInterestSymbol returns a channel that yields a JSON array.
+func (this *Hitbtc) PublicGetPublicFuturesCandlesOpenInterestSymbol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("public/futures/candles/open_interest/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *HitbtcCore) PrivateGetSpotBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSpotBalance", args...)
+// PrivateGetSpotBalance returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetSpotBalance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("spot/balance", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetSpotBalanceCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSpotBalanceCurrency", args...)
+// PrivateGetSpotBalanceCurrency returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetSpotBalanceCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("spot/balance/{currency}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetSpotOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSpotOrder", args...)
+// PrivateGetSpotOrder returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetSpotOrder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("spot/order", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateGetSpotOrderClientOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSpotOrderClientOrderId", args...)
+// PrivateGetSpotOrderClientOrderId returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetSpotOrderClientOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("spot/order/{client_order_id}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateGetSpotFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSpotFee", args...)
+// PrivateGetSpotFee returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetSpotFee(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("spot/fee", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetSpotFeeSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSpotFeeSymbol", args...)
+// PrivateGetSpotFeeSymbol returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetSpotFeeSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("spot/fee/{symbol}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetSpotHistoryOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSpotHistoryOrder", args...)
+// PrivateGetSpotHistoryOrder returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetSpotHistoryOrder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("spot/history/order", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetSpotHistoryTrade(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSpotHistoryTrade", args...)
+// PrivateGetSpotHistoryTrade returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetSpotHistoryTrade(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("spot/history/trade", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetMarginAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginAccount", args...)
+// PrivateGetMarginAccount returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetMarginAccount(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/account", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateGetMarginAccountIsolatedSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginAccountIsolatedSymbol", args...)
+// PrivateGetMarginAccountIsolatedSymbol returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetMarginAccountIsolatedSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/account/isolated/{symbol}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateGetMarginAccountCrossCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginAccountCrossCurrency", args...)
+// PrivateGetMarginAccountCrossCurrency returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetMarginAccountCrossCurrency(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/account/cross/{currency}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateGetMarginOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginOrder", args...)
+// PrivateGetMarginOrder returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetMarginOrder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/order", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateGetMarginOrderClientOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginOrderClientOrderId", args...)
+// PrivateGetMarginOrderClientOrderId returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetMarginOrderClientOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/order/{client_order_id}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateGetMarginConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginConfig", args...)
+// PrivateGetMarginConfig returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetMarginConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/config", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetMarginHistoryOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginHistoryOrder", args...)
+// PrivateGetMarginHistoryOrder returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetMarginHistoryOrder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/history/order", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetMarginHistoryTrade(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginHistoryTrade", args...)
+// PrivateGetMarginHistoryTrade returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetMarginHistoryTrade(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/history/trade", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetMarginHistoryPositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginHistoryPositions", args...)
+// PrivateGetMarginHistoryPositions returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetMarginHistoryPositions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/history/positions", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetMarginHistoryClearing(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginHistoryClearing", args...)
+// PrivateGetMarginHistoryClearing returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetMarginHistoryClearing(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/history/clearing", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetFuturesBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFuturesBalance", args...)
+// PrivateGetMarginSettings returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetMarginSettings(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin-settings", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetFuturesBalanceCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFuturesBalanceCurrency", args...)
+// PrivateGetFuturesBalance returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetFuturesBalance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("futures/balance", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetFuturesAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFuturesAccount", args...)
+// PrivateGetFuturesBalanceCurrency returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetFuturesBalanceCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("futures/balance/{currency}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetFuturesAccountIsolatedSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFuturesAccountIsolatedSymbol", args...)
+// PrivateGetFuturesAccount returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetFuturesAccount(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("futures/account", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateGetFuturesOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFuturesOrder", args...)
+// PrivateGetFuturesAccountIsolatedSymbol returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetFuturesAccountIsolatedSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("futures/account/isolated/{symbol}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateGetFuturesOrderClientOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFuturesOrderClientOrderId", args...)
+// PrivateGetFuturesOrder returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetFuturesOrder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("futures/order", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateGetFuturesConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFuturesConfig", args...)
+// PrivateGetFuturesOrderClientOrderId returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetFuturesOrderClientOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("futures/order/{client_order_id}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateGetFuturesFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFuturesFee", args...)
+// PrivateGetFuturesConfig returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetFuturesConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("futures/config", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetFuturesFeeSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFuturesFeeSymbol", args...)
+// PrivateGetFuturesFee returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetFuturesFee(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("futures/fee", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetFuturesHistoryOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFuturesHistoryOrder", args...)
+// PrivateGetFuturesFeeSymbol returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetFuturesFeeSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("futures/fee/{symbol}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetFuturesHistoryTrade(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFuturesHistoryTrade", args...)
+// PrivateGetFuturesHistoryOrder returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetFuturesHistoryOrder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("futures/history/order", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetFuturesHistoryPositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFuturesHistoryPositions", args...)
+// PrivateGetFuturesHistoryTrade returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetFuturesHistoryTrade(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("futures/history/trade", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetFuturesHistoryClearing(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFuturesHistoryClearing", args...)
+// PrivateGetFuturesHistoryPositions returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetFuturesHistoryPositions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("futures/history/positions", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetWalletBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletBalance", args...)
+// PrivateGetFuturesHistoryClearing returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetFuturesHistoryClearing(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("futures/history/clearing", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetWalletBalanceCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletBalanceCurrency", args...)
+// PrivateGetUserApiKeys returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetUserApiKeys(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("user/api-keys", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateGetWalletCryptoAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletCryptoAddress", args...)
+// PrivateGetWalletBalance returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetWalletBalance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("wallet/balance", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivateGetWalletCryptoAddressRecentDeposit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletCryptoAddressRecentDeposit", args...)
+// PrivateGetWalletBalanceCurrency returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetWalletBalanceCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/balance/{currency}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivateGetWalletCryptoAddressRecentWithdraw(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletCryptoAddressRecentWithdraw", args...)
+// PrivateGetWalletCryptoAddressWhiteList returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetWalletCryptoAddressWhiteList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/crypto/address/white-list", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivateGetWalletCryptoAddressCheckMine(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletCryptoAddressCheckMine", args...)
+// PrivateGetWalletCryptoAddress returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetWalletCryptoAddress(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("wallet/crypto/address", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivateGetWalletTransactions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletTransactions", args...)
+// PrivateGetWalletCryptoAddressRecentDeposit returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetWalletCryptoAddressRecentDeposit(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("wallet/crypto/address/recent-deposit", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivateGetWalletTransactionsTxId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletTransactionsTxId", args...)
+// PrivateGetWalletCryptoAddressRecentWithdraw returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetWalletCryptoAddressRecentWithdraw(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("wallet/crypto/address/recent-withdraw", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivateGetWalletCryptoFeeEstimate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletCryptoFeeEstimate", args...)
+// PrivateGetWalletCryptoAddressCheckMine returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetWalletCryptoAddressCheckMine(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/crypto/address/check-mine", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivateGetWalletAirdrops(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletAirdrops", args...)
+// PrivateGetWalletTransactions returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetWalletTransactions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("wallet/transactions", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivateGetWalletAmountLocks(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWalletAmountLocks", args...)
+// PrivateGetWalletTransactionsTxId returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetWalletTransactionsTxId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/transactions/{tx_id}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivateGetSubAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSubAccount", args...)
+// PrivateGetWalletCryptoFeeEstimate returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetWalletCryptoFeeEstimate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/crypto/fee/estimate", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivateGetSubAccountAcl(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSubAccountAcl", args...)
+// PrivateGetWalletCryptoFeeWithdrawHash returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetWalletCryptoFeeWithdrawHash(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/crypto/fee/withdraw/hash", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivateGetSubAccountBalanceSubAccID(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSubAccountBalanceSubAccID", args...)
+// PrivateGetWalletAirdrops returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetWalletAirdrops(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("wallet/airdrops", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivateGetSubAccountCryptoAddressSubAccIDCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSubAccountCryptoAddressSubAccIDCurrency", args...)
+// PrivateGetWalletAmountLocks returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetWalletAmountLocks(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("wallet/amount-locks", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivatePostSpotOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSpotOrder", args...)
+// PrivateGetSubAccount returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetSubAccount(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("sub-account", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivatePostSpotOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSpotOrderList", args...)
+// PrivateGetSubAccountAcl returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateGetSubAccountAcl(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("sub-account/acl", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivatePostMarginOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMarginOrder", args...)
+// PrivateGetSubAccountBalanceSubAccID returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetSubAccountBalanceSubAccID(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/balance/{subAccID}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivatePostMarginOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMarginOrderList", args...)
+// PrivateGetSubAccountCryptoAddressSubAccIDCurrency returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateGetSubAccountCryptoAddressSubAccIDCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/crypto/address/{subAccID}/{currency}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivatePostFuturesOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFuturesOrder", args...)
+// PrivatePostSpotOrder returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePostSpotOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("spot/order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivatePostFuturesOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFuturesOrderList", args...)
+// PrivatePostSpotOrderList returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivatePostSpotOrderList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("spot/order/list", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivatePostWalletCryptoAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWalletCryptoAddress", args...)
+// PrivatePostMarginOrder returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePostMarginOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivatePostWalletCryptoWithdraw(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWalletCryptoWithdraw", args...)
+// PrivatePostMarginOrderList returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivatePostMarginOrderList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/order/list", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivatePostWalletConvert(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWalletConvert", args...)
+// PrivatePostFuturesOrder returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePostFuturesOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("futures/order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivatePostWalletTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWalletTransfer", args...)
+// PrivatePostFuturesOrderList returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivatePostFuturesOrderList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("futures/order/list", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivatePostWalletInternalWithdraw(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWalletInternalWithdraw", args...)
+// PrivatePostWalletCryptoAddress returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePostWalletCryptoAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/crypto/address", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivatePostWalletCryptoCheckOffchainAvailable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWalletCryptoCheckOffchainAvailable", args...)
+// PrivatePostWalletCryptoWithdraw returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePostWalletCryptoWithdraw(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/crypto/withdraw", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivatePostWalletCryptoFeesEstimate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWalletCryptoFeesEstimate", args...)
+// PrivatePostWalletConvert returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivatePostWalletConvert(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("wallet/convert", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivatePostWalletAirdropsIdClaim(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWalletAirdropsIdClaim", args...)
+// PrivatePostWalletTransfer returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePostWalletTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/transfer", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivatePostSubAccountFreeze(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSubAccountFreeze", args...)
+// PrivatePostWalletInternalWithdraw returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePostWalletInternalWithdraw(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/internal/withdraw", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivatePostSubAccountActivate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSubAccountActivate", args...)
+// PrivatePostWalletCryptoCheckOffchainAvailable returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePostWalletCryptoCheckOffchainAvailable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/crypto/check-offchain-available", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivatePostSubAccountTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSubAccountTransfer", args...)
+// PrivatePostWalletCryptoFeesEstimate returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivatePostWalletCryptoFeesEstimate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("wallet/crypto/fees/estimate", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivatePostSubAccountAcl(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSubAccountAcl", args...)
+// PrivatePostWalletCryptoFeeEstimateBulk returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivatePostWalletCryptoFeeEstimateBulk(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("wallet/crypto/fee/estimate/bulk", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivatePatchSpotOrderClientOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePatchSpotOrderClientOrderId", args...)
+// PrivatePostWalletAirdropsIdClaim returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePostWalletAirdropsIdClaim(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/airdrops/{id}/claim", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *HitbtcCore) PrivatePatchMarginOrderClientOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePatchMarginOrderClientOrderId", args...)
+// PrivatePostSubAccountFreeze returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePostSubAccountFreeze(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/freeze", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivatePatchFuturesOrderClientOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePatchFuturesOrderClientOrderId", args...)
+// PrivatePostSubAccountActivate returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePostSubAccountActivate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/activate", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateDeleteSpotOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteSpotOrder", args...)
+// PrivatePostSubAccountTransfer returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePostSubAccountTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/transfer", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateDeleteSpotOrderClientOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteSpotOrderClientOrderId", args...)
+// PrivatePostSubAccountTransferSubToSuper returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePostSubAccountTransferSubToSuper(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/transfer/sub-to-super", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateDeleteMarginPosition(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteMarginPosition", args...)
+// PrivatePostSubAccountTransferSubToSub returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePostSubAccountTransferSubToSub(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/transfer/sub-to-sub", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateDeleteMarginPositionIsolatedSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteMarginPositionIsolatedSymbol", args...)
+// PrivatePostSubAccountAcl returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivatePostSubAccountAcl(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("sub-account/acl", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *HitbtcCore) PrivateDeleteMarginOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteMarginOrder", args...)
+// PrivatePatchSpotOrderClientOrderId returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePatchSpotOrderClientOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("spot/order/{client_order_id}", []string{"private"}, "PATCH", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateDeleteMarginOrderClientOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteMarginOrderClientOrderId", args...)
+// PrivatePatchMarginOrderClientOrderId returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePatchMarginOrderClientOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/order/{client_order_id}", []string{"private"}, "PATCH", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateDeleteFuturesPosition(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteFuturesPosition", args...)
+// PrivatePatchFuturesOrderClientOrderId returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePatchFuturesOrderClientOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("futures/order/{client_order_id}", []string{"private"}, "PATCH", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateDeleteFuturesPositionMarginModeSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteFuturesPositionMarginModeSymbol", args...)
+// PrivateDeleteSpotOrder returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateDeleteSpotOrder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("spot/order", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateDeleteFuturesOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteFuturesOrder", args...)
+// PrivateDeleteSpotOrderClientOrderId returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateDeleteSpotOrderClientOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("spot/order/{client_order_id}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateDeleteFuturesOrderClientOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteFuturesOrderClientOrderId", args...)
+// PrivateDeleteMarginPosition returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateDeleteMarginPosition(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/position", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivateDeleteWalletCryptoWithdrawId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteWalletCryptoWithdrawId", args...)
+// PrivateDeleteMarginPositionIsolatedSymbol returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateDeleteMarginPositionIsolatedSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/position/isolated/{symbol}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivatePutMarginAccountIsolatedSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePutMarginAccountIsolatedSymbol", args...)
+// PrivateDeleteMarginOrder returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateDeleteMarginOrder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("margin/order", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivatePutFuturesAccountIsolatedSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePutFuturesAccountIsolatedSymbol", args...)
+// PrivateDeleteMarginOrderClientOrderId returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateDeleteMarginOrderClientOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/order/{client_order_id}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HitbtcCore) PrivatePutWalletCryptoWithdrawId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePutWalletCryptoWithdrawId", args...)
+// PrivateDeleteFuturesPosition returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateDeleteFuturesPosition(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("futures/position", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateDeleteFuturesPositionMarginModeSymbol returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateDeleteFuturesPositionMarginModeSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("futures/position/{margin_mode}/{symbol}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateDeleteFuturesOrder returns a channel that yields a JSON array.
+func (this *Hitbtc) PrivateDeleteFuturesOrder(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("futures/order", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateDeleteFuturesOrderClientOrderId returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateDeleteFuturesOrderClientOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("futures/order/{client_order_id}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateDeleteWalletCryptoWithdrawId returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivateDeleteWalletCryptoWithdrawId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/crypto/withdraw/{id}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
+}
+
+// PrivatePutMarginAccountIsolatedSymbol returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePutMarginAccountIsolatedSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/account/isolated/{symbol}", []string{"private"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePutMarginSettingsAmm returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePutMarginSettingsAmm(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin-settings/amm", []string{"private"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
+}
+
+// PrivatePutMarginMarginSettingsAmr returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePutMarginMarginSettingsAmr(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/margin-settings/amr", []string{"private"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
+}
+
+// PrivatePutFuturesAccountIsolatedSymbol returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePutFuturesAccountIsolatedSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("futures/account/isolated/{symbol}", []string{"private"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePutFuturesMarginSettingsAmr returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePutFuturesMarginSettingsAmr(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("futures/margin-settings/amr", []string{"private"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
+}
+
+// PrivatePutWalletCryptoWithdrawId returns a channel that yields a JSON object.
+func (this *Hitbtc) PrivatePutWalletCryptoWithdrawId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wallet/crypto/withdraw/{id}", []string{"private"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }

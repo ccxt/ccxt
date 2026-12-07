@@ -17,12 +17,12 @@ from ccxt.test.exchange.base import test_shared_methods  # noqa E402
 
 async def test_fetch_margin_modes(exchange, skipped_properties, symbol):
     method = 'fetchMarginModes'
-    margin_modes = await exchange.fetch_margin_modes(['symbol'])
-    assert isinstance(margin_modes, dict), exchange.id + ' ' + method + ' ' + symbol + ' must return an object. ' + exchange.json(margin_modes)
+    margin_modes = await exchange.fetch_margin_modes([symbol])
+    test_shared_methods.assert_dictionary_response(exchange, method, margin_modes, symbol)
     margin_mode_keys = list(margin_modes.keys())
     test_shared_methods.assert_non_emtpy_array(exchange, skipped_properties, method, margin_modes, symbol)
     for i in range(0, len(margin_mode_keys)):
-        margin_mode = margin_modes[margin_mode_keys[i]]
+        margin_mode = exchange.safe_value(margin_modes, margin_mode_keys[i])
         test_shared_methods.assert_non_emtpy_array(exchange, skipped_properties, method, margin_mode, symbol)
         test_margin_mode(exchange, skipped_properties, method, margin_mode)
     return True

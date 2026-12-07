@@ -1,5 +1,4 @@
-import assert from 'assert';
-import { Exchange } from "../../../ccxt";
+import { Exchange } from "../../../ccxt.js";
 import testSharedMethods from './base/test.sharedMethods.js';
 
 async function testFeatures (exchange: Exchange, skippedProperties: object) {
@@ -10,7 +9,7 @@ async function testFeatures (exchange: Exchange, skippedProperties: object) {
     for (let i = 0; i < keys.length; i++) {
         testSharedMethods.assertInArray (exchange, skippedProperties, 'features', keys, i, marketTypes);
         const marketType = keys[i];
-        const value = features[marketType];
+        const value = exchange.safeDict (features, marketType);
         // assert (value !== undefined, 'exchange.features["' + marketType + '"] is undefined, that key should be either absent or have a value');
         if (value === undefined) {
             continue;
@@ -22,7 +21,7 @@ async function testFeatures (exchange: Exchange, skippedProperties: object) {
             for (let j = 0; j < subKeys.length; j++) {
                 const subKey = subKeys[j];
                 testSharedMethods.assertInArray (exchange, skippedProperties, 'features', subKeys, j, subTypes);
-                const subValue = value[subKey];
+                const subValue = exchange.safeDict (value, subKey);
                 // sometimes it might not be available for exchange, eg. future>inverse)
                 if (subValue !== undefined) {
                     testFeaturesInner (exchange, skippedProperties, subValue);

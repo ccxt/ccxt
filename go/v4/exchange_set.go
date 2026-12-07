@@ -1,186 +1,220 @@
 package ccxt
 
-import "sync"
-
-func (this *Exchange) SetEnableRateLimit(rateLimit bool) {
+func (this *BaseExchange) SetEnableRateLimit(rateLimit bool) {
 	this.EnableRateLimit = rateLimit
 }
 
-func (this *Exchange) GetSymbols() []string {
+func (this *BaseExchange) GetSymbols() []string {
 	return this.Symbols
 }
 
-func (this *Exchange) GetAlias() interface{} {
+func (this *BaseExchange) GetAlias() bool {
 	return this.Alias
 }
 
-func (this *Exchange) GetTimeframes() map[string]interface{} {
+func (this *BaseExchange) GetTimeframes() map[string]any {
 	return this.Timeframes
 }
 
-func (this *Exchange) GetFeatures() map[string]interface{} {
+func (this *BaseExchange) GetFeatures() map[string]any {
 	return this.Features
 }
 
-func (this *Exchange) GetRequiredCredentials() map[string]interface{} {
+func (this *BaseExchange) GetRequiredCredentials() map[string]any {
 	return this.RequiredCredentials
 }
 
-func (this *Exchange) GetLast_request_url() interface{} {
-	return this.Last_request_url
+func (this *BaseExchange) GetLast_request_url() string {
+	if u, ok := derefScalar(this.readRequestBook().requestUrl).(string); ok {
+		return u
+	}
+	return ""
 }
 
-func (this *Exchange) GetLast_request_body() interface{} {
-	return this.Last_request_body
+func (this *BaseExchange) GetLast_request_body() *string {
+	if b, ok := derefScalar(this.readRequestBook().requestBody).(string); ok {
+		return &b
+	}
+	return nil
 }
 
-func (this *Exchange) SetProxyUrl(proxyUrl interface{}) {
+func (this *BaseExchange) SetProxyUrl(proxyUrl any) {
+	proxyUrl = derefScalar(proxyUrl) // generated callers may pass typed pointers; a typed nil is an absent value
+	if proxyUrl == nil {
+		return
+	}
 	this.ProxyUrl = proxyUrl.(string)
 }
 
-func (this *Exchange) SetSocksProxy(proxyUrl interface{}) {
+func (this *BaseExchange) SetSocksProxy(proxyUrl any) {
+	proxyUrl = derefScalar(proxyUrl) // generated callers may pass typed pointers; a typed nil is an absent value
+	if proxyUrl == nil {
+		return
+	}
 	this.SocksProxy = proxyUrl.(string)
 }
 
-func (this *Exchange) GetLast_request_headers() map[string]interface{} {
-	return this.Last_request_headers.(map[string]interface{})
+func (this *BaseExchange) GetLast_request_headers() map[string]any {
+	headers, _ := this.readRequestBook().requestHeaders.(map[string]any)
+	return headers
 }
 
-func (this *Exchange) GetLast_response_headers() map[string]interface{} {
-	return this.Last_response_headers.(map[string]interface{})
+func (this *BaseExchange) GetLast_response_headers() map[string]any {
+	headers, _ := this.readRequestBook().responseHeaders.(map[string]any)
+	return headers
 }
 
-func (this *Exchange) GetLastResponseHeaders() map[string]interface{} {
-	return this.Last_response_headers.(map[string]interface{})
+func (this *BaseExchange) GetLastResponseHeaders() map[string]any {
+	headers, _ := this.readRequestBook().responseHeaders.(map[string]any)
+	return headers
 }
 
-func (this *Exchange) GetId() string {
+func (this *BaseExchange) SetFetchHistoryCacheSize(size int) {
+	this.FetchHistoryCacheSize = size
+}
+
+func (this *BaseExchange) GetId() string {
 	return this.Id
 }
 
-func (this *Exchange) GetHas() map[string]interface{} {
+func (this *BaseExchange) GetHas() map[string]any {
 	return this.Has
 }
 
-func (this *Exchange) GetOptions() *sync.Map {
+func (this *BaseExchange) GetOptions() map[string]any {
 	return this.Options
 }
 
-func (this *Exchange) GetHostname() string {
+func (this *BaseExchange) GetHostname() string {
 	return this.Hostname
 }
 
-func (this *Exchange) GetUrls() interface{} {
+func (this *BaseExchange) GetUrls() any {
 	return this.Urls
 }
 
-func (this *Exchange) GetApi() map[string]interface{} {
+func (this *BaseExchange) GetApi() map[string]any {
 	return this.Api
 }
 
-func (this *Exchange) GetCurrencies() *sync.Map {
+func (this *BaseExchange) GetCurrencies() map[string]any {
 	return this.Currencies
 }
 
-func (this *Exchange) GetMarkets() *sync.Map {
+func (this *BaseExchange) GetMarkets() map[string]any {
 	return this.Markets
 }
 
-func (this *Exchange) SetPrivateKey(privateKey interface{}) {
-	this.PrivateKey = privateKey.(string)
+func (this *BaseExchange) GetNetworkAliases() map[string]any {
+	return this.NetworkAliases
 }
 
-func (this *Exchange) SetAccountId(accountId interface{}) {
-	this.AccountId = accountId.(string)
+func (this *BaseExchange) SetPrivateKey(privateKey string) {
+	this.PrivateKey = privateKey
 }
 
-func (this *Exchange) SetWalletAddress(publicKey interface{}) {
-	this.WalletAddress = publicKey.(string)
+func (this *BaseExchange) SetAccountId(accountId string) {
+	this.AccountId = accountId
 }
 
-func (this *Exchange) SetCurrencies(currencies interface{}) {
-	this.Currencies = this.MapToSafeMap(currencies.(map[string]interface{}))
+func (this *BaseExchange) SetWalletAddress(publicKey string) {
+	this.WalletAddress = publicKey
 }
 
-func (this *Exchange) SetPassword(password interface{}) {
-	if password == nil {
+func (this *BaseExchange) SetCurrencies(currencies any) {
+	currencies = derefScalar(currencies) // generated callers may pass typed pointers; a typed nil is an absent value
+	if currencies == nil {
 		return
 	}
-	this.Password = password.(string)
+	this.Currencies = this.Extend(currencies)
+	this.RefreshCurrenciesViews()
 }
 
-func (this *Exchange) SetHttpProxy(httpProxy interface{}) {
+func (this *BaseExchange) SetPassword(password string) {
+	this.Password = password
+}
+
+func (this *BaseExchange) SetHttpProxy(httpProxy any) {
+	httpProxy = derefScalar(httpProxy) // generated callers may pass typed pointers; a typed nil is an absent value
 	this.HttpProxy = httpProxy
 }
 
-func (this *Exchange) SetHttpsProxy(httpProxy interface{}) {
+func (this *BaseExchange) SetHttpsProxy(httpProxy any) {
+	httpProxy = derefScalar(httpProxy) // generated callers may pass typed pointers; a typed nil is an absent value
 	this.HttpsProxy = httpProxy
 }
 
-func (this *Exchange) SetUid(uid interface{}) {
-	if uid == nil {
-		return
-	}
-	this.Uid = uid.(string)
+func (this *BaseExchange) SetUid(uid string) {
+	this.Uid = uid
 }
 
-func (this *Exchange) SetTimeout(timeout interface{}) {
-	this.Timeout = timeout.(int64)
+func (this *BaseExchange) SetTimeout(timeout int64) {
+	this.Timeout = timeout
 }
 
-func (this *Exchange) SetSecret(secret interface{}) {
-	this.Secret = secret.(string)
+func (this *BaseExchange) SetSecret(secret string) {
+	this.Secret = secret
 }
 
-func (this *Exchange) SetApiKey(apiKey interface{}) {
-	this.ApiKey = apiKey.(string)
+func (this *BaseExchange) SetToken(token string) {
+	this.Token = token
 }
 
-func (this *Exchange) SetAccounts(accounts interface{}) {
-	this.Accounts = accounts
+func (this *BaseExchange) SetApiKey(apiKey string) {
+	this.ApiKey = apiKey
 }
 
-func (this *Exchange) SetOptions(options interface{}) {
-	this.Options = this.MapToSafeMap(options.(map[string]interface{}))
+func (this *BaseExchange) SetAccounts(accounts any) {
+	this.Accounts, _ = accounts.([]any) // a non-list (or absent) value leaves no accounts
 }
 
-func (this *Exchange) SetWssProxy(wssProxy interface{}) {
+func (this *BaseExchange) SetOptions(options map[string]any) {
+	this.Options = options
+}
+
+func (this *BaseExchange) SetWssProxy(wssProxy *string) {
 	if wssProxy == nil {
 		return
 	}
-	this.WssProxy = wssProxy.(string)
+	this.WssProxy = *wssProxy
 }
 
-func (this *Exchange) SetWsProxy(wsProxy interface{}) {
+func (this *BaseExchange) SetWsProxy(wsProxy *string) {
 	if wsProxy == nil {
 		return
 	}
-	this.WsProxy = wsProxy.(string)
+	this.WsProxy = *wsProxy
 }
 
-func (this *Exchange) SetFetchResponse(fetchResponse interface{}) {
+func (this *BaseExchange) SetFetchResponse(fetchResponse any) {
+	fetchResponse = derefScalar(fetchResponse) // generated callers may pass typed pointers; a typed nil is an absent value
 	this.FetchResponse = fetchResponse
+	this.FetchResponseByUrl = nil // a plain body (or the nil reset) drops any url-keyed mock
 }
 
-func (this *Exchange) SetVerbose(verbose interface{}) {
-	this.Verbose = verbose.(bool)
+// SetFetchResponseByUrl serves a body per url fragment for methods that call several
+// endpoints; one shared body cannot cover two endpoints of different declared shapes.
+func (this *BaseExchange) SetFetchResponseByUrl(responsesByUrl any) {
+	this.FetchResponseByUrl = responsesByUrl
 }
 
-func (this *Exchange) GetCache() *sync.Map {
-	return &this.methodCache
+func (this *BaseExchange) SetVerbose(verbose bool) {
+	this.Verbose = verbose
 }
 
-func (this *Exchange) GetItf() interface{} {
+// GetCache returns the published reflection method table for this exchange object.
+func (this *BaseExchange) GetCache() map[string]any {
+	return this.methodsFor(this.Itf)
+}
+
+func (this *BaseExchange) GetItf() any {
 	return this.Itf
 }
 
-func (this *Exchange) GetReturnResponseHeaders() bool {
+func (this *BaseExchange) GetReturnResponseHeaders() bool {
 	return this.ReturnResponseHeaders
 }
 
-func (this *Exchange) SetReturnResponseHeaders(val interface{}) {
-	if val == nil {
-		return
-	}
-	this.ReturnResponseHeaders = val.(bool)
+func (this *BaseExchange) SetReturnResponseHeaders(val bool) {
+	this.ReturnResponseHeaders = val
 }

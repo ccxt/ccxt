@@ -18,7 +18,8 @@ function tco_debug($exchange, $symbol, $message) {
     $debug_create_order = true;
     if ($debug_create_order) {
         // for c# fix, extra step to convert them to string
-        var_dump(' >>>>> testCreateOrder [', ((string) ($exchange['id'])), ' : ', $symbol, '] ', $message);
+        $msg = ' >>>>> testCreateOrder [' . ((string) ($exchange['id'])) . ' : ' . $symbol . '] ' . $message;
+        var_dump($msg);
     }
     return true;
 }
@@ -28,34 +29,42 @@ function tco_debug($exchange, $symbol, $message) {
 function test_create_order($exchange, $skipped_properties, $symbol) {
     return Async\async(function () use ($exchange, $skipped_properties, $symbol) {
         $log_prefix = log_template($exchange, 'createOrder', [$symbol]);
-        assert($exchange->has['cancelOrder'] || $exchange->has['cancelOrders'] || $exchange->has['cancelAllOrders'], $log_prefix . ' does not have cancelOrder|cancelOrders|canelAllOrders method, which is needed to make tests for `createOrder` method. Skipping the test...');
+        $has_cancel_order = ($exchange->has['cancelOrder'] !== null) && ($exchange->has['cancelOrder'] !== false);
+        $has_cancel_orders = ($exchange->has['cancelOrders'] !== null) && ($exchange->has['cancelOrders'] !== false);
+        $has_cancel_all_orders = ($exchange->has['cancelAllOrders'] !== null) && ($exchange->has['cancelAllOrders'] !== false);
+        assert($has_cancel_order || $has_cancel_orders || $has_cancel_all_orders, $log_prefix . ' does not have cancelOrder|cancelOrders|canelAllOrders method, which is needed to make tests for `createOrder` method. Skipping the test...');
         // pre-define some coefficients, which will be used down below
         $limit_price_safety_multiplier_from_median = 1.045; // todo: when this https://github.com/ccxt/ccxt/issues/22442 is implemented, we'll remove hardcoded value. atm 5% is enough
         $market = $exchange->market($symbol);
-        $is_swap_future = $market['swap'] || $market['future'];
-        assert($exchange->has['fetchBalance'], $log_prefix . ' does not have fetchBalance() method, which is needed to make tests for `createOrder` method. Skipping the test...');
-        $balance = Async\await($exchange->fetch_balance());
-        $initial_base_balance = $balance[$market['base']]['free'];
-        $initial_quote_balance = $balance[$market['quote']]['free'];
+        $is_swap_future = ($market['swap'] === true) || ($market['future'] === true);
+        $has_fetch_balance = ($exchange->has['fetchBalance'] !== null) && ($exchange->has['fetchBalance'] !== false);
+        assert($has_fetch_balance, $log_prefix . ' does not have fetchBalance() method, which is needed to make tests for `createOrder` method. Skipping the test...');
+        $balance = \React\Async\await($exchange->fetch_balance());
+        $base_balance = $exchange->safe_dict($balance, $market['base'], array());
+        $quote_balance = $exchange->safe_dict($balance, $market['quote'], array());
+        $initial_base_balance = $base_balance['free'];
+        $initial_quote_balance = $quote_balance['free'];
         assert($initial_quote_balance !== null, $log_prefix . ' - testing account not have balance of' . $market['quote'] . ' in fetchBalance() which is required to test');
         tco_debug($exchange, $symbol, 'fetched balance for ' . $symbol . ' : ' . ((string) $initial_base_balance) . ' ' . $market['base'] . '/' . $initial_quote_balance . ' ' . $market['quote']);
-        [$best_bid, $best_ask] = Async\await(fetch_best_bid_ask($exchange, 'createOrder', $symbol));
+        $best_bid_ask = \React\Async\await(fetch_best_bid_ask($exchange, 'createOrder', $symbol));
+        $best_bid = $exchange->safe_number($best_bid_ask, 0, 0);
+        $best_ask = $exchange->safe_number($best_bid_ask, 1, 0);
         // **************** [Scenario 1 - START] **************** //
         tco_debug($exchange, $symbol, '### SCENARIO 1 ###');
         // create a "limit order" which IS GUARANTEED not to have a fill (i.e. being far from the real price)
-        Async\await(tco_create_unfillable_order($exchange, $market, $log_prefix, $skipped_properties, $best_bid, $best_ask, $limit_price_safety_multiplier_from_median, 'buy', null));
+        \React\Async\await(tco_create_unfillable_order($exchange, $market, $log_prefix, $skipped_properties, $best_bid, $best_ask, $limit_price_safety_multiplier_from_median, 'buy'));
         if ($is_swap_future) {
             // for swap markets, we test sell orders too
-            Async\await(tco_create_unfillable_order($exchange, $market, $log_prefix, $skipped_properties, $best_bid, $best_ask, $limit_price_safety_multiplier_from_median, 'sell', null));
+            \React\Async\await(tco_create_unfillable_order($exchange, $market, $log_prefix, $skipped_properties, $best_bid, $best_ask, $limit_price_safety_multiplier_from_median, 'sell'));
         }
         tco_debug($exchange, $symbol, '### SCENARIO 1 PASSED ###');
         // **************** [Scenario 2 - START] **************** //
         tco_debug($exchange, $symbol, '### SCENARIO 2 ###');
         // create an order which IS GUARANTEED to have a fill (full or partial)
-        Async\await(tco_create_fillable_order($exchange, $market, $log_prefix, $skipped_properties, $best_bid, $best_ask, $limit_price_safety_multiplier_from_median, 'buy', null));
+        \React\Async\await(tco_create_fillable_order($exchange, $market, $log_prefix, $skipped_properties, $best_bid, $best_ask, $limit_price_safety_multiplier_from_median, 'buy'));
         if ($is_swap_future) {
             // for swap markets, we test sell orders too
-            Async\await(tco_create_fillable_order($exchange, $market, $log_prefix, $skipped_properties, $best_bid, $best_ask, $limit_price_safety_multiplier_from_median, 'sell', null));
+            \React\Async\await(tco_create_fillable_order($exchange, $market, $log_prefix, $skipped_properties, $best_bid, $best_ask, $limit_price_safety_multiplier_from_median, 'sell'));
         }
         tco_debug($exchange, $symbol, '### SCENARIO 2 PASSED ###');
         // **************** [Scenario 3 - START] **************** //
@@ -75,8 +84,8 @@ function tco_create_unfillable_order($exchange, $market, $log_prefix, $skipped_p
         try {
             $symbol = $market['symbol'];
             $minimun_prices = $exchange->safe_dict($market['limits'], 'price', array());
-            $minimum_price = $minimun_prices['min'];
-            $maximum_price = $minimun_prices['max'];
+            $minimum_price = $exchange->safe_number($minimun_prices, 'min');
+            $maximum_price = $exchange->safe_number($minimun_prices, 'max');
             $limit_buy_price_non_fillable = $best_bid / $limit_price_safety_multiplier_from_median;
             if ($minimum_price !== null && $limit_buy_price_non_fillable < $minimum_price) {
                 $limit_buy_price_non_fillable = $minimum_price;
@@ -88,12 +97,12 @@ function tco_create_unfillable_order($exchange, $market, $log_prefix, $skipped_p
             $created_order = null;
             if ($buy_or_sell === 'buy') {
                 $order_amount = tco_get_minimum_amount_for_limit_price($exchange, $market, $limit_buy_price_non_fillable, $predefined_amount);
-                $created_order = Async\await(tco_create_order_safe($exchange, $symbol, 'limit', 'buy', $order_amount, $limit_buy_price_non_fillable, array(), $skipped_properties));
+                $created_order = \React\Async\await(tco_create_order_safe($exchange, $symbol, 'limit', 'buy', $order_amount, $limit_buy_price_non_fillable, array(), $skipped_properties));
             } else {
                 $order_amount = tco_get_minimum_amount_for_limit_price($exchange, $market, $limit_sell_price_non_fillable, $predefined_amount);
-                $created_order = Async\await(tco_create_order_safe($exchange, $symbol, 'limit', 'sell', $order_amount, $limit_sell_price_non_fillable, array(), $skipped_properties));
+                $created_order = \React\Async\await(tco_create_order_safe($exchange, $symbol, 'limit', 'sell', $order_amount, $limit_sell_price_non_fillable, array(), $skipped_properties));
             }
-            $fetched_order = Async\await(fetch_order($exchange, $symbol, $created_order['id'], $skipped_properties));
+            $fetched_order = \React\Async\await(fetch_order($exchange, $symbol, $created_order['id'], $skipped_properties));
             if ($fetched_order !== null) {
                 test_order($exchange, $skipped_properties, 'createOrder', $fetched_order, $symbol, $exchange->milliseconds());
             }
@@ -101,9 +110,9 @@ function tco_create_unfillable_order($exchange, $market, $log_prefix, $skipped_p
             assert_order_state($exchange, $skipped_properties, 'fetchedOrder', $fetched_order, 'open', true);
             assert_in_array($exchange, $skipped_properties, 'createdOrder', $created_order, 'side', [null, $buy_or_sell]);
             assert_in_array($exchange, $skipped_properties, 'fetchedOrder', $fetched_order, 'side', [null, $buy_or_sell]);
-            Async\await(tco_cancel_order($exchange, $symbol, $created_order['id']));
+            \React\Async\await(tco_cancel_order($exchange, $symbol, $created_order['id']));
         } catch(\Throwable $e) {
-            throw new Error($log_prefix . ' failed for Scenario 1: ' . ((string) $e));
+            throw new Exception($log_prefix . ' failed for Scenario 1: ' . ((string) $e));
         }
         return true;
     }) ();
@@ -121,7 +130,7 @@ function tco_create_fillable_order($exchange, $market, $log_prefix, $skipped_pro
     // as we want to close position, we should use 'reduceOnly' to ensure we don't open a margined position accidentally, because some exchanges might have automatically enabled margin-mode (on spot) or hedge-mode (on contracts)
     return Async\async(function () use ($exchange, $market, $log_prefix, $skipped_properties, $best_bid, $best_ask, $limit_price_safety_multiplier_from_median, $buy_or_sell_string, $predefined_amount) {
         try {
-            $is_swap_future = $market['swap'] || $market['future'];
+            $is_swap_future = ($market['swap'] === true) || ($market['future'] === true);
             $is_buy = ($buy_or_sell_string === 'buy');
             $entry_side = $is_buy ? 'buy' : 'sell';
             $exit_side = $is_buy ? 'sell' : 'buy';
@@ -129,20 +138,23 @@ function tco_create_fillable_order($exchange, $market, $log_prefix, $skipped_pro
             $exitorder_price = $is_buy ? $best_bid / $limit_price_safety_multiplier_from_median : $best_ask * $limit_price_safety_multiplier_from_median; // todo revise: (tcoMininumCost (exchange, market) / amountToClose) / limitPriceSafetyMultiplierFromMedian;
             $symbol = $market['symbol'];
             $entry_amount = tco_get_minimum_amount_for_limit_price($exchange, $market, $entryorder_price);
-            $entryorder_filled = Async\await(tco_create_order_safe($exchange, $symbol, 'limit', $entry_side, $entry_amount, $entryorder_price, array(), $skipped_properties));
-            Async\await(tco_try_cancel_order($exchange, $symbol, $entryorder_filled, $skipped_properties));
-            $entryorder_fetched = Async\await(fetch_order($exchange, $symbol, $entryorder_filled['id'], $skipped_properties));
+            $entryorder_filled = \React\Async\await(tco_create_order_safe($exchange, $symbol, 'limit', $entry_side, $entry_amount, $entryorder_price, array(), $skipped_properties));
+            \React\Async\await(tco_try_cancel_order($exchange, $symbol, $entryorder_filled, $skipped_properties));
+            $entryorder_id = $exchange->safe_string($entryorder_filled, 'id');
+            $entryorder_fetched = \React\Async\await(fetch_order($exchange, $symbol, $entryorder_id, $skipped_properties));
             tco_assert_filled_order($exchange, $market, $log_prefix, $skipped_properties, $entryorder_filled, $entryorder_fetched, $entry_side, $entry_amount);
-            $amount_to_close = $exchange->parse_to_numeric($exchange->safe_string($entryorder_fetched, 'filled'));
+            $amount_to_close = $exchange->safe_number($entryorder_fetched, 'filled');
             $params = array();
             if ($is_swap_future) {
                 $params['reduceOnly'] = true;
             }
-            $exitorder_filled = Async\await(tco_create_order_safe($exchange, $symbol, 'market', $exit_side, $amount_to_close, ($market['spot'] ? null : $exitorder_price), $params, $skipped_properties));
-            $exitorder_fetched = Async\await(fetch_order($exchange, $symbol, $exitorder_filled['id'], $skipped_properties));
+            $exitorder_price_arg = ($market['spot'] === true) ? null : $exitorder_price;
+            $exitorder_filled = \React\Async\await(tco_create_order_safe($exchange, $symbol, 'market', $exit_side, $amount_to_close, $exitorder_price_arg, $params, $skipped_properties));
+            $exitorder_id = $exchange->safe_string($exitorder_filled, 'id');
+            $exitorder_fetched = \React\Async\await(fetch_order($exchange, $symbol, $exitorder_id, $skipped_properties));
             tco_assert_filled_order($exchange, $market, $log_prefix, $skipped_properties, $exitorder_filled, $exitorder_fetched, $exit_side, $amount_to_close);
         } catch(\Throwable $e) {
-            throw new Error('failed for Scenario 2: ' . ((string) $e));
+            throw new Exception('failed for Scenario 2: ' . ((string) $e));
         }
         return true;
     }) ();
@@ -177,14 +189,14 @@ function tco_cancel_order($exchange, $symbol, $order_id = null) {
         $log_prefix = log_template($exchange, 'createOrder', [$symbol]);
         $used_method = '';
         $cancel_result = null;
-        if ($exchange->has['cancelOrder'] && $order_id !== null) {
+        if (($exchange->has['cancelOrder'] !== null) && ($exchange->has['cancelOrder'] !== false) && ($order_id !== null)) {
             $used_method = 'cancelOrder';
-            $cancel_result = Async\await($exchange->cancel_order($order_id, $symbol));
-        } elseif ($exchange->has['cancelAllOrders']) {
+            $cancel_result = \React\Async\await($exchange->cancel_order($order_id, $symbol));
+        } elseif (($exchange->has['cancelAllOrders'] !== null) && ($exchange->has['cancelAllOrders'] !== false)) {
             $used_method = 'cancelAllOrders';
-            $cancel_result = Async\await($exchange->cancel_all_orders($symbol));
-        } elseif ($exchange->has['cancelOrders']) {
-            throw new Error($log_prefix . ' cancelOrders method is not unified yet, coming soon...');
+            $cancel_result = \React\Async\await($exchange->cancel_all_orders($symbol));
+        } elseif (($exchange->has['cancelOrders'] !== null) && ($exchange->has['cancelOrders'] !== false)) {
+            throw new Exception($log_prefix . ' cancelOrders method is not unified yet, coming soon...');
         }
         tco_debug($exchange, $symbol, 'canceled order using ' . $used_method . ':' . $cancel_result['id']);
         // todo:
@@ -197,16 +209,16 @@ function tco_cancel_order($exchange, $symbol, $order_id = null) {
 
 // ----------------------------------------------------------------------------
 // ----------------------------------------------------------------------------
-function tco_create_order_safe($exchange, $symbol, $order_type, $side, $amount, $price = null, $params = array(), $skipped_properties = array()) {
+function tco_create_order_safe($exchange, $symbol, $order_type, $side, $amount, $price, $params, $skipped_properties) {
     return Async\async(function () use ($exchange, $symbol, $order_type, $side, $amount, $price, $params, $skipped_properties) {
         tco_debug($exchange, $symbol, 'Executing createOrder ' . $order_type . ' ' . $side . ' ' . $amount . ' ' . $price . ' ' . $exchange->json($params));
-        $order = Async\await($exchange->create_order($symbol, $order_type, $side, $amount, $price, $params));
+        $order = \React\Async\await($exchange->create_order($symbol, $order_type, $side, $amount, $price, $params));
         try {
             test_order($exchange, $skipped_properties, 'createOrder', $order, $symbol, round(microtime(true) * 1000));
         } catch(\Throwable $e) {
             if ($order_type !== 'market') {
                 // if it was limit order, try to cancel it before exiting the script
-                Async\await(tco_try_cancel_order($exchange, $symbol, $order, $skipped_properties));
+                \React\Async\await(tco_try_cancel_order($exchange, $symbol, $order, $skipped_properties));
             }
             throw $e;
         }
@@ -240,7 +252,7 @@ function tco_get_minimum_amount_for_limit_price($exchange, $market, $price, $pre
     $minimum_cost = tco_mininum_cost($exchange, $market);
     $final_amount = $minimum_amount;
     if ($minimum_cost !== null) {
-        if ($final_amount * $price < $minimum_cost) {
+        if ($minimum_amount * $price < $minimum_cost) {
             $final_amount = $minimum_cost / $price;
         }
     }
@@ -260,20 +272,24 @@ function tco_get_minimum_amount_for_limit_price($exchange, $market, $price, $pre
     }
     $final_amount = $final_amount + $amount_precision;
     $final_amount = $final_amount * 1.1; // add around 10% to ensure "cost" is enough
-    $final_amount = floatval($exchange->decimal_to_precision($final_amount, 2, $market['precision']['amount'], $exchange->precisionMode)); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
+    $final_amount = floatval($exchange->decimal_to_precision($final_amount, 2, $exchange->safe_value($market['precision'], 'amount'), $exchange->precisionMode)); // 2 stands for ROUND_UP constant, 0 stands for TRUNCATE
     return $final_amount;
 }
 
 
 function tco_try_cancel_order($exchange, $symbol, $order, $skipped_properties) {
     return Async\async(function () use ($exchange, $symbol, $order, $skipped_properties) {
-        $order_fetched = Async\await(fetch_order($exchange, $symbol, $order['id'], $skipped_properties));
+        $order_id = $exchange->safe_string($order, 'id');
+        $order_fetched = \React\Async\await(fetch_order($exchange, $symbol, $order_id, $skipped_properties));
+        if ($order_fetched === null) {
+            return true;
+        }
         $needs_cancel = $exchange->in_array($order_fetched['status'], ['open', 'pending', null]);
         // if it was not reported as closed/filled, then try to cancel it
-        if ($needs_cancel) {
+        if ($needs_cancel === true) {
             tco_debug($exchange, $symbol, 'trying to cancel the remaining amount of partially filled order...');
             try {
-                Async\await(tco_cancel_order($exchange, $symbol, $order['id']));
+                \React\Async\await(tco_cancel_order($exchange, $symbol, $order_id));
             } catch(\Throwable $e) {
                 // order might have been closed/filled already, before 'cancelOrder' call reaches server, so it is tolerable, we don't throw exception
                 tco_debug($exchange, $symbol, ' a moment ago order was reported as pending, but could not be cancelled at this moment. Exception message: ' . ((string) $e));

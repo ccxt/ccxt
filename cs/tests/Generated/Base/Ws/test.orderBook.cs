@@ -8,14 +8,14 @@ public partial class BaseTest
 {
         public void testWsOrderBook()
         {
-            object orderBookInput = new Dictionary<string, object>() {
+            Dictionary<string, object> orderBookInput = new Dictionary<string, object>() {
                 { "bids", new List<object>() {new List<object>() {10, 10}, new List<object>() {9.1, 11}, new List<object>() {8.2, 12}, new List<object>() {7.3, 13}, new List<object>() {6.4, 14}, new List<object>() {4.5, 13}, new List<object>() {4.5, 0}} },
                 { "asks", new List<object>() {new List<object>() {16.6, 10}, new List<object>() {15.5, 11}, new List<object>() {14.4, 12}, new List<object>() {13.3, 13}, new List<object>() {12.2, 14}, new List<object>() {11.1, 13}} },
                 { "timestamp", 1574827239000 },
                 { "nonce", 69 },
                 { "symbol", null },
             };
-            object orderBookTarget = new Dictionary<string, object>() {
+            Dictionary<string, object> orderBookTarget = new Dictionary<string, object>() {
                 { "bids", new List<object>() {new List<object>() {10, 10}, new List<object>() {9.1, 11}, new List<object>() {8.2, 12}, new List<object>() {7.3, 13}, new List<object>() {6.4, 14}} },
                 { "asks", new List<object>() {new List<object>() {11.1, 13}, new List<object>() {12.2, 14}, new List<object>() {13.3, 13}, new List<object>() {14.4, 12}, new List<object>() {15.5, 11}, new List<object>() {16.6, 10}} },
                 { "timestamp", 1574827239000 },
@@ -23,7 +23,7 @@ public partial class BaseTest
                 { "nonce", 69 },
                 { "symbol", null },
             };
-            object storeBid = new Dictionary<string, object>() {
+            Dictionary<string, object> storeBid = new Dictionary<string, object>() {
                 { "bids", new List<object>() {new List<object>() {10, 10}, new List<object>() {9.1, 11}, new List<object>() {8.2, 12}, new List<object>() {7.3, 13}, new List<object>() {6.4, 14}, new List<object>() {3, 4}} },
                 { "asks", new List<object>() {new List<object>() {11.1, 13}, new List<object>() {12.2, 14}, new List<object>() {13.3, 13}, new List<object>() {14.4, 12}, new List<object>() {15.5, 11}, new List<object>() {16.6, 10}} },
                 { "timestamp", 1574827239000 },
@@ -31,7 +31,7 @@ public partial class BaseTest
                 { "nonce", 69 },
                 { "symbol", null },
             };
-            object limitedOrderBookTarget = new Dictionary<string, object>() {
+            Dictionary<string, object> limitedOrderBookTarget = new Dictionary<string, object>() {
                 { "bids", new List<object>() {new List<object>() {10, 10}, new List<object>() {9.1, 11}, new List<object>() {8.2, 12}, new List<object>() {7.3, 13}, new List<object>() {6.4, 14}} },
                 { "asks", new List<object>() {new List<object>() {11.1, 13}, new List<object>() {12.2, 14}, new List<object>() {13.3, 13}, new List<object>() {14.4, 12}, new List<object>() {15.5, 11}} },
                 { "timestamp", 1574827239000 },
@@ -39,7 +39,7 @@ public partial class BaseTest
                 { "nonce", 69 },
                 { "symbol", null },
             };
-            object limitedDeletedOrderBookTarget = new Dictionary<string, object>() {
+            Dictionary<string, object> limitedDeletedOrderBookTarget = new Dictionary<string, object>() {
                 { "bids", new List<object>() {new List<object>() {10, 10}, new List<object>() {9.1, 11}, new List<object>() {8.2, 12}, new List<object>() {7.3, 13}, new List<object>() {6.4, 14}} },
                 { "asks", new List<object>() {new List<object>() {11.1, 13}, new List<object>() {12.2, 14}, new List<object>() {13.3, 13}, new List<object>() {14.4, 12}} },
                 { "timestamp", 1574827239000 },
@@ -47,14 +47,14 @@ public partial class BaseTest
                 { "nonce", 69 },
                 { "symbol", null },
             };
-            object indexedOrderBookInput = new Dictionary<string, object>() {
+            Dictionary<string, object> indexedOrderBookInput = new Dictionary<string, object>() {
                 { "bids", new List<object>() {new List<object>() {10, 10, "1234"}, new List<object>() {9.1, 11, "1235"}, new List<object>() {8.2, 12, "1236"}, new List<object>() {7.3, 13, "1237"}, new List<object>() {6.4, 14, "1238"}, new List<object>() {4.5, 13, "1239"}} },
                 { "asks", new List<object>() {new List<object>() {16.6, 10, "1240"}, new List<object>() {15.5, 11, "1241"}, new List<object>() {14.4, 12, "1242"}, new List<object>() {13.3, 13, "1243"}, new List<object>() {12.2, 14, "1244"}, new List<object>() {11.1, 13, "1244"}} },
                 { "timestamp", 1574827239000 },
                 { "nonce", 69 },
                 { "symbol", null },
             };
-            object indexedOrderBookTarget = new Dictionary<string, object>() {
+            Dictionary<string, object> indexedOrderBookTarget = new Dictionary<string, object>() {
                 { "bids", new List<object>() {new List<object>() {10, 10, "1234"}, new List<object>() {9.1, 11, "1235"}, new List<object>() {8.2, 12, "1236"}, new List<object>() {7.3, 13, "1237"}, new List<object>() {6.4, 14, "1238"}, new List<object>() {4.5, 13, "1239"}} },
                 { "asks", new List<object>() {new List<object>() {11.1, 13, "1244"}, new List<object>() {13.3, 13, "1243"}, new List<object>() {14.4, 12, "1242"}, new List<object>() {15.5, 11, "1241"}, new List<object>() {16.6, 10, "1240"}} },
                 { "timestamp", 1574827239000 },
@@ -62,7 +62,7 @@ public partial class BaseTest
                 { "nonce", 69 },
                 { "symbol", null },
             };
-            object limitedIndexedOrderBookTarget = new Dictionary<string, object>() {
+            Dictionary<string, object> limitedIndexedOrderBookTarget = new Dictionary<string, object>() {
                 { "bids", new List<object>() {new List<object>() {10, 10, "1234"}, new List<object>() {9.1, 11, "1235"}, new List<object>() {8.2, 12, "1236"}, new List<object>() {7.3, 13, "1237"}, new List<object>() {6.4, 14, "1238"}} },
                 { "asks", new List<object>() {new List<object>() {11.1, 13, "1244"}, new List<object>() {13.3, 13, "1243"}, new List<object>() {14.4, 12, "1242"}, new List<object>() {15.5, 11, "1241"}, new List<object>() {16.6, 10, "1240"}} },
                 { "timestamp", 1574827239000 },
@@ -110,7 +110,7 @@ public partial class BaseTest
             //     'nonce': 69,
             //     'symbol': undefined,
             // };
-            object overwrite1234 = new Dictionary<string, object>() {
+            Dictionary<string, object> overwrite1234 = new Dictionary<string, object>() {
                 { "bids", new List<object>() {new List<object>() {9.1, 11, "1235"}, new List<object>() {9, 3, "1231"}, new List<object>() {9, 1, "1232"}, new List<object>() {8.2, 12, "1236"}, new List<object>() {7.3, 13, "1237"}, new List<object>() {6.4, 14, "1238"}, new List<object>() {4.5, 13, "1239"}, new List<object>() {4, 2, "12399"}} },
                 { "asks", new List<object>() {new List<object>() {11.1, 13, "1244"}, new List<object>() {13.3, 13, "1243"}, new List<object>() {14.4, 12, "1242"}, new List<object>() {15.5, 11, "1241"}, new List<object>() {16.6, 10, "1240"}} },
                 { "timestamp", 1574827239000 },
@@ -118,7 +118,7 @@ public partial class BaseTest
                 { "nonce", 69 },
                 { "symbol", null },
             };
-            object overwrite1244 = new Dictionary<string, object>() {
+            Dictionary<string, object> overwrite1244 = new Dictionary<string, object>() {
                 { "bids", new List<object>() {new List<object>() {10, 10, "1234"}, new List<object>() {9.1, 11, "1235"}, new List<object>() {8.2, 12, "1236"}, new List<object>() {7.3, 13, "1237"}, new List<object>() {6.4, 14, "1238"}, new List<object>() {4.5, 13, "1239"}} },
                 { "asks", new List<object>() {new List<object>() {13.3, 13, "1243"}, new List<object>() {13.5, 13, "1244"}, new List<object>() {14.4, 12, "1242"}, new List<object>() {15.5, 11, "1241"}, new List<object>() {16.6, 10, "1240"}} },
                 { "timestamp", 1574827239000 },
@@ -126,14 +126,14 @@ public partial class BaseTest
                 { "nonce", 69 },
                 { "symbol", null },
             };
-            object countedOrderBookInput = new Dictionary<string, object>() {
+            Dictionary<string, object> countedOrderBookInput = new Dictionary<string, object>() {
                 { "bids", new List<object>() {new List<object>() {10, 10, 1}, new List<object>() {9.1, 11, 1}, new List<object>() {8.2, 12, 1}, new List<object>() {7.3, 13, 1}, new List<object>() {7.3, 0, 1}, new List<object>() {6.4, 14, 5}, new List<object>() {4.5, 13, 5}, new List<object>() {4.5, 13, 1}, new List<object>() {4.5, 13, 0}} },
                 { "asks", new List<object>() {new List<object>() {16.6, 10, 1}, new List<object>() {15.5, 11, 1}, new List<object>() {14.4, 12, 1}, new List<object>() {13.3, 13, 3}, new List<object>() {12.2, 14, 3}, new List<object>() {11.1, 13, 3}, new List<object>() {11.1, 13, 12}} },
                 { "timestamp", 1574827239000 },
                 { "nonce", 69 },
                 { "symbol", null },
             };
-            object countedOrderBookTarget = new Dictionary<string, object>() {
+            Dictionary<string, object> countedOrderBookTarget = new Dictionary<string, object>() {
                 { "bids", new List<object>() {new List<object>() {10, 10, 1}, new List<object>() {9.1, 11, 1}, new List<object>() {8.2, 12, 1}, new List<object>() {6.4, 14, 5}} },
                 { "asks", new List<object>() {new List<object>() {11.1, 13, 12}, new List<object>() {12.2, 14, 3}, new List<object>() {13.3, 13, 3}, new List<object>() {14.4, 12, 1}, new List<object>() {15.5, 11, 1}, new List<object>() {16.6, 10, 1}} },
                 { "timestamp", 1574827239000 },
@@ -141,7 +141,7 @@ public partial class BaseTest
                 { "nonce", 69 },
                 { "symbol", null },
             };
-            object storedCountedOrderbookTarget = new Dictionary<string, object>() {
+            Dictionary<string, object> storedCountedOrderbookTarget = new Dictionary<string, object>() {
                 { "bids", new List<object>() {new List<object>() {10, 10, 1}, new List<object>() {9.1, 11, 1}, new List<object>() {8.2, 12, 1}, new List<object>() {6.4, 14, 5}, new List<object>() {1, 1, 6}} },
                 { "asks", new List<object>() {new List<object>() {11.1, 13, 12}, new List<object>() {12.2, 14, 3}, new List<object>() {13.3, 13, 3}, new List<object>() {14.4, 12, 1}, new List<object>() {15.5, 11, 1}, new List<object>() {16.6, 10, 1}} },
                 { "timestamp", 1574827239000 },
@@ -149,7 +149,7 @@ public partial class BaseTest
                 { "nonce", 69 },
                 { "symbol", null },
             };
-            object limitedCountedOrderBookTarget = new Dictionary<string, object>() {
+            Dictionary<string, object> limitedCountedOrderBookTarget = new Dictionary<string, object>() {
                 { "bids", new List<object>() {new List<object>() {10, 10, 1}, new List<object>() {9.1, 11, 1}, new List<object>() {8.2, 12, 1}, new List<object>() {6.4, 14, 5}} },
                 { "asks", new List<object>() {new List<object>() {11.1, 13, 12}, new List<object>() {12.2, 14, 3}, new List<object>() {13.3, 13, 3}, new List<object>() {14.4, 12, 1}, new List<object>() {15.5, 11, 1}} },
                 { "timestamp", 1574827239000 },
@@ -210,39 +210,39 @@ public partial class BaseTest
             var orderBook = new OrderBook(orderBookInput);
             var limited = new OrderBook(orderBookInput, 5);
             orderBook.limit();
-            Assert(equals(orderBook, orderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(orderBook), System.Text.Json.JsonSerializer.SerializeToNode(orderBookTarget)));
             limited.limit();
-            Assert(equals(limited, limitedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(limited), System.Text.Json.JsonSerializer.SerializeToNode(limitedOrderBookTarget)));
             orderBook.limit();
-            Assert(equals(orderBook, orderBookTarget));
-            var bids = orderBook.bids;
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(orderBook), System.Text.Json.JsonSerializer.SerializeToNode(orderBookTarget)));
+            IOrderBookSide bids = orderBook.bids;
             bids.store(1000, 0);
             orderBook.limit();
-            Assert(equals(orderBook, orderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(orderBook), System.Text.Json.JsonSerializer.SerializeToNode(orderBookTarget)));
             bids.store(3, 4);
             orderBook.limit();
-            Assert(equals(orderBook, storeBid));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(orderBook), System.Text.Json.JsonSerializer.SerializeToNode(storeBid)));
             bids.store(3, 0);
             orderBook.limit();
-            Assert(equals(orderBook, orderBookTarget));
-            var asks = limited.asks;
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(orderBook), System.Text.Json.JsonSerializer.SerializeToNode(orderBookTarget)));
+            IOrderBookSide asks = limited.asks;
             asks.store(15.5, 0);
             limited.limit();
-            Assert(equals(limited, limitedDeletedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(limited), System.Text.Json.JsonSerializer.SerializeToNode(limitedDeletedOrderBookTarget)));
             
         // --------------------------------------------------------------------------------------------------------------------
         
             var indexedOrderBook = new IndexedOrderBook(indexedOrderBookInput);
             var limitedIndexedOrderBook = new IndexedOrderBook(indexedOrderBookInput, 5);
             indexedOrderBook.limit();
-            Assert(equals(indexedOrderBook, indexedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBookTarget)));
             limitedIndexedOrderBook.limit();
-            Assert(equals(limitedIndexedOrderBook, limitedIndexedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(limitedIndexedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(limitedIndexedOrderBookTarget)));
             indexedOrderBook.limit();
-            Assert(equals(indexedOrderBook, indexedOrderBookTarget));
-            var indexedBids = indexedOrderBook.bids;
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBookTarget)));
+            IOrderBookSide indexedBids = indexedOrderBook.bids;
             indexedBids.storeArray(new List<object>() {1000, 0, "12345"});
-            Assert(equals(indexedOrderBook, indexedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBookTarget)));
             indexedBids.storeArray(new List<object>() {10, 0, "1234"});
             indexedBids.storeArray(new List<object>() {10, 2, "1231"});
             indexedBids.storeArray(new List<object>() {10, 1, "1232"});
@@ -251,30 +251,49 @@ public partial class BaseTest
             indexedBids.storeArray(new List<object>() {9, 3, "1231"});
             indexedBids.storeArray(new List<object>() {9, 1, "1232"});
             indexedOrderBook.limit();
-            Assert(equals(indexedOrderBook, overwrite1234));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(overwrite1234)));
             indexedOrderBook = new IndexedOrderBook(indexedOrderBookInput);
-            var indexedAsks = indexedOrderBook.asks;
+            IOrderBookSide indexedAsks = indexedOrderBook.asks;
             indexedAsks.storeArray(new List<object>() {13.5, 13, "1244"});
             indexedOrderBook.limit();
-            Assert(equals(indexedOrderBook, overwrite1244));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(indexedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(overwrite1244)));
+            
+        // --------------------------------------------------------------------------------------------------------------------
+        
+            // a zero size delta for an id that is not in the book stores nothing, so the
+            // constructor must not advance the length on its account. it used to, which
+            // left the side with trailing holes and a length that overcounted the rows,
+            // and limit() then dereferenced one of those holes
+            var noopDeltas = new IndexedOrderBook(new Dictionary<string, object>() {
+                { "bids", new List<object>() {new List<object>() {100, 1, "a"}, new List<object>() {101, 0, "ghost"}, new List<object>() {102, 1, "c"}} },
+                { "asks", new List<object>() {new List<object>() {200, 0, "ghost"}, new List<object>() {201, 1, "d"}} },
+            }, 2);
+            Assert((noopDeltas.bids.Count == 2));
+            Assert((noopDeltas.asks.Count == 1));
+            Assert(((noopDeltas.bids != null && 0 < noopDeltas.bids.Count ? noopDeltas.bids[0] : null) != null));
+            Assert(((noopDeltas.bids != null && 1 < noopDeltas.bids.Count ? noopDeltas.bids[1] : null) != null));
+            Assert(((noopDeltas.asks != null && 0 < noopDeltas.asks.Count ? noopDeltas.asks[0] : null) != null));
+            noopDeltas.limit();
+            Assert((noopDeltas.bids.Count == 2));
+            Assert((noopDeltas.asks.Count == 1));
             
         // --------------------------------------------------------------------------------------------------------------------
         
             var countedOrderBook = new CountedOrderBook(countedOrderBookInput);
             var limitedCountedOrderBook = new CountedOrderBook(countedOrderBookInput, 5);
             countedOrderBook.limit();
-            Assert(equals(countedOrderBook, countedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(countedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(countedOrderBookTarget)));
             limitedCountedOrderBook.limit();
-            Assert(equals(limitedCountedOrderBook, limitedCountedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(limitedCountedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(limitedCountedOrderBookTarget)));
             countedOrderBook.limit();
-            Assert(equals(countedOrderBook, countedOrderBookTarget));
-            var countedBids = countedOrderBook.bids;
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(countedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(countedOrderBookTarget)));
+            IOrderBookSide countedBids = countedOrderBook.bids;
             countedBids.storeArray(new List<object>() {5, 0, 6});
             countedOrderBook.limit();
-            Assert(equals(countedOrderBook, countedOrderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(countedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(countedOrderBookTarget)));
             countedBids.storeArray(new List<object>() {1, 1, 6});
             countedOrderBook.limit();
-            Assert(equals(countedOrderBook, storedCountedOrderbookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(countedOrderBook), System.Text.Json.JsonSerializer.SerializeToNode(storedCountedOrderbookTarget)));
             
         // --------------------------------------------------------------------------------------------------------------------
         
@@ -337,6 +356,85 @@ public partial class BaseTest
             resetBook.limit();
             resetBook.reset(orderBookInput);
             resetBook.limit();
-            Assert(equals(resetBook, orderBookTarget));
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(resetBook), System.Text.Json.JsonSerializer.SerializeToNode(orderBookTarget)));
+            
+        // --------------------------------------------------------------------------------------------------------------------
+        
+            // regression for the php phantom index desync under limit, the corruption
+            // sequence was a reset with a snapshot, a depth trim via limit, then
+            // deltas landing on and beyond the trimmed tail, which produced rows
+            // holding only an amount and stale levels in php before the fix, see
+            // https://github.com/ccxt/ccxt/pull/29603 and
+            // https://github.com/ccxt/ccxt/issues/26967
+            var desyncBook = new OrderBook(new Dictionary<string, object>() {}, 3);
+            desyncBook.reset(orderBookInput);
+            desyncBook.limit();
+            IOrderBookSide desyncBids = desyncBook.bids;
+            IOrderBookSide desyncAsks = desyncBook.asks;
+            // a delta beyond the trimmed tail must reinsert cleanly
+            desyncBids.storeArray(new List<object>() {6.4, 14});
+            // a delta on a surviving level must update that level in place
+            desyncAsks.storeArray(new List<object>() {11.1, 7});
+            // a delete on a surviving level must remove exactly that level
+            desyncBids.storeArray(new List<object>() {9.1, 0});
+            desyncBook.limit();
+            Dictionary<string, object> desyncTarget = new Dictionary<string, object>() {
+                { "bids", new List<object>() {new List<object>() {10, 10}, new List<object>() {8.2, 12}, new List<object>() {6.4, 14}} },
+                { "asks", new List<object>() {new List<object>() {11.1, 7}, new List<object>() {12.2, 14}, new List<object>() {13.3, 13}} },
+                { "timestamp", 1574827239000 },
+                { "datetime", "2019-11-27T04:00:39.000Z" },
+                { "nonce", 69 },
+                { "symbol", null },
+            };
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(desyncBook), System.Text.Json.JsonSerializer.SerializeToNode(desyncTarget)));
+            // every row must be a well formed price and amount pair, the php
+            // corruption produced rows holding only an amount
+            List<List<IList<object>>> desyncSides = new List<List<IList<object>>>() {desyncBook.bids.GetData(), desyncBook.asks.GetData()};
+            for (int i = 0; i < (desyncSides?.Count ?? 0); i++)
+            {
+                List<IList<object>> side = desyncSides[i];
+                for (int k = 0; k < (side?.Count ?? 0); k++)
+                {
+                    IList<object> row = (side != null && k >= 0 && k < side.Count ? side[k] : null);
+                    Assert((row?.Count ?? 0) >= 2);
+                    Assert(((row != null && 0 < row.Count ? row[0] : null) != null));
+                }
+            }
+            
+        // --------------------------------------------------------------------------------------------------------------------
+        
+            // indexed sides must clean their hashmap when limit trims rows away: a
+            // delta arriving later for a trimmed id previously threw in js and looped
+            // in php while python handled it, an update of a trimmed id must reinsert
+            // cleanly and a delete of a trimmed id must be a no op
+            Dictionary<string, object> trimIndexedInput = new Dictionary<string, object>() {
+                { "bids", new List<object>() {new List<object>() {10, 1, "x"}, new List<object>() {9, 1, "y"}, new List<object>() {8, 1, "z"}, new List<object>() {7, 1, "w"}, new List<object>() {6, 1, "v"}} },
+                { "asks", new List<object>() {new List<object>() {11, 1, "a"}, new List<object>() {12, 1, "b"}, new List<object>() {13, 1, "c"}, new List<object>() {14, 1, "d"}, new List<object>() {15, 1, "e"}} },
+                { "timestamp", 1574827239000 },
+                { "nonce", 70 },
+                { "symbol", null },
+            };
+            Dictionary<string, object> trimIndexedTarget = new Dictionary<string, object>() {
+                { "bids", new List<object>() {new List<object>() {10, 1, "x"}, new List<object>() {9, 1, "y"}, new List<object>() {8, 1, "z"}} },
+                { "asks", new List<object>() {new List<object>() {11, 1, "a"}, new List<object>() {12, 1, "b"}, new List<object>() {13, 1, "c"}} },
+                { "timestamp", 1574827239000 },
+                { "datetime", "2019-11-27T04:00:39.000Z" },
+                { "nonce", 70 },
+                { "symbol", null },
+            };
+            var trimIndexedBook = new IndexedOrderBook(trimIndexedInput, 3);
+            trimIndexedBook.limit();
+            IOrderBookSide trimAsks = trimIndexedBook.asks;
+            IOrderBookSide trimBids = trimIndexedBook.bids;
+            // update of a trimmed id reinserts cleanly
+            trimAsks.storeArray(new List<object>() {15, 2, "e"});
+            trimBids.storeArray(new List<object>() {7, 2, "w"});
+            // delete of a trimmed id is a no op, on both sides via ids that were
+            // trimmed and never reinserted (d on asks, v on bids); the final limit
+            // below also re-trims the reinserted w, exercising the cleanup twice
+            trimAsks.storeArray(new List<object>() {14, 0, "d"});
+            trimBids.storeArray(new List<object>() {6, 0, "v"});
+            trimIndexedBook.limit();
+            Assert(System.Text.Json.Nodes.JsonNode.DeepEquals(System.Text.Json.JsonSerializer.SerializeToNode(trimIndexedBook), System.Text.Json.JsonSerializer.SerializeToNode(trimIndexedTarget)));
         }
 }

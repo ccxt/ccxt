@@ -65,23 +65,22 @@
         ],
         "fetchCurrencies": [
             {
-                "description": "fetchCurrencies",
+                "description": "default",
                 "method": "fetchCurrencies",
                 "url": "https://api.cryptomus.com/v1/exchange/market/assets",
                 "input": [],
                 "output": null
             }
         ],
-        "fetchTickers": [
+        "fetchTicker": [
             {
-                "description": "Fetch tickers",
-                "method": "test",
-                "url": "https://api.cryptomus.com/v1/exchange/market/tickers",
+                "description": "Fetch ticker",
+                "method": "fetchTicker",
+                "url": "https://api.cryptomus.com/v2/user-api/exchange/markets/price?symbol=BTC_USDT",
                 "input": [
-                    [
-                        "ETH/USDT"
-                    ]
-                ]
+                    "BTC/USDT"
+                ],
+                "output": null
             }
         ],
         "fetchTrades": [
@@ -118,7 +117,7 @@
                     0.001,
                     2000
                 ],
-                "output": "{\"market\":\"ETH_USDT\",\"direction\":\"buy\",\"tag\":\"ccxt\",\"quantity\":\"0.001\",\"price\":2000}"
+                "output": { "market": "ETH_USDT", "direction": "buy", "tag": "ccxt", "quantity": "0.001", "price": 2000 }
             },
             {
                 "description": "Create market buy order",
@@ -131,7 +130,7 @@
                     5,
                     1
                 ],
-                "output": "{\"market\":\"ETH_USDT\",\"direction\":\"buy\",\"tag\":\"ccxt\",\"value\":\"5\"}"
+                "output": { "market": "ETH_USDT", "direction": "buy", "tag": "ccxt", "value": "5" }
             },
             {
                 "description": "Create market sell order",
@@ -143,7 +142,7 @@
                     "sell",
                     0.005
                 ],
-                "output": "{\"market\":\"ETH_USDT\",\"direction\":\"sell\",\"tag\":\"ccxt\",\"quantity\":\"0.005\"}"
+                "output": { "market": "ETH_USDT", "direction": "sell", "tag": "ccxt", "quantity": "0.005" }
             }
         ],
         "cancelOrder": [
@@ -154,7 +153,7 @@
                 "input": [
                     "01JNEC5GG01YCAM77F57SYQX43"
                 ],
-                "output": "{}"
+                "output": {}
             }
         ]
     }

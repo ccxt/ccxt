@@ -7,1358 +7,1977 @@
 
 package ccxt
 
-func (this *GateCore) PublicWalletGetCurrencyChains(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicWalletGetCurrencyChains", args...)
+// PublicWalletGetCurrencyChains returns a channel that yields a JSON array.
+func (this *Gate) PublicWalletGetCurrencyChains(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("currency_chains", []string{"public", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicUnifiedGetCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicUnifiedGetCurrencies", args...)
+// PublicUnifiedGetCurrencies returns a channel that yields a JSON array.
+func (this *Gate) PublicUnifiedGetCurrencies(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("currencies", []string{"public", "unified"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicUnifiedGetHistoryLoanRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicUnifiedGetHistoryLoanRate", args...)
+// PublicUnifiedGetHistoryLoanRate returns a channel that yields a JSON object.
+func (this *Gate) PublicUnifiedGetHistoryLoanRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("history_loan_rate", []string{"public", "unified"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicSpotGetCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicSpotGetCurrencies", args...)
+// PublicSpotGetCurrencies returns a channel that yields a JSON array.
+func (this *Gate) PublicSpotGetCurrencies(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("currencies", []string{"public", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicSpotGetCurrenciesCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicSpotGetCurrenciesCurrency", args...)
+// PublicSpotGetCurrenciesCurrency returns a channel that yields a JSON object.
+func (this *Gate) PublicSpotGetCurrenciesCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("currencies/{currency}", []string{"public", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicSpotGetCurrencyPairs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicSpotGetCurrencyPairs", args...)
+// PublicSpotGetCurrencyPairs returns a channel that yields a JSON array.
+func (this *Gate) PublicSpotGetCurrencyPairs(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("currency_pairs", []string{"public", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicSpotGetCurrencyPairsCurrencyPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicSpotGetCurrencyPairsCurrencyPair", args...)
+// PublicSpotGetCurrencyPairsCurrencyPair returns a channel that yields a JSON object.
+func (this *Gate) PublicSpotGetCurrencyPairsCurrencyPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("currency_pairs/{currency_pair}", []string{"public", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicSpotGetTickers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicSpotGetTickers", args...)
+// PublicSpotGetTickers returns a channel that yields a JSON array.
+func (this *Gate) PublicSpotGetTickers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("tickers", []string{"public", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicSpotGetOrderBook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicSpotGetOrderBook", args...)
+// PublicSpotGetOrderBook returns a channel that yields a JSON object.
+func (this *Gate) PublicSpotGetOrderBook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order_book", []string{"public", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicSpotGetTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicSpotGetTrades", args...)
+// PublicSpotGetTrades returns a channel that yields a JSON array.
+func (this *Gate) PublicSpotGetTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trades", []string{"public", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicSpotGetCandlesticks(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicSpotGetCandlesticks", args...)
+// PublicSpotGetCandlesticks returns a channel that yields a JSON array.
+func (this *Gate) PublicSpotGetCandlesticks(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("candlesticks", []string{"public", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicSpotGetTime(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicSpotGetTime", args...)
+// PublicSpotGetTime returns a channel that yields a JSON object.
+func (this *Gate) PublicSpotGetTime(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("time", []string{"public", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicSpotGetInsuranceHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicSpotGetInsuranceHistory", args...)
+// PublicSpotGetInsuranceHistory returns a channel that yields a JSON array.
+func (this *Gate) PublicSpotGetInsuranceHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("insurance_history", []string{"public", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicMarginGetUniCurrencyPairs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicMarginGetUniCurrencyPairs", args...)
+// PublicMarginGetUniCurrencyPairs returns a channel that yields a JSON array.
+func (this *Gate) PublicMarginGetUniCurrencyPairs(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("uni/currency_pairs", []string{"public", "margin"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicMarginGetUniCurrencyPairsCurrencyPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicMarginGetUniCurrencyPairsCurrencyPair", args...)
+// PublicMarginGetUniCurrencyPairsCurrencyPair returns a channel that yields a JSON object.
+func (this *Gate) PublicMarginGetUniCurrencyPairsCurrencyPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("uni/currency_pairs/{currency_pair}", []string{"public", "margin"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicMarginGetLoanMarginTiers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicMarginGetLoanMarginTiers", args...)
+// PublicMarginGetLoanMarginTiers returns a channel that yields a JSON array.
+func (this *Gate) PublicMarginGetLoanMarginTiers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("loan_margin_tiers", []string{"public", "margin"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicMarginGetCurrencyPairs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicMarginGetCurrencyPairs", args...)
+// PublicMarginGetCurrencyPairs returns a channel that yields a JSON array.
+func (this *Gate) PublicMarginGetCurrencyPairs(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("currency_pairs", []string{"public", "margin"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicMarginGetCurrencyPairsCurrencyPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicMarginGetCurrencyPairsCurrencyPair", args...)
+// PublicMarginGetCurrencyPairsCurrencyPair returns a channel that yields a JSON object.
+func (this *Gate) PublicMarginGetCurrencyPairsCurrencyPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("currency_pairs/{currency_pair}", []string{"public", "margin"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicMarginGetFundingBook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicMarginGetFundingBook", args...)
+// PublicMarginGetFundingBook returns a channel that yields a JSON array.
+func (this *Gate) PublicMarginGetFundingBook(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("funding_book", []string{"public", "margin"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicMarginGetCrossCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicMarginGetCrossCurrencies", args...)
+// PublicMarginGetCrossCurrencies returns a channel that yields a JSON array.
+func (this *Gate) PublicMarginGetCrossCurrencies(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("cross/currencies", []string{"public", "margin"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicMarginGetCrossCurrenciesCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicMarginGetCrossCurrenciesCurrency", args...)
+// PublicMarginGetCrossCurrenciesCurrency returns a channel that yields a JSON object.
+func (this *Gate) PublicMarginGetCrossCurrenciesCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cross/currencies/{currency}", []string{"public", "margin"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFlash_swapGetCurrencyPairs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFlash_swapGetCurrencyPairs", args...)
+// PublicFlash_swapGetCurrencyPairs returns a channel that yields a JSON array.
+func (this *Gate) PublicFlash_swapGetCurrencyPairs(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("currency_pairs", []string{"public", "flash_swap"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFlash_swapGetCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFlash_swapGetCurrencies", args...)
+// PublicFlash_swapGetCurrencies returns a channel that yields a JSON array.
+func (this *Gate) PublicFlash_swapGetCurrencies(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("currencies", []string{"public", "flash_swap"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFuturesGetSettleContracts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFuturesGetSettleContracts", args...)
+// PublicFuturesGetSettleContracts returns a channel that yields a JSON array.
+func (this *Gate) PublicFuturesGetSettleContracts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/contracts", []string{"public", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFuturesGetSettleContractsContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFuturesGetSettleContractsContract", args...)
+// PublicFuturesGetSettleContractsContract returns a channel that yields a JSON object.
+func (this *Gate) PublicFuturesGetSettleContractsContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/contracts/{contract}", []string{"public", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFuturesGetSettleOrderBook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFuturesGetSettleOrderBook", args...)
+// PublicFuturesGetSettleOrderBook returns a channel that yields a JSON object.
+func (this *Gate) PublicFuturesGetSettleOrderBook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/order_book", []string{"public", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFuturesGetSettleTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFuturesGetSettleTrades", args...)
+// PublicFuturesGetSettleTrades returns a channel that yields a JSON array.
+func (this *Gate) PublicFuturesGetSettleTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/trades", []string{"public", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFuturesGetSettleCandlesticks(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFuturesGetSettleCandlesticks", args...)
+// PublicFuturesGetSettleCandlesticks returns a channel that yields a JSON array.
+func (this *Gate) PublicFuturesGetSettleCandlesticks(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/candlesticks", []string{"public", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFuturesGetSettlePremiumIndex(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFuturesGetSettlePremiumIndex", args...)
+// PublicFuturesGetSettlePremiumIndex returns a channel that yields a JSON array.
+func (this *Gate) PublicFuturesGetSettlePremiumIndex(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/premium_index", []string{"public", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFuturesGetSettleTickers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFuturesGetSettleTickers", args...)
+// PublicFuturesGetSettleTickers returns a channel that yields a JSON array.
+func (this *Gate) PublicFuturesGetSettleTickers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/tickers", []string{"public", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFuturesGetSettleFundingRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFuturesGetSettleFundingRate", args...)
+// PublicFuturesGetSettleFundingRate returns a channel that yields a JSON array.
+func (this *Gate) PublicFuturesGetSettleFundingRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/funding_rate", []string{"public", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFuturesGetSettleInsurance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFuturesGetSettleInsurance", args...)
+// PublicFuturesGetSettleInsurance returns a channel that yields a JSON array.
+func (this *Gate) PublicFuturesGetSettleInsurance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/insurance", []string{"public", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFuturesGetSettleContractStats(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFuturesGetSettleContractStats", args...)
+// PublicFuturesGetSettleContractStats returns a channel that yields a JSON array.
+func (this *Gate) PublicFuturesGetSettleContractStats(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/contract_stats", []string{"public", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFuturesGetSettleIndexConstituentsIndex(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFuturesGetSettleIndexConstituentsIndex", args...)
+// PublicFuturesGetSettleIndexConstituentsIndex returns a channel that yields a JSON object.
+func (this *Gate) PublicFuturesGetSettleIndexConstituentsIndex(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/index_constituents/{index}", []string{"public", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFuturesGetSettleLiqOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFuturesGetSettleLiqOrders", args...)
+// PublicFuturesGetSettleLiqOrders returns a channel that yields a JSON array.
+func (this *Gate) PublicFuturesGetSettleLiqOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/liq_orders", []string{"public", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicFuturesGetSettleRiskLimitTiers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicFuturesGetSettleRiskLimitTiers", args...)
+// PublicFuturesGetSettleRiskLimitTiers returns a channel that yields a JSON array.
+func (this *Gate) PublicFuturesGetSettleRiskLimitTiers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/risk_limit_tiers", []string{"public", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicDeliveryGetSettleContracts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicDeliveryGetSettleContracts", args...)
+// PublicFuturesGetSettleAdlRiskStates returns a channel that yields a JSON array.
+func (this *Gate) PublicFuturesGetSettleAdlRiskStates(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/adl_risk_states", []string{"public", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicDeliveryGetSettleContractsContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicDeliveryGetSettleContractsContract", args...)
+// PublicFuturesPostSettleFundingRates returns a channel that yields a JSON array.
+func (this *Gate) PublicFuturesPostSettleFundingRates(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/funding_rates", []string{"public", "futures"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicDeliveryGetSettleOrderBook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicDeliveryGetSettleOrderBook", args...)
+// PublicDeliveryGetSettleContracts returns a channel that yields a JSON array.
+func (this *Gate) PublicDeliveryGetSettleContracts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/contracts", []string{"public", "delivery"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicDeliveryGetSettleTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicDeliveryGetSettleTrades", args...)
+// PublicDeliveryGetSettleContractsContract returns a channel that yields a JSON object.
+func (this *Gate) PublicDeliveryGetSettleContractsContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/contracts/{contract}", []string{"public", "delivery"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicDeliveryGetSettleCandlesticks(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicDeliveryGetSettleCandlesticks", args...)
+// PublicDeliveryGetSettleOrderBook returns a channel that yields a JSON object.
+func (this *Gate) PublicDeliveryGetSettleOrderBook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/order_book", []string{"public", "delivery"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicDeliveryGetSettleTickers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicDeliveryGetSettleTickers", args...)
+// PublicDeliveryGetSettleTrades returns a channel that yields a JSON array.
+func (this *Gate) PublicDeliveryGetSettleTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/trades", []string{"public", "delivery"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicDeliveryGetSettleInsurance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicDeliveryGetSettleInsurance", args...)
+// PublicDeliveryGetSettleCandlesticks returns a channel that yields a JSON array.
+func (this *Gate) PublicDeliveryGetSettleCandlesticks(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/candlesticks", []string{"public", "delivery"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicDeliveryGetSettleRiskLimitTiers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicDeliveryGetSettleRiskLimitTiers", args...)
+// PublicDeliveryGetSettleTickers returns a channel that yields a JSON array.
+func (this *Gate) PublicDeliveryGetSettleTickers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/tickers", []string{"public", "delivery"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicOptionsGetUnderlyings(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicOptionsGetUnderlyings", args...)
+// PublicDeliveryGetSettleInsurance returns a channel that yields a JSON array.
+func (this *Gate) PublicDeliveryGetSettleInsurance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/insurance", []string{"public", "delivery"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicOptionsGetExpirations(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicOptionsGetExpirations", args...)
+// PublicDeliveryGetSettleRiskLimitTiers returns a channel that yields a JSON array.
+func (this *Gate) PublicDeliveryGetSettleRiskLimitTiers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/risk_limit_tiers", []string{"public", "delivery"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicOptionsGetContracts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicOptionsGetContracts", args...)
+// PublicOptionsGetUnderlyings returns a channel that yields a JSON array.
+func (this *Gate) PublicOptionsGetUnderlyings(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("underlyings", []string{"public", "options"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicOptionsGetContractsContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicOptionsGetContractsContract", args...)
+// PublicOptionsGetExpirations returns a channel that yields a JSON array.
+func (this *Gate) PublicOptionsGetExpirations(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("expirations", []string{"public", "options"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicOptionsGetSettlements(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicOptionsGetSettlements", args...)
+// PublicOptionsGetContracts returns a channel that yields a JSON array.
+func (this *Gate) PublicOptionsGetContracts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("contracts", []string{"public", "options"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicOptionsGetSettlementsContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicOptionsGetSettlementsContract", args...)
+// PublicOptionsGetContractsContract returns a channel that yields a JSON object.
+func (this *Gate) PublicOptionsGetContractsContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("contracts/{contract}", []string{"public", "options"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicOptionsGetOrderBook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicOptionsGetOrderBook", args...)
+// PublicOptionsGetSettlements returns a channel that yields a JSON array.
+func (this *Gate) PublicOptionsGetSettlements(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("settlements", []string{"public", "options"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicOptionsGetTickers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicOptionsGetTickers", args...)
+// PublicOptionsGetSettlementsContract returns a channel that yields a JSON object.
+func (this *Gate) PublicOptionsGetSettlementsContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("settlements/{contract}", []string{"public", "options"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicOptionsGetUnderlyingTickersUnderlying(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicOptionsGetUnderlyingTickersUnderlying", args...)
+// PublicOptionsGetOrderBook returns a channel that yields a JSON object.
+func (this *Gate) PublicOptionsGetOrderBook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order_book", []string{"public", "options"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicOptionsGetCandlesticks(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicOptionsGetCandlesticks", args...)
+// PublicOptionsGetTickers returns a channel that yields a JSON array.
+func (this *Gate) PublicOptionsGetTickers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("tickers", []string{"public", "options"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicOptionsGetUnderlyingCandlesticks(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicOptionsGetUnderlyingCandlesticks", args...)
+// PublicOptionsGetUnderlyingTickersUnderlying returns a channel that yields a JSON object.
+func (this *Gate) PublicOptionsGetUnderlyingTickersUnderlying(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("underlying/tickers/{underlying}", []string{"public", "options"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicOptionsGetTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicOptionsGetTrades", args...)
+// PublicOptionsGetCandlesticks returns a channel that yields a JSON array.
+func (this *Gate) PublicOptionsGetCandlesticks(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("candlesticks", []string{"public", "options"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicEarnGetUniCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicEarnGetUniCurrencies", args...)
+// PublicOptionsGetUnderlyingCandlesticks returns a channel that yields a JSON array.
+func (this *Gate) PublicOptionsGetUnderlyingCandlesticks(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("underlying/candlesticks", []string{"public", "options"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicEarnGetUniCurrenciesCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicEarnGetUniCurrenciesCurrency", args...)
+// PublicOptionsGetTrades returns a channel that yields a JSON array.
+func (this *Gate) PublicOptionsGetTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trades", []string{"public", "options"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicEarnGetDualInvestmentPlan(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicEarnGetDualInvestmentPlan", args...)
+// PublicEarnGetUniCurrencies returns a channel that yields a JSON array.
+func (this *Gate) PublicEarnGetUniCurrencies(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("uni/currencies", []string{"public", "earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicEarnGetStructuredProducts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicEarnGetStructuredProducts", args...)
+// PublicEarnGetUniCurrenciesCurrency returns a channel that yields a JSON object.
+func (this *Gate) PublicEarnGetUniCurrenciesCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("uni/currencies/{currency}", []string{"public", "earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicLoanGetCollateralCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicLoanGetCollateralCurrencies", args...)
+// PublicEarnGetDualInvestmentPlan returns a channel that yields a JSON array.
+func (this *Gate) PublicEarnGetDualInvestmentPlan(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("dual/investment_plan", []string{"public", "earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicLoanGetMultiCollateralCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicLoanGetMultiCollateralCurrencies", args...)
+// PublicEarnGetStructuredProducts returns a channel that yields a JSON array.
+func (this *Gate) PublicEarnGetStructuredProducts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("structured/products", []string{"public", "earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicLoanGetMultiCollateralLtv(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicLoanGetMultiCollateralLtv", args...)
+// PublicEarnGetDualProjectRecommend returns a channel that yields a JSON array.
+func (this *Gate) PublicEarnGetDualProjectRecommend(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("dual/project-recommend", []string{"public", "earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicLoanGetMultiCollateralFixedRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicLoanGetMultiCollateralFixedRate", args...)
+// PublicEarnGetFixedTermProduct returns a channel that yields a JSON array.
+func (this *Gate) PublicEarnGetFixedTermProduct(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("fixed-term/product", []string{"public", "earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PublicLoanGetMultiCollateralCurrentRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicLoanGetMultiCollateralCurrentRate", args...)
+// PublicEarnGetFixedTermProductAssetList returns a channel that yields a JSON array.
+func (this *Gate) PublicEarnGetFixedTermProductAssetList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("fixed-term/product/{asset}/list", []string{"public", "earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWithdrawalsPostWithdrawals(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWithdrawalsPostWithdrawals", args...)
+// PublicLoanGetCollateralCurrencies returns a channel that yields a JSON array.
+func (this *Gate) PublicLoanGetCollateralCurrencies(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("collateral/currencies", []string{"public", "loan"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWithdrawalsPostPush(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWithdrawalsPostPush", args...)
+// PublicLoanGetMultiCollateralCurrencies returns a channel that yields a JSON object.
+func (this *Gate) PublicLoanGetMultiCollateralCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("multi_collateral/currencies", []string{"public", "loan"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWithdrawalsDeleteWithdrawalsWithdrawalId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWithdrawalsDeleteWithdrawalsWithdrawalId", args...)
+// PublicLoanGetMultiCollateralLtv returns a channel that yields a JSON object.
+func (this *Gate) PublicLoanGetMultiCollateralLtv(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("multi_collateral/ltv", []string{"public", "loan"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletGetDepositAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetDepositAddress", args...)
+// PublicLoanGetMultiCollateralFixedRate returns a channel that yields a JSON array.
+func (this *Gate) PublicLoanGetMultiCollateralFixedRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("multi_collateral/fixed_rate", []string{"public", "loan"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletGetWithdrawals(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetWithdrawals", args...)
+// PublicLoanGetMultiCollateralCurrentRate returns a channel that yields a JSON array.
+func (this *Gate) PublicLoanGetMultiCollateralCurrentRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("multi_collateral/current_rate", []string{"public", "loan"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletGetDeposits(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetDeposits", args...)
+// PrivateWithdrawalsPostWithdrawals returns a channel that yields a JSON object.
+func (this *Gate) PrivateWithdrawalsPostWithdrawals(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawals", []string{"private", "withdrawals"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *GateCore) PrivateWalletGetSubAccountTransfers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetSubAccountTransfers", args...)
+// PrivateWithdrawalsPostPush returns a channel that yields a JSON object.
+func (this *Gate) PrivateWithdrawalsPostPush(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("push", []string{"private", "withdrawals"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletGetOrderStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetOrderStatus", args...)
+// PrivateWithdrawalsDeleteWithdrawalsWithdrawalId returns a channel that yields a JSON object.
+func (this *Gate) PrivateWithdrawalsDeleteWithdrawalsWithdrawalId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawals/{withdrawal_id}", []string{"private", "withdrawals"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletGetWithdrawStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetWithdrawStatus", args...)
+// PrivateWalletGetDepositAddress returns a channel that yields a JSON object.
+func (this *Gate) PrivateWalletGetDepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("deposit_address", []string{"private", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletGetSubAccountBalances(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetSubAccountBalances", args...)
+// PrivateWalletGetWithdrawals returns a channel that yields a JSON array.
+func (this *Gate) PrivateWalletGetWithdrawals(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("withdrawals", []string{"private", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletGetSubAccountMarginBalances(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetSubAccountMarginBalances", args...)
+// PrivateWalletGetDeposits returns a channel that yields a JSON array.
+func (this *Gate) PrivateWalletGetDeposits(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("deposits", []string{"private", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletGetSubAccountFuturesBalances(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetSubAccountFuturesBalances", args...)
+// PrivateWalletGetSubAccountTransfers returns a channel that yields a JSON array.
+func (this *Gate) PrivateWalletGetSubAccountTransfers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("sub_account_transfers", []string{"private", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletGetSubAccountCrossMarginBalances(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetSubAccountCrossMarginBalances", args...)
+// PrivateWalletGetOrderStatus returns a channel that yields a JSON object.
+func (this *Gate) PrivateWalletGetOrderStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order_status", []string{"private", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletGetSavedAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetSavedAddress", args...)
+// PrivateWalletGetWithdrawStatus returns a channel that yields a JSON array.
+func (this *Gate) PrivateWalletGetWithdrawStatus(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("withdraw_status", []string{"private", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletGetFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetFee", args...)
+// PrivateWalletGetSubAccountBalances returns a channel that yields a JSON array.
+func (this *Gate) PrivateWalletGetSubAccountBalances(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateWalletGetSubAccountBalances", args...))
 }
 
-func (this *GateCore) PrivateWalletGetTotalBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetTotalBalance", args...)
+// PrivateWalletGetSubAccountMarginBalances returns a channel that yields a JSON array.
+func (this *Gate) PrivateWalletGetSubAccountMarginBalances(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateWalletGetSubAccountMarginBalances", args...))
 }
 
-func (this *GateCore) PrivateWalletGetSmallBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetSmallBalance", args...)
+// PrivateWalletGetSubAccountFuturesBalances returns a channel that yields a JSON array.
+func (this *Gate) PrivateWalletGetSubAccountFuturesBalances(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateWalletGetSubAccountFuturesBalances", args...))
 }
 
-func (this *GateCore) PrivateWalletGetSmallBalanceHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetSmallBalanceHistory", args...)
+// PrivateWalletGetSubAccountCrossMarginBalances returns a channel that yields a JSON array.
+func (this *Gate) PrivateWalletGetSubAccountCrossMarginBalances(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateWalletGetSubAccountCrossMarginBalances", args...))
 }
 
-func (this *GateCore) PrivateWalletGetPush(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetPush", args...)
+// PrivateWalletGetSavedAddress returns a channel that yields a JSON array.
+func (this *Gate) PrivateWalletGetSavedAddress(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("saved_address", []string{"private", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletGetGetLowCapExchangeList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletGetGetLowCapExchangeList", args...)
+// PrivateWalletGetFee returns a channel that yields a JSON object.
+func (this *Gate) PrivateWalletGetFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("fee", []string{"private", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletPostTransfers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletPostTransfers", args...)
+// PrivateWalletGetTotalBalance returns a channel that yields a JSON object.
+func (this *Gate) PrivateWalletGetTotalBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateWalletGetTotalBalance", args...))
 }
 
-func (this *GateCore) PrivateWalletPostSubAccountTransfers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletPostSubAccountTransfers", args...)
+// PrivateWalletGetSmallBalance returns a channel that yields a JSON array.
+func (this *Gate) PrivateWalletGetSmallBalance(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("small_balance", []string{"private", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletPostSubAccountToSubAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletPostSubAccountToSubAccount", args...)
+// PrivateWalletGetSmallBalanceHistory returns a channel that yields a JSON array.
+func (this *Gate) PrivateWalletGetSmallBalanceHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("small_balance_history", []string{"private", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateWalletPostSmallBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateWalletPostSmallBalance", args...)
+// PrivateWalletGetPush returns a channel that yields a JSON array.
+func (this *Gate) PrivateWalletGetPush(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("push", []string{"private", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateSubAccountsGetSubAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSubAccountsGetSubAccounts", args...)
+// PrivateWalletGetGetLowCapExchangeList returns a channel that yields a JSON array.
+func (this *Gate) PrivateWalletGetGetLowCapExchangeList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("getLowCapExchangeList", []string{"private", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateSubAccountsGetSubAccountsUserId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSubAccountsGetSubAccountsUserId", args...)
+// PrivateWalletGetTransfers returns a channel that yields a JSON object.
+func (this *Gate) PrivateWalletGetTransfers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfers", []string{"private", "wallet"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateSubAccountsGetSubAccountsUserIdKeys(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSubAccountsGetSubAccountsUserIdKeys", args...)
+// PrivateWalletPostTransfers returns a channel that yields a JSON object.
+func (this *Gate) PrivateWalletPostTransfers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateWalletPostTransfers", args...))
 }
 
-func (this *GateCore) PrivateSubAccountsGetSubAccountsUserIdKeysKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSubAccountsGetSubAccountsUserIdKeysKey", args...)
+// PrivateWalletPostSubAccountTransfers returns a channel that yields a JSON object.
+func (this *Gate) PrivateWalletPostSubAccountTransfers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateWalletPostSubAccountTransfers", args...))
 }
 
-func (this *GateCore) PrivateSubAccountsPostSubAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSubAccountsPostSubAccounts", args...)
+// PrivateWalletPostSubAccountToSubAccount returns a channel that yields a JSON object.
+func (this *Gate) PrivateWalletPostSubAccountToSubAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateWalletPostSubAccountToSubAccount", args...))
 }
 
-func (this *GateCore) PrivateSubAccountsPostSubAccountsUserIdKeys(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSubAccountsPostSubAccountsUserIdKeys", args...)
+// PrivateWalletPostSmallBalance returns a channel that yields a JSON object.
+func (this *Gate) PrivateWalletPostSmallBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("small_balance", []string{"private", "wallet"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateSubAccountsPostSubAccountsUserIdLock(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSubAccountsPostSubAccountsUserIdLock", args...)
+// PrivateSubAccountsGetSubAccounts returns a channel that yields a JSON array.
+func (this *Gate) PrivateSubAccountsGetSubAccounts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateSubAccountsGetSubAccounts", args...))
 }
 
-func (this *GateCore) PrivateSubAccountsPostSubAccountsUserIdUnlock(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSubAccountsPostSubAccountsUserIdUnlock", args...)
+// PrivateSubAccountsGetSubAccountsUserId returns a channel that yields a JSON object.
+func (this *Gate) PrivateSubAccountsGetSubAccountsUserId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSubAccountsGetSubAccountsUserId", args...))
 }
 
-func (this *GateCore) PrivateSubAccountsPutSubAccountsUserIdKeysKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSubAccountsPutSubAccountsUserIdKeysKey", args...)
+// PrivateSubAccountsGetSubAccountsUserIdKeys returns a channel that yields a JSON array.
+func (this *Gate) PrivateSubAccountsGetSubAccountsUserIdKeys(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateSubAccountsGetSubAccountsUserIdKeys", args...))
 }
 
-func (this *GateCore) PrivateSubAccountsDeleteSubAccountsUserIdKeysKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSubAccountsDeleteSubAccountsUserIdKeysKey", args...)
+// PrivateSubAccountsGetSubAccountsUserIdKeysKey returns a channel that yields a JSON object.
+func (this *Gate) PrivateSubAccountsGetSubAccountsUserIdKeysKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSubAccountsGetSubAccountsUserIdKeysKey", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetAccounts", args...)
+// PrivateSubAccountsPostSubAccounts returns a channel that yields a JSON object.
+func (this *Gate) PrivateSubAccountsPostSubAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSubAccountsPostSubAccounts", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetBorrowable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetBorrowable", args...)
+// PrivateSubAccountsPostSubAccountsUserIdKeys returns a channel that yields a JSON object.
+func (this *Gate) PrivateSubAccountsPostSubAccountsUserIdKeys(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSubAccountsPostSubAccountsUserIdKeys", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetTransferable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetTransferable", args...)
+// PrivateSubAccountsPostSubAccountsUserIdLock returns a channel that yields a JSON object.
+func (this *Gate) PrivateSubAccountsPostSubAccountsUserIdLock(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSubAccountsPostSubAccountsUserIdLock", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetTransferables(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetTransferables", args...)
+// PrivateSubAccountsPostSubAccountsUserIdUnlock returns a channel that yields a JSON object.
+func (this *Gate) PrivateSubAccountsPostSubAccountsUserIdUnlock(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSubAccountsPostSubAccountsUserIdUnlock", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetBatchBorrowable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetBatchBorrowable", args...)
+// PrivateSubAccountsPutSubAccountsUserIdKeysKey returns a channel that yields a JSON object.
+func (this *Gate) PrivateSubAccountsPutSubAccountsUserIdKeysKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSubAccountsPutSubAccountsUserIdKeysKey", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetLoans(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetLoans", args...)
+// PrivateSubAccountsDeleteSubAccountsUserIdKeysKey returns a channel that yields a JSON object.
+func (this *Gate) PrivateSubAccountsDeleteSubAccountsUserIdKeysKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSubAccountsDeleteSubAccountsUserIdKeysKey", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetLoanRecords(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetLoanRecords", args...)
+// PrivateUnifiedGetAccounts returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedGetAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedGetAccounts", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetInterestRecords(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetInterestRecords", args...)
+// PrivateUnifiedGetBorrowable returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedGetBorrowable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedGetBorrowable", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetRiskUnits(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetRiskUnits", args...)
+// PrivateUnifiedGetTransferable returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedGetTransferable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedGetTransferable", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetUnifiedMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetUnifiedMode", args...)
+// PrivateUnifiedGetTransferables returns a channel that yields a JSON array.
+func (this *Gate) PrivateUnifiedGetTransferables(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateUnifiedGetTransferables", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetEstimateRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetEstimateRate", args...)
+// PrivateUnifiedGetBatchBorrowable returns a channel that yields a JSON array.
+func (this *Gate) PrivateUnifiedGetBatchBorrowable(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateUnifiedGetBatchBorrowable", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetCurrencyDiscountTiers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetCurrencyDiscountTiers", args...)
+// PrivateUnifiedGetLoans returns a channel that yields a JSON array.
+func (this *Gate) PrivateUnifiedGetLoans(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateUnifiedGetLoans", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetLoanMarginTiers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetLoanMarginTiers", args...)
+// PrivateUnifiedGetLoanRecords returns a channel that yields a JSON array.
+func (this *Gate) PrivateUnifiedGetLoanRecords(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateUnifiedGetLoanRecords", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetLeverageUserCurrencyConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetLeverageUserCurrencyConfig", args...)
+// PrivateUnifiedGetInterestRecords returns a channel that yields a JSON array.
+func (this *Gate) PrivateUnifiedGetInterestRecords(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateUnifiedGetInterestRecords", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetLeverageUserCurrencySetting(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetLeverageUserCurrencySetting", args...)
+// PrivateUnifiedGetRiskUnits returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedGetRiskUnits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedGetRiskUnits", args...))
 }
 
-func (this *GateCore) PrivateUnifiedGetAccountMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedGetAccountMode", args...)
+// PrivateUnifiedGetUnifiedMode returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedGetUnifiedMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedGetUnifiedMode", args...))
 }
 
-func (this *GateCore) PrivateUnifiedPostLoans(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedPostLoans", args...)
+// PrivateUnifiedGetEstimateRate returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedGetEstimateRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedGetEstimateRate", args...))
 }
 
-func (this *GateCore) PrivateUnifiedPostPortfolioCalculator(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedPostPortfolioCalculator", args...)
+// PrivateUnifiedGetCurrencyDiscountTiers returns a channel that yields a JSON array.
+func (this *Gate) PrivateUnifiedGetCurrencyDiscountTiers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateUnifiedGetCurrencyDiscountTiers", args...))
 }
 
-func (this *GateCore) PrivateUnifiedPostLeverageUserCurrencySetting(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedPostLeverageUserCurrencySetting", args...)
+// PrivateUnifiedGetLoanMarginTiers returns a channel that yields a JSON array.
+func (this *Gate) PrivateUnifiedGetLoanMarginTiers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateUnifiedGetLoanMarginTiers", args...))
 }
 
-func (this *GateCore) PrivateUnifiedPostCollateralCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedPostCollateralCurrencies", args...)
+// PrivateUnifiedGetLeverageUserCurrencyConfig returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedGetLeverageUserCurrencyConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedGetLeverageUserCurrencyConfig", args...))
 }
 
-func (this *GateCore) PrivateUnifiedPostAccountMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedPostAccountMode", args...)
+// PrivateUnifiedGetLeverageUserCurrencySetting returns a channel that yields a JSON array.
+func (this *Gate) PrivateUnifiedGetLeverageUserCurrencySetting(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateUnifiedGetLeverageUserCurrencySetting", args...))
 }
 
-func (this *GateCore) PrivateUnifiedPutUnifiedMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateUnifiedPutUnifiedMode", args...)
+// PrivateUnifiedGetDeltaNeutral returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedGetDeltaNeutral(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedGetDeltaNeutral", args...))
 }
 
-func (this *GateCore) PrivateSpotGetFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotGetFee", args...)
+// PrivateUnifiedGetEstimatedQuickRepayment returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedGetEstimatedQuickRepayment(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedGetEstimatedQuickRepayment", args...))
 }
 
-func (this *GateCore) PrivateSpotGetBatchFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotGetBatchFee", args...)
+// PrivateUnifiedGetAccountMode returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedGetAccountMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedGetAccountMode", args...))
 }
 
-func (this *GateCore) PrivateSpotGetAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotGetAccounts", args...)
+// PrivateUnifiedPostLoans returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedPostLoans(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedPostLoans", args...))
 }
 
-func (this *GateCore) PrivateSpotGetAccountBook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotGetAccountBook", args...)
+// PrivateUnifiedPostPortfolioCalculator returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedPostPortfolioCalculator(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedPostPortfolioCalculator", args...))
 }
 
-func (this *GateCore) PrivateSpotGetOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotGetOpenOrders", args...)
+// PrivateUnifiedPostLeverageUserCurrencySetting returns a channel that yields a JSON array.
+func (this *Gate) PrivateUnifiedPostLeverageUserCurrencySetting(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateUnifiedPostLeverageUserCurrencySetting", args...))
 }
 
-func (this *GateCore) PrivateSpotGetOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotGetOrders", args...)
+// PrivateUnifiedPostCollateralCurrencies returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedPostCollateralCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedPostCollateralCurrencies", args...))
 }
 
-func (this *GateCore) PrivateSpotGetOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotGetOrdersOrderId", args...)
+// PrivateUnifiedPostDeltaNeutral returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedPostDeltaNeutral(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedPostDeltaNeutral", args...))
 }
 
-func (this *GateCore) PrivateSpotGetMyTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotGetMyTrades", args...)
+// PrivateUnifiedPostLeverageUserSetting returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedPostLeverageUserSetting(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedPostLeverageUserSetting", args...))
 }
 
-func (this *GateCore) PrivateSpotGetPriceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotGetPriceOrders", args...)
+// PrivateUnifiedPostQuickRepayment returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedPostQuickRepayment(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedPostQuickRepayment", args...))
 }
 
-func (this *GateCore) PrivateSpotGetPriceOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotGetPriceOrdersOrderId", args...)
+// PrivateUnifiedPostAccountMode returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedPostAccountMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedPostAccountMode", args...))
 }
 
-func (this *GateCore) PrivateSpotPostBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotPostBatchOrders", args...)
+// PrivateUnifiedPutUnifiedMode returns a channel that yields a JSON object.
+func (this *Gate) PrivateUnifiedPutUnifiedMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateUnifiedPutUnifiedMode", args...))
 }
 
-func (this *GateCore) PrivateSpotPostCrossLiquidateOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotPostCrossLiquidateOrders", args...)
+// PrivateSpotGetFee returns a channel that yields a JSON object.
+func (this *Gate) PrivateSpotGetFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("fee", []string{"private", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateSpotPostOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotPostOrders", args...)
+// PrivateSpotGetBatchFee returns a channel that yields a JSON object.
+func (this *Gate) PrivateSpotGetBatchFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("batch_fee", []string{"private", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateSpotPostCancelBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotPostCancelBatchOrders", args...)
+// PrivateSpotGetAccounts returns a channel that yields a JSON array.
+func (this *Gate) PrivateSpotGetAccounts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("accounts", []string{"private", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateSpotPostCountdownCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotPostCountdownCancelAll", args...)
+// PrivateSpotGetAccountBook returns a channel that yields a JSON array.
+func (this *Gate) PrivateSpotGetAccountBook(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("account_book", []string{"private", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateSpotPostAmendBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotPostAmendBatchOrders", args...)
+// PrivateSpotGetOpenOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateSpotGetOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("open_orders", []string{"private", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateSpotPostPriceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotPostPriceOrders", args...)
+// PrivateSpotGetOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateSpotGetOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("orders", []string{"private", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateSpotDeleteOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotDeleteOrders", args...)
+// PrivateSpotGetOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateSpotGetOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{order_id}", []string{"private", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateSpotDeleteOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotDeleteOrdersOrderId", args...)
+// PrivateSpotGetMyTrades returns a channel that yields a JSON array.
+func (this *Gate) PrivateSpotGetMyTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("my_trades", []string{"private", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateSpotDeletePriceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotDeletePriceOrders", args...)
+// PrivateSpotGetPriceOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateSpotGetPriceOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("price_orders", []string{"private", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateSpotDeletePriceOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotDeletePriceOrdersOrderId", args...)
+// PrivateSpotGetPriceOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateSpotGetPriceOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("price_orders/{order_id}", []string{"private", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateSpotPatchOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateSpotPatchOrdersOrderId", args...)
+// PrivateSpotGetPovOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateSpotGetPovOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("pov_orders", []string{"private", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateMarginGetAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetAccounts", args...)
+// PrivateSpotGetPovOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateSpotGetPovOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("pov_orders/{order_id}", []string{"private", "spot"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateMarginGetAccountBook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetAccountBook", args...)
+// PrivateSpotPostBatchOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateSpotPostBatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateSpotPostBatchOrders", args...))
 }
 
-func (this *GateCore) PrivateMarginGetFundingAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetFundingAccounts", args...)
+// PrivateSpotPostCrossLiquidateOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateSpotPostCrossLiquidateOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cross_liquidate_orders", []string{"private", "spot"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateMarginGetAutoRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetAutoRepay", args...)
+// PrivateSpotPostOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateSpotPostOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSpotPostOrders", args...))
 }
 
-func (this *GateCore) PrivateMarginGetTransferable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetTransferable", args...)
+// PrivateSpotPostCancelBatchOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateSpotPostCancelBatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateSpotPostCancelBatchOrders", args...))
 }
 
-func (this *GateCore) PrivateMarginGetUniEstimateRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetUniEstimateRate", args...)
+// PrivateSpotPostCountdownCancelAll returns a channel that yields a JSON object.
+func (this *Gate) PrivateSpotPostCountdownCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSpotPostCountdownCancelAll", args...))
 }
 
-func (this *GateCore) PrivateMarginGetUniLoans(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetUniLoans", args...)
+// PrivateSpotPostAmendBatchOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateSpotPostAmendBatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateSpotPostAmendBatchOrders", args...))
 }
 
-func (this *GateCore) PrivateMarginGetUniLoanRecords(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetUniLoanRecords", args...)
+// PrivateSpotPostPriceOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateSpotPostPriceOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSpotPostPriceOrders", args...))
 }
 
-func (this *GateCore) PrivateMarginGetUniInterestRecords(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetUniInterestRecords", args...)
+// PrivateSpotPostPovOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateSpotPostPovOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSpotPostPovOrders", args...))
 }
 
-func (this *GateCore) PrivateMarginGetUniBorrowable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetUniBorrowable", args...)
+// PrivateSpotDeleteOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateSpotDeleteOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateSpotDeleteOrders", args...))
 }
 
-func (this *GateCore) PrivateMarginGetUserLoanMarginTiers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetUserLoanMarginTiers", args...)
+// PrivateSpotDeleteOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateSpotDeleteOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSpotDeleteOrdersOrderId", args...))
 }
 
-func (this *GateCore) PrivateMarginGetUserAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetUserAccount", args...)
+// PrivateSpotDeletePriceOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateSpotDeletePriceOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateSpotDeletePriceOrders", args...))
 }
 
-func (this *GateCore) PrivateMarginGetLoans(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetLoans", args...)
+// PrivateSpotDeletePriceOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateSpotDeletePriceOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSpotDeletePriceOrdersOrderId", args...))
 }
 
-func (this *GateCore) PrivateMarginGetLoansLoanId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetLoansLoanId", args...)
+// PrivateSpotDeletePovOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateSpotDeletePovOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateSpotDeletePovOrders", args...))
 }
 
-func (this *GateCore) PrivateMarginGetLoansLoanIdRepayment(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetLoansLoanIdRepayment", args...)
+// PrivateSpotDeletePovOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateSpotDeletePovOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSpotDeletePovOrdersOrderId", args...))
 }
 
-func (this *GateCore) PrivateMarginGetLoanRecords(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetLoanRecords", args...)
+// PrivateSpotPatchOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateSpotPatchOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateSpotPatchOrdersOrderId", args...))
 }
 
-func (this *GateCore) PrivateMarginGetLoanRecordsLoanRecordId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetLoanRecordsLoanRecordId", args...)
+// PrivateMarginGetAccounts returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetAccounts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetAccounts", args...))
 }
 
-func (this *GateCore) PrivateMarginGetBorrowable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetBorrowable", args...)
+// PrivateMarginGetAccountBook returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetAccountBook(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetAccountBook", args...))
 }
 
-func (this *GateCore) PrivateMarginGetCrossAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetCrossAccounts", args...)
+// PrivateMarginGetFundingAccounts returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetFundingAccounts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetFundingAccounts", args...))
 }
 
-func (this *GateCore) PrivateMarginGetCrossAccountBook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetCrossAccountBook", args...)
+// PrivateMarginGetAutoRepay returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginGetAutoRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginGetAutoRepay", args...))
 }
 
-func (this *GateCore) PrivateMarginGetCrossLoans(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetCrossLoans", args...)
+// PrivateMarginGetTransferable returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginGetTransferable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginGetTransferable", args...))
 }
 
-func (this *GateCore) PrivateMarginGetCrossLoansLoanId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetCrossLoansLoanId", args...)
+// PrivateMarginGetUniEstimateRate returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginGetUniEstimateRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginGetUniEstimateRate", args...))
 }
 
-func (this *GateCore) PrivateMarginGetCrossRepayments(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetCrossRepayments", args...)
+// PrivateMarginGetUniLoans returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetUniLoans(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetUniLoans", args...))
 }
 
-func (this *GateCore) PrivateMarginGetCrossInterestRecords(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetCrossInterestRecords", args...)
+// PrivateMarginGetUniLoanRecords returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetUniLoanRecords(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetUniLoanRecords", args...))
 }
 
-func (this *GateCore) PrivateMarginGetCrossTransferable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetCrossTransferable", args...)
+// PrivateMarginGetUniInterestRecords returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetUniInterestRecords(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetUniInterestRecords", args...))
 }
 
-func (this *GateCore) PrivateMarginGetCrossEstimateRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetCrossEstimateRate", args...)
+// PrivateMarginGetUniBorrowable returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginGetUniBorrowable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginGetUniBorrowable", args...))
 }
 
-func (this *GateCore) PrivateMarginGetCrossBorrowable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginGetCrossBorrowable", args...)
+// PrivateMarginGetUserLoanMarginTiers returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetUserLoanMarginTiers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetUserLoanMarginTiers", args...))
 }
 
-func (this *GateCore) PrivateMarginPostAutoRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginPostAutoRepay", args...)
+// PrivateMarginGetUserAccount returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetUserAccount(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetUserAccount", args...))
 }
 
-func (this *GateCore) PrivateMarginPostUniLoans(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginPostUniLoans", args...)
+// PrivateMarginGetLoans returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetLoans(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetLoans", args...))
 }
 
-func (this *GateCore) PrivateMarginPostLeverageUserMarketSetting(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginPostLeverageUserMarketSetting", args...)
+// PrivateMarginGetLoansLoanId returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginGetLoansLoanId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginGetLoansLoanId", args...))
 }
 
-func (this *GateCore) PrivateMarginPostLoans(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginPostLoans", args...)
+// PrivateMarginGetLoansLoanIdRepayment returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetLoansLoanIdRepayment(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetLoansLoanIdRepayment", args...))
 }
 
-func (this *GateCore) PrivateMarginPostMergedLoans(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginPostMergedLoans", args...)
+// PrivateMarginGetLoanRecords returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetLoanRecords(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetLoanRecords", args...))
 }
 
-func (this *GateCore) PrivateMarginPostLoansLoanIdRepayment(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginPostLoansLoanIdRepayment", args...)
+// PrivateMarginGetLoanRecordsLoanRecordId returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginGetLoanRecordsLoanRecordId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginGetLoanRecordsLoanRecordId", args...))
 }
 
-func (this *GateCore) PrivateMarginPostCrossLoans(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginPostCrossLoans", args...)
+// PrivateMarginGetBorrowable returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginGetBorrowable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginGetBorrowable", args...))
 }
 
-func (this *GateCore) PrivateMarginPostCrossRepayments(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginPostCrossRepayments", args...)
+// PrivateMarginGetCrossAccounts returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginGetCrossAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginGetCrossAccounts", args...))
 }
 
-func (this *GateCore) PrivateMarginPatchLoansLoanId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginPatchLoansLoanId", args...)
+// PrivateMarginGetCrossAccountBook returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetCrossAccountBook(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetCrossAccountBook", args...))
 }
 
-func (this *GateCore) PrivateMarginPatchLoanRecordsLoanRecordId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginPatchLoanRecordsLoanRecordId", args...)
+// PrivateMarginGetCrossLoans returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetCrossLoans(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetCrossLoans", args...))
 }
 
-func (this *GateCore) PrivateMarginDeleteLoansLoanId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateMarginDeleteLoansLoanId", args...)
+// PrivateMarginGetCrossLoansLoanId returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginGetCrossLoansLoanId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginGetCrossLoansLoanId", args...))
 }
 
-func (this *GateCore) PrivateFlash_swapGetOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFlash_swapGetOrders", args...)
+// PrivateMarginGetCrossRepayments returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetCrossRepayments(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetCrossRepayments", args...))
 }
 
-func (this *GateCore) PrivateFlash_swapGetOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFlash_swapGetOrdersOrderId", args...)
+// PrivateMarginGetCrossInterestRecords returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginGetCrossInterestRecords(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginGetCrossInterestRecords", args...))
 }
 
-func (this *GateCore) PrivateFlash_swapPostOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFlash_swapPostOrders", args...)
+// PrivateMarginGetCrossTransferable returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginGetCrossTransferable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginGetCrossTransferable", args...))
 }
 
-func (this *GateCore) PrivateFlash_swapPostOrdersPreview(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFlash_swapPostOrdersPreview", args...)
+// PrivateMarginGetCrossEstimateRate returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginGetCrossEstimateRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginGetCrossEstimateRate", args...))
 }
 
-func (this *GateCore) PrivateFuturesGetSettleAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettleAccounts", args...)
+// PrivateMarginGetCrossBorrowable returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginGetCrossBorrowable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginGetCrossBorrowable", args...))
 }
 
-func (this *GateCore) PrivateFuturesGetSettleAccountBook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettleAccountBook", args...)
+// PrivateMarginPostAutoRepay returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginPostAutoRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginPostAutoRepay", args...))
 }
 
-func (this *GateCore) PrivateFuturesGetSettlePositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettlePositions", args...)
+// PrivateMarginPostUniLoans returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginPostUniLoans(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginPostUniLoans", args...))
 }
 
-func (this *GateCore) PrivateFuturesGetSettlePositionsContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettlePositionsContract", args...)
+// PrivateMarginPostLeverageUserMarketSetting returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginPostLeverageUserMarketSetting(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginPostLeverageUserMarketSetting", args...))
 }
 
-func (this *GateCore) PrivateFuturesGetSettleGetLeverageContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettleGetLeverageContract", args...)
+// PrivateMarginPostLoans returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginPostLoans(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginPostLoans", args...))
 }
 
-func (this *GateCore) PrivateFuturesGetSettleDualCompPositionsContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettleDualCompPositionsContract", args...)
+// PrivateMarginPostMergedLoans returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginPostMergedLoans(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginPostMergedLoans", args...))
 }
 
-func (this *GateCore) PrivateFuturesGetSettleOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettleOrders", args...)
+// PrivateMarginPostLoansLoanIdRepayment returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginPostLoansLoanIdRepayment(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginPostLoansLoanIdRepayment", args...))
 }
 
-func (this *GateCore) PrivateFuturesGetSettleOrdersTimerange(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettleOrdersTimerange", args...)
+// PrivateMarginPostCrossLoans returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginPostCrossLoans(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginPostCrossLoans", args...))
 }
 
-func (this *GateCore) PrivateFuturesGetSettleOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettleOrdersOrderId", args...)
+// PrivateMarginPostCrossRepayments returns a channel that yields a JSON array.
+func (this *Gate) PrivateMarginPostCrossRepayments(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateMarginPostCrossRepayments", args...))
 }
 
-func (this *GateCore) PrivateFuturesGetSettleMyTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettleMyTrades", args...)
+// PrivateMarginPatchLoansLoanId returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginPatchLoansLoanId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginPatchLoansLoanId", args...))
 }
 
-func (this *GateCore) PrivateFuturesGetSettleMyTradesTimerange(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettleMyTradesTimerange", args...)
+// PrivateMarginPatchLoanRecordsLoanRecordId returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginPatchLoanRecordsLoanRecordId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginPatchLoanRecordsLoanRecordId", args...))
 }
 
-func (this *GateCore) PrivateFuturesGetSettlePositionClose(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettlePositionClose", args...)
+// PrivateMarginDeleteLoansLoanId returns a channel that yields a JSON object.
+func (this *Gate) PrivateMarginDeleteLoansLoanId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateMarginDeleteLoansLoanId", args...))
 }
 
-func (this *GateCore) PrivateFuturesGetSettleLiquidates(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettleLiquidates", args...)
+// PrivateFlash_swapGetOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateFlash_swapGetOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("orders", []string{"private", "flash_swap"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesGetSettleAutoDeleverages(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettleAutoDeleverages", args...)
+// PrivateFlash_swapGetOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateFlash_swapGetOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{order_id}", []string{"private", "flash_swap"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesGetSettleFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettleFee", args...)
+// PrivateFlash_swapPostOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateFlash_swapPostOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"private", "flash_swap"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesGetSettleRiskLimitTable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettleRiskLimitTable", args...)
+// PrivateFlash_swapPostOrdersPreview returns a channel that yields a JSON object.
+func (this *Gate) PrivateFlash_swapPostOrdersPreview(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/preview", []string{"private", "flash_swap"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesGetSettlePriceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettlePriceOrders", args...)
+// PrivateFuturesGetSettleAccounts returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesGetSettleAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/accounts", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesGetSettlePriceOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesGetSettlePriceOrdersOrderId", args...)
+// PrivateFuturesGetSettleAccountBook returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettleAccountBook(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/account_book", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettlePositionsContractMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettlePositionsContractMargin", args...)
+// PrivateFuturesGetSettlePositions returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettlePositions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/positions", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettlePositionsContractLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettlePositionsContractLeverage", args...)
+// PrivateFuturesGetSettlePositionsContract returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesGetSettlePositionsContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/positions/{contract}", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettlePositionsContractSetLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettlePositionsContractSetLeverage", args...)
+// PrivateFuturesGetSettleGetLeverageContract returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesGetSettleGetLeverageContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/get_leverage/{contract}", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettlePositionsContractRiskLimit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettlePositionsContractRiskLimit", args...)
+// PrivateFuturesGetSettleDualCompPositionsContract returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettleDualCompPositionsContract(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/dual_comp/positions/{contract}", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettlePositionsCrossMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettlePositionsCrossMode", args...)
+// PrivateFuturesGetSettleOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettleOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/orders", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettleDualCompPositionsCrossMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettleDualCompPositionsCrossMode", args...)
+// PrivateFuturesGetSettleOrdersTimerange returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettleOrdersTimerange(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/orders_timerange", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettleDualMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettleDualMode", args...)
+// PrivateFuturesGetSettleOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesGetSettleOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/orders/{order_id}", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettleSetPositionMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettleSetPositionMode", args...)
+// PrivateFuturesGetSettleMyTrades returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettleMyTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/my_trades", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettleDualCompPositionsContractMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettleDualCompPositionsContractMargin", args...)
+// PrivateFuturesGetSettleMyTradesTimerange returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettleMyTradesTimerange(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/my_trades_timerange", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettleDualCompPositionsContractLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettleDualCompPositionsContractLeverage", args...)
+// PrivateFuturesGetSettlePositionClose returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettlePositionClose(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/position_close", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettleDualCompPositionsContractRiskLimit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettleDualCompPositionsContractRiskLimit", args...)
+// PrivateFuturesGetSettleLiquidates returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettleLiquidates(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/liquidates", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettleOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettleOrders", args...)
+// PrivateFuturesGetSettleAutoDeleverages returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettleAutoDeleverages(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/auto_deleverages", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettleBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettleBatchOrders", args...)
+// PrivateFuturesGetSettleFee returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesGetSettleFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/fee", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettleCountdownCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettleCountdownCancelAll", args...)
+// PrivateFuturesGetSettleRiskLimitTable returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettleRiskLimitTable(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/risk_limit_table", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettleBatchCancelOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettleBatchCancelOrders", args...)
+// PrivateFuturesGetSettlePriceOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettlePriceOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/price_orders", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettleBatchAmendOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettleBatchAmendOrders", args...)
+// PrivateFuturesGetSettlePriceOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesGetSettlePriceOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/price_orders/{order_id}", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettleBboOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettleBboOrders", args...)
+// PrivateFuturesGetSettleAutoorderV1TrailList returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettleAutoorderV1TrailList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/autoorder/v1/trail/list", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPostSettlePriceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPostSettlePriceOrders", args...)
+// PrivateFuturesGetSettleAutoorderV1TrailDetail returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesGetSettleAutoorderV1TrailDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/autoorder/v1/trail/detail", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPutSettleOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPutSettleOrdersOrderId", args...)
+// PrivateFuturesGetSettleAutoorderV1TrailChangeLog returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettleAutoorderV1TrailChangeLog(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/autoorder/v1/trail/change_log", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesPutSettlePriceOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesPutSettlePriceOrdersOrderId", args...)
+// PrivateFuturesGetSettleAutoorderV1ChaseList returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesGetSettleAutoorderV1ChaseList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/autoorder/v1/chase/list", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesDeleteSettleOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesDeleteSettleOrders", args...)
+// PrivateFuturesGetSettleAutoorderV1ChaseDetail returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesGetSettleAutoorderV1ChaseDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/autoorder/v1/chase/detail", []string{"private", "futures"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesDeleteSettleOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesDeleteSettleOrdersOrderId", args...)
+// PrivateFuturesPostSettlePositionsContractMargin returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettlePositionsContractMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/positions/{contract}/margin", []string{"private", "futures"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesDeleteSettlePriceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesDeleteSettlePriceOrders", args...)
+// PrivateFuturesPostSettlePositionsContractLeverage returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettlePositionsContractLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/positions/{contract}/leverage", []string{"private", "futures"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateFuturesDeleteSettlePriceOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateFuturesDeleteSettlePriceOrdersOrderId", args...)
+// PrivateFuturesPostSettlePositionsContractSetLeverage returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettlePositionsContractSetLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/positions/{contract}/set_leverage", []string{"private", "futures"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateDeliveryGetSettleAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryGetSettleAccounts", args...)
+// PrivateFuturesPostSettlePositionsContractRiskLimit returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettlePositionsContractRiskLimit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/positions/{contract}/risk_limit", []string{"private", "futures"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateDeliveryGetSettleAccountBook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryGetSettleAccountBook", args...)
+// PrivateFuturesPostSettlePositionsCrossMode returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettlePositionsCrossMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/positions/cross_mode", []string{"private", "futures"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateDeliveryGetSettlePositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryGetSettlePositions", args...)
+// PrivateFuturesPostSettleDualCompPositionsCrossMode returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesPostSettleDualCompPositionsCrossMode(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/dual_comp/positions/cross_mode", []string{"private", "futures"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateDeliveryGetSettlePositionsContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryGetSettlePositionsContract", args...)
+// PrivateFuturesPostSettleDualMode returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettleDualMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/dual_mode", []string{"private", "futures"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateDeliveryGetSettleOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryGetSettleOrders", args...)
+// PrivateFuturesPostSettleSetPositionMode returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettleSetPositionMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/set_position_mode", []string{"private", "futures"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateDeliveryGetSettleOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryGetSettleOrdersOrderId", args...)
+// PrivateFuturesPostSettleDualCompPositionsContractMargin returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesPostSettleDualCompPositionsContractMargin(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/dual_comp/positions/{contract}/margin", []string{"private", "futures"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateDeliveryGetSettleMyTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryGetSettleMyTrades", args...)
+// PrivateFuturesPostSettleDualCompPositionsContractLeverage returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesPostSettleDualCompPositionsContractLeverage(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/dual_comp/positions/{contract}/leverage", []string{"private", "futures"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateDeliveryGetSettlePositionClose(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryGetSettlePositionClose", args...)
+// PrivateFuturesPostSettleDualCompPositionsContractRiskLimit returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesPostSettleDualCompPositionsContractRiskLimit(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("{settle}/dual_comp/positions/{contract}/risk_limit", []string{"private", "futures"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateDeliveryGetSettleLiquidates(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryGetSettleLiquidates", args...)
+// PrivateFuturesPostSettleOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettleOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateFuturesPostSettleOrders", args...))
 }
 
-func (this *GateCore) PrivateDeliveryGetSettleSettlements(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryGetSettleSettlements", args...)
+// PrivateFuturesPostSettleBatchOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesPostSettleBatchOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateFuturesPostSettleBatchOrders", args...))
 }
 
-func (this *GateCore) PrivateDeliveryGetSettlePriceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryGetSettlePriceOrders", args...)
+// PrivateFuturesPostSettleCountdownCancelAll returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettleCountdownCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateFuturesPostSettleCountdownCancelAll", args...))
 }
 
-func (this *GateCore) PrivateDeliveryGetSettlePriceOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryGetSettlePriceOrdersOrderId", args...)
+// PrivateFuturesPostSettleBatchCancelOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesPostSettleBatchCancelOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateFuturesPostSettleBatchCancelOrders", args...))
 }
 
-func (this *GateCore) PrivateDeliveryPostSettlePositionsContractMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryPostSettlePositionsContractMargin", args...)
+// PrivateFuturesPostSettleBatchAmendOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesPostSettleBatchAmendOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateFuturesPostSettleBatchAmendOrders", args...))
 }
 
-func (this *GateCore) PrivateDeliveryPostSettlePositionsContractLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryPostSettlePositionsContractLeverage", args...)
+// PrivateFuturesPostSettleBboOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettleBboOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateFuturesPostSettleBboOrders", args...))
 }
 
-func (this *GateCore) PrivateDeliveryPostSettlePositionsContractRiskLimit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryPostSettlePositionsContractRiskLimit", args...)
+// PrivateFuturesPostSettlePriceOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettlePriceOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateFuturesPostSettlePriceOrders", args...))
 }
 
-func (this *GateCore) PrivateDeliveryPostSettleOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryPostSettleOrders", args...)
+// PrivateFuturesPostSettleAutoorderV1TrailCreate returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettleAutoorderV1TrailCreate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateFuturesPostSettleAutoorderV1TrailCreate", args...))
 }
 
-func (this *GateCore) PrivateDeliveryPostSettlePriceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryPostSettlePriceOrders", args...)
+// PrivateFuturesPostSettleAutoorderV1TrailStop returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettleAutoorderV1TrailStop(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateFuturesPostSettleAutoorderV1TrailStop", args...))
 }
 
-func (this *GateCore) PrivateDeliveryDeleteSettleOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryDeleteSettleOrders", args...)
+// PrivateFuturesPostSettleAutoorderV1TrailStopAll returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesPostSettleAutoorderV1TrailStopAll(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateFuturesPostSettleAutoorderV1TrailStopAll", args...))
 }
 
-func (this *GateCore) PrivateDeliveryDeleteSettleOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryDeleteSettleOrdersOrderId", args...)
+// PrivateFuturesPostSettleAutoorderV1TrailUpdate returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettleAutoorderV1TrailUpdate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateFuturesPostSettleAutoorderV1TrailUpdate", args...))
 }
 
-func (this *GateCore) PrivateDeliveryDeleteSettlePriceOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryDeleteSettlePriceOrders", args...)
+// PrivateFuturesPostSettleAutoorderV1ChaseCreate returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettleAutoorderV1ChaseCreate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateFuturesPostSettleAutoorderV1ChaseCreate", args...))
 }
 
-func (this *GateCore) PrivateDeliveryDeleteSettlePriceOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeliveryDeleteSettlePriceOrdersOrderId", args...)
+// PrivateFuturesPostSettleAutoorderV1ChaseStop returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPostSettleAutoorderV1ChaseStop(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateFuturesPostSettleAutoorderV1ChaseStop", args...))
 }
 
-func (this *GateCore) PrivateOptionsGetMySettlements(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsGetMySettlements", args...)
+// PrivateFuturesPostSettleAutoorderV1ChaseStopAll returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesPostSettleAutoorderV1ChaseStopAll(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateFuturesPostSettleAutoorderV1ChaseStopAll", args...))
 }
 
-func (this *GateCore) PrivateOptionsGetAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsGetAccounts", args...)
+// PrivateFuturesPutSettleOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPutSettleOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/orders/{order_id}", []string{"private", "futures"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateOptionsGetAccountBook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsGetAccountBook", args...)
+// PrivateFuturesPutSettlePriceOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesPutSettlePriceOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{settle}/price_orders/{order_id}", []string{"private", "futures"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *GateCore) PrivateOptionsGetPositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsGetPositions", args...)
+// PrivateFuturesDeleteSettleOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesDeleteSettleOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateFuturesDeleteSettleOrders", args...))
 }
 
-func (this *GateCore) PrivateOptionsGetPositionsContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsGetPositionsContract", args...)
+// PrivateFuturesDeleteSettleOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesDeleteSettleOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateFuturesDeleteSettleOrdersOrderId", args...))
 }
 
-func (this *GateCore) PrivateOptionsGetPositionClose(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsGetPositionClose", args...)
+// PrivateFuturesDeleteSettlePriceOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateFuturesDeleteSettlePriceOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateFuturesDeleteSettlePriceOrders", args...))
 }
 
-func (this *GateCore) PrivateOptionsGetOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsGetOrders", args...)
+// PrivateFuturesDeleteSettlePriceOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateFuturesDeleteSettlePriceOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateFuturesDeleteSettlePriceOrdersOrderId", args...))
 }
 
-func (this *GateCore) PrivateOptionsGetOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsGetOrdersOrderId", args...)
+// PrivateDeliveryGetSettleAccounts returns a channel that yields a JSON object.
+func (this *Gate) PrivateDeliveryGetSettleAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeliveryGetSettleAccounts", args...))
 }
 
-func (this *GateCore) PrivateOptionsGetMyTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsGetMyTrades", args...)
+// PrivateDeliveryGetSettleAccountBook returns a channel that yields a JSON array.
+func (this *Gate) PrivateDeliveryGetSettleAccountBook(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateDeliveryGetSettleAccountBook", args...))
 }
 
-func (this *GateCore) PrivateOptionsGetMmp(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsGetMmp", args...)
+// PrivateDeliveryGetSettlePositions returns a channel that yields a JSON array.
+func (this *Gate) PrivateDeliveryGetSettlePositions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateDeliveryGetSettlePositions", args...))
 }
 
-func (this *GateCore) PrivateOptionsPostOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsPostOrders", args...)
+// PrivateDeliveryGetSettlePositionsContract returns a channel that yields a JSON object.
+func (this *Gate) PrivateDeliveryGetSettlePositionsContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeliveryGetSettlePositionsContract", args...))
 }
 
-func (this *GateCore) PrivateOptionsPostCountdownCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsPostCountdownCancelAll", args...)
+// PrivateDeliveryGetSettleOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateDeliveryGetSettleOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateDeliveryGetSettleOrders", args...))
 }
 
-func (this *GateCore) PrivateOptionsPostMmp(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsPostMmp", args...)
+// PrivateDeliveryGetSettleOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateDeliveryGetSettleOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeliveryGetSettleOrdersOrderId", args...))
 }
 
-func (this *GateCore) PrivateOptionsPostMmpReset(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsPostMmpReset", args...)
+// PrivateDeliveryGetSettleMyTrades returns a channel that yields a JSON array.
+func (this *Gate) PrivateDeliveryGetSettleMyTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateDeliveryGetSettleMyTrades", args...))
 }
 
-func (this *GateCore) PrivateOptionsDeleteOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsDeleteOrders", args...)
+// PrivateDeliveryGetSettlePositionClose returns a channel that yields a JSON array.
+func (this *Gate) PrivateDeliveryGetSettlePositionClose(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateDeliveryGetSettlePositionClose", args...))
 }
 
-func (this *GateCore) PrivateOptionsDeleteOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOptionsDeleteOrdersOrderId", args...)
+// PrivateDeliveryGetSettleLiquidates returns a channel that yields a JSON array.
+func (this *Gate) PrivateDeliveryGetSettleLiquidates(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateDeliveryGetSettleLiquidates", args...))
 }
 
-func (this *GateCore) PrivateEarnGetUniLends(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetUniLends", args...)
+// PrivateDeliveryGetSettleSettlements returns a channel that yields a JSON object.
+func (this *Gate) PrivateDeliveryGetSettleSettlements(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeliveryGetSettleSettlements", args...))
 }
 
-func (this *GateCore) PrivateEarnGetUniLendRecords(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetUniLendRecords", args...)
+// PrivateDeliveryGetSettlePriceOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateDeliveryGetSettlePriceOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateDeliveryGetSettlePriceOrders", args...))
 }
 
-func (this *GateCore) PrivateEarnGetUniInterestsCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetUniInterestsCurrency", args...)
+// PrivateDeliveryGetSettlePriceOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateDeliveryGetSettlePriceOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeliveryGetSettlePriceOrdersOrderId", args...))
 }
 
-func (this *GateCore) PrivateEarnGetUniInterestRecords(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetUniInterestRecords", args...)
+// PrivateDeliveryPostSettlePositionsContractMargin returns a channel that yields a JSON object.
+func (this *Gate) PrivateDeliveryPostSettlePositionsContractMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeliveryPostSettlePositionsContractMargin", args...))
 }
 
-func (this *GateCore) PrivateEarnGetUniInterestStatusCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetUniInterestStatusCurrency", args...)
+// PrivateDeliveryPostSettlePositionsContractLeverage returns a channel that yields a JSON object.
+func (this *Gate) PrivateDeliveryPostSettlePositionsContractLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeliveryPostSettlePositionsContractLeverage", args...))
 }
 
-func (this *GateCore) PrivateEarnGetUniChart(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetUniChart", args...)
+// PrivateDeliveryPostSettlePositionsContractRiskLimit returns a channel that yields a JSON object.
+func (this *Gate) PrivateDeliveryPostSettlePositionsContractRiskLimit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeliveryPostSettlePositionsContractRiskLimit", args...))
 }
 
-func (this *GateCore) PrivateEarnGetUniRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetUniRate", args...)
+// PrivateDeliveryPostSettleOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateDeliveryPostSettleOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeliveryPostSettleOrders", args...))
 }
 
-func (this *GateCore) PrivateEarnGetStakingEth2RateRecords(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetStakingEth2RateRecords", args...)
+// PrivateDeliveryPostSettlePriceOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateDeliveryPostSettlePriceOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeliveryPostSettlePriceOrders", args...))
 }
 
-func (this *GateCore) PrivateEarnGetDualOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetDualOrders", args...)
+// PrivateDeliveryDeleteSettleOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateDeliveryDeleteSettleOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateDeliveryDeleteSettleOrders", args...))
 }
 
-func (this *GateCore) PrivateEarnGetDualBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetDualBalance", args...)
+// PrivateDeliveryDeleteSettleOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateDeliveryDeleteSettleOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeliveryDeleteSettleOrdersOrderId", args...))
 }
 
-func (this *GateCore) PrivateEarnGetStructuredOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetStructuredOrders", args...)
+// PrivateDeliveryDeleteSettlePriceOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateDeliveryDeleteSettlePriceOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateDeliveryDeleteSettlePriceOrders", args...))
 }
 
-func (this *GateCore) PrivateEarnGetStakingCoins(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetStakingCoins", args...)
+// PrivateDeliveryDeleteSettlePriceOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateDeliveryDeleteSettlePriceOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateDeliveryDeleteSettlePriceOrdersOrderId", args...))
 }
 
-func (this *GateCore) PrivateEarnGetStakingOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetStakingOrderList", args...)
+// PrivateOptionsGetMySettlements returns a channel that yields a JSON object.
+func (this *Gate) PrivateOptionsGetMySettlements(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateOptionsGetMySettlements", args...))
 }
 
-func (this *GateCore) PrivateEarnGetStakingAwardList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetStakingAwardList", args...)
+// PrivateOptionsGetAccounts returns a channel that yields a JSON object.
+func (this *Gate) PrivateOptionsGetAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateOptionsGetAccounts", args...))
 }
 
-func (this *GateCore) PrivateEarnGetStakingAssets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetStakingAssets", args...)
+// PrivateOptionsGetAccountBook returns a channel that yields a JSON array.
+func (this *Gate) PrivateOptionsGetAccountBook(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateOptionsGetAccountBook", args...))
 }
 
-func (this *GateCore) PrivateEarnGetUniCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetUniCurrencies", args...)
+// PrivateOptionsGetPositions returns a channel that yields a JSON array.
+func (this *Gate) PrivateOptionsGetPositions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateOptionsGetPositions", args...))
 }
 
-func (this *GateCore) PrivateEarnGetUniCurrenciesCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnGetUniCurrenciesCurrency", args...)
+// PrivateOptionsGetPositionsContract returns a channel that yields a JSON object.
+func (this *Gate) PrivateOptionsGetPositionsContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateOptionsGetPositionsContract", args...))
 }
 
-func (this *GateCore) PrivateEarnPostUniLends(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnPostUniLends", args...)
+// PrivateOptionsGetPositionClose returns a channel that yields a JSON array.
+func (this *Gate) PrivateOptionsGetPositionClose(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateOptionsGetPositionClose", args...))
 }
 
-func (this *GateCore) PrivateEarnPostStakingEth2Swap(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnPostStakingEth2Swap", args...)
+// PrivateOptionsGetOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateOptionsGetOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateOptionsGetOrders", args...))
 }
 
-func (this *GateCore) PrivateEarnPostDualOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnPostDualOrders", args...)
+// PrivateOptionsGetOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateOptionsGetOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateOptionsGetOrdersOrderId", args...))
 }
 
-func (this *GateCore) PrivateEarnPostStructuredOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnPostStructuredOrders", args...)
+// PrivateOptionsGetMyTrades returns a channel that yields a JSON array.
+func (this *Gate) PrivateOptionsGetMyTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateOptionsGetMyTrades", args...))
 }
 
-func (this *GateCore) PrivateEarnPostStakingSwap(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnPostStakingSwap", args...)
+// PrivateOptionsGetMmp returns a channel that yields a JSON array.
+func (this *Gate) PrivateOptionsGetMmp(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateOptionsGetMmp", args...))
 }
 
-func (this *GateCore) PrivateEarnPutUniInterestReinvest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnPutUniInterestReinvest", args...)
+// PrivateOptionsPostOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateOptionsPostOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateOptionsPostOrders", args...))
 }
 
-func (this *GateCore) PrivateEarnPatchUniLends(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateEarnPatchUniLends", args...)
+// PrivateOptionsPostCountdownCancelAll returns a channel that yields a JSON object.
+func (this *Gate) PrivateOptionsPostCountdownCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateOptionsPostCountdownCancelAll", args...))
 }
 
-func (this *GateCore) PrivateLoanGetCollateralOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetCollateralOrders", args...)
+// PrivateOptionsPostMmp returns a channel that yields a JSON object.
+func (this *Gate) PrivateOptionsPostMmp(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateOptionsPostMmp", args...))
 }
 
-func (this *GateCore) PrivateLoanGetCollateralOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetCollateralOrdersOrderId", args...)
+// PrivateOptionsPostMmpReset returns a channel that yields a JSON object.
+func (this *Gate) PrivateOptionsPostMmpReset(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateOptionsPostMmpReset", args...))
 }
 
-func (this *GateCore) PrivateLoanGetCollateralRepayRecords(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetCollateralRepayRecords", args...)
+// PrivateOptionsPutOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateOptionsPutOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateOptionsPutOrdersOrderId", args...))
 }
 
-func (this *GateCore) PrivateLoanGetCollateralCollaterals(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetCollateralCollaterals", args...)
+// PrivateOptionsDeleteOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateOptionsDeleteOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateOptionsDeleteOrders", args...))
 }
 
-func (this *GateCore) PrivateLoanGetCollateralTotalAmount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetCollateralTotalAmount", args...)
+// PrivateOptionsDeleteOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateOptionsDeleteOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateOptionsDeleteOrdersOrderId", args...))
 }
 
-func (this *GateCore) PrivateLoanGetCollateralLtv(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetCollateralLtv", args...)
+// PrivateEarnGetUniLends returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetUniLends(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetUniLends", args...))
 }
 
-func (this *GateCore) PrivateLoanGetMultiCollateralOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetMultiCollateralOrders", args...)
+// PrivateEarnGetUniLendRecords returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetUniLendRecords(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetUniLendRecords", args...))
 }
 
-func (this *GateCore) PrivateLoanGetMultiCollateralOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetMultiCollateralOrdersOrderId", args...)
+// PrivateEarnGetUniInterestsCurrency returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnGetUniInterestsCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnGetUniInterestsCurrency", args...))
 }
 
-func (this *GateCore) PrivateLoanGetMultiCollateralRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetMultiCollateralRepay", args...)
+// PrivateEarnGetUniInterestRecords returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetUniInterestRecords(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetUniInterestRecords", args...))
 }
 
-func (this *GateCore) PrivateLoanGetMultiCollateralMortgage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetMultiCollateralMortgage", args...)
+// PrivateEarnGetUniInterestStatusCurrency returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnGetUniInterestStatusCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnGetUniInterestStatusCurrency", args...))
 }
 
-func (this *GateCore) PrivateLoanGetMultiCollateralCurrencyQuota(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetMultiCollateralCurrencyQuota", args...)
+// PrivateEarnGetUniChart returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetUniChart(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetUniChart", args...))
 }
 
-func (this *GateCore) PrivateLoanGetCollateralCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetCollateralCurrencies", args...)
+// PrivateEarnGetUniRate returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetUniRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetUniRate", args...))
 }
 
-func (this *GateCore) PrivateLoanGetMultiCollateralCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetMultiCollateralCurrencies", args...)
+// PrivateEarnGetStakingEth2RateRecords returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetStakingEth2RateRecords(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetStakingEth2RateRecords", args...))
 }
 
-func (this *GateCore) PrivateLoanGetMultiCollateralLtv(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetMultiCollateralLtv", args...)
+// PrivateEarnGetDualOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetDualOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetDualOrders", args...))
 }
 
-func (this *GateCore) PrivateLoanGetMultiCollateralFixedRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetMultiCollateralFixedRate", args...)
+// PrivateEarnGetDualBalance returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnGetDualBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnGetDualBalance", args...))
 }
 
-func (this *GateCore) PrivateLoanGetMultiCollateralCurrentRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanGetMultiCollateralCurrentRate", args...)
+// PrivateEarnGetStructuredOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetStructuredOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetStructuredOrders", args...))
 }
 
-func (this *GateCore) PrivateLoanPostCollateralOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanPostCollateralOrders", args...)
+// PrivateEarnGetStakingCoins returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetStakingCoins(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetStakingCoins", args...))
 }
 
-func (this *GateCore) PrivateLoanPostCollateralRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanPostCollateralRepay", args...)
+// PrivateEarnGetStakingOrderList returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnGetStakingOrderList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnGetStakingOrderList", args...))
 }
 
-func (this *GateCore) PrivateLoanPostCollateralCollaterals(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanPostCollateralCollaterals", args...)
+// PrivateEarnGetStakingAwardList returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnGetStakingAwardList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnGetStakingAwardList", args...))
 }
 
-func (this *GateCore) PrivateLoanPostMultiCollateralOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanPostMultiCollateralOrders", args...)
+// PrivateEarnGetStakingAssets returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetStakingAssets(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetStakingAssets", args...))
 }
 
-func (this *GateCore) PrivateLoanPostMultiCollateralRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanPostMultiCollateralRepay", args...)
+// PrivateEarnGetDualOrderRefundPreview returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnGetDualOrderRefundPreview(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnGetDualOrderRefundPreview", args...))
 }
 
-func (this *GateCore) PrivateLoanPostMultiCollateralMortgage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateLoanPostMultiCollateralMortgage", args...)
+// PrivateEarnGetFixedTermUserLend returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetFixedTermUserLend(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetFixedTermUserLend", args...))
 }
 
-func (this *GateCore) PrivateAccountGetDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateAccountGetDetail", args...)
+// PrivateEarnGetFixedTermUserHistory returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetFixedTermUserHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetFixedTermUserHistory", args...))
 }
 
-func (this *GateCore) PrivateAccountGetMainKeys(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateAccountGetMainKeys", args...)
+// PrivateEarnGetAutoinvestCoins returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetAutoinvestCoins(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetAutoinvestCoins", args...))
 }
 
-func (this *GateCore) PrivateAccountGetRateLimit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateAccountGetRateLimit", args...)
+// PrivateEarnGetAutoinvestConfig returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetAutoinvestConfig(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetAutoinvestConfig", args...))
 }
 
-func (this *GateCore) PrivateAccountGetStpGroups(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateAccountGetStpGroups", args...)
+// PrivateEarnGetAutoinvestOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetAutoinvestOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetAutoinvestOrders", args...))
 }
 
-func (this *GateCore) PrivateAccountGetStpGroupsStpIdUsers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateAccountGetStpGroupsStpIdUsers", args...)
+// PrivateEarnGetAutoinvestPlansDetail returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnGetAutoinvestPlansDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnGetAutoinvestPlansDetail", args...))
 }
 
-func (this *GateCore) PrivateAccountGetStpGroupsDebitFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateAccountGetStpGroupsDebitFee", args...)
+// PrivateEarnGetAutoinvestPlansListInfo returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetAutoinvestPlansListInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetAutoinvestPlansListInfo", args...))
 }
 
-func (this *GateCore) PrivateAccountGetDebitFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateAccountGetDebitFee", args...)
+// PrivateEarnGetAutoinvestPlansRecords returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetAutoinvestPlansRecords(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetAutoinvestPlansRecords", args...))
 }
 
-func (this *GateCore) PrivateAccountPostStpGroups(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateAccountPostStpGroups", args...)
+// PrivateEarnGetUniCurrencies returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnGetUniCurrencies(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnGetUniCurrencies", args...))
 }
 
-func (this *GateCore) PrivateAccountPostStpGroupsStpIdUsers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateAccountPostStpGroupsStpIdUsers", args...)
+// PrivateEarnGetUniCurrenciesCurrency returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnGetUniCurrenciesCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnGetUniCurrenciesCurrency", args...))
 }
 
-func (this *GateCore) PrivateAccountPostDebitFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateAccountPostDebitFee", args...)
+// PrivateEarnPostUniLends returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnPostUniLends(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnPostUniLends", args...))
 }
 
-func (this *GateCore) PrivateAccountDeleteStpGroupsStpIdUsers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateAccountDeleteStpGroupsStpIdUsers", args...)
+// PrivateEarnPostStakingEth2Swap returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnPostStakingEth2Swap(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnPostStakingEth2Swap", args...))
 }
 
-func (this *GateCore) PrivateRebateGetAgencyTransactionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateRebateGetAgencyTransactionHistory", args...)
+// PrivateEarnPostDualOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnPostDualOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnPostDualOrders", args...))
 }
 
-func (this *GateCore) PrivateRebateGetAgencyCommissionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateRebateGetAgencyCommissionHistory", args...)
+// PrivateEarnPostStructuredOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnPostStructuredOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnPostStructuredOrders", args...))
 }
 
-func (this *GateCore) PrivateRebateGetPartnerTransactionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateRebateGetPartnerTransactionHistory", args...)
+// PrivateEarnPostStakingSwap returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnPostStakingSwap(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnPostStakingSwap", args...))
 }
 
-func (this *GateCore) PrivateRebateGetPartnerCommissionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateRebateGetPartnerCommissionHistory", args...)
+// PrivateEarnPostDualOrderRefund returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnPostDualOrderRefund(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnPostDualOrderRefund", args...))
 }
 
-func (this *GateCore) PrivateRebateGetPartnerSubList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateRebateGetPartnerSubList", args...)
+// PrivateEarnPostDualModifyOrderReinvest returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnPostDualModifyOrderReinvest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnPostDualModifyOrderReinvest", args...))
 }
 
-func (this *GateCore) PrivateRebateGetBrokerCommissionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateRebateGetBrokerCommissionHistory", args...)
+// PrivateEarnPostFixedTermUserLend returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnPostFixedTermUserLend(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnPostFixedTermUserLend", args...))
 }
 
-func (this *GateCore) PrivateRebateGetBrokerTransactionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateRebateGetBrokerTransactionHistory", args...)
+// PrivateEarnPostFixedTermUserPreRedeem returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnPostFixedTermUserPreRedeem(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnPostFixedTermUserPreRedeem", args...))
 }
 
-func (this *GateCore) PrivateRebateGetUserInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateRebateGetUserInfo", args...)
+// PrivateEarnPostAutoinvestMinInvestAmount returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnPostAutoinvestMinInvestAmount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnPostAutoinvestMinInvestAmount", args...))
 }
 
-func (this *GateCore) PrivateRebateGetUserSubRelation(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateRebateGetUserSubRelation", args...)
+// PrivateEarnPostAutoinvestPlansAddPosition returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnPostAutoinvestPlansAddPosition(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnPostAutoinvestPlansAddPosition", args...))
 }
 
-func (this *GateCore) PrivateOtcGetGetUserDefBank(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOtcGetGetUserDefBank", args...)
+// PrivateEarnPostAutoinvestPlansCreate returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnPostAutoinvestPlansCreate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnPostAutoinvestPlansCreate", args...))
 }
 
-func (this *GateCore) PrivateOtcGetOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOtcGetOrderList", args...)
+// PrivateEarnPostAutoinvestPlansStop returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnPostAutoinvestPlansStop(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnPostAutoinvestPlansStop", args...))
 }
 
-func (this *GateCore) PrivateOtcGetStableCoinOrderList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOtcGetStableCoinOrderList", args...)
+// PrivateEarnPostAutoinvestPlansUpdate returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnPostAutoinvestPlansUpdate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnPostAutoinvestPlansUpdate", args...))
 }
 
-func (this *GateCore) PrivateOtcGetOrderDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOtcGetOrderDetail", args...)
+// PrivateEarnPutUniInterestReinvest returns a channel that yields a JSON object.
+func (this *Gate) PrivateEarnPutUniInterestReinvest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateEarnPutUniInterestReinvest", args...))
 }
 
-func (this *GateCore) PrivateOtcPostQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOtcPostQuote", args...)
+// PrivateEarnPatchUniLends returns a channel that yields a JSON array.
+func (this *Gate) PrivateEarnPatchUniLends(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateEarnPatchUniLends", args...))
 }
 
-func (this *GateCore) PrivateOtcPostOrderCreate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOtcPostOrderCreate", args...)
+// PrivateLoanGetCollateralOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateLoanGetCollateralOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateLoanGetCollateralOrders", args...))
 }
 
-func (this *GateCore) PrivateOtcPostStableCoinOrderCreate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOtcPostStableCoinOrderCreate", args...)
+// PrivateLoanGetCollateralOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateLoanGetCollateralOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateLoanGetCollateralOrdersOrderId", args...))
 }
 
-func (this *GateCore) PrivateOtcPostOrderPaid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOtcPostOrderPaid", args...)
+// PrivateLoanGetCollateralRepayRecords returns a channel that yields a JSON array.
+func (this *Gate) PrivateLoanGetCollateralRepayRecords(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateLoanGetCollateralRepayRecords", args...))
 }
 
-func (this *GateCore) PrivateOtcPostOrderCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateOtcPostOrderCancel", args...)
+// PrivateLoanGetCollateralCollaterals returns a channel that yields a JSON array.
+func (this *Gate) PrivateLoanGetCollateralCollaterals(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateLoanGetCollateralCollaterals", args...))
+}
+
+// PrivateLoanGetCollateralTotalAmount returns a channel that yields a JSON object.
+func (this *Gate) PrivateLoanGetCollateralTotalAmount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateLoanGetCollateralTotalAmount", args...))
+}
+
+// PrivateLoanGetCollateralLtv returns a channel that yields a JSON object.
+func (this *Gate) PrivateLoanGetCollateralLtv(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateLoanGetCollateralLtv", args...))
+}
+
+// PrivateLoanGetMultiCollateralOrders returns a channel that yields a JSON array.
+func (this *Gate) PrivateLoanGetMultiCollateralOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateLoanGetMultiCollateralOrders", args...))
+}
+
+// PrivateLoanGetMultiCollateralOrdersOrderId returns a channel that yields a JSON object.
+func (this *Gate) PrivateLoanGetMultiCollateralOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateLoanGetMultiCollateralOrdersOrderId", args...))
+}
+
+// PrivateLoanGetMultiCollateralRepay returns a channel that yields a JSON array.
+func (this *Gate) PrivateLoanGetMultiCollateralRepay(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateLoanGetMultiCollateralRepay", args...))
+}
+
+// PrivateLoanGetMultiCollateralMortgage returns a channel that yields a JSON array.
+func (this *Gate) PrivateLoanGetMultiCollateralMortgage(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateLoanGetMultiCollateralMortgage", args...))
+}
+
+// PrivateLoanGetMultiCollateralCurrencyQuota returns a channel that yields a JSON array.
+func (this *Gate) PrivateLoanGetMultiCollateralCurrencyQuota(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateLoanGetMultiCollateralCurrencyQuota", args...))
+}
+
+// PrivateLoanGetCollateralCurrencies returns a channel that yields a JSON array.
+func (this *Gate) PrivateLoanGetCollateralCurrencies(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateLoanGetCollateralCurrencies", args...))
+}
+
+// PrivateLoanGetMultiCollateralCurrencies returns a channel that yields a JSON object.
+func (this *Gate) PrivateLoanGetMultiCollateralCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateLoanGetMultiCollateralCurrencies", args...))
+}
+
+// PrivateLoanGetMultiCollateralLtv returns a channel that yields a JSON object.
+func (this *Gate) PrivateLoanGetMultiCollateralLtv(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateLoanGetMultiCollateralLtv", args...))
+}
+
+// PrivateLoanGetMultiCollateralFixedRate returns a channel that yields a JSON array.
+func (this *Gate) PrivateLoanGetMultiCollateralFixedRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateLoanGetMultiCollateralFixedRate", args...))
+}
+
+// PrivateLoanGetMultiCollateralCurrentRate returns a channel that yields a JSON array.
+func (this *Gate) PrivateLoanGetMultiCollateralCurrentRate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateLoanGetMultiCollateralCurrentRate", args...))
+}
+
+// PrivateLoanPostCollateralOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateLoanPostCollateralOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateLoanPostCollateralOrders", args...))
+}
+
+// PrivateLoanPostCollateralRepay returns a channel that yields a JSON object.
+func (this *Gate) PrivateLoanPostCollateralRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateLoanPostCollateralRepay", args...))
+}
+
+// PrivateLoanPostCollateralCollaterals returns a channel that yields a JSON array.
+func (this *Gate) PrivateLoanPostCollateralCollaterals(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateLoanPostCollateralCollaterals", args...))
+}
+
+// PrivateLoanPostMultiCollateralOrders returns a channel that yields a JSON object.
+func (this *Gate) PrivateLoanPostMultiCollateralOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateLoanPostMultiCollateralOrders", args...))
+}
+
+// PrivateLoanPostMultiCollateralRepay returns a channel that yields a JSON object.
+func (this *Gate) PrivateLoanPostMultiCollateralRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateLoanPostMultiCollateralRepay", args...))
+}
+
+// PrivateLoanPostMultiCollateralMortgage returns a channel that yields a JSON object.
+func (this *Gate) PrivateLoanPostMultiCollateralMortgage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateLoanPostMultiCollateralMortgage", args...))
+}
+
+// PrivateAccountGetDetail returns a channel that yields a JSON object.
+func (this *Gate) PrivateAccountGetDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateAccountGetDetail", args...))
+}
+
+// PrivateAccountGetMainKeys returns a channel that yields a JSON object.
+func (this *Gate) PrivateAccountGetMainKeys(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateAccountGetMainKeys", args...))
+}
+
+// PrivateAccountGetRateLimit returns a channel that yields a JSON array.
+func (this *Gate) PrivateAccountGetRateLimit(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateAccountGetRateLimit", args...))
+}
+
+// PrivateAccountGetStpGroups returns a channel that yields a JSON array.
+func (this *Gate) PrivateAccountGetStpGroups(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateAccountGetStpGroups", args...))
+}
+
+// PrivateAccountGetStpGroupsStpIdUsers returns a channel that yields a JSON array.
+func (this *Gate) PrivateAccountGetStpGroupsStpIdUsers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateAccountGetStpGroupsStpIdUsers", args...))
+}
+
+// PrivateAccountGetStpGroupsDebitFee returns a channel that yields a JSON object.
+func (this *Gate) PrivateAccountGetStpGroupsDebitFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateAccountGetStpGroupsDebitFee", args...))
+}
+
+// PrivateAccountGetDebitFee returns a channel that yields a JSON object.
+func (this *Gate) PrivateAccountGetDebitFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateAccountGetDebitFee", args...))
+}
+
+// PrivateAccountPostStpGroups returns a channel that yields a JSON object.
+func (this *Gate) PrivateAccountPostStpGroups(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateAccountPostStpGroups", args...))
+}
+
+// PrivateAccountPostStpGroupsStpIdUsers returns a channel that yields a JSON array.
+func (this *Gate) PrivateAccountPostStpGroupsStpIdUsers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateAccountPostStpGroupsStpIdUsers", args...))
+}
+
+// PrivateAccountPostDebitFee returns a channel that yields a JSON object.
+func (this *Gate) PrivateAccountPostDebitFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateAccountPostDebitFee", args...))
+}
+
+// PrivateAccountDeleteStpGroupsStpIdUsers returns a channel that yields a JSON array.
+func (this *Gate) PrivateAccountDeleteStpGroupsStpIdUsers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateAccountDeleteStpGroupsStpIdUsers", args...))
+}
+
+// PrivateRebateGetAgencyTransactionHistory returns a channel that yields a JSON array.
+func (this *Gate) PrivateRebateGetAgencyTransactionHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateRebateGetAgencyTransactionHistory", args...))
+}
+
+// PrivateRebateGetAgencyCommissionHistory returns a channel that yields a JSON array.
+func (this *Gate) PrivateRebateGetAgencyCommissionHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateRebateGetAgencyCommissionHistory", args...))
+}
+
+// PrivateRebateGetPartnerTransactionHistory returns a channel that yields a JSON object.
+func (this *Gate) PrivateRebateGetPartnerTransactionHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateRebateGetPartnerTransactionHistory", args...))
+}
+
+// PrivateRebateGetPartnerCommissionHistory returns a channel that yields a JSON object.
+func (this *Gate) PrivateRebateGetPartnerCommissionHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateRebateGetPartnerCommissionHistory", args...))
+}
+
+// PrivateRebateGetPartnerSubList returns a channel that yields a JSON object.
+func (this *Gate) PrivateRebateGetPartnerSubList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateRebateGetPartnerSubList", args...))
+}
+
+// PrivateRebateGetBrokerCommissionHistory returns a channel that yields a JSON array.
+func (this *Gate) PrivateRebateGetBrokerCommissionHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateRebateGetBrokerCommissionHistory", args...))
+}
+
+// PrivateRebateGetBrokerTransactionHistory returns a channel that yields a JSON array.
+func (this *Gate) PrivateRebateGetBrokerTransactionHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateRebateGetBrokerTransactionHistory", args...))
+}
+
+// PrivateRebateGetUserInfo returns a channel that yields a JSON array.
+func (this *Gate) PrivateRebateGetUserInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privateRebateGetUserInfo", args...))
+}
+
+// PrivateRebateGetUserSubRelation returns a channel that yields a JSON object.
+func (this *Gate) PrivateRebateGetUserSubRelation(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateRebateGetUserSubRelation", args...))
+}
+
+// PrivateRebateGetPartnerDataAggregated returns a channel that yields a JSON object.
+func (this *Gate) PrivateRebateGetPartnerDataAggregated(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateRebateGetPartnerDataAggregated", args...))
+}
+
+// PrivateOtcGetGetUserDefBank returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcGetGetUserDefBank(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_user_def_bank", []string{"private", "otc"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcGetOrderList returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcGetOrderList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/list", []string{"private", "otc"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcGetStableCoinOrderList returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcGetStableCoinOrderList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stable_coin/order/list", []string{"private", "otc"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcGetOrderDetail returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcGetOrderDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/detail", []string{"private", "otc"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcGetBankList returns a channel that yields a JSON array.
+func (this *Gate) PrivateOtcGetBankList(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("bank/list", []string{"private", "otc"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcGetBankBankSupplementChecklist returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcGetBankBankSupplementChecklist(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bank/bank_supplement_checklist", []string{"private", "otc"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcPostQuote returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcPostQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("quote", []string{"private", "otc"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcPostOrderCreate returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcPostOrderCreate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/create", []string{"private", "otc"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcPostStableCoinOrderCreate returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcPostStableCoinOrderCreate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stable_coin/order/create", []string{"private", "otc"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcPostOrderPaid returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcPostOrderPaid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/paid", []string{"private", "otc"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcPostOrderCancel returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcPostOrderCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/cancel", []string{"private", "otc"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcPostBankCreate returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcPostBankCreate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bank/create", []string{"private", "otc"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcPostBankDelete returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcPostBankDelete(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bank/delete", []string{"private", "otc"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcPostBankSetDefault returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcPostBankSetDefault(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bank/set_default", []string{"private", "otc"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcPostBankPersonalBankSupplement returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcPostBankPersonalBankSupplement(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bank/personal/bank_supplement", []string{"private", "otc"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcPostBankEnterpriseBankSupplement returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcPostBankEnterpriseBankSupplement(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bank/enterprise/bank_supplement", []string{"private", "otc"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateOtcPostUploadPreUpload returns a channel that yields a JSON object.
+func (this *Gate) PrivateOtcPostUploadPreUpload(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("upload/pre_upload", []string{"private", "otc"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

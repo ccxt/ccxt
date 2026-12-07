@@ -7,98 +7,127 @@
 
 package ccxt
 
-func (this *PaymiumCore) PublicGetCountries(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCountries", args...)
+// PublicGetCountries returns a channel that yields a JSON array.
+func (this *Paymium) PublicGetCountries(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("countries", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PublicGetCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCurrencies", args...)
+// PublicGetCurrencies returns a channel that yields a JSON array.
+func (this *Paymium) PublicGetCurrencies(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("currencies", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PublicGetDataCurrencyTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetDataCurrencyTicker", args...)
+// PublicGetDataCurrencyTicker returns a channel that yields a JSON object.
+func (this *Paymium) PublicGetDataCurrencyTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("data/{currency}/ticker", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PublicGetDataCurrencyTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetDataCurrencyTrades", args...)
+// PublicGetDataCurrencyTrades returns a channel that yields a JSON array.
+func (this *Paymium) PublicGetDataCurrencyTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("data/{currency}/trades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PublicGetDataCurrencyDepth(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetDataCurrencyDepth", args...)
+// PublicGetDataCurrencyDepth returns a channel that yields a JSON object.
+func (this *Paymium) PublicGetDataCurrencyDepth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("data/{currency}/depth", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PublicGetBitcoinChartsIdTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetBitcoinChartsIdTrades", args...)
+// PublicGetBitcoinChartsIdTrades returns a channel that yields a JSON array.
+func (this *Paymium) PublicGetBitcoinChartsIdTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("bitcoin_charts/{id}/trades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PublicGetBitcoinChartsIdDepth(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetBitcoinChartsIdDepth", args...)
+// PublicGetBitcoinChartsIdDepth returns a channel that yields a JSON object.
+func (this *Paymium) PublicGetBitcoinChartsIdDepth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bitcoin_charts/{id}/depth", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivateGetUser(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetUser", args...)
+// PrivateGetUser returns a channel that yields a JSON object.
+func (this *Paymium) PrivateGetUser(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivateGetUserAddresses(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetUserAddresses", args...)
+// PrivateGetUserAddresses returns a channel that yields a JSON array.
+func (this *Paymium) PrivateGetUserAddresses(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("user/addresses", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivateGetUserAddressesAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetUserAddressesAddress", args...)
+// PrivateGetUserAddressesAddress returns a channel that yields a JSON object.
+func (this *Paymium) PrivateGetUserAddressesAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/addresses/{address}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivateGetUserOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetUserOrders", args...)
+// PrivateGetUserOrders returns a channel that yields a JSON array.
+func (this *Paymium) PrivateGetUserOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("user/orders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivateGetUserOrdersUuid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetUserOrdersUuid", args...)
+// PrivateGetUserOrdersUuid returns a channel that yields a JSON object.
+func (this *Paymium) PrivateGetUserOrdersUuid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/orders/{uuid}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivateGetUserPriceAlerts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetUserPriceAlerts", args...)
+// PrivateGetUserPriceAlerts returns a channel that yields a JSON array.
+func (this *Paymium) PrivateGetUserPriceAlerts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("user/price_alerts", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivateGetMerchantGetPaymentUuid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMerchantGetPaymentUuid", args...)
+// PrivateGetUserWithdrawals returns a channel that yields a JSON array.
+func (this *Paymium) PrivateGetUserWithdrawals(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("user/withdrawals", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivatePostUserAddresses(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUserAddresses", args...)
+// PrivateGetMerchantGetPaymentUuid returns a channel that yields a JSON object.
+func (this *Paymium) PrivateGetMerchantGetPaymentUuid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("merchant/get_payment/{uuid}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivatePostUserOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUserOrders", args...)
+// PrivatePostUserAddresses returns a channel that yields a JSON object.
+func (this *Paymium) PrivatePostUserAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/addresses", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivatePostUserWithdrawals(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUserWithdrawals", args...)
+// PrivatePostUserOrders returns a channel that yields a JSON object.
+func (this *Paymium) PrivatePostUserOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivatePostUserEmailTransfers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUserEmailTransfers", args...)
+// PrivatePostUserWithdrawals returns a channel that yields a JSON object.
+func (this *Paymium) PrivatePostUserWithdrawals(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/withdrawals", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivatePostUserPaymentRequests(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUserPaymentRequests", args...)
+// PrivatePostUserEmailTransfers returns a channel that yields a JSON object.
+func (this *Paymium) PrivatePostUserEmailTransfers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/email_transfers", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivatePostUserPriceAlerts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUserPriceAlerts", args...)
+// PrivatePostUserPaymentRequests returns a channel that yields a JSON array.
+func (this *Paymium) PrivatePostUserPaymentRequests(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("user/payment_requests", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivatePostMerchantCreatePayment(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMerchantCreatePayment", args...)
+// PrivatePostUserPriceAlerts returns a channel that yields a JSON object.
+func (this *Paymium) PrivatePostUserPriceAlerts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/price_alerts", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivateDeleteUserOrdersUuid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteUserOrdersUuid", args...)
+// PrivatePostMerchantCreatePayment returns a channel that yields a JSON object.
+func (this *Paymium) PrivatePostMerchantCreatePayment(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("merchant/create_payment", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivateDeleteUserOrdersUuidCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteUserOrdersUuidCancel", args...)
+// PrivateDeleteUserOrdersUuid returns a channel that yields a JSON object.
+func (this *Paymium) PrivateDeleteUserOrdersUuid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/orders/{uuid}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *PaymiumCore) PrivateDeleteUserPriceAlertsId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteUserPriceAlertsId", args...)
+// PrivateDeleteUserOrdersUuidCancel returns a channel that yields a JSON object.
+func (this *Paymium) PrivateDeleteUserOrdersUuidCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/orders/{uuid}/cancel", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateDeleteUserPriceAlertsId returns a channel that yields a JSON object.
+func (this *Paymium) PrivateDeleteUserPriceAlertsId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/price_alerts/{id}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

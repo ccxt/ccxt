@@ -7,374 +7,522 @@
 
 package ccxt
 
-func (this *NdaxCore) PublicGetActivate2FA(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetActivate2FA", args...)
+// PublicGetActivate2FA returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetActivate2FA(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("Activate2FA", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetAuthenticate2FA(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAuthenticate2FA", args...)
+// PublicGetAuthenticate2FA returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetAuthenticate2FA(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("Authenticate2FA", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetAuthenticateUser(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAuthenticateUser", args...)
+// PublicGetAuthenticateUser returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetAuthenticateUser(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("AuthenticateUser", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetGetL2Snapshot(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetL2Snapshot", args...)
+// PublicGetEnableXP2FA returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetEnableXP2FA(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("EnableXP2FA", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetGetLevel1(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetLevel1", args...)
+// PublicGetGetL2Snapshot returns a channel that yields a JSON array.
+func (this *Ndax) PublicGetGetL2Snapshot(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetL2Snapshot", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetGetValidate2FARequiredEndpoints(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetValidate2FARequiredEndpoints", args...)
+// PublicGetGetLevel1 returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetGetLevel1(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetLevel1", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetLogOut(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetLogOut", args...)
+// PublicGetGetValidate2FARequiredEndpoints returns a channel that yields a JSON array.
+func (this *Ndax) PublicGetGetValidate2FARequiredEndpoints(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetValidate2FARequiredEndpoints", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetGetTickerHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetTickerHistory", args...)
+// PublicGetLogOut returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetLogOut(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("LogOut", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetGetProduct(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetProduct", args...)
+// PublicGetGetTickerHistory returns a channel that yields a JSON array.
+func (this *Ndax) PublicGetGetTickerHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetTickerHistory", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetGetProducts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetProducts", args...)
+// PublicGetGetProduct returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetGetProduct(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetProduct", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetGetInstrument(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetInstrument", args...)
+// PublicGetGetProducts returns a channel that yields a JSON array.
+func (this *Ndax) PublicGetGetProducts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetProducts", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetGetInstruments(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetInstruments", args...)
+// PublicGetGetInstrument returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetGetInstrument(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetInstrument", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetPing(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPing", args...)
+// PublicGetGetInstruments returns a channel that yields a JSON array.
+func (this *Ndax) PublicGetGetInstruments(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetInstruments", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTrades", args...)
+// PublicGetGetEarliestTickTime returns a channel that yields a JSON array.
+func (this *Ndax) PublicGetGetEarliestTickTime(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetEarliestTickTime", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetGetLastTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetLastTrades", args...)
+// PublicGetPing returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetPing(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("Ping", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetSubscribeLevel1(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetSubscribeLevel1", args...)
+// PublicGetAssets returns a channel that yields a JSON array.
+func (this *Ndax) PublicGetAssets(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("assets", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetSubscribeLevel2(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetSubscribeLevel2", args...)
+// PublicGetOrderbook returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetOrderbook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orderbook", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetSubscribeTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetSubscribeTicker", args...)
+// PublicGetTicker returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetSubscribeTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetSubscribeTrades", args...)
+// PublicGetSummary returns a channel that yields a JSON array.
+func (this *Ndax) PublicGetSummary(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("summary", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetSubscribeBlockTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetSubscribeBlockTrades", args...)
+// PublicGetTrades returns a channel that yields a JSON array.
+func (this *Ndax) PublicGetTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetUnsubscribeBlockTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetUnsubscribeBlockTrades", args...)
+// PublicGetGetLastTrades returns a channel that yields a JSON array.
+func (this *Ndax) PublicGetGetLastTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetLastTrades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetUnsubscribeLevel1(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetUnsubscribeLevel1", args...)
+// PublicGetConfirmWithdraw returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetConfirmWithdraw(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ConfirmWithdraw", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetUnsubscribeLevel2(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetUnsubscribeLevel2", args...)
+// PublicGetSubscribeLevel1 returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetSubscribeLevel1(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("SubscribeLevel1", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetUnsubscribeTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetUnsubscribeTicker", args...)
+// PublicGetSubscribeLevel2 returns a channel that yields a JSON array.
+func (this *Ndax) PublicGetSubscribeLevel2(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("SubscribeLevel2", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetUnsubscribeTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetUnsubscribeTrades", args...)
+// PublicGetSubscribeTicker returns a channel that yields a JSON array.
+func (this *Ndax) PublicGetSubscribeTicker(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("SubscribeTicker", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PublicGetAuthenticate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAuthenticate", args...)
+// PublicGetSubscribeTrades returns a channel that yields a JSON array.
+func (this *Ndax) PublicGetSubscribeTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("SubscribeTrades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetUserAccountInfos(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetUserAccountInfos", args...)
+// PublicGetSubscribeBlockTrades returns a channel that yields a JSON array.
+func (this *Ndax) PublicGetSubscribeBlockTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("SubscribeBlockTrades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetUserAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetUserAccounts", args...)
+// PublicGetUnsubscribeBlockTrades returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetUnsubscribeBlockTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("UnsubscribeBlockTrades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetUserAffiliateCount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetUserAffiliateCount", args...)
+// PublicGetUnsubscribeLevel1 returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetUnsubscribeLevel1(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("UnsubscribeLevel1", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetUserAffiliateTag(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetUserAffiliateTag", args...)
+// PublicGetUnsubscribeLevel2 returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetUnsubscribeLevel2(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("UnsubscribeLevel2", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetUserConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetUserConfig", args...)
+// PublicGetUnsubscribeTicker returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetUnsubscribeTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("UnsubscribeTicker", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetAllUnredactedUserConfigsForUser(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetAllUnredactedUserConfigsForUser", args...)
+// PublicGetUnsubscribeTrades returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetUnsubscribeTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("UnsubscribeTrades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetUnredactedUserConfigByKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetUnredactedUserConfigByKey", args...)
+// PublicGetAuthenticate returns a channel that yields a JSON object.
+func (this *Ndax) PublicGetAuthenticate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("Authenticate", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetUserDevices(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetUserDevices", args...)
+// PrivateGetGetUserAccountInfos returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetUserAccountInfos(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetUserAccountInfos", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetUserReportTickets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetUserReportTickets", args...)
+// PrivateGetGetUserAccounts returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetUserAccounts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetUserAccounts", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetUserReportWriterResultRecords(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetUserReportWriterResultRecords", args...)
+// PrivateGetGetUserAffiliateCount returns a channel that yields a JSON object.
+func (this *Ndax) PrivateGetGetUserAffiliateCount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetUserAffiliateCount", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetAccountInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetAccountInfo", args...)
+// PrivateGetGetUserAffiliateTag returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetUserAffiliateTag(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetUserAffiliateTag", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetAccountPositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetAccountPositions", args...)
+// PrivateGetGetUserConfig returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetUserConfig(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetUserConfig", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetAllAccountConfigs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetAllAccountConfigs", args...)
+// PrivateGetGetAllUnredactedUserConfigsForUser returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetAllUnredactedUserConfigsForUser(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetAllUnredactedUserConfigsForUser", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetTreasuryProductsForAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetTreasuryProductsForAccount", args...)
+// PrivateGetGetUnredactedUserConfigByKey returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetUnredactedUserConfigByKey(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetUnredactedUserConfigByKey", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetAccountTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetAccountTrades", args...)
+// PrivateGetGetUserDevices returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetUserDevices(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetUserDevices", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetAccountTransactions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetAccountTransactions", args...)
+// PrivateGetGetUserReportTickets returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetUserReportTickets(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetUserReportTickets", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetOpenTradeReports(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetOpenTradeReports", args...)
+// PrivateGetGetUserReportWriterResultRecords returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetUserReportWriterResultRecords(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetUserReportWriterResultRecords", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetAllOpenTradeReports(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetAllOpenTradeReports", args...)
+// PrivateGetGetAccountInfo returns a channel that yields a JSON object.
+func (this *Ndax) PrivateGetGetAccountInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetAccountInfo", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetTradesHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetTradesHistory", args...)
+// PrivateGetGetAccountPositions returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetAccountPositions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetAccountPositions", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetOpenOrders", args...)
+// PrivateGetGetAllAccountConfigs returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetAllAccountConfigs(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetAllAccountConfigs", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetOpenQuotes(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetOpenQuotes", args...)
+// PrivateGetGetTreasuryProductsForAccount returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetTreasuryProductsForAccount(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetTreasuryProductsForAccount", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetOrderFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetOrderFee", args...)
+// PrivateGetGetAccountTrades returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetAccountTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetAccountTrades", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetOrderHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetOrderHistory", args...)
+// PrivateGetGetAccountTransactions returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetAccountTransactions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetAccountTransactions", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetOrdersHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetOrdersHistory", args...)
+// PrivateGetGetOpenTradeReports returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetOpenTradeReports(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetOpenTradeReports", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetOrderStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetOrderStatus", args...)
+// PrivateGetGetAllOpenTradeReports returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetAllOpenTradeReports(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetAllOpenTradeReports", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetOmsFeeTiers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetOmsFeeTiers", args...)
+// PrivateGetGetTradesHistory returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetTradesHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetTradesHistory", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetAccountDepositTransactions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetAccountDepositTransactions", args...)
+// PrivateGetGetOpenOrders returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetOpenOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetOpenOrders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetAccountWithdrawTransactions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetAccountWithdrawTransactions", args...)
+// PrivateGetGetOpenQuotes returns a channel that yields a JSON object.
+func (this *Ndax) PrivateGetGetOpenQuotes(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetOpenQuotes", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetAllDepositRequestInfoTemplates(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetAllDepositRequestInfoTemplates", args...)
+// PrivateGetGetOrderFee returns a channel that yields a JSON object.
+func (this *Ndax) PrivateGetGetOrderFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetOrderFee", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetDepositInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetDepositInfo", args...)
+// PrivateGetGetOrderHistory returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetOrderHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetOrderHistory", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetDepositRequestInfoTemplate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetDepositRequestInfoTemplate", args...)
+// PrivateGetGetOrdersHistory returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetOrdersHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetOrdersHistory", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetDeposits(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetDeposits", args...)
+// PrivateGetGetOrderStatus returns a channel that yields a JSON object.
+func (this *Ndax) PrivateGetGetOrderStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetOrderStatus", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetDepositTicket(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetDepositTicket", args...)
+// PrivateGetGetOmsFeeTiers returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetOmsFeeTiers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetOmsFeeTiers", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetDepositTickets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetDepositTickets", args...)
+// PrivateGetGetAccountDepositTransactions returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetAccountDepositTransactions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetAccountDepositTransactions", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetOMSWithdrawFees(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetOMSWithdrawFees", args...)
+// PrivateGetGetAccountWithdrawTransactions returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetAccountWithdrawTransactions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetAccountWithdrawTransactions", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetWithdrawFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetWithdrawFee", args...)
+// PrivateGetGetAllDepositRequestInfoTemplates returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetAllDepositRequestInfoTemplates(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetAllDepositRequestInfoTemplates", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetWithdraws(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetWithdraws", args...)
+// PrivateGetGetDepositInfo returns a channel that yields a JSON object.
+func (this *Ndax) PrivateGetGetDepositInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetDepositInfo", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetWithdrawTemplate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetWithdrawTemplate", args...)
+// PrivateGetGetDepositRequestInfoTemplate returns a channel that yields a JSON object.
+func (this *Ndax) PrivateGetGetDepositRequestInfoTemplate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetDepositRequestInfoTemplate", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetWithdrawTemplateTypes(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetWithdrawTemplateTypes", args...)
+// PrivateGetGetDeposits returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetDeposits(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetDeposits", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetWithdrawTicket(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetWithdrawTicket", args...)
+// PrivateGetGetDepositTicket returns a channel that yields a JSON object.
+func (this *Ndax) PrivateGetGetDepositTicket(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetDepositTicket", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivateGetGetWithdrawTickets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetGetWithdrawTickets", args...)
+// PrivateGetGetDepositTickets returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetDepositTickets(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetDepositTickets", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostAddUserAffiliateTag(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAddUserAffiliateTag", args...)
+// PrivateGetGetOMSWithdrawFees returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetOMSWithdrawFees(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetOMSWithdrawFees", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostCancelUserReport(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelUserReport", args...)
+// PrivateGetGetWithdrawFee returns a channel that yields a JSON object.
+func (this *Ndax) PrivateGetGetWithdrawFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetWithdrawFee", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostRegisterNewDevice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRegisterNewDevice", args...)
+// PrivateGetGetWithdraws returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetWithdraws(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetWithdraws", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostSubscribeAccountEvents(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSubscribeAccountEvents", args...)
+// PrivateGetGetWithdrawTemplate returns a channel that yields a JSON object.
+func (this *Ndax) PrivateGetGetWithdrawTemplate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetWithdrawTemplate", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostUpdateUserAffiliateTag(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUpdateUserAffiliateTag", args...)
+// PrivateGetGetWithdrawTemplateTypes returns a channel that yields a JSON object.
+func (this *Ndax) PrivateGetGetWithdrawTemplateTypes(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetWithdrawTemplateTypes", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostGenerateTradeActivityReport(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGenerateTradeActivityReport", args...)
+// PrivateGetGetWithdrawTicket returns a channel that yields a JSON object.
+func (this *Ndax) PrivateGetGetWithdrawTicket(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetWithdrawTicket", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostGenerateTransactionActivityReport(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGenerateTransactionActivityReport", args...)
+// PrivateGetGetWithdrawTicketAttachment returns a channel that yields a JSON object.
+func (this *Ndax) PrivateGetGetWithdrawTicketAttachment(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetWithdrawTicketAttachment", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostGenerateTreasuryActivityReport(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGenerateTreasuryActivityReport", args...)
+// PrivateGetGetWithdrawTickets returns a channel that yields a JSON array.
+func (this *Ndax) PrivateGetGetWithdrawTickets(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetWithdrawTickets", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostScheduleTradeActivityReport(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostScheduleTradeActivityReport", args...)
+// PrivateGetGetDepositTicketAttachment returns a channel that yields a JSON object.
+func (this *Ndax) PrivateGetGetDepositTicketAttachment(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetDepositTicketAttachment", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostScheduleTransactionActivityReport(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostScheduleTransactionActivityReport", args...)
+// PrivatePostAddUserAffiliateTag returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostAddUserAffiliateTag(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("AddUserAffiliateTag", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostScheduleTreasuryActivityReport(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostScheduleTreasuryActivityReport", args...)
+// PrivatePostAddDepositTicketAttachment returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostAddDepositTicketAttachment(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("AddDepositTicketAttachment", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostCancelAllOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelAllOrders", args...)
+// PrivatePostAddWithdrawTicketAttachment returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostAddWithdrawTicketAttachment(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("AddWithdrawTicketAttachment", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostCancelOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelOrder", args...)
+// PrivatePostCancelUserReport returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostCancelUserReport(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("CancelUserReport", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostCancelQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelQuote", args...)
+// PrivatePostRegisterNewDevice returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostRegisterNewDevice(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("RegisterNewDevice", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostCancelReplaceOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelReplaceOrder", args...)
+// PrivatePostSubscribeAccountEvents returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostSubscribeAccountEvents(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("SubscribeAccountEvents", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostCreateQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCreateQuote", args...)
+// PrivatePostUpdateUserAffiliateTag returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostUpdateUserAffiliateTag(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("UpdateUserAffiliateTag", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostModifyOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostModifyOrder", args...)
+// PrivatePostGenerateTradeActivityReport returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostGenerateTradeActivityReport(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GenerateTradeActivityReport", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostSendOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSendOrder", args...)
+// PrivatePostGenerateTransactionActivityReport returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostGenerateTransactionActivityReport(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GenerateTransactionActivityReport", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostSubmitBlockTrade(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSubmitBlockTrade", args...)
+// PrivatePostGenerateTreasuryActivityReport returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostGenerateTreasuryActivityReport(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GenerateTreasuryActivityReport", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostUpdateQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUpdateQuote", args...)
+// PrivatePostScheduleTradeActivityReport returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostScheduleTradeActivityReport(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ScheduleTradeActivityReport", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostCancelWithdraw(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelWithdraw", args...)
+// PrivatePostScheduleTransactionActivityReport returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostScheduleTransactionActivityReport(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ScheduleTransactionActivityReport", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostCreateDepositTicket(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCreateDepositTicket", args...)
+// PrivatePostScheduleTreasuryActivityReport returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostScheduleTreasuryActivityReport(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ScheduleTreasuryActivityReport", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostCreateWithdrawTicket(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCreateWithdrawTicket", args...)
+// PrivatePostCancelAllOrders returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostCancelAllOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("CancelAllOrders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostSubmitDepositTicketComment(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSubmitDepositTicketComment", args...)
+// PrivatePostCancelOrder returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostCancelOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("CancelOrder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostSubmitWithdrawTicketComment(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSubmitWithdrawTicketComment", args...)
+// PrivatePostCancelQuote returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostCancelQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("CancelQuote", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *NdaxCore) PrivatePostGetOrderHistoryByOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetOrderHistoryByOrderId", args...)
+// PrivatePostCancelReplaceOrder returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostCancelReplaceOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("CancelReplaceOrder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostCreateQuote returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostCreateQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("CreateQuote", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostModifyOrder returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostModifyOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ModifyOrder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostSendOrder returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostSendOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("SendOrder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostSubmitBlockTrade returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostSubmitBlockTrade(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("SubmitBlockTrade", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostUpdateQuote returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostUpdateQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("UpdateQuote", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostCancelWithdraw returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostCancelWithdraw(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("CancelWithdraw", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostCreateDepositTicket returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostCreateDepositTicket(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("CreateDepositTicket", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostCreateWithdrawTicket returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostCreateWithdrawTicket(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("CreateWithdrawTicket", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostSubmitDepositTicketComment returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostSubmitDepositTicketComment(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("SubmitDepositTicketComment", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostSubmitWithdrawTicketComment returns a channel that yields a JSON object.
+func (this *Ndax) PrivatePostSubmitWithdrawTicketComment(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("SubmitWithdrawTicketComment", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostGetOrderHistoryByOrderId returns a channel that yields a JSON array.
+func (this *Ndax) PrivatePostGetOrderHistoryByOrderId(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetOrderHistoryByOrderId", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

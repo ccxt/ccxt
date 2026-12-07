@@ -1,4 +1,5 @@
 using Google.Protobuf;
+using System.Collections;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Globalization;
@@ -13,12 +14,14 @@ namespace ccxt;
 
 using dict = Dictionary<string, object>;
 
-public partial class Exchange
+public partial class BaseExchange
 {
 
     protected readonly object idLock = new object();
 
-    public Exchange(object userConfig2 = null)
+    protected readonly object lastNonceLock = new object();
+
+    public BaseExchange(object userConfig2 = null)
     {
         var userConfig = (dict)userConfig2;
         this.initializeProperties(userConfig);
@@ -27,17 +30,16 @@ public partial class Exchange
 
         this.initHttpClient();
 
-        this.afterConstruct();
-
-        if (isTrue(isTrue(this.safeBool(userConfig, "sandbox")) || isTrue(this.safeBool(userConfig, "testnet"))))
-        {
-            this.setSandboxMode(true);
-        }
+        this.afterConstruct(userConfig);
     }
 
     private void initHttpClient()
     {
         var handler = new HttpClientHandler { AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate };
+        if (!this.validateServerSsl)
+        {
+            handler.ServerCertificateCustomValidationCallback = (request, certificate, chain, errors) => true;
+        }
         if (this.httpProxy != null && this.httpProxy.ToString().Length > 0)
         {
             var proxy = new WebProxy(this.httpProxy.ToString());
@@ -56,7 +58,7 @@ public partial class Exchange
         }
     }
 
-    private void transformApiNew(dict api, List<string> paths = null)
+    private void transformApiNew(Dictionary<string, object> api, List<string> paths = null)
     {
         if (api == null)
             return;
@@ -125,7 +127,7 @@ public partial class Exchange
                     var completePaths = pathParts.Select(x => char.ToUpper(x[0]) + x.Substring(1)).ToList();
                     var path = string.Join("", completePaths);
                     path = char.ToLower(path[0]) + path.Substring(1); // lowercase first letter
-                    var apiObj = paths.Count > 1 ? (object)paths : paths[0];
+                    var apiObj = new List<object>(paths);
                     this.transformedApi[path] = new dict {
                             { "method", key.ToUpper() },
                             { "path",   endpoint },
@@ -141,20 +143,69 @@ public partial class Exchange
         }
     }
 
-    public void handleHttpStatusCode(object code, object reason, object url, object method, object body)
+    // params are concretely typed: the only call site (in fetch below) passes an int
+    // status code, the reason/url/method strings it already resolved from `as String` casts,
+    // and the raw response body string — every use in the body behaves identically
+    public void handleHttpStatusCode(int code, string? reason, string? url, string? method, string body)
     {
         var codeString = code.ToString();
-        var codeInHttpExceptions = safeValue(this.httpExceptions, codeString);
-        if (codeInHttpExceptions != null)
+        if (this.httpExceptions != null && this.httpExceptions.TryGetValue(codeString, out var codeInHttpExceptions) && codeInHttpExceptions is Type exceptionType)
         {
             var errorMessage = this.id + ' ' + method + ' ' + url + ' ' + codeString + ' ' + reason + ' ' + body;
-            var Exception = NewException(codeInHttpExceptions as Type, errorMessage);
-            throw Exception;
+            if (Activator.CreateInstance(exceptionType, errorMessage) is Exception ex)
+            {
+                throw ex;
+            }
+        }
+    }
+
+    // Hand-written: instantiate the matched exception Type directly via Activator.CreateInstance.
+    public virtual void throwExactlyMatchedException(IDictionary<string, object> exact, object str, object message)
+    {
+        if (exact != null && str is string key && exact.TryGetValue(key, out var exceptionObj) && exceptionObj is Type exceptionType)
+        {
+            if (Activator.CreateInstance(exceptionType, message as string) is Exception ex)
+            {
+                throw ex;
+            }
+        }
+    }
+
+    public virtual void throwBroadlyMatchedException(IDictionary<string, object> broad, object str, object message)
+    {
+        string? broadKey = this.findBroadlyMatchedKey(broad, str);
+        if (broadKey != null && broad != null && broad.TryGetValue(broadKey, out var exceptionObj) && exceptionObj is Type exceptionType)
+        {
+            if (Activator.CreateInstance(exceptionType, message as string) is Exception ex)
+            {
+                throw ex;
+            }
         }
     }
 
     public async virtual Task<object> fetch(object url2, object method2 = null, object headers2 = null, object body2 = null)
     {
+
+        if (fetchResponseByUrl != null)
+        {
+            var mockUrl = Convert.ToString(url2);
+            var byUrl = fetchResponseByUrl as dict;
+            object firstBody = null;
+            var isFirst = true;
+            foreach (var entry in byUrl)
+            {
+                if (isFirst)
+                {
+                    firstBody = entry.Value;
+                    isFirst = false;
+                }
+                if (mockUrl.Contains(entry.Key))
+                {
+                    return entry.Value;
+                }
+            }
+            return firstBody;
+        }
 
         if (fetchResponse != null)
         {
@@ -247,7 +298,7 @@ public partial class Exchange
                     var body3 = body2 as dict;
                     var bodyList = body3.Keys;
                     foreach (string key in bodyList) {
-                        formdata.Add(new StringContent(getValue(body3, key).ToString(), Encoding.UTF8), key);
+                        formdata.Add(new StringContent(body3[key].ToString(), Encoding.UTF8), key);
                     }
                     request.Content = formdata;
                 } else {
@@ -355,7 +406,7 @@ public partial class Exchange
             responseBody = result; // if parsing fails, return the original result
         }
 
-        var res = handleErrors(httpStatusCode, httpStatusText, url, method, responseHeaders, result, responseBody, headers, body);
+        var res = handleErrors(httpStatusCode, httpStatusText, url, method, responseHeaders?.ToDictionary(x => x.Key, x => (object)x.Value), result, responseBody, headers, body);
         if (res == null)
             handleHttpStatusCode(httpStatusCode, httpStatusText, url, method, result);
 
@@ -394,6 +445,66 @@ public partial class Exchange
         throw new Exception("Endpoint not found!");
     }
 
+    /// <summary>
+    /// Calls one implicit API endpoint by its generated name, narrowed to the
+    /// shape that endpoint's api leaf declares.
+    /// </summary>
+    /// <remarks>
+    /// The type argument is the shape the api leaf declares in TypeScript
+    /// (<c>{ 'cost': 1 } as Endpoint&lt;List&gt;</c>). <c>res</c> is already a
+    /// decoded JSON value (Dictionary / List / string / null). Never answers
+    /// default(T) for a useful body that merely fails to match T — that silent
+    /// null emptied balances/tickers under STATIC_RESPONSE; a hard shape
+    /// disagreement throws instead so the leaf can be corrected.
+    /// </remarks>
+    public async virtual Task<T> callAsync<T>(object implicitEndpoint2, object parameters = null)
+    {
+        var res = await this.callAsync(implicitEndpoint2, parameters);
+        return NarrowResponse<T>(this.id + " " + Convert.ToString(implicitEndpoint2), res);
+    }
+
+    /// <summary>
+    /// Narrows one already-decoded implicit API body to the shape its api leaf declares.
+    /// </summary>
+    public static T NarrowResponse<T>(object endpoint, object res)
+    {
+        if (res is T typed)
+        {
+            return typed;
+        }
+        if (res == null)
+        {
+            return default(T);
+        }
+        // declared leaf and body disagree — name both so the Endpoint<> is fixed
+        throw new ExchangeError(
+            "implicit API endpoint " + Convert.ToString(endpoint) + " is declared as " + DescribeShape(typeof(T))
+            + " but answered with " + DescribeShape(res.GetType())
+            + " — correct the Endpoint<...> assertion on its api leaf in ts/src, or call the untyped callAsync overload");
+    }
+
+    // the api-leaf spelling of a runtime/declared type, for the message above
+    private static string DescribeShape(Type type)
+    {
+        if (type == typeof(Dictionary<string, object>) || type == typeof(IDictionary<string, object>))
+        {
+            return "a JSON object (Dict)";
+        }
+        if (type == typeof(List<object>) || type == typeof(IList<object>))
+        {
+            return "a JSON array (List)";
+        }
+        if (type == typeof(string))
+        {
+            return "a JSON scalar (string)";
+        }
+        if (type == typeof(object))
+        {
+            return "a JSON value (object)";
+        }
+        return type.Name;
+    }
+
     public async virtual Task<object> callAsync(object implicitEndpoint2, object parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
@@ -403,12 +514,10 @@ public partial class Exchange
             var endpointInfo = info as dict;
             var method = endpointInfo["method"] as String;
             var path = endpointInfo["path"] as String;
-            var api = endpointInfo["api"];
+            var api = endpointInfo["api"] as IList<object>;
             var cost = endpointInfo["cost"] != null ? endpointInfo["cost"] : 1;
 
-            // return await this.fetch2(path, api, method, new dict(), new dict(), (dict)parameters, new dict { { "cost", cost } });
-            // var res = await this.fetch2(path, api, method, parameters, new dict(), new dict(), new dict { { "cost", cost } });
-            var res = await this.fetch2(path, api, method, parameters, new dict(), null, new dict { { "cost", cost } }); // body null here, does it make a difference?
+            var res = await this.fetch2(path, api, method, parameters, new dict { { "cost", cost } });
             return res;
 
         }
@@ -416,7 +525,7 @@ public partial class Exchange
     }
 
 
-    public void handleErrors(int statusCode, string statusText, string url, string method, dict responseHeaders, dict responseBody, dict response, dict requestHeaders, dict requestBody)
+    public void handleErrors(int statusCode, string statusText, string url, string method, Dictionary<string, object> responseHeaders, Dictionary<string, object> responseBody, Dictionary<string, object> response, Dictionary<string, object> requestHeaders, Dictionary<string, object> requestBody)
     {
         // it is a stub method that must be virtuald in the derived exchange classes
         // throw new NotSupported (this.id + ' handleErrors() not implemented yet');
@@ -435,9 +544,16 @@ public partial class Exchange
     }
     public int binaryLength(object binary)
     {
-        return getArrayLength(binary);
+        // callers pass a byte[] or the string `encode` hands back; anything else measures 0
+        if (binary is byte[] bytes)
+        {
+            return bytes.Length;
+        }
+        return (binary is string text) ? text.Length : 0;
     }
-    public virtual dict sign(object path, object api, string method = "GET", dict headers = null, object body2 = null, object parameters2 = null)
+    // Spelled out (never the `dict` alias) so the generated overrides aligned to this signature copy
+    // the same C# type token the classifier's type tables name.
+    public virtual Dictionary<string, object> sign(object path, object api, string method = "GET", Dictionary<string, object> headers = null, object body2 = null, object parameters2 = null)
     {
         api ??= "public";
         headers ??= new dict();
@@ -462,42 +578,88 @@ public partial class Exchange
         };
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, bool> SignHasDictOverride = new System.Collections.Concurrent.ConcurrentDictionary<Type, bool>();
+    private static readonly Type[] SignDictParamTypes = new Type[] { typeof(string), typeof(IList<object>), typeof(string), typeof(Dictionary<string, object>) };
+
+    private bool hasDictSignOverride()
+    {
+        Type cls = this.GetType();
+        if (SignHasDictOverride.TryGetValue(cls, out bool cached))
+        {
+            return cached;
+        }
+        System.Reflection.MethodInfo mi = cls.GetMethod("sign", SignDictParamTypes);
+        bool result = (mi != null) && (mi.DeclaringType != typeof(BaseExchange));
+        SignHasDictOverride[cls] = result;
+        return result;
+    }
+
+    private Dictionary<string, object> signEmpty()
+    {
+        return new Dictionary<string, object>() {
+            { "url", null },
+            { "method", null },
+            { "headers", null },
+            { "body", null },
+        };
+    }
+
+    // Dict-only subclasses override the Dictionary overload; list-capable subclasses override this object front directly.
+    public virtual Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    {
+        if (this.hasDictSignOverride())
+        {
+            if (parameters == null || parameters is Dictionary<string, object>)
+            {
+                return this.sign(path, api, method, (Dictionary<string, object>)parameters);
+            }
+            if (parameters is IDictionary<string, object> idict)
+            {
+                return this.sign(path, api, method, new Dictionary<string, object>(idict));
+            }
+        }
+        return this.signEmpty();
+    }
+
+    public virtual Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
+    {
+        return this.sign(path, api, method, (object)parameters);
+    }
+
     public Int64 seconds()
     {
         double res = (DateTime.UtcNow.Subtract(new DateTime(1970, 1, 1)).TotalSeconds);
         return Convert.ToInt64(res);
     }
 
-    public async virtual Task<object> loadMarketsHelper(bool reload = false, dict parameters = null)
+    public async virtual Task<IDictionary<string, object>> loadMarketsHelper(bool reload = false, IDictionary<string, object> parameters = null)
     {
         if (!reload && this.markets != null)
         {
             if (this.markets_by_id == null)
             {
-                return this.setMarkets(this.markets);
+                return ((IDictionary<string, object>)((object)(this.setMarkets(this.markets))));
             }
             // return Task.FromResult(this.markets);
-            return this.markets;
+            return ((IDictionary<string, object>)((object)(this.markets)));
         }
 
-        object currencies = null;
+        IDictionary<string, object> currencies = null;
         var has = this.has as dict;
         if (has["fetchCurrencies"] != null)
         {
             currencies = await this.fetchCurrencies();
             this.options.TryAdd("cachedCurrencies", currencies);
         }
-        var markets = await this.fetchMarkets();
+        var markets = await this.FetchMarkets();
         this.options.TryRemove("cachedCurrencies", out _);
-        return this.setMarkets(markets, currencies);
+        return ((IDictionary<string, object>)((object)(this.setMarkets(markets, currencies))));
     }
 
-    public virtual Task<object> loadMarkets(object reload2 = null, object parameters2 = null)
+    public virtual Task<IDictionary<string, object>> loadMarkets(bool? reload2 = null, IDictionary<string, object> parameters2 = null)
     {
-        reload2 ??= false;
-        var reload = (bool)reload2;
-        parameters2 ??= new dict();
-        var parameters = (dict)parameters2;
+        var reload = reload2 == true;
+        var parameters = parameters2 ?? new dict();
         if ((reload && !this.reloadingMarkets) || this.marketsLoading == null)
         {
             this.reloadingMarkets = true;
@@ -511,33 +673,33 @@ public partial class Exchange
         return marketsLoading;
     }
 
-    public virtual async Task<object> fetchMarkets(object parameters = null)
+    public virtual async Task<List<MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
-        return this.toArray(this.markets);
+        return ToMarketInterfaceList(this.markets == null ? null : new List<object>(this.markets.Values));
     }
 
-    public virtual async Task<object> fetchMarketsWs(object parameters = null)
+    public virtual async Task<List<MarketInterface>> FetchMarketsWs(IDictionary<string, object> parameters = null)
     {
-        return this.toArray(this.markets);
+        return ToMarketInterfaceList(this.markets == null ? null : new List<object>(this.markets.Values));
     }
 
-    public virtual async Task<object> fetchCurrencies(object parameters = null)
+    public virtual async Task<IDictionary<string, object>> fetchCurrencies(IDictionary<string, object> parameters = null)
     {
-        return this.currencies;
+        return ((IDictionary<string, object>)((object)(this.currencies)));
     }
 
-    public async Task<Currencies> FetchCurrencies(object parameters = null)
+    public async Task<Currencies> FetchCurrencies(IDictionary<string, object> parameters = null)
     {
         var res = await this.fetchCurrencies(parameters);
         return new Currencies(res);
     }
 
-    public virtual async Task<object> fetchCurrenciesWs(object parameters = null)
+    public virtual async Task<IDictionary<string, object>> fetchCurrenciesWs(IDictionary<string, object> parameters = null)
     {
-        return this.currencies;
+        return ((IDictionary<string, object>)((object)(this.currencies)));
     }
 
-    public async Task<Currencies> FetchCurrenciesWs(object parameters = null)
+    public async Task<Currencies> FetchCurrenciesWs(IDictionary<string, object> parameters = null)
     {
         var res = await this.fetchCurrenciesWs(parameters);
         return new Currencies(res);
@@ -558,9 +720,18 @@ public partial class Exchange
         return "";
     }
 
-    public List<string> unique(object obj)
+    // every path hands back distinct strings, boxed so list consumers bind without a re-box
+    public List<object> unique(object obj)
     {
-        return (obj as List<string>).ToList();
+        if (obj is List<string> stringList)
+        {
+            return stringList.Distinct().Select(x => (object)x).ToList();
+        }
+        if (obj is List<object> objectList)
+        {
+             return objectList.Select(x => x.ToString()).Distinct().Select(x => (object)x).ToList();
+        }
+        return new List<object>();
     }
 
     public int parseTimeframe(object timeframe2)
@@ -609,8 +780,35 @@ public partial class Exchange
         await (await this.throttler.throttle(cost));
     }
 
+    public Dictionary<string, object> clone(IDictionary<string, object> o)
+    {
+        if (o == null)
+        {
+            return null;
+        }
+        var result = new dict(o.Count);
+        foreach (var kvp in o)
+            result[kvp.Key] = clone(kvp.Value);
+        return result;
+    }
+
     public object clone(object o)
     {
+        if (o is dict srcDict)
+        {
+            var result = new dict(srcDict.Count);
+            foreach (var kvp in srcDict)
+                result[kvp.Key] = clone(kvp.Value);
+            return result;
+        }
+        if (o is List<object> srcList)
+        {
+            var result = new List<object>(srcList.Count);
+            foreach (var item in srcList)
+                result.Add(clone(item));
+            return result;
+        }
+        // scalars (string, number, bool, null) are immutable – return as-is
         return o;
     }
 
@@ -668,22 +866,41 @@ public partial class Exchange
     private async Task closeClient(string key, WebSocketClient client)
     {
         await client.Close();
-        this.clients.TryRemove(key, out _);
+        // the slot may hold a replacement installed while closing; never detach it unclosed
+        if (this.clients.TryRemove(key, out var removed) && !ReferenceEquals(removed, client))
+        {
+            await removed.Close();
+        }
     }
 
-    public async Task Close()
+    public async Task Close(bool cleanInstanceCache = false)
     {
+        // a derived exchange stops its own background loops here (e.g. scheduled keep-alive requests)
+        this.beforeClose();
+        // ##### language-specific cleanup of WS & REST resources #####
+        // [WS]
         var tasks = new List<Task>();
-        if (this.clients.Keys.Count > 0)
+        var keys = new List<string>(this.clients.Keys);
+        if (keys.Count > 0)
         {
-            foreach (var key in this.clients.Keys)
+            foreach (var key in keys)
             {
-
-                var client = this.clients[key];
+                WebSocketClient client;
+                if (!this.clients.TryGetValue(key, out client))
+                {
+                    continue;
+                }
                 tasks.Add(closeClient(key, client));
 
             }
             await Task.WhenAll(tasks);
+        }
+        if (cleanInstanceCache) {
+            this.cleanWsData();
+        }
+        // [REST]
+        if (cleanInstanceCache) {
+            this.cleanRestData();
         }
     }
 
@@ -692,10 +909,15 @@ public partial class Exchange
         await this.Close();
     }
 
-    public virtual object parseNumber(object value, object defaultValue = null)
+    // TS `parseNumber (value, d)`: returns the parsed number, or `d` when the value is
+    // missing/does not parse. The C# signature is `double?` — the box every successful
+    // path already produces (Convert.ToDouble) — so a TS-valid `Num` default is
+    // converted the same way SafeFloatN converts its default; returning the default
+    // unchanged would erase the declared type (and box an Int64 default).
+    public virtual double? parseNumber(object value, object defaultValue = null)
     {
         if (value == null || (value.GetType() == typeof(string) && value.ToString().Trim() == ""))
-            return defaultValue;
+            return ParseNumberDefault(defaultValue);
 
 
         try
@@ -704,7 +926,7 @@ public partial class Exchange
         }
         catch (Exception e)
         {
-            return defaultValue;
+            return ParseNumberDefault(defaultValue);
         }
         // if (this.number.GetType() == typeof(float).GetType())
         // {
@@ -713,13 +935,28 @@ public partial class Exchange
         // return value;
     }
 
-    public object convertToBigInt(object value)
+    private static double? ParseNumberDefault(object defaultValue)
     {
-        if (value.GetType() == typeof(float).GetType())
+        return (defaultValue == null) ? null : Convert.ToDouble(defaultValue, CultureInfo.InvariantCulture);
+    }
+
+    public BigInteger convertToBigInt(object value)
+    {
+        // mirrors TS BigInt(value): always return a concrete BigInteger so all ABI/eth/starknet/modPow
+        // consumers receive a uniform numeric value without boxing or hex-string branching
+        if (value is BigInteger bi)
         {
-            return Convert.ToInt64(value);
+            return bi;
         }
-        return value;
+        if (value is string str)
+        {
+            if (str.StartsWith("0x") || str.StartsWith("0X"))
+            {
+                return BigInteger.Parse("0" + str.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            }
+            return BigInteger.Parse(str, CultureInfo.InvariantCulture);
+        }
+        return new BigInteger(Convert.ToInt64(value, CultureInfo.InvariantCulture));
     }
 
     public bool valueIsDefined(object value)
@@ -727,29 +964,66 @@ public partial class Exchange
         return value != null;
     }
 
-    public object arraySlice(object array, object first, object second = null)
+    // byte[] receivers (signing seeds) keep their byte[] / List<byte> slices
+    public object arraySlice(byte[] byteArray, object first, object second = null)
+    {
+        var firstInt = Convert.ToInt32(first);
+        if (second == null)
+        {
+            if (firstInt < 0)
+            {
+                var index = byteArray.Length + firstInt;
+                index = index < 0 ? 0 : index;
+                return byteArray[index..].ToList();
+            }
+            return byteArray[firstInt..].ToList();
+        }
+        var secondInt2 = Convert.ToInt32(second);
+        return byteArray[firstInt..secondInt2];
+    }
+
+    // typed lists keep their element type; same ranges, throws and fresh copy as the object overload
+    public List<T> arraySlice<T>(IList<T> array, object first, object second = null)
+    {
+        var count = array.Count; // a null array throws NullReferenceException, as the object overload does
+        var firstInt = Convert.ToInt32(first);
+        T[] items = (array is ccxt.pro.ArrayCache && array is ccxt.pro.SlimConcurrentList<T> cache) ? cache.ToArray() : array.ToArray();
+        if (second == null)
+        {
+            if (firstInt < 0)
+            {
+                var index = items.Length + firstInt;
+                index = index < 0 ? 0 : index;
+                return items[index..].ToList();
+            }
+            return items[firstInt..].ToList();
+        }
+        var secondInt = Convert.ToInt32(second);
+        return items[firstInt..secondInt].ToList();
+    }
+
+    public List<object> arraySlice(object array, object first, object second = null)
     {
         // to do; improve this implementation to handle ArrayCache (thread-safe) better
         var firstInt = Convert.ToInt32(first);
 
-        if (array is byte[])
+        // a typed core hands back List<Dictionary<string, object>> / List<string> / List<T>;
+        // List<T> is invariant so none of those IS an IList<object> - re-box through the
+        // non-generic IList instead of throwing InvalidCastException
+        IList<object> parsedArray;
+        if (array is IList<object> objectList)
         {
-            var byteArray = (byte[])array;
-            if (second == null)
-            {
-                if (firstInt < 0)
-                {
-                    var index = byteArray.Length + firstInt;
-                    index = index < 0 ? 0 : index;
-                    return byteArray[index..].ToList();
-                }
-                return byteArray[firstInt..].ToList();
-            }
-            var secondInt2 = Convert.ToInt32(second);
-            return byteArray[firstInt..secondInt2];
+            parsedArray = objectList;
         }
-
-        var parsedArray = ((IList<object>)array);
+        else
+        {
+            var boxed = new List<object>();
+            foreach (var item in (System.Collections.IList)array)
+            {
+                boxed.Add(item);
+            }
+            parsedArray = boxed;
+        }
         var isArrayCache = array is ccxt.pro.ArrayCache;
         // var typedArray = (array is ArrayCache) ? (ArrayCache)array : (IList<object>array);
         if (second == null)
@@ -794,10 +1068,12 @@ public partial class Exchange
         }
     }
 
-    public object stringToCharsArray(object str)
+    // every path returns the one-char string list built below; List<object> is the box the
+    // generated consumers already read (getValue / getArrayLength / `(string)` element casts)
+    public List<object> stringToCharsArray(object str)
     {
         var step = str.ToString().ToCharArray();
-        var res = new List<string>();
+        var res = new List<object>();
         foreach (var item in step)
         {
             res.Add(item.ToString());
@@ -819,12 +1095,22 @@ public partial class Exchange
     {
         if (a == null)
             return true;
-        if (a.GetType() == typeof(string))
-            return a.ToString().Length == 0;
+        if (a is String)
+            return false; // disregard strings
         if (a is IList<object>)
             return ((IList<object>)a).Count == 0;
         if (a is IDictionary<string, object>)
             return ((IDictionary<string, object>)a).Count == 0;
+        // This catches List<T>, Dictionary<K,V>, Arrays, etc. without needing to know the specific T, K, or V.
+        if (a is ICollection collection)
+            return collection.Count == 0;
+
+        // This catches specialized collections that only implement IEnumerable 
+        if (a is IEnumerable enumerable) {
+            var enumerator = enumerable.GetEnumerator();
+            return !enumerator.MoveNext(); 
+        }
+
         return false;
     }
 
@@ -850,8 +1136,8 @@ public partial class Exchange
         );
         var account = createSafeDictionary();
         account["privateKey"] = privatekey.ToString("x");
-        account["publicKey"] = add("0x", publicKey.ToString("x"));
-        account["address"] = add("0x", accountAddress.ToString("x"));
+        account["publicKey"] = "0x" + publicKey.ToString("x");
+        account["address"] = "0x" + accountAddress.ToString("x");
         return account;
     }
 
@@ -865,7 +1151,44 @@ public partial class Exchange
         return this.json(new List<string> { res.R.ToString(), res.S.ToString() });
     }
 
-    public object starknetEncodeStructuredData(object domain2, object messageTypes2, object messageData2, object address)
+    public string extendedStarknetSign(object msgHash, object privateKey)
+    {
+        var privateKeyString = privateKey.ToString();
+        var msgHashStr = msgHash.ToString();
+        var bigIntHash = extendedParseStarknetBigInteger(msgHashStr);
+        var bigIntKey = extendedParseStarknetBigInteger(privateKeyString);
+        var res = ECDSA.Sign(bigIntHash, bigIntKey);
+        return this.json(new List<string> { res.R.ToString(), res.S.ToString() });
+    }
+
+    public BigInteger extendedParseStarknetBigInteger(string value)
+    {
+        if (value.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+        {
+            return BigInteger.Parse("00" + value[2..], System.Globalization.NumberStyles.AllowHexSpecifier);
+        }
+        for (var i = 0; i < value.Length; i++)
+        {
+            var c = value[i];
+            if ((c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F'))
+            {
+                return BigInteger.Parse("00" + value, System.Globalization.NumberStyles.AllowHexSpecifier);
+            }
+        }
+        return BigInteger.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public object extendedStarknetGetSelectorFromName(object name)
+    {
+        return StarknetOps.CalculateFunctionSelector(name.ToString());
+    }
+
+    public object extendedStarknetComputePoseidonHashOnElements(object data)
+    {
+        return StarknetPoseidon.HashMany(data).ToString();
+    }
+
+    public string starknetEncodeStructuredData(object domain2, object messageTypes2, object messageData2, object address)
     {
         var domain = domain2 as IDictionary<string, object>;
         var messageTypes = messageTypes2 as IDictionary<string, object>;
@@ -973,16 +1296,6 @@ public partial class Exchange
         return encodedFromRaw;
     }
 
-    public ECDSA.ECSignature Stark()
-    {
-        // debug only remove later
-        var msgHash = "111111";
-        var bytes = Exchange.StringToByteArray(msgHash);
-        var bigInt = new BigInteger(bytes);
-        var res = ECDSA.Sign(bigInt, bigInt);
-        return res;
-    }
-
     public object spawn(object action, object[] args = null)
     {
         // stub to implement later
@@ -997,9 +1310,13 @@ public partial class Exchange
             try
             {
                 var invokedAction = DynamicInvoker.InvokeMethod(action, args);
-                if (invokedAction is Task<object>)
+                // Task<T> is invariant, so a narrowed implicit API method
+                // (Task<Dictionary<string, object>>) is not a Task<object> —
+                // normalize before testing, or its result never resolves.
+                var invokedTask = Exchange.AsTaskOfObject(invokedAction);
+                if (invokedTask != null)
                 {
-                    var res = (Task<object>)invokedAction;
+                    var res = invokedTask;
                     res.Wait();
                     future.resolve(res.Result);
                     return;
@@ -1023,7 +1340,8 @@ public partial class Exchange
 
     public void delay(object timeout2, object methodName, object[] args = null)
     {
-        Task.Delay(Convert.ToInt32(timeout2)).ContinueWith((t) => spawn(methodName, args));
+        // Task.Delay rejects negatives; JS setTimeout treats them as 0
+        Task.Delay(Math.Max(0, Convert.ToInt32(timeout2))).ContinueWith((t) => spawn(methodName, args));
     }
     public void setProperty(object obj, object property, object defaultValue = null)
     {
@@ -1055,11 +1373,24 @@ public partial class Exchange
     public object getProperty(object obj, object property, object defaultValue = null)
     {
         var type = obj.GetType();
-        var prop = type.GetProperty(property.ToString());
-        return (prop != null) ? prop.GetValue(obj) : defaultValue;
+        var name = property.ToString();
+
+        var prop = type.GetProperty(name);
+        if (prop != null) 
+        {
+            return prop.GetValue(obj);
+        }
+
+        var field = type.GetField(name);
+        if (field != null) 
+        {
+            return field.GetValue(obj);
+        }
+
+        return defaultValue;
     }
 
-    public object fixStringifiedJsonMembers(object content2)
+    public string fixStringifiedJsonMembers(object content2)
     {
         var content = (string)content2;
         var modified = content.Replace('\\', ' ');
@@ -1132,9 +1463,17 @@ public partial class Exchange
     {
         var length = Convert.ToInt32(length2);
         var bytes = new byte[length];
-        var rng = new Random();
-        rng.NextBytes(bytes);
-        return Convert.ToBase64String(bytes);
+        using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
+        {
+            rng.GetBytes(bytes);
+        }
+        // hex, same as ts/php (callers like interactivebrokers prefix it with '0x' and parse it as a number)
+        var sb = new StringBuilder(length * 2);
+        foreach (var b in bytes)
+        {
+            sb.Append(b.ToString("x2"));
+        }
+        return sb.ToString();
     }
 
     public void extendExchangeOptions(object options2)
@@ -1149,14 +1488,177 @@ public partial class Exchange
         return new System.Collections.Concurrent.ConcurrentDictionary<string, object>((IDictionary<string, object>)obj);
     }
 
-    public IDictionary<string, object> createSafeDictionary()
+    // reads a PEM-encoded DH parameters file (DER SEQUENCE { INTEGER prime, INTEGER generator }) and returns the prime as a hex string
+    public string readDhParam(object path)
     {
-        return new System.Collections.Concurrent.ConcurrentDictionary<string, object>();
+        var pem = this.readFile(path);
+        var der = Convert.FromBase64String(Regex.Replace(pem, @"-----[^-]+-----|\s", ""));
+        var pos = 0;
+        Func<int> readByte = () =>
+        {
+            if (pos >= der.Length)
+            {
+                throw new ExchangeError(this.id + " readDhParam() unexpected end of the DH_param file");
+            }
+            return der[pos++];
+        };
+        Func<int> readLen = () =>
+        {
+            var len = readByte();
+            if ((len & 0x80) != 0)
+            {
+                var n = len & 0x7f;
+                len = 0;
+                for (var i = 0; i < n; i++)
+                {
+                    len = (len << 8) | readByte();
+                }
+            }
+            return len;
+        };
+        Func<string> readInt = () =>
+        {
+            if (readByte() != 0x02)
+            {
+                throw new ExchangeError(this.id + " readDhParam() expected INTEGER while reading DH_param file");
+            }
+            var len = readLen();
+            if (pos + len > der.Length)
+            {
+                throw new ExchangeError(this.id + " readDhParam() unexpected end of the DH_param file");
+            }
+            var sb = new StringBuilder(len * 2);
+            for (var i = pos; i < pos + len; i++)
+            {
+                sb.Append(der[i].ToString("x2"));
+            }
+            pos += len;
+            var hex = sb.ToString();
+            return hex.StartsWith("00") ? hex.Substring(2) : hex; // strip sign byte
+        };
+        if (readByte() != 0x30)
+        {
+            throw new ExchangeError(this.id + " readDhParam() expected SEQUENCE while reading DH_param file");
+        }
+        readLen();
+        var prime = readInt();
+        readInt(); // generator
+        return prime;
+    }
+
+    private static BigInteger toUnsignedBigInteger(object value)
+    {
+        if (value is BigInteger bi)
+        {
+            return bi;
+        }
+        if (value is string str)
+        {
+            if (str.StartsWith("0x") || str.StartsWith("0X"))
+            {
+                // leading zero keeps BigInteger.Parse from reading the top bit as a sign
+                return BigInteger.Parse("0" + str.Substring(2), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            }
+            return BigInteger.Parse(str, CultureInfo.InvariantCulture);
+        }
+        return new BigInteger(Convert.ToInt64(value, CultureInfo.InvariantCulture));
+    }
+
+    public BigInteger modPow(object b, object exponent, object modulus)
+    {
+        return BigInteger.ModPow(toUnsignedBigInteger(b), toUnsignedBigInteger(exponent), toUnsignedBigInteger(modulus));
+    }
+
+    // big-endian two's complement bytes, same as java's BigInteger.toByteArray () expected by IBKR
+    public byte[] bigToBytes(object value)
+    {
+        var hex = toUnsignedBigInteger(value).ToString("x").TrimStart('0');
+        if (hex.Length == 0)
+        {
+            hex = "0";
+        }
+        if ((hex.Length % 2) == 1)
+        {
+            hex = "0" + hex;
+        }
+        if (Convert.ToInt32(hex.Substring(0, 1), 16) >= 8)
+        {
+            hex = "00" + hex; // prepend the sign byte
+        }
+        return this.base16ToBinary(hex);
+    }
+
+    // a present option value of another type is a user error: throw instead of coercing
+    public string checkOptionString(object methodName, object optionName, object value)
+    {
+        if (value == null || value is string)
+        {
+            return value as string;
+        }
+        throw new BadRequest(this.id + " " + (methodName == null ? "exchange-wide" : methodName + "()") + " option " + optionName + " must be a string");
+    }
+
+    public bool? checkOptionBool(object methodName, object optionName, object value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+        if (value is bool b)
+        {
+            return b;
+        }
+        // "true"/"false" strings and 1/0 numbers read as booleans; anything else throws
+        if ((value is string s && s == "true") || ((value is int || value is long || value is double) && System.Convert.ToDouble(value) == 1))
+        {
+            return true;
+        }
+        if ((value is string s2 && s2 == "false") || ((value is int || value is long || value is double) && System.Convert.ToDouble(value) == 0))
+        {
+            return false;
+        }
+        throw new BadRequest(this.id + " " + (methodName == null ? "exchange-wide" : methodName + "()") + " option " + optionName + " must be a boolean");
+    }
+
+    // any JS number box (int, Int64, double) with an integral value reads as Int64; fractions, strings and others throw
+    public Int64? checkOptionInteger(object methodName, object optionName, object value)
+    {
+        if (value == null)
+        {
+            return null;
+        }
+        switch (value)
+        {
+            case Int64 l:
+                return l;
+            case int i:
+                return i;
+            case double d when Math.Floor(d) == d && !double.IsInfinity(d):
+                return Convert.ToInt64(d);
+        }
+        throw new BadRequest(this.id + " " + (methodName == null ? "exchange-wide" : methodName + "()") + " option " + optionName + " must be an integer");
+    }
+
+    public IDictionary<string, object> createSafeDictionary(bool isWs = false)
+    {
+        // ws caches are concurrent; REST-side maps stay plain dictionaries like markets/has/fees
+        return isWs ? (IDictionary<string, object>)new System.Collections.Concurrent.ConcurrentDictionary<string, object>() : new dict();
+    }
+
+    // typed-row twin for caches declared with a typed element (ohlcvs)
+    public IDictionary<string, V> createSafeDictionary<V>(bool isWs = false)
+    {
+        return isWs ? (IDictionary<string, V>)new System.Collections.Concurrent.ConcurrentDictionary<string, V>() : new Dictionary<string, V>();
     }
 
     public IDictionary<string, object> mapToSafeMap(object obj)
     {
         return (IDictionary<string, object>)obj;
+    }
+
+    public IDictionary<string, List<object>> mapToSafeMap(IDictionary<string, List<object>> obj)
+    {
+        return obj;
     }
 
     public IDictionary<string, object> safeMapToMap(object obj)
@@ -1218,7 +1720,10 @@ public partial class Exchange
         throw new Exception("Dydx currently does not support create order / transfer asset in C# language");
     }
 
-    public object retrieveDydxCredentials(object entropy)
+    // The body is a single throw (no return path), so the declared type is free; the
+    // Dictionary spelling is what lets dydx#retrieveCredentials's `credentials` local join
+    // its safeDict initializer (IDictionary) with this write.
+    public Dictionary<string, object> retrieveDydxCredentials(object entropy)
     {
         throw new Exception("Dydx currently does not support create order / transfer asset in C# language");
     }
@@ -1269,7 +1774,7 @@ public partial class Exchange
             {
                 var message = PushDataV3ApiWrapper.Parser.ParseFrom(bytes);
                 string json = Google.Protobuf.JsonFormatter.Default.Format(message);
-                var dict = this.parseJson(json);
+                var dict = JsonHelper.Deserialize(json);
                 return dict;
             }
             catch (Exception e)
@@ -1288,6 +1793,16 @@ public partial class Exchange
     public void unlockId()
     {
         Monitor.Exit(this.idLock);
+    }
+
+    public void lockLastNonce()
+    {
+        Monitor.Enter(this.lastNonceLock);
+    }
+
+    public void unlockLastNonce()
+    {
+        Monitor.Exit(this.lastNonceLock);
     }
 
 

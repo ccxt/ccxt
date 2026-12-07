@@ -7,10 +7,10 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchTicker(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchTicker(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
-        object method = "fetchTicker";
-        object ticker = await exchange.fetchTicker(symbol);
+        string method = "fetchTicker";
+        Dictionary<string, object> ticker = await invokeExchangeDynamicallyDict(exchange, "fetchTicker", symbol);
         testTicker(exchange, skippedProperties, method, ticker, symbol);
         return true;
     }

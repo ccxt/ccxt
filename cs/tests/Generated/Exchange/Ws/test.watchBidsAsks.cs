@@ -8,64 +8,69 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task testWatchBidsAsks(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task testWatchBidsAsks(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
-        object withoutSymbol = testWatchBidsAsksHelper(exchange, skippedProperties, null);
-        object withSymbol = testWatchBidsAsksHelper(exchange, skippedProperties, new List<object>() {symbol});
-        await promiseAll(new List<object>() {withSymbol, withoutSymbol});
+        Task<object> withoutSymbol = testWatchBidsAsksHelper(exchange, skippedProperties, null);
+        Task<object> withSymbol = testWatchBidsAsksHelper(exchange, skippedProperties, new List<object>() {symbol});
+        await Task.WhenAll(new List<Task<object>>() {withSymbol, withoutSymbol});
     }
-    async static public Task<object> testWatchBidsAsksHelper(Exchange exchange, object skippedProperties, object argSymbols, object argParams = null)
+    async static public Task<object> testWatchBidsAsksHelper(Exchange exchange, IDictionary<string, object> skippedProperties, IList<object> argSymbols, object argParams = null)
     {
         argParams ??= new Dictionary<string, object>();
-        object method = "watchBidsAsks";
-        object now = exchange.milliseconds();
-        object ends = add(now, 15000);
-        while (isLessThan(now, ends))
+        string method = "watchBidsAsks";
+        Int64 now = exchange.milliseconds();
+        Int64 ends = (now + 15000);
+        int maxIdleTime = 5000;
+        bool idle = false;
+        while ((now < ends) && !idle)
         {
-            object success = true;
-            object shouldReturn = false;
-            object response = null;
+            bool success = true;
+            bool shouldReturn = false;
+            object response = new Dictionary<string, object>() {};
+            Int64 startTime = exchange.milliseconds();
             try
             {
-                response = await exchange.watchBidsAsks(argSymbols, argParams);
+                response = detypeForComparison(await exchange.WatchBidsAsks(argSymbols));
             } catch(Exception e)
             {
                 // for some exchanges, multi symbol methods might require symbols array to be present, so
                 // so, if method throws "arguments-required" exception, we don't fail test, but just skip silently,
                 // because tests will make a second call of this method with symbols array
-                if (isTrue(isTrue((e is ArgumentsRequired)) && isTrue((isTrue(isEqual(argSymbols, null)) || isTrue(isEqual(getArrayLength(argSymbols), 0))))))
+                if ((e is ArgumentsRequired) && ((argSymbols == null) || ((argSymbols?.Count ?? 0) == 0)))
                 {
                     // todo: provide random symbols to try
                     // return false;
                     shouldReturn = true;
-                } else if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                } else if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
-                now = exchange.milliseconds();
-                // continue;
                 success = false;
             }
-            if (isTrue(shouldReturn))
+            now = exchange.milliseconds();
+            if (shouldReturn)
             {
                 return false;
             }
-            if (isTrue(isEqual(success, true)))
+            if (success)
             {
-                assert((response is IDictionary<string, object>), add(add(add(add(add(add(exchange.id, " "), method), " "), exchange.json(argSymbols)), " must return an object. "), exchange.json(response)));
-                object values = new List<object>(((IDictionary<string,object>)response).Values);
+                assert(exchange.isDictionary(response), ((((((exchange.id + " ") + method) + " ") + exchange.json(argSymbols)) + " must return a dictionary. ") + exchange.json(response)));
+                List<object> values = new List<object>(((IDictionary<string,object>)response).Values);
                 object checkedSymbol = null;
-                if (isTrue(isTrue(!isEqual(argSymbols, null)) && isTrue(isEqual(getArrayLength(argSymbols), 1))))
+                if ((argSymbols != null) && ((argSymbols?.Count ?? 0) == 1))
                 {
-                    checkedSymbol = getValue(argSymbols, 0);
+                    checkedSymbol = (argSymbols != null && 0 < argSymbols.Count ? argSymbols[0] : null);
                 }
                 testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol);
-                for (object i = 0; isLessThan(i, getArrayLength(values)); postFixIncrement(ref i))
+                for (int i = 0; i < values.Count; i++)
                 {
-                    object ticker = getValue(values, i);
+                    object ticker = values[i];
                     testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
                 }
-                now = exchange.milliseconds();
+                if ((((now - startTime)) > maxIdleTime))
+                {
+                    idle = true;
+                }
             }
         }
         return true;

@@ -16,16 +16,22 @@
 * [fetchOpenOrders](#fetchopenorders)
 * [fetchClosedOrders](#fetchclosedorders)
 * [createOrder](#createorder)
+* [createOrders](#createorders)
 * [editOrder](#editorder)
+* [cancelOrders](#cancelorders)
 * [cancelAllOrders](#cancelallorders)
 * [fetchOrder](#fetchorder)
 * [fetchOrderTrades](#fetchordertrades)
 * [fetchBalance](#fetchbalance)
 * [fetchTradingFees](#fetchtradingfees)
 * [fetchOrderBook](#fetchorderbook)
+* [fetchFundingRate](#fetchfundingrate)
+* [fetchOpenInterest](#fetchopeninterest)
 * [createDepositAddress](#createdepositaddress)
 * [fetchDepositAddress](#fetchdepositaddress)
 * [transfer](#transfer)
+* [fetchTransfer](#fetchtransfer)
+* [fetchTransfers](#fetchtransfers)
 * [withdraw](#withdraw)
 * [fetchDepositsWithdrawals](#fetchdepositswithdrawals)
 * [fetchWithdrawals](#fetchwithdrawals)
@@ -65,7 +71,7 @@ fetches historical candlestick data containing the open, high, low, and close pr
 
 
 ```javascript
-poloniex.fetchOHLCV (symbol, timeframe[, since, limit, params])
+poloniex.fetchOHLCV (symbol, timeframe, since?, limit?, params?)
 ```
 
 
@@ -89,7 +95,7 @@ retrieves data on all markets for poloniex
 
 
 ```javascript
-poloniex.fetchMarkets ([params])
+poloniex.fetchMarkets (params?)
 ```
 
 
@@ -109,7 +115,7 @@ fetches the current integer timestamp in milliseconds from the exchange server
 
 
 ```javascript
-poloniex.fetchTime ([params])
+poloniex.fetchTime (params?)
 ```
 
 
@@ -134,7 +140,7 @@ fetches price tickers for multiple markets, statistical information calculated o
 
 
 ```javascript
-poloniex.fetchTickers (symbols[, params])
+poloniex.fetchTickers (symbols, params?)
 ```
 
 
@@ -146,7 +152,7 @@ fetches all available currencies on an exchange
 **Kind**: instance method of [<code>poloniex</code>](#poloniex)  
 **Returns**: <code>object</code> - an associative dictionary of currencies
 
-**See**: https://api-docs.poloniex.com/spot/api/public/reference-data#currency-information  
+**See**: https://api-docs.poloniex.com/spot/api/public/reference-data#currencyv2-information  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -154,7 +160,7 @@ fetches all available currencies on an exchange
 
 
 ```javascript
-poloniex.fetchCurrencies ([params])
+poloniex.fetchCurrencies (params?)
 ```
 
 
@@ -179,7 +185,7 @@ fetches a price ticker, a statistical calculation with the information calculate
 
 
 ```javascript
-poloniex.fetchTicker (symbol[, params])
+poloniex.fetchTicker (symbol, params?)
 ```
 
 
@@ -206,7 +212,7 @@ get the list of most recent trades for a particular symbol
 
 
 ```javascript
-poloniex.fetchTrades (symbol[, since, limit, params])
+poloniex.fetchTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -235,7 +241,7 @@ fetch all trades made by the user
 
 
 ```javascript
-poloniex.fetchMyTrades (symbol[, since, limit, params])
+poloniex.fetchMyTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -264,7 +270,7 @@ fetch all unfilled currently open orders
 
 
 ```javascript
-poloniex.fetchOpenOrders (symbol[, since, limit, params])
+poloniex.fetchOpenOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -288,7 +294,7 @@ fetches information on multiple closed orders made by the user
 
 
 ```javascript
-poloniex.fetchClosedOrders (symbol[, since, limit, params])
+poloniex.fetchClosedOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -316,10 +322,38 @@ create a trade order
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.triggerPrice | <code>float</code> | No | the price at which a trigger order is triggered at |
 | params.cost | <code>float</code> | No | *spot market buy only* the quote quantity that can be used as an alternative for the amount |
+| params.clientOrderId | <code>string</code> | No | a unique identifier for the order |
 
 
 ```javascript
-poloniex.createOrder (symbol, type, side, amount[, price, params])
+poloniex.createOrder (symbol, type, side, amount, price?, params?)
+```
+
+
+<a name="createOrders" id="createorders"></a>
+
+### createOrders{docsify-ignore}
+create a list of trade orders, all orders must be of the same market type, either spot or swap
+
+**Kind**: instance method of [<code>poloniex</code>](#poloniex)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+
+**See**
+
+- https://api-docs.poloniex.com/spot/api/private/order#create-multiple-orders
+- https://api-docs.poloniex.com/v3/futures/api/trade/place-multiple-orders
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| orders | <code>Array</code> | Yes | list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint, applied to every order |
+| params.marginMode | <code>string</code> | No | *swap only* 'cross' or 'isolated', defaults to 'cross' |
+| params.posSide | <code>string</code> | No | *swap only* 'LONG', 'SHORT' or 'BOTH', defaults to 'BOTH', the batch endpoint requires it explicitly |
+
+
+```javascript
+poloniex.createOrders (orders, params?)
 ```
 
 
@@ -347,10 +381,38 @@ edit a trade order
 | price | <code>float</code> | No | the price at which the order is to be fulfilled, in units of the quote currency, ignored in market orders |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.triggerPrice | <code>float</code> | No | The price at which a trigger order is triggered at |
+| params.clientOrderId | <code>string</code> | No | a unique identifier for the order |
 
 
 ```javascript
-poloniex.editOrder (id, symbol, type, side[, amount, price, params])
+poloniex.editOrder (id, symbol, type, side, amount?, price?, params?)
+```
+
+
+<a name="cancelOrders" id="cancelorders"></a>
+
+### cancelOrders{docsify-ignore}
+cancel multiple orders
+
+**Kind**: instance method of [<code>poloniex</code>](#poloniex)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+
+**See**
+
+- https://api-docs.poloniex.com/spot/api/private/order#cancel-multiple-orders-by-ids
+- https://api-docs.poloniex.com/v3/futures/api/trade/cancel-multiple-orders
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| ids | <code>Array&lt;string&gt;</code> | Yes | order ids |
+| symbol | <code>string</code> | No | unified market symbol, required for swap markets |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.clientOrderIds | <code>Array&lt;string&gt;</code> | No | alternative to ids, cancel by client order ids |
+
+
+```javascript
+poloniex.cancelOrders (ids, symbol?, params?)
 ```
 
 
@@ -371,13 +433,13 @@ cancel all open orders
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined |
+| symbol | <code>string</code> | No | unified market symbol, only orders in the market of this symbol are cancelled when symbol is not undefined |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.trigger | <code>boolean</code> | No | true if canceling trigger orders |
 
 
 ```javascript
-poloniex.cancelAllOrders (symbol[, params])
+poloniex.cancelAllOrders (symbol?, params?)
 ```
 
 
@@ -404,7 +466,7 @@ fetch an order by it's id
 
 
 ```javascript
-poloniex.fetchOrder (id, symbol[, params])
+poloniex.fetchOrder (id, symbol, params?)
 ```
 
 
@@ -428,7 +490,7 @@ fetch all the trades made from a single order
 
 
 ```javascript
-poloniex.fetchOrderTrades (id, symbol[, since, limit, params])
+poloniex.fetchOrderTrades (id, symbol, since?, limit?, params?)
 ```
 
 
@@ -452,7 +514,7 @@ query for balance and get the amount of funds available for trading or funds loc
 
 
 ```javascript
-poloniex.fetchBalance ([params])
+poloniex.fetchBalance (params?)
 ```
 
 
@@ -472,7 +534,7 @@ fetch the trading fees for multiple markets
 
 
 ```javascript
-poloniex.fetchTradingFees ([params])
+poloniex.fetchTradingFees (params?)
 ```
 
 
@@ -482,7 +544,7 @@ poloniex.fetchTradingFees ([params])
 fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
 **Kind**: instance method of [<code>poloniex</code>](#poloniex)  
-**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure) indexed by market symbols
+**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
 
 **See**
 
@@ -493,12 +555,54 @@ fetches information on open orders with bid (buy) and ask (sell) prices, volumes
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | symbol | <code>string</code> | Yes | unified symbol of the market to fetch the order book for |
-| limit | <code>int</code> | No | the maximum amount of order book entries to return |
+| limit | <code>int</code> | No | the maximum amount of order book entries to return, rounded up to one of 5, 10, 20, 50, 100, 150 |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 
 ```javascript
-poloniex.fetchOrderBook (symbol[, limit, params])
+poloniex.fetchOrderBook (symbol, limit?, params?)
+```
+
+
+<a name="fetchFundingRate" id="fetchfundingrate"></a>
+
+### fetchFundingRate{docsify-ignore}
+fetch the current funding rate
+
+**Kind**: instance method of [<code>poloniex</code>](#poloniex)  
+**Returns**: <code>object</code> - a [funding rate structure](https://docs.ccxt.com/?id=funding-rate-structure)
+
+**See**: https://api-docs.poloniex.com/v3/futures/api/market/get-current-funding-rate  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified market symbol |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+poloniex.fetchFundingRate (symbol, params?)
+```
+
+
+<a name="fetchOpenInterest" id="fetchopeninterest"></a>
+
+### fetchOpenInterest{docsify-ignore}
+retrieves the open interest of a contract trading pair
+
+**Kind**: instance method of [<code>poloniex</code>](#poloniex)  
+**Returns**: <code>object</code> - an [open interest structure](https://docs.ccxt.com/?id=open-interest-structure)
+
+**See**: https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified market symbol |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+poloniex.fetchOpenInterest (symbol, params?)
 ```
 
 
@@ -519,7 +623,7 @@ create a currency deposit address
 
 
 ```javascript
-poloniex.createDepositAddress (code[, params])
+poloniex.createDepositAddress (code, params?)
 ```
 
 
@@ -540,7 +644,7 @@ fetch the deposit address for a currency associated with this account
 
 
 ```javascript
-poloniex.fetchDepositAddress (code[, params])
+poloniex.fetchDepositAddress (code, params?)
 ```
 
 
@@ -564,7 +668,53 @@ transfer currency internally between wallets on the same account
 
 
 ```javascript
-poloniex.transfer (code, amount, fromAccount, toAccount[, params])
+poloniex.transfer (code, amount, fromAccount, toAccount, params?)
+```
+
+
+<a name="fetchTransfer" id="fetchtransfer"></a>
+
+### fetchTransfer{docsify-ignore}
+fetch a transfer
+
+**Kind**: instance method of [<code>poloniex</code>](#poloniex)  
+**Returns**: <code>object</code> - a [transfer structure](https://docs.ccxt.com/?id=transfer-structure)
+
+**See**: https://api-docs.poloniex.com/spot/api/private/account#accounts-transfer-record  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| id | <code>string</code> | Yes | transfer id |
+| code | <code>string</code> | No | not used by poloniex fetchTransfer |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+poloniex.fetchTransfer (id, code?, params?)
+```
+
+
+<a name="fetchTransfers" id="fetchtransfers"></a>
+
+### fetchTransfers{docsify-ignore}
+fetch a history of internal transfers made on an account
+
+**Kind**: instance method of [<code>poloniex</code>](#poloniex)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [transfer structures](https://docs.ccxt.com/?id=transfer-structure)
+
+**See**: https://api-docs.poloniex.com/spot/api/private/account#accounts-transfer-records  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| code | <code>string</code> | No | unified currency code of the currency transferred |
+| since | <code>int</code> | No | the earliest time in ms to fetch transfers for |
+| limit | <code>int</code> | No | the maximum number of transfer structures to retrieve, default 100, max 1000 |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.until | <code>int</code> | No | the latest time in ms to fetch transfers for |
+
+
+```javascript
+poloniex.fetchTransfers (code?, since?, limit?, params?)
 ```
 
 
@@ -583,12 +733,12 @@ make a withdrawal
 | code | <code>string</code> | Yes | unified currency code |
 | amount | <code>float</code> | Yes | the amount to withdraw |
 | address | <code>string</code> | Yes | the address to withdraw to |
-| tag | <code>string</code> | Yes |  |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.tag | <code>string</code> | No | memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies'] |
 
 
 ```javascript
-poloniex.withdraw (code, amount, address, tag[, params])
+poloniex.withdraw (code, amount, address, params?)
 ```
 
 
@@ -611,7 +761,7 @@ fetch history of deposits and withdrawals
 
 
 ```javascript
-poloniex.fetchDepositsWithdrawals ([code, since, limit, params])
+poloniex.fetchDepositsWithdrawals (code?, since?, limit?, params?)
 ```
 
 
@@ -634,7 +784,7 @@ fetch all withdrawals made from an account
 
 
 ```javascript
-poloniex.fetchWithdrawals (code[, since, limit, params])
+poloniex.fetchWithdrawals (code, since?, limit?, params?)
 ```
 
 
@@ -655,7 +805,7 @@ fetch deposit and withdraw fees
 
 
 ```javascript
-poloniex.fetchDepositWithdrawFees (codes[, params])
+poloniex.fetchDepositWithdrawFees (codes, params?)
 ```
 
 
@@ -678,7 +828,7 @@ fetch all deposits made to an account
 
 
 ```javascript
-poloniex.fetchDeposits (code[, since, limit, params])
+poloniex.fetchDeposits (code, since?, limit?, params?)
 ```
 
 
@@ -701,7 +851,7 @@ set the level of leverage for a market
 
 
 ```javascript
-poloniex.setLeverage (leverage, symbol[, params])
+poloniex.setLeverage (leverage, symbol, params?)
 ```
 
 
@@ -722,14 +872,14 @@ fetch the set leverage for a market
 
 
 ```javascript
-poloniex.fetchLeverage (symbol[, params])
+poloniex.fetchLeverage (symbol, params?)
 ```
 
 
 <a name="fetchPositionMode" id="fetchpositionmode"></a>
 
 ### fetchPositionMode{docsify-ignore}
-fetchs the position mode, hedged or one way, hedged for binance is set identically for all linear markets or all inverse markets
+fetches the position mode, hedged or one way, hedged is set identically for all linear markets or all inverse markets
 
 **Kind**: instance method of [<code>poloniex</code>](#poloniex)  
 **Returns**: <code>object</code> - an object detailing whether the market is in hedged or one-way mode
@@ -738,12 +888,12 @@ fetchs the position mode, hedged or one way, hedged for binance is set identical
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified symbol of the market to fetch the order book for |
+| symbol | <code>string</code> | No | unified symbol of the market to fetch the position mode for (not used by fetchPositionMode) |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 
 ```javascript
-poloniex.fetchPositionMode (symbol[, params])
+poloniex.fetchPositionMode (symbol?, params?)
 ```
 
 
@@ -759,13 +909,13 @@ set hedged to true or false for a market
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
-| hedged | <code>bool</code> | Yes | set to true to use dualSidePosition |
-| symbol | <code>string</code> | Yes | not used by binance setPositionMode () |
+| hedged | <code>bool</code> | Yes | set to true to use the hedged position mode |
+| symbol | <code>string</code> | Yes | not used by setPositionMode () |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 
 ```javascript
-poloniex.setPositionMode (hedged, symbol[, params])
+poloniex.setPositionMode (hedged, symbol, params?)
 ```
 
 
@@ -787,7 +937,7 @@ fetch all open positions
 
 
 ```javascript
-poloniex.fetchPositions (symbols[, params])
+poloniex.fetchPositions (symbols, params?)
 ```
 
 
@@ -808,7 +958,7 @@ remove margin from a position
 
 
 ```javascript
-poloniex.reduceMargin (symbol, amount[, params])
+poloniex.reduceMargin (symbol, amount, params?)
 ```
 
 
@@ -829,6 +979,6 @@ add margin
 
 
 ```javascript
-poloniex.addMargin (symbol, amount[, params])
+poloniex.addMargin (symbol, amount, params?)
 ```
 

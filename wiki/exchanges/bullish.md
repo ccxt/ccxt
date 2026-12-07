@@ -37,12 +37,17 @@
 * [fetchOpenInterest](#fetchopeninterest)
 * [signIn](#signin)
 * [watchTrades](#watchtrades)
+* [unWatchTrades](#unwatchtrades)
 * [watchTicker](#watchticker)
 * [watchOrderBook](#watchorderbook)
+* [unWatchOrderBook](#unwatchorderbook)
 * [watchOrders](#watchorders)
+* [unWatchOrders](#unwatchorders)
 * [watchMyTrades](#watchmytrades)
+* [unWatchMyTrades](#unwatchmytrades)
 * [watchBalance](#watchbalance)
 * [watchPositions](#watchpositions)
+* [unWatchPositions](#unwatchpositions)
 
 <a name="fetchTime" id="fetchtime"></a>
 
@@ -60,7 +65,7 @@ fetches the current integer timestamp in milliseconds from the exchange server
 
 
 ```javascript
-bullish.fetchTime ([params])
+bullish.fetchTime (params?)
 ```
 
 
@@ -80,7 +85,7 @@ fetches all available currencies on an exchange
 
 
 ```javascript
-bullish.fetchCurrencies ([params])
+bullish.fetchCurrencies (params?)
 ```
 
 
@@ -100,7 +105,7 @@ retrieves data on all markets for ace
 
 
 ```javascript
-bullish.fetchMarkets ([params])
+bullish.fetchMarkets (params?)
 ```
 
 
@@ -110,7 +115,7 @@ bullish.fetchMarkets ([params])
 fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
 **Kind**: instance method of [<code>bullish</code>](#bullish)  
-**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure) indexed by market symbols
+**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
 
 **See**: https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#get-/v1/markets/-symbol-/orderbook/hybrid  
 
@@ -122,7 +127,7 @@ fetches information on open orders with bid (buy) and ask (sell) prices, volumes
 
 
 ```javascript
-bullish.fetchOrderBook (symbol[, limit, params])
+bullish.fetchOrderBook (symbol, limit?, params?)
 ```
 
 
@@ -151,7 +156,7 @@ get the list of most recent trades for a particular symbol
 
 
 ```javascript
-bullish.fetchTrades (symbol[, since, limit, params])
+bullish.fetchTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -178,7 +183,7 @@ fetch all trades made by the user
 
 
 ```javascript
-bullish.fetchMyTrades ([symbol, since, limit, params])
+bullish.fetchMyTrades (symbol?, since?, limit?, params?)
 ```
 
 
@@ -203,7 +208,7 @@ fetch all the trades made from a single order
 
 
 ```javascript
-bullish.fetchOrderTrades (id, symbol[, since, limit, params])
+bullish.fetchOrderTrades (id, symbol, since?, limit?, params?)
 ```
 
 
@@ -224,7 +229,7 @@ fetches a price ticker, a statistical calculation with the information calculate
 
 
 ```javascript
-bullish.fetchTicker (symbol[, params])
+bullish.fetchTicker (symbol, params?)
 ```
 
 
@@ -250,7 +255,7 @@ fetches historical candlestick data containing the open, high, low, and close pr
 
 
 ```javascript
-bullish.fetchOHLCV (symbol, timeframe[, since, limit, params])
+bullish.fetchOHLCV (symbol, timeframe, since?, limit?, params?)
 ```
 
 
@@ -273,7 +278,7 @@ fetches historical funding rate prices
 
 
 ```javascript
-bullish.fetchFundingRateHistory (symbol[, since, limit, params])
+bullish.fetchFundingRateHistory (symbol, since?, limit?, params?)
 ```
 
 
@@ -306,7 +311,7 @@ fetches information on multiple orders made by the user
 
 
 ```javascript
-bullish.fetchOrders (symbol[, since, limit, params])
+bullish.fetchOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -330,7 +335,7 @@ fetch all unfilled currently open orders
 
 
 ```javascript
-bullish.fetchOpenOrders (symbol[, since, limit, params])
+bullish.fetchOpenOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -354,7 +359,7 @@ fetches information on multiple canceled orders made by the user
 
 
 ```javascript
-bullish.fetchCanceledOrders (symbol[, since, limit, params])
+bullish.fetchCanceledOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -378,7 +383,7 @@ fetches information on multiple closed orders made by the user
 
 
 ```javascript
-bullish.fetchClosedOrders (symbol[, since, limit, params])
+bullish.fetchClosedOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -402,7 +407,7 @@ fetches information on multiple canceled orders made by the user
 
 
 ```javascript
-bullish.fetchCanceledAndClosedOrders (symbol[, since, limit, params])
+bullish.fetchCanceledAndClosedOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -425,7 +430,7 @@ fetches information on an order made by the user
 
 
 ```javascript
-bullish.fetchOrder (id[, symbol, params])
+bullish.fetchOrder (id, symbol?, params?)
 ```
 
 
@@ -456,7 +461,7 @@ create a trade order
 
 
 ```javascript
-bullish.createOrder (symbol, type, side, amount[, price, params])
+bullish.createOrder (symbol, type, side, amount, price?, params?)
 ```
 
 
@@ -485,7 +490,7 @@ edit a trade limit order
 
 
 ```javascript
-bullish.editOrder (id[, symbol, type, side, amount, price, params])
+bullish.editOrder (id, symbol?, type?, side?, amount?, price?, params?)
 ```
 
 
@@ -509,7 +514,7 @@ cancels an open order
 
 
 ```javascript
-bullish.cancelOrder ([id, symbol, params])
+bullish.cancelOrder (id?, symbol, params?)
 ```
 
 
@@ -531,7 +536,7 @@ cancel all open orders in a market
 
 
 ```javascript
-bullish.cancelAllOrders ([symbol, params])
+bullish.cancelAllOrders (symbol?, params?)
 ```
 
 
@@ -554,7 +559,7 @@ fetch history of deposits and withdrawals
 
 
 ```javascript
-bullish.fetchDepositsWithdrawals ([code, since, limit, params])
+bullish.fetchDepositsWithdrawals (code?, since?, limit?, params?)
 ```
 
 
@@ -573,15 +578,15 @@ make a withdrawal
 | code | <code>string</code> | Yes | unified currency code |
 | amount | <code>float</code> | Yes | the amount to withdraw |
 | address | <code>string</code> | Yes | the address to withdraw to |
-| tag | <code>string</code> | No |  |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.tag | <code>string</code> | No | memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies'] |
 | params.timestamp | <code>string</code> | Yes | the timestamp of the withdrawal request (mandatory) |
 | params.nonce | <code>string</code> | Yes | the nonce of the withdrawal request (mandatory) |
 | params.network | <code>string</code> | Yes | network for withdraw (mandatory) |
 
 
 ```javascript
-bullish.withdraw (code, amount, address[, tag, params])
+bullish.withdraw (code, amount, address, params?)
 ```
 
 
@@ -601,7 +606,7 @@ fetch all the accounts associated with a profile
 
 
 ```javascript
-bullish.fetchAccounts ([params])
+bullish.fetchAccounts (params?)
 ```
 
 
@@ -623,7 +628,7 @@ fetch the deposit address for a currency associated with this account
 
 
 ```javascript
-bullish.fetchDepositAddress (code[, params])
+bullish.fetchDepositAddress (code, params?)
 ```
 
 
@@ -649,7 +654,7 @@ query for balance and get the amount of funds available for trading or funds loc
 
 
 ```javascript
-bullish.fetchBalance ([params])
+bullish.fetchBalance (params?)
 ```
 
 
@@ -671,7 +676,7 @@ fetch all open positions
 
 
 ```javascript
-bullish.fetchPositions (symbols[, params])
+bullish.fetchPositions (symbols, params?)
 ```
 
 
@@ -696,7 +701,7 @@ fetch a history of internal transfers made on an account
 
 
 ```javascript
-bullish.fetchTransfers (code[, since, limit, params])
+bullish.fetchTransfers (code, since?, limit?, params?)
 ```
 
 
@@ -720,7 +725,7 @@ transfer currency internally between wallets on the same account
 
 
 ```javascript
-bullish.transfer (code, amount, fromAccount, toAccount[, params])
+bullish.transfer (code, amount, fromAccount, toAccount, params?)
 ```
 
 
@@ -745,7 +750,7 @@ retrieves a history of a currencies borrow interest rate at specific time slots
 
 
 ```javascript
-bullish.fetchBorrowRateHistory (code[, since, limit, params])
+bullish.fetchBorrowRateHistory (code, since?, limit?, params?)
 ```
 
 
@@ -766,7 +771,7 @@ fetches the open interest of a specific market
 
 
 ```javascript
-bullish.fetchOpenInterest (symbol[, params])
+bullish.fetchOpenInterest (symbol, params?)
 ```
 
 
@@ -786,7 +791,7 @@ sign in, must be called prior to using other authenticated methods
 
 
 ```javascript
-bullish.signIn ([params])
+bullish.signIn (params?)
 ```
 
 
@@ -809,7 +814,28 @@ get the list of most recent trades for a particular symbol
 
 
 ```javascript
-bullish.watchTrades (symbol[, since, limit, params])
+bullish.watchTrades (symbol, since?, limit?, params?)
+```
+
+
+<a name="unWatchTrades" id="unwatchtrades"></a>
+
+### unWatchTrades{docsify-ignore}
+unsubscribes from the trades channel
+
+**Kind**: instance method of [<code>bullish</code>](#bullish)  
+**Returns**: <code>any</code> - status of the unwatch request
+
+**See**: https://docs.exchange.bullish.com/websocket/api/ws-mkt-data-trades/operation-send-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+bullish.unWatchTrades (symbol, params?)
 ```
 
 
@@ -830,7 +856,7 @@ watches a price ticker, a statistical calculation with the information calculate
 
 
 ```javascript
-bullish.watchTicker (symbol[, params])
+bullish.watchTicker (symbol, params?)
 ```
 
 
@@ -840,7 +866,7 @@ bullish.watchTicker (symbol[, params])
 watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
 **Kind**: instance method of [<code>bullish</code>](#bullish)  
-**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure) indexed by market symbols
+**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
 
 **See**: https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--multi-orderbook-websocket-unauthenticated  
 
@@ -852,7 +878,28 @@ watches information on open orders with bid (buy) and ask (sell) prices, volumes
 
 
 ```javascript
-bullish.watchOrderBook (symbol[, limit, params])
+bullish.watchOrderBook (symbol, limit?, params?)
+```
+
+
+<a name="unWatchOrderBook" id="unwatchorderbook"></a>
+
+### unWatchOrderBook{docsify-ignore}
+unsubscribes from the orderbook channel
+
+**Kind**: instance method of [<code>bullish</code>](#bullish)  
+**Returns**: <code>any</code> - status of the unwatch request
+
+**See**: https://docs.exchange.bullish.com/websocket/api/ws-mkt-data-orderbook/operation-send-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to unsubscribe from |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+bullish.unWatchOrderBook (symbol, params?)
 ```
 
 
@@ -876,7 +923,29 @@ watches information on multiple orders made by the user
 
 
 ```javascript
-bullish.watchOrders (symbol[, since, limit, params])
+bullish.watchOrders (symbol, since?, limit?, params?)
+```
+
+
+<a name="unWatchOrders" id="unwatchorders"></a>
+
+### unWatchOrders{docsify-ignore}
+unsubscribes from the orders channel, the subscription is account-wide so all symbols are unsubscribed
+
+**Kind**: instance method of [<code>bullish</code>](#bullish)  
+**Returns**: <code>any</code> - status of the unwatch request
+
+**See**: https://docs.exchange.bullish.com/websocket/api/ws-private-data/operation-send-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | No | not used by bullish unWatchOrders |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.tradingAccountId | <code>string</code> | No | the trading account id the subscription was opened with |
+
+
+```javascript
+bullish.unWatchOrders (symbol?, params?)
 ```
 
 
@@ -900,7 +969,29 @@ watches information on multiple trades made by the user
 
 
 ```javascript
-bullish.watchMyTrades (symbol[, since, limit, params])
+bullish.watchMyTrades (symbol, since?, limit?, params?)
+```
+
+
+<a name="unWatchMyTrades" id="unwatchmytrades"></a>
+
+### unWatchMyTrades{docsify-ignore}
+unsubscribes from the user trades channel, the subscription is account-wide so all symbols are unsubscribed
+
+**Kind**: instance method of [<code>bullish</code>](#bullish)  
+**Returns**: <code>any</code> - status of the unwatch request
+
+**See**: https://docs.exchange.bullish.com/websocket/api/ws-private-data/operation-send-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | No | not used by bullish unWatchMyTrades |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.tradingAccountId | <code>string</code> | No | the trading account id the subscription was opened with |
+
+
+```javascript
+bullish.unWatchMyTrades (symbol?, params?)
 ```
 
 
@@ -921,7 +1012,7 @@ watch balance and get the amount of funds available for trading or funds locked 
 
 
 ```javascript
-bullish.watchBalance ([params])
+bullish.watchBalance (params?)
 ```
 
 
@@ -944,6 +1035,28 @@ watch all open positions
 
 
 ```javascript
-bullish.watchPositions ([symbols, since, limit, params])
+bullish.watchPositions (symbols?, since?, limit?, params)
+```
+
+
+<a name="unWatchPositions" id="unwatchpositions"></a>
+
+### unWatchPositions{docsify-ignore}
+unsubscribes from the positions channel, the subscription is account-wide so all symbols are unsubscribed
+
+**Kind**: instance method of [<code>bullish</code>](#bullish)  
+**Returns**: <code>any</code> - status of the unwatch request
+
+**See**: https://docs.exchange.bullish.com/websocket/api/ws-private-data/operation-send-unsubscribe  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | No | not used by bullish unWatchPositions |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.tradingAccountId | <code>string</code> | No | the trading account id the subscription was opened with |
+
+
+```javascript
+bullish.unWatchPositions (symbols?, params?)
 ```
 

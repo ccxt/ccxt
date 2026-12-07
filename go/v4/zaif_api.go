@@ -7,138 +7,187 @@
 
 package ccxt
 
-func (this *ZaifCore) PublicGetDepthPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetDepthPair", args...)
+// PublicGetDepthPair returns a channel that yields a JSON object.
+func (this *Zaif) PublicGetDepthPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("depth/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) PublicGetCurrenciesPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCurrenciesPair", args...)
+// PublicGetCurrenciesPair returns a channel that yields a JSON array.
+func (this *Zaif) PublicGetCurrenciesPair(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("currencies/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) PublicGetCurrenciesAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCurrenciesAll", args...)
+// PublicGetCurrenciesAll returns a channel that yields a JSON array.
+func (this *Zaif) PublicGetCurrenciesAll(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("currencies/all", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) PublicGetCurrencyPairsPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCurrencyPairsPair", args...)
+// PublicGetCurrencyPairsPair returns a channel that yields a JSON array.
+func (this *Zaif) PublicGetCurrencyPairsPair(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("currency_pairs/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) PublicGetCurrencyPairsAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCurrencyPairsAll", args...)
+// PublicGetCurrencyPairsAll returns a channel that yields a JSON array.
+func (this *Zaif) PublicGetCurrencyPairsAll(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("currency_pairs/all", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) PublicGetLastPricePair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetLastPricePair", args...)
+// PublicGetLastPricePair returns a channel that yields a JSON object.
+func (this *Zaif) PublicGetLastPricePair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("last_price/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) PublicGetTickerPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTickerPair", args...)
+// PublicGetTickerPair returns a channel that yields a JSON object.
+func (this *Zaif) PublicGetTickerPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) PublicGetTradesPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradesPair", args...)
+// PublicGetTradesPair returns a channel that yields a JSON array.
+func (this *Zaif) PublicGetTradesPair(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trades/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) PrivatePostActiveOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostActiveOrders", args...)
+// PublicGetVaspInfoVaspMasterId returns a channel that yields a JSON array.
+func (this *Zaif) PublicGetVaspInfoVaspMasterId(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("vasp_info/{vasp_master_id}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) PrivatePostCancelOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelOrder", args...)
+// PublicGetCountryInfoCode returns a channel that yields a JSON array.
+func (this *Zaif) PublicGetCountryInfoCode(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("country_info/{code}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) PrivatePostDepositHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDepositHistory", args...)
+// PublicGetCorpTypeIdInfoId returns a channel that yields a JSON array.
+func (this *Zaif) PublicGetCorpTypeIdInfoId(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("corp_type_id_info/{id}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) PrivatePostGetIdInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetIdInfo", args...)
+// PrivatePostActiveOrders returns a channel that yields a JSON object.
+func (this *Zaif) PrivatePostActiveOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("active_orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *ZaifCore) PrivatePostGetInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetInfo", args...)
+// PrivatePostCancelOrder returns a channel that yields a JSON object.
+func (this *Zaif) PrivatePostCancelOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *ZaifCore) PrivatePostGetInfo2(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetInfo2", args...)
+// PrivatePostDepositHistory returns a channel that yields a JSON object.
+func (this *Zaif) PrivatePostDepositHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("deposit_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *ZaifCore) PrivatePostGetPersonalInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetPersonalInfo", args...)
+// PrivatePostGetIdInfo returns a channel that yields a JSON object.
+func (this *Zaif) PrivatePostGetIdInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_id_info", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *ZaifCore) PrivatePostTrade(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTrade", args...)
+// PrivatePostGetInfo returns a channel that yields a JSON object.
+func (this *Zaif) PrivatePostGetInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_info", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *ZaifCore) PrivatePostTradeHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTradeHistory", args...)
+// PrivatePostGetInfo2 returns a channel that yields a JSON object.
+func (this *Zaif) PrivatePostGetInfo2(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_info2", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *ZaifCore) PrivatePostWithdraw(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdraw", args...)
+// PrivatePostGetPersonalInfo returns a channel that yields a JSON object.
+func (this *Zaif) PrivatePostGetPersonalInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_personal_info", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *ZaifCore) PrivatePostWithdrawHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdrawHistory", args...)
+// PrivatePostTrade returns a channel that yields a JSON object.
+func (this *Zaif) PrivatePostTrade(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *ZaifCore) EcapiPostCreateInvoice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("ecapiPostCreateInvoice", args...)
+// PrivatePostTradeHistory returns a channel that yields a JSON object.
+func (this *Zaif) PrivatePostTradeHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(50)}))
 }
 
-func (this *ZaifCore) EcapiPostGetInvoice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("ecapiPostGetInvoice", args...)
+// PrivatePostWithdraw returns a channel that yields a JSON object.
+func (this *Zaif) PrivatePostWithdraw(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdraw", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *ZaifCore) EcapiPostGetInvoiceIdsByOrderNumber(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("ecapiPostGetInvoiceIdsByOrderNumber", args...)
+// PrivatePostWithdrawHistory returns a channel that yields a JSON object.
+func (this *Zaif) PrivatePostWithdrawHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdraw_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *ZaifCore) EcapiPostCancelInvoice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("ecapiPostCancelInvoice", args...)
+// EcapiPostCreateInvoice returns a channel that yields a JSON object.
+func (this *Zaif) EcapiPostCreateInvoice(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("createInvoice", []string{"ecapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) TlapiPostGetPositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("tlapiPostGetPositions", args...)
+// EcapiPostGetInvoice returns a channel that yields a JSON object.
+func (this *Zaif) EcapiPostGetInvoice(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("getInvoice", []string{"ecapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) TlapiPostPositionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("tlapiPostPositionHistory", args...)
+// EcapiPostGetInvoiceIdsByOrderNumber returns a channel that yields a JSON object.
+func (this *Zaif) EcapiPostGetInvoiceIdsByOrderNumber(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("getInvoiceIdsByOrderNumber", []string{"ecapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) TlapiPostActivePositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("tlapiPostActivePositions", args...)
+// EcapiPostCancelInvoice returns a channel that yields a JSON object.
+func (this *Zaif) EcapiPostCancelInvoice(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancelInvoice", []string{"ecapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) TlapiPostCreatePosition(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("tlapiPostCreatePosition", args...)
+// TlapiPostGetPositions returns a channel that yields a JSON object.
+func (this *Zaif) TlapiPostGetPositions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_positions", []string{"tlapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(66)}))
 }
 
-func (this *ZaifCore) TlapiPostChangePosition(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("tlapiPostChangePosition", args...)
+// TlapiPostPositionHistory returns a channel that yields a JSON object.
+func (this *Zaif) TlapiPostPositionHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("position_history", []string{"tlapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(66)}))
 }
 
-func (this *ZaifCore) TlapiPostCancelPosition(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("tlapiPostCancelPosition", args...)
+// TlapiPostActivePositions returns a channel that yields a JSON object.
+func (this *Zaif) TlapiPostActivePositions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("active_positions", []string{"tlapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *ZaifCore) FapiGetGroupsGroupId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiGetGroupsGroupId", args...)
+// TlapiPostCreatePosition returns a channel that yields a JSON object.
+func (this *Zaif) TlapiPostCreatePosition(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("create_position", []string{"tlapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(33)}))
 }
 
-func (this *ZaifCore) FapiGetLastPriceGroupIdPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiGetLastPriceGroupIdPair", args...)
+// TlapiPostChangePosition returns a channel that yields a JSON object.
+func (this *Zaif) TlapiPostChangePosition(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("change_position", []string{"tlapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(33)}))
 }
 
-func (this *ZaifCore) FapiGetTickerGroupIdPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiGetTickerGroupIdPair", args...)
+// TlapiPostCancelPosition returns a channel that yields a JSON object.
+func (this *Zaif) TlapiPostCancelPosition(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_position", []string{"tlapi"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(33)}))
 }
 
-func (this *ZaifCore) FapiGetTradesGroupIdPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiGetTradesGroupIdPair", args...)
+// FapiGetGroupsGroupId returns a channel that yields a JSON array.
+func (this *Zaif) FapiGetGroupsGroupId(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("groups/{group_id}", []string{"fapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *ZaifCore) FapiGetDepthGroupIdPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("fapiGetDepthGroupIdPair", args...)
+// FapiGetLastPriceGroupIdPair returns a channel that yields a JSON object.
+func (this *Zaif) FapiGetLastPriceGroupIdPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("last_price/{group_id}/{pair}", []string{"fapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiGetTickerGroupIdPair returns a channel that yields a JSON object.
+func (this *Zaif) FapiGetTickerGroupIdPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker/{group_id}/{pair}", []string{"fapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiGetTradesGroupIdPair returns a channel that yields a JSON array.
+func (this *Zaif) FapiGetTradesGroupIdPair(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trades/{group_id}/{pair}", []string{"fapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// FapiGetDepthGroupIdPair returns a channel that yields a JSON object.
+func (this *Zaif) FapiGetDepthGroupIdPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("depth/{group_id}/{pair}", []string{"fapi"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

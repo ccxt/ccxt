@@ -7,158 +7,272 @@
 
 package ccxt
 
-func (this *KrakenfuturesCore) PublicGetFeeschedules(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetFeeschedules", args...)
+// PublicGetFeeschedules returns a channel that yields a JSON object.
+func (this *Krakenfutures) PublicGetFeeschedules(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("feeschedules", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PublicGetInstruments(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetInstruments", args...)
+// PublicGetInstruments returns a channel that yields a JSON object.
+func (this *Krakenfutures) PublicGetInstruments(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("instruments", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PublicGetOrderbook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetOrderbook", args...)
+// PublicGetInstrumentsStatus returns a channel that yields a JSON object.
+func (this *Krakenfutures) PublicGetInstrumentsStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("instruments/status", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PublicGetTickers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTickers", args...)
+// PublicGetInstrumentsSymbolStatus returns a channel that yields a JSON object.
+func (this *Krakenfutures) PublicGetInstrumentsSymbolStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("instruments/{symbol}/status", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PublicGetHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetHistory", args...)
+// PublicGetOrderbook returns a channel that yields a JSON object.
+func (this *Krakenfutures) PublicGetOrderbook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orderbook", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PublicGetHistoricalfundingrates(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetHistoricalfundingrates", args...)
+// PublicGetTickers returns a channel that yields a JSON object.
+func (this *Krakenfutures) PublicGetTickers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tickers", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivateGetFeeschedulesVolumes(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFeeschedulesVolumes", args...)
+// PublicGetTickersSymbol returns a channel that yields a JSON object.
+func (this *Krakenfutures) PublicGetTickersSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tickers/{symbol}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivateGetOpenpositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOpenpositions", args...)
+// PublicGetHistory returns a channel that yields a JSON object.
+func (this *Krakenfutures) PublicGetHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("history", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivateGetNotifications(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetNotifications", args...)
+// PublicGetHistoricalfundingrates returns a channel that yields a JSON object.
+func (this *Krakenfutures) PublicGetHistoricalfundingrates(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("historicalfundingrates", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivateGetAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccounts", args...)
+// PrivateGetFeeschedulesVolumes returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetFeeschedulesVolumes(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("feeschedules/volumes", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivateGetOpenorders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOpenorders", args...)
+// PrivateGetOpenpositions returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetOpenpositions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("openpositions", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivateGetRecentorders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetRecentorders", args...)
+// PrivateGetNotifications returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetNotifications(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("notifications", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivateGetFills(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFills", args...)
+// PrivateGetAccounts returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivateGetTransfers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTransfers", args...)
+// PrivateGetOpenorders returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetOpenorders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("openorders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivateGetLeveragepreferences(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetLeveragepreferences", args...)
+// PrivateGetFills returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetFills(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("fills", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivateGetPnlpreferences(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetPnlpreferences", args...)
+// PrivateGetTransfers returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetTransfers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfers", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivateGetAssignmentprogramCurrent(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAssignmentprogramCurrent", args...)
+// PrivateGetLeveragepreferences returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetLeveragepreferences(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("leveragepreferences", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivateGetAssignmentprogramHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAssignmentprogramHistory", args...)
+// PrivateGetPnlpreferences returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetPnlpreferences(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("pnlpreferences", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivateGetOrdersStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrdersStatus", args...)
+// PrivateGetAssignmentprogramCurrent returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetAssignmentprogramCurrent(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("assignmentprogram/current", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivatePostSendorder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSendorder", args...)
+// PrivateGetAssignmentprogramHistory returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetAssignmentprogramHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("assignmentprogram/history", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivatePostEditorder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEditorder", args...)
+// PrivateGetOrdersStatus returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetOrdersStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/status", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivatePostCancelorder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelorder", args...)
+// PrivateGetUnwindqueue returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetUnwindqueue(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("unwindqueue", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivatePostTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransfer", args...)
+// PrivateGetSelfTradeStrategy returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetSelfTradeStrategy(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("self-trade-strategy", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivatePostBatchorder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBatchorder", args...)
+// PrivateGetSubaccounts returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetSubaccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("subaccounts", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivatePostCancelallorders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelallorders", args...)
+// PrivateGetSubaccountUidTradingEnabled returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetSubaccountUidTradingEnabled(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("subaccount/{uid}/trading-enabled", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivatePostCancelallordersafter(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelallordersafter", args...)
+// PrivateGetRfqAssignmentMaxLeverage returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateGetRfqAssignmentMaxLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rfq-assignment/max-leverage", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivatePostWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdrawal", args...)
+// PrivatePostSendorder returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePostSendorder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sendorder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivatePostAssignmentprogramAdd(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAssignmentprogramAdd", args...)
+// PrivatePostEditorder returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePostEditorder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("editorder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivatePostAssignmentprogramDelete(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAssignmentprogramDelete", args...)
+// PrivatePostCancelorder returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePostCancelorder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancelorder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivatePutLeveragepreferences(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePutLeveragepreferences", args...)
+// PrivatePostTransfer returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePostTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) PrivatePutPnlpreferences(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePutPnlpreferences", args...)
+// PrivatePostTransferSubaccount returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePostTransferSubaccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer/subaccount", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) ChartsGetPriceTypeSymbolInterval(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("chartsGetPriceTypeSymbolInterval", args...)
+// PrivatePostBatchorder returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePostBatchorder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("batchorder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) HistoryGetOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("historyGetOrders", args...)
+// PrivatePostCancelallorders returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePostCancelallorders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancelallorders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) HistoryGetExecutions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("historyGetExecutions", args...)
+// PrivatePostCancelallordersafter returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePostCancelallordersafter(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancelallordersafter", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) HistoryGetTriggers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("historyGetTriggers", args...)
+// PrivatePostWithdrawal returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePostWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) HistoryGetAccountlogcsv(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("historyGetAccountlogcsv", args...)
+// PrivatePostAssignmentprogramAdd returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePostAssignmentprogramAdd(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("assignmentprogram/add", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) HistoryGetAccountLog(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("historyGetAccountLog", args...)
+// PrivatePostAssignmentprogramDelete returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePostAssignmentprogramDelete(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("assignmentprogram/delete", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) HistoryGetMarketSymbolOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("historyGetMarketSymbolOrders", args...)
+// PrivatePutLeveragepreferences returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePutLeveragepreferences(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("leveragepreferences", []string{"private"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KrakenfuturesCore) HistoryGetMarketSymbolExecutions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("historyGetMarketSymbolExecutions", args...)
+// PrivatePutPnlpreferences returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePutPnlpreferences(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("pnlpreferences", []string{"private"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePutSelfTradeStrategy returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePutSelfTradeStrategy(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("self-trade-strategy", []string{"private"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePutSubaccountUidTradingEnabled returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePutSubaccountUidTradingEnabled(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("subaccount/{uid}/trading-enabled", []string{"private"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePutRfqAssignmentMaxLeverage returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivatePutRfqAssignmentMaxLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rfq-assignment/max-leverage", []string{"private"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateDeleteRfqAssignmentMaxLeverage returns a channel that yields a JSON object.
+func (this *Krakenfutures) PrivateDeleteRfqAssignmentMaxLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rfq-assignment/max-leverage", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// ChartsGetPriceTypeSymbolInterval returns a channel that yields a JSON object.
+func (this *Krakenfutures) ChartsGetPriceTypeSymbolInterval(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{price_type}/{symbol}/{interval}", []string{"charts"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// ChartsGetAnalyticsLiquidityPool returns a channel that yields a JSON object.
+func (this *Krakenfutures) ChartsGetAnalyticsLiquidityPool(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("analytics/liquidity-pool", []string{"charts"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// HistoryGetOrders returns a channel that yields a JSON object.
+func (this *Krakenfutures) HistoryGetOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"history"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// HistoryGetExecutions returns a channel that yields a JSON object.
+func (this *Krakenfutures) HistoryGetExecutions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("executions", []string{"history"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// HistoryGetTriggers returns a channel that yields a JSON object.
+func (this *Krakenfutures) HistoryGetTriggers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("triggers", []string{"history"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// HistoryGetAccountlogcsv returns a channel that yields a JSON scalar.
+func (this *Krakenfutures) HistoryGetAccountlogcsv(args ...any) <-chan EndpointResult[string] {
+	return EndpointTyped[string](this.RequestAsync("accountlogcsv", []string{"history"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// HistoryGetAccountLog returns a channel that yields a JSON object.
+func (this *Krakenfutures) HistoryGetAccountLog(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account-log", []string{"history"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// HistoryGetMarketSymbolOrders returns a channel that yields a JSON object.
+func (this *Krakenfutures) HistoryGetMarketSymbolOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/{symbol}/orders", []string{"history"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// HistoryGetMarketSymbolExecutions returns a channel that yields a JSON object.
+func (this *Krakenfutures) HistoryGetMarketSymbolExecutions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/{symbol}/executions", []string{"history"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// HistoryGetMarketSymbolPrice returns a channel that yields a JSON object.
+func (this *Krakenfutures) HistoryGetMarketSymbolPrice(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/{symbol}/price", []string{"history"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// HistoryGetPositions returns a channel that yields a JSON object.
+func (this *Krakenfutures) HistoryGetPositions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positions", []string{"history"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

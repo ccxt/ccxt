@@ -13,7 +13,7 @@ using Org.BouncyCastle.Security;
 
 namespace ccxt;
 
-public partial class Exchange
+public partial class BaseExchange
 {
 
     public static string sha1() => "sha1";
@@ -25,7 +25,7 @@ public partial class Exchange
     public static string keccak() => "keccak";
     public static string secp256k1() => "secp256k1";
 
-    public static string p256() => "p256";
+    private static string p256() => "p256";
 
     public static string Hmac(object request2, object secret2, Delegate algorithm2 = null, string digest = "hex")
     {
@@ -68,9 +68,14 @@ public partial class Exchange
             case "sha384":
                 signature = SignHMACSHA384(request, secretBytes);
                 break;
+            case "sha1":
+                signature = SignHMACSHA1(request, secretBytes);
+                break;
             case "md5":
                 signature = SignHMACMD5(request, secretBytes);
                 break;
+            default:
+                throw new ArgumentException("Unsupported HMAC algorithm: " + algorithm);
         }
 
         return digest == "hex" ? binaryToHex(signature) : Exchange.BinaryToBase64(signature);
@@ -78,6 +83,8 @@ public partial class Exchange
 
     public string hmac(object request2, object secret2, Delegate algorithm2 = null, string digest = "hex") => Hmac(request2, secret2, algorithm2, digest);
 
+    // digest "binary" returns Byte[] — the signature must stay object so a binary-mode
+    // call site cannot be declared/composed as a string (see build/csharp-local-types.js)
     public object hash(object request2, Delegate algorithm2 = null, object digest2 = null) => Hash(request2, algorithm2, digest2);
 
     public static object Hash(object request2, Delegate hash = null, object digest2 = null)
@@ -185,7 +192,7 @@ public partial class Exchange
         }
         else if (algoType == "Ed")
         {
-            signature = Exchange.Base64ToBase64Url(Exchange.Eddsa(token, secret) as string);
+            signature = Exchange.Base64ToBase64Url(Eddsa(token, secret) as string);
         }
         else
         {
@@ -195,27 +202,21 @@ public partial class Exchange
         return res;
     }
 
-    public static byte[] SignSHA256Bytes(string data)
-    {
-        using var encryptor = SHA256.Create();
-        return encryptor.ComputeHash(Encoding.UTF8.GetBytes(data));
-    }
-
-    public static byte[] SignSHA256(string data)
+    private static byte[] SignSHA256(string data)
     {
         using var encryptor = SHA256.Create();
         var resultBytes = encryptor.ComputeHash(Encoding.UTF8.GetBytes(data));
         return resultBytes;
     }
 
-    public static byte[] SignSHA1(string data)
+    private static byte[] SignSHA1(string data)
     {
         using var encryptor = SHA1.Create();
         var resultBytes = encryptor.ComputeHash(Encoding.UTF8.GetBytes(data));
         return resultBytes;
     }
 
-    public static byte[] SignKeccak(object data2)
+    private static byte[] SignKeccak(object data2)
     {
         byte[] msg;
         if (data2 is string)
@@ -231,88 +232,121 @@ public partial class Exchange
         return hash;
     }
 
-    public static byte[] SignSHA384(string data)
+    private static byte[] SignSHA384(string data)
     {
         using var encryptor = SHA384.Create();
         var resultBytes = encryptor.ComputeHash(Encoding.UTF8.GetBytes(data));
         return resultBytes;
     }
 
-    public static byte[] SignSHA512(string data)
+    private static byte[] SignSHA512(string data)
     {
         using var encryptor = SHA512.Create();
         var resultBytes = encryptor.ComputeHash(Encoding.UTF8.GetBytes(data));
         return resultBytes;
     }
 
-    public static byte[] SignMD5(string data)
+    private static byte[] SignMD5(string data)
     {
         using var encryptor = MD5.Create();
         var resultBytes = encryptor.ComputeHash(Encoding.UTF8.GetBytes(data));
         return resultBytes;
     }
 
-    public static byte[] SignHMACSHA256(string data, byte[] secret)
-    {
-        return SignHMACSHA256(Encoding.UTF8.GetBytes(data), secret);
-    }
-    public static byte[] SignHMACSHA256(byte[] data, byte[] secret)
+    private static byte[] SignHMACSHA256(byte[] data, byte[] secret)
     {
         using var encryptor = new HMACSHA256(secret);
         var resultBytes = encryptor.ComputeHash(data);
         return resultBytes;
     }
 
-    public static byte[] SignHMACSHA384(string data, byte[] secret)
-    {
-        return SignHMACSHA384(Encoding.UTF8.GetBytes(data), secret);
-    }
-
-    public static byte[] SignHMACSHA384(byte[] data, byte[] secret)
+    private static byte[] SignHMACSHA384(byte[] data, byte[] secret)
     {
         using var encryptor = new HMACSHA384(secret);
         var resultBytes = encryptor.ComputeHash(data);
         return resultBytes;
     }
 
-    public static byte[] SignHMACSHA512(string data, byte[] secret)
-    {
-        return SignHMACSHA512(Encoding.UTF8.GetBytes(data), secret);
-    }
-
-    public static byte[] SignHMACSHA512(byte[] data, byte[] secret)
+    private static byte[] SignHMACSHA512(byte[] data, byte[] secret)
     {
         using var encryptor = new HMACSHA512(secret);
         var resultBytes = encryptor.ComputeHash(data);
         return resultBytes;
     }
 
-    public static byte[] SignHMACMD5(string data, byte[] secret)
+    private static byte[] SignHMACSHA1(byte[] data, byte[] secret)
     {
-        return SignHMACMD5(Encoding.UTF8.GetBytes(data), secret);
+        using var encryptor = new HMACSHA1(secret);
+        var resultBytes = encryptor.ComputeHash(data);
+        return resultBytes;
     }
 
-    public static byte[] SignHMACMD5(byte[] data, byte[] secret)
+    private static byte[] SignHMACMD5(byte[] data, byte[] secret)
     {
         using var encryptor = new HMACMD5(secret);
         var resultBytes = encryptor.ComputeHash(data);
         return resultBytes;
     }
 
-    public string rsa(object request, object secret, Delegate alg = null) => Rsa(request, secret, alg);
+    public string rsa(object request, object secret, Delegate alg = null, object padding = null) => Rsa(request, secret, alg, padding);
 
-    public static string Rsa(object data, object publicKey, Delegate hash = null)
+    // RSA PKCS#1 v1.5 decryption of a base64-encoded ciphertext with a PEM RSA private key,
+    // same as node's crypto.privateDecrypt ({ key, padding: RSA_PKCS1_PADDING }, base64.decode (secret))
+    public byte[] decryptPrivateKey(object encryptionPrivKey, object encryptionSecret)
+    {
+        var pem = encryptionPrivKey as string;
+        if (string.IsNullOrEmpty(pem))
+        {
+            throw new ArgumentException(this.id + " decryptPrivateKey() requires a PEM private key");
+        }
+        // same PEM handling as Rsa (): drop the header/footer and blank lines, keep the base64 body
+        var b64Lines = pem.Split(new[] { "\n" }, StringSplitOptions.None).Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("-----"));
+        var der = Convert.FromBase64String(string.Join("", b64Lines));
+        RSACryptoServiceProvider rsa = DecodeRSAPrivateKey(der);
+        if (rsa == null)
+        {
+            // "BEGIN PRIVATE KEY" (PKCS#8, the openssl 3 default) wraps the PKCS#1 key in an OCTET STRING
+            var pkcs1 = UnwrapPkcs8RsaPrivateKey(der);
+            if (pkcs1 != null)
+            {
+                rsa = DecodeRSAPrivateKey(pkcs1);
+            }
+        }
+        if (rsa == null)
+        {
+            throw new ArgumentException(this.id + " decryptPrivateKey() could not read an RSA private key from the PEM");
+        }
+        var cipherText = Convert.FromBase64String(encryptionSecret as string);
+        return rsa.Decrypt(cipherText, false); // false = PKCS#1 v1.5 padding
+    }
+
+    public static string Rsa(object data, object publicKey, Delegate hash = null, object padding = null)
     {
         var pk = ((string)publicKey);
+        // robust PEM parsing: drop the header/footer and blank lines by content instead of by
+        // position — a trailing newline (how openssl writes PEM files) would otherwise leave
+        // the footer line inside the base64 payload
         var pkParts = pk.Split(new[] { ((string)"\n") }, StringSplitOptions.None).ToList();
-        pkParts.RemoveAt(0);
-        pkParts.RemoveAt(pkParts.Count - 1);
-        var newPk = string.Join("", pkParts);
+        var b64Lines = pkParts.Select(l => l.Trim()).Where(l => l.Length > 0 && !l.StartsWith("-----")).ToList();
+        var newPk = string.Join("", b64Lines);
         byte[] Data = Encoding.UTF8.GetBytes((string)data);
         byte[] privatekey;
         privatekey = Convert.FromBase64String(newPk);
         // https://gist.github.com/GaiaAnn/29071961482462ff5334a121bd103166
         RSACryptoServiceProvider rsa = DecodeRSAPrivateKey(privatekey);
+        if (rsa == null)
+        {
+            // "BEGIN PRIVATE KEY" (PKCS#8, the openssl 3 default) wraps the PKCS#1 key in an OCTET STRING
+            var pkcs1 = UnwrapPkcs8RsaPrivateKey(privatekey);
+            if (pkcs1 != null)
+            {
+                rsa = DecodeRSAPrivateKey(pkcs1);
+            }
+        }
+        if (rsa == null)
+        {
+            throw new ArgumentException("rsa() could not read an RSA private key from the PEM (expected PKCS#1 \"BEGIN RSA PRIVATE KEY\" or PKCS#8 \"BEGIN PRIVATE KEY\")");
+        }
         object sh;
         var algorithm = "md5";
         if (hash != null)
@@ -343,6 +377,18 @@ public partial class Exchange
         else
         {
             throw new ArgumentException("Invalid hash algorithm name");
+        }
+        var paddingMode = (padding as string) ?? "pkcs1";
+        if (paddingMode == "pss")
+        {
+            // RSACryptoServiceProvider can't do PSS; round-trip the key into an RSA that can
+            var rsaParams = rsa.ExportParameters(true);
+            using (var rsaPss = RSA.Create())
+            {
+                rsaPss.ImportParameters(rsaParams);
+                byte[] pssSig = rsaPss.SignData(Data, stringToHashAlgorithmName(algorithm), RSASignaturePadding.Pss);
+                return Convert.ToBase64String(pssSig);
+            }
         }
         byte[] signData = rsa.SignData(Data, sh);
 
@@ -375,17 +421,11 @@ public partial class Exchange
         }
     }
 
-    public static byte[] StringToByteArray(string hex)
-    {
-        return Enumerable.Range(0, hex.Length)
-                         .Where(x => x % 2 == 0)
-                         .Select(x => Convert.ToByte(hex.Substring(x, 2), 16))
-                         .ToArray();
-    }
+    // every return path of Ecdsa is the fresh { r, s, v } row it builds (or a throw), so the
+    // declared type names the box the value already has; the wrapper forwards it unchanged
+    public Dictionary<string, object> ecdsa(object request, object secret, Delegate alg = null, Delegate hash = null) => Ecdsa(request, secret, alg, hash);
 
-    public object ecdsa(object request, object secret, Delegate alg = null, Delegate hash = null) => Ecdsa(request, secret, alg, hash);
-
-    public static object Ecdsa(object request, object secret, Delegate curve = null, Delegate hash = null)
+    public static Dictionary<string, object> Ecdsa(object request, object secret, Delegate curve = null, Delegate hash = null)
     {
         var curveName = "secp256k1";
         if (curve != null)
@@ -435,36 +475,9 @@ public partial class Exchange
         };
     }
 
-    public static string ByteArrayToString(byte[] ba)
-    {
-        return BitConverter.ToString(ba).Replace("-", "");
-    }
+    public string eddsa(object request, object secret, object alg = null) => Eddsa(request, secret, alg);
 
-    private static ECCurve stringToCurve(string curve)
-    {
-        switch (curve)
-        {
-            case "secp256k1":
-                return ECCurve.NamedCurves.nistP256;
-            case "secp256r1":
-                return ECCurve.NamedCurves.nistP256;
-            case "secp384r1":
-                return ECCurve.NamedCurves.nistP384;
-            case "secp521r1":
-                return ECCurve.NamedCurves.nistP521;
-            default:
-                throw new ArgumentException("Invalid curve name");
-        }
-    }
-
-    public object signMessageString(object str, object privateKey = null)
-    {
-        return (string)str; // stub
-    }
-
-    public object eddsa(object request, object secret, object alg = null) => Eddsa(request, secret, alg);
-
-    public static object Eddsa(object request, object secret, object alg = null)
+    private static string Eddsa(object request, object secret, object alg = null)
     {
         alg ??= "ed25519";
         byte[] msg;
@@ -495,27 +508,96 @@ public partial class Exchange
         return crc;
     }
 
-    public static Int64 CalculateCrc32(string data, bool signed, int? bound = null)
+    // https://gist.github.com/martin31821/6a4736521043233bf7cdc05aa785149d
+    private static readonly uint[] m_checksumTable = Enumerable.Range(0, 256).Select(i =>
     {
-        // https://gist.github.com/martin31821/6a4736521043233bf7cdc05aa785149d
-        var s_generator = 0xEDB88320;
-        var m_checksumTable = Enumerable.Range(0, 256).Select(i =>
+        var tableEntry = (uint)i;
+        for (var j = 0; j < 8; ++j)
         {
-            var tableEntry = (uint)i;
-            for (var j = 0; j < 8; ++j)
-            {
-                tableEntry = ((tableEntry & 1) != 0)
-                    ? (s_generator ^ (tableEntry >> 1))
-                    : (tableEntry >> 1);
-            }
-            return tableEntry;
-        }).ToArray();
+            tableEntry = ((tableEntry & 1) != 0)
+                ? (0xEDB88320 ^ (tableEntry >> 1))
+                : (tableEntry >> 1);
+        }
+        return tableEntry;
+    }).ToArray();
 
-
+    private static Int64 CalculateCrc32(string data, bool signed, int? bound = null)
+    {
         var arrayOfBytes = Encoding.ASCII.GetBytes(data);
         var result = ~arrayOfBytes.Aggregate(0xFFFFFFFF, (checksumRegister, currentByte) =>
                       (m_checksumTable[(checksumRegister & 0xFF) ^ Convert.ToByte(currentByte)] ^ (checksumRegister >> 8)));
         return (!signed) ? Convert.ToInt64(result) : Convert.ToInt64((int)result);
+    }
+
+    // reads the length of a DER element at pos (after its tag), advances pos, returns -1 when malformed
+    private static int ReadDerLength(byte[] der, ref int pos)
+    {
+        if (pos >= der.Length)
+        {
+            return -1;
+        }
+        int first = der[pos++];
+        if (first < 0x80)
+        {
+            return first;
+        }
+        int count = first & 0x7F;
+        if (count == 0 || count > 4 || pos + count > der.Length)
+        {
+            return -1;
+        }
+        int length = 0;
+        for (int i = 0; i < count; i++)
+        {
+            length = (length << 8) | der[pos++];
+        }
+        return length;
+    }
+
+    // PKCS#8 PrivateKeyInfo: SEQUENCE { INTEGER version, SEQUENCE algorithm, OCTET STRING privateKey (PKCS#1) }
+    // returns the inner PKCS#1 key, or null when the DER is not a PKCS#8 key
+    private static byte[] UnwrapPkcs8RsaPrivateKey(byte[] der)
+    {
+        int pos = 0;
+        if (der == null || der.Length < 2 || der[pos++] != 0x30 || ReadDerLength(der, ref pos) < 0)
+        {
+            return null;
+        }
+        // version
+        if (pos >= der.Length || der[pos++] != 0x02)
+        {
+            return null;
+        }
+        int versionLength = ReadDerLength(der, ref pos);
+        if (versionLength < 0)
+        {
+            return null;
+        }
+        pos += versionLength;
+        // algorithm identifier
+        if (pos >= der.Length || der[pos++] != 0x30)
+        {
+            return null;
+        }
+        int algorithmLength = ReadDerLength(der, ref pos);
+        if (algorithmLength < 0)
+        {
+            return null;
+        }
+        pos += algorithmLength;
+        // private key
+        if (pos >= der.Length || der[pos++] != 0x04)
+        {
+            return null;
+        }
+        int keyLength = ReadDerLength(der, ref pos);
+        if (keyLength < 0 || pos + keyLength > der.Length)
+        {
+            return null;
+        }
+        var key = new byte[keyLength];
+        Array.Copy(der, pos, key, 0, keyLength);
+        return key;
     }
 
     private static RSACryptoServiceProvider DecodeRSAPrivateKey(byte[] privkey)
@@ -571,17 +653,22 @@ public partial class Exchange
             elems = GetIntegerSize(binr);
             IQ = binr.ReadBytes(elems);
 
+            // GetIntegerSize strips every leading zero byte, but ImportParameters requires D to be exactly
+            // as long as the modulus and P/Q/DP/DQ/InverseQ exactly half of it, so a key whose D (or a CRT value)
+            // happens to start with 0x00 (~1 in 256 keys) would otherwise fail to import; left-pad them back
+            int modulusLength = MODULUS.Length;
+            int halfLength = (modulusLength + 1) / 2;
             // ------- create RSACryptoServiceProvider instance and initialize with public key -----
             RSACryptoServiceProvider RSA = new RSACryptoServiceProvider();
             RSAParameters RSAparams = new RSAParameters();
             RSAparams.Modulus = MODULUS;
             RSAparams.Exponent = E;
-            RSAparams.D = D;
-            RSAparams.P = P;
-            RSAparams.Q = Q;
-            RSAparams.DP = DP;
-            RSAparams.DQ = DQ;
-            RSAparams.InverseQ = IQ;
+            RSAparams.D = LeftPadBytes(D, modulusLength);
+            RSAparams.P = LeftPadBytes(P, halfLength);
+            RSAparams.Q = LeftPadBytes(Q, halfLength);
+            RSAparams.DP = LeftPadBytes(DP, halfLength);
+            RSAparams.DQ = LeftPadBytes(DQ, halfLength);
+            RSAparams.InverseQ = LeftPadBytes(IQ, halfLength);
             RSA.ImportParameters(RSAparams);
             return RSA;
         }
@@ -590,6 +677,17 @@ public partial class Exchange
             return null;
         }
         finally { binr.Close(); }
+    }
+
+    private static byte[] LeftPadBytes(byte[] value, int length)
+    {
+        if (value.Length >= length)
+        {
+            return value;
+        }
+        var padded = new byte[length];
+        Array.Copy(value, 0, padded, length - value.Length, value.Length);
+        return padded;
     }
 
     private static int GetIntegerSize(BinaryReader binr)
@@ -628,23 +726,6 @@ public partial class Exchange
         return count;
     }
 
-    public object axolotl(object a, object b, object c)
-    {
-        return ""; // to be implemented
-    }
-
-    public static object inflate(object data)
-    {
-        var compressedMessage = Encoding.UTF8.GetBytes((string)data);
-        using (var compressedStream = new MemoryStream(compressedMessage))
-        using (var deflateStream = new DeflateStream(compressedStream, CompressionMode.Decompress))
-        using (var resultStream = new MemoryStream())
-        {
-            deflateStream.CopyTo(resultStream);
-            return resultStream.ToArray();
-        }
-    }
-
     public static string ToHex(byte[] value, bool prefix = false)
     {
         var strPrex = prefix ? "0x" : "";
@@ -652,7 +733,7 @@ public partial class Exchange
     }
 
 
-    public static byte[] SignP256(object msg, string pemPrivateKey, string hashName, out int recoveryId)
+    private static byte[] SignP256(object msg, string pemPrivateKey, string hashName, out int recoveryId)
     {
         // Create the ECDSA signer
         var curveParams = NistNamedCurves.GetByName("P-256");
@@ -680,27 +761,6 @@ public partial class Exchange
                 // return keyPair.Private as ECPrivateKeyParameters;
                 var privateKeyParameters = keyPair.Private as ECPrivateKeyParameters;
                 return new ECPrivateKeyParameters(privateKeyParameters.D, new ECDomainParameters(curveParameters.Curve, curveParameters.G, curveParameters.N, curveParameters.H, curveParameters.GetSeed()));
-            }
-            else
-            {
-                throw new InvalidCastException("The PEM file does not contain an EC private key in an expected format.");
-            }
-        }
-    }
-
-    private static ECPublicKeyParameters ReadPemPublicKey(string pemContents, Org.BouncyCastle.Asn1.X9.X9ECParameters curveParameters)
-    {
-        using (TextReader textReader = new StringReader(pemContents))
-        {
-            PemReader pemReader = new PemReader(textReader);
-            object pemObject = pemReader.ReadObject();
-
-            // Handling AsymmetricCipherKeyPair
-            if (pemObject is Org.BouncyCastle.Crypto.AsymmetricCipherKeyPair keyPair)
-            {
-                // return keyPair.Private as ECPrivateKeyParameters;
-                var privateKeyParameters = keyPair.Public as ECPublicKeyParameters;
-                return new ECPublicKeyParameters(privateKeyParameters.Q, new ECDomainParameters(curveParameters.Curve, curveParameters.G, curveParameters.N, curveParameters.H, curveParameters.GetSeed()));
             }
             else
             {
@@ -747,30 +807,6 @@ public partial class Exchange
             {
                 X = q.AffineXCoord.GetEncoded(),
                 Y = q.AffineYCoord.GetEncoded()
-            }
-        });
-
-        return ecdsa;
-    }
-
-    public static ECDsa ConvertToECDsa(ECPublicKeyParameters publicKeyParameters)
-    {
-        // Extract the public key point
-        var q = publicKeyParameters.Q;
-
-        // Convert BouncyCastle's BigIntegers to byte arrays
-        var x = q.AffineXCoord.GetEncoded();
-        var y = q.AffineYCoord.GetEncoded();
-
-        // Create an ECDsa instance and initialize it with the public key parameters
-        ECDsa ecdsa = ECDsa.Create();
-        ecdsa.ImportParameters(new ECParameters
-        {
-            Curve = ECCurve.NamedCurves.nistP256, // Ensure this matches your actual curve
-            Q = new ECPoint
-            {
-                X = x,
-                Y = y
             }
         });
 

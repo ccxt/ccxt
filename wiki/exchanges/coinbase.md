@@ -42,12 +42,40 @@
 * [fetchConvertQuote](#fetchconvertquote)
 * [createConvertTrade](#createconverttrade)
 * [fetchConvertTrade](#fetchconverttrade)
+* [transfer](#transfer)
 * [closePosition](#closeposition)
 * [fetchPositions](#fetchpositions)
 * [fetchPosition](#fetchposition)
 * [fetchTradingFees](#fetchtradingfees)
 * [fetchPortfolioDetails](#fetchportfoliodetails)
 * [fetchDepositAddresses](#fetchdepositaddresses)
+
+<a name="coinbase" id="coinbase"></a>
+
+### coinbase{docsify-ignore}
+This is the retail Coinbase.com exchange class, covering the Advanced Trade API - the successor
+of the former Coinbase Pro after the Pro/retail unification. Use this class for regular Coinbase.com accounts
+and API keys created at coinbase.com. For the institutional Coinbase Exchange API (exchange.coinbase.com,
+application-gated credentials) see the separate coinbaseexchange class, and for Coinbase International
+derivatives see coinbaseinternational. Historical Coinbase Pro trading data lives in the retail account and
+is accessible through this class.
+
+Instantiation with CDP (Cloud Developer Platform) keys, the current key format, see https://github.com/ccxt/ccxt/issues/23771:
+
+    const exchange = new ccxt.coinbase ({
+        'apiKey': 'organizations/{org_id}/apiKeys/{key_id}', // the full "name" field from the CDP key file
+        'secret': '-----BEGIN EC PRIVATE KEY-----\n...\n-----END EC PRIVATE KEY-----\n', // the "privateKey" field, keep the newlines
+    });
+
+No password/passphrase is used - that field belonged to the old Coinbase Pro keys. If the secret travels
+through an env var or json config, literal backslash-n sequences instead of real newlines will break the
+signature - pass the PEM exactly as issued.
+
+
+```javascript
+coinbase.coinbase ()
+```
+
 
 <a name="fetchTime" id="fetchtime"></a>
 
@@ -57,7 +85,11 @@ fetches the current integer timestamp in milliseconds from the exchange server
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>int</code> - the current integer timestamp in milliseconds from the exchange server
 
-**See**: https://docs.cloud.coinbase.com/sign-in-with-coinbase/docs/api-time#http-request  
+**See**
+
+- https://docs.cdp.coinbase.com/coinbase-app/track-apis/time
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/public/get-server-time
+
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -66,7 +98,7 @@ fetches the current integer timestamp in milliseconds from the exchange server
 
 
 ```javascript
-coinbase.fetchTime ([params])
+coinbase.fetchTime (params?)
 ```
 
 
@@ -80,8 +112,8 @@ fetch all the accounts associated with a profile
 
 **See**
 
-- https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getaccounts
-- https://docs.cloud.coinbase.com/sign-in-with-coinbase/docs/api-accounts#list-accounts
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/accounts/list-accounts
+- https://docs.cdp.coinbase.com/coinbase-app/track-apis/accounts
 
 
 | Param | Type | Required | Description |
@@ -91,7 +123,7 @@ fetch all the accounts associated with a profile
 
 
 ```javascript
-coinbase.fetchAccounts ([params])
+coinbase.fetchAccounts (params?)
 ```
 
 
@@ -103,7 +135,7 @@ fetch all the portfolios
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - a dictionary of [account structures](https://docs.ccxt.com/?id=account-structure) indexed by the account type
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getportfolios  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/portfolios/list-portfolios  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -111,7 +143,7 @@ fetch all the portfolios
 
 
 ```javascript
-coinbase.fetchPortfolios ([params])
+coinbase.fetchPortfolios (params?)
 ```
 
 
@@ -123,7 +155,7 @@ create a currency deposit address
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - an [address structure](https://docs.ccxt.com/?id=address-structure)
 
-**See**: https://docs.cloud.coinbase.com/sign-in-with-coinbase/docs/api-addresses#create-address  
+**See**: https://docs.cdp.coinbase.com/coinbase-app/transfer-apis/onchain-addresses  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -132,7 +164,7 @@ create a currency deposit address
 
 
 ```javascript
-coinbase.createDepositAddress (code[, params])
+coinbase.createDepositAddress (code, params?)
 ```
 
 
@@ -144,7 +176,11 @@ Fetch all withdrawals made from an account. Won't return crypto withdrawals. Use
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>Array&lt;object&gt;</code> - a list of [transaction structures](https://docs.ccxt.com/?id=transaction-structure)
 
-**See**: https://docs.cdp.coinbase.com/coinbase-app/docs/api-withdrawals#list-withdrawals  
+**See**
+
+- https://docs.cdp.coinbase.com/coinbase-app/transfer-apis/withdraw-fiat
+- https://docs.cdp.coinbase.com/coinbase-app/track-apis/transactions
+
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -156,7 +192,7 @@ Fetch all withdrawals made from an account. Won't return crypto withdrawals. Use
 
 
 ```javascript
-coinbase.fetchWithdrawals (code[, since, limit, params])
+coinbase.fetchWithdrawals (code, since?, limit?, params?)
 ```
 
 
@@ -168,7 +204,11 @@ Fetch all fiat deposits made to an account. Won't return crypto deposits or stak
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>Array&lt;object&gt;</code> - a list of [transaction structures](https://docs.ccxt.com/?id=transaction-structure)
 
-**See**: https://docs.cdp.coinbase.com/coinbase-app/docs/api-deposits#list-deposits  
+**See**
+
+- https://docs.cdp.coinbase.com/coinbase-app/transfer-apis/deposit-fiat
+- https://docs.cdp.coinbase.com/coinbase-app/track-apis/transactions
+
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -180,7 +220,7 @@ Fetch all fiat deposits made to an account. Won't return crypto deposits or stak
 
 
 ```javascript
-coinbase.fetchDeposits (code[, since, limit, params])
+coinbase.fetchDeposits (code, since?, limit?, params?)
 ```
 
 
@@ -192,7 +232,7 @@ fetch history of deposits and withdrawals
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - a list of [transaction structure](https://docs.ccxt.com/?id=transaction-structure)
 
-**See**: https://docs.cdp.coinbase.com/coinbase-app/docs/api-transactions  
+**See**: https://docs.cdp.coinbase.com/coinbase-app/track-apis/transactions  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -203,7 +243,7 @@ fetch history of deposits and withdrawals
 
 
 ```javascript
-coinbase.fetchDepositsWithdrawals ([code, since, limit, params])
+coinbase.fetchDepositsWithdrawals (code?, since?, limit?, params?)
 ```
 
 
@@ -217,9 +257,10 @@ retrieves data on all markets for coinbase
 
 **See**
 
-- https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getpublicproducts
-- https://docs.cloud.coinbase.com/sign-in-with-coinbase/docs/api-currencies#get-fiat-currencies
-- https://docs.cloud.coinbase.com/sign-in-with-coinbase/docs/api-exchange-rates#get-exchange-rates
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/products/list-products
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/public/list-public-products
+- https://docs.cdp.coinbase.com/coinbase-app/track-apis/currencies
+- https://docs.cdp.coinbase.com/coinbase-app/track-apis/exchange-rates
 
 
 | Param | Type | Required | Description |
@@ -229,7 +270,7 @@ retrieves data on all markets for coinbase
 
 
 ```javascript
-coinbase.fetchMarkets ([params])
+coinbase.fetchMarkets (params?)
 ```
 
 
@@ -243,8 +284,8 @@ fetches all available currencies on an exchange
 
 **See**
 
-- https://docs.cloud.coinbase.com/sign-in-with-coinbase/docs/api-currencies#get-fiat-currencies
-- https://docs.cloud.coinbase.com/sign-in-with-coinbase/docs/api-exchange-rates#get-exchange-rates
+- https://docs.cdp.coinbase.com/coinbase-app/track-apis/currencies
+- https://docs.cdp.coinbase.com/coinbase-app/track-apis/exchange-rates
 
 
 | Param | Type | Required | Description |
@@ -253,7 +294,7 @@ fetches all available currencies on an exchange
 
 
 ```javascript
-coinbase.fetchCurrencies ([params])
+coinbase.fetchCurrencies (params?)
 ```
 
 
@@ -267,8 +308,9 @@ fetches price tickers for multiple markets, statistical information calculated o
 
 **See**
 
-- https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getproducts
-- https://docs.cloud.coinbase.com/sign-in-with-coinbase/docs/api-exchange-rates#get-exchange-rates
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/products/list-products
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/public/list-public-products
+- https://docs.cdp.coinbase.com/coinbase-app/track-apis/exchange-rates
 
 
 | Param | Type | Required | Description |
@@ -279,7 +321,7 @@ fetches price tickers for multiple markets, statistical information calculated o
 
 
 ```javascript
-coinbase.fetchTickers (symbols[, params])
+coinbase.fetchTickers (symbols, params?)
 ```
 
 
@@ -293,10 +335,9 @@ fetches a price ticker, a statistical calculation with the information calculate
 
 **See**
 
-- https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getmarkettrades
-- https://docs.cloud.coinbase.com/sign-in-with-coinbase/docs/api-prices#get-spot-price
-- https://docs.cloud.coinbase.com/sign-in-with-coinbase/docs/api-prices#get-buy-price
-- https://docs.cloud.coinbase.com/sign-in-with-coinbase/docs/api-prices#get-sell-price
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/products/get-market-trades
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/public/get-public-market-trades
+- https://docs.cdp.coinbase.com/coinbase-app/track-apis/prices
 
 
 | Param | Type | Required | Description |
@@ -307,7 +348,7 @@ fetches a price ticker, a statistical calculation with the information calculate
 
 
 ```javascript
-coinbase.fetchTicker (symbol[, params])
+coinbase.fetchTicker (symbol, params?)
 ```
 
 
@@ -321,9 +362,9 @@ query for balance and get the amount of funds available for trading or funds loc
 
 **See**
 
-- https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getaccounts
-- https://docs.cloud.coinbase.com/sign-in-with-coinbase/docs/api-accounts#list-accounts
-- https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getfcmbalancesummary
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/accounts/list-accounts
+- https://docs.cdp.coinbase.com/coinbase-app/track-apis/accounts
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/futures/get-futures-balance-summary
 
 
 | Param | Type | Required | Description |
@@ -335,7 +376,7 @@ query for balance and get the amount of funds available for trading or funds loc
 
 
 ```javascript
-coinbase.fetchBalance ([params])
+coinbase.fetchBalance (params?)
 ```
 
 
@@ -347,7 +388,7 @@ Fetch the history of changes, i.e. actions done by the user or operations that a
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - a [ledger structure](https://docs.ccxt.com/?id=ledger-entry-structure)
 
-**See**: https://docs.cdp.coinbase.com/coinbase-app/docs/api-transactions#list-transactions  
+**See**: https://docs.cdp.coinbase.com/coinbase-app/track-apis/transactions  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -359,7 +400,7 @@ Fetch the history of changes, i.e. actions done by the user or operations that a
 
 
 ```javascript
-coinbase.fetchLedger ([code, since, limit, params])
+coinbase.fetchLedger (code?, since?, limit?, params?)
 ```
 
 
@@ -371,7 +412,7 @@ create a market buy order by providing the symbol and cost
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_postorder  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/create-order  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -381,7 +422,7 @@ create a market buy order by providing the symbol and cost
 
 
 ```javascript
-coinbase.createMarketBuyOrderWithCost (symbol, cost[, params])
+coinbase.createMarketBuyOrderWithCost (symbol, cost, params?)
 ```
 
 
@@ -393,7 +434,7 @@ create a trade order
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_postorder  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/create-order  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -422,7 +463,7 @@ create a trade order
 
 
 ```javascript
-coinbase.createOrder (symbol, type, side, amount[, price, params])
+coinbase.createOrder (symbol, type, side, amount, price?, params?)
 ```
 
 
@@ -434,17 +475,17 @@ cancels an open order
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - An [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_cancelorders  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/cancel-orders  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | id | <code>string</code> | Yes | order id |
-| symbol | <code>string</code> | Yes | not used by coinbase cancelOrder() |
+| symbol | <code>string</code> | Yes | not used by cancelOrder() |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 
 ```javascript
-coinbase.cancelOrder (id, symbol[, params])
+coinbase.cancelOrder (id, symbol, params?)
 ```
 
 
@@ -456,17 +497,17 @@ cancel multiple orders
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_cancelorders  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/cancel-orders  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | ids | <code>Array&lt;string&gt;</code> | Yes | order ids |
-| symbol | <code>string</code> | Yes | not used by coinbase cancelOrders() |
+| symbol | <code>string</code> | Yes | not used by cancelOrders() |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 
 ```javascript
-coinbase.cancelOrders (ids, symbol[, params])
+coinbase.cancelOrders (ids, symbol, params?)
 ```
 
 
@@ -478,7 +519,7 @@ edit a trade order
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_editorder  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/edit-order  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -493,7 +534,7 @@ edit a trade order
 
 
 ```javascript
-coinbase.editOrder (id, symbol, type, side, amount[, price, params])
+coinbase.editOrder (id, symbol, type, side, amount, price?, params?)
 ```
 
 
@@ -505,7 +546,7 @@ fetches information on an order made by the user
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - An [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_gethistoricalorder  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/get-order  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -515,7 +556,7 @@ fetches information on an order made by the user
 
 
 ```javascript
-coinbase.fetchOrder (id, symbol[, params])
+coinbase.fetchOrder (id, symbol, params?)
 ```
 
 
@@ -527,7 +568,7 @@ fetches information on multiple orders made by the user
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_gethistoricalorders  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/list-orders  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -540,7 +581,7 @@ fetches information on multiple orders made by the user
 
 
 ```javascript
-coinbase.fetchOrders (symbol[, since, limit, params])
+coinbase.fetchOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -552,7 +593,7 @@ fetches information on all currently open orders
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_gethistoricalorders  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/list-orders  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -565,7 +606,7 @@ fetches information on all currently open orders
 
 
 ```javascript
-coinbase.fetchOpenOrders (symbol[, since, limit, params])
+coinbase.fetchOpenOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -577,7 +618,7 @@ fetches information on multiple closed orders made by the user
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_gethistoricalorders  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/list-orders  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -590,7 +631,7 @@ fetches information on multiple closed orders made by the user
 
 
 ```javascript
-coinbase.fetchClosedOrders (symbol[, since, limit, params])
+coinbase.fetchClosedOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -602,7 +643,7 @@ fetches information on multiple canceled orders made by the user
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_gethistoricalorders  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/list-orders  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -613,7 +654,7 @@ fetches information on multiple canceled orders made by the user
 
 
 ```javascript
-coinbase.fetchCanceledOrders (symbol[, since, limit, params])
+coinbase.fetchCanceledOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -625,7 +666,11 @@ fetches historical candlestick data containing the open, high, low, and close pr
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>Array&lt;Array&lt;int&gt;&gt;</code> - A list of candles ordered as timestamp, open, high, low, close, volume
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getpubliccandles  
+**See**
+
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/products/get-product-candles
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/public/get-public-product-candles
+
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -640,7 +685,7 @@ fetches historical candlestick data containing the open, high, low, and close pr
 
 
 ```javascript
-coinbase.fetchOHLCV (symbol, timeframe[, since, limit, params])
+coinbase.fetchOHLCV (symbol, timeframe, since?, limit?, params?)
 ```
 
 
@@ -652,7 +697,11 @@ get the list of most recent trades for a particular symbol
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>Array&lt;Trade&gt;</code> - a list of [trade structures](https://docs.ccxt.com/?id=public-trades)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getpublicmarkettrades  
+**See**
+
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/products/get-market-trades
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/public/get-public-market-trades
+
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -664,7 +713,7 @@ get the list of most recent trades for a particular symbol
 
 
 ```javascript
-coinbase.fetchTrades (symbol[, since, limit, params])
+coinbase.fetchTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -676,7 +725,7 @@ fetch all trades made by the user
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>Array&lt;Trade&gt;</code> - a list of [trade structures](https://docs.ccxt.com/?id=trade-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getfills  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/list-fills  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -689,7 +738,7 @@ fetch all trades made by the user
 
 
 ```javascript
-coinbase.fetchMyTrades (symbol[, since, limit, params])
+coinbase.fetchMyTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -699,9 +748,13 @@ coinbase.fetchMyTrades (symbol[, since, limit, params])
 fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
-**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure) indexed by market symbols
+**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getpublicproductbook  
+**See**
+
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/products/get-product-book
+- https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/public/get-public-product-book
+
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -712,7 +765,7 @@ fetches information on open orders with bid (buy) and ask (sell) prices, volumes
 
 
 ```javascript
-coinbase.fetchOrderBook (symbol[, limit, params])
+coinbase.fetchOrderBook (symbol, limit?, params?)
 ```
 
 
@@ -724,7 +777,7 @@ fetches the bid and ask price and volume for multiple markets
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - a dictionary of [ticker structures](https://docs.ccxt.com/?id=ticker-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getbestbidask  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/products/get-best-bid-ask  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -733,7 +786,7 @@ fetches the bid and ask price and volume for multiple markets
 
 
 ```javascript
-coinbase.fetchBidsAsks ([symbols, params])
+coinbase.fetchBidsAsks (symbols?, params?)
 ```
 
 
@@ -752,14 +805,14 @@ make a withdrawal
 | code | <code>string</code> | Yes | unified currency code |
 | amount | <code>float</code> | Yes | the amount to withdraw |
 | address | <code>string</code> | Yes | the address to withdraw to |
-| tag | <code>string</code> | No | an optional tag for the withdrawal |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.tag | <code>string</code> | No | memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies'] |
 | params.network | <code>string</code> | No | the cryptocurrency network to use for the withdrawal using the lowercase name like bitcoin, ethereum, solana, etc. |
 | params.travel_rule_data | <code>object</code> | No | some regions require travel rule information for crypto withdrawals, see the exchange docs for details https://docs.cdp.coinbase.com/coinbase-app/transfer-apis/travel-rule |
 
 
 ```javascript
-coinbase.withdraw (code, amount, address[, tag, params])
+coinbase.withdraw (code, amount, address, params?)
 ```
 
 
@@ -771,7 +824,7 @@ fetch the deposit address for a currency associated with this account
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - an [address structure](https://docs.ccxt.com/?id=address-structure)
 
-**See**: https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_postcoinbaseaccountaddresses  
+**See**: https://docs.cdp.coinbase.com/coinbase-app/transfer-apis/onchain-addresses  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -780,7 +833,7 @@ fetch the deposit address for a currency associated with this account
 
 
 ```javascript
-coinbase.fetchDepositAddress (code[, params])
+coinbase.fetchDepositAddress (code, params?)
 ```
 
 
@@ -792,7 +845,7 @@ make a deposit
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - a [transaction structure](https://docs.ccxt.com/?id=transaction-structure)
 
-**See**: https://docs.cloud.coinbase.com/sign-in-with-coinbase/docs/api-deposits#deposit-funds  
+**See**: https://docs.cdp.coinbase.com/coinbase-app/transfer-apis/deposit-fiat  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -804,7 +857,7 @@ make a deposit
 
 
 ```javascript
-coinbase.deposit (code, amount, id[, params])
+coinbase.deposit (code, amount, id, params?)
 ```
 
 
@@ -816,7 +869,7 @@ fetch information on a deposit, fiat only, for crypto transactions use fetchLedg
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - a [transaction structure](https://docs.ccxt.com/?id=transaction-structure)
 
-**See**: https://docs.cloud.coinbase.com/sign-in-with-coinbase/docs/api-deposits#show-deposit  
+**See**: https://docs.cdp.coinbase.com/coinbase-app/transfer-apis/deposit-fiat  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -827,7 +880,7 @@ fetch information on a deposit, fiat only, for crypto transactions use fetchLedg
 
 
 ```javascript
-coinbase.fetchDeposit (id[, code, params])
+coinbase.fetchDeposit (id, code?, params?)
 ```
 
 
@@ -839,7 +892,7 @@ fetch the deposit id for a fiat currency associated with this account
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - an array of [deposit id structures](https://docs.ccxt.com/?id=deposit-id-structure)
 
-**See**: https://docs.cdp.coinbase.com/advanced-trade/reference/retailbrokerageapi_getpaymentmethods  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/payment-methods/list-payment-methods  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -847,7 +900,7 @@ fetch the deposit id for a fiat currency associated with this account
 
 
 ```javascript
-coinbase.fetchDepositMethodIds ([params])
+coinbase.fetchDepositMethodIds (params?)
 ```
 
 
@@ -859,7 +912,7 @@ fetch the deposit id for a fiat currency associated with this account
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - a [deposit id structure](https://docs.ccxt.com/?id=deposit-id-structure)
 
-**See**: https://docs.cdp.coinbase.com/advanced-trade/reference/retailbrokerageapi_getpaymentmethod  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/payment-methods/get-payment-method  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -868,7 +921,7 @@ fetch the deposit id for a fiat currency associated with this account
 
 
 ```javascript
-coinbase.fetchDepositMethodId (id[, params])
+coinbase.fetchDepositMethodId (id, params?)
 ```
 
 
@@ -880,7 +933,7 @@ fetch a quote for converting from one currency to another
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - a [conversion structure](https://docs.ccxt.com/?id=conversion-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_createconvertquote  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/convert/create-convert-quote  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -894,7 +947,7 @@ fetch a quote for converting from one currency to another
 
 
 ```javascript
-coinbase.fetchConvertQuote (fromCode, toCode[, amount, params])
+coinbase.fetchConvertQuote (fromCode, toCode, amount?, params?)
 ```
 
 
@@ -906,7 +959,7 @@ convert from one currency to another
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - a [conversion structure](https://docs.ccxt.com/?id=conversion-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_commitconverttrade  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/convert/commit-convert-trade  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -918,7 +971,7 @@ convert from one currency to another
 
 
 ```javascript
-coinbase.createConvertTrade (id, fromCode, toCode[, amount, params])
+coinbase.createConvertTrade (id, fromCode, toCode, amount?, params?)
 ```
 
 
@@ -930,7 +983,7 @@ fetch the data for a conversion trade
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - a [conversion structure](https://docs.ccxt.com/?id=conversion-structure)
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getconverttrade  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/convert/get-convert-trade  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -941,7 +994,31 @@ fetch the data for a conversion trade
 
 
 ```javascript
-coinbase.fetchConvertTrade (id, code[, params])
+coinbase.fetchConvertTrade (id, code, params?)
+```
+
+
+<a name="transfer" id="transfer"></a>
+
+### transfer{docsify-ignore}
+transfer currency internally between portfolios of the same account
+
+**Kind**: instance method of [<code>coinbase</code>](#coinbase)  
+**Returns**: <code>object</code> - a [transfer structure](https://docs.ccxt.com/?id=transfer-structure)
+
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/portfolios/move-portfolios-funds  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| code | <code>string</code> | Yes | unified currency code |
+| amount | <code>float</code> | Yes | amount to transfer |
+| fromAccount | <code>string</code> | Yes | the portfolio uuid to transfer funds from |
+| toAccount | <code>string</code> | Yes | the portfolio uuid to transfer funds to |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+coinbase.transfer (code, amount, fromAccount, toAccount, params?)
 ```
 
 
@@ -953,19 +1030,19 @@ coinbase.fetchConvertTrade (id, code[, params])
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://docs.cdp.coinbase.com/coinbase-app/trade/reference/retailbrokerageapi_closeposition  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/orders/close-position  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | symbol | <code>string</code> | Yes | Unified CCXT market symbol |
 | side | <code>string</code> | No | not used by coinbase |
-| params | <code>object</code> | No | extra parameters specific to the coinbase api endpoint |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.clientOrderId | <code>string</code> | Yes | *mandatory* the client order id of the position to close |
 | params.size | <code>float</code> | No | the size of the position to close, optional |
 
 
 ```javascript
-coinbase.closePosition (symbol[, side, params])
+coinbase.closePosition (symbol, side?, params?)
 ```
 
 
@@ -977,21 +1054,16 @@ fetch all open positions
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>Array&lt;object&gt;</code> - a list of [position structure](https://docs.ccxt.com/?id=position-structure)
 
-**See**
-
-- https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getfcmpositions
-- https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getintxpositions
-
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/futures/list-futures-positions  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | symbols | <code>Array&lt;string&gt;</code> | No | list of unified market symbols |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.portfolio | <code>string</code> | No | the portfolio UUID to fetch positions for |
 
 
 ```javascript
-coinbase.fetchPositions ([symbols, params])
+coinbase.fetchPositions (symbols?, params?)
 ```
 
 
@@ -1003,22 +1075,16 @@ fetch data on a single open contract trade position
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - a [position structure](https://docs.ccxt.com/?id=position-structure)
 
-**See**
-
-- https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getintxposition
-- https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getfcmposition
-
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/futures/get-futures-position  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified market symbol of the market the position is held in, default is undefined |
+| symbol | <code>string</code> | Yes | unified market symbol of the market the position is held in |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.product_id | <code>string</code> | No | *futures only* the product id of the position to fetch, required for futures markets only |
-| params.portfolio | <code>string</code> | No | *perpetual/swaps only* the portfolio UUID to fetch the position for, required for perpetual/swaps markets only |
 
 
 ```javascript
-coinbase.fetchPosition (symbol[, params])
+coinbase.fetchPosition (symbol, params?)
 ```
 
 
@@ -1030,7 +1096,7 @@ fetch the trading fees for multiple markets
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>object</code> - a dictionary of [fee structures](https://docs.ccxt.com/?id=fee-structure) indexed by market symbols
 
-**See**: https://docs.cdp.coinbase.com/advanced-trade/reference/retailbrokerageapi_gettransactionsummary/  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/fees/get-transaction-summary  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1039,7 +1105,7 @@ fetch the trading fees for multiple markets
 
 
 ```javascript
-coinbase.fetchTradingFees ([params])
+coinbase.fetchTradingFees (params?)
 ```
 
 
@@ -1051,7 +1117,7 @@ Fetch details for a specific portfolio by UUID
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
 **Returns**: <code>Array&lt;any&gt;</code> - An account structure <https://docs.ccxt.com/?id=account-structure>
 
-**See**: https://docs.cloud.coinbase.com/advanced-trade/reference/retailbrokerageapi_getportfolios  
+**See**: https://docs.cdp.coinbase.com/api-reference/advanced-trade-api/rest-api/portfolios/get-portfolio-breakdown  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1060,7 +1126,7 @@ Fetch details for a specific portfolio by UUID
 
 
 ```javascript
-coinbase.fetchPortfolioDetails (portfolioUuid[, params])
+coinbase.fetchPortfolioDetails (portfolioUuid, params?)
 ```
 
 
@@ -1070,9 +1136,9 @@ coinbase.fetchPortfolioDetails (portfolioUuid[, params])
 fetch deposit addresses for multiple currencies (when available)
 
 **Kind**: instance method of [<code>coinbase</code>](#coinbase)  
-**Returns**: <code>object</code> - a dictionary of [address structures](https://docs.ccxt.com/#/?id=address-structure) indexed by currency code
+**Returns**: <code>object</code> - a dictionary of [address structures](https://docs.ccxt.com/?id=address-structure) indexed by currency code
 
-**See**: https://coinbase-migration.mintlify.app/coinbase-app/transfer-apis/onchain-addresses  
+**See**: https://docs.cdp.coinbase.com/coinbase-app/transfer-apis/onchain-addresses  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -1082,6 +1148,6 @@ fetch deposit addresses for multiple currencies (when available)
 
 
 ```javascript
-coinbase.fetchDepositAddresses ([codes, params])
+coinbase.fetchDepositAddresses (codes?, params?)
 ```
 

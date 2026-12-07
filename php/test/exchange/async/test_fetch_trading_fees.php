@@ -14,12 +14,12 @@ include_once PATH_TO_CCXT . '/test/exchange/base/test_trading_fee.php';
 function test_fetch_trading_fees($exchange, $skipped_properties) {
     return Async\async(function () use ($exchange, $skipped_properties) {
         $method = 'fetchTradingFees';
-        $fees = Async\await($exchange->fetch_trading_fees());
+        $fees = \React\Async\await($exchange->fetch_trading_fees());
         $symbols = is_array($fees) ? array_keys($fees) : array();
         assert_non_emtpy_array($exchange, $skipped_properties, $method, $symbols);
         for ($i = 0; $i < count($symbols); $i++) {
             $symbol = $symbols[$i];
-            test_trading_fee($exchange, $skipped_properties, $method, $symbol, $fees[$symbol]);
+            test_trading_fee($exchange, $skipped_properties, $method, $symbol, $exchange->safe_value($fees, $symbol));
         }
         return true;
     }) ();

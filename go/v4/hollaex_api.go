@@ -7,118 +7,157 @@
 
 package ccxt
 
-func (this *HollaexCore) PublicGetHealth(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetHealth", args...)
+// PublicGetHealth returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetHealth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("health", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetConstants(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConstants", args...)
+// PublicGetConstants returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetConstants(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("constants", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetKit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetKit", args...)
+// PublicGetKit returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetKit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("kit", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetTiers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTiers", args...)
+// PublicGetTiers returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetTiers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tiers", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTicker", args...)
+// PublicGetTicker returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetTickers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTickers", args...)
+// PublicGetTickers returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetTickers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tickers", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetOrderbook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetOrderbook", args...)
+// PublicGetOrderbook returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetOrderbook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orderbook", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetOrderbooks(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetOrderbooks", args...)
+// PublicGetOrderbooks returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetOrderbooks(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orderbooks", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTrades", args...)
+// PublicGetTrades returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetChart(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetChart", args...)
+// PublicGetChart returns a channel that yields a JSON array.
+func (this *Hollaex) PublicGetChart(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("chart", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetCharts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCharts", args...)
+// PublicGetCharts returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetCharts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("charts", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetMinicharts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMinicharts", args...)
+// PublicGetMinicharts returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetMinicharts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("minicharts", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetOraclePrices(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetOraclePrices", args...)
+// PublicGetOraclePrices returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetOraclePrices(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("oracle/prices", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetQuickTrade(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetQuickTrade", args...)
+// PublicGetQuickTrade returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetQuickTrade(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("quick-trade", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetUdfConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetUdfConfig", args...)
+// PublicGetUdfConfig returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetUdfConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("udf/config", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetUdfHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetUdfHistory", args...)
+// PublicGetUdfHistory returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetUdfHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("udf/history", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PublicGetUdfSymbols(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetUdfSymbols", args...)
+// PublicGetUdfSymbols returns a channel that yields a JSON object.
+func (this *Hollaex) PublicGetUdfSymbols(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("udf/symbols", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PrivateGetUser(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetUser", args...)
+// PrivateGetUser returns a channel that yields a JSON object.
+func (this *Hollaex) PrivateGetUser(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PrivateGetUserBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetUserBalance", args...)
+// PrivateGetUserBalance returns a channel that yields a JSON object.
+func (this *Hollaex) PrivateGetUserBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/balance", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PrivateGetUserDeposits(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetUserDeposits", args...)
+// PrivateGetUserDeposits returns a channel that yields a JSON object.
+func (this *Hollaex) PrivateGetUserDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/deposits", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PrivateGetUserWithdrawals(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetUserWithdrawals", args...)
+// PrivateGetUserWithdrawals returns a channel that yields a JSON object.
+func (this *Hollaex) PrivateGetUserWithdrawals(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/withdrawals", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PrivateGetUserWithdrawalFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetUserWithdrawalFee", args...)
+// PrivateGetUserWithdrawalFee returns a channel that yields a JSON object.
+func (this *Hollaex) PrivateGetUserWithdrawalFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/withdrawal/fee", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PrivateGetUserTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetUserTrades", args...)
+// PrivateGetSubaccounts returns a channel that yields a JSON object.
+func (this *Hollaex) PrivateGetSubaccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("subaccounts", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PrivateGetOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrders", args...)
+// PrivateGetUserTrades returns a channel that yields a JSON object.
+func (this *Hollaex) PrivateGetUserTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/trades", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PrivateGetOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrder", args...)
+// PrivateGetOrders returns a channel that yields a JSON object.
+func (this *Hollaex) PrivateGetOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PrivatePostUserWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUserWithdrawal", args...)
+// PrivateGetOrder returns a channel that yields a JSON object.
+func (this *Hollaex) PrivateGetOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PrivatePostOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrder", args...)
+// PrivatePostUserWithdrawal returns a channel that yields a JSON object.
+func (this *Hollaex) PrivatePostUserWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/withdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PrivateDeleteOrderAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteOrderAll", args...)
+// PrivatePostSubaccountTransfer returns a channel that yields a JSON object.
+func (this *Hollaex) PrivatePostSubaccountTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("subaccount/transfer", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *HollaexCore) PrivateDeleteOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteOrder", args...)
+// PrivatePostOrder returns a channel that yields a JSON object.
+func (this *Hollaex) PrivatePostOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateDeleteOrderAll returns a channel that yields a JSON array.
+func (this *Hollaex) PrivateDeleteOrderAll(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("order/all", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateDeleteOrder returns a channel that yields a JSON object.
+func (this *Hollaex) PrivateDeleteOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

@@ -4,7 +4,6 @@ import (
 	"crypto"
 	"crypto/ecdsa"
 	ed25 "crypto/ed25519"
-	"crypto/elliptic"
 	"crypto/hmac"
 	md5Hash "crypto/md5"
 	"crypto/rand"
@@ -18,7 +17,6 @@ import (
 	"encoding/pem"
 	"fmt"
 	"hash/crc32"
-	"math/big"
 	"strings"
 
 	"golang.org/x/crypto/sha3"
@@ -26,6 +24,7 @@ import (
 )
 
 func Sha1() string      { return "sha1" }
+func sha1() string      { return "sha1" }
 func Sha256() string    { return "sha256" }
 func sha256() string    { return "sha256" }
 func Sha384() string    { return "sha384" }
@@ -41,13 +40,12 @@ func Secp256k1() string { return "secp256k1" }
 func P256() string      { return "p256" }
 func keccak() string    { return "keccak" }
 func secp256k1() string { return "secp256k1" }
-
-func (this *Exchange) Hmac(request2 interface{}, secret2 interface{}, algorithm2 func() string, args ...interface{}) string {
+func (this *BaseExchange) Hmac(request2 any, secret2 any, algorithm2 func() string, args ...any) string {
 	digest := GetArg(args, 0, "hex").(string)
 	return Hmac(request2, secret2, algorithm2, digest)
 }
 
-func Hmac(request2 interface{}, secret2 interface{}, algorithm2 func() string, digest string) string {
+func Hmac(request2 any, secret2 any, algorithm2 func() string, digest string) string {
 	var request []byte
 	switch v := request2.(type) {
 	case string:
@@ -77,6 +75,8 @@ func Hmac(request2 interface{}, secret2 interface{}, algorithm2 func() string, d
 		signature = signHMACSHA512(request, secretBytes)
 	case "sha384":
 		signature = signHMACSHA384(request, secretBytes)
+	case "sha1":
+		signature = signHMACSHA1(request, secretBytes)
 	case "md5":
 		signature = signHMACMD5(request, secretBytes)
 	}
@@ -100,8 +100,14 @@ func signHMACSHA512(data, secret []byte) []byte {
 }
 
 func signHMACSHA384(data, secret []byte) []byte {
-	h := hmac.New(sha512Hash.New, secret)
+	h := hmac.New(sha512Hash.New384, secret)
 	h.Write([]byte(data))
+	return h.Sum(nil)
+}
+
+func signHMACSHA1(data, secret []byte) []byte {
+	h := hmac.New(sha1Hash.New, secret)
+	h.Write(data)
 	return h.Sum(nil)
 }
 
@@ -111,12 +117,40 @@ func signHMACMD5(data, secret []byte) []byte {
 	return h.Sum(nil)
 }
 
-func (this *Exchange) Hash(request2 interface{}, hash func() string, args ...interface{}) interface{} {
-	digest2 := GetArg(args, 0, "hex")
-	return Hash(request2, hash, digest2)
+func (this *BaseExchange) Hash(request2 any, hash func() string, args ...any) any {
+	digest := GetArgString(args, 0, "hex")
+	return Hash(request2, hash, digest)
 }
 
-func Hash(request2 interface{}, hash func() string, digest2 interface{}) interface{} {
+// HashString is Hash for a text digest ("hex" or "base64"), which is always a string
+func (this *BaseExchange) HashString(request2 any, hash func() string, digest string) string {
+	return hashDigestText(hashSignature(request2, hash), digest)
+}
+
+// HashBinary is Hash for a "binary" digest, which is always []byte
+func (this *BaseExchange) HashBinary(request2 any, hash func() string) []byte {
+	return hashSignature(request2, hash)
+}
+
+func Hash(request2 any, hash func() string, digest string) any {
+	if digest == "" {
+		digest = "hex"
+	}
+	signature := hashSignature(request2, hash)
+	if digest == "binary" {
+		return signature
+	}
+	return hashDigestText(signature, digest)
+}
+
+func hashDigestText(signature []byte, digest string) string {
+	if digest == "hex" {
+		return hex.EncodeToString(signature)
+	}
+	return base64.StdEncoding.EncodeToString(signature)
+}
+
+func hashSignature(request2 any, hash func() string) []byte {
 	var request string
 	switch v := request2.(type) {
 	case string:
@@ -124,10 +158,6 @@ func Hash(request2 interface{}, hash func() string, digest2 interface{}) interfa
 	}
 
 	algorithm := hash()
-	digest := "hex"
-	if digest2 != nil {
-		digest = digest2.(string)
-	}
 
 	var signature []byte
 	switch algorithm {
@@ -146,18 +176,7 @@ func Hash(request2 interface{}, hash func() string, digest2 interface{}) interfa
 	case "sha3":
 		signature = signKeccak(request)
 	}
-
-	if digest == "binary" {
-		return signature
-	}
-	if digest == "hex" {
-		return hex.EncodeToString(signature)
-	}
-	return base64.StdEncoding.EncodeToString(signature)
-}
-
-func (this *Exchange) Axolotl(a interface{}, b interface{}, c interface{}) string {
-	return ""
+	return signature
 }
 
 func signSHA256(data string) []byte {
@@ -190,7 +209,7 @@ func signMD5(data string) []byte {
 	return h.Sum(nil)
 }
 
-func signKeccak(data interface{}) []byte {
+func signKeccak(data any) []byte {
 	var input []byte
 
 	switch v := data.(type) {
@@ -207,15 +226,11 @@ func signKeccak(data interface{}) []byte {
 	return hash.Sum(nil)
 }
 
-func Jwt(data interface{}, secret interface{}, hash func() string, optionalArgs ...interface{}) string {
+func Jwt(data any, secret any, hash func() string, optionalArgs ...any) string {
 	isRsa := GetArg(optionalArgs, 0, false).(bool)
-	params := GetArg(optionalArgs, 1, map[string]interface{}{}).(map[string]interface{})
-	return JwtFull(data, secret, hash, isRsa, params)
-}
-
-func JwtFull(data interface{}, secret interface{}, hash func() string, isRsa bool, options map[string]interface{}) string {
+	options := GetArg(optionalArgs, 1, map[string]any{}).(map[string]any)
 	if options == nil {
-		options = make(map[string]interface{})
+		options = make(map[string]any)
 	}
 	algorithm := hash()
 	algPrefix := "HS"
@@ -226,7 +241,7 @@ func JwtFull(data interface{}, secret interface{}, hash func() string, isRsa boo
 	if algOpt, ok := options["alg"]; ok {
 		alg = algOpt.(string)
 	}
-	header := map[string]interface{}{
+	header := map[string]any{
 		"alg": alg,
 		"typ": "JWT",
 	}
@@ -235,7 +250,7 @@ func JwtFull(data interface{}, secret interface{}, hash func() string, isRsa boo
 	}
 
 	if iat, ok := header["iat"]; ok {
-		if dataMap, ok := data.(map[string]interface{}); ok {
+		if dataMap, ok := data.(map[string]any); ok {
 			dataMap["iat"] = iat
 		}
 		delete(header, "iat")
@@ -252,7 +267,7 @@ func JwtFull(data interface{}, secret interface{}, hash func() string, isRsa boo
 		ec := Ecdsa(token, secret, P256, hash)
 		r := ec["r"].(string)
 		s := ec["s"].(string)
-		converted, _ := convertHexStringToByteArray(r + s)
+		converted, _ := hex.DecodeString(r + s)
 		signature = Base64urlencode(converted)
 	} else if alg[:2] == "Ed" {
 		signature = Eddsa(token, secret, "ed25519")
@@ -266,11 +281,14 @@ func JwtFull(data interface{}, secret interface{}, hash func() string, isRsa boo
 	return token + "." + signature
 }
 
-func Rsa(data2 interface{}, privateKey2 interface{}, algorithm2 func() string) string {
-	data := data2.(string)
-	publicKey := privateKey2.(string)
+func Rsa(data string, privateKey2 any, algorithm2 func() string, optionalArgs ...string) string {
+	publicKey := derefScalar(privateKey2).(string)
 	// hashAlgorithm := hashAlgorithm2.(string)
 	hashAlgorithm := algorithm2()
+	paddingMode := "pkcs1"
+	if len(optionalArgs) > 0 && optionalArgs[0] != "" {
+		paddingMode = optionalArgs[0]
+	}
 	// Remove PEM headers
 	// pkParts := strings.Split(publicKey, "\n")
 	// pkParts = pkParts[1 : len(pkParts)-1]
@@ -281,18 +299,9 @@ func Rsa(data2 interface{}, privateKey2 interface{}, algorithm2 func() string) s
 	// if err != nil {
 	// 	panic(err)
 	// }
-	privateKey := []byte(publicKey)
-
-	// Parse the private key
-	block, _ := pem.Decode(privateKey)
-	if block == nil || block.Type != "RSA PRIVATE KEY" {
-		panic("RSA PRIVATE KEY")
-	}
-
-	parsedKey, err := x509.ParsePKCS1PrivateKey(block.Bytes)
-	if err != nil {
-		panic(err)
-	}
+	// Parse the private key (PKCS#1 "RSA PRIVATE KEY" or PKCS#8 "PRIVATE KEY", like node's crypto)
+	parsedKey := parseRsaPrivateKeyPem(publicKey, "rsa()")
+	var err error
 
 	// Hash the data
 	var hashedData []byte
@@ -328,8 +337,13 @@ func Rsa(data2 interface{}, privateKey2 interface{}, algorithm2 func() string) s
 		return ""
 	}
 
-	// Sign the data
-	signData, err := rsaHash.SignPKCS1v15(rand.Reader, parsedKey, hash, hashedData)
+	// Sign the data (PSS with salt = hash length, or PKCS#1 v1.5 by default)
+	var signData []byte
+	if paddingMode == "pss" {
+		signData, err = rsaHash.SignPSS(rand.Reader, parsedKey, hash, hashedData, &rsaHash.PSSOptions{SaltLength: rsaHash.PSSSaltLengthEqualsHash, Hash: hash})
+	} else {
+		signData, err = rsaHash.SignPKCS1v15(rand.Reader, parsedKey, hash, hashedData)
+	}
 	if err != nil {
 		return ""
 	}
@@ -338,24 +352,37 @@ func Rsa(data2 interface{}, privateKey2 interface{}, algorithm2 func() string) s
 	return base64.StdEncoding.EncodeToString(signData)
 }
 
-func Base64ToBase64URL(base64Str string, stripPadding bool) string {
-	base64URL := strings.NewReplacer("+", "-", "/", "_").Replace(base64Str)
-
-	if stripPadding {
-		base64URL = strings.TrimRight(base64URL, "=")
-	}
-
-	return base64URL
-}
-
-func Eddsa(data2 interface{}, secret interface{}, curve interface{}) string {
+func Eddsa(data string, secret any, curve any) string {
 	// it should use ed25519 and return a base64 string
-	data := data2.(string)
 	secretsBytes := []uint8{}
 	if s, ok := secret.([]uint8); ok {
 		secretsBytes = s
+	} else if s, ok := secret.(string); ok {
+		// mirror the js eddsa: a PEM-armored pkcs8 key carries the 32-byte
+		// seed in its trailing bytes; any other string is a raw seed
+		if strings.Contains(s, "-----BEGIN") {
+			cleaned := ""
+			lines := strings.Split(s, "\n")
+			for _, line := range lines {
+				trimmed := strings.TrimSpace(line)
+				if trimmed == "" || strings.HasPrefix(trimmed, "-----") {
+					continue
+				}
+				cleaned += trimmed
+			}
+			der, err := base64.StdEncoding.DecodeString(cleaned)
+			if err != nil {
+				panic("invalid pem ed25519 secret: " + err.Error())
+			}
+			if len(der) < 32 {
+				panic("invalid pem ed25519 secret: der too short")
+			}
+			secretsBytes = der[len(der)-32:]
+		} else {
+			secretsBytes = []uint8(s)
+		}
 	} else {
-		bytes, err := interfacesToBytes(secret.([]interface{}))
+		bytes, err := interfacesToBytes(secret.([]any))
 		if err != nil {
 			panic(err)
 		}
@@ -375,14 +402,14 @@ func Eddsa(data2 interface{}, secret interface{}, curve interface{}) string {
 		return ""
 	}
 	base64Str := base64.StdEncoding.EncodeToString(signature)
-	return Base64ToBase64URL(base64Str, true)
+	return base64Str
 }
 
-// func Ecdsa(request interface{}, secret interface{}, alg interface{}, hash interface{}) string {
+// func Ecdsa(request any, secret any, alg any, hash any) string {
 // 	return "" // to do
 // }
 
-func interfacesToBytes(input []interface{}) ([]uint8, error) {
+func interfacesToBytes(input []any) ([]uint8, error) {
 	result := make([]uint8, len(input))
 	for i, v := range input {
 		b, ok := v.(uint8) // type assertion
@@ -392,38 +419,6 @@ func interfacesToBytes(input []interface{}) ([]uint8, error) {
 		result[i] = b
 	}
 	return result, nil
-}
-
-func stringToPrivateKey(privKeyStr string) *ecdsa.PrivateKey {
-	// Decode PEM formatted private key
-	block, _ := pem.Decode([]byte(privKeyStr))
-	if block == nil {
-		return nil
-	}
-
-	// Parse the ECDSA private key
-	privKey, err := x509.ParseECPrivateKey(block.Bytes)
-	if err != nil {
-		return nil
-	}
-
-	return privKey
-}
-
-var secp256k1Curve = &elliptic.CurveParams{
-	Name:    "secp256k1",
-	BitSize: 256,
-	P:       fromHex("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFC2F"),
-	N:       fromHex("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141"),
-	B:       fromHex("07"),
-	Gx:      fromHex("79BE667EF9DCBBAC55A06295CE870B07029BFCDB2DCE28D959F2815B16F81798"),
-	Gy:      fromHex("483ADA7726A3C4655DA4FBFC0E1108A8FD17B448A68554199C47D08FFB10D4B8"),
-}
-
-// Helper function to convert hex string to big.Int
-func fromHex(s string) *big.Int {
-	b, _ := new(big.Int).SetString(s, 16)
-	return b
 }
 
 // Helper function to convert a string hex to byte array
@@ -440,72 +435,9 @@ func toHex(bytes []byte) string {
 	return hex.EncodeToString(bytes)
 }
 
-func enforceLowS(s *big.Int) *big.Int {
-	// secp256k1 curve order
-	curveOrder := fromHex("FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141")
-
-	// If s is greater than curveOrder / 2, calculate the new s as curveOrder - s
-	halfOrder := new(big.Int).Div(curveOrder, big.NewInt(2))
-	if s.Cmp(halfOrder) > 0 {
-		s.Sub(curveOrder, s)
-	}
-	return s
-}
-
-// Sign the message with secp256k1 curve using Go's native ecdsa package
-
-// func signSecp256k1(message []byte, seckey []byte) ([]byte, int, bool) {
-// 	// Sign the message with the secp256k1 private key
-// 	// return nil, 0, false
-// 	signature, err := secp256k1Hash.Sign(message, seckey)
-// 	if err != nil {
-// 		return nil, 0, false
-// 	}
-
-// 	recoveryID := int(signature[64])
-
-// 	// // Split the signature into r and s components
-// 	r := new(big.Int).SetBytes(signature[:32])
-// 	s := new(big.Int).SetBytes(signature[32:64])
-
-// 	// // Enforce low-s rule on the 's' value
-// 	s = enforceLowS(s)
-
-// 	// // Convert r and s back to byte slices
-// 	rBytes := r.FillBytes(make([]byte, 32))
-// 	sBytes := s.FillBytes(make([]byte, 32))
-
-// 	// // Reconstruct the signature with the adjusted low-s value
-// 	signature = append(rBytes, sBytes...)
-
-// 	// The recovery ID is the last byte in the original signature
-
-// 	return signature, recoveryID, true
-// }
-
-// Helper function to sign with P256 (Go's native implementation)
-// func signP256(message []byte, seckey []byte) ([]byte, int, bool) {
-// 	curve := elliptic.P256()
-// 	privKey := new(ecdsa.PrivateKey)
-// 	privKey.PublicKey.Curve = curve
-// 	privKey.D = new(big.Int).SetBytes(seckey)
-
-// 	r, s, err := ecdsa.Sign(rand.Reader, privKey, message)
-// 	if err != nil {
-// 		return nil, 0, false
-// 	}
-
-// 	rBytes := r.Bytes()
-// 	sBytes := s.Bytes()
-// 	signature := append(rBytes, sBytes...)
-
-// 	return signature, 0, true // P256 does not need a recovery ID
-// }
-
-// Main Ecdsa function
-func Ecdsa(request interface{}, secret interface{}, curveFunc func() string, hashFunc func() string) map[string]interface{} {
+func Ecdsa(request any, secret any, curveFunc func() string, hashFunc func() string) map[string]any {
 	// Initialize return structure
-	result := map[string]interface{}{
+	result := map[string]any{
 		"r": "",
 		"s": "",
 		"v": 0,
@@ -596,6 +528,42 @@ func Ecdsa(request interface{}, secret interface{}, curveFunc func() string, has
 	result["v"] = recoveryId
 
 	return result
+}
+
+// DecryptPrivateKey: RSA PKCS#1 v1.5 decryption of a base64-encoded ciphertext with a PEM RSA private key
+// (PKCS#1 or PKCS#8), same as node's crypto.privateDecrypt({ key, padding: RSA_PKCS1_PADDING }, base64.decode(secret))
+func (this *BaseExchange) DecryptPrivateKey(encryptionPrivKey any, encryptionSecret string) []byte {
+	key := parseRsaPrivateKeyPem(encryptionPrivKey.(string), "decryptPrivateKey()")
+	cipherText, err := base64.StdEncoding.DecodeString(encryptionSecret)
+	if err != nil {
+		panic(err)
+	}
+	plain, err := rsaHash.DecryptPKCS1v15(rand.Reader, key, cipherText)
+	if err != nil {
+		panic(err)
+	}
+	return plain
+}
+
+// parseRsaPrivateKeyPem reads an RSA private key from a PEM string in PKCS#1
+// ("RSA PRIVATE KEY") or PKCS#8 ("PRIVATE KEY") form
+func parseRsaPrivateKeyPem(pemKey string, caller string) *rsaHash.PrivateKey {
+	block, _ := pem.Decode([]byte(pemKey))
+	if block == nil {
+		panic(ExchangeError(caller + " could not read a PEM block from the private key"))
+	}
+	if parsed, err := x509.ParsePKCS1PrivateKey(block.Bytes); err == nil {
+		return parsed
+	}
+	parsed8, err8 := x509.ParsePKCS8PrivateKey(block.Bytes)
+	if err8 != nil {
+		panic(ExchangeError(caller + " could not parse the RSA private key: " + err8.Error()))
+	}
+	rsaKey, ok := parsed8.(*rsaHash.PrivateKey)
+	if !ok {
+		panic(ExchangeError(caller + " the PEM does not contain an RSA private key"))
+	}
+	return rsaKey
 }
 
 func parseECPrivateKey(pemPriv []byte) *ecdsa.PrivateKey {

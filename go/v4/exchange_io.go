@@ -6,10 +6,18 @@ import (
 	"strings"
 )
 
+// InitFileSystemAsync is a no-op: file io is synchronous in go, nothing to load before the first ReadFile call
+func (this *BaseExchange) InitFileSystemAsync(args ...any) <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	ch <- AsyncResult[any]{Value: nil}
+	close(ch)
+	return ch
+}
+
 // ReadFile reads a file and returns its contents
-func (this *Exchange) ReadFile(path interface{}, args ...interface{}) string {
-	this.EnsureWhitelistedFile(path)
-	pathStr := path.(string)
+func (this *BaseExchange) ReadFile(path any, args ...any) string {
+	pathStr := derefScalar(path).(string)
+	this.EnsureWhitelistedFile(pathStr)
 	data, err := os.ReadFile(pathStr)
 	if err != nil {
 		return ""
@@ -18,45 +26,44 @@ func (this *Exchange) ReadFile(path interface{}, args ...interface{}) string {
 }
 
 // WriteFile writes data to a file
-func (this *Exchange) WriteFile(path interface{}, data interface{}, args ...interface{}) bool {
+func (this *BaseExchange) WriteFile(path string, data string, args ...any) bool {
 	this.EnsureWhitelistedFile(path)
-	pathStr := path.(string)
-	dataStr := data.(string)
-	dir := filepath.Dir(pathStr)
+	dir := filepath.Dir(path)
 	if dir != "" && dir != "." {
 		if err := os.MkdirAll(dir, 0755); err != nil {
 			return false
 		}
 	}
-	if err := os.WriteFile(pathStr, []byte(dataStr), 0644); err != nil {
+	if err := os.WriteFile(path, []byte(data), 0644); err != nil {
 		return false
 	}
 	return true
 }
 
 // ExistsFile checks if a file exists
-func (this *Exchange) ExistsFile(path interface{}) bool {
+func (this *BaseExchange) ExistsFile(path string) bool {
 	this.EnsureWhitelistedFile(path)
-	pathStr := path.(string)
-	_, err := os.Stat(pathStr)
+	_, err := os.Stat(path)
 	return err == nil
 }
 
 // EnsureWhitelistedFile ensures the file path is ccxt file, so users would be safeguarded
-func (this *Exchange) EnsureWhitelistedFile(filePath interface{}) {
-	tempDir := this.GetTempDir()
-	sanitized, err := filepath.Abs(filePath.(string))
+func (this *BaseExchange) EnsureWhitelistedFile(filePath string) {
+	sanitized, err := filepath.Abs(filePath)
 	if err != nil {
-		panic("invalid file path: " + filePath.(string))
+		panic("invalid file path: " + filePath)
 	}
-	if strings.HasPrefix(sanitized, tempDir) && strings.HasSuffix(sanitized, ".ccxtfile") {
-		return
+	exts := []string{"ccxtfile", "pem", "wasm"}
+	for _, ext := range exts {
+		if strings.HasSuffix(sanitized, "."+ext) {
+			return
+		}
 	}
-	panic("invalid file path: " + filePath.(string))
+	panic("invalid file path: " + filePath + ", allowed extensions are: " + strings.Join(exts, " | "))
 }
 
 // GetTempDir returns the temporary directory
-func (this *Exchange) GetTempDir() string {
+func (this *BaseExchange) GetTempDir() string {
 	tmp, _ := filepath.Abs(os.TempDir())
 	if !strings.HasSuffix(tmp, string(os.PathSeparator)) {
 		tmp += string(os.PathSeparator)

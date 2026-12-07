@@ -2,9 +2,1313 @@
     "exchange": "foxbit",
     "options": {},
     "methods": {
-        "fetchTicker": [
+        "fetchCanceledOrders": [
             {
-                "description": "Fill this with a description of the method call",
+                "description": "canceled orders, including the partially executed ones, from one request per state",
+                "method": "fetchCanceledOrders",
+                "input": [
+                    "BTC/BRL"
+                ],
+                "httpResponseByUrl": {
+                    "state=CANCELED": {
+                        "data": [
+                            {
+                                "id": "1234567890123",
+                                "sn": "OPXJI6CSIIRPWG",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "SELL",
+                                "type": "LIMIT",
+                                "state": "CANCELED",
+                                "price": "600000.0",
+                                "price_avg": "0.0",
+                                "quantity": "1",
+                                "quantity_executed": "0.0",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:02:37.129Z",
+                                "trades_count": "0",
+                                "remark": null,
+                                "fee_paid": "0.0",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            }
+                        ]
+                    },
+                    "state=PARTIALLY_CANCELED": {
+                        "data": [
+                            {
+                                "id": "1234567890124",
+                                "sn": "OPXJI6CSIIRPWH",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "BUY",
+                                "type": "LIMIT",
+                                "state": "PARTIALLY_CANCELED",
+                                "price": "300000.0",
+                                "price_avg": "300000.0",
+                                "quantity": "0.0001",
+                                "quantity_executed": "0.0001",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:02:37.129Z",
+                                "trades_count": "1",
+                                "remark": null,
+                                "fee_paid": "0.0000005",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "id": "1234567890123",
+                        "info": {
+                            "id": "1234567890123",
+                            "sn": "OPXJI6CSIIRPWG",
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "SELL",
+                            "type": "LIMIT",
+                            "state": "CANCELED",
+                            "price": "600000.0",
+                            "price_avg": "0.0",
+                            "quantity": "1",
+                            "quantity_executed": "0.0",
+                            "instant_amount": null,
+                            "instant_amount_executed": null,
+                            "created_at": "2025-02-27T02:02:37.129Z",
+                            "trades_count": "0",
+                            "remark": null,
+                            "fee_paid": "0.0",
+                            "post_only": false,
+                            "time_in_force": "GTC",
+                            "cancellation_reason": "1"
+                        },
+                        "clientOrderId": null,
+                        "timestamp": 1740621757129,
+                        "datetime": "2025-02-27T02:02:37.129Z",
+                        "lastTradeTimestamp": null,
+                        "status": "canceled",
+                        "symbol": "BTC/BRL",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "sell",
+                        "price": 600000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "cost": 0,
+                        "average": null,
+                        "amount": 1,
+                        "filled": 0,
+                        "remaining": 1,
+                        "trades": [],
+                        "fee": {
+                            "currency": "BRL",
+                            "cost": 0
+                        },
+                        "fees": [
+                            {
+                                "currency": "BRL",
+                                "cost": 0
+                            }
+                        ],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null
+                    },
+                    {
+                        "id": "1234567890124",
+                        "info": {
+                            "id": "1234567890124",
+                            "sn": "OPXJI6CSIIRPWH",
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "BUY",
+                            "type": "LIMIT",
+                            "state": "PARTIALLY_CANCELED",
+                            "price": "300000.0",
+                            "price_avg": "300000.0",
+                            "quantity": "0.0001",
+                            "quantity_executed": "0.0001",
+                            "instant_amount": null,
+                            "instant_amount_executed": null,
+                            "created_at": "2025-02-27T02:02:37.129Z",
+                            "trades_count": "1",
+                            "remark": null,
+                            "fee_paid": "0.0000005",
+                            "post_only": false,
+                            "time_in_force": "GTC",
+                            "cancellation_reason": "1"
+                        },
+                        "clientOrderId": null,
+                        "timestamp": 1740621757129,
+                        "datetime": "2025-02-27T02:02:37.129Z",
+                        "lastTradeTimestamp": null,
+                        "status": "canceled",
+                        "symbol": "BTC/BRL",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 300000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "cost": 30,
+                        "average": 300000,
+                        "amount": 0.0002,
+                        "filled": 0.0001,
+                        "remaining": 0.0001,
+                        "trades": [],
+                        "fee": {
+                            "currency": "BTC",
+                            "cost": 5e-07
+                        },
+                        "fees": [
+                            {
+                                "currency": "BTC",
+                                "cost": 5e-07
+                            }
+                        ],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null
+                    }
+                ]
+            },
+            {
+                "description": "params.state fetches only the partially canceled orders",
+                "method": "fetchCanceledOrders",
+                "input": [
+                    "BTC/BRL",
+                    null,
+                    null,
+                    {
+                        "state": "PARTIALLY_CANCELED"
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "state=PARTIALLY_CANCELED": {
+                        "data": [
+                            {
+                                "id": "1234567890124",
+                                "sn": "OPXJI6CSIIRPWH",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "BUY",
+                                "type": "LIMIT",
+                                "state": "PARTIALLY_CANCELED",
+                                "price": "300000.0",
+                                "price_avg": "300000.0",
+                                "quantity": "0.0001",
+                                "quantity_executed": "0.0001",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:02:37.129Z",
+                                "trades_count": "1",
+                                "remark": null,
+                                "fee_paid": "0.0000005",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "id": "1234567890124",
+                        "info": {
+                            "id": "1234567890124",
+                            "sn": "OPXJI6CSIIRPWH",
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "BUY",
+                            "type": "LIMIT",
+                            "state": "PARTIALLY_CANCELED",
+                            "price": "300000.0",
+                            "price_avg": "300000.0",
+                            "quantity": "0.0001",
+                            "quantity_executed": "0.0001",
+                            "instant_amount": null,
+                            "instant_amount_executed": null,
+                            "created_at": "2025-02-27T02:02:37.129Z",
+                            "trades_count": "1",
+                            "remark": null,
+                            "fee_paid": "0.0000005",
+                            "post_only": false,
+                            "time_in_force": "GTC",
+                            "cancellation_reason": "1"
+                        },
+                        "clientOrderId": null,
+                        "timestamp": 1740621757129,
+                        "datetime": "2025-02-27T02:02:37.129Z",
+                        "lastTradeTimestamp": null,
+                        "status": "canceled",
+                        "symbol": "BTC/BRL",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 300000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "cost": 30,
+                        "average": 300000,
+                        "amount": 0.0002,
+                        "filled": 0.0001,
+                        "remaining": 0.0001,
+                        "trades": [],
+                        "fee": {
+                            "currency": "BTC",
+                            "cost": 5e-07
+                        },
+                        "fees": [
+                            {
+                                "currency": "BTC",
+                                "cost": 5e-07
+                            }
+                        ],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null
+                    }
+                ]
+            },
+            {
+                "description": "limit keeps the latest canceled orders across both states",
+                "method": "fetchCanceledOrders",
+                "input": [
+                    "BTC/BRL",
+                    null,
+                    2
+                ],
+                "httpResponseByUrl": {
+                    "state=CANCELED": {
+                        "data": [
+                            {
+                                "id": "1234567890125",
+                                "sn": "OPXJI6CSIIRPWI",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "SELL",
+                                "type": "LIMIT",
+                                "state": "CANCELED",
+                                "price": "600000.0",
+                                "price_avg": "0.0",
+                                "quantity": "1",
+                                "quantity_executed": "0.0",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:05:00.000Z",
+                                "trades_count": "0",
+                                "remark": null,
+                                "fee_paid": "0.0",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            },
+                            {
+                                "id": "1234567890123",
+                                "sn": "OPXJI6CSIIRPWG",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "SELL",
+                                "type": "LIMIT",
+                                "state": "CANCELED",
+                                "price": "600000.0",
+                                "price_avg": "0.0",
+                                "quantity": "1",
+                                "quantity_executed": "0.0",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:01:00.000Z",
+                                "trades_count": "0",
+                                "remark": null,
+                                "fee_paid": "0.0",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            }
+                        ]
+                    },
+                    "state=PARTIALLY_CANCELED": {
+                        "data": [
+                            {
+                                "id": "1234567890124",
+                                "sn": "OPXJI6CSIIRPWH",
+                                "client_order_id": null,
+                                "market_symbol": "btcbrl",
+                                "side": "BUY",
+                                "type": "LIMIT",
+                                "state": "PARTIALLY_CANCELED",
+                                "price": "300000.0",
+                                "price_avg": "300000.0",
+                                "quantity": "0.0001",
+                                "quantity_executed": "0.0001",
+                                "instant_amount": null,
+                                "instant_amount_executed": null,
+                                "created_at": "2025-02-27T02:03:00.000Z",
+                                "trades_count": "1",
+                                "remark": null,
+                                "fee_paid": "0.0000005",
+                                "post_only": false,
+                                "time_in_force": "GTC",
+                                "cancellation_reason": "1"
+                            }
+                        ]
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "id": "1234567890124",
+                        "info": {
+                            "id": "1234567890124",
+                            "sn": "OPXJI6CSIIRPWH",
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "BUY",
+                            "type": "LIMIT",
+                            "state": "PARTIALLY_CANCELED",
+                            "price": "300000.0",
+                            "price_avg": "300000.0",
+                            "quantity": "0.0001",
+                            "quantity_executed": "0.0001",
+                            "instant_amount": null,
+                            "instant_amount_executed": null,
+                            "created_at": "2025-02-27T02:03:00.000Z",
+                            "trades_count": "1",
+                            "remark": null,
+                            "fee_paid": "0.0000005",
+                            "post_only": false,
+                            "time_in_force": "GTC",
+                            "cancellation_reason": "1"
+                        },
+                        "clientOrderId": null,
+                        "timestamp": 1740621780000,
+                        "datetime": "2025-02-27T02:03:00.000Z",
+                        "lastTradeTimestamp": null,
+                        "status": "canceled",
+                        "symbol": "BTC/BRL",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "buy",
+                        "price": 300000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "cost": 30,
+                        "average": 300000,
+                        "amount": 0.0002,
+                        "filled": 0.0001,
+                        "remaining": 0.0001,
+                        "trades": [],
+                        "fee": {
+                            "currency": "BTC",
+                            "cost": 5e-07
+                        },
+                        "fees": [
+                            {
+                                "currency": "BTC",
+                                "cost": 5e-07
+                            }
+                        ],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null
+                    },
+                    {
+                        "id": "1234567890125",
+                        "info": {
+                            "id": "1234567890125",
+                            "sn": "OPXJI6CSIIRPWI",
+                            "client_order_id": null,
+                            "market_symbol": "btcbrl",
+                            "side": "SELL",
+                            "type": "LIMIT",
+                            "state": "CANCELED",
+                            "price": "600000.0",
+                            "price_avg": "0.0",
+                            "quantity": "1",
+                            "quantity_executed": "0.0",
+                            "instant_amount": null,
+                            "instant_amount_executed": null,
+                            "created_at": "2025-02-27T02:05:00.000Z",
+                            "trades_count": "0",
+                            "remark": null,
+                            "fee_paid": "0.0",
+                            "post_only": false,
+                            "time_in_force": "GTC",
+                            "cancellation_reason": "1"
+                        },
+                        "clientOrderId": null,
+                        "timestamp": 1740621900000,
+                        "datetime": "2025-02-27T02:05:00.000Z",
+                        "lastTradeTimestamp": null,
+                        "status": "canceled",
+                        "symbol": "BTC/BRL",
+                        "type": "limit",
+                        "timeInForce": "GTC",
+                        "postOnly": false,
+                        "reduceOnly": null,
+                        "side": "sell",
+                        "price": 600000,
+                        "triggerPrice": null,
+                        "takeProfitPrice": null,
+                        "stopLossPrice": null,
+                        "cost": 0,
+                        "average": null,
+                        "amount": 1,
+                        "filled": 0,
+                        "remaining": 1,
+                        "trades": [],
+                        "fee": {
+                            "currency": "BRL",
+                            "cost": 0
+                        },
+                        "fees": [
+                            {
+                                "currency": "BRL",
+                                "cost": 0
+                            }
+                        ],
+                        "lastUpdateTimestamp": null,
+                        "stopPrice": null
+                    }
+                ]
+            }
+        ],
+        "fetchStatus": [
+            {
+                "description": "status in the current payload, on data",
+                "method": "fetchStatus",
+                "input": [],
+                "httpResponse": {
+                    "data": {
+                        "id": 14,
+                        "createdAt": "2023-05-17T18:37:05.934Z",
+                        "updatedAt": "2026-10-31T18:46:16.100Z",
+                        "publishedAt": "2026-10-31T18:46:16.124Z",
+                        "locale": "pt-BR",
+                        "documentId": "cmzs3dj03nnturhys0xfch9w",
+                        "alert": null,
+                        "status": "NORMAL"
+                    },
+                    "meta": {}
+                },
+                "parsedResponse": {
+                    "status": "ok",
+                    "updated": 1793472376100,
+                    "eta": null,
+                    "url": null,
+                    "info": {
+                        "data": {
+                            "id": 14,
+                            "createdAt": "2023-05-17T18:37:05.934Z",
+                            "updatedAt": "2026-10-31T18:46:16.100Z",
+                            "publishedAt": "2026-10-31T18:46:16.124Z",
+                            "locale": "pt-BR",
+                            "documentId": "cmzs3dj03nnturhys0xfch9w",
+                            "alert": null,
+                            "status": "NORMAL"
+                        },
+                        "meta": {}
+                    }
+                }
+            },
+            {
+                "description": "status in the previous payload, on data.attributes",
+                "method": "fetchStatus",
+                "input": [],
+                "httpResponse": {
+                    "data": {
+                        "id": 1,
+                        "attributes": {
+                            "status": "UNDER_MAINTENANCE",
+                            "createdAt": "2023-05-17T18:37:05.934Z",
+                            "updatedAt": "2024-04-17T02:33:50.945Z",
+                            "publishedAt": "2023-05-17T18:37:07.653Z",
+                            "locale": "pt-BR"
+                        }
+                    },
+                    "meta": {}
+                },
+                "parsedResponse": {
+                    "status": "maintenance",
+                    "updated": 1713321230945,
+                    "eta": null,
+                    "url": null,
+                    "info": {
+                        "data": {
+                            "id": 1,
+                            "attributes": {
+                                "status": "UNDER_MAINTENANCE",
+                                "createdAt": "2023-05-17T18:37:05.934Z",
+                                "updatedAt": "2024-04-17T02:33:50.945Z",
+                                "publishedAt": "2023-05-17T18:37:07.653Z",
+                                "locale": "pt-BR"
+                            }
+                        },
+                        "meta": {}
+                    }
+                }
+            }
+        ],
+        "fetchCurrencies": [
+            {
+                "description": "default",
+                "method": "fetchCurrencies",
+                "input": [],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "name": "Tether",
+                            "precision": 8,
+                            "category": {
+                                "code": "stablecoin",
+                                "name": "Stablecoin"
+                            },
+                            "networks": [
+                                {
+                                    "name": "Ethereum (ERC-20)",
+                                    "code": "erc20",
+                                    "deposit_info": {
+                                        "status": "ENABLED"
+                                    },
+                                    "withdraw_info": {
+                                        "fee": "1.0",
+                                        "status": "ENABLED"
+                                    },
+                                    "has_destination_tag": false
+                                },
+                                {
+                                    "name": "Binance Smart Chain (BEP-20)",
+                                    "code": "bsc",
+                                    "deposit_info": {
+                                        "status": "ENABLED"
+                                    },
+                                    "withdraw_info": {
+                                        "fee": "0.003036993233418",
+                                        "status": "DISABLED"
+                                    },
+                                    "has_destination_tag": false
+                                },
+                                {
+                                    "name": "Tron Network (TRC-20)",
+                                    "code": "trc20",
+                                    "deposit_info": {
+                                        "status": "ENABLED"
+                                    },
+                                    "withdraw_info": {
+                                        "fee": "1.5",
+                                        "status": "ENABLED"
+                                    },
+                                    "has_destination_tag": false
+                                },
+                                {
+                                    "name": "Polygon",
+                                    "code": "polygon",
+                                    "deposit_info": {
+                                        "status": "ENABLED"
+                                    },
+                                    "withdraw_info": {
+                                        "fee": "0.1",
+                                        "status": "ENABLED"
+                                    },
+                                    "has_destination_tag": false
+                                },
+                                {
+                                    "name": "Ton",
+                                    "code": "ton",
+                                    "deposit_info": {
+                                        "status": "ENABLED"
+                                    },
+                                    "withdraw_info": {
+                                        "fee": "0.2901878099254227",
+                                        "status": "DISABLED"
+                                    },
+                                    "has_destination_tag": true
+                                }
+                            ],
+                            "symbol": "usdt",
+                            "type": "CRYPTO",
+                            "deposit_info": {
+                                "min_to_confirm": "15",
+                                "min_amount": "0.38292169",
+                                "enabled": true
+                            },
+                            "withdraw_info": {
+                                "enabled": true,
+                                "min_amount": "0.01",
+                                "fee": "1"
+                            },
+                            "default_network_code": "erc20"
+                        }
+                    ]
+                },
+                "parsedResponse": {
+                    "USDT": {
+                        "info": {
+                            "name": "Tether",
+                            "precision": 8,
+                            "category": {
+                                "code": "stablecoin",
+                                "name": "Stablecoin"
+                            },
+                            "networks": [
+                                {
+                                    "name": "Ethereum (ERC-20)",
+                                    "code": "erc20",
+                                    "deposit_info": {
+                                        "status": "ENABLED"
+                                    },
+                                    "withdraw_info": {
+                                        "fee": "1.0",
+                                        "status": "ENABLED"
+                                    },
+                                    "has_destination_tag": false
+                                },
+                                {
+                                    "name": "Binance Smart Chain (BEP-20)",
+                                    "code": "bsc",
+                                    "deposit_info": {
+                                        "status": "ENABLED"
+                                    },
+                                    "withdraw_info": {
+                                        "fee": "0.003036993233418",
+                                        "status": "DISABLED"
+                                    },
+                                    "has_destination_tag": false
+                                },
+                                {
+                                    "name": "Tron Network (TRC-20)",
+                                    "code": "trc20",
+                                    "deposit_info": {
+                                        "status": "ENABLED"
+                                    },
+                                    "withdraw_info": {
+                                        "fee": "1.5",
+                                        "status": "ENABLED"
+                                    },
+                                    "has_destination_tag": false
+                                },
+                                {
+                                    "name": "Polygon",
+                                    "code": "polygon",
+                                    "deposit_info": {
+                                        "status": "ENABLED"
+                                    },
+                                    "withdraw_info": {
+                                        "fee": "0.1",
+                                        "status": "ENABLED"
+                                    },
+                                    "has_destination_tag": false
+                                },
+                                {
+                                    "name": "Ton",
+                                    "code": "ton",
+                                    "deposit_info": {
+                                        "status": "ENABLED"
+                                    },
+                                    "withdraw_info": {
+                                        "fee": "0.2901878099254227",
+                                        "status": "DISABLED"
+                                    },
+                                    "has_destination_tag": true
+                                }
+                            ],
+                            "symbol": "usdt",
+                            "type": "CRYPTO",
+                            "deposit_info": {
+                                "min_to_confirm": "15",
+                                "min_amount": "0.38292169",
+                                "enabled": true
+                            },
+                            "withdraw_info": {
+                                "enabled": true,
+                                "min_amount": "0.01",
+                                "fee": "1"
+                            },
+                            "default_network_code": "erc20"
+                        },
+                        "id": "usdt",
+                        "numericId": null,
+                        "code": "USDT",
+                        "precision": 1e-8,
+                        "type": "crypto",
+                        "name": "Tether",
+                        "active": true,
+                        "deposit": true,
+                        "withdraw": true,
+                        "fee": 0.003036993233418,
+                        "fees": {},
+                        "networks": {
+                            "ERC20": {
+                                "info": {
+                                    "name": "Tether",
+                                    "precision": 8,
+                                    "category": {
+                                        "code": "stablecoin",
+                                        "name": "Stablecoin"
+                                    },
+                                    "networks": [
+                                        {
+                                            "name": "Ethereum (ERC-20)",
+                                            "code": "erc20",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "1.0",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Binance Smart Chain (BEP-20)",
+                                            "code": "bsc",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.003036993233418",
+                                                "status": "DISABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Tron Network (TRC-20)",
+                                            "code": "trc20",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "1.5",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Polygon",
+                                            "code": "polygon",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.1",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Ton",
+                                            "code": "ton",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.2901878099254227",
+                                                "status": "DISABLED"
+                                            },
+                                            "has_destination_tag": true
+                                        }
+                                    ],
+                                    "symbol": "usdt",
+                                    "type": "CRYPTO",
+                                    "deposit_info": {
+                                        "min_to_confirm": "15",
+                                        "min_amount": "0.38292169",
+                                        "enabled": true
+                                    },
+                                    "withdraw_info": {
+                                        "enabled": true,
+                                        "min_amount": "0.01",
+                                        "fee": "1"
+                                    },
+                                    "default_network_code": "erc20"
+                                },
+                                "id": "erc20",
+                                "network": "ERC20",
+                                "name": "Ethereum (ERC-20)",
+                                "deposit": true,
+                                "withdraw": true,
+                                "active": true,
+                                "precision": null,
+                                "fee": 1,
+                                "limits": {
+                                    "amount": {
+                                        "min": null,
+                                        "max": null
+                                    },
+                                    "deposit": {
+                                        "min": 0.38292169,
+                                        "max": null
+                                    },
+                                    "withdraw": {
+                                        "min": 0.01,
+                                        "max": null
+                                    }
+                                }
+                            },
+                            "BEP20": {
+                                "info": {
+                                    "name": "Tether",
+                                    "precision": 8,
+                                    "category": {
+                                        "code": "stablecoin",
+                                        "name": "Stablecoin"
+                                    },
+                                    "networks": [
+                                        {
+                                            "name": "Ethereum (ERC-20)",
+                                            "code": "erc20",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "1.0",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Binance Smart Chain (BEP-20)",
+                                            "code": "bsc",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.003036993233418",
+                                                "status": "DISABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Tron Network (TRC-20)",
+                                            "code": "trc20",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "1.5",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Polygon",
+                                            "code": "polygon",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.1",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Ton",
+                                            "code": "ton",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.2901878099254227",
+                                                "status": "DISABLED"
+                                            },
+                                            "has_destination_tag": true
+                                        }
+                                    ],
+                                    "symbol": "usdt",
+                                    "type": "CRYPTO",
+                                    "deposit_info": {
+                                        "min_to_confirm": "15",
+                                        "min_amount": "0.38292169",
+                                        "enabled": true
+                                    },
+                                    "withdraw_info": {
+                                        "enabled": true,
+                                        "min_amount": "0.01",
+                                        "fee": "1"
+                                    },
+                                    "default_network_code": "erc20"
+                                },
+                                "id": "bsc",
+                                "network": "BEP20",
+                                "name": "Binance Smart Chain (BEP-20)",
+                                "deposit": true,
+                                "withdraw": false,
+                                "active": true,
+                                "precision": null,
+                                "fee": 0.003036993233418,
+                                "limits": {
+                                    "amount": {
+                                        "min": null,
+                                        "max": null
+                                    },
+                                    "deposit": {
+                                        "min": 0.38292169,
+                                        "max": null
+                                    },
+                                    "withdraw": {
+                                        "min": 0.01,
+                                        "max": null
+                                    }
+                                }
+                            },
+                            "TRC20": {
+                                "info": {
+                                    "name": "Tether",
+                                    "precision": 8,
+                                    "category": {
+                                        "code": "stablecoin",
+                                        "name": "Stablecoin"
+                                    },
+                                    "networks": [
+                                        {
+                                            "name": "Ethereum (ERC-20)",
+                                            "code": "erc20",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "1.0",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Binance Smart Chain (BEP-20)",
+                                            "code": "bsc",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.003036993233418",
+                                                "status": "DISABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Tron Network (TRC-20)",
+                                            "code": "trc20",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "1.5",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Polygon",
+                                            "code": "polygon",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.1",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Ton",
+                                            "code": "ton",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.2901878099254227",
+                                                "status": "DISABLED"
+                                            },
+                                            "has_destination_tag": true
+                                        }
+                                    ],
+                                    "symbol": "usdt",
+                                    "type": "CRYPTO",
+                                    "deposit_info": {
+                                        "min_to_confirm": "15",
+                                        "min_amount": "0.38292169",
+                                        "enabled": true
+                                    },
+                                    "withdraw_info": {
+                                        "enabled": true,
+                                        "min_amount": "0.01",
+                                        "fee": "1"
+                                    },
+                                    "default_network_code": "erc20"
+                                },
+                                "id": "trc20",
+                                "network": "TRC20",
+                                "name": "Tron Network (TRC-20)",
+                                "deposit": true,
+                                "withdraw": true,
+                                "active": true,
+                                "precision": null,
+                                "fee": 1.5,
+                                "limits": {
+                                    "amount": {
+                                        "min": null,
+                                        "max": null
+                                    },
+                                    "deposit": {
+                                        "min": 0.38292169,
+                                        "max": null
+                                    },
+                                    "withdraw": {
+                                        "min": 0.01,
+                                        "max": null
+                                    }
+                                }
+                            },
+                            "MATIC": {
+                                "info": {
+                                    "name": "Tether",
+                                    "precision": 8,
+                                    "category": {
+                                        "code": "stablecoin",
+                                        "name": "Stablecoin"
+                                    },
+                                    "networks": [
+                                        {
+                                            "name": "Ethereum (ERC-20)",
+                                            "code": "erc20",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "1.0",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Binance Smart Chain (BEP-20)",
+                                            "code": "bsc",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.003036993233418",
+                                                "status": "DISABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Tron Network (TRC-20)",
+                                            "code": "trc20",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "1.5",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Polygon",
+                                            "code": "polygon",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.1",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Ton",
+                                            "code": "ton",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.2901878099254227",
+                                                "status": "DISABLED"
+                                            },
+                                            "has_destination_tag": true
+                                        }
+                                    ],
+                                    "symbol": "usdt",
+                                    "type": "CRYPTO",
+                                    "deposit_info": {
+                                        "min_to_confirm": "15",
+                                        "min_amount": "0.38292169",
+                                        "enabled": true
+                                    },
+                                    "withdraw_info": {
+                                        "enabled": true,
+                                        "min_amount": "0.01",
+                                        "fee": "1"
+                                    },
+                                    "default_network_code": "erc20"
+                                },
+                                "id": "polygon",
+                                "network": "MATIC",
+                                "name": "Polygon",
+                                "deposit": true,
+                                "withdraw": true,
+                                "active": true,
+                                "precision": null,
+                                "fee": 0.1,
+                                "limits": {
+                                    "amount": {
+                                        "min": null,
+                                        "max": null
+                                    },
+                                    "deposit": {
+                                        "min": 0.38292169,
+                                        "max": null
+                                    },
+                                    "withdraw": {
+                                        "min": 0.01,
+                                        "max": null
+                                    }
+                                }
+                            },
+                            "ton": {
+                                "info": {
+                                    "name": "Tether",
+                                    "precision": 8,
+                                    "category": {
+                                        "code": "stablecoin",
+                                        "name": "Stablecoin"
+                                    },
+                                    "networks": [
+                                        {
+                                            "name": "Ethereum (ERC-20)",
+                                            "code": "erc20",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "1.0",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Binance Smart Chain (BEP-20)",
+                                            "code": "bsc",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.003036993233418",
+                                                "status": "DISABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Tron Network (TRC-20)",
+                                            "code": "trc20",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "1.5",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Polygon",
+                                            "code": "polygon",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.1",
+                                                "status": "ENABLED"
+                                            },
+                                            "has_destination_tag": false
+                                        },
+                                        {
+                                            "name": "Ton",
+                                            "code": "ton",
+                                            "deposit_info": {
+                                                "status": "ENABLED"
+                                            },
+                                            "withdraw_info": {
+                                                "fee": "0.2901878099254227",
+                                                "status": "DISABLED"
+                                            },
+                                            "has_destination_tag": true
+                                        }
+                                    ],
+                                    "symbol": "usdt",
+                                    "type": "CRYPTO",
+                                    "deposit_info": {
+                                        "min_to_confirm": "15",
+                                        "min_amount": "0.38292169",
+                                        "enabled": true
+                                    },
+                                    "withdraw_info": {
+                                        "enabled": true,
+                                        "min_amount": "0.01",
+                                        "fee": "1"
+                                    },
+                                    "default_network_code": "erc20"
+                                },
+                                "id": "ton",
+                                "network": "ton",
+                                "name": "Ton",
+                                "deposit": true,
+                                "withdraw": false,
+                                "active": true,
+                                "precision": null,
+                                "fee": 0.2901878099254227,
+                                "limits": {
+                                    "amount": {
+                                        "min": null,
+                                        "max": null
+                                    },
+                                    "deposit": {
+                                        "min": 0.38292169,
+                                        "max": null
+                                    },
+                                    "withdraw": {
+                                        "min": 0.01,
+                                        "max": null
+                                    }
+                                }
+                            }
+                        },
+                        "limits": {
+                            "amount": {
+                                "min": null,
+                                "max": null
+                            },
+                            "deposit": {
+                                "min": 0.38292169,
+                                "max": null
+                            },
+                            "withdraw": {
+                                "min": 0.01,
+                                "max": null
+                            }
+                        }
+                    }
+                }
+            }
+        ],
+        "fetchTicker": [
+           
+            {
+                "description": "default",
                 "method": "fetchTicker",
                 "input": [
                     "BTC/BRL"
@@ -14,27 +1318,28 @@
                         {
                             "market_symbol": "btcbrl",
                             "last_trade": {
-                                "price": "1.77510000",
-                                "volume": "55.77150583",
-                                "date": "2024-08-02T00:12:21.000Z"
+                                "price": "439220.00000000",
+                                "volume": "0.00003441",
+                                "date": "2026-09-23T11:50:54.000Z"
                             },
                             "rolling_24h": {
-                                "price_change": "-0.01120000",
-                                "price_change_percent": "-0.62699435",
-                                "volume": "68017.36498606",
-                                "trades_count": "550",
-                                "open": "1.78630000",
-                                "high": "1.80630000",
-                                "low": "1.67830000"
+                                "price_change": "-1896.00000000",
+                                "price_change_percent": "-0.42981891",
+                                "volume": "17.63757429",
+                                "trades_count": 10835,
+                                "open": "441116.00000000",
+                                "high": "446832.00000000",
+                                "low": "438002.00000000",
+                                "quote_volume": "7792622.22901232"
                             },
                             "best": {
                                 "ask": {
-                                    "price": "1.78930000",
-                                    "volume": "3737.61618465"
+                                    "price": "439218.00000000",
+                                    "volume": "0.00028997"
                                 },
                                 "bid": {
-                                    "price": "1.78160000",
-                                    "volume": "5116.51950000"
+                                    "price": "439131.00000000",
+                                    "volume": "0.00220437"
                                 }
                             }
                         }
@@ -42,48 +1347,49 @@
                 },
                 "parsedResponse": {
                     "symbol": "BTC/BRL",
-                    "timestamp": 1722557541000,
-                    "datetime": "2024-08-02T00:12:21.000Z",
-                    "high": 1.8063,
-                    "low": 1.6783,
-                    "bid": 1.7816,
-                    "bidVolume": 5116.5195,
-                    "ask": 1.7893,
-                    "askVolume": 3737.61618465,
-                    "vwap": null,
-                    "open": 1.7863,
-                    "close": 1.7751,
-                    "last": 1.7751,
+                    "timestamp": 1790164254000,
+                    "datetime": "2026-09-23T11:50:54.000Z",
+                    "high": 446832,
+                    "low": 438002,
+                    "bid": 439131,
+                    "bidVolume": 0.00220437,
+                    "ask": 439218,
+                    "askVolume": 0.00028997,
+                    "vwap": 441819.3851878211,
+                    "open": 441116,
+                    "close": 439220,
+                    "last": 439220,
                     "previousClose": null,
-                    "change": -0.0112,
-                    "percentage": -0.62699435,
-                    "average": 1.7807,
-                    "baseVolume": 68017.36498606,
-                    "quoteVolume": null,
+                    "change": -1896,
+                    "percentage": -0.42981891,
+                    "average": 440168,
+                    "baseVolume": 17.63757429,
+                    "quoteVolume": 7792622.22901232,
                     "info": {
                         "market_symbol": "btcbrl",
                         "last_trade": {
-                            "price": "1.77510000",
-                            "volume": "55.77150583",
-                            "date": "2024-08-02T00:12:21.000Z"
+                            "price": "439220.00000000",
+                            "volume": "0.00003441",
+                            "date": "2026-09-23T11:50:54.000Z"
                         },
                         "rolling_24h": {
-                            "price_change": "-0.01120000",
-                            "price_change_percent": "-0.62699435",
-                            "volume": "68017.36498606",
-                            "trades_count": "550",
-                            "open": "1.78630000",
-                            "high": "1.80630000",
-                            "low": "1.67830000"
+                            "price_change": "-1896.00000000",
+                            "price_change_percent": "-0.42981891",
+                            "volume": "17.63757429",
+                            "trades_count": 10835,
+                            "open": "441116.00000000",
+                            "high": "446832.00000000",
+                            "low": "438002.00000000",
+                            "quote_volume": "7792622.22901232"
                         },
                         "best": {
                             "ask": {
-                                "price": "1.78930000",
-                                "volume": "3737.61618465"
+                                "price": "439218.00000000",
+                                "volume": "0.00028997"
                             },
                             "bid": {
-                                "price": "1.78160000",
-                                "volume": "5116.51950000"
+                                "price": "439131.00000000",
+                                "volume": "0.00220437"
                             }
                         }
                     },
@@ -369,12 +1675,12 @@
                         "lastTradeTimestamp": null,
                         "status": "closed",
                         "symbol": "BTC/BRL",
-                        "type": "MARKET",
-                        "timeInForce": null,
+                        "type": "market",
+                        "timeInForce": "IOC",
                         "postOnly": false,
                         "reduceOnly": null,
                         "side": "sell",
-                        "price": null,
+                        "price": 591134,
                         "triggerPrice": null,
                         "takeProfitPrice": null,
                         "stopLossPrice": null,
@@ -460,7 +1766,7 @@
                         "lastTradeTimestamp": null,
                         "status": "open",
                         "symbol": "BTC/BRL",
-                        "type": "LIMIT",
+                        "type": "limit",
                         "timeInForce": "GTC",
                         "postOnly": false,
                         "reduceOnly": null,
@@ -469,7 +1775,7 @@
                         "triggerPrice": null,
                         "takeProfitPrice": null,
                         "stopLossPrice": null,
-                        "cost": 600000,
+                        "cost": 0,
                         "average": null,
                         "amount": 1,
                         "filled": 0,
@@ -555,7 +1861,7 @@
                         "lastTradeTimestamp": null,
                         "status": "canceled",
                         "symbol": "BTC/BRL",
-                        "type": "LIMIT",
+                        "type": "limit",
                         "timeInForce": "GTC",
                         "postOnly": false,
                         "reduceOnly": null,
@@ -564,7 +1870,7 @@
                         "triggerPrice": null,
                         "takeProfitPrice": null,
                         "stopLossPrice": null,
-                        "cost": 600000,
+                        "cost": 0,
                         "average": null,
                         "amount": 1,
                         "filled": 0,
@@ -591,7 +1897,7 @@
                 "description": "Fetch an order by id",
                 "method": "fetchOrder",
                 "input": [
-                    1234567890123
+                    "1234567890123"
                 ],
                 "httpResponse": {
                     "id": "1234567890123",
@@ -645,7 +1951,7 @@
                     "lastTradeTimestamp": null,
                     "status": "canceled",
                     "symbol": "BTC/BRL",
-                    "type": "LIMIT",
+                    "type": "limit",
                     "timeInForce": "GTC",
                     "postOnly": false,
                     "reduceOnly": null,
@@ -654,7 +1960,7 @@
                     "triggerPrice": null,
                     "takeProfitPrice": null,
                     "stopLossPrice": null,
-                    "cost": 600000,
+                    "cost": 0,
                     "average": null,
                     "amount": 1,
                     "filled": 0,
@@ -668,6 +1974,93 @@
                         {
                             "currency": "BRL",
                             "cost": 0
+                        }
+                    ],
+                    "lastUpdateTimestamp": null,
+                    "stopPrice": null
+                }
+            },
+            {
+                "description": "Fetch a partially canceled order",
+                "method": "fetchOrder",
+                "input": [
+                    "1234567890124"
+                ],
+                "httpResponse": {
+                    "id": "1234567890124",
+                    "sn": "OPXJI6CSIIRPWH",
+                    "client_order_id": null,
+                    "market_symbol": "btcbrl",
+                    "side": "BUY",
+                    "type": "LIMIT",
+                    "state": "PARTIALLY_CANCELED",
+                    "price": "300000.0",
+                    "price_avg": "300000.0",
+                    "quantity": "0.0001",
+                    "quantity_executed": "0.0001",
+                    "instant_amount": null,
+                    "instant_amount_executed": null,
+                    "created_at": "2025-02-27T02:02:37.129Z",
+                    "trades_count": "1",
+                    "remark": null,
+                    "fee_paid": "0.0000005",
+                    "post_only": false,
+                    "time_in_force": "GTC",
+                    "cancellation_reason": "1"
+                },
+                "parsedResponse": {
+                    "id": "1234567890124",
+                    "info": {
+                        "id": "1234567890124",
+                        "sn": "OPXJI6CSIIRPWH",
+                        "client_order_id": null,
+                        "market_symbol": "btcbrl",
+                        "side": "BUY",
+                        "type": "LIMIT",
+                        "state": "PARTIALLY_CANCELED",
+                        "price": "300000.0",
+                        "price_avg": "300000.0",
+                        "quantity": "0.0001",
+                        "quantity_executed": "0.0001",
+                        "instant_amount": null,
+                        "instant_amount_executed": null,
+                        "created_at": "2025-02-27T02:02:37.129Z",
+                        "trades_count": "1",
+                        "remark": null,
+                        "fee_paid": "0.0000005",
+                        "post_only": false,
+                        "time_in_force": "GTC",
+                        "cancellation_reason": "1"
+                    },
+                    "clientOrderId": null,
+                    "timestamp": 1740621757129,
+                    "datetime": "2025-02-27T02:02:37.129Z",
+                    "lastTradeTimestamp": null,
+                    "status": "canceled",
+                    "symbol": "BTC/BRL",
+                    "type": "limit",
+                    "timeInForce": "GTC",
+                    "postOnly": false,
+                    "reduceOnly": null,
+                    "side": "buy",
+                    "price": 300000,
+                    "triggerPrice": null,
+                    "takeProfitPrice": null,
+                    "stopLossPrice": null,
+                    "cost": 30,
+                    "average": 300000,
+                    "amount": 0.0002,
+                    "filled": 0.0001,
+                    "remaining": 0.0001,
+                    "trades": [],
+                    "fee": {
+                        "currency": "BTC",
+                        "cost": 5e-07
+                    },
+                    "fees": [
+                        {
+                            "currency": "BTC",
+                            "cost": 5e-07
                         }
                     ],
                     "lastUpdateTimestamp": null,
@@ -766,62 +2159,44 @@
                     null,
                     1
                 ],
-                "httpResponse": {
-                    "data": [
-                        {
-                            "sn": "DJD5TMJGK12345",
-                            "state": "ACCEPTED",
-                            "currency_symbol": "btc",
-                            "amount": "1",
-                            "fee": "0.0",
-                            "created_at": "2024-12-12T17:16:46.867Z",
-                            "details_crypto": {
-                                "transaction_id": "12345bea6cc2151c9577f7e4506d211e84f75803a84bd0e5aade7601f412345",
-                                "receiving_address": "12345prpevhyf996ywlprea0a05mv5rqudpa320x2m6ukwqm602xzwsx12345",
-                                "network_code": null
+                "httpResponseByUrl": {
+                    "withdrawals": {
+                        "data": [
+                            {
+                                "sn": "WTESTBTCDONE0001",
+                                "state": "DONE",
+                                "rejection_reason": null,
+                                "currency_symbol": "btc",
+                                "amount": "0.5",
+                                "fee": "0.0001",
+                                "created_at": "2024-12-10T11:00:00.000Z",
+                                "details_crypto": {
+                                    "transaction_id": "0000000000000000000000000000000000000000000000000000000000000003",
+                                    "destination_address": "bc1q00000000000000000000000000000000000000",
+                                    "network_code": "bitcoin"
+                                }
                             }
-                        }
-                    ]
+                        ]
+                    },
+                    "deposits": {
+                        "data": [
+                            {
+                                "sn": "DJD5TMJGK12345",
+                                "state": "ACCEPTED",
+                                "currency_symbol": "btc",
+                                "amount": "1",
+                                "fee": "0.0",
+                                "created_at": "2024-12-12T17:16:46.867Z",
+                                "details_crypto": {
+                                    "transaction_id": "12345bea6cc2151c9577f7e4506d211e84f75803a84bd0e5aade7601f412345",
+                                    "receiving_address": "12345prpevhyf996ywlprea0a05mv5rqudpa320x2m6ukwqm602xzwsx12345",
+                                    "network_code": null
+                                }
+                            }
+                        ]
+                    }
                 },
                 "parsedResponse": [
-                    {
-                        "info": {
-                            "sn": "DJD5TMJGK12345",
-                            "state": "ACCEPTED",
-                            "currency_symbol": "btc",
-                            "amount": "1",
-                            "fee": "0.0",
-                            "created_at": "2024-12-12T17:16:46.867Z",
-                            "details_crypto": {
-                                "transaction_id": "12345bea6cc2151c9577f7e4506d211e84f75803a84bd0e5aade7601f412345",
-                                "receiving_address": "12345prpevhyf996ywlprea0a05mv5rqudpa320x2m6ukwqm602xzwsx12345",
-                                "network_code": null
-                            }
-                        },
-                        "id": "DJD5TMJGK12345",
-                        "txid": "12345bea6cc2151c9577f7e4506d211e84f75803a84bd0e5aade7601f412345",
-                        "timestamp": 1734023806867,
-                        "datetime": "2024-12-12T17:16:46.867Z",
-                        "network": null,
-                        "address": "12345prpevhyf996ywlprea0a05mv5rqudpa320x2m6ukwqm602xzwsx12345",
-                        "addressTo": "12345prpevhyf996ywlprea0a05mv5rqudpa320x2m6ukwqm602xzwsx12345",
-                        "addressFrom": null,
-                        "tag": null,
-                        "tagTo": null,
-                        "tagFrom": null,
-                        "type": "deposit",
-                        "amount": 1,
-                        "currency": "BTC",
-                        "status": "ok",
-                        "updated": null,
-                        "fee": {
-                            "cost": 0,
-                            "currency": "BTC",
-                            "rate": 0
-                        },
-                        "comment": null,
-                        "internal": null
-                    },
                     {
                         "info": {
                             "sn": "DJD5TMJGK12345",
@@ -950,7 +2325,7 @@
                         "tag": null,
                         "tagTo": null,
                         "tagFrom": null,
-                        "type": "withdrawal",
+                        "type": "deposit",
                         "amount": 1,
                         "currency": "BTC",
                         "status": "ok",
@@ -958,6 +2333,126 @@
                         "fee": {
                             "cost": 0,
                             "currency": "BTC",
+                            "rate": 0
+                        },
+                        "comment": null,
+                        "internal": null
+                    }
+                ]
+            },
+            {
+                "description": "Deposit charged back",
+                "method": "fetchDeposits",
+                "input": [
+                    "BRL",
+                    null,
+                    1
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "sn": "DTESTCHARGEBACK1",
+                            "state": "CHARGEDBACK",
+                            "currency_symbol": "brl",
+                            "amount": "150.0",
+                            "fee": "0.0",
+                            "created_at": "2026-10-05T14:20:00.000Z",
+                            "details_crypto": null,
+                            "travel_rule": null
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sn": "DTESTCHARGEBACK1",
+                            "state": "CHARGEDBACK",
+                            "currency_symbol": "brl",
+                            "amount": "150.0",
+                            "fee": "0.0",
+                            "created_at": "2026-10-05T14:20:00.000Z",
+                            "details_crypto": null,
+                            "travel_rule": null
+                        },
+                        "id": "DTESTCHARGEBACK1",
+                        "txid": null,
+                        "timestamp": 1791210000000,
+                        "datetime": "2026-10-05T14:20:00.000Z",
+                        "network": null,
+                        "address": null,
+                        "addressTo": null,
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "deposit",
+                        "amount": 150,
+                        "currency": "BRL",
+                        "status": "failed",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0,
+                            "currency": "BRL",
+                            "rate": 0
+                        },
+                        "comment": null,
+                        "internal": null
+                    }
+                ]
+            },
+            {
+                "description": "Deposit with a chargeback in progress",
+                "method": "fetchDeposits",
+                "input": [
+                    "BRL",
+                    null,
+                    1
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "sn": "DTESTCHARGEBACK2",
+                            "state": "MANUAL_CHARGEBACK_INITIATED",
+                            "currency_symbol": "brl",
+                            "amount": "80.0",
+                            "fee": "0.0",
+                            "created_at": "2026-10-08T13:10:00.000Z",
+                            "details_crypto": null,
+                            "travel_rule": null
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sn": "DTESTCHARGEBACK2",
+                            "state": "MANUAL_CHARGEBACK_INITIATED",
+                            "currency_symbol": "brl",
+                            "amount": "80.0",
+                            "fee": "0.0",
+                            "created_at": "2026-10-08T13:10:00.000Z",
+                            "details_crypto": null,
+                            "travel_rule": null
+                        },
+                        "id": "DTESTCHARGEBACK2",
+                        "txid": null,
+                        "timestamp": 1791465000000,
+                        "datetime": "2026-10-08T13:10:00.000Z",
+                        "network": null,
+                        "address": null,
+                        "addressTo": null,
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "deposit",
+                        "amount": 80,
+                        "currency": "BRL",
+                        "status": "pending",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0,
+                            "currency": "BRL",
                             "rate": 0
                         },
                         "comment": null,
@@ -1052,7 +2547,264 @@
                       }
                   }
                 ]
-              }
+              },
+            {
+                "description": "Crypto withdrawal awaiting the travel rule declaration",
+                "method": "fetchWithdrawals",
+                "input": [
+                    "BTC",
+                    null,
+                    1
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "sn": "WTESTTRAVELRULE1",
+                            "state": "AWAITING_TRAVEL_RULE",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.01",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-06T09:30:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sn": "WTESTTRAVELRULE1",
+                            "state": "AWAITING_TRAVEL_RULE",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.01",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-06T09:30:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        },
+                        "id": "WTESTTRAVELRULE1",
+                        "txid": null,
+                        "timestamp": 1791279000000,
+                        "datetime": "2026-10-06T09:30:00.000Z",
+                        "network": "BTC",
+                        "address": "bc1q00000000000000000000000000000000000000",
+                        "addressTo": "bc1q00000000000000000000000000000000000000",
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "withdrawal",
+                        "amount": 0.01,
+                        "currency": "BTC",
+                        "status": "pending",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0.0001,
+                            "currency": "BTC",
+                            "rate": 0.0101010101010101
+                        },
+                        "comment": null,
+                        "internal": null
+                    }
+                ]
+            },
+            {
+                "description": "Crypto withdrawal with network and destination tag",
+                "method": "fetchWithdrawals",
+                "input": [
+                    "XRP",
+                    null,
+                    1
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "sn": "WTESTXRPTAG00001",
+                            "state": "DONE",
+                            "rejection_reason": null,
+                            "currency_symbol": "xrp",
+                            "amount": "25.0",
+                            "fee": "0.25",
+                            "created_at": "2026-10-07T16:45:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": "0000000000000000000000000000000000000000000000000000000000000002",
+                                "destination_address": "r00000000000000000000000000000000",
+                                "destination_tag": "87569",
+                                "network_code": "ripple"
+                            }
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sn": "WTESTXRPTAG00001",
+                            "state": "DONE",
+                            "rejection_reason": null,
+                            "currency_symbol": "xrp",
+                            "amount": "25.0",
+                            "fee": "0.25",
+                            "created_at": "2026-10-07T16:45:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": "0000000000000000000000000000000000000000000000000000000000000002",
+                                "destination_address": "r00000000000000000000000000000000",
+                                "destination_tag": "87569",
+                                "network_code": "ripple"
+                            }
+                        },
+                        "id": "WTESTXRPTAG00001",
+                        "txid": "0000000000000000000000000000000000000000000000000000000000000002",
+                        "timestamp": 1791391500000,
+                        "datetime": "2026-10-07T16:45:00.000Z",
+                        "network": "XRP",
+                        "address": "r00000000000000000000000000000000",
+                        "addressTo": "r00000000000000000000000000000000",
+                        "addressFrom": null,
+                        "tag": "87569",
+                        "tagTo": "87569",
+                        "tagFrom": null,
+                        "type": "withdrawal",
+                        "amount": 25,
+                        "currency": "XRP",
+                        "status": "ok",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0.25,
+                            "currency": "XRP",
+                            "rate": 0.0101010101010101
+                        },
+                        "comment": null,
+                        "internal": null
+                    }
+                ]
+            },
+            {
+                "description": "Crypto withdrawals awaiting the travel rule review and the confirmation",
+                "method": "fetchWithdrawals",
+                "input": [
+                    "BTC"
+                ],
+                "httpResponse": {
+                    "data": [
+                        {
+                            "sn": "WTESTCONFIRM0001",
+                            "state": "AWAITING_CONFIRMATION",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.02",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-09T08:15:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        },
+                        {
+                            "sn": "WTESTTRREVIEW001",
+                            "state": "AWAITING_TRAVEL_RULE_REVIEW",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.03",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-08T21:40:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "sn": "WTESTTRREVIEW001",
+                            "state": "AWAITING_TRAVEL_RULE_REVIEW",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.03",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-08T21:40:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        },
+                        "id": "WTESTTRREVIEW001",
+                        "txid": null,
+                        "timestamp": 1791495600000,
+                        "datetime": "2026-10-08T21:40:00.000Z",
+                        "network": "BTC",
+                        "address": "bc1q00000000000000000000000000000000000000",
+                        "addressTo": "bc1q00000000000000000000000000000000000000",
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "withdrawal",
+                        "amount": 0.03,
+                        "currency": "BTC",
+                        "status": "pending",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0.0001,
+                            "currency": "BTC",
+                            "rate": 0.00334448160535117
+                        },
+                        "comment": null,
+                        "internal": null
+                    },
+                    {
+                        "info": {
+                            "sn": "WTESTCONFIRM0001",
+                            "state": "AWAITING_CONFIRMATION",
+                            "rejection_reason": null,
+                            "currency_symbol": "btc",
+                            "amount": "0.02",
+                            "fee": "0.0001",
+                            "created_at": "2026-10-09T08:15:00.000Z",
+                            "details_crypto": {
+                                "transaction_id": null,
+                                "destination_address": "bc1q00000000000000000000000000000000000000",
+                                "network_code": "bitcoin"
+                            }
+                        },
+                        "id": "WTESTCONFIRM0001",
+                        "txid": null,
+                        "timestamp": 1791533700000,
+                        "datetime": "2026-10-09T08:15:00.000Z",
+                        "network": "BTC",
+                        "address": "bc1q00000000000000000000000000000000000000",
+                        "addressTo": "bc1q00000000000000000000000000000000000000",
+                        "addressFrom": null,
+                        "tag": null,
+                        "tagTo": null,
+                        "tagFrom": null,
+                        "type": "withdrawal",
+                        "amount": 0.02,
+                        "currency": "BTC",
+                        "status": "pending",
+                        "updated": null,
+                        "fee": {
+                            "cost": 0.0001,
+                            "currency": "BTC",
+                            "rate": 0.005025125628140703
+                        },
+                        "comment": null,
+                        "internal": null
+                    }
+                ]
+            }
         ],
         "fetchLedger": [
             {
@@ -1142,20 +2894,20 @@
                         "timestamp": 1734892939973,
                         "datetime": "2024-12-22T18:42:19.973Z",
                         "symbol": "BTC/BRL",
-                        "order": null,
+                        "order": "4971404189",
                         "type": null,
                         "side": "sell",
-                        "takerOrMaker": null,
+                        "takerOrMaker": "taker",
                         "price": 600000.000,
                         "amount": 1,
                         "cost": 600000.000,
                         "fee": {
-                            "currency": "brl",
+                            "currency": "BRL",
                             "cost": 3000
                         },
                         "fees": [
                             {
-                                "currency": "brl",
+                                "currency": "BRL",
                                 "cost": 3000
                             }
                         ],
@@ -1174,6 +2926,189 @@
                         }
                     }
                 ]
+            }
+        ],
+        "withdraw": [
+            {
+                "description": "Created crypto withdrawal, details in details_crypto",
+                "method": "withdraw",
+                "input": [
+                    "XRP",
+                    2,
+                    "r00000000000000000000000000000000",
+                    {
+                        "tag": "123456"
+                    }
+                ],
+                "httpResponse": {
+                    "sn": "WTESTCREATED0001",
+                    "state": "SUBMITTED",
+                    "currency_symbol": "xrp",
+                    "amount": "2",
+                    "fee": "0.25",
+                    "created_at": "2026-10-07T16:45:00.000Z",
+                    "details_crypto": {
+                        "transaction_id": null,
+                        "destination_address": "r00000000000000000000000000000000",
+                        "destination_tag": "123456",
+                        "network_code": "ripple"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "sn": "WTESTCREATED0001",
+                        "state": "SUBMITTED",
+                        "currency_symbol": "xrp",
+                        "amount": "2",
+                        "fee": "0.25",
+                        "created_at": "2026-10-07T16:45:00.000Z",
+                        "details_crypto": {
+                            "transaction_id": null,
+                            "destination_address": "r00000000000000000000000000000000",
+                            "destination_tag": "123456",
+                            "network_code": "ripple"
+                        }
+                    },
+                    "id": "WTESTCREATED0001",
+                    "txid": null,
+                    "timestamp": 1791391500000,
+                    "datetime": "2026-10-07T16:45:00.000Z",
+                    "network": "XRP",
+                    "address": "r00000000000000000000000000000000",
+                    "addressTo": "r00000000000000000000000000000000",
+                    "addressFrom": null,
+                    "tag": "123456",
+                    "tagTo": "123456",
+                    "tagFrom": null,
+                    "type": "withdrawal",
+                    "amount": 2,
+                    "currency": "XRP",
+                    "status": "pending",
+                    "updated": null,
+                    "fee": {
+                        "cost": 0.25,
+                        "currency": "XRP",
+                        "rate": 0.14285714285714285
+                    },
+                    "comment": null,
+                    "internal": null
+                }
+            },
+            {
+                "description": "Created crypto withdrawal, details at the root",
+                "method": "withdraw",
+                "input": [
+                    "XRP",
+                    2,
+                    "r00000000000000000000000000000000",
+                    {
+                        "tag": "123456"
+                    }
+                ],
+                "httpResponse": {
+                    "amount": "2",
+                    "currency_symbol": "xrp",
+                    "network_code": "ripple",
+                    "destination_address": "r00000000000000000000000000000000",
+                    "destination_tag": "123456"
+                },
+                "parsedResponse": {
+                    "info": {
+                        "amount": "2",
+                        "currency_symbol": "xrp",
+                        "network_code": "ripple",
+                        "destination_address": "r00000000000000000000000000000000",
+                        "destination_tag": "123456"
+                    },
+                    "id": null,
+                    "txid": null,
+                    "timestamp": null,
+                    "datetime": null,
+                    "network": "XRP",
+                    "address": "r00000000000000000000000000000000",
+                    "addressTo": "r00000000000000000000000000000000",
+                    "addressFrom": null,
+                    "tag": "123456",
+                    "tagTo": "123456",
+                    "tagFrom": null,
+                    "type": "withdrawal",
+                    "amount": 2,
+                    "currency": "XRP",
+                    "status": null,
+                    "updated": null,
+                    "fee": {
+                        "cost": 0,
+                        "currency": "XRP",
+                        "rate": 0
+                    },
+                    "comment": null,
+                    "internal": null
+                }
+            },
+            {
+                "description": "Created withdrawal whose sn starts with D keeps the withdrawal type",
+                "method": "withdraw",
+                "input": [
+                    "XRP",
+                    2,
+                    "r00000000000000000000000000000000",
+                    {
+                        "tag": "123456"
+                    }
+                ],
+                "httpResponse": {
+                    "sn": "DX12345ABCDEFG",
+                    "state": "SUBMITTED",
+                    "currency_symbol": "xrp",
+                    "amount": "2",
+                    "fee": "0.25",
+                    "created_at": "2026-10-07T16:45:00.000Z",
+                    "details_crypto": {
+                        "transaction_id": null,
+                        "destination_address": "r00000000000000000000000000000000",
+                        "destination_tag": "123456",
+                        "network_code": "ripple"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "sn": "DX12345ABCDEFG",
+                        "state": "SUBMITTED",
+                        "currency_symbol": "xrp",
+                        "amount": "2",
+                        "fee": "0.25",
+                        "created_at": "2026-10-07T16:45:00.000Z",
+                        "details_crypto": {
+                            "transaction_id": null,
+                            "destination_address": "r00000000000000000000000000000000",
+                            "destination_tag": "123456",
+                            "network_code": "ripple"
+                        }
+                    },
+                    "id": "DX12345ABCDEFG",
+                    "txid": null,
+                    "timestamp": 1791391500000,
+                    "datetime": "2026-10-07T16:45:00.000Z",
+                    "network": "XRP",
+                    "address": "r00000000000000000000000000000000",
+                    "addressTo": "r00000000000000000000000000000000",
+                    "addressFrom": null,
+                    "tag": "123456",
+                    "tagTo": "123456",
+                    "tagFrom": null,
+                    "type": "withdrawal",
+                    "amount": 2,
+                    "currency": "XRP",
+                    "status": "pending",
+                    "updated": null,
+                    "fee": {
+                        "cost": 0.25,
+                        "currency": "XRP",
+                        "rate": 0.14285714285714285
+                    },
+                    "comment": null,
+                    "internal": null
+                }
             }
         ]
     }

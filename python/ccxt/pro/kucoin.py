@@ -5,17 +5,17 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
-from ccxt.base.types import Any, Balances, Bool, Int, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, FundingRate, Trade
 from ccxt.async_support.base.ws.client import Client
-from typing import List
 from ccxt.base.errors import ExchangeError
+from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.precise import Precise
 
 
 class kucoin(ccxt.async_support.kucoin):
 
-    def describe(self) -> Any:
+    def describe(self) -> dict:
         return self.deep_extend(super(kucoin, self).describe(), {
             'has': {
                 'ws': True,
@@ -27,10 +27,12 @@ class kucoin(ccxt.async_support.kucoin):
                 'cancelOrdersWs': False,
                 'cancelAllOrdersWs': False,
                 'watchBidsAsks': True,
+                'watchFundingRate': True,
+                'watchMarkPrice': True,
                 'watchOrderBook': True,
                 'watchOrders': True,
                 'watchPosition': True,
-                'watchPositions': False,
+                'watchPositions': True,
                 'watchMyTrades': True,
                 'watchTickers': True,
                 'watchTicker': True,
@@ -39,13 +41,28 @@ class kucoin(ccxt.async_support.kucoin):
                 'watchOrderBookForSymbols': True,
                 'watchBalance': True,
                 'watchOHLCV': True,
+                'unWatchFundingRate': True,
+                'unWatchMarkPrice': True,
                 'unWatchTicker': True,
                 'unWatchOHLCV': True,
                 'unWatchOrderBook': True,
                 'unWatchTrades': True,
-                'unWatchhTradesForSymbols': True,
+                'unWatchTradesForSymbols': True,
+            },
+            'urls': {
+                # only for pro (uta) accounts
+                'api': {
+                    'ws': {
+                        'spot': 'wss://x-push-spot.kucoin.com',
+                        'futures': 'wss://x-push-futures.kucoin.com',
+                        'private': 'wss://wsapi-push.kucoin.com',
+                    },
+                },
             },
             'options': {
+                'utaToken': None,
+                'utaTokenLastUpdate': 0,
+                'utaTokenRefreshInterval': 1000 * 60 * 60 * 24,  # 24 hours
                 'tradesLimit': 1000,
                 'watchTicker': {
                     'spotMethod': '/market/snapshot',  # '/market/ticker'
@@ -53,6 +70,7 @@ class kucoin(ccxt.async_support.kucoin):
                 'watchOrderBook': {
                     'snapshotDelay': 5,
                     'snapshotMaxRetries': 3,
+                    'utaDepth': 'increment',  # '1', '5', '50' or 'increment'
                     'spotMethod': '/market/level2',  # '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50'
                     'contractMethod': '/contractMarket/level2',  # '/contractMarket/level2Depth5' or '/contractMarket/level2Depth20'
                 },
@@ -60,12 +78,16 @@ class kucoin(ccxt.async_support.kucoin):
                     'spotMethod': '/spotMarket/tradeOrders',  # or '/spot/tradeFills'
                 },
                 'watchBalance': {
-                    'fetchBalanceSnapshot': True,  # or False
+                    'fetchBalanceSnapshot': True,  # or false
                     'awaitBalanceSnapshot': True,  # whether to wait for the balance snapshot before providing updates
                 },
                 'watchPosition': {
-                    'fetchPositionSnapshot': True,  # or False
+                    'fetchPositionSnapshot': True,  # or false
                     'awaitPositionSnapshot': True,  # whether to wait for the position snapshot before providing updates
+                },
+                'watchPositions': {
+                    'fetchPositionsSnapshot': True,  # or false
+                    'awaitPositionsSnapshot': True,  # whether to wait for the positions snapshot before providing updates
                 },
             },
             'streaming': {
@@ -76,8 +98,10 @@ class kucoin(ccxt.async_support.kucoin):
             },
         })
 
-    async def negotiate(self, privateChannel, isFuturesMethod=False, params={}):
-        connectId = 'private' if privateChannel else 'public'
+    async def negotiate(self, privateChannel: bool, isFuturesMethod: bool = False, params: dict = {}) -> str:
+        connectId = 'public'
+        if privateChannel:
+            connectId = 'private'
         if isFuturesMethod:
             connectId += 'Futures'
         urls = self.safe_dict(self.options, 'urls', {})
@@ -92,8 +116,8 @@ class kucoin(ccxt.async_support.kucoin):
         future = urls[connectId]
         return await future
 
-    async def negotiate_helper(self, privateChannel, connectId, params={}):
-        response = None
+    async def negotiate_helper(self, privateChannel: object, connectId: str, params: dict = {}) -> Str:
+        response: dict
         try:
             if connectId == 'private':
                 response = await self.privatePostBulletPrivate(params)
@@ -106,7 +130,7 @@ class kucoin(ccxt.async_support.kucoin):
                 #                     "pingInterval":  50000,
                 #                     "endpoint": "wss://push-private.kucoin.com/endpoint",
                 #                     "protocol": "websocket",
-                #                     "encrypt": True,
+                #                     "encrypt": true,
                 #                     "pingTimeout": 10000
                 #                 }
                 #             ],
@@ -125,6 +149,8 @@ class kucoin(ccxt.async_support.kucoin):
             firstInstanceServer = self.safe_dict(instanceServers, 0)
             pingInterval = self.safe_integer(firstInstanceServer, 'pingInterval')
             endpoint = self.safe_string(firstInstanceServer, 'endpoint')
+            if endpoint is None:
+                raise ExchangeError(self.id + ' negotiate() response has no websocket endpoint')
             token = self.safe_string(data, 'token')
             result = endpoint + '?' + self.urlencode({
                 'token': token,
@@ -135,21 +161,22 @@ class kucoin(ccxt.async_support.kucoin):
             client.keepAlive = pingInterval
             return result
         except Exception as e:
-            future = self.safe_value(self.options['urls'], connectId)
+            urls = self.safe_dict(self.options, 'urls', {})
+            future = self.safe_value(urls, connectId)
             future.reject(e)
-            del self.options['urls'][connectId]
+            self.options['urls'] = self.omit(urls, connectId)
         return None
 
-    def request_id(self):
+    def request_id(self) -> int:
         self.lock_id()
         requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
         self.options['requestId'] = requestId
         self.unlock_id()
         return requestId
 
-    async def subscribe(self, url, messageHash, subscriptionHash, params={}, subscription=None):
+    async def subscribe(self, url: str, messageHash: str, subscriptionHash: str, params: dict = {}, subscription: dict = None):
         requestId = str(self.request_id())
-        request: dict = {
+        request = {
             'id': requestId,
             'type': 'subscribe',
             'topic': subscriptionHash,
@@ -161,12 +188,97 @@ class kucoin(ccxt.async_support.kucoin):
             client.subscriptions[requestId] = subscriptionHash
         return await self.watch(url, messageHash, message, subscriptionHash, subscription)
 
-    async def un_subscribe(self, url, messageHash, topic, subscriptionHash, params={}, subscription: dict = None):
-        return await self.un_subscribe_multiple(url, [messageHash], topic, [subscriptionHash], params, subscription)
-
-    async def subscribe_multiple(self, url, messageHashes, topic, subscriptionHashes, params={}, subscription=None):
+    async def subscribe_public_uta(self, messageHash: str, channel: str, symbol: str, params: dict = {}, subscription: dict = None):
         requestId = str(self.request_id())
-        request: dict = {
+        market = self.market(symbol)
+        urlType = 'spot'
+        if self.safe_bool(market, 'contract', False):
+            urlType = 'futures'
+        tradeType = urlType.upper()
+        action = 'subscribe'
+        if subscription is not None:
+            unsubscribe = self.safe_bool(subscription, 'unsubscribe', False)
+            action = 'unsubscribe' if (unsubscribe) else action
+        request = {
+            'id': requestId,
+            'action': action,
+            'channel': channel,
+            'tradeType': tradeType,
+            'symbol': market['id'],
+        }
+        message = self.extend(request, params)
+        url = self.safe_string(self.urls['api']['ws'], urlType)
+        client = self.client(url)
+        if not (messageHash in client.subscriptions):
+            client.subscriptions[requestId] = messageHash
+        return await self.watch(url, messageHash, message, messageHash, subscription)
+
+    async def subscribe_private_uta(self, messageHashes: list[str], subscribeHash: str, channel: str, symbol: Str = None, params: dict = {}, subscription: dict = None):
+        self.check_required_credentials()
+        requestId = str(self.request_id())
+        action = 'subscribe'
+        if subscription is not None:
+            unsubscribe = self.safe_bool(subscription, 'unsubscribe', False)
+            action = 'unsubscribe' if (unsubscribe) else action
+        request = {
+            'id': requestId,
+            'action': action,
+            'channel': channel,
+        }
+        if symbol is not None:
+            market = self.market(symbol)
+            request['symbol'] = market['id']
+        message = self.extend(request, params)
+        url = await self.get_uta_url()
+        client = self.client(url)
+        if not (subscribeHash in client.subscriptions):
+            client.subscriptions[requestId] = subscribeHash
+        return await self.watch_multiple(url, messageHashes, message, [subscribeHash], subscription)
+
+    async def get_uta_url(self) -> str:
+        utaToken = await self.authenticate_uta()
+        wsUrl = self.safe_string(self.urls['api']['ws'], 'private')
+        if wsUrl is None:
+            raise ExchangeError(self.id + ' getUtaUrl() has no private websocket url')
+        if utaToken is None:
+            raise AuthenticationError(self.id + ' getUtaUrl() could not obtain a private websocket token')
+        return wsUrl + '?token=' + utaToken
+
+    async def authenticate_uta(self) -> Str:
+        self.check_required_credentials()
+        utaToken = self.safe_string(self.options, 'utaToken')
+        lastUpdate = self.safe_integer(self.options, 'utaTokenLastUpdate', 0)
+        refreshInterval = self.safe_integer(self.options, 'utaTokenRefreshInterval', 86400000)  # 24 hours
+        now = self.milliseconds()
+        expired = (now - lastUpdate) >= refreshInterval
+        messageHash = 'utaToken'
+        url = self.safe_string(self.urls['api']['ws'], 'private', '')
+        client = self.client(url)
+        if (utaToken is None) or expired:
+            if messageHash in client.futures:
+                # wait the existing future if it's already being fetched by another call
+                await client.future(messageHash)
+            else:
+                # fetch new token and store the future to the .futures to prevent concurrent fetches
+                client.future(messageHash)
+                try:
+                    response = await self.privatePostBulletPrivate({'version': 'v2'})
+                    data = self.safe_dict(response, 'data', {})
+                    utaTokenString = self.safe_string(data, 'token')
+                    self.options['utaTokenLastUpdate'] = now
+                    self.options['utaToken'] = utaTokenString
+                    client.resolve(utaTokenString, messageHash)
+                except Exception as e:
+                    self.options['utaToken'] = None
+                    client.reject(e, messageHash)
+        return self.safe_string(self.options, 'utaToken')
+
+    def un_subscribe(self, url: str, messageHash: str, topic: str, subscriptionHash: str, params: dict = {}, subscription: dict = None) -> object:
+        return self.un_subscribe_multiple(url, [messageHash], topic, [subscriptionHash], params, subscription)
+
+    async def subscribe_multiple(self, url: str, messageHashes: list[str], topic: str, subscriptionHashes: list[str], params: dict = {}, subscription: dict = None):
+        requestId = str(self.request_id())
+        request = {
             'id': requestId,
             'type': 'subscribe',
             'topic': topic,
@@ -175,14 +287,14 @@ class kucoin(ccxt.async_support.kucoin):
         message = self.extend(request, params)
         client = self.client(url)
         for i in range(0, len(subscriptionHashes)):
-            subscriptionHash = subscriptionHashes[i]
+            subscriptionHash = self.safe_string(subscriptionHashes, i, '')
             if not (subscriptionHash in client.subscriptions):
                 client.subscriptions[requestId] = subscriptionHash
         return await self.watch_multiple(url, messageHashes, message, subscriptionHashes, subscription)
 
-    async def un_subscribe_multiple(self, url, messageHashes, topic, subscriptionHashes, params={}, subscription: dict = None):
+    async def un_subscribe_multiple(self, url: str, messageHashes: list[str], topic: str, subscriptionHashes: list[str], params: dict = {}, subscription: dict = None):
         requestId = str(self.request_id())
-        request: dict = {
+        request = {
             'id': requestId,
             'type': 'unsubscribe',
             'topic': topic,
@@ -193,125 +305,194 @@ class kucoin(ccxt.async_support.kucoin):
             subscription[requestId] = requestId
         client = self.client(url)
         for i in range(0, len(subscriptionHashes)):
-            subscriptionHash = subscriptionHashes[i]
+            subscriptionHash = self.safe_string(subscriptionHashes, i, '')
             if not (subscriptionHash in client.subscriptions):
                 client.subscriptions[requestId] = subscriptionHash
         return await self.watch_multiple(url, messageHashes, message, subscriptionHashes, subscription)
 
-    async def watch_ticker(self, symbol: str, params={}) -> Ticker:
+    async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
 
         https://www.kucoin.com/docs-new/3470063w0
         https://www.kucoin.com/docs-new/3470081w0
+        https://www.kucoin.com/docs-new/3470222w0
 
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.uta]: set to True for the unified trading account(uta), default is False
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
+        messageHash = 'ticker:' + symbolValue
+        uta, paramsUta = self.handle_option_bool_and_params(params, 'watchTicker', 'uta', False)
+        if uta:
+            messageHash = 'uta:' + messageHash
+            channel = 'ticker'
+            return await self.subscribe_public_uta(messageHash, channel, symbolValue, paramsUta)
         isFuturesMethod = market['contract']
         url = await self.negotiate(False, isFuturesMethod)
-        method = '/market/snapshot'
-        if isFuturesMethod:
-            method = '/contractMarket/ticker'
-        else:
-            method, params = self.handle_option_and_params(params, 'watchTicker', 'spotMethod', method)
-        topic = method + ':' + market['id']
-        messageHash = 'ticker:' + symbol
-        return await self.subscribe(url, messageHash, topic, params)
+        spotMethod, paramsSpotMethod = self.handle_option_string_and_params(paramsUta, 'watchTicker', 'spotMethod', '/market/snapshot')
+        query = paramsUta if (isFuturesMethod is True) else paramsSpotMethod
+        tickerMarketId = self.safe_string(market, 'id', '')
+        topic = '/contractMarket/ticker:' + tickerMarketId
+        if isFuturesMethod is not True:
+            topic = spotMethod + ':' + tickerMarketId
+        return await self.subscribe(url, messageHash, topic, query)
 
-    async def un_watch_ticker(self, symbol: str, params={}) -> Ticker:
+    async def un_watch_ticker(self, symbol: str, params: dict = {}):
         """
         unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
 
         https://www.kucoin.com/docs-new/3470063w0
         https://www.kucoin.com/docs-new/3470081w0
+        https://www.kucoin.com/docs-new/3470222w0
 
         :param str symbol: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.uta]: set to True for the unified trading account(uta), default is False
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         isFuturesMethod = market['contract']
-        url = await self.negotiate(False, isFuturesMethod)
-        method = '/market/snapshot'
-        if isFuturesMethod:
-            method = '/contractMarket/ticker'
-        else:
-            method, params = self.handle_option_and_params(params, 'watchTicker', 'spotMethod', method)
-        topic = method + ':' + market['id']
-        messageHash = 'unsubscribe:ticker:' + symbol
-        subMessageHash = 'ticker:' + symbol
+        uta, paramsUta = self.handle_option_bool_and_params(params, 'unWatchTicker', 'uta', False)
         subscription = {
+            'symbols': [symbolValue],
+            'topic': 'ticker',
+            'unsubscribe': True,
+        }
+        subMessageHash = 'ticker:' + symbolValue
+        if uta:
+            subMessageHash = 'uta:' + subMessageHash
+            subscription['subMessageHashes'] = [subMessageHash]
+            utaMessageHash = 'unsubscribe:' + subMessageHash
+            subscription['messageHashes'] = [utaMessageHash]
+            return await self.subscribe_public_uta(utaMessageHash, 'ticker', symbolValue, paramsUta, subscription)
+        else:
+            url = await self.negotiate(False, isFuturesMethod)
+            spotMethod, paramsSpotMethod = self.handle_option_string_and_params(paramsUta, 'watchTicker', 'spotMethod', '/market/snapshot')
+            query = paramsUta if (isFuturesMethod is True) else paramsSpotMethod
+            tickerMarketId = self.safe_string(market, 'id', '')
+            topic = '/contractMarket/ticker:' + tickerMarketId
+            if isFuturesMethod is not True:
+                topic = spotMethod + ':' + tickerMarketId
+            messageHash = 'unsubscribe:' + subMessageHash
+            subscription['messageHashes'] = [messageHash, topic]
+            subscription['subMessageHashes'] = [subMessageHash, topic]
+            return await self.un_subscribe(url, messageHash, topic, subMessageHash, query, subscription)
             # we have to add the topic to the messageHashes and subMessageHashes
             # because handleSubscriptionStatus needs them to remove the subscription from the client
             # without them subscription would never be removed and re-subscribe would fail because of duplicate subscriptionHash
-            'messageHashes': [messageHash, topic],
-            'subMessageHashes': [subMessageHash, topic],
-            'topic': 'ticker',
-            'unsubscribe': True,
-            'symbols': [symbol],
-        }
-        return await self.un_subscribe(url, messageHash, topic, subMessageHash, params, subscription)
 
-    async def watch_tickers(self, symbols: Strings = None, params={}) -> Tickers:
+    async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
 
         https://www.kucoin.com/docs-new/3470063w0
         https://www.kucoin.com/docs-new/3470064w0
         https://www.kucoin.com/docs-new/3470081w0
+        https://www.kucoin.com/docs-new/3470222w0
 
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
         :param str[] symbols: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.method]: *spot markets only* either '/market/snapshot' or '/market/ticker' default is '/market/ticker'
+        :param boolean [params.uta]: set to True for the unified trading account(uta), default is False
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        await self.load_markets()
-        symbols = self.market_symbols(symbols, None, True, True)
-        firstMarket = self.get_market_from_symbols(symbols)
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('watchTickers', firstMarket, params)
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, True, True)
+        firstMarket = self.get_market_from_symbols(symbolsNormalized)
+        marketType, paramsMarketType = self.handle_market_type_and_params('watchTickers', firstMarket, params)
+        uta, paramsUta = self.handle_option_bool_and_params(paramsMarketType, 'watchTickers', 'uta', False)
         isFuturesMethod = (marketType != 'spot') and (marketType != 'margin')
-        if isFuturesMethod and symbols is None:
-            raise ArgumentsRequired(self.id + ' watchTickers() requires a list of symbols for ' + marketType + ' markets')
+        if (isFuturesMethod or uta) and symbolsNormalized is None:
+            raise ArgumentsRequired(self.id + ' watchTickers() requires a list of symbols for ' + marketType + ' markets and unified trading account (uta)')
         messageHash = 'tickers'
-        method = '/market/ticker'
+        spotMethod, paramsSpotMethod = self.handle_option_string_and_params_2(paramsUta, 'watchTickers', 'method', 'spotMethod', '/market/ticker')
+        method = spotMethod
         if isFuturesMethod:
             method = '/contractMarket/ticker'
-        else:
-            method, params = self.handle_option_and_params_2(params, 'watchTickers', 'method', 'spotMethod', method)
+        query = paramsSpotMethod
+        if isFuturesMethod:
+            query = paramsUta
         messageHashes = []
         topics = []
-        if symbols is not None:
-            for i in range(0, len(symbols)):
-                symbol = symbols[i]
+        if symbolsNormalized is not None:
+            for i in range(0, len(symbolsNormalized)):
+                symbol = symbolsNormalized[i]
                 messageHashes.append('ticker:' + symbol)
                 market = self.market(symbol)
-                topics.append(method + ':' + market['id'])
+                topics.append(method + ':' + self.safe_string(market, 'id', ''))
         url = await self.negotiate(False, isFuturesMethod)
-        tickers = None
-        if symbols is None:
+        tickers: Tickers
+        if symbolsNormalized is None:
             allTopic = method + ':all'
-            tickers = await self.subscribe(url, messageHash, allTopic, params)
+            tickers = await self.subscribe(url, messageHash, allTopic, query)
             if self.newUpdates:
                 return tickers
         else:
-            marketIds = self.market_ids(symbols)
+            marketIds = self.market_ids(symbolsNormalized)
             symbolsTopic = method + ':' + ','.join(marketIds)
-            tickers = await self.subscribe_multiple(url, messageHashes, symbolsTopic, topics, params)
+            tickers = await self.subscribe_multiple(url, messageHashes, symbolsTopic, topics, query)
             if self.newUpdates:
-                newDict: dict = {}
-                newDict[tickers['symbol']] = tickers
+                newDict = {}
+                tickersSymbol = self.safe_string(tickers, 'symbol')
+                if tickersSymbol is not None:
+                    newDict[tickersSymbol] = tickers
                 return newDict
-        return self.filter_by_array(self.tickers, 'symbol', symbols)
+        return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
 
-    def handle_ticker(self, client: Client, message):
+    async def subscribe_public_multiple_uta(self, messageHashes: list[str], channel: str, symbols: list[str], params: dict = {}, subscription: dict = None):
+        requestId = str(self.request_id())
+        market = self.get_market_from_symbols(symbols)
+        isContract = self.safe_bool(market, 'contract', False)
+        urlType = 'spot'
+        if isContract:
+            urlType = 'futures'
+        tradeType = urlType.upper()
+        action = 'subscribe'
+        if subscription is not None:
+            unsubscribe = self.safe_bool(subscription, 'unsubscribe', False)
+            action = 'unsubscribe' if (unsubscribe) else action
+        request = {
+            'id': requestId,
+            'action': action,
+            'channel': channel,
+            'tradeType': tradeType,
+            'symbols': self.market_ids(symbols),
+        }
+        message = self.extend(request, params)
+        url = self.safe_string(self.urls['api']['ws'], urlType)
+        client = self.client(url)
+        messageHashWithSymbols = channel + ':' + ','.join(symbols)
+        if not (messageHashWithSymbols in client.subscriptions):
+            client.subscriptions[requestId] = messageHashWithSymbols
+        return await self.watch_multiple(url, messageHashes, message, messageHashes, subscription)
+
+    async def watch_uta_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, False, True)
+        messageHash = 'uta:ticker'
+        messageHashes = []
+        for i in range(0, len((symbolsNormalized))):
+            symbol = self.safe_string(symbolsNormalized, i)
+            market = self.market(symbol)
+            subMessageHash = messageHash + ':' + self.safe_string(market, 'symbol', '')
+            messageHashes.append(subMessageHash)
+        tickers = await self.subscribe_public_multiple_uta(messageHashes, 'ticker', symbolsNormalized, params)
+        if self.newUpdates:
+            return tickers
+        return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
+
+    def handle_ticker(self, client: Client, message: dict):
         #
         # market/snapshot
         #
@@ -322,12 +503,12 @@ class kucoin(ccxt.async_support.kucoin):
         #         "data": {
         #             "sequence": "1545896669291",
         #             "data": {
-        #                 "trading": True,
+        #                 "trading": true,
         #                 "symbol": "KCS-BTC",
         #                 "buy": 0.00011,
         #                 "sell": 0.00012,
         #                 "sort": 100,
-        #                 "volValue": 3.13851792584,  # total
+        #                 "volValue": 3.13851792584, // total
         #                 "baseCurrency": "KCS",
         #                 "market": "BTC",
         #                 "quoteCurrency": "BTC",
@@ -371,17 +552,17 @@ class kucoin(ccxt.async_support.kucoin):
         #     "subject": "ticker",
         #     "topic": "/contractMarket/ticker:XBTUSDM",
         #     "data": {
-        #         "symbol": "XBTUSDM",  #Market of the symbol
-        #         "sequence": 45,  #Sequence number which is used to judge the continuity of the pushed messages
-        #         "side": "sell",  #Transaction side of the last traded taker order
-        #         "price": "3600.0",  #Filled price
-        #         "size": 16,  #Filled quantity
-        #         "tradeId": "5c9dcf4170744d6f5a3d32fb",  #Order ID
-        #         "bestBidSize": 795,  #Best bid size
-        #         "bestBidPrice": "3200.0",  #Best bid
-        #         "bestAskPrice": "3600.0",  #Best ask size
-        #         "bestAskSize": 284,  #Best ask
-        #         "ts": 1553846081210004941  #Filled time - nanosecond
+        #         "symbol": "XBTUSDM", //Market of the symbol
+        #         "sequence": 45, //Sequence number which is used to judge the continuity of the pushed messages
+        #         "side": "sell", //Transaction side of the last traded taker order
+        #         "price": "3600.0", //Filled price
+        #         "size": 16, //Filled quantity
+        #         "tradeId": "5c9dcf4170744d6f5a3d32fb", //Order ID
+        #         "bestBidSize": 795, //Best bid size
+        #         "bestBidPrice": "3200.0", //Best bid
+        #         "bestAskPrice": "3600.0", //Best ask size
+        #         "bestAskSize": 284, //Best ask
+        #         "ts": 1553846081210004941 //Filled time - nanosecond
         #     }
         #    }
         #
@@ -399,37 +580,36 @@ class kucoin(ccxt.async_support.kucoin):
                 market = self.safe_market(marketId, market, '-')
             data = self.safe_dict(message, 'data', {})
             rawTicker = self.safe_dict(data, 'data', data)
-            ticker = self.parse_ticker(rawTicker, market)
-            symbol = ticker['symbol']
+            ticker = self.parseSpotOrUtaTicker(rawTicker, market)
+            symbol = self.safe_string(ticker, 'symbol', '')
             self.tickers[symbol] = ticker
-            messageHash = 'ticker:' + symbol
-            client.resolve(ticker, messageHash)
+            client.resolve(ticker, 'ticker:' + symbol)
             # watchTickers
-            allTickers: dict = {}
+            allTickers = {}
             allTickers[symbol] = ticker
             client.resolve(allTickers, 'tickers')
         else:
             self.handle_contract_ticker(client, message)
 
-    def handle_contract_ticker(self, client: Client, message):
+    def handle_contract_ticker(self, client: Client, message: dict):
         #
-        # ticker(v1)
+        # ticker (v1)
         #
         #    {
         #     "subject": "ticker",
         #     "topic": "/contractMarket/ticker:XBTUSDM",
         #     "data": {
-        #         "symbol": "XBTUSDM",  #Market of the symbol
-        #         "sequence": 45,  #Sequence number which is used to judge the continuity of the pushed messages
-        #         "side": "sell",  #Transaction side of the last traded taker order
-        #         "price": "3600.0",  #Filled price
-        #         "size": 16,  #Filled quantity
-        #         "tradeId": "5c9dcf4170744d6f5a3d32fb",  #Order ID
-        #         "bestBidSize": 795,  #Best bid size
-        #         "bestBidPrice": "3200.0",  #Best bid
-        #         "bestAskPrice": "3600.0",  #Best ask size
-        #         "bestAskSize": 284,  #Best ask
-        #         "ts": 1553846081210004941  #Filled time - nanosecond
+        #         "symbol": "XBTUSDM", //Market of the symbol
+        #         "sequence": 45, //Sequence number which is used to judge the continuity of the pushed messages
+        #         "side": "sell", //Transaction side of the last traded taker order
+        #         "price": "3600.0", //Filled price
+        #         "size": 16, //Filled quantity
+        #         "tradeId": "5c9dcf4170744d6f5a3d32fb", //Order ID
+        #         "bestBidSize": 795, //Best bid size
+        #         "bestBidPrice": "3200.0", //Best bid
+        #         "bestAskPrice": "3600.0", //Best ask size
+        #         "bestAskSize": 284, //Best ask
+        #         "ts": 1553846081210004941 //Filled time - nanosecond
         #     }
         #    }
         #
@@ -438,10 +618,80 @@ class kucoin(ccxt.async_support.kucoin):
         market = self.safe_market(marketId, None, '-')
         ticker = self.parse_ticker(data, market)
         self.tickers[market['symbol']] = ticker
-        messageHash = 'ticker:' + market['symbol']
-        client.resolve(ticker, messageHash)
+        client.resolve(ticker, 'ticker:' + self.safe_string(market, 'symbol', ''))
 
-    async def watch_bids_asks(self, symbols: Strings = None, params={}) -> Tickers:
+    def handle_uta_ticker(self, client: Client, message: dict):
+        #
+        # watchTicker
+        #     {
+        #         "T": "ticker.SPOT",
+        #         "P": "1774100940787520626",
+        #         "d": {
+        #             "A": "0.5972689",
+        #             "B": "23.3114947",
+        #             "E": 20310552932,
+        #             "M": "1774100940780000000",
+        #             "S": "SELL",
+        #             "a": "2155.55",
+        #             "b": "2155.54",
+        #             "l": "2155.54",
+        #             "q": "0.0001529",
+        #             "s": "ETH-USDT"
+        #         }
+        #     }
+        #
+        # watchMarkPrice
+        #     {
+        #         "T": "mark-price",
+        #         "P": "1782834987171570181",
+        #         "d": {
+        #             "s": "ETHUSDTM",
+        #             "mp": "1569.15",
+        #             "ip": "1569.87",
+        #             "oi": "50541824",
+        #             "ts": 1782834987000
+        #         }
+        #     }
+        #
+        data = self.safe_dict(message, 'd', {})
+        marketId = self.safe_string(data, 's')
+        market = self.safe_market(marketId)
+        ticker = self.parse_ws_uta_ticker(data, market)
+        self.tickers[market['symbol']] = ticker
+        client.resolve(ticker, 'uta:ticker:' + self.safe_string(market, 'symbol', ''))
+
+    def parse_ws_uta_ticker(self, ticker: dict, market: Market = None) -> Ticker:
+        symbol = self.safe_string(market, 'symbol')
+        marketResolved = self.safe_market(symbol, market)
+        timestamp = self.safe_integer(ticker, 'ts')
+        if timestamp is None:
+            timestamp = self.safe_integer_product(ticker, 'M', 0.000001)
+        return self.safe_ticker({
+            'symbol': symbol,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'high': None,
+            'low': None,
+            'bid': self.safe_string(ticker, 'a'),
+            'bidVolume': self.safe_string(ticker, 'A'),
+            'ask': self.safe_string(ticker, 'b'),
+            'askVolume': self.safe_string(ticker, 'B'),
+            'vwap': None,
+            'open': None,
+            'close': None,
+            'last': self.safe_string(ticker, 'l'),
+            'previousClose': None,
+            'change': None,
+            'percentage': None,
+            'average': None,
+            'baseVolume': None,
+            'quoteVolume': None,
+            'markPrice': self.safe_string(ticker, 'mp'),
+            'indexPrice': self.safe_string(ticker, 'ip'),
+            'info': ticker,
+        }, marketResolved)
+
+    async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
 
         https://www.kucoin.com/docs-new/3470067w0
@@ -452,36 +702,40 @@ class kucoin(ccxt.async_support.kucoin):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False, True, False)
-        firstMarket = self.get_market_from_symbols(symbols)
-        isFuturesMethod = firstMarket['contract']
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, False, True, False)
+        firstMarket = self.get_market_from_symbols(symbolsNormalized)
+        isFuturesMethod = self.safe_bool(firstMarket, 'contract', False)
         channelName = '/spotMarket/level1:'
         if isFuturesMethod:
             channelName = '/contractMarket/tickerV2:'
-        ticker = await self.watch_multi_helper('watchBidsAsks', channelName, symbols, params)
+        ticker = await self.watch_multi_helper('watchBidsAsks', channelName, isFuturesMethod, symbolsNormalized, params)
         if self.newUpdates:
-            tickers: dict = {}
-            tickers[ticker['symbol']] = ticker
+            tickers = {}
+            tickerSymbol = self.safe_string(ticker, 'symbol')
+            if tickerSymbol is not None:
+                tickers[tickerSymbol] = ticker
             return tickers
-        return self.filter_by_array(self.bidsasks, 'symbol', symbols)
+        return self.filter_by_array(self.bidsasks, 'symbol', symbolsNormalized)
 
-    async def watch_multi_helper(self, methodName, channelName: str, symbols: Strings = None, params={}):
-        await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False, True, False)
-        length = len(symbols)
+    async def watch_multi_helper(self, methodName: str, channelName: str, isFuturesChannel: bool, symbols: Strings = None, params: dict = {}) -> Ticker:
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, False, True, False)
+        length = (len(symbolsNormalized))
         if length > 100:
             raise ArgumentsRequired(self.id + ' ' + methodName + '() accepts a maximum of 100 symbols')
         messageHashes = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len((symbolsNormalized))):
+            symbol = (symbolsNormalized)[i]
             market = self.market(symbol)
             messageHashes.append('bidask@' + market['symbol'])
-        url = await self.negotiate(False)
-        marketIds = self.market_ids(symbols)
-        joined = ','.join(marketIds)
+        url = await self.negotiate(False, isFuturesChannel)
+        marketIds = self.market_ids(symbolsNormalized)
+        joined = ','.join((marketIds))
         requestId = str(self.request_id())
-        request: dict = {
+        request = {
             'id': requestId,
             'type': 'subscribe',
             'topic': channelName + joined,
@@ -490,7 +744,7 @@ class kucoin(ccxt.async_support.kucoin):
         message = self.extend(request, params)
         return await self.watch_multiple(url, messageHashes, message, messageHashes)
 
-    def handle_bid_ask(self, client: Client, message):
+    def handle_bid_ask(self, client: Client, message: dict):
         #
         # arrives one symbol dict
         #
@@ -498,8 +752,8 @@ class kucoin(ccxt.async_support.kucoin):
         #         topic: '/spotMarket/level1:ETH-USDT',
         #         type: 'message',
         #         data: {
-        #             asks: ['3347.42', '2.0778387'],
-        #             bids: ['3347.41', '6.0411697'],
+        #             asks: [ '3347.42', '2.0778387' ],
+        #             bids: [ '3347.41', '6.0411697' ],
         #             timestamp: 1712231142085
         #         },
         #         subject: 'level1'
@@ -510,28 +764,28 @@ class kucoin(ccxt.async_support.kucoin):
         #   "subject": "tickerV2",
         #   "topic": "/contractMarket/tickerV2:XBTUSDM",
         #   "data": {
-        #     "symbol": "XBTUSDM",  #Market of the symbol
-        #     "bestBidSize": 795,  # Best bid size
-        #     "bestBidPrice": 3200.0,  # Best bid
-        #     "bestAskPrice": 3600.0,  # Best ask
-        #     "bestAskSize": 284,  # Best ask size
-        #     "ts": 1553846081210004941  # Filled time - nanosecond
+        #     "symbol": "XBTUSDM", //Market of the symbol
+        #     "bestBidSize": 795, // Best bid size
+        #     "bestBidPrice": 3200.0, // Best bid
+        #     "bestAskPrice": 3600.0, // Best ask
+        #     "bestAskSize": 284, // Best ask size
+        #     "ts": 1553846081210004941 // Filled time - nanosecond
         #   }
         # }
         #
         parsedTicker = self.parse_ws_bid_ask(message)
-        symbol = parsedTicker['symbol']
+        symbol = self.safe_string(parsedTicker, 'symbol', '')
         self.bidsasks[symbol] = parsedTicker
         messageHash = 'bidask@' + symbol
         client.resolve(parsedTicker, messageHash)
 
-    def parse_ws_bid_ask(self, ticker, market=None):
+    def parse_ws_bid_ask(self, ticker: dict, market: Market = None) -> Ticker:
         topic = self.safe_string(ticker, 'topic')
         if topic.find('contractMarket') < 0:
             parts = topic.split(':')
-            marketId = parts[1]
-            market = self.safe_market(marketId, market)
-            symbol = self.safe_string(market, 'symbol')
+            marketId = self.safe_string(parts, 1)
+            marketResolved = self.safe_market(marketId, market)
+            symbol = self.safe_string(marketResolved, 'symbol')
             data = self.safe_dict(ticker, 'data', {})
             ask = self.safe_list(data, 'asks', [])
             bid = self.safe_list(data, 'bids', [])
@@ -545,13 +799,13 @@ class kucoin(ccxt.async_support.kucoin):
                 'bid': self.safe_number(bid, 0),
                 'bidVolume': self.safe_number(bid, 1),
                 'info': ticker,
-            }, market)
+            }, marketResolved)
         else:
             # futures
             data = self.safe_dict(ticker, 'data', {})
             marketId = self.safe_string(data, 'symbol')
-            market = self.safe_market(marketId, market)
-            symbol = self.safe_string(market, 'symbol')
+            marketResolved = self.safe_market(marketId, market)
+            symbol = self.safe_string(marketResolved, 'symbol')
             timestamp = self.safe_integer_product(data, 'ts', 0.000001)
             return self.safe_ticker({
                 'symbol': symbol,
@@ -562,77 +816,106 @@ class kucoin(ccxt.async_support.kucoin):
                 'bid': self.safe_number(data, 'bestBidPrice'),
                 'bidVolume': self.safe_number(data, 'bestBidSize'),
                 'info': ticker,
-            }, market)
+            }, marketResolved)
 
-    async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params={}) -> List[list]:
+    async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
         https://www.kucoin.com/docs-new/3470071w0
         https://www.kucoin.com/docs-new/3470086w0
+        https://www.kucoin.com/docs-new/3470223w0
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns int[][]: A list of candles ordered, open, high, low, close, volume
+        :param boolean [params.uta]: set to True for the unified trading account(uta), default is False
+        :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        isFuturesMethod = market['contract']
-        url = await self.negotiate(False, isFuturesMethod)
+        symbolValue = self.safe_string(market, 'symbol', '')
         period = self.safe_string(self.timeframes, timeframe, timeframe)
-        channelName = '/market/candles:'
-        if isFuturesMethod:
-            channelName = '/contractMarket/limitCandle:'
-        topic = channelName + market['id'] + '_' + period
-        messageHash = 'candles:' + symbol + ':' + timeframe
-        ohlcv = await self.subscribe(url, messageHash, topic, params)
+        messageHash = 'candles:' + symbolValue + ':' + timeframe
+        uta, paramsUta = self.handle_option_bool_and_params(params, 'watchOHLCV', 'uta', False)
+        ohlcv = None
+        if uta:
+            channel = 'kline'
+            messageHash = 'uta:' + messageHash
+            extendedParams = {
+                'interval': period,
+            }
+            ohlcv = await self.subscribe_public_uta(messageHash, channel, symbolValue, self.extend(extendedParams, paramsUta))
+        else:
+            isFuturesMethod = market['contract']
+            url = await self.negotiate(False, isFuturesMethod)
+            channelName = '/market/candles:'
+            if isFuturesMethod is True:
+                channelName = '/contractMarket/limitCandle:'
+            topic = channelName + self.safe_string(market, 'id', '') + '_' + period
+            ohlcv = await self.subscribe(url, messageHash, topic, paramsUta)
+        limitResolved = limit
         if self.newUpdates:
-            limit = ohlcv.getLimit(symbol, limit)
-        return self.filter_by_since_limit(ohlcv, since, limit, 0, True)
+            limitResolved = ohlcv.getLimit(symbolValue, limit)
+        return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
-    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params={}) -> List[list]:
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}):
         """
         unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
         https://www.kucoin.com/docs-new/3470071w0
         https://www.kucoin.com/docs-new/3470086w0
+        https://www.kucoin.com/docs-new/3470223w0
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns int[][]: A list of candles ordered, open, high, low, close, volume
+        :param boolean [params.uta]: set to True for the unified trading account(uta), default is False
+        :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        isFuturesMethod = market['contract']
-        url = await self.negotiate(False, isFuturesMethod)
-        channelName = '/market/candles:'
-        if isFuturesMethod:
-            channelName = '/contractMarket/limitCandle:'
+        symbolValue = self.safe_string(market, 'symbol', '')
+        uta = False
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'unWatchOHLCV', 'uta', uta)
         period = self.safe_string(self.timeframes, timeframe, timeframe)
-        topic = channelName + market['id'] + '_' + period
-        messageHash = 'unsubscribe:candles:' + symbol + ':' + timeframe
-        subMessageHash = 'candles:' + symbol + ':' + timeframe
-        symbolAndTimeframe = [symbol, timeframe]
+        symbolAndTimeframe = [symbolValue, timeframe]
         subscription = {
+            'symbols': [symbolValue],
+            'symbolsAndTimeframes': [symbolAndTimeframe],
+            'topic': 'ohlcv',
+            'unsubscribe': True,
+        }
+        subMessageHash = 'candles:' + symbolValue + ':' + timeframe
+        if utaOption:
+            subMessageHash = 'uta:' + subMessageHash
+            subscription['subMessageHashes'] = [subMessageHash]
+            utaMessageHash = 'unsubscribe:' + subMessageHash
+            subscription['messageHashes'] = [utaMessageHash]
+            extendedParams = {
+                'interval': period,
+            }
+            return await self.subscribe_public_uta(utaMessageHash, 'kline', symbolValue, self.extend(extendedParams, paramsUta), subscription)
+        else:
+            isFuturesMethod = market['contract']
+            url = await self.negotiate(False, isFuturesMethod)
+            channelName = '/market/candles:'
+            if isFuturesMethod is True:
+                channelName = '/contractMarket/limitCandle:'
+            messageHash = 'unsubscribe:' + subMessageHash
+            topic = channelName + self.safe_string(market, 'id', '') + '_' + period
             # we have to add the topic to the messageHashes and subMessageHashes
             # because handleSubscriptionStatus needs them to remove the subscription from the client
             # without them subscription would never be removed and re-subscribe would fail because of duplicate subscriptionHash
-            'messageHashes': [messageHash, topic],
-            'subMessageHashes': [subMessageHash, topic],
-            'topic': 'ohlcv',
-            'unsubscribe': True,
-            'symbols': [symbol],
-            'symbolsAndTimeframes': [symbolAndTimeframe],
-        }
-        return await self.un_subscribe(url, messageHash, topic, messageHash, params, subscription)
+            subscription['messageHashes'] = [messageHash, topic]
+            subscription['subMessageHashes'] = [subMessageHash, topic]
+            return await self.un_subscribe(url, messageHash, topic, messageHash, paramsUta, subscription)
 
-    def handle_ohlcv(self, client: Client, message):
+    def handle_ohlcv(self, client: Client, message: dict):
         #
         #     {
         #         "data": {
@@ -682,16 +965,18 @@ class kucoin(ccxt.async_support.kucoin):
         # use a reverse lookup in a static map instead
         timeframe = self.find_timeframe(interval)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         messageHash = 'candles:' + symbol + ':' + timeframe
-        self.ohlcvs[symbol] = self.safe_value(self.ohlcvs, symbol, {})
+        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
         stored = self.safe_value(self.ohlcvs[symbol], timeframe)
         if stored is None:
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
             stored = ArrayCacheByTimestamp(limit)
             self.ohlcvs[symbol][timeframe] = stored
         isContractMarket = (topic.find('contractMarket') >= 0)
-        baseVolumeIndex = 6 if isContractMarket else 5  # Note value 5 is incorrect and will be fixed in subsequent versions of kucoin
+        baseVolumeIndex = 5
+        if isContractMarket:
+            baseVolumeIndex = 6  # Note value 5 is incorrect and will be fixed in subsequent versions of kucoin
         parsed = [
             self.safe_timestamp(candles, 0),
             self.safe_number(candles, 1),
@@ -703,22 +988,83 @@ class kucoin(ccxt.async_support.kucoin):
         stored.append(parsed)
         client.resolve(stored, messageHash)
 
-    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params={}) -> List[Trade]:
+    def handle_uta_ohlcv(self, client: Client, message: dict):
+        #
+        #     {
+        #         "T": "kline.SPOT",
+        #         "P": "1774621652314890314",
+        #         "d": {
+        #             "a": "195333.419819132",
+        #             "s": "ETH-USDT",
+        #             "C": 1774621680,
+        #             "c": "1973.4",
+        #             "S": false,
+        #             "v": "98.941095",
+        #             "h": "1974.97",
+        #             "i": "1min",
+        #             "l": "1973.4",
+        #             "O": 1774621620,
+        #             "o": "1974.34"
+        #         }
+        #     }
+        #
+        data = self.safe_dict(message, 'd', {})
+        marketId = self.safe_string(data, 's')
+        market = self.safe_market(marketId)
+        symbol = self.safe_string(market, 'symbol', '')
+        interval = self.safe_string(data, 'i')
+        timeframe = self.find_timeframe(interval)
+        messageHash = 'uta:candles:' + symbol + ':' + timeframe
+        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
+        stored = self.safe_value(self.ohlcvs[symbol], timeframe)
+        if stored is None:
+            limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
+            stored = ArrayCacheByTimestamp(limit)
+            self.ohlcvs[symbol][timeframe] = stored
+        parsed = [
+            self.safe_integer_product(data, 'O', 1000),
+            self.safe_number(data, 'o'),
+            self.safe_number(data, 'h'),
+            self.safe_number(data, 'l'),
+            self.safe_number(data, 'c'),
+            self.safe_number(data, 'v'),
+        ]
+        stored.append(parsed)
+        client.resolve(stored, messageHash)
+
+    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
 
         https://www.kucoin.com/docs-new/3470072w0
         https://www.kucoin.com/docs-new/3470084w0
+        https://www.kucoin.com/docs-new/3470224w0
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param int [since]: timestamp in ms of the earliest trade to fetch
         :param int [limit]: the maximum amount of trades to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.uta]: set to True for the unified trading account(uta), default is False
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return await self.watch_trades_for_symbols([symbol], since, limit, params)
+        uta = False
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'watchTrades', 'uta', uta)
+        if utaOption:
+            await self.load_markets()
+            market = self.market(symbol)
+            symbolResolved = self.safe_string(market, 'symbol', '')
+            messageHash = 'uta:trades:' + symbolResolved
+            channel = 'trade'
+            trades = await self.subscribe_public_uta(messageHash, channel, symbolResolved, paramsUta)
+            first = self.safe_dict(trades, 0)
+            tradeSymbol = self.safe_string(first, 'symbol')
+            limitResolved = limit
+            if self.newUpdates:
+                limitResolved = trades.getLimit(tradeSymbol, limit)
+            return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
+        return await self.watch_trades_for_symbols([symbol], since, limit, paramsUta)
 
-    async def watch_trades_for_symbols(self, symbols: List[str], since: Int = None, limit: Int = None, params={}) -> List[Trade]:
+    async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
 
@@ -734,11 +1080,12 @@ class kucoin(ccxt.async_support.kucoin):
         symbolsLength = len(symbols)
         if symbolsLength == 0:
             raise ArgumentsRequired(self.id + ' watchTradesForSymbols() requires a non-empty array of symbols')
-        await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False, True)
-        firstMarket = self.get_market_from_symbols(symbols)
-        isFuturesMethod = firstMarket['contract']
-        marketIds = self.market_ids(symbols)
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, False, True)
+        firstMarket = self.get_market_from_symbols(symbolsNormalized)
+        isFuturesMethod = self.safe_bool(firstMarket, 'contract', False)
+        marketIds = self.market_ids(symbolsNormalized)
         url = await self.negotiate(False, isFuturesMethod)
         messageHashes = []
         subscriptionHashes = []
@@ -746,19 +1093,20 @@ class kucoin(ccxt.async_support.kucoin):
         if isFuturesMethod:
             channelName = '/contractMarket/execution:'
         topic = channelName + ','.join(marketIds)
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             messageHashes.append('trades:' + symbol)
-            marketId = marketIds[i]
+            marketId = self.safe_string(marketIds, i, '')
             subscriptionHashes.append(channelName + marketId)
         trades = await self.subscribe_multiple(url, messageHashes, topic, subscriptionHashes, params)
+        first = self.safe_dict(trades, 0)
+        tradeSymbol = self.safe_string(first, 'symbol')
+        limitResolved = limit
         if self.newUpdates:
-            first = self.safe_value(trades, 0)
-            tradeSymbol = self.safe_string(first, 'symbol')
-            limit = trades.getLimit(tradeSymbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+            limitResolved = trades.getLimit(tradeSymbol, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
-    async def un_watch_trades_for_symbols(self, symbols: List[str], params={}) -> Any:
+    async def un_watch_trades_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
         """
         unWatches trades stream
 
@@ -769,11 +1117,12 @@ class kucoin(ccxt.async_support.kucoin):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False, True)
-        marketIds = self.market_ids(symbols)
-        firstMarket = self.get_market_from_symbols(symbols)
-        isFuturesMethod = firstMarket['contract']
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, False, True)
+        marketIds = self.market_ids(symbolsNormalized)
+        firstMarket = self.get_market_from_symbols(symbolsNormalized)
+        isFuturesMethod = self.safe_bool(firstMarket, 'contract', False)
         url = await self.negotiate(False, isFuturesMethod)
         messageHashes = []
         subscriptionHashes = []
@@ -781,8 +1130,8 @@ class kucoin(ccxt.async_support.kucoin):
         if isFuturesMethod:
             channelName = '/contractMarket/execution:'
         topic = channelName + ','.join(marketIds)
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             messageHashes.append('unsubscribe:trades:' + symbol)
             subscriptionHashes.append('trades:' + symbol)
         # we have to add the topic to the messageHashes and subMessageHashes
@@ -795,24 +1144,43 @@ class kucoin(ccxt.async_support.kucoin):
             'subMessageHashes': subscriptionHashes,
             'topic': 'trades',
             'unsubscribe': True,
-            'symbols': symbols,
+            'symbols': symbolsNormalized,
         }
         return await self.un_subscribe_multiple(url, messageHashes, topic, messageHashes, params, subscription)
 
-    async def un_watch_trades(self, symbol: str, params={}) -> Any:
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches trades stream
 
         https://www.kucoin.com/docs-new/3470072w0
         https://www.kucoin.com/docs-new/3470084w0
+        https://www.kucoin.com/docs-new/3470224w0
 
         :param str symbol: unified symbol of the market to fetch trades for
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.uta]: set to True for the unified trading account(uta), default is False
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return await self.un_watch_trades_for_symbols([symbol], params)
+        uta = False
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'watchTrades', 'uta', uta)
+        if utaOption:
+            await self.load_markets()
+            market = self.market(symbol)
+            symbolResolved = self.safe_string(market, 'symbol', '')
+            subMessageHash = 'uta:trades:' + symbolResolved
+            messageHash = 'unsubscribe:' + subMessageHash
+            channel = 'trade'
+            subscription = {
+                'messageHashes': [messageHash],
+                'subMessageHashes': [subMessageHash],
+                'topic': 'trades',
+                'unsubscribe': True,
+                'symbols': [symbolResolved],
+            }
+            return await self.subscribe_public_uta(messageHash, channel, symbolResolved, paramsUta, subscription)
+        return await self.un_watch_trades_for_symbols([symbol], paramsUta)
 
-    def handle_trade(self, client: Client, message):
+    def handle_trade(self, client: Client, message: dict):
         #
         #     {
         #         "data": {
@@ -836,7 +1204,7 @@ class kucoin(ccxt.async_support.kucoin):
         marketId = self.safe_string(data, 'symbol')
         market = self.safe_market(marketId)
         trade = self.parse_trade(data, market)
-        symbol = trade['symbol']
+        symbol = self.safe_string(trade, 'symbol', '')
         messageHash = 'trades:' + symbol
         if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
@@ -846,55 +1214,90 @@ class kucoin(ccxt.async_support.kucoin):
         cache.append(trade)
         client.resolve(cache, messageHash)
 
-    async def watch_order_book(self, symbol: str, limit: Int = None, params={}) -> OrderBook:
-        """
-
-        https://www.kucoin.com/docs/websocket/spot-trading/public-channels/level1-bbo-market-data
-        https://www.kucoin.com/docs/websocket/spot-trading/public-channels/level2-market-data
-        https://www.kucoin.com/docs/websocket/spot-trading/public-channels/level2-5-best-ask-bid-orders
-        https://www.kucoin.com/docs/websocket/spot-trading/public-channels/level2-50-best-ask-bid-orders
-
-        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
-        :param str symbol: unified symbol of the market to fetch the order book for
-        :param int [limit]: the maximum amount of order book entries to return
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.method]: either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
-        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>` indexed by market symbols
-        """
+    def handle_uta_trade(self, client: Client, message: dict):
         #
-        # https://docs.kucoin.com/#level-2-market-data
+        #     {
+        #         "T": "trade.SPOT",
+        #         "P": "1774618231151398133",
+        #         "d": {
+        #             "E": "20745928670070784",
+        #             "M": "1774618231141000000",
+        #             "S": "buy",
+        #             "p": "1995.49",
+        #             "q": "0.3142324",
+        #             "s": "ETH-USDT",
+        #             "ti": "20745928670070784"
+        #         }
+        #     }
         #
-        # 1. After receiving the websocket Level 2 data flow, cache the data.
-        # 2. Initiate a REST request to get the snapshot data of Level 2 order book.
-        # 3. Playback the cached Level 2 data flow.
-        # 4. Apply the new Level 2 data flow to the local snapshot to ensure that
-        # the sequence of the new Level 2 update lines up with the sequence of
-        # the previous Level 2 data. Discard all the message prior to that
-        # sequence, and then playback the change to snapshot.
-        # 5. Update the level2 full data based on sequence according to the
-        # size. If the price is 0, ignore the messages and update the sequence.
-        # If the size=0, update the sequence and remove the price of which the
-        # size is 0 out of level 2. Fr other cases, please update the price.
+        data = self.safe_dict(message, 'd', {})
+        marketId = self.safe_string(data, 'symbol')
+        market = self.safe_market(marketId)
+        trade = self.parse_ws_uta_trade(data, market)
+        symbol = self.safe_string(trade, 'symbol', '')
+        messageHash = 'uta:trades:' + symbol
+        if not (symbol in self.trades):
+            limit = self.safe_integer(self.options, 'tradesLimit', 1000)
+            stored = ArrayCache(limit)
+            self.trades[symbol] = stored
+        cache = self.trades[symbol]
+        cache.append(trade)
+        client.resolve(cache, messageHash)
+
+    def parse_ws_uta_trade(self, trade: dict, market: Market = None) -> Trade:
+        # trades
+        #     {
+        #         "E": "20745928670070784",
+        #         "M": "1774618231141000000",
+        #         "S": "buy",
+        #         "p": "1995.49",
+        #         "q": "0.3142324",
+        #         "s": "ETH-USDT",
+        #         "ti": "20745928670070784"
+        #     }
         #
-        return await self.watch_order_book_for_symbols([symbol], limit, params)
+        # myTrades
+        #     {
+        #         "E": "1774977429843000000",
+        #         "S": "SELL",
+        #         "p": "0.09211",
+        #         "q": "10",
+        #         "s": "DOGE-USDT",
+        #         "lR": "TAKER",
+        #         "oT": "MARKET",
+        #         "oi": "428507829452754944",
+        #         "ti": 20801647764195330
+        #     }
+        #
+        marketId = self.safe_string(trade, 's')
+        marketResolved = self.safe_market(marketId, market)
+        timestamp = self.safe_integer_product_2(trade, 'M', 'E', 0.000001)
+        fee = None
+        feeCost = self.safe_string(trade, 'f')
+        if feeCost is not None:
+            feeCurrencyId = self.safe_string(trade, 'fC')
+            feeCurrencyCode = self.safe_currency_code(feeCurrencyId)
+            fee = {
+                'cost': feeCost,
+                'currency': feeCurrencyCode,
+            }
+        return self.safe_trade({
+            'info': trade,
+            'id': self.safe_string(trade, 'ti'),
+            'order': self.safe_string(trade, 'oi'),
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'symbol': marketResolved['symbol'],
+            'type': self.safe_string_lower(trade, 'oT'),
+            'side': self.safe_string_lower(trade, 'S'),
+            'takerOrMaker': self.safe_string_lower(trade, 'lR'),
+            'price': self.safe_string(trade, 'p'),
+            'amount': self.safe_string(trade, 'q'),
+            'cost': None,
+            'fee': fee,
+        }, marketResolved)
 
-    async def un_watch_order_book(self, symbol: str, params={}) -> Any:
-        """
-
-        https://www.kucoin.com/docs/websocket/spot-trading/public-channels/level1-bbo-market-data
-        https://www.kucoin.com/docs/websocket/spot-trading/public-channels/level2-market-data
-        https://www.kucoin.com/docs/websocket/spot-trading/public-channels/level2-5-best-ask-bid-orders
-        https://www.kucoin.com/docs/websocket/spot-trading/public-channels/level2-50-best-ask-bid-orders
-
-        unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
-        :param str symbol: unified symbol of the market to fetch the order book for
-        :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.method]: either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
-        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>` indexed by market symbols
-        """
-        return await self.un_watch_order_book_for_symbols([symbol], params)
-
-    async def watch_order_book_for_symbols(self, symbols: List[str], limit: Int = None, params={}) -> OrderBook:
+    async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
 
         https://www.kucoin.com/docs-new/3470069w0  # spot level 5
@@ -903,12 +1306,101 @@ class kucoin(ccxt.async_support.kucoin):
         https://www.kucoin.com/docs-new/3470083w0  # futures level 5
         https://www.kucoin.com/docs-new/3470097w0  # futures level 50
         https://www.kucoin.com/docs-new/3470082w0  # futures incremental
+        https://www.kucoin.com/docs-new/3470221w0  # uta
+
+        watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        :param str symbol: unified symbol of the market to fetch the order book for
+        :param int [limit]: the maximum amount of order book entries to return
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.uta]: set to True for the unified trading account(uta), default is False
+        :param str [params.method]: either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
+        :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
+        """
+        #
+        # https://docs.kucoin.com/#level-2-market-data
+        # cache the ws level2 stream, fetch the REST snapshot, then replay only the cached deltas whose
+        # sequence follows the snapshot; price 0 → skip (bump sequence), size 0 → remove the price level
+        #
+        uta, paramsUta = self.handle_option_bool_and_params(params, 'watchOrderBook', 'uta', False)
+        if uta:
+            await self.load_markets()
+            market = self.market(symbol)
+            symbolResolved = self.safe_string(market, 'symbol', '')
+            # depth: '1', '5', '50' or 'increment'
+            depth, paramsDepth = self.handle_option_string_and_params(paramsUta, 'watchOrderBook', 'utaDepth', 'increment')
+            messageHash = 'uta:orderbook:' + symbolResolved + ':depth:' + depth
+            channel = 'obu'
+            subscription = {}
+            if (depth == 'increment'):  # other streams return the entire orderbook, so we don't need to fetch the snapshot through REST
+                subscription = {
+                    'method': self.handle_order_book_subscription,
+                    'symbols': [symbolResolved],
+                    'limit': limit,
+                }
+            paramsExtended = self.extend(paramsDepth, {
+                'depth': depth,
+            })
+            orderbook = await self.subscribe_public_uta(messageHash, channel, symbolResolved, paramsExtended, subscription)
+            return orderbook.limit()
+        return await self.watch_order_book_for_symbols([symbol], limit, paramsUta)
+
+    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
+        """
+
+        https://www.kucoin.com/docs-new/3470069w0  # spot level 5
+        https://www.kucoin.com/docs-new/3470070w0  # spot level 50
+        https://www.kucoin.com/docs-new/3470068w0  # spot incremental
+        https://www.kucoin.com/docs-new/3470083w0  # futures level 5
+        https://www.kucoin.com/docs-new/3470097w0  # futures level 50
+        https://www.kucoin.com/docs-new/3470082w0  # futures incremental
+        https://www.kucoin.com/docs-new/3470221w0  # uta
+
+        unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
+        :param str symbol: unified symbol of the market to fetch the order book for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.uta]: set to True for the unified trading account(uta), default is False
+        :param str [params.method]: either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
+        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
+        """
+        uta, paramsUta = self.handle_option_bool_and_params(params, 'unWatchOrderBook', 'uta', False)
+        if uta:
+            await self.load_markets()
+            market = self.market(symbol)
+            symbolResolved = self.safe_string(market, 'symbol', '')
+            # depth: '1', '5', '50' or 'increment'
+            depth, paramsDepth = self.handle_option_string_and_params(paramsUta, 'watchOrderBook', 'utaDepth', 'increment')
+            paramsExtended = self.extend(paramsDepth, {
+                'depth': depth,
+            })
+            subMessageHash = 'uta:orderbook:' + symbolResolved + ':depth:' + depth
+            messageHash = 'unsubscribe:' + subMessageHash
+            channel = 'obu'
+            subscription = {
+                'messageHashes': [messageHash],
+                'subMessageHashes': [subMessageHash],
+                'topic': 'orderbook',
+                'unsubscribe': True,
+                'symbols': [symbolResolved],
+            }
+            return await self.subscribe_public_uta(messageHash, channel, symbolResolved, paramsExtended, subscription)
+        return await self.un_watch_order_book_for_symbols([symbol], paramsUta)
+
+    async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
+        """
+
+        https://www.kucoin.com/docs-new/3470069w0  # spot level 5
+        https://www.kucoin.com/docs-new/3470070w0  # spot level 50
+        https://www.kucoin.com/docs-new/3470068w0  # spot incremental
+        https://www.kucoin.com/docs-new/3470083w0  # futures level 5
+        https://www.kucoin.com/docs-new/3470097w0  # futures level 50
+        https://www.kucoin.com/docs-new/3470082w0  # futures incremental
+        https://www.kucoin.com/docs-new/3470221w0  # uta
 
         watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
         :param str[] symbols: unified array of symbols
         :param int [limit]: the maximum amount of order book entries to return
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>` indexed by market symbols
+        :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         symbolsLength = len(symbols)
         if symbolsLength == 0:
@@ -916,16 +1408,22 @@ class kucoin(ccxt.async_support.kucoin):
         if limit is not None:
             if (limit != 20) and (limit != 100) and (limit != 50) and (limit != 5):
                 raise ExchangeError(self.id + " watchOrderBook 'limit' argument must be None, 5, 20, 50 or 100")
-        await self.load_markets()
-        symbols = self.market_symbols(symbols)
-        marketIds = self.market_ids(symbols)
-        firstMarket = self.get_market_from_symbols(symbols)
-        isFuturesMethod = firstMarket['contract']
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
+        marketIds = self.market_ids(symbolsNormalized)
+        firstMarket = self.get_market_from_symbols(symbolsNormalized)
+        isFuturesMethod = self.safe_bool(firstMarket, 'contract', False)
         url = await self.negotiate(False, isFuturesMethod)
-        method = '/contractMarket/level2' if isFuturesMethod else '/market/level2'
-        optionName = 'contractMethod' if isFuturesMethod else 'spotMethod'
-        method, params = self.handle_option_and_params_2(params, 'watchOrderBook', optionName, 'method', method)
-        if method.find('Depth') == -1:
+        defaultMethod = '/market/level2'
+        if isFuturesMethod:
+            defaultMethod = '/contractMarket/level2'
+        optionName = 'spotMethod'
+        if isFuturesMethod:
+            optionName = 'contractMethod'
+        methodOption, paramsMethod = self.handle_option_string_and_params_2(params, 'watchOrderBook', optionName, 'method', defaultMethod)
+        method = methodOption
+        if method.find('Depth') < 0:
             if (limit == 5) or (limit == 50):
                 if not isFuturesMethod:
                     method = '/spotMarket/level2'
@@ -933,22 +1431,22 @@ class kucoin(ccxt.async_support.kucoin):
         topic = method + ':' + ','.join(marketIds)
         messageHashes = []
         subscriptionHashes = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             messageHashes.append('orderbook:' + symbol)
-            marketId = marketIds[i]
+            marketId = self.safe_string(marketIds, i, '')
             subscriptionHashes.append(method + ':' + marketId)
         subscription = {}
         if (method == '/market/level2') or (method == '/contractMarket/level2'):  # other streams return the entire orderbook, so we don't need to fetch the snapshot through REST
             subscription = {
                 'method': self.handle_order_book_subscription,
-                'symbols': symbols,
+                'symbols': symbolsNormalized,
                 'limit': limit,
             }
-        orderbook = await self.subscribe_multiple(url, messageHashes, topic, subscriptionHashes, params, subscription)
+        orderbook = await self.subscribe_multiple(url, messageHashes, topic, subscriptionHashes, paramsMethod, subscription)
         return orderbook.limit()
 
-    async def un_watch_order_book_for_symbols(self, symbols: List[str], params={}) -> Any:
+    async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
         """
 
         https://www.kucoin.com/docs-new/3470069w0  # spot level 5
@@ -962,20 +1460,26 @@ class kucoin(ccxt.async_support.kucoin):
         :param str[] symbols: unified array of symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.method]: either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' or '/contractMarket/level2' or '/contractMarket/level2Depth5' or '/contractMarket/level2Depth50' default is '/market/level2' for spot and '/contractMarket/level2' for futures
-        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>` indexed by market symbols
+        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
         limit = self.safe_integer(params, 'limit')
-        params = self.omit(params, 'limit')
-        await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False, True)
-        marketIds = self.market_ids(symbols)
-        firstMarket = self.get_market_from_symbols(symbols)
-        isFuturesMethod = firstMarket['contract']
+        paramsOmitted = self.omit(params, 'limit')
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, False, True)
+        marketIds = self.market_ids(symbolsNormalized)
+        firstMarket = self.get_market_from_symbols(symbolsNormalized)
+        isFuturesMethod = self.safe_bool(firstMarket, 'contract', False)
         url = await self.negotiate(False, isFuturesMethod)
-        method = '/contractMarket/level2' if isFuturesMethod else '/market/level2'
-        optionName = 'contractMethod' if isFuturesMethod else 'spotMethod'
-        method, params = self.handle_option_and_params_2(params, 'watchOrderBook', optionName, 'method', method)
-        if method.find('Depth') == -1:
+        defaultMethod = '/market/level2'
+        if isFuturesMethod:
+            defaultMethod = '/contractMarket/level2'
+        optionName = 'spotMethod'
+        if isFuturesMethod:
+            optionName = 'contractMethod'
+        methodOption, paramsMethod = self.handle_option_string_and_params_2(paramsOmitted, 'watchOrderBook', optionName, 'method', defaultMethod)
+        method = methodOption
+        if method.find('Depth') < 0:
             if (limit == 5) or (limit == 50):
                 if not isFuturesMethod:
                     method = '/spotMarket/level2'
@@ -983,8 +1487,8 @@ class kucoin(ccxt.async_support.kucoin):
         topic = method + ':' + ','.join(marketIds)
         messageHashes = []
         subscriptionHashes = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             messageHashes.append('unsubscribe:orderbook:' + symbol)
             subscriptionHashes.append('orderbook:' + symbol)
         # we have to add the topic to the messageHashes and subMessageHashes
@@ -994,14 +1498,14 @@ class kucoin(ccxt.async_support.kucoin):
         subscriptionHashes.append(topic)
         subscription = {
             'messageHashes': messageHashes,
-            'symbols': symbols,
+            'symbols': symbolsNormalized,
             'unsubscribe': True,
             'topic': 'orderbook',
             'subMessageHashes': subscriptionHashes,
         }
-        return await self.un_subscribe_multiple(url, messageHashes, topic, messageHashes, params, subscription)
+        return await self.un_subscribe_multiple(url, messageHashes, topic, messageHashes, paramsMethod, subscription)
 
-    def handle_order_book(self, client: Client, message):
+    def handle_order_book(self, client: Client, message: dict):
         #
         # initial snapshot is fetched with ccxt's fetchOrderBook
         # the feed does not include a snapshot, just the deltas
@@ -1015,7 +1519,7 @@ class kucoin(ccxt.async_support.kucoin):
         #             "sequenceEnd":1545896669106,
         #             "symbol":"BTC-USDT",
         #             "changes": {
-        #                 "asks": [["6","1","1545896669105"]],  # price, size, sequence
+        #                 "asks": [["6","1","1545896669105"]], // price, size, sequence
         #                 "bids": [["4","1","1545896669106"]]
         #             }
         #         }
@@ -1050,14 +1554,13 @@ class kucoin(ccxt.async_support.kucoin):
         marketId = self.safe_string(data, 'symbol', topicSymbol)
         symbol = self.safe_symbol(marketId, None, '-')
         messageHash = 'orderbook:' + symbol
-        # orderbook = self.safe_dict(self.orderbooks, symbol)
+        # let orderbook = this.safeDict (this.orderbooks, symbol);
         if topic.find('Depth') >= 0:
             if not (symbol in self.orderbooks):
                 self.orderbooks[symbol] = self.order_book()
-            else:
-                orderbook = self.orderbooks[symbol]
-                orderbook.reset()
-            self.orderbooks[symbol]['symbol'] = symbol
+            storedBook = self.orderbooks[symbol]
+            storedBook.reset()
+            storedBook['symbol'] = self.safe_symbol(marketId, None, '-')
         else:
             if not (symbol in self.orderbooks):
                 self.orderbooks[symbol] = self.order_book()
@@ -1065,42 +1568,104 @@ class kucoin(ccxt.async_support.kucoin):
             nonce = self.safe_integer(orderbook, 'nonce')
             deltaEnd = self.safe_integer_2(data, 'sequenceEnd', 'timestamp')
             if nonce is None:
-                cacheLength = len(orderbook.cache)
+                cacheLength = self.parse_to_int(len(orderbook.cache))
                 subscriptions = list(client.subscriptions.keys())
                 subscription = None
                 for i in range(0, len(subscriptions)):
                     key = subscriptions[i]
-                    if (key.find(topicSymbol) >= 0) and (key.find(topicChannel) >= 0):
+                    if (topicSymbol is not None) and (topicChannel is not None) and (key.find(topicSymbol) >= 0) and (key.find(topicChannel) >= 0):
                         subscription = client.subscriptions[key]
                         break
                 limit = self.safe_integer(subscription, 'limit')
-                snapshotDelay = self.handle_option('watchOrderBook', 'snapshotDelay', 5)
+                snapshotDelay = self.parse_to_int(self.handle_option('watchOrderBook', 'snapshotDelay', 5))
                 if cacheLength == snapshotDelay:
                     self.spawn(self.load_order_book, client, messageHash, symbol, limit, {})
-                orderbook.cache.append(data)
+                (orderbook.cache).append(data)
                 return
-            elif nonce >= deltaEnd:
+            elif (deltaEnd is not None) and (nonce >= deltaEnd):
                 return
-        self.handle_delta(self.orderbooks[symbol], data)
-        client.resolve(self.orderbooks[symbol], messageHash)
+        book = self.orderbooks[symbol]
+        self.handle_book_delta(book, data)
+        client.resolve(book, messageHash)
 
-    def get_cache_index(self, orderbook, cache):
-        firstDelta = self.safe_value(cache, 0)
+    def handle_uta_order_book(self, client: Client, message: dict):
+        #
+        # snapshot
+        #     {
+        #         "T": "obu.SPOT",
+        #         "dp": "50",
+        #         "t": "snapshot",
+        #         "P": "1774624848680504909",
+        #         "d": {
+        #             "C": 20452522782,
+        #             "M": "1774624848673000000",
+        #             "O": 20452522782,
+        #             "a": [ [ "66532.5", "0.46243848" ] ],
+        #             "b": [ [ "66532.4", "0.09489" ] ],
+        #             "s": "ETH-USDT"
+        #         }
+        #     }
+        #
+        type = self.safe_string(message, 't')
+        data = self.safe_dict(message, 'd', {})
+        marketId = self.safe_string(data, 's')
+        market = self.safe_market(marketId)
+        symbol = self.safe_string(market, 'symbol', '')
+        timestamp = self.safe_integer_product(data, 'M', 0.000001)
+        if not (symbol in self.orderbooks):
+            self.orderbooks[symbol] = self.order_book()
+        orderbook = self.orderbooks[symbol]
+        depth = self.safe_string(message, 'dp', '')
+        messageHash = 'uta:orderbook:' + symbol + ':depth:' + depth
+        if type == 'snapshot':
+            parsed = self.parse_order_book(data, symbol, timestamp, 'b', 'a', 0, 1)
+            parsed['nonce'] = self.safe_integer(data, 'O')
+            orderbook.reset(parsed)
+            self.orderbooks[symbol] = orderbook
+        else:
+            nonce = self.safe_integer(orderbook, 'nonce')
+            deltaEnd = self.safe_integer(data, 'C')
+            if nonce is None:
+                cacheLength = self.parse_to_int(len(orderbook.cache))
+                subscription = self.safe_dict(client.subscriptions, messageHash, {})
+                limit = self.safe_integer(subscription, 'limit')
+                snapshotDelay = self.parse_to_int(self.handle_option('watchOrderBook', 'snapshotDelay', 5))
+                utaParams = {
+                    'uta': True,
+                }
+                if cacheLength == snapshotDelay:
+                    self.spawn(self.load_order_book, client, messageHash, symbol, limit, utaParams)
+                (orderbook.cache).append(data)
+                return
+            elif (deltaEnd is not None) and (nonce >= deltaEnd):
+                return
+        book = self.orderbooks[symbol]
+        self.handle_book_delta(book, data)
+        client.resolve(book, messageHash)
+
+    def get_cache_index(self, orderbook: dict, cache: list[object]) -> float:
+        firstDelta = self.safe_dict(cache, 0)
         nonce = self.safe_integer(orderbook, 'nonce')
-        firstDeltaStart = self.safe_integer_2(firstDelta, 'sequenceStart', 'sequence')
+        firstDeltaStart = self.safe_integer_n(firstDelta, ['sequenceStart', 'sequence', 'O'])
+        if (nonce is None) or (firstDeltaStart is None):
+            return -1
         if nonce < firstDeltaStart - 1:
             return -1
         for i in range(0, len(cache)):
-            delta = cache[i]
-            deltaStart = self.safe_integer_2(delta, 'sequenceStart', 'sequence')
-            deltaEnd = self.safe_integer_2(delta, 'sequenceEnd', 'timestamp')  # todo check
+            delta = self.safe_dict(cache, i)
+            deltaStart = self.safe_integer_n(delta, ['sequenceStart', 'sequence', 'O'])
+            deltaEnd = self.safe_integer_n(delta, ['sequenceEnd', 'sequence', 'C'])  # todo check
+            if (deltaStart is None) or (deltaEnd is None):
+                continue
             if (nonce >= deltaStart - 1) and (nonce < deltaEnd):
                 return i
         return len(cache)
 
-    def handle_delta(self, orderbook, delta):
-        timestamp = self.safe_integer_2(delta, 'time', 'timestamp')
-        orderbook['nonce'] = self.safe_integer_2(delta, 'sequenceEnd', 'sequence', timestamp)
+    def handle_book_delta(self, orderbook: object, delta: object):
+        timestamp = self.safe_integer_product(delta, 'M', 0.000001)
+        if timestamp is None:
+            timestamp = self.safe_integer_2(delta, 'time', 'timestamp')
+        orderbook['nonce'] = self.safe_integer_n(delta, ['sequenceEnd', 'sequence', 'C'], timestamp)
         orderbook['timestamp'] = timestamp
         orderbook['datetime'] = self.iso8601(timestamp)
         change = self.safe_string(delta, 'change')
@@ -1112,79 +1677,115 @@ class kucoin(ccxt.async_support.kucoin):
             price = self.safe_number(splitChange, 0)
             side = self.safe_string(splitChange, 1)
             quantity = self.safe_number(splitChange, 2)
-            type = 'bids' if (side == 'buy') else 'asks'
+            type = 'asks'
+            if side == 'buy':
+                type = 'bids'
             value = [price, quantity]
             if type == 'bids':
                 storedBids.storeArray(value)
             else:
                 storedAsks.storeArray(value)
         else:
-            changes = self.safe_dict(delta, 'changes', delta)
-            bids = self.safe_list(changes, 'bids', [])
-            asks = self.safe_list(changes, 'asks', [])
+            bids = self.safe_list(self.safe_dict(delta, 'changes', delta), 'bids', [])
+            asks = self.safe_list(self.safe_dict(delta, 'changes', delta), 'asks', [])
             self.handle_bid_asks(storedBids, bids)
             self.handle_bid_asks(storedAsks, asks)
 
-    def handle_bid_asks(self, bookSide, bidAsks):
+    def handle_bid_asks(self, bookSide: object, bidAsks: list[object]):
         for i in range(0, len(bidAsks)):
-            bidAsk = self.parse_bid_ask(bidAsks[i])
+            bidAsk = self.parse_order_book_bid_ask(bidAsks[i])
             bookSide.storeArray(bidAsk)
 
-    def handle_order_book_subscription(self, client: Client, message, subscription):
+    def handle_order_book_subscription(self, client: Client, message: dict, subscription: dict):
         limit = self.safe_integer(subscription, 'limit')
-        symbols = self.safe_list(subscription, 'symbols')
+        symbols = self.safe_string_list(subscription, ['symbols', 'symbol'])
         if symbols is None:
-            symbol = self.safe_string(subscription, 'symbol')
-            self.orderbooks[symbol] = self.order_book({}, limit)
-        else:
-            for i in range(0, len(symbols)):
-                symbol = symbols[i]
+            return
+        limits = self.safe_dict(self.options, 'orderBookLimits', {})
+        for i in range(0, len(symbols)):
+            symbol = symbols[i]
+            storedLimit = self.safe_integer(limits, symbol)
+            # reuse the existing book so user-held references keep updating; rebuild only if depth changed
+            if not (symbol in self.orderbooks) or (storedLimit != limit):
                 self.orderbooks[symbol] = self.order_book({}, limit)
+            else:
+                orderbook = self.orderbooks[symbol]
+                orderbook['nonce'] = None
+                orderbook.cache = []
+            limits[symbol] = limit
+        self.options['orderBookLimits'] = limits
         # moved snapshot initialization to handleOrderBook to fix
         # https://github.com/ccxt/ccxt/issues/6820
         # the general idea is to fetch the snapshot after the first delta
         # but not before, because otherwise we cannot synchronize the feed
 
-    def handle_subscription_status(self, client: Client, message):
+    def handle_subscription_status(self, client: Client, message: dict):
         #
+        # classic
         #     {
         #         "id": "1578090438322",
         #         "type": "ack"
+        #     }
+        #
+        # uta
+        #     {
+        #         "id": "1",
+        #         "result": true
         #     }
         #
         id = self.safe_string(message, 'id')
         if not (id in client.subscriptions):
             return
         subscriptionHash = self.safe_string(client.subscriptions, id)
-        subscription = self.safe_value(client.subscriptions, subscriptionHash)
+        subscription = self.safe_dict(client.subscriptions, subscriptionHash)
         del client.subscriptions[id]
         method = self.safe_value(subscription, 'method')
-        if method is not None:
-            method(client, message, subscription)
+        if (subscription is not None) and (method is not None):
+            self.handle_order_book_subscription(client, message, subscription)
         isUnSub = self.safe_bool(subscription, 'unsubscribe', False)
         if isUnSub:
-            messageHashes = self.safe_list(subscription, 'messageHashes', [])
+            messageHashes = self.safe_string_list(subscription, ['messageHashes'])
             subMessageHashes = self.safe_list(subscription, 'subMessageHashes', [])
-            for i in range(0, len(messageHashes)):
-                messageHash = messageHashes[i]
-                subHash = subMessageHashes[i]
-                self.clean_unsubscription(client, subHash, messageHash)
-            self.clean_cache(subscription)
+            if messageHashes is not None:
+                for i in range(0, len(messageHashes)):
+                    messageHash = self.safe_string(messageHashes, i)
+                    subHash = self.safe_string(subMessageHashes, i)
+                    self.clean_unsubscription(client, subHash, messageHash)
+            topic = self.safe_string(subscription, 'topic')
+            if topic == 'fundingRate':
+                # todo: add fundingRate topic to cleanCache
+                symbols = self.safe_list(subscription, 'symbols', [])
+                for i in range(0, len(symbols)):
+                    symbol = self.safe_string(symbols, i, '')
+                    if symbol in self.fundingRates:
+                        del self.fundingRates[symbol]
+            else:
+                self.clean_cache(subscription)
 
-    def handle_system_status(self, client: Client, message):
+    def handle_system_status(self, client: Client, message: dict) -> dict:
         #
         # todo: answer the question whether handleSystemStatus should be renamed
-        # and unified for any usage pattern that
+        # and unified as handleStatus for any usage pattern that
         # involves system status and maintenance updates
         #
         #     {
-        #         "id": "1578090234088",  # connectId
+        #         "id": "1578090234088", // connectId
         #         "type": "welcome",
         #     }
         #
+        # uta
+        #     {
+        #         "sessionId": "ddfb0cbd-f7a7-40c2-9129-445bbb830c54",
+        #         "message": "welcome",
+        #         "pingInterval": 18000
+        #     }
+        #
+        pingInterval = self.safe_integer(message, 'pingInterval')
+        if pingInterval is not None:
+            client.keepAlive = pingInterval
         return message
 
-    async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
+    async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         watches information on multiple orders made by the user
 
@@ -1192,43 +1793,64 @@ class kucoin(ccxt.async_support.kucoin):
         https://www.kucoin.com/docs-new/3470139w0  # spot trigger orders
         https://www.kucoin.com/docs-new/3470090w0  # contract regular orders
         https://www.kucoin.com/docs-new/3470091w0  # contract trigger orders
+        https://www.kucoin.com/docs-new/3470228w0  # uta orders
 
         :param str symbol: unified market symbol of the market orders were made in
         :param int [since]: the earliest time in ms to fetch orders for
         :param int [limit]: the maximum number of order structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.uta]: set to True for the unified trading account(uta)
         :param boolean [params.trigger]: trigger orders are watched if True
         :param str [params.type]: 'spot' or 'swap'(default is 'spot' if symbol is not provided)
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        await self.load_markets()
-        trigger = self.safe_bool_2(params, 'stop', 'trigger')
-        params = self.omit(params, ['stop', 'trigger'])
+        if self.markets is None:
+            await self.load_markets()
+        utaEnabled = await self.is_uta_enabled()
+        uta, paramsUta = self.handle_option_bool_and_params(params, 'watchOrders', 'uta', utaEnabled)
         market = None
-        messageHash = 'orders'
         if symbol is not None:
             market = self.market(symbol)
-            symbol = market['symbol']
-            messageHash = messageHash + ':' + symbol
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('watchOrders', market, params)
-        isFuturesMethod = ((marketType != 'spot') and (marketType != 'margin'))
-        url = await self.negotiate(True, isFuturesMethod)
-        topic = '/spotMarket/advancedOrders' if trigger else '/spotMarket/tradeOrders'
-        if isFuturesMethod:
-            topic = '/contractMarket/advancedOrders' if trigger else '/contractMarket/tradeOrders'
-        if symbol is None:
-            suffix = self.get_orders_message_hash_suffix(topic)
-            messageHash += suffix
-        request: dict = {
-            'privateChannel': True,
-        }
-        orders = await self.subscribe(url, messageHash, topic, self.extend(request, params))
+        symbolResolved = symbol
+        if market is not None:
+            symbolResolved = self.safe_string(market, 'symbol')
+        messageHash = 'orders'
+        if symbolResolved is not None:
+            messageHash = messageHash + ':' + symbolResolved
+        orders = None
+        if uta:
+            paramsExtended = self.extend(paramsUta, {
+                'tradeType': 'UNIFIED',
+            })
+            messageHash = 'uta:' + messageHash
+            channel = 'order'
+            if symbolResolved is None:
+                channel += 'All'
+            orders = await self.subscribe_private_uta([messageHash], messageHash, channel, symbolResolved, paramsExtended)
+        else:
+            trigger = self.safe_bool_2(paramsUta, 'stop', 'trigger')
+            paramsOmitted = self.omit(paramsUta, ['stop', 'trigger'])
+            marketType, paramsMarketType = self.handle_market_type_and_params('watchOrders', market, paramsOmitted)
+            isFuturesMethod = ((marketType != 'spot') and (marketType != 'margin'))
+            url = await self.negotiate(True, isFuturesMethod)
+            topic = '/spotMarket/tradeOrders'
+            if trigger is True:
+                topic = '/spotMarket/advancedOrders'
+            if isFuturesMethod:
+                topic = '/contractMarket/advancedOrders' if (trigger is True) else '/contractMarket/tradeOrders'
+            if symbolResolved is None:
+                suffix = self.get_orders_message_hash_suffix(topic)
+                messageHash += suffix
+            request = {
+                'privateChannel': True,
+            }
+            orders = await self.subscribe(url, messageHash, topic, self.extend(request, paramsMarketType))
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(orders, symbol, since, limit, True)
+            limitResolved = orders.getLimit(symbolResolved, limit)
+        return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
 
-    def get_orders_message_hash_suffix(self, topic):
+    def get_orders_message_hash_suffix(self, topic: Str) -> str:
         suffix = '-spot'
         if topic == '/spotMarket/advancedOrders':
             suffix += '-trigger'
@@ -1238,8 +1860,8 @@ class kucoin(ccxt.async_support.kucoin):
             suffix = '-contract-trigger'
         return suffix
 
-    def parse_ws_order_status(self, status):
-        statuses: dict = {
+    def parse_ws_order_status(self, status: Str) -> Str:
+        statuses = {
             'open': 'open',
             'filled': 'closed',
             'match': 'open',
@@ -1250,7 +1872,7 @@ class kucoin(ccxt.async_support.kucoin):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_ws_order(self, order, market=None):
+    def parse_ws_order(self, order: dict, market: Market = None):
         #
         # /spotMarket/tradeOrders
         #
@@ -1283,7 +1905,7 @@ class kucoin(ccxt.async_support.kucoin):
         #        "stopPrice": "0.00062",
         #        "symbol": "KCS-BTC",
         #        "tradeType": "TRADE",
-        #        "triggerSuccess": True,
+        #        "triggerSuccess": true,
         #        "ts": 1589790121382281286,
         #        "type": "triggered"
         #    }
@@ -1318,17 +1940,17 @@ class kucoin(ccxt.async_support.kucoin):
         status = self.parse_ws_order_status(rawType)
         timestamp = self.safe_integer_2(order, 'orderTime', 'createdAt')
         marketId = self.safe_string(order, 'symbol')
-        market = self.safe_market(marketId, market)
-        if market['contract']:
+        marketResolved = self.safe_market(marketId, market)
+        if self.safe_bool(marketResolved, 'contract', False):
             timestamp = self.safe_integer_product(order, 'orderTime', 0.000001)
         triggerPrice = self.safe_string(order, 'stopPrice')
         triggerSuccess = self.safe_bool(order, 'triggerSuccess')
-        triggerFail = (triggerSuccess is not True) and (triggerSuccess is not None)  # TODO: updated to triggerSuccess == False once transpiler transpiles it correctly
+        triggerFail = (triggerSuccess is not True) and (triggerSuccess is not None)  # TODO: updated to triggerSuccess === False once transpiler transpiles it correctly
         if (status == 'triggered') and triggerFail:
             status = 'canceled'
         return self.safe_order({
             'info': order,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'id': self.safe_string(order, 'orderId'),
             'clientOrderId': self.safe_string(order, 'clientOid'),
             'timestamp': timestamp,
@@ -1349,15 +1971,99 @@ class kucoin(ccxt.async_support.kucoin):
             'status': status,
             'fee': None,
             'trades': None,
-        }, market)
+        }, marketResolved)
 
-    def handle_order(self, client: Client, message):
+    def parse_ws_uta_order(self, order: dict, market: Market = None) -> Order:
+        #
+        #     {
+        #         "tT": "FUTURES",
+        #         "oi": "427737326394129559",
+        #         "ci": "",
+        #         "os": 5,
+        #         "eT": "CANCEL",
+        #         "s": "DOGEUSDTM",
+        #         "S": "SELL",
+        #         "oT": "MARKET",
+        #         "lR": "",
+        #         "oS": "USER",
+        #         "p": "",
+        #         "ti": "",
+        #         "q": "1",
+        #         "qU": "UNIT",
+        #         "fS": "0",
+        #         "lS": "0",
+        #         "ls": "0",
+        #         "aP": "0",
+        #         "f": "0",
+        #         "fC": "USDT",
+        #         "t": "0",
+        #         "cR": "USER",
+        #         "cS": "1",
+        #         "rS": "0",
+        #         "tD": "DOWN",
+        #         "tP": "0.01",
+        #         "tPT": "MP",
+        #         "pP": "",
+        #         "pPT": "",
+        #         "lP": "",
+        #         "lPT": "",
+        #         "toi": "427737326102335488",
+        #         "stp": "",
+        #         "rO": true,
+        #         "tIF": "GTC",
+        #         "pO": false,
+        #         "O": "1774793727626043888",
+        #         "U": 1774794309608959200
+        #     }
+        #
+        timestamp = self.safe_integer_product(order, 'O', 0.000001)
+        rawStatus = self.safe_string(order, 'os')
+        marketId = self.safe_string(order, 's')
+        rawTimeInForce = self.safe_string(order, 'tIF')
+        remainSize = self.safe_string(order, 'rS')
+        canceledSize = self.safe_string(order, 'cS')
+        remaining = Precise.string_add(remainSize, canceledSize)
+        marketResolved = self.safe_market(marketId, market)
+        fee = {
+            'cost': self.safe_string(order, 'f'),
+            'currency': self.safe_currency_code(self.safe_string(order, 'fC')),
+        }
+        # todo check amount for other qU values
+        return self.safe_order({
+            'info': order,
+            'id': self.safe_string(order, 'oi'),
+            'clientOrderId': self.safe_string(order, 'ci'),
+            'datetime': self.iso8601(timestamp),
+            'timestamp': timestamp,
+            'lastTradeTimestamp': None,
+            'lastUpdateTimestamp': self.safe_integer_product(order, 'U', 0.000001),
+            'status': self.parse_order_status(rawStatus),
+            'symbol': marketResolved['symbol'],
+            'type': self.safe_string_lower(order, 'oT'),
+            'timeInForce': self.parseOrderTimeInForce(rawTimeInForce),
+            'side': self.safe_string_lower(order, 'S'),
+            'price': self.safe_string(order, 'p'),
+            'average': self.safe_string(order, 'aP'),
+            'amount': self.safe_string(order, 'q'),
+            'filled': self.safe_string(order, 'fS'),
+            'remaining': remaining,
+            'triggerPrice': self.safe_string(order, 'tP'),
+            'takeProfitPrice': self.safe_string(order, 'pP'),
+            'stopLossPrice': self.safe_string(order, 'lP'),
+            'cost': self.safe_string(order, 'c'),
+            'trades': None,
+            'fee': fee,
+            'reduceOnly': self.safe_bool(order, 'rO'),
+            'postOnly': self.safe_bool(order, 'pO'),
+        }, marketResolved)
+
+    def handle_order(self, client: Client, message: dict):
         #
         # Trigger Orders
         #
         #    {
         #        "createdAt": 1692745706437,
-        #        "error": "Balance insufficient!",       # not always there
+        #        "error": "Balance insufficient!",       // not always there
         #        "orderId": "vs86kp757vlda6ni003qs70v",
         #        "orderPrice": "0.26",
         #        "orderType": "stop",
@@ -1367,12 +2073,12 @@ class kucoin(ccxt.async_support.kucoin):
         #        "stopPrice": "0.26",
         #        "symbol": "ADA-USDT",
         #        "tradeType": "TRADE",
-        #        "triggerSuccess": False,                # not always there
+        #        "triggerSuccess": false,                // not always there
         #        "ts": "1692745706442929298",
         #        "type": "open"
         #    }
         #
-        data = self.safe_dict(message, 'data')
+        data = self.safe_dict(message, 'data', {})
         tradeId = self.safe_string(data, 'tradeId')
         if tradeId is not None:
             self.handle_my_trade(client, message)
@@ -1386,67 +2092,169 @@ class kucoin(ccxt.async_support.kucoin):
             self.orders = ArrayCacheBySymbolById(limit)
             self.triggerOrders = ArrayCacheBySymbolById(limit)
         cachedOrders = self.triggerOrders if isTriggerOrder else self.orders
-        orders = self.safe_value(cachedOrders.hashmap, symbol, {})
-        order = self.safe_value(orders, orderId)
+        orders = self.safe_dict(cachedOrders.hashmap, symbol, {})
+        order = self.safe_dict(orders, orderId)
         if order is not None:
-            # todo add others to calculate average etc
-            if order['status'] == 'closed':
+            if self.safe_string(order, 'status') == 'closed':
                 parsed['status'] = 'closed'
+            # carry the accumulated fill state forward, the raw feed only
+            # carries the match prices on the match messages, and safeOrder
+            # derives cost from the order price otherwise, which is wrong for
+            # orders filled at better prices, so the accumulated values win on
+            # the non match messages, see https://github.com/ccxt/ccxt/issues/19083
+            if self.safe_number(order, 'average') is not None:
+                parsed['average'] = self.safe_number(order, 'average')
+                parsed['cost'] = self.safe_number(order, 'cost')
+            if self.safe_number(parsed, 'filled') is None:
+                parsed['filled'] = self.safe_number(order, 'filled')
+        # accumulate the average fill price and cost from the match messages,
+        # which carry matchPrice and matchSize, the terminal filled message
+        # does not repeat them, see https://github.com/ccxt/ccxt/issues/19083
+        rawType = self.safe_string(data, 'type')
+        matchPrice = self.safe_string(data, 'matchPrice')
+        matchSize = self.safe_string(data, 'matchSize')
+        if (rawType == 'match') and (matchPrice is not None) and (matchSize is not None):
+            matchCost = Precise.string_mul(matchPrice, matchSize)
+            previousCost = '0' if (order is None) else self.number_to_string(self.safe_number(order, 'cost', 0))
+            costString = Precise.string_add(previousCost, matchCost)
+            parsed['cost'] = self.parse_number(costString)
+            filledString = self.number_to_string(parsed['filled'])
+            if (filledString is not None) and (Precise.string_gt(filledString, '0')):
+                parsed['average'] = self.parse_number(Precise.string_div(costString, filledString))
         cachedOrders.append(parsed)
         messageHash = 'orders'
         topic = self.safe_string(message, 'topic')
         suffix = self.get_orders_message_hash_suffix(topic)
         typeSpecificMessageHash = messageHash + suffix
         client.resolve(cachedOrders, typeSpecificMessageHash)
-        symbolSpecificMessageHash = messageHash + ':' + symbol
+        symbolSpecificMessageHash = messageHash + ':' + self.safe_string(parsed, 'symbol', '')
         client.resolve(cachedOrders, symbolSpecificMessageHash)
 
-    async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Trade]:
+    def handle_uta_order(self, client: Client, message: dict):
+        #
+        #     {
+        #         "T": "orderAll.UNIFIED",
+        #         "P": "1774794309609274499",
+        #         "d": {
+        #             "tT": "FUTURES",
+        #             "oi": "427737326394129559",
+        #             "ci": "",
+        #             "os": 5,
+        #             "eT": "CANCEL",
+        #             "s": "DOGEUSDTM",
+        #             "S": "SELL",
+        #             "oT": "MARKET",
+        #             "lR": "",
+        #             "oS": "USER",
+        #             "p": "",
+        #             "ti": "",
+        #             "q": "1",
+        #             "qU": "UNIT",
+        #             "fS": "0",
+        #             "lS": "0",
+        #             "ls": "0",
+        #             "aP": "0",
+        #             "f": "0",
+        #             "fC": "USDT",
+        #             "t": "0",
+        #             "cR": "USER",
+        #             "cS": "1",
+        #             "rS": "0",
+        #             "tD": "DOWN",
+        #             "tP": "0.01",
+        #             "tPT": "MP",
+        #             "pP": "",
+        #             "pPT": "",
+        #             "lP": "",
+        #             "lPT": "",
+        #             "toi": "427737326102335488",
+        #             "stp": "",
+        #             "rO": true,
+        #             "tIF": "GTC",
+        #             "pO": false,
+        #             "O": "1774793727626043888",
+        #             "U": 1774794309608959200
+        #         }
+        #     }
+        #
+        data = self.safe_dict(message, 'd', {})
+        parsed = self.parse_ws_uta_order(data)
+        if self.orders is None:
+            limit = self.safe_integer(self.options, 'ordersLimit', 1000)
+            self.orders = ArrayCacheBySymbolById(limit)
+        cachedOrders = self.orders
+        cachedOrders.append(parsed)
+        messageHash = 'uta:orders'
+        client.resolve(cachedOrders, messageHash + ':' + self.safe_string(parsed, 'symbol', ''))
+        client.resolve(cachedOrders, messageHash)
+
+    async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         watches information on multiple trades made by the user on spot
 
         https://www.kucoin.com/docs-new/3470074w0
         https://www.kucoin.com/docs-new/3470090w0
+        https://www.kucoin.com/docs-new/3470264w0
 
         :param str symbol: unified market symbol of the market trades were made in
         :param int [since]: the earliest time in ms to fetch trades for
         :param int [limit]: the maximum number of trade structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.method]: '/spotMarket/tradeOrders' or '/spot/tradeFills' or '/contractMarket/tradeOrders', default is '/spotMarket/tradeOrders'
+        :param boolean [params.uta]: set to True for the unified trading account(uta)
+        :param str [params.method]: *classic(non-uta) account only* '/spotMarket/tradeOrders' or '/spot/tradeFills' or '/contractMarket/tradeOrders', default is '/spotMarket/tradeOrders'
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         messageHash = 'myTrades'
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            symbol = market['symbol']
-            messageHash = messageHash + ':' + market['symbol']
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('watchMyTrades', market, params)
+        symbolResolved = symbol
+        if market is not None:
+            symbolResolved = self.safe_string(market, 'symbol')
+        if symbolResolved is not None:
+            messageHash = messageHash + ':' + symbolResolved
+        marketType, paramsMarketType = self.handle_market_type_and_params('watchMyTrades', market, params)
         isFuturesMethod = ((marketType != 'spot') and (marketType != 'margin'))
-        url = await self.negotiate(True, isFuturesMethod)
-        topic = '/contractMarket/tradeOrders' if isFuturesMethod else '/spotMarket/tradeOrders'
-        optionName = 'contractMethod' if isFuturesMethod else 'spotMethod'
-        topic, params = self.handle_option_and_params_2(params, 'watchMyTrades', optionName, 'method', topic)
-        request: dict = {
-            'privateChannel': True,
-        }
-        if symbol is None:
-            suffix = self.get_my_trades_message_hash_suffix(topic)
-            messageHash += suffix
-        trades = await self.subscribe(url, messageHash, topic, self.extend(request, params))
+        utaEnabled = await self.is_uta_enabled()
+        uta, paramsUta = self.handle_option_bool_and_params(paramsMarketType, 'watchMyTrades', 'uta', utaEnabled)
+        trades = None
+        if uta:
+            paramsExtended = self.extend(paramsUta, {
+                'tradeType': 'UNIFIED',
+            })
+            messageHash = 'uta:' + messageHash
+            channel = 'execution.lite'
+            trades = await self.subscribe_private_uta([messageHash], channel, channel, None, paramsExtended)
+        else:
+            url = await self.negotiate(True, isFuturesMethod)
+            defaultTopic = '/spotMarket/tradeOrders'
+            if isFuturesMethod:
+                defaultTopic = '/contractMarket/tradeOrders'
+            optionName = 'spotMethod'
+            if isFuturesMethod:
+                optionName = 'contractMethod'
+            topic, paramsTopic = self.handle_option_string_and_params_2(paramsUta, 'watchMyTrades', optionName, 'method', defaultTopic)
+            request = {
+                'privateChannel': True,
+            }
+            if symbolResolved is None:
+                suffix = self.get_my_trades_message_hash_suffix(topic)
+                messageHash += suffix
+            trades = await self.subscribe(url, messageHash, topic, self.extend(request, paramsTopic))
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(trades, symbol, since, limit, True)
+            limitResolved = trades.getLimit(symbolResolved, limit)
+        return self.filter_by_symbol_since_limit(trades, symbolResolved, since, limitResolved, True)
 
-    def get_my_trades_message_hash_suffix(self, topic):
+    def get_my_trades_message_hash_suffix(self, topic: str) -> str:
         suffix = '-spot'
         if topic.find('contractMarket') >= 0:
             suffix = '-contract'
         return suffix
 
-    def handle_my_trade(self, client: Client, message):
+    def handle_my_trade(self, client: Client, message: dict):
         #
         #     {
         #         "type": "message",
@@ -1483,14 +2291,45 @@ class kucoin(ccxt.async_support.kucoin):
         myTrades = self.myTrades
         myTrades.append(parsed)
         messageHash = 'myTrades'
-        topic = self.safe_string(message, 'topic')
+        topic = self.safe_string(message, 'topic', '')
         suffix = self.get_my_trades_message_hash_suffix(topic)
         typeSpecificMessageHash = messageHash + suffix
         client.resolve(self.myTrades, typeSpecificMessageHash)
-        symbolSpecificMessageHash = messageHash + ':' + parsed['symbol']
+        symbolSpecificMessageHash = messageHash + ':' + self.safe_string(parsed, 'symbol', '')
         client.resolve(self.myTrades, symbolSpecificMessageHash)
 
-    def parse_ws_trade(self, trade, market=None):
+    def handle_uta_my_trade(self, client: Client, message: dict):
+        #
+        #     {
+        #         "T": "execution.lite.UNIFIED",
+        #         "P": "1774977429844510434",
+        #         "d": {
+        #             "E": "1774977429843000000",
+        #             "S": "SELL",
+        #             "p": "0.09211",
+        #             "q": "10",
+        #             "s": "DOGE-USDT",
+        #             "lR": "TAKER",
+        #             "oT": "MARKET",
+        #             "oi": "428507829452754944",
+        #             "ti": 20801647764195330
+        #         }
+        #     }
+        #
+        data = self.safe_dict(message, 'd', {})
+        marketId = self.safe_string(data, 's')
+        market = self.safe_market(marketId)
+        trade = self.parse_ws_uta_trade(data, market)
+        if self.myTrades is None:
+            limit = self.safe_integer(self.options, 'tradesLimit', 1000)
+            self.myTrades = ArrayCacheBySymbolById(limit)
+        cache = self.myTrades
+        cache.append(trade)
+        messageHash = 'uta:myTrades'
+        client.resolve(self.myTrades, messageHash)
+        client.resolve(cache, messageHash + ':' + self.safe_string(trade, 'symbol', ''))
+
+    def parse_ws_trade(self, trade: object, market: Market = None) -> Trade:
         #
         # /spotMarket/tradeOrders
         #
@@ -1532,8 +2371,8 @@ class kucoin(ccxt.async_support.kucoin):
         #    }
         #
         marketId = self.safe_string(trade, 'symbol')
-        market = self.safe_market(marketId, market, '-')
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market, '-')
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         type = self.safe_string(trade, 'orderType')
         side = self.safe_string(trade, 'side')
         tradeId = self.safe_string(trade, 'tradeId')
@@ -1545,7 +2384,7 @@ class kucoin(ccxt.async_support.kucoin):
             amount = self.safe_string(trade, 'size')
         order = self.safe_string(trade, 'orderId')
         timestamp = self.safe_integer_product_2(trade, 'ts', 'time', 0.000001)
-        feeCurrency = market['quote']
+        feeCurrency = self.safe_string(marketResolved, 'quote')
         feeRate = self.safe_string(trade, 'feeRate')
         feeCost = self.safe_string(trade, 'fee')
         return self.safe_trade({
@@ -1566,50 +2405,74 @@ class kucoin(ccxt.async_support.kucoin):
                 'rate': feeRate,
                 'currency': feeCurrency,
             },
-        }, market)
+        }, marketResolved)
 
-    async def watch_balance(self, params={}) -> Balances:
+    async def watch_balance(self, params: dict = {}) -> Balances:
         """
         watch balance and get the amount of funds available for trading or funds locked in orders
 
         https://www.kucoin.com/docs-new/3470075w0  # spot balance
         https://www.kucoin.com/docs-new/3470092w0  # contract balance
+        https://www.kucoin.com/docs-new/3470231w0  # uta balance
 
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'spot' or 'swap'(default is 'spot')
+        :param boolean [params.uta]: set to True for the unified trading account(uta)
+        :param str [params.type]: *classic(non-uta) account only* 'spot' or 'swap'(default is 'spot')
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
-        await self.load_markets()
-        defaultType = self.safe_string(self.options, 'defaultType', 'spot')
-        type = self.safe_string(params, 'type', defaultType)
-        params = self.omit(params, 'type')
+        if self.markets is None:
+            await self.load_markets()
+        uta = await self.is_uta_enabled()
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'watchBalance', 'uta', uta)
+        defaultType = 'spot'
+        if utaOption:
+            defaultType = 'unified'
+        type = defaultType
+        if not utaOption:
+            defaultType = self.safe_string(self.options, 'defaultType', defaultType)
+            type = self.safe_string(paramsUta, 'type', defaultType)
+        paramsOmitted = self.omit(paramsUta, 'type')
         accountsByType = self.safe_dict(self.options, 'accountsByType', {})
         uniformType = self.safe_string(accountsByType, type, type)
-        isFuturesMethod = (uniformType == 'contract')
-        url = await self.negotiate(True, isFuturesMethod)
+        isClassicFuturesMethod = (uniformType == 'contract')
+        subscriptionHash = '/account/balance'
+        if isClassicFuturesMethod:
+            subscriptionHash = '/contractAccount/wallet'
+        url = None
+        if utaOption:
+            url = await self.get_uta_url()
+            subscriptionHash = uniformType
+        else:
+            url = await self.negotiate(True, isClassicFuturesMethod)
         client = self.client(url)
         self.set_balance_cache(client, uniformType)
         options = self.safe_dict(self.options, 'watchBalance')
         fetchBalanceSnapshot = self.safe_bool(options, 'fetchBalanceSnapshot', False)
         awaitBalanceSnapshot = self.safe_bool(options, 'awaitBalanceSnapshot', True)
-        if fetchBalanceSnapshot and awaitBalanceSnapshot:
+        if (fetchBalanceSnapshot) and (awaitBalanceSnapshot):
             await client.future(uniformType + ':fetchBalanceSnapshot')
         messageHash = uniformType + ':balance'
-        requestId = str(self.request_id())
-        subscriptionHash = '/contractAccount/wallet' if isFuturesMethod else '/account/balance'
-        request: dict = {
-            'id': requestId,
-            'type': 'subscribe',
-            'topic': subscriptionHash,
-            'response': True,
-            'privateChannel': True,
-        }
-        message = self.extend(request, params)
-        if not (subscriptionHash in client.subscriptions):
-            client.subscriptions[requestId] = subscriptionHash
-        return await self.watch(url, messageHash, message, type)
+        if utaOption:
+            extendedParams = {
+                'accountType': uniformType,
+            }
+            channel = 'balance'
+            return await self.subscribe_private_uta([messageHash], subscriptionHash, channel, None, self.extend(extendedParams, paramsOmitted))
+        else:
+            requestId = str(self.request_id())
+            request = {
+                'id': requestId,
+                'type': 'subscribe',
+                'topic': subscriptionHash,
+                'response': True,
+                'privateChannel': True,
+            }
+            message = self.extend(request, paramsOmitted)
+            if not (subscriptionHash in client.subscriptions):
+                client.subscriptions[requestId] = subscriptionHash
+            return await self.watch(url, messageHash, message, uniformType)
 
-    def set_balance_cache(self, client: Client, type):
+    def set_balance_cache(self, client: Client, type: str):
         if (type in client.subscriptions) and (type in self.balance):
             return
         options = self.safe_dict(self.options, 'watchBalance')
@@ -1622,19 +2485,21 @@ class kucoin(ccxt.async_support.kucoin):
         else:
             self.balance[type] = {}
 
-    async def load_balance_snapshot(self, client, messageHash, type):
-        params: dict = {
+    async def load_balance_snapshot(self, client: Client, messageHash: str, type: str):
+        uta = (type == 'unified')
+        params = {
             'type': type,
+            'uta': uta,
         }
         response = await self.fetch_balance(params)
-        self.balance[type] = self.extend(response, self.safe_value(self.balance, type, {}))
+        self.balance[type] = self.extend(response, self.safe_dict(self.balance, type, {}))
         # don't remove the future from the .futures cache
         if messageHash in client.futures:
             future = client.futures[messageHash]
             future.resolve()
             client.resolve(self.balance[type], type + ':balance')
 
-    def handle_balance(self, client: Client, message):
+    def handle_balance(self, client: Client, message: dict):
         #
         # {
         #     "id":"6217a451294b030001e3a26a",
@@ -1714,27 +2579,66 @@ class kucoin(ccxt.async_support.kucoin):
             requestAccountType = 'contract'
         accountsByType = self.safe_dict(self.options, 'accountsByType')
         uniformType = self.safe_string(accountsByType, requestAccountType, 'trade')
-        if not (uniformType in self.balance):
-            self.balance[uniformType] = {}
-        self.balance[uniformType]['info'] = data
-        timestamp = self.safe_integer_2(data, 'time', 'timestamp')
-        self.balance[uniformType]['timestamp'] = timestamp
-        self.balance[uniformType]['datetime'] = self.iso8601(timestamp)
-        code = self.safe_currency_code(currencyId)
-        account = self.account()
-        used = self.safe_string_2(data, 'hold', 'holdBalance')
-        isolatedPosMargin = self.omit_zero(self.safe_string(data, 'isolatedPosMargin'))
-        if isolatedPosMargin is not None:
-            used = Precise.string_add(used, isolatedPosMargin)
-        account['free'] = self.safe_string_2(data, 'available', 'availableBalance')
-        account['used'] = used
-        account['total'] = self.safe_string(data, 'total')
-        self.balance[uniformType][code] = account
-        self.balance[uniformType] = self.safe_balance(self.balance[uniformType])
-        messageHash = uniformType + ':balance'
-        client.resolve(self.balance[uniformType], messageHash)
+        if uniformType is not None:
+            if not (uniformType in self.balance):
+                self.balance[uniformType] = {}
+            balance = self.safe_dict(self.balance, uniformType, {})
+            balance['info'] = data
+            timestamp = self.safe_integer_2(data, 'time', 'timestamp')
+            balance['timestamp'] = timestamp
+            balance['datetime'] = self.iso8601(timestamp)
+            code = self.safe_currency_code(currencyId)
+            account = self.account()
+            used = self.safe_string_2(data, 'hold', 'holdBalance')
+            isolatedPosMargin = self.omit_zero(self.safe_string(data, 'isolatedPosMargin'))
+            if isolatedPosMargin is not None:
+                used = Precise.string_add(used, isolatedPosMargin)
+            account['free'] = self.safe_string_2(data, 'available', 'availableBalance')
+            account['used'] = used
+            account['total'] = self.safe_string(data, 'total')
+            if code is not None:
+                balance[code] = account
+            self.balance[uniformType] = self.safe_balance(balance)
+            client.resolve(self.balance[uniformType], uniformType + ':balance')
 
-    async def watch_position(self, symbol: Str = None, params={}) -> Position:
+    def handle_uta_balance(self, client: Client, message: dict):
+        #
+        #     {
+        #         "T": "balance.UNIFIED",
+        #         "P": "1774982552507478380",
+        #         "d": {
+        #             "c": "USDT",
+        #             "e": "100.0030439507",
+        #             "b": "100.0030439507",
+        #             "a": "89.9930439507",
+        #             "h": "10.0100000000",
+        #             "U": "1774982552505000000",
+        #             "l": "0.0000000000"
+        #         }
+        #     }
+        #
+        type = 'unified'
+        data = self.safe_dict(message, 'd', {})
+        currencyId = self.safe_string(data, 'c')
+        code = self.safe_currency_code(currencyId)
+        if not (type in self.balance):
+            self.balance[type] = {}
+        balance = self.safe_dict(self.balance, type, {})
+        balance['info'] = data
+        timestamp = self.safe_integer_product(data, 'U', 0.000001)
+        balance['timestamp'] = timestamp
+        balance['datetime'] = self.iso8601(timestamp)
+        account = self.account()
+        account['free'] = self.safe_string(data, 'a')
+        account['used'] = self.safe_string(data, 'h')
+        account['total'] = self.safe_string(data, 'b')
+        if code is not None:
+            balance[code] = account
+        self.balance[type] = self.safe_balance(balance)
+        messageHash = type + ':balance'
+        client.resolve(self.balance[type], messageHash)
+
+    async def watch_position(self, symbol: Str = None, params: dict = {}) -> Position:
         """
         watch open positions for a specific symbol
 
@@ -1746,41 +2650,115 @@ class kucoin(ccxt.async_support.kucoin):
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' watchPosition() requires a symbol argument')
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         url = await self.negotiate(True)
         market = self.market(symbol)
-        topic = '/contract/position:' + market['id']
-        request: dict = {
+        topic = '/contract/position:' + self.safe_string(market, 'id', '')
+        request = {
             'privateChannel': True,
         }
-        messageHash = 'position:' + market['symbol']
+        messageHash = 'position:' + self.safe_string(market, 'symbol', '')
         client = self.client(url)
         self.set_position_cache(client, symbol)
         fetchPositionSnapshot = self.handle_option('watchPosition', 'fetchPositionSnapshot', True)
         awaitPositionSnapshot = self.handle_option('watchPosition', 'awaitPositionSnapshot', True)
         currentPosition = self.get_current_position(symbol)
-        if fetchPositionSnapshot and awaitPositionSnapshot and currentPosition is None:
+        if (fetchPositionSnapshot is True) and (awaitPositionSnapshot is True) and (currentPosition is None):
             snapshot = await client.future('fetchPositionSnapshot:' + symbol)
             return snapshot
         return await self.subscribe(url, messageHash, topic, self.extend(request, params))
 
-    def get_current_position(self, symbol):
+    async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
+        """
+
+        https://www.kucoin.com/docs-new/3470233w0
+
+        watch all open positions
+        :param str[] [symbols]: list of unified market symbols
+        :param int [since]: the earliest time in ms to fetch positions for
+        :param int [limit]: the maximum number of positions to retrieve
+        :param dict params: extra parameters specific to the exchange API endpoint
+        :param boolean [params.uta]: set to True for the unified trading account(uta)
+        :returns dict[]: a list of `position structure <https://docs.ccxt.com/en/latest/manual.html#position-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        uta = await self.is_uta_enabled()
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'watchPositions', 'uta', uta)
+        tradeType = 'TRADE'
+        if utaOption:
+            tradeType = 'UNIFIED'
+        messageHash = 'positions'
+        messageHashes = []
+        symbolsNormalized = self.market_symbols(symbols)
+        if symbolsNormalized is None:
+            messageHashes.append(messageHash)
+        else:
+            for i in range(0, len(symbolsNormalized)):
+                symbol = symbolsNormalized[i]
+                messageHashes.append(messageHash + ':' + symbol)
+        url = await self.get_uta_url()
+        client = self.client(url)
+        self.set_positions_cache(client, utaOption is True)
+        fetchPositionSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', True)
+        awaitPositionSnapshot = self.handle_option('watchPositions', 'awaitPositionsSnapshot', True)
+        cache = self.positions
+        if (fetchPositionSnapshot is True) and (awaitPositionSnapshot is True) and (cache is None):
+            snapshot = await client.future('fetchPositionsSnapshot')
+            return self.filter_by_symbols_since_limit(snapshot, symbolsNormalized, since, limit, True)
+        channel = 'positionAll'
+        paramsExtended = self.extend(paramsUta, {
+            'tradeType': tradeType,
+        })
+        newPositions = await self.subscribe_private_uta(messageHashes, channel, channel, None, paramsExtended)
+        if self.newUpdates:
+            return newPositions
+        return self.filter_by_symbols_since_limit(cache, symbolsNormalized, since, limit, True)
+
+    def get_current_position(self, symbol: str) -> dict:
         if self.positions is None:
             return None
-        cache = self.positions.hashmap
-        symbolCache = self.safe_value(cache, symbol, {})
+        symbolCache = self.safe_dict(self.positions.hashmap, symbol, {})
         values = list(symbolCache.values())
-        return self.safe_value(values, 0)
+        return self.safe_dict(values, 0)
+
+    def set_positions_cache(self, client: Client, uta: bool):
+        if not (self.is_empty(self.positions)):
+            return
+        fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', False)
+        if fetchPositionsSnapshot is True:
+            messageHash = 'fetchPositionsSnapshot'
+            if not (messageHash in client.futures):
+                client.future(messageHash)
+                self.spawn(self.load_positions_snapshot, client, messageHash, uta)
+        else:
+            self.positions = ArrayCacheBySymbolById()
+
+    async def load_positions_snapshot(self, client: Client, messageHash: str, uta: bool):
+        positions = await self.fetch_positions(None, {'uta': uta})
+        self.positions = ArrayCacheBySymbolById()
+        cache = self.positions
+        for i in range(0, len(positions)):
+            position = positions[i]
+            contracts = self.safe_number(position, 'contracts', 0)
+            if (contracts is not None) and (contracts > 0):
+                cache.append(position)
+        # don't remove the future from the .futures cache
+        if messageHash in client.futures:
+            future = client.futures[messageHash]
+            future.resolve(cache)
+            client.resolve(cache, 'positions')
 
     def set_position_cache(self, client: Client, symbol: str):
         fetchPositionSnapshot = self.handle_option('watchPosition', 'fetchPositionSnapshot', False)
-        if fetchPositionSnapshot:
+        if fetchPositionSnapshot is True:
             messageHash = 'fetchPositionSnapshot:' + symbol
             if not (messageHash in client.futures):
                 client.future(messageHash)
                 self.spawn(self.load_position_snapshot, client, messageHash, symbol)
 
-    async def load_position_snapshot(self, client, messageHash, symbol):
+    async def load_position_snapshot(self, client: Client, messageHash: str, symbol: str):
         position = await self.fetch_position(symbol)
         self.positions = ArrayCacheBySymbolById()
         cache = self.positions
@@ -1791,85 +2769,85 @@ class kucoin(ccxt.async_support.kucoin):
             future.resolve(cache)
             client.resolve(position, 'position:' + symbol)
 
-    def handle_position(self, client: Client, message):
+    def handle_position(self, client: Client, message: dict):
         #
         # Position Changes Caused Operations
         #    {
         #        "type": "message",
-        #        "userId": "5c32d69203aa676ce4b543c7",  # Deprecated, will detele later
+        #        "userId": "5c32d69203aa676ce4b543c7", // Deprecated, will detele later
         #        "channelType": "private",
         #        "topic": "/contract/position:XBTUSDM",
         #        "subject": "position.change",
         #        "data": {
-        #            "realisedGrossPnl": 0E-8,  #Accumulated realised profit and loss
-        #            "symbol": "XBTUSDM",  #Symbol
-        #            "crossMode": False,  #Cross mode or not
-        #            "liquidationPrice": 1000000.0,  #Liquidation price
-        #            "posLoss": 0E-8,  #Manually added margin amount
-        #            "avgEntryPrice": 7508.22,  #Average entry price
-        #            "unrealisedPnl": -0.00014735,  #Unrealised profit and loss
-        #            "markPrice": 7947.83,  #Mark price
-        #            "posMargin": 0.00266779,  #Position margin
-        #            "autoDeposit": False,  #Auto deposit margin or not
-        #            "riskLimit": 100000,  #Risk limit
-        #            "unrealisedCost": 0.00266375,  #Unrealised value
-        #            "posComm": 0.00000392,  #Bankruptcy cost
-        #            "posMaint": 0.00001724,  #Maintenance margin
-        #            "posCost": 0.00266375,  #Position value
-        #            "maintMarginReq": 0.005,  #Maintenance margin rate
-        #            "bankruptPrice": 1000000.0,  #Bankruptcy price
-        #            "realisedCost": 0.00000271,  #Currently accumulated realised position value
-        #            "markValue": 0.00251640,  #Mark value
-        #            "posInit": 0.00266375,  #Position margin
-        #            "realisedPnl": -0.00000253,  #Realised profit and losts
-        #            "maintMargin": 0.00252044,  #Position margin
-        #            "realLeverage": 1.06,  #Leverage of the order
-        #            "changeReason": "positionChange",  #changeReason:marginChange、positionChange、liquidation、autoAppendMarginStatusChange、adl
-        #            "currentCost": 0.00266375,  #Current position value
-        #            "openingTimestamp": 1558433191000,  #Open time
-        #            "currentQty": -20,  #Current position
-        #            "delevPercentage": 0.52,  #ADL ranking percentile
-        #            "currentComm": 0.00000271,  #Current commission
-        #            "realisedGrossCost": 0E-8,  #Accumulated reliased gross profit value
-        #            "isOpen": True,  #Opened position or not
-        #            "posCross": 1.2E-7,  #Manually added margin
-        #            "currentTimestamp": 1558506060394,  #Current timestamp
-        #            "unrealisedRoePcnt": -0.0553,  #Rate of return on investment
-        #            "unrealisedPnlPcnt": -0.0553,  #Position profit and loss ratio
-        #            "settleCurrency": "XBT"  #Currency used to clear and settle the trades
+        #            "realisedGrossPnl": 0E-8, //Accumulated realised profit and loss
+        #            "symbol": "XBTUSDM", //Symbol
+        #            "crossMode": false, //Cross mode or not
+        #            "liquidationPrice": 1000000.0, //Liquidation price
+        #            "posLoss": 0E-8, //Manually added margin amount
+        #            "avgEntryPrice": 7508.22, //Average entry price
+        #            "unrealisedPnl": -0.00014735, //Unrealised profit and loss
+        #            "markPrice": 7947.83, //Mark price
+        #            "posMargin": 0.00266779, //Position margin
+        #            "autoDeposit": false, //Auto deposit margin or not
+        #            "riskLimit": 100000, //Risk limit
+        #            "unrealisedCost": 0.00266375, //Unrealised value
+        #            "posComm": 0.00000392, //Bankruptcy cost
+        #            "posMaint": 0.00001724, //Maintenance margin
+        #            "posCost": 0.00266375, //Position value
+        #            "maintMarginReq": 0.005, //Maintenance margin rate
+        #            "bankruptPrice": 1000000.0, //Bankruptcy price
+        #            "realisedCost": 0.00000271, //Currently accumulated realised position value
+        #            "markValue": 0.00251640, //Mark value
+        #            "posInit": 0.00266375, //Position margin
+        #            "realisedPnl": -0.00000253, //Realised profit and losts
+        #            "maintMargin": 0.00252044, //Position margin
+        #            "realLeverage": 1.06, //Leverage of the order
+        #            "changeReason": "positionChange", //changeReason:marginChange、positionChange、liquidation、autoAppendMarginStatusChange、adl
+        #            "currentCost": 0.00266375, //Current position value
+        #            "openingTimestamp": 1558433191000, //Open time
+        #            "currentQty": -20, //Current position
+        #            "delevPercentage": 0.52, //ADL ranking percentile
+        #            "currentComm": 0.00000271, //Current commission
+        #            "realisedGrossCost": 0E-8, //Accumulated reliased gross profit value
+        #            "isOpen": true, //Opened position or not
+        #            "posCross": 1.2E-7, //Manually added margin
+        #            "currentTimestamp": 1558506060394, //Current timestamp
+        #            "unrealisedRoePcnt": -0.0553, //Rate of return on investment
+        #            "unrealisedPnlPcnt": -0.0553, //Position profit and loss ratio
+        #            "settleCurrency": "XBT" //Currency used to clear and settle the trades
         #        }
         #    }
         # Position Changes Caused by Mark Price
         #    {
-        #        "userId": "5cd3f1a7b7ebc19ae9558591",  # Deprecated, will detele later
+        #        "userId": "5cd3f1a7b7ebc19ae9558591", // Deprecated, will detele later
         #        "topic": "/contract/position:XBTUSDM",
         #        "subject": "position.change",
         #          "data": {
-        #              "markPrice": 7947.83,                   #Mark price
-        #              "markValue": 0.00251640,                 #Mark value
-        #              "maintMargin": 0.00252044,              #Position margin
-        #              "realLeverage": 10.06,                   #Leverage of the order
-        #              "unrealisedPnl": -0.00014735,           #Unrealised profit and lost
-        #              "unrealisedRoePcnt": -0.0553,           #Rate of return on investment
-        #              "unrealisedPnlPcnt": -0.0553,            #Position profit and loss ratio
-        #              "delevPercentage": 0.52,             #ADL ranking percentile
-        #              "currentTimestamp": 1558087175068,      #Current timestamp
-        #              "settleCurrency": "XBT"                 #Currency used to clear and settle the trades
+        #              "markPrice": 7947.83,                   //Mark price
+        #              "markValue": 0.00251640,                 //Mark value
+        #              "maintMargin": 0.00252044,              //Position margin
+        #              "realLeverage": 10.06,                   //Leverage of the order
+        #              "unrealisedPnl": -0.00014735,           //Unrealised profit and lost
+        #              "unrealisedRoePcnt": -0.0553,           //Rate of return on investment
+        #              "unrealisedPnlPcnt": -0.0553,            //Position profit and loss ratio
+        #              "delevPercentage": 0.52,             //ADL ranking percentile
+        #              "currentTimestamp": 1558087175068,      //Current timestamp
+        #              "settleCurrency": "XBT"                 //Currency used to clear and settle the trades
         #          }
         #    }
         #  Funding Settlement
         #    {
-        #        "userId": "xbc453tg732eba53a88ggyt8c",  # Deprecated, will detele later
+        #        "userId": "xbc453tg732eba53a88ggyt8c", // Deprecated, will detele later
         #        "topic": "/contract/position:XBTUSDM",
         #        "subject": "position.settlement",
         #        "data": {
-        #            "fundingTime": 1551770400000,          #Funding time
-        #            "qty": 100,                            #Position siz
-        #            "markPrice": 3610.85,                 #Settlement price
-        #            "fundingRate": -0.002966,             #Funding rate
-        #            "fundingFee": -296,                   #Funding fees
-        #            "ts": 1547697294838004923,             #Current time(nanosecond)
-        #            "settleCurrency": "XBT"                #Currency used to clear and settle the trades
+        #            "fundingTime": 1551770400000,          //Funding time
+        #            "qty": 100,                            //Position siz
+        #            "markPrice": 3610.85,                 //Settlement price
+        #            "fundingRate": -0.002966,             //Funding rate
+        #            "fundingFee": -296,                   //Funding fees
+        #            "ts": 1547697294838004923,             //Current time (nanosecond)
+        #            "settleCurrency": "XBT"                //Currency used to clear and settle the trades
         #        }
         #    }
         # Adjustmet result of risk limit level
@@ -1878,9 +2856,9 @@ class kucoin(ccxt.async_support.kucoin):
         #         "topic": "/contract/position:ADAUSDTM",
         #         "subject": "position.adjustRiskLimit",
         #         "data": {
-        #           "success": True,  # Successful or not
-        #           "riskLimitLevel": 1,  # Current risk limit level
-        #           "msg": ""  # Failure reason
+        #           "success": true, // Successful or not
+        #           "riskLimitLevel": 1, // Current risk limit level
+        #           "msg": "" // Failure reason
         #         }
         #     }
         #
@@ -1899,10 +2877,264 @@ class kucoin(ccxt.async_support.kucoin):
             if newPosition[key] is None:
                 del newPosition[key]
         position = self.extend(currentPosition, newPosition)
-        cache.append(position)
+        # the cache exists once watchPosition(s) set it up
+        if cache is not None:
+            cache.append(position)
         client.resolve(position, messageHash)
 
-    def handle_subject(self, client: Client, message):
+    def handle_uta_position(self, client: Client, message: dict):
+        #
+        #     {
+        #         "T": "positionAll.UNIFIED",
+        #         "P": "1774805155993190995",
+        #         "d": {
+        #             "pi": "30000000000084845",
+        #             "s": "DOGEUSDTM",
+        #             "mM": "CROSS",
+        #             "q": "3",
+        #             "eP": "0.09038666666666666666",
+        #             "pV": "27.021",
+        #             "mP": "0.09007",
+        #             "lP": "0.00001",
+        #             "bP": "0.00001",
+        #             "l": "4.5",
+        #             "uPL": "-0.095",
+        #             "rPL": "-0.01473705",
+        #             "iM": "6.0046666666666666666",
+        #             "mmr": "0.007",
+        #             "mtM": "0.189147",
+        #             "U": "1774805155988000000",
+        #             "O": 1774793727585000000
+        #         }
+        #     }
+        #
+        if self.positions is None:
+            self.positions = ArrayCacheBySymbolById()
+        data = self.safe_dict(message, 'd', {})
+        marketId = self.safe_string(data, 's')
+        symbol = self.safe_symbol(marketId)
+        cache = self.positions
+        currentPosition = self.get_current_position(symbol)
+        newPosition = self.parse_ws_uta_position(data)
+        keys = list(newPosition.keys())
+        for i in range(0, len(keys)):
+            key = keys[i]
+            if newPosition[key] is None:
+                del newPosition[key]
+        position = self.extend(currentPosition, newPosition)
+        cache.append(position)
+        messageHash = 'positions'
+        symbolMessageHash = messageHash + ':' + symbol
+        client.resolve(self.positions, messageHash)
+        client.resolve(self.positions, symbolMessageHash)
+
+    def parse_ws_uta_position(self, position: dict, market: Market = None) -> dict:
+        #
+        #     {
+        #         "pi": "30000000000084845",
+        #         "s": "DOGEUSDTM",
+        #         "mM": "CROSS",
+        #         "q": "3",
+        #         "eP": "0.09038666666666666666",
+        #         "pV": "27.021",
+        #         "mP": "0.09007",
+        #         "lP": "0.00001",
+        #         "bP": "0.00001",
+        #         "l": "4.5",
+        #         "uPL": "-0.095",
+        #         "rPL": "-0.01473705",
+        #         "iM": "6.0046666666666666666",
+        #         "mmr": "0.007",
+        #         "mtM": "0.189147",
+        #         "U": "1774805155988000000",
+        #         "O": 1774793727585000000
+        #     }
+        #
+        marketId = self.safe_string(position, 's')
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_string(marketResolved, 'symbol', '')
+        timestamp = self.safe_integer_product(position, 'O', 0.000001)
+        amountString = self.safe_string(position, 'q')
+        size = Precise.string_abs(amountString)
+        side = 'short'
+        if Precise.string_gt(amountString, '0'):
+            side = 'long'
+        return self.safe_position({
+            'info': position,
+            'id': self.safe_string(position, 'pi'),
+            'symbol': symbol,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'lastUpdateTimestamp': self.safe_integer_product(position, 'U', 0.000001),
+            'initialMargin': self.safe_number(position, 'iM'),
+            'initialMarginPercentage': None,
+            'maintenanceMargin': self.safe_number(position, 'mtM'),
+            'maintenanceMarginPercentage': self.safe_number(position, 'mmr'),
+            'entryPrice': self.safe_number(position, 'eP'),
+            'notional': self.safe_number(position, 'pV'),
+            'leverage': self.safe_number(position, 'l'),
+            'unrealizedPnl': self.safe_number(position, 'uPL'),
+            'contracts': self.parse_number(size),
+            'contractSize': self.safe_number(marketResolved, 'contractSize'),
+            'realizedPnl': self.safe_number(position, 'rPL'),
+            'marginRatio': None,
+            'liquidationPrice': self.safe_number(position, 'lP'),
+            'markPrice': self.safe_number(position, 'mP'),
+            'lastPrice': None,
+            'collateral': None,
+            'marginMode': self.safe_string_lower(position, 'mM'),
+            'side': side,
+            'percentage': None,
+            'stopLossPrice': None,
+            'takeProfitPrice': None,
+        })
+
+    async def watch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
+        """
+        watch the current funding rate
+
+        https://www.kucoin.com/docs-new/3470270w0
+
+        :param str symbol: unified market symbol
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `funding rate structure <https://docs.ccxt.com/?id=funding-rate-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolValue = self.safe_symbol(symbol)
+        channel = 'funding-fee'
+        messageHash = 'fundingRate:' + symbolValue
+        return await self.subscribe_public_uta(messageHash, channel, symbolValue, params)
+
+    async def un_watch_funding_rate(self, symbol: str, params: dict = {}) -> object:
+        """
+        unWatches the current funding rate for a symbol
+
+        https://www.kucoin.com/docs-new/3470270w0
+
+        :param str symbol: unified symbol of the market
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `funding rate structure <https://docs.ccxt.com/?id=funding-rate-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolValue = self.safe_symbol(symbol)
+        channel = 'funding-fee'
+        subMessageHash = 'fundingRate:' + symbolValue
+        unSubMessageHash = 'unsubscribe:' + subMessageHash
+        subscription = {
+            'symbols': [symbolValue],
+            'topic': 'fundingRate',
+            'unsubscribe': True,
+            'subMessageHashes': [subMessageHash],
+            'messageHashes': [unSubMessageHash],
+        }
+        return await self.subscribe_public_uta(unSubMessageHash, channel, symbolValue, params, subscription)
+
+    def handle_uta_funding_rate(self, client: Client, message: dict):
+        #
+        #     {
+        #         "T": "funding-fee",
+        #         "P": "1782831961172694254",
+        #         "d": {
+        #             "s": "ETHUSDTM",
+        #             "fr": "0.000035",
+        #             "ft": 1782806400000,
+        #             "nt": 1782835200000,
+        #             "gl": 28800000,
+        #             "fc": "0.00375",
+        #             "ff": "-0.00375"
+        #         }
+        #     }
+        #
+        data = self.safe_dict(message, 'd', {})
+        fundingRate = self.parse_ws_funding_rate(data)
+        symbol = self.safe_string(fundingRate, 'symbol')
+        if symbol is not None:
+            self.fundingRates[symbol] = fundingRate
+        messageHash = 'fundingRate:' + self.safe_string(fundingRate, 'symbol', '')
+        client.resolve(fundingRate, messageHash)
+
+    def parse_ws_funding_rate(self, data: dict, market: Market = None) -> FundingRate:
+        #
+        #     {
+        #         "s": "ETHUSDTM",
+        #         "fr": "0.000035",
+        #         "ft": 1782806400000,
+        #         "nt": 1782835200000,
+        #         "gl": 28800000,
+        #         "fc": "0.00375",
+        #         "ff": "-0.00375"
+        #     }
+        #
+        fundingTimestamp = self.safe_integer(data, 'ft')
+        nextFundingTimestamp = self.safe_integer(data, 'nt')
+        marketId = self.safe_string(data, 's')
+        granularity = self.safe_string(data, 'gl')
+        return {
+            'info': data,
+            'symbol': self.safe_symbol(marketId, market, None, 'contract'),
+            'markPrice': None,
+            'indexPrice': None,
+            'interestRate': None,
+            'estimatedSettlePrice': None,
+            'timestamp': None,
+            'datetime': None,
+            'fundingRate': self.safe_number(data, 'fr'),
+            'fundingTimestamp': fundingTimestamp,
+            'fundingDatetime': self.iso8601(fundingTimestamp),
+            'nextFundingRate': None,
+            'nextFundingTimestamp': nextFundingTimestamp,
+            'nextFundingDatetime': self.iso8601(nextFundingTimestamp),
+            'previousFundingRate': None,
+            'previousFundingTimestamp': None,
+            'previousFundingDatetime': None,
+            'interval': self.parseFundingInterval(granularity),
+        }
+
+    async def watch_mark_price(self, symbol: str, params: dict = {}) -> Ticker:
+        """
+        watches a mark price for a specific market
+
+        https://www.kucoin.com/docs-new/3470272w0
+
+        :param str symbol: unified symbol of the market to fetch the ticker for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolValue = self.safe_symbol(symbol)
+        channel = 'mark-price'
+        messageHash = 'uta:ticker:' + symbolValue
+        return await self.subscribe_public_uta(messageHash, channel, symbolValue, params)
+
+    async def un_watch_mark_price(self, symbol: str, params: dict = {}) -> object:
+        """
+        unWatches a mark price for a specific market
+
+        https://www.kucoin.com/docs-new/3470272w0
+
+        :param str symbol: unified symbol of the market to fetch the ticker for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolValue = self.safe_symbol(symbol)
+        channel = 'mark-price'
+        subMessageHash = 'uta:ticker:' + symbolValue
+        unSubMessageHash = 'unsubscribe:' + subMessageHash
+        subscription = {
+            'symbols': [symbolValue],
+            'topic': 'ticker',
+            'unsubscribe': True,
+            'subMessageHashes': [subMessageHash],
+            'messageHashes': [unSubMessageHash],
+        }
+        return await self.subscribe_public_uta(unSubMessageHash, channel, symbolValue, params, subscription)
+
+    def handle_subject(self, client: Client, message: dict):
         #
         #     {
         #         "type":"message",
@@ -1913,7 +3145,7 @@ class kucoin(ccxt.async_support.kucoin):
         #             "sequenceEnd":1545896669106,
         #             "symbol":"BTC-USDT",
         #             "changes": {
-        #                 "asks": [["6","1","1545896669105"]],  # price, size, sequence
+        #                 "asks": [["6","1","1545896669105"]], // price, size, sequence
         #                 "bids": [["4","1","1545896669106"]]
         #             }
         #         }
@@ -1923,8 +3155,8 @@ class kucoin(ccxt.async_support.kucoin):
         if topic == '/market/ticker:all':
             self.handle_ticker(client, message)
             return
-        subject = self.safe_string(message, 'subject')
-        methods: dict = {
+        subject = self.safe_string_2(message, 'subject', 'T')
+        methods = {
             'level1': self.handle_bid_ask,
             'level2': self.handle_order_book,
             'trade.l2update': self.handle_order_book,
@@ -1948,12 +3180,48 @@ class kucoin(ccxt.async_support.kucoin):
             'position.change': self.handle_position,
             'position.settlement': self.handle_position,
             'position.adjustRiskLimit': self.handle_position,
+            # uta messages
+            'ticker.SPOT': self.handle_uta_ticker,
+            'ticker.FUTURES': self.handle_uta_ticker,
+            'trade.SPOT': self.handle_uta_trade,
+            'trade.FUTURES': self.handle_uta_trade,
+            'kline.SPOT': self.handle_uta_ohlcv,
+            'kline.FUTURES': self.handle_uta_ohlcv,
+            'obu.SPOT': self.handle_uta_order_book,
+            'obu.FUTURES': self.handle_uta_order_book,
+            'order.UNIFIED': self.handle_uta_order,
+            'order.SPOT': self.handle_uta_order,
+            'order.FUTURES': self.handle_uta_order,
+            'order.CROSS': self.handle_uta_order,
+            'order.ISOLATED': self.handle_uta_order,
+            'orderAll.UNIFIED': self.handle_uta_order,
+            'orderAll.SPOT': self.handle_uta_order,
+            'orderAll.FUTURES': self.handle_uta_order,
+            'orderAll.CROSS': self.handle_uta_order,
+            'orderAll.ISOLATED': self.handle_uta_order,
+            'execution.UNIFIED': self.handle_uta_my_trade,
+            'execution.SPOT': self.handle_uta_my_trade,
+            'execution.FUTURES': self.handle_uta_my_trade,
+            'execution.CROSS': self.handle_uta_my_trade,
+            'execution.ISOLATED': self.handle_uta_my_trade,
+            'execution.lite.UNIFIED': self.handle_uta_my_trade,
+            'execution.lite.SPOT': self.handle_uta_my_trade,
+            'execution.lite.FUTURES': self.handle_uta_my_trade,
+            'execution.lite.CROSS': self.handle_uta_my_trade,
+            'execution.lite.ISOLATED': self.handle_uta_my_trade,
+            'position.UNIFIED': self.handle_uta_position,
+            'position.FUTURES': self.handle_uta_position,
+            'positionAll.UNIFIED': self.handle_uta_position,
+            'positionAll.FUTURES': self.handle_uta_position,
+            'balance.UNIFIED': self.handle_uta_balance,
+            'funding-fee': self.handle_uta_funding_rate,
+            'mark-price': self.handle_uta_ticker,
         }
         method = self.safe_value(methods, subject)
         if method is not None:
             method(client, message)
 
-    def ping(self, client: Client):
+    def ping(self, client: Client) -> dict:
         # kucoin does not support built-in ws protocol-level ping-pong
         # instead it requires a custom json-based text ping-pong
         # https://docs.kucoin.com/#ping
@@ -1963,11 +3231,11 @@ class kucoin(ccxt.async_support.kucoin):
             'type': 'ping',
         }
 
-    def handle_pong(self, client: Client, message):
+    def handle_pong(self, client: Client, message: dict):
         client.lastPong = self.milliseconds()
         # https://docs.kucoin.com/#ping
 
-    def handle_error_message(self, client: Client, message) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    {
         #        "id": "1",
@@ -1976,19 +3244,30 @@ class kucoin(ccxt.async_support.kucoin):
         #        "data": "type is not supported"
         #    }
         #
-        data = self.safe_string(message, 'data', '')
+        # uta
+        #     {
+        #         "id": "1",
+        #         "result": false,
+        #         "reason": "missing `symbol` for topic: Position"
+        #     }
+        #
+        data = self.safe_string_2(message, 'data', 'reason', '')
         if data == 'token is expired':
             type = 'public'
             if client.url.find('connectId=private') >= 0:
                 type = 'private'
-            self.options['urls'][type] = None
-        self.handle_errors(1, '', client.url, '', {}, data, message, {}, {})
+            # Match the negotiation cache key; spot tokens can also contain "Futures".
+            if client.url.find('connectId=' + type + 'Futures') >= 0:
+                type += 'Futures'
+            urls = self.safe_dict(self.options, 'urls', {})
+            self.options['urls'] = self.omit(urls, type)
+        self.handle_errors(1, '', client.url, '', {}, data, message, {}, None)
         return False
 
-    def handle_message(self, client: Client, message):
-        type = self.safe_string(message, 'type')
-        methods: dict = {
-            # 'heartbeat': self.handleHeartbeat,
+    def handle_message(self, client: Client, message: dict):
+        type = self.safe_string_2(message, 'type', 'message')
+        methods = {
+            # 'heartbeat': this.handleHeartbeat,
             'welcome': self.handle_system_status,
             'ack': self.handle_subscription_status,
             'message': self.handle_subject,
@@ -1998,8 +3277,15 @@ class kucoin(ccxt.async_support.kucoin):
         method = self.safe_value(methods, type)
         if method is not None:
             method(client, message)
+        elif 'T' in message:  # uta messages
+            self.handle_subject(client, message)
+        elif 'result' in message:  # subscription uta messages
+            result = self.safe_bool(message, 'result', True)
+            if not result:
+                self.handle_error_message(client, message)
+            self.handle_subscription_status(client, message)
 
-    def get_message_hash(self, elementName: str, symbol: Str = None):
+    def get_message_hash(self, elementName: str, symbol: Str = None) -> str:
         # method from kucoinfutures
         # elementName can be 'ticker', 'bidask', ...
         if symbol is not None:

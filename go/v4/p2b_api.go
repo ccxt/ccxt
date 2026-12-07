@@ -7,74 +7,92 @@
 
 package ccxt
 
-func (this *P2bCore) PublicGetMarkets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarkets", args...)
+// PublicGetMarkets returns a channel that yields a JSON object.
+func (this *P2b) PublicGetMarkets(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("markets", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PublicGetMarket(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarket", args...)
+// PublicGetMarket returns a channel that yields a JSON object.
+func (this *P2b) PublicGetMarket(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PublicGetTickers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTickers", args...)
+// PublicGetTickers returns a channel that yields a JSON object.
+func (this *P2b) PublicGetTickers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tickers", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PublicGetTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTicker", args...)
+// PublicGetTicker returns a channel that yields a JSON object.
+func (this *P2b) PublicGetTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PublicGetBook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetBook", args...)
+// PublicGetBook returns a channel that yields a JSON object.
+func (this *P2b) PublicGetBook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("book", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PublicGetHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetHistory", args...)
+// PublicGetHistory returns a channel that yields a JSON object.
+func (this *P2b) PublicGetHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("history", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PublicGetDepthResult(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetDepthResult", args...)
+// PublicGetDepthResult returns a channel that yields a JSON object.
+func (this *P2b) PublicGetDepthResult(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("depth/result", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PublicGetMarketKline(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketKline", args...)
+// PublicGetMarketKline returns a channel that yields a JSON object.
+func (this *P2b) PublicGetMarketKline(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/kline", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PrivatePostAccountBalances(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountBalances", args...)
+// PrivatePostAccountBalances returns a channel that yields a JSON object.
+func (this *P2b) PrivatePostAccountBalances(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/balances", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PrivatePostAccountBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountBalance", args...)
+// PrivatePostAccountBalance returns a channel that yields a JSON object.
+func (this *P2b) PrivatePostAccountBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/balance", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PrivatePostOrderNew(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderNew", args...)
+// PrivatePostOrderNew returns a channel that yields a JSON object.
+func (this *P2b) PrivatePostOrderNew(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/new", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PrivatePostOrderCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderCancel", args...)
+// PrivatePostOrderCancel returns a channel that yields a JSON object.
+func (this *P2b) PrivatePostOrderCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/cancel", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PrivatePostOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrders", args...)
+// PrivatePostOrders returns a channel that yields a JSON object.
+func (this *P2b) PrivatePostOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PrivatePostAccountMarketOrderHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountMarketOrderHistory", args...)
+// PrivatePostAccountMarketOrderHistory returns a channel that yields a JSON object.
+func (this *P2b) PrivatePostAccountMarketOrderHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/market_order_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PrivatePostAccountMarketDealHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountMarketDealHistory", args...)
+// PrivatePostAccountMarketDealHistory returns a channel that yields a JSON object.
+func (this *P2b) PrivatePostAccountMarketDealHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/market_deal_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PrivatePostAccountOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountOrder", args...)
+// PrivatePostAccountOrder returns a channel that yields a JSON object.
+func (this *P2b) PrivatePostAccountOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PrivatePostAccountOrderHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountOrderHistory", args...)
+// PrivatePostAccountOrderHistory returns a channel that yields a JSON object.
+func (this *P2b) PrivatePostAccountOrderHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/order_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *P2bCore) PrivatePostAccountExecutedHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountExecutedHistory", args...)
+// PrivatePostAccountExecutedHistory returns a channel that yields a JSON object.
+func (this *P2b) PrivatePostAccountExecutedHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/executed_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

@@ -7,1054 +7,1372 @@
 
 package ccxt
 
-func (this *BitstampCore) PublicGetOhlcPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetOhlcPair", args...)
+// PublicGetOhlcPair returns a channel that yields a JSON object.
+func (this *Bitstamp) PublicGetOhlcPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ohlc/{pair}/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PublicGetOrderBookPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetOrderBookPair", args...)
+// PublicGetOrderBookPair returns a channel that yields a JSON object.
+func (this *Bitstamp) PublicGetOrderBookPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order_book/{pair}/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PublicGetTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTicker", args...)
+// PublicGetTicker returns a channel that yields a JSON array.
+func (this *Bitstamp) PublicGetTicker(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("ticker/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PublicGetTickerHourPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTickerHourPair", args...)
+// PublicGetTickerHourPair returns a channel that yields a JSON object.
+func (this *Bitstamp) PublicGetTickerHourPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker_hour/{pair}/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PublicGetTickerPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTickerPair", args...)
+// PublicGetTickerPair returns a channel that yields a JSON object.
+func (this *Bitstamp) PublicGetTickerPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker/{pair}/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PublicGetTransactionsPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTransactionsPair", args...)
+// PublicGetTransactionsPair returns a channel that yields a JSON array.
+func (this *Bitstamp) PublicGetTransactionsPair(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("transactions/{pair}/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PublicGetTradingPairsInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradingPairsInfo", args...)
+// PublicGetTradingPairsInfo returns a channel that yields a JSON array.
+func (this *Bitstamp) PublicGetTradingPairsInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trading-pairs-info/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PublicGetMarkets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarkets", args...)
+// PublicGetMarkets returns a channel that yields a JSON array.
+func (this *Bitstamp) PublicGetMarkets(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("markets/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PublicGetCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCurrencies", args...)
+// PublicGetCurrencies returns a channel that yields a JSON array.
+func (this *Bitstamp) PublicGetCurrencies(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("currencies/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PublicGetEurUsd(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetEurUsd", args...)
+// PublicGetEurUsd returns a channel that yields a JSON object.
+func (this *Bitstamp) PublicGetEurUsd(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eur_usd/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PublicGetTravelRuleVasps(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTravelRuleVasps", args...)
+// PublicGetTravelRuleVasps returns a channel that yields a JSON object.
+func (this *Bitstamp) PublicGetTravelRuleVasps(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("travel_rule/vasps/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PublicGetFundingRateMarketSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetFundingRateMarketSymbol", args...)
+// PublicGetFundingRateMarketSymbol returns a channel that yields a JSON object.
+func (this *Bitstamp) PublicGetFundingRateMarketSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("funding_rate/{market_symbol}/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PublicGetFundingRateHistoryPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetFundingRateHistoryPair", args...)
+// PublicGetFundingRateHistoryPair returns a channel that yields a JSON object.
+func (this *Bitstamp) PublicGetFundingRateHistoryPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("funding_rate_history/{pair}/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivateGetTravelRuleContacts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTravelRuleContacts", args...)
+// PublicGetDerivativesMarketHours returns a channel that yields a JSON array.
+func (this *Bitstamp) PublicGetDerivativesMarketHours(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("derivatives/market_hours/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivateGetContactsContactUuid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetContactsContactUuid", args...)
+// PublicGetDerivativesMarketHoursMarketSymbol returns a channel that yields a JSON object.
+func (this *Bitstamp) PublicGetDerivativesMarketHoursMarketSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("derivatives/market_hours/{market_symbol}/", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivateGetEarnSubscriptions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetEarnSubscriptions", args...)
+// PrivateGetTravelRuleContacts returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivateGetTravelRuleContacts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("travel_rule/contacts/", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivateGetEarnTransactions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetEarnTransactions", args...)
+// PrivateGetContactsContactUuid returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivateGetContactsContactUuid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("contacts/{contact_uuid}/", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivateGetTradeHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeHistory", args...)
+// PrivateGetTravelRuleUtxoXpubRegistrations returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivateGetTravelRuleUtxoXpubRegistrations(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("travel_rule/utxo/xpub_registrations/", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivateGetTradeHistoryPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeHistoryPair", args...)
+// PrivateGetTravelRuleUtxoXpubRegistrationsRegistrationId returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivateGetTravelRuleUtxoXpubRegistrationsRegistrationId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("travel_rule/utxo/xpub_registrations/{registration_id}/", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAccountBalances(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountBalances", args...)
+// PrivateGetTravelRuleAddressVerification returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivateGetTravelRuleAddressVerification(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("travel_rule/address_verification/", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAccountBalancesCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountBalancesCurrency", args...)
+// PrivateGetCryptoTransactionsDeposits returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivateGetCryptoTransactionsDeposits(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("crypto-transactions/deposits/", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBalance", args...)
+// PrivateGetEarnSubscriptions returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivateGetEarnSubscriptions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("earn/subscriptions/", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBalancePair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBalancePair", args...)
+// PrivateGetEarnTransactions returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivateGetEarnTransactions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("earn/transactions/", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBchWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBchWithdrawal", args...)
+// PrivateGetTradeHistory returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivateGetTradeHistory(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trade_history/", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBchAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBchAddress", args...)
+// PrivateGetTradeHistoryPair returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivateGetTradeHistoryPair(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trade_history/{pair}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostUserTransactions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUserTransactions", args...)
+// PrivatePostAccountBalances returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivatePostAccountBalances(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("account_balances/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostUserTransactionsPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUserTransactionsPair", args...)
+// PrivatePostAccountBalancesCurrency returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAccountBalancesCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account_balances/{currency}/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCryptoTransactions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCryptoTransactions", args...)
+// PrivatePostBalance returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("balance/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostOpenOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOpenOrder", args...)
+// PrivatePostBalancePair returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBalancePair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("balance/{pair}/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostOpenOrdersAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOpenOrdersAll", args...)
+// PrivatePostBchWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBchWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bch_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostOpenOrdersPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOpenOrdersPair", args...)
+// PrivatePostBchAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBchAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bch_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostReplaceOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostReplaceOrder", args...)
+// PrivatePostUserTransactions returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivatePostUserTransactions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("user_transactions/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostOrderStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderStatus", args...)
+// PrivatePostUserTransactionsPair returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivatePostUserTransactionsPair(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("user_transactions/{pair}/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCancelOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelOrder", args...)
+// PrivatePostCryptoTransactions returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCryptoTransactions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("crypto-transactions/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCancelAllOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelAllOrders", args...)
+// PrivatePostCryptoTransactionsDepositsDepositIdReject returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCryptoTransactionsDepositsDepositIdReject(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("crypto-transactions/deposits/{deposit_id}/reject/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCancelAllOrdersPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelAllOrdersPair", args...)
+// PrivatePostOpenOrder returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostOpenOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("open_order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBuyPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBuyPair", args...)
+// PrivatePostOpenOrdersAll returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivatePostOpenOrdersAll(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("open_orders/all/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBuyMarketPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBuyMarketPair", args...)
+// PrivatePostOpenOrdersPair returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivatePostOpenOrdersPair(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("open_orders/{pair}/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBuyInstantPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBuyInstantPair", args...)
+// PrivatePostReplaceOrder returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostReplaceOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("replace_order/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSellPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSellPair", args...)
+// PrivatePostOrderStatus returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostOrderStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order_status/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSellMarketPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSellMarketPair", args...)
+// PrivatePostCancelOrder returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCancelOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_order/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSellInstantPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSellInstantPair", args...)
+// PrivatePostCancelAllOrders returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCancelAllOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_all_orders/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostTransferToMain(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransferToMain", args...)
+// PrivatePostCancelAllOrdersPair returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCancelAllOrdersPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_all_orders/{pair}/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostTransferFromMain(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransferFromMain", args...)
+// PrivatePostBuyPair returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBuyPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("buy/{pair}/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostMyTradingPairs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMyTradingPairs", args...)
+// PrivatePostBuyMarketPair returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBuyMarketPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("buy/market/{pair}/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostFeesTrading(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFeesTrading", args...)
+// PrivatePostBuyInstantPair returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBuyInstantPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("buy/instant/{pair}/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostFeesTradingMarketSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFeesTradingMarketSymbol", args...)
+// PrivatePostSellPair returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSellPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sell/{pair}/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostFeesWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFeesWithdrawal", args...)
+// PrivatePostSellMarketPair returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSellMarketPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sell/market/{pair}/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostFeesWithdrawalCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFeesWithdrawalCurrency", args...)
+// PrivatePostSellInstantPair returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSellInstantPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sell/instant/{pair}/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostWithdrawalRequests(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdrawalRequests", args...)
+// PrivatePostTransferToMain returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostTransferToMain(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer-to-main/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostWithdrawalOpen(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdrawalOpen", args...)
+// PrivatePostTransferFromMain returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostTransferFromMain(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer-from-main/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostWithdrawalStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdrawalStatus", args...)
+// PrivatePostMyTradingPairs returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivatePostMyTradingPairs(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("my_trading_pairs/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostWithdrawalCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdrawalCancel", args...)
+// PrivatePostFeesTrading returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivatePostFeesTrading(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("fees/trading/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostLiquidationAddressNew(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLiquidationAddressNew", args...)
+// PrivatePostFeesTradingMarketSymbol returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostFeesTradingMarketSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("fees/trading/{market_symbol}", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostLiquidationAddressInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLiquidationAddressInfo", args...)
+// PrivatePostFeesWithdrawal returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivatePostFeesWithdrawal(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("fees/withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBtcUnconfirmed(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBtcUnconfirmed", args...)
+// PrivatePostFeesWithdrawalCurrency returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostFeesWithdrawalCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("fees/withdrawal/{currency}/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostWebsocketsToken(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWebsocketsToken", args...)
+// PrivatePostWithdrawalRequests returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivatePostWithdrawalRequests(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("withdrawal-requests/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostRevokeAllApiKeys(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRevokeAllApiKeys", args...)
+// PrivatePostWithdrawalOpen returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostWithdrawalOpen(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawal/open/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostGetMaxOrderAmount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetMaxOrderAmount", args...)
+// PrivatePostWithdrawalStatus returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostWithdrawalStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawal/status/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBtcWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBtcWithdrawal", args...)
+// PrivatePostWithdrawalCancel returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostWithdrawalCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawal/cancel/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBtcAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBtcAddress", args...)
+// PrivatePostLiquidationAddressNew returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostLiquidationAddressNew(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("liquidation_address/new/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostRippleWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRippleWithdrawal", args...)
+// PrivatePostLiquidationAddressInfo returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostLiquidationAddressInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("liquidation_address/info/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostRippleAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRippleAddress", args...)
+// PrivatePostBtcUnconfirmed returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBtcUnconfirmed(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("btc_unconfirmed/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostLtcWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLtcWithdrawal", args...)
+// PrivatePostWebsocketsToken returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostWebsocketsToken(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("websockets_token/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostLtcAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLtcAddress", args...)
+// PrivatePostRevokeAllApiKeys returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostRevokeAllApiKeys(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("revoke_all_api_keys/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEthWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEthWithdrawal", args...)
+// PrivatePostGetMaxOrderAmount returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostGetMaxOrderAmount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_max_order_amount/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEthAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEthAddress", args...)
+// PrivatePostOrderData returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivatePostOrderData(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("order_data/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostXrpWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostXrpWithdrawal", args...)
+// PrivatePostAccountOrderData returns a channel that yields a JSON array.
+func (this *Bitstamp) PrivatePostAccountOrderData(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("account_order_data/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostXrpAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostXrpAddress", args...)
+// PrivatePostBtcWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBtcWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("btc_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostXlmWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostXlmWithdrawal", args...)
+// PrivatePostBtcAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBtcAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("btc_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostXlmAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostXlmAddress", args...)
+// PrivatePostRippleWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostRippleWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ripple_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostPaxWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPaxWithdrawal", args...)
+// PrivatePostRippleAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostRippleAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ripple_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostPaxAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPaxAddress", args...)
+// PrivatePostLtcWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostLtcWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ltc_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostLinkWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLinkWithdrawal", args...)
+// PrivatePostLtcAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostLtcAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ltc_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostLinkAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLinkAddress", args...)
+// PrivatePostEthWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEthWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostUsdcWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUsdcWithdrawal", args...)
+// PrivatePostEthAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEthAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eth_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostUsdcAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUsdcAddress", args...)
+// PrivatePostXrpWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostXrpWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("xrp_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostOmgWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOmgWithdrawal", args...)
+// PrivatePostXrpAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostXrpAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("xrp_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostOmgAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOmgAddress", args...)
+// PrivatePostXlmWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostXlmWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("xlm_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostDaiWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDaiWithdrawal", args...)
+// PrivatePostXlmAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostXlmAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("xlm_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostDaiAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDaiAddress", args...)
+// PrivatePostPaxWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostPaxWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("pax_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostKncWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostKncWithdrawal", args...)
+// PrivatePostPaxAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostPaxAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("pax_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostKncAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostKncAddress", args...)
+// PrivatePostLinkWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostLinkWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("link_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostMkrWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMkrWithdrawal", args...)
+// PrivatePostLinkAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostLinkAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("link_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostMkrAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMkrAddress", args...)
+// PrivatePostUsdcWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostUsdcWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("usdc_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostZrxWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostZrxWithdrawal", args...)
+// PrivatePostUsdcAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostUsdcAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("usdc_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostZrxAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostZrxAddress", args...)
+// PrivatePostOmgWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostOmgWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("omg_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostGusdWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGusdWithdrawal", args...)
+// PrivatePostOmgAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostOmgAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("omg_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostGusdAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGusdAddress", args...)
+// PrivatePostDaiWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostDaiWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dai_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAaveWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAaveWithdrawal", args...)
+// PrivatePostDaiAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostDaiAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dai_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAaveAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAaveAddress", args...)
+// PrivatePostKncWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostKncWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("knc_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBatWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBatWithdrawal", args...)
+// PrivatePostKncAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostKncAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("knc_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBatAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBatAddress", args...)
+// PrivatePostMkrWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostMkrWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("mkr_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostUmaWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUmaWithdrawal", args...)
+// PrivatePostMkrAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostMkrAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("mkr_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostUmaAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUmaAddress", args...)
+// PrivatePostZrxWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostZrxWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("zrx_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSnxWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSnxWithdrawal", args...)
+// PrivatePostZrxAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostZrxAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("zrx_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSnxAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSnxAddress", args...)
+// PrivatePostGusdWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostGusdWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("gusd_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostUniWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUniWithdrawal", args...)
+// PrivatePostGusdAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostGusdAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("gusd_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostUniAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUniAddress", args...)
+// PrivatePostAaveWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAaveWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("aave_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostYfiWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostYfiWithdrawal", args...)
+// PrivatePostAaveAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAaveAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("aave_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostYfiAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostYfiAddress", args...)
+// PrivatePostBatWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBatWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bat_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAudioWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAudioWithdrawal", args...)
+// PrivatePostBatAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBatAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bat_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAudioAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAudioAddress", args...)
+// PrivatePostUmaWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostUmaWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("uma_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCrvWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCrvWithdrawal", args...)
+// PrivatePostUmaAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostUmaAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("uma_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCrvAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCrvAddress", args...)
+// PrivatePostSnxWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSnxWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("snx_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAlgoWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAlgoWithdrawal", args...)
+// PrivatePostSnxAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSnxAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("snx_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAlgoAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAlgoAddress", args...)
+// PrivatePostUniWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostUniWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("uni_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCompWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCompWithdrawal", args...)
+// PrivatePostUniAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostUniAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("uni_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCompAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCompAddress", args...)
+// PrivatePostYfiWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostYfiWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("yfi_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostGrtWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGrtWithdrawal", args...)
+// PrivatePostYfiAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostYfiAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("yfi_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostGrtAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGrtAddress", args...)
+// PrivatePostAudioWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAudioWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("audio_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostUsdtWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUsdtWithdrawal", args...)
+// PrivatePostAudioAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAudioAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("audio_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostUsdtAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUsdtAddress", args...)
+// PrivatePostCrvWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCrvWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("crv_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEurtWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEurtWithdrawal", args...)
+// PrivatePostCrvAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCrvAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("crv_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEurtAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEurtAddress", args...)
+// PrivatePostAlgoWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAlgoWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algo_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostMaticWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMaticWithdrawal", args...)
+// PrivatePostAlgoAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAlgoAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algo_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostMaticAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMaticAddress", args...)
+// PrivatePostCompWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCompWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("comp_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSushiWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSushiWithdrawal", args...)
+// PrivatePostCompAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCompAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("comp_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSushiAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSushiAddress", args...)
+// PrivatePostGrtWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostGrtWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("grt_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostChzWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostChzWithdrawal", args...)
+// PrivatePostGrtAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostGrtAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("grt_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostChzAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostChzAddress", args...)
+// PrivatePostUsdtWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostUsdtWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("usdt_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEnjWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEnjWithdrawal", args...)
+// PrivatePostUsdtAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostUsdtAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("usdt_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEnjAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEnjAddress", args...)
+// PrivatePostEurtWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEurtWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eurt_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAlphaWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAlphaWithdrawal", args...)
+// PrivatePostEurtAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEurtAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eurt_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAlphaAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAlphaAddress", args...)
+// PrivatePostMaticWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostMaticWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("matic_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostFttWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFttWithdrawal", args...)
+// PrivatePostMaticAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostMaticAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("matic_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostFttAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFttAddress", args...)
+// PrivatePostSushiWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSushiWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sushi_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostStorjWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostStorjWithdrawal", args...)
+// PrivatePostSushiAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSushiAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sushi_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostStorjAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostStorjAddress", args...)
+// PrivatePostChzWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostChzWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("chz_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAxsWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAxsWithdrawal", args...)
+// PrivatePostChzAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostChzAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("chz_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAxsAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAxsAddress", args...)
+// PrivatePostEnjWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEnjWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("enj_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSandWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSandWithdrawal", args...)
+// PrivatePostEnjAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEnjAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("enj_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSandAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSandAddress", args...)
+// PrivatePostAlphaWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAlphaWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("alpha_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostHbarWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostHbarWithdrawal", args...)
+// PrivatePostAlphaAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAlphaAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("alpha_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostHbarAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostHbarAddress", args...)
+// PrivatePostFttWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostFttWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ftt_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostRgtWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRgtWithdrawal", args...)
+// PrivatePostFttAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostFttAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ftt_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostRgtAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRgtAddress", args...)
+// PrivatePostStorjWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostStorjWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("storj_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostFetWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFetWithdrawal", args...)
+// PrivatePostStorjAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostStorjAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("storj_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostFetAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFetAddress", args...)
+// PrivatePostAxsWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAxsWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("axs_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSklWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSklWithdrawal", args...)
+// PrivatePostAxsAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAxsAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("axs_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSklAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSklAddress", args...)
+// PrivatePostSandWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSandWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sand_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCelWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCelWithdrawal", args...)
+// PrivatePostSandAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSandAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sand_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCelAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCelAddress", args...)
+// PrivatePostHbarWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostHbarWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hbar_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSxpWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSxpWithdrawal", args...)
+// PrivatePostHbarAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostHbarAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hbar_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSxpAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSxpAddress", args...)
+// PrivatePostRgtWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostRgtWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rgt_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAdaWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAdaWithdrawal", args...)
+// PrivatePostRgtAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostRgtAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rgt_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAdaAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAdaAddress", args...)
+// PrivatePostFetWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostFetWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("fet_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSlpWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSlpWithdrawal", args...)
+// PrivatePostFetAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostFetAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("fet_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSlpAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSlpAddress", args...)
+// PrivatePostSklWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSklWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("skl_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostFtmWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFtmWithdrawal", args...)
+// PrivatePostSklAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSklAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("skl_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostFtmAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFtmAddress", args...)
+// PrivatePostCelWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCelWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cel_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostPerpWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPerpWithdrawal", args...)
+// PrivatePostCelAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCelAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cel_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostPerpAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPerpAddress", args...)
+// PrivatePostSxpWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSxpWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sxp_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostDydxWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDydxWithdrawal", args...)
+// PrivatePostSxpAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSxpAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sxp_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostDydxAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDydxAddress", args...)
+// PrivatePostAdaWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAdaWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ada_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostGalaWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGalaWithdrawal", args...)
+// PrivatePostAdaAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAdaAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ada_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostGalaAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGalaAddress", args...)
+// PrivatePostSlpWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSlpWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("slp_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostShibWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostShibWithdrawal", args...)
+// PrivatePostSlpAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSlpAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("slp_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostShibAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostShibAddress", args...)
+// PrivatePostFtmWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostFtmWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ftm_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAmpWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAmpWithdrawal", args...)
+// PrivatePostFtmAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostFtmAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ftm_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAmpAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAmpAddress", args...)
+// PrivatePostPerpWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostPerpWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("perp_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSgbWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSgbWithdrawal", args...)
+// PrivatePostPerpAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostPerpAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("perp_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSgbAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSgbAddress", args...)
+// PrivatePostDydxWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostDydxWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dydx_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAvaxWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAvaxWithdrawal", args...)
+// PrivatePostDydxAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostDydxAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dydx_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAvaxAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAvaxAddress", args...)
+// PrivatePostGalaWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostGalaWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("gala_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostWbtcWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWbtcWithdrawal", args...)
+// PrivatePostGalaAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostGalaAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("gala_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostWbtcAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWbtcAddress", args...)
+// PrivatePostShibWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostShibWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("shib_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCtsiWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCtsiWithdrawal", args...)
+// PrivatePostShibAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostShibAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("shib_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCtsiAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCtsiAddress", args...)
+// PrivatePostAmpWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAmpWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("amp_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCvxWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCvxWithdrawal", args...)
+// PrivatePostAmpAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAmpAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("amp_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCvxAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCvxAddress", args...)
+// PrivatePostSgbWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSgbWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sgb_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostImxWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostImxWithdrawal", args...)
+// PrivatePostSgbAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSgbAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sgb_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostImxAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostImxAddress", args...)
+// PrivatePostAvaxWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAvaxWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("avax_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostNexoWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostNexoWithdrawal", args...)
+// PrivatePostAvaxAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAvaxAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("avax_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostNexoAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostNexoAddress", args...)
+// PrivatePostWbtcWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostWbtcWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wbtc_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostUstWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUstWithdrawal", args...)
+// PrivatePostWbtcAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostWbtcAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wbtc_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostUstAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUstAddress", args...)
+// PrivatePostCtsiWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCtsiWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ctsi_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAntWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAntWithdrawal", args...)
+// PrivatePostCtsiAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCtsiAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ctsi_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostAntAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAntAddress", args...)
+// PrivatePostCvxWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCvxWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cvx_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostGodsWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGodsWithdrawal", args...)
+// PrivatePostCvxAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCvxAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cvx_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostGodsAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGodsAddress", args...)
+// PrivatePostImxWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostImxWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("imx_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostRadWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRadWithdrawal", args...)
+// PrivatePostImxAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostImxAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("imx_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostRadAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRadAddress", args...)
+// PrivatePostNexoWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostNexoWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("nexo_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBandWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBandWithdrawal", args...)
+// PrivatePostNexoAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostNexoAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("nexo_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBandAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBandAddress", args...)
+// PrivatePostUstWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostUstWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ust_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostInjWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostInjWithdrawal", args...)
+// PrivatePostUstAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostUstAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ust_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostInjAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostInjAddress", args...)
+// PrivatePostAntWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAntWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ant_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostRlyWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRlyWithdrawal", args...)
+// PrivatePostAntAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostAntAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ant_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostRlyAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRlyAddress", args...)
+// PrivatePostGodsWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostGodsWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("gods_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostRndrWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRndrWithdrawal", args...)
+// PrivatePostGodsAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostGodsAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("gods_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostRndrAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRndrAddress", args...)
+// PrivatePostRadWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostRadWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rad_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostVegaWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostVegaWithdrawal", args...)
+// PrivatePostRadAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostRadAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rad_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostVegaAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostVegaAddress", args...)
+// PrivatePostBandWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBandWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("band_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePost1inchWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePost1inchWithdrawal", args...)
+// PrivatePostBandAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBandAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("band_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePost1inchAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePost1inchAddress", args...)
+// PrivatePostInjWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostInjWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("inj_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEnsWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEnsWithdrawal", args...)
+// PrivatePostInjAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostInjAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("inj_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEnsAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEnsAddress", args...)
+// PrivatePostRlyWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostRlyWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rly_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostManaWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostManaWithdrawal", args...)
+// PrivatePostRlyAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostRlyAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rly_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostManaAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostManaAddress", args...)
+// PrivatePostRndrWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostRndrWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rndr_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostLrcWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLrcWithdrawal", args...)
+// PrivatePostRndrAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostRndrAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rndr_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostLrcAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLrcAddress", args...)
+// PrivatePostVegaWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostVegaWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("vega_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostApeWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostApeWithdrawal", args...)
+// PrivatePostVegaAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostVegaAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("vega_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostApeAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostApeAddress", args...)
+// PrivatePost1inchWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePost1inchWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("1inch_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostMplWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMplWithdrawal", args...)
+// PrivatePost1inchAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePost1inchAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("1inch_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostMplAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMplAddress", args...)
+// PrivatePostEnsWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEnsWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ens_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEurocWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEurocWithdrawal", args...)
+// PrivatePostEnsAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEnsAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ens_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEurocAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEurocAddress", args...)
+// PrivatePostManaWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostManaWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("mana_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSolWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSolWithdrawal", args...)
+// PrivatePostManaAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostManaAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("mana_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSolAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSolAddress", args...)
+// PrivatePostLrcWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostLrcWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("lrc_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostDotWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDotWithdrawal", args...)
+// PrivatePostLrcAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostLrcAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("lrc_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostDotAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDotAddress", args...)
+// PrivatePostApeWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostApeWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ape_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostNearWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostNearWithdrawal", args...)
+// PrivatePostApeAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostApeAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ape_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostNearAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostNearAddress", args...)
+// PrivatePostMplWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostMplWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("mpl_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostDogeWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDogeWithdrawal", args...)
+// PrivatePostMplAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostMplAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("mpl_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostDogeAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDogeAddress", args...)
+// PrivatePostEurocWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEurocWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("euroc_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostFlrWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFlrWithdrawal", args...)
+// PrivatePostEurocAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEurocAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("euroc_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostFlrAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFlrAddress", args...)
+// PrivatePostSolWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSolWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sol_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostDgldWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDgldWithdrawal", args...)
+// PrivatePostSolAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSolAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sol_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostDgldAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDgldAddress", args...)
+// PrivatePostDotWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostDotWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dot_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostLdoWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLdoWithdrawal", args...)
+// PrivatePostDotAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostDotAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dot_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostLdoAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLdoAddress", args...)
+// PrivatePostNearWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostNearWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("near_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostTravelRuleContacts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTravelRuleContacts", args...)
+// PrivatePostNearAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostNearAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("near_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEarnSubscribe(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEarnSubscribe", args...)
+// PrivatePostDogeWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostDogeWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("doge_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEarnSubscriptionsSetting(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEarnSubscriptionsSetting", args...)
+// PrivatePostDogeAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostDogeAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("doge_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEarnUnsubscribe(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEarnUnsubscribe", args...)
+// PrivatePostFlrWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostFlrWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("flr_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostWecanWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWecanWithdrawal", args...)
+// PrivatePostFlrAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostFlrAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("flr_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostWecanAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWecanAddress", args...)
+// PrivatePostDgldWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostDgldWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dgld_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostTracWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTracWithdrawal", args...)
+// PrivatePostDgldAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostDgldAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dgld_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostTracAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTracAddress", args...)
+// PrivatePostLdoWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostLdoWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ldo_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEurcvWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEurcvWithdrawal", args...)
+// PrivatePostLdoAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostLdoAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ldo_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostEurcvAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEurcvAddress", args...)
+// PrivatePostTravelRuleContacts returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostTravelRuleContacts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("travel_rule/contacts/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostPyusdWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPyusdWithdrawal", args...)
+// PrivatePostTravelRuleUtxoXpubRegistrations returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostTravelRuleUtxoXpubRegistrations(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("travel_rule/utxo/xpub_registrations/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostPyusdAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPyusdAddress", args...)
+// PrivatePostTravelRuleUtxoXpubRegistrationsRegistrationIdRevoke returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostTravelRuleUtxoXpubRegistrationsRegistrationIdRevoke(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("travel_rule/utxo/xpub_registrations/{registration_id}/revoke/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostLmwrWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLmwrWithdrawal", args...)
+// PrivatePostEarnSubscribe returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEarnSubscribe(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("earn/subscribe/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostLmwrAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLmwrAddress", args...)
+// PrivatePostEarnSubscriptionsSetting returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEarnSubscriptionsSetting(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("earn/subscriptions/setting/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostPepeWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPepeWithdrawal", args...)
+// PrivatePostEarnUnsubscribe returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEarnUnsubscribe(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("earn/unsubscribe", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostPepeAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPepeAddress", args...)
+// PrivatePostWecanWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostWecanWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wecan_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBlurWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBlurWithdrawal", args...)
+// PrivatePostWecanAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostWecanAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wecan_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBlurAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBlurAddress", args...)
+// PrivatePostTracWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostTracWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trac_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostVextWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostVextWithdrawal", args...)
+// PrivatePostTracAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostTracAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trac_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostVextAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostVextAddress", args...)
+// PrivatePostEurcvWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEurcvWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eurcv_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCsprWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCsprWithdrawal", args...)
+// PrivatePostEurcvAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostEurcvAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("eurcv_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostCsprAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCsprAddress", args...)
+// PrivatePostPyusdWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostPyusdWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("pyusd_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostVchfWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostVchfWithdrawal", args...)
+// PrivatePostPyusdAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostPyusdAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("pyusd_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostVchfAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostVchfAddress", args...)
+// PrivatePostLmwrWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostLmwrWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("lmwr_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostVeurWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostVeurWithdrawal", args...)
+// PrivatePostLmwrAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostLmwrAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("lmwr_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostVeurAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostVeurAddress", args...)
+// PrivatePostPepeWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostPepeWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("pepe_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostTrufWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTrufWithdrawal", args...)
+// PrivatePostPepeAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostPepeAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("pepe_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostTrufAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTrufAddress", args...)
+// PrivatePostBlurWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBlurWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("blur_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostWifWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWifWithdrawal", args...)
+// PrivatePostBlurAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBlurAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("blur_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostWifAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWifAddress", args...)
+// PrivatePostVextWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostVextWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("vext_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSmtWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSmtWithdrawal", args...)
+// PrivatePostVextAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostVextAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("vext_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSmtAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSmtAddress", args...)
+// PrivatePostCsprWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCsprWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cspr_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSuiWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSuiWithdrawal", args...)
+// PrivatePostCsprAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostCsprAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cspr_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostSuiAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSuiAddress", args...)
+// PrivatePostVchfWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostVchfWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("vchf_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostJupWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostJupWithdrawal", args...)
+// PrivatePostVchfAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostVchfAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("vchf_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostJupAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostJupAddress", args...)
+// PrivatePostVeurWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostVeurWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("veur_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostOndoWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOndoWithdrawal", args...)
+// PrivatePostVeurAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostVeurAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("veur_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostOndoAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOndoAddress", args...)
+// PrivatePostTrufWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostTrufWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("truf_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBobaWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBobaWithdrawal", args...)
+// PrivatePostTrufAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostTrufAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("truf_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostBobaAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBobaAddress", args...)
+// PrivatePostWifWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostWifWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wif_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostPythWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPythWithdrawal", args...)
+// PrivatePostWifAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostWifAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("wif_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitstampCore) PrivatePostPythAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPythAddress", args...)
+// PrivatePostSmtWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSmtWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("smt_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostSmtAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSmtAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("smt_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostSuiWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSuiWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sui_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostSuiAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostSuiAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sui_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostJupWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostJupWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("jup_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostJupAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostJupAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("jup_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostOndoWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostOndoWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ondo_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostOndoAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostOndoAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ondo_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostBobaWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBobaWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("boba_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostBobaAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostBobaAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("boba_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostPythWithdrawal returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostPythWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("pyth_withdrawal/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostPythAddress returns a channel that yields a JSON object.
+func (this *Bitstamp) PrivatePostPythAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("pyth_address/", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

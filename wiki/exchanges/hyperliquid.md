@@ -16,6 +16,7 @@
 * [fetchBalance](#fetchbalance)
 * [fetchOrderBook](#fetchorderbook)
 * [fetchTickers](#fetchtickers)
+* [fetchFundingRate](#fetchfundingrate)
 * [fetchFundingRates](#fetchfundingrates)
 * [fetchOHLCV](#fetchohlcv)
 * [fetchTrades](#fetchtrades)
@@ -44,9 +45,12 @@
 * [fetchOrders](#fetchorders)
 * [fetchOrder](#fetchorder)
 * [fetchMyTrades](#fetchmytrades)
+* [fetchMyLiquidations](#fetchmyliquidations)
 * [fetchPosition](#fetchposition)
 * [fetchPositions](#fetchpositions)
 * [setMarginMode](#setmarginmode)
+* [fetchLeverageTiers](#fetchleveragetiers)
+* [fetchLeverage](#fetchleverage)
 * [setLeverage](#setleverage)
 * [addMargin](#addmargin)
 * [reduceMargin](#reducemargin)
@@ -60,7 +64,25 @@
 * [fetchOpenInterest](#fetchopeninterest)
 * [fetchFundingHistory](#fetchfundinghistory)
 * [reserveRequestWeight](#reserverequestweight)
-* [createAccount](#createaccount)
+* [approveAgent](#approveagent)
+* [noop](#noop)
+* [claimRewards](#claimrewards)
+* [usdSend](#usdsend)
+* [spotSend](#spotsend)
+* [stakingDeposit](#stakingdeposit)
+* [stakingWithdraw](#stakingwithdraw)
+* [tokenDelegate](#tokendelegate)
+* [fetchApprovedBuilders](#fetchapprovedbuilders)
+* [fetchVaultDetails](#fetchvaultdetails)
+* [fetchStakingDelegations](#fetchstakingdelegations)
+* [fetchStakingSummary](#fetchstakingsummary)
+* [fetchStakingHistory](#fetchstakinghistory)
+* [fetchStakingRewards](#fetchstakingrewards)
+* [fetchAccounts](#fetchaccounts)
+* [fetchCrossBorrowRates](#fetchcrossborrowrates)
+* [fetchCrossBorrowRate](#fetchcrossborrowrate)
+* [fetchBorrowInterest](#fetchborrowinterest)
+* [createSubAccount](#createsubaccount)
 * [createOrdersWs](#createordersws)
 * [createOrderWs](#createorderws)
 * [editOrderWs](#editorderws)
@@ -68,15 +90,24 @@
 * [cancelOrderWs](#cancelorderws)
 * [watchOrderBook](#watchorderbook)
 * [unWatchOrderBook](#unwatchorderbook)
+* [watchBidsAsks](#watchbidsasks)
+* [unWatchBidsAsks](#unwatchbidsasks)
 * [watchTicker](#watchticker)
+* [unWatchTicker](#unwatchticker)
 * [watchTickers](#watchtickers)
 * [unWatchTickers](#unwatchtickers)
 * [watchMyTrades](#watchmytrades)
+* [watchMyLiquidations](#watchmyliquidations)
+* [watchMyLiquidationsForSymbols](#watchmyliquidationsforsymbols)
 * [unWatchMyTrades](#unwatchmytrades)
 * [watchTrades](#watchtrades)
 * [unWatchTrades](#unwatchtrades)
 * [watchOHLCV](#watchohlcv)
 * [unWatchOHLCV](#unwatchohlcv)
+* [watchBalance](#watchbalance)
+* [unWatchBalance](#unwatchbalance)
+* [watchPositions](#watchpositions)
+* [unWatchPositions](#unwatchpositions)
 * [watchOrders](#watchorders)
 * [unWatchOrders](#unwatchorders)
 
@@ -95,7 +126,7 @@ the latest known information on the availability of the exchange API
 
 
 ```javascript
-hyperliquid.fetchStatus ([params])
+hyperliquid.fetchStatus (params?)
 ```
 
 
@@ -114,7 +145,7 @@ fetches the current integer timestamp in milliseconds from the exchange server
 
 
 ```javascript
-hyperliquid.fetchTime ([params])
+hyperliquid.fetchTime (params?)
 ```
 
 
@@ -134,7 +165,7 @@ fetches all available currencies on an exchange
 
 
 ```javascript
-hyperliquid.fetchCurrencies ([params])
+hyperliquid.fetchCurrencies (params?)
 ```
 
 
@@ -158,7 +189,7 @@ retrieves data on all markets for hyperliquid
 
 
 ```javascript
-hyperliquid.fetchMarkets ([params])
+hyperliquid.fetchMarkets (params?)
 ```
 
 
@@ -182,7 +213,7 @@ retrieves data on all hip3 markets for hyperliquid
 
 
 ```javascript
-hyperliquid.fetchHip3Markets ([params])
+hyperliquid.fetchHip3Markets (params?)
 ```
 
 
@@ -202,7 +233,7 @@ retrieves data on all swap markets for hyperliquid
 
 
 ```javascript
-hyperliquid.fetchSwapMarkets ([params])
+hyperliquid.fetchSwapMarkets (params?)
 ```
 
 
@@ -223,7 +254,7 @@ Helper function to calculate the Hyperliquid DECIMAL_PLACES price precision
 
 
 ```javascript
-hyperliquid.calculatePricePrecision (price, amountPrecision, maxDecimals[])
+hyperliquid.calculatePricePrecision (price, amountPrecision, maxDecimals)
 ```
 
 
@@ -243,7 +274,7 @@ retrieves data on all spot markets for hyperliquid
 
 
 ```javascript
-hyperliquid.fetchSpotMarkets ([params])
+hyperliquid.fetchSpotMarkets (params?)
 ```
 
 
@@ -273,7 +304,7 @@ query for balance and get the amount of funds available for trading or funds loc
 
 
 ```javascript
-hyperliquid.fetchBalance ([params])
+hyperliquid.fetchBalance (params?)
 ```
 
 
@@ -283,7 +314,7 @@ hyperliquid.fetchBalance ([params])
 fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
 **Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
-**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure) indexed by market symbols
+**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
 
 **See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#l2-book-snapshot  
 
@@ -295,7 +326,7 @@ fetches information on open orders with bid (buy) and ask (sell) prices, volumes
 
 
 ```javascript
-hyperliquid.fetchOrderBook (symbol[, limit, params])
+hyperliquid.fetchOrderBook (symbol, limit?, params?)
 ```
 
 
@@ -322,7 +353,28 @@ fetches price tickers for multiple markets, statistical information calculated o
 
 
 ```javascript
-hyperliquid.fetchTickers ([symbols, params])
+hyperliquid.fetchTickers (symbols?, params?)
+```
+
+
+<a name="fetchFundingRate" id="fetchfundingrate"></a>
+
+### fetchFundingRate{docsify-ignore}
+fetch the current funding rate for a symbol - hyperliquid only offers a bulk endpoint, so this filters the result of fetchFundingRates
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a [funding rate structure](https://docs.ccxt.com/#/?id=funding-rate-structure)
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified market symbol |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.fetchFundingRate (symbol, params?)
 ```
 
 
@@ -334,16 +386,22 @@ retrieves data on all swap markets for hyperliquid
 **Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
 **Returns**: <code>Array&lt;object&gt;</code> - an array of objects representing market data
 
-**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc  
+**See**
+
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-asset-contexts-includes-mark-price-current-funding-open-interest-etc
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-predicted-funding-rates-for-different-venues
+
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | symbols | <code>Array&lt;string&gt;</code> | No | list of unified market symbols |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.dex | <code>string</code> | No | perp dex name for hip3 markets, eg: 'xyz', inferred from the symbols if not provided |
+| params.method | <code>string</code> | No | 'metaAndAssetCtxs' (default) for the current funding rates, or 'predictedFundings' for the predicted rate and time of the next funding, only available for the main dex, the predictions for other venues are in info |
 
 
 ```javascript
-hyperliquid.fetchFundingRates ([symbols, params])
+hyperliquid.fetchFundingRates (symbols?, params?)
 ```
 
 
@@ -368,7 +426,7 @@ fetches historical candlestick data containing the open, high, low, and close pr
 
 
 ```javascript
-hyperliquid.fetchOHLCV (symbol, timeframe[, since, limit, params])
+hyperliquid.fetchOHLCV (symbol, timeframe, since?, limit?, params?)
 ```
 
 
@@ -399,7 +457,7 @@ get the list of most recent trades for a particular symbol
 
 
 ```javascript
-hyperliquid.fetchTrades (symbol[, since, limit, params])
+hyperliquid.fetchTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -416,11 +474,13 @@ returns enableUnifiedMargin so the user can check if unified account is enabled
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | method | <code>string</code> | Yes | the method for which we want to check if unified margin is enabled, this is used to check options for specific methods (e.g. fetchBalance can have a specific option to enable unified margin) |
+| address | <code>string</code> | No | the wallet address to query; defaults to the configured walletAddress |
+| shouldRefresh | <code>boolean</code> | No | force a fresh request instead of returning the cached value |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 
 ```javascript
-hyperliquid.isUnifiedEnabled (method[, params])
+hyperliquid.isUnifiedEnabled (method, address?, shouldRefresh?, params?)
 ```
 
 
@@ -442,7 +502,7 @@ set user abstraction mode
 
 
 ```javascript
-hyperliquid.setUserAbstraction (abstraction[, params])
+hyperliquid.setUserAbstraction (abstraction, params?)
 ```
 
 
@@ -457,13 +517,13 @@ If set, actions on HIP-3 perps will automatically transfer collateral from valid
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
-| enabled |  | Yes |  |
-| params |  | Yes |  |
+| enabled | <code>boolean</code> | Yes | whether to enable user dex abstraction |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.type | <code>string</code> | No | 'userDexAbstraction' or 'agentEnableDexAbstraction' default is 'userDexAbstraction' |
 
 
 ```javascript
-hyperliquid.enableUserDexAbstraction (enabled, params[])
+hyperliquid.enableUserDexAbstraction (enabled, params?)
 ```
 
 
@@ -483,7 +543,7 @@ set agent abstraction mode
 
 
 ```javascript
-hyperliquid.setAgentAbstraction (abstraction[, params])
+hyperliquid.setAgentAbstraction (abstraction, params?)
 ```
 
 
@@ -495,7 +555,11 @@ create a trade order
 **Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
 **Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order  
+**See**
+
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/priority-fees
+
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -513,10 +577,15 @@ create a trade order
 | params.slippage | <code>string</code> | No | the slippage for market order |
 | params.vaultAddress | <code>string</code> | No | the vault address for order |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.priorityFee | <code>int</code> | No | the order priority fee rate in units of 1e-8 (10000 = 1 bp), only for IOC orders (market orders included) or post-only orders that are not reduce-only, paid in HYPE from the undelegated staking balance |
+| params.trailingPercent | <code>float</code> | No | *swap only* the percent to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order |
+| params.trailingAmount | <code>float</code> | No | *swap only* the quote amount to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order |
+| params.trailingTriggerPrice | <code>float</code> | No | *swap only* the mark price at which a trailing order starts tracking, tracking starts immediately if omitted |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
-hyperliquid.createOrder (symbol, type, side, amount[, price, params])
+hyperliquid.createOrder (symbol, type, side, amount, price?, params?)
 ```
 
 
@@ -538,12 +607,12 @@ create a trade order that is executed as a TWAP order over a specified duration.
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.randomize | <code>bool</code> | No | whether to randomize the time intervals of the TWAP order slices (default is false, meaning equal intervals) |
 | params.reduceOnly | <code>bool</code> | No | true or false whether the order is reduce-only |
-| params.expiresAfter | <code>int</code> | No | time in ms after which the twap order expires |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 | params.vaultAddress | <code>string</code> | No | the vault address for order |
 
 
 ```javascript
-hyperliquid.createTwapOrder (symbol, side, amount, duration[, params])
+hyperliquid.createTwapOrder (symbol, side, amount, duration, params?)
 ```
 
 
@@ -555,16 +624,22 @@ create a list of trade orders
 **Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
 **Returns**: <code>object</code> - an [order structure](https://docs.ccxt.com/?id=order-structure)
 
-**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order  
+**See**
+
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/priority-fees
+
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | orders | <code>Array</code> | Yes | list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.priorityFee | <code>int</code> | No | the order priority fee rate in units of 1e-8 (10000 = 1 bp) applied to the whole request, only when every order is IOC (market orders included) or every order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
-hyperliquid.createOrders (orders[, params])
+hyperliquid.createOrders (orders, params?)
 ```
 
 
@@ -584,7 +659,7 @@ create a list of trade orders
 
 
 ```javascript
-hyperliquid.createOrdersRequest (orders, [undefined])
+hyperliquid.createOrdersRequest (orders)
 ```
 
 
@@ -611,10 +686,12 @@ cancels an open order
 | params.vaultAddress | <code>string</code> | No | the vault address for order |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
 | params.twap | <code>boolean</code> | No | whether the order to cancel is a twap order, (default is false) |
+| params.fast | <code>boolean</code> | No | whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false) |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
-hyperliquid.cancelOrder (id, symbol[, params])
+hyperliquid.cancelOrder (id, symbol, params?)
 ```
 
 
@@ -640,10 +717,12 @@ cancel multiple orders
 | params.clientOrderId | <code>string</code>, <code>Array&lt;string&gt;</code> | No | client order ids, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef) |
 | params.vaultAddress | <code>string</code> | No | the vault address |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.fast | <code>boolean</code> | No | whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false) |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
-hyperliquid.cancelOrders (ids[, symbol, params])
+hyperliquid.cancelOrders (ids, symbol?, params?)
 ```
 
 
@@ -662,12 +741,12 @@ cancels a running twap order
 | id | <code>string</code> | Yes | order id |
 | symbol | <code>string</code> | Yes | unified symbol of the market the order was made in |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.expiresAfter | <code>int</code> | No | time in ms after which the twap order expires |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 | params.vaultAddress | <code>string</code> | No | the vault address for order |
 
 
 ```javascript
-hyperliquid.cancelTwapOrder (id, symbol[, params])
+hyperliquid.cancelTwapOrder (id, symbol, params?)
 ```
 
 
@@ -690,10 +769,11 @@ build the request payload for cancelling multiple orders
 | ids | <code>Array&lt;string&gt;</code> | Yes | order ids |
 | symbol | <code>string</code> | Yes | unified market symbol |
 | params | <code>object</code> | No |  |
+| params.fast | <code>boolean</code> | No | whether to send the cancel with the fast flag, rejected for trigger orders, (default is false) |
 
 
 ```javascript
-hyperliquid.cancelOrdersRequest (ids, symbol[, params])
+hyperliquid.cancelOrdersRequest (ids, symbol, params?)
 ```
 
 
@@ -717,10 +797,12 @@ cancel multiple orders for multiple symbols
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.vaultAddress | <code>string</code> | No | the vault address |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.fast | <code>boolean</code> | No | whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade, (default is false) |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
-hyperliquid.cancelOrdersForSymbols (orders[, params])
+hyperliquid.cancelOrdersForSymbols (orders, params?)
 ```
 
 
@@ -739,10 +821,11 @@ dead man's switch, cancel all orders after the given timeout
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.vaultAddress | <code>string</code> | No | the vault address |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
-hyperliquid.cancelAllOrdersAfter (timeout[, params])
+hyperliquid.cancelAllOrdersAfter (timeout, params?)
 ```
 
 
@@ -772,10 +855,11 @@ edit a trade order
 | params.clientOrderId | <code>string</code> | No | client order id, (optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef) |
 | params.vaultAddress | <code>string</code> | No | the vault address for order |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
-hyperliquid.editOrder (id, symbol, type, side, amount[, price, params])
+hyperliquid.editOrder (id, symbol, type, side, amount, price?, params?)
 ```
 
 
@@ -793,10 +877,11 @@ edit a list of trade orders
 | --- | --- | --- | --- |
 | orders | <code>Array</code> | Yes | list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
-hyperliquid.editOrders (orders[, params])
+hyperliquid.editOrders (orders, params?)
 ```
 
 
@@ -818,7 +903,7 @@ creates a value
 
 
 ```javascript
-hyperliquid.createVault (name, description, initialUsd[, params])
+hyperliquid.createVault (name, description, initialUsd, params?)
 ```
 
 
@@ -842,7 +927,7 @@ fetches historical funding rate prices
 
 
 ```javascript
-hyperliquid.fetchFundingRateHistory (symbol[, since, limit, params])
+hyperliquid.fetchFundingRateHistory (symbol, since?, limit?, params?)
 ```
 
 
@@ -869,7 +954,7 @@ fetch all unfilled currently open orders
 
 
 ```javascript
-hyperliquid.fetchOpenOrders (symbol[, since, limit, params])
+hyperliquid.fetchOpenOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -892,7 +977,7 @@ fetch all unfilled currently closed orders
 
 
 ```javascript
-hyperliquid.fetchClosedOrders (symbol[, since, limit, params])
+hyperliquid.fetchClosedOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -915,7 +1000,7 @@ fetch all canceled orders
 
 
 ```javascript
-hyperliquid.fetchCanceledOrders (symbol[, since, limit, params])
+hyperliquid.fetchCanceledOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -938,7 +1023,7 @@ fetch all closed and canceled orders
 
 
 ```javascript
-hyperliquid.fetchCanceledAndClosedOrders (symbol[, since, limit, params])
+hyperliquid.fetchCanceledAndClosedOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -963,7 +1048,7 @@ fetch all orders
 
 
 ```javascript
-hyperliquid.fetchOrders (symbol[, since, limit, params])
+hyperliquid.fetchOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -988,7 +1073,7 @@ fetches information on an order made by the user
 
 
 ```javascript
-hyperliquid.fetchOrder (id, symbol[, params])
+hyperliquid.fetchOrder (id, symbol, params?)
 ```
 
 
@@ -1004,6 +1089,7 @@ fetch all trades made by the user
 
 - https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
 - https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-twap-slice-fills
 
 
 | Param | Type | Required | Description |
@@ -1014,10 +1100,40 @@ fetch all trades made by the user
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.until | <code>int</code> | No | timestamp in ms of the latest trade |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.twap | <code>boolean</code> | No | set to true to fetch the fills of twap orders instead, the exchange returns the 2000 most recent ones and ignores since and until |
 
 
 ```javascript
-hyperliquid.fetchMyTrades (symbol[, since, limit, params])
+hyperliquid.fetchMyTrades (symbol, since?, limit?, params?)
+```
+
+
+<a name="fetchMyLiquidations" id="fetchmyliquidations"></a>
+
+### fetchMyLiquidations{docsify-ignore}
+retrieves the users liquidated positions
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - an array of [liquidation structures](https://docs.ccxt.com/?id=liquidation-structure)
+
+**See**
+
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | No | unified CCXT market symbol |
+| since | <code>int</code> | No | the earliest time in ms to fetch liquidations for |
+| limit | <code>int</code> | No | the maximum number of liquidation structures to retrieve |
+| params | <code>object</code> | No | exchange specific parameters |
+| params.until | <code>int</code> | No | timestamp in ms of the latest liquidation |
+| params.user | <code>string</code> | No | user address, will default to this.walletAddress if not provided |
+
+
+```javascript
+hyperliquid.fetchMyLiquidations (symbol?, since?, limit?, params?)
 ```
 
 
@@ -1039,7 +1155,7 @@ fetch data on an open position
 
 
 ```javascript
-hyperliquid.fetchPosition (symbol[, params])
+hyperliquid.fetchPosition (symbol, params?)
 ```
 
 
@@ -1063,7 +1179,7 @@ fetch all open positions
 
 
 ```javascript
-hyperliquid.fetchPositions ([symbols, params])
+hyperliquid.fetchPositions (symbols?, params?)
 ```
 
 
@@ -1084,10 +1200,59 @@ set margin mode (symbol)
 | params.leverage | <code>string</code> | No | the rate of leverage, is required if setting trade mode (symbol) |
 | params.vaultAddress | <code>string</code> | No | the vault address |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
-hyperliquid.setMarginMode (marginMode, symbol[, params])
+hyperliquid.setMarginMode (marginMode, symbol, params?)
+```
+
+
+<a name="fetchLeverageTiers" id="fetchleveragetiers"></a>
+
+### fetchLeverageTiers{docsify-ignore}
+retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a dictionary of [leverage tiers structures](https://docs.ccxt.com/?id=leverage-tiers-structure), indexed by market symbols
+
+**See**
+
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-metadata-universe-and-margin-tables
+- https://hyperliquid.gitbook.io/hyperliquid-docs/trading/margin-tiers
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | No | list of unified market symbols, all symbols must belong to the same dex for hip3 markets |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.dex | <code>string</code> | No | the hip3 dex to fetch the tiers from, inferred from the symbols when omitted |
+
+
+```javascript
+hyperliquid.fetchLeverageTiers (symbols?, params?)
+```
+
+
+<a name="fetchLeverage" id="fetchleverage"></a>
+
+### fetchLeverage{docsify-ignore}
+fetch the set leverage and margin mode for a swap market
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a [leverage structure](https://docs.ccxt.com/?id=leverage-structure)
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-active-asset-data  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified market symbol |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.user | <code>string</code> | No | user address, will default to this.walletAddress if not provided |
+
+
+```javascript
+hyperliquid.fetchLeverage (symbol, params?)
 ```
 
 
@@ -1106,10 +1271,11 @@ set the level of leverage for a market
 | symbol | <code>string</code> | Yes | unified market symbol |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.marginMode | <code>string</code> | No | margin mode must be either [isolated, cross], default is cross |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
-hyperliquid.setLeverage (leverage, symbol[, params])
+hyperliquid.setLeverage (leverage, symbol, params?)
 ```
 
 
@@ -1130,10 +1296,11 @@ add margin
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.vaultAddress | <code>string</code> | No | the vault address |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
-hyperliquid.addMargin (symbol, amount[, params])
+hyperliquid.addMargin (symbol, amount, params?)
 ```
 
 
@@ -1154,10 +1321,11 @@ remove margin from a position
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.vaultAddress | <code>string</code> | No | the vault address |
 | params.subAccountAddress | <code>string</code> | No | sub account user address |
+| params.expiresAfter | <code>int</code> | No | timestamp in ms after which the request is rejected by the exchange |
 
 
 ```javascript
-hyperliquid.reduceMargin (symbol, amount[, params])
+hyperliquid.reduceMargin (symbol, amount, params?)
 ```
 
 
@@ -1169,20 +1337,31 @@ transfer currency internally between wallets on the same account
 **Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
 **Returns**: <code>object</code> - a [transfer structure](https://docs.ccxt.com/?id=transfer-structure)
 
-**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#l1-usdc-transfer  
+**See**
+
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-from-spot-account-to-perp-account-and-vice-versa
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-between-sub-accounts
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#send-asset
+
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | code | <code>string</code> | Yes | unified currency code |
 | amount | <code>float</code> | Yes | amount to transfer |
-| fromAccount | <code>string</code> | Yes | account to transfer from *spot, swap* |
-| toAccount | <code>string</code> | Yes | account to transfer to *swap, spot or address* |
+| fromAccount | <code>string</code> | Yes | account to transfer from *spot, swap, main or a sub-account address* |
+| toAccount | <code>string</code> | Yes | account to transfer to *swap, spot, main or a sub-account address* |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.vaultAddress | <code>string</code> | No | the vault address for order |
+| params.vaultAddress | <code>string</code> | No | spot <> swap only, moves the balance inside this vault or sub-account instead of the main account |
+| params.type | <code>string</code> | No | main <> sub-account only, 'spot' moves the spot ledger instead of the perp ledger |
+| params.method | <code>string</code> | No | main <> sub-account only, 'sendAsset' forces the unified-account route, 'subAccountTransfer' forces the legacy sub-account actions; defaults to sendAsset when the account abstraction is unifiedAccount |
+| params.enableUnifiedMargin | <code>boolean</code> | No | main <> sub-account only, skips the abstraction lookup and states whether the account is unified |
+| params.sourceDex | <code>string</code> | No | sendAsset only, perp dex to move from, '' for the default USDC perp dex or 'spot', defaults to 'spot' |
+| params.destinationDex | <code>string</code> | No | sendAsset only, perp dex to move to, '' for the default USDC perp dex or 'spot', defaults to 'spot' |
+| params.user | <code>string</code> | No | sendAsset only, the master wallet address, defaults to walletAddress |
 
 
 ```javascript
-hyperliquid.transfer (code, amount, fromAccount, toAccount[, params])
+hyperliquid.transfer (code, amount, fromAccount, toAccount, params?)
 ```
 
 
@@ -1205,13 +1384,13 @@ make a withdrawal (only support USDC)
 | code | <code>string</code> | Yes | unified currency code |
 | amount | <code>float</code> | Yes | the amount to withdraw |
 | address | <code>string</code> | Yes | the address to withdraw to |
-| tag | <code>string</code> | Yes |  |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.tag | <code>string</code> | No | memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies'] |
 | params.vaultAddress | <code>string</code> | No | vault address withdraw from |
 
 
 ```javascript
-hyperliquid.withdraw (code, amount, address, tag[, params])
+hyperliquid.withdraw (code, amount, address, params?)
 ```
 
 
@@ -1233,7 +1412,7 @@ fetch the trading fees for a market
 
 
 ```javascript
-hyperliquid.fetchTradingFee (symbol[, params])
+hyperliquid.fetchTradingFee (symbol, params?)
 ```
 
 
@@ -1257,7 +1436,7 @@ fetch the history of changes, actions done by the user or operations that altere
 
 
 ```javascript
-hyperliquid.fetchLedger ([code, since, limit, params])
+hyperliquid.fetchLedger (code?, since?, limit?, params?)
 ```
 
 
@@ -1282,7 +1461,7 @@ fetch all deposits made to an account
 
 
 ```javascript
-hyperliquid.fetchDeposits (code[, since, limit, params])
+hyperliquid.fetchDeposits (code, since?, limit?, params?)
 ```
 
 
@@ -1307,7 +1486,7 @@ fetch all withdrawals made from an account
 
 
 ```javascript
-hyperliquid.fetchWithdrawals (code[, since, limit, params])
+hyperliquid.fetchWithdrawals (code, since?, limit?, params?)
 ```
 
 
@@ -1324,10 +1503,11 @@ Retrieves the open interest for a list of symbols
 | --- | --- | --- | --- |
 | symbols | <code>Array&lt;string&gt;</code> | No | Unified CCXT market symbol |
 | params | <code>object</code> | No | exchange specific parameters |
+| params.dex | <code>string</code> | No | perp dex name for hip3 markets, eg: 'xyz', inferred from the symbols if not provided |
 
 
 ```javascript
-hyperliquid.fetchOpenInterests ([symbols, params])
+hyperliquid.fetchOpenInterests (symbols?, params?)
 ```
 
 
@@ -1347,7 +1527,7 @@ retrieves the open interest of a contract trading pair
 
 
 ```javascript
-hyperliquid.fetchOpenInterest (symbol[, params])
+hyperliquid.fetchOpenInterest (symbol, params?)
 ```
 
 
@@ -1370,7 +1550,7 @@ fetch the history of funding payments paid and received on this account
 
 
 ```javascript
-hyperliquid.fetchFundingHistory ([symbol, since, limit, params])
+hyperliquid.fetchFundingHistory (symbol?, since?, limit?, params?)
 ```
 
 
@@ -1390,13 +1570,405 @@ Instead of trading to increase the address based rate limits, this action allows
 
 
 ```javascript
-hyperliquid.reserveRequestWeight (weight[, params])
+hyperliquid.reserveRequestWeight (weight, params?)
 ```
 
 
-<a name="createAccount" id="createaccount"></a>
+<a name="approveAgent" id="approveagent"></a>
 
-### createAccount{docsify-ignore}
+### approveAgent{docsify-ignore}
+approves an API wallet (agent) that can trade on behalf of the account but can not withdraw, the request must be signed with the private key of the main wallet, not with the one of an API wallet
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a response object
+
+**See**
+
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#approve-an-api-wallet
+- https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/nonces-and-api-wallets#api-wallets
+
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| agentAddress | <code>string</code> | Yes | the address of the API wallet to approve |
+| agentName | <code>string</code> | No | the name of the API wallet, an account has a single unnamed API wallet, which is replaced when another unnamed one is approved, and up to 3 named ones, append ' valid_until <timestamp in ms>' to the name to set an expiration of at most 180 days |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.approveAgent (agentAddress, agentName?, params?)
+```
+
+
+<a name="noop" id="noop"></a>
+
+### noop{docsify-ignore}
+sends an action that does nothing but marks the nonce as used, which invalidates a pending request sent with the same nonce, it can be a more effective way to cancel in-flight orders than a cancel
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a response object
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#invalidate-pending-nonce-noop  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| nonce | <code>int</code> | No | the nonce to mark as used, a new one is generated when omitted |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.vaultAddress | <code>string</code> | No | the vault or sub-account address to send the action for |
+
+
+```javascript
+hyperliquid.noop (nonce?, params?)
+```
+
+
+<a name="claimRewards" id="claimrewards"></a>
+
+### claimRewards{docsify-ignore}
+claims the rewards earned by the account
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a response object
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#claim-rewards  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.claimRewards (params?)
+```
+
+
+<a name="usdSend" id="usdsend"></a>
+
+### usdSend{docsify-ignore}
+sends USDC from the perp balance to another address on hyperliquid, it does not go through the EVM bridge, the request must be signed with the private key of the main wallet
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a response object
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#core-usdc-transfer  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| amount | <code>float</code> | Yes | the amount of USDC to send |
+| address | <code>string</code> | Yes | the address to send to |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.usdSend (amount, address, params?)
+```
+
+
+<a name="spotSend" id="spotsend"></a>
+
+### spotSend{docsify-ignore}
+sends a spot asset to another address on hyperliquid, it does not go through the EVM bridge, the request must be signed with the private key of the main wallet
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a response object
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#core-spot-transfer  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| code | <code>string</code> | Yes | unified currency code of the asset to send |
+| amount | <code>float</code> | Yes | the amount to send |
+| address | <code>string</code> | Yes | the address to send to |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.spotSend (code, amount, address, params?)
+```
+
+
+<a name="stakingDeposit" id="stakingdeposit"></a>
+
+### stakingDeposit{docsify-ignore}
+moves HYPE from the spot balance into the staking balance, where it can be delegated to validators or used to pay priority fees, the request must be signed with the private key of the main wallet
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a response object
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-into-staking  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| amount | <code>float</code> | Yes | the amount of HYPE to move into staking |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.stakingDeposit (amount, params?)
+```
+
+
+<a name="stakingWithdraw" id="stakingwithdraw"></a>
+
+### stakingWithdraw{docsify-ignore}
+moves HYPE from the staking balance back to the spot balance, the amount goes through a 7 day unstaking queue, the request must be signed with the private key of the main wallet
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a response object
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#withdraw-from-staking  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| amount | <code>float</code> | Yes | the amount of HYPE to move out of staking |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.stakingWithdraw (amount, params?)
+```
+
+
+<a name="tokenDelegate" id="tokendelegate"></a>
+
+### tokenDelegate{docsify-ignore}
+delegates HYPE of the staking balance to a validator, or undelegates it, a delegation is locked for 1 day, the request must be signed with the private key of the main wallet
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a response object
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#delegate-or-undelegate-stake-from-validator  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| validator | <code>string</code> | Yes | the address of the validator |
+| amount | <code>float</code> | Yes | the amount of HYPE to delegate or undelegate |
+| isUndelegate | <code>boolean</code> | No | true to undelegate, false (default) to delegate |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.tokenDelegate (validator, amount, isUndelegate?, params?)
+```
+
+
+<a name="fetchApprovedBuilders" id="fetchapprovedbuilders"></a>
+
+### fetchApprovedBuilders{docsify-ignore}
+fetch the addresses of the builders the user approved a builder fee for
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>Array&lt;string&gt;</code> - a list of builder addresses
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-approved-builders-for-user  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.user | <code>string</code> | No | user address, will default to this.walletAddress if not provided |
+
+
+```javascript
+hyperliquid.fetchApprovedBuilders (params?)
+```
+
+
+<a name="fetchVaultDetails" id="fetchvaultdetails"></a>
+
+### fetchVaultDetails{docsify-ignore}
+fetch the details of a vault, its leader, description, portfolio history, apr and followers
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - the vault details as returned by the exchange
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-details-for-a-vault  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| vaultAddress | <code>string</code> | Yes | the address of the vault |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.user | <code>string</code> | No | a user address, when provided the response includes the state of that user as a follower of the vault |
+
+
+```javascript
+hyperliquid.fetchVaultDetails (vaultAddress, params?)
+```
+
+
+<a name="fetchStakingDelegations" id="fetchstakingdelegations"></a>
+
+### fetchStakingDelegations{docsify-ignore}
+fetch the amounts of HYPE the user delegated to each validator
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of delegations as returned by the exchange
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-delegations  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.user | <code>string</code> | No | user address, will default to this.walletAddress if not provided |
+
+
+```javascript
+hyperliquid.fetchStakingDelegations (params?)
+```
+
+
+<a name="fetchStakingSummary" id="fetchstakingsummary"></a>
+
+### fetchStakingSummary{docsify-ignore}
+fetch the staking balances of the user, the undelegated amount is the one priority fees are paid from
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - the staking summary as returned by the exchange
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-summary  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.user | <code>string</code> | No | user address, will default to this.walletAddress if not provided |
+
+
+```javascript
+hyperliquid.fetchStakingSummary (params?)
+```
+
+
+<a name="fetchStakingHistory" id="fetchstakinghistory"></a>
+
+### fetchStakingHistory{docsify-ignore}
+fetch the history of the staking deposits, withdrawals, delegations and undelegations of the user
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of staking events as returned by the exchange
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-history  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.user | <code>string</code> | No | user address, will default to this.walletAddress if not provided |
+
+
+```javascript
+hyperliquid.fetchStakingHistory (params?)
+```
+
+
+<a name="fetchStakingRewards" id="fetchstakingrewards"></a>
+
+### fetchStakingRewards{docsify-ignore}
+fetch the staking rewards earned by the user
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of staking rewards as returned by the exchange
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-rewards  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.user | <code>string</code> | No | user address, will default to this.walletAddress if not provided |
+
+
+```javascript
+hyperliquid.fetchStakingRewards (params?)
+```
+
+
+<a name="fetchAccounts" id="fetchaccounts"></a>
+
+### fetchAccounts{docsify-ignore}
+fetch the sub-accounts of a master account
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [account structures](https://docs.ccxt.com/?id=account-structure)
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-subaccounts  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.user | <code>string</code> | No | the master account address, will default to this.walletAddress if not provided |
+
+
+```javascript
+hyperliquid.fetchAccounts (params?)
+```
+
+
+<a name="fetchCrossBorrowRates" id="fetchcrossborrowrates"></a>
+
+### fetchCrossBorrowRates{docsify-ignore}
+fetch the borrow interest rates of all currencies of the borrow/lend protocol
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a list of [borrow rate structures](https://docs.ccxt.com/?id=borrow-rate-structure)
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-all-borrow-lend-reserve-states  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.fetchCrossBorrowRates (params?)
+```
+
+
+<a name="fetchCrossBorrowRate" id="fetchcrossborrowrate"></a>
+
+### fetchCrossBorrowRate{docsify-ignore}
+fetch the borrow interest rate of a currency of the borrow/lend protocol
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a [borrow rate structure](https://docs.ccxt.com/?id=borrow-rate-structure)
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-borrow-lend-reserve-state  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| code | <code>string</code> | Yes | unified currency code |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.fetchCrossBorrowRate (code, params?)
+```
+
+
+<a name="fetchBorrowInterest" id="fetchborrowinterest"></a>
+
+### fetchBorrowInterest{docsify-ignore}
+fetch the interest owed by the user for the currencies borrowed from the borrow/lend protocol
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [borrow interest structures](https://docs.ccxt.com/?id=borrow-interest-structure)
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-borrow-lend-user-state  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| code | <code>string</code> | No | unified currency code |
+| symbol | <code>string</code> | No | not used by hyperliquid fetchBorrowInterest |
+| since | <code>int</code> | No | not used by hyperliquid fetchBorrowInterest, the exchange returns the current state only |
+| limit | <code>int</code> | No | the maximum number of structures to retrieve |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.user | <code>string</code> | No | user address, will default to this.walletAddress if not provided |
+
+
+```javascript
+hyperliquid.fetchBorrowInterest (code?, symbol?, since?, limit?, params?)
+```
+
+
+<a name="createSubAccount" id="createsubaccount"></a>
+
+### createSubAccount{docsify-ignore}
 creates a sub-account under the main account
 
 **Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
@@ -1411,7 +1983,7 @@ creates a sub-account under the main account
 
 
 ```javascript
-hyperliquid.createAccount (name[, params])
+hyperliquid.createSubAccount (name, params?)
 ```
 
 
@@ -1432,7 +2004,7 @@ create a list of trade orders using WebSocket post request
 
 
 ```javascript
-hyperliquid.createOrdersWs (orders[, params])
+hyperliquid.createOrdersWs (orders, params?)
 ```
 
 
@@ -1464,7 +2036,7 @@ create a trade order using WebSocket post request
 
 
 ```javascript
-hyperliquid.createOrderWs (symbol, type, side, amount[, price, params])
+hyperliquid.createOrderWs (symbol, type, side, amount, price?, params?)
 ```
 
 
@@ -1496,7 +2068,7 @@ edit a trade order
 
 
 ```javascript
-hyperliquid.editOrderWs (id, symbol, type, side, amount[, price, params])
+hyperliquid.editOrderWs (id, symbol, type, side, amount, price?, params?)
 ```
 
 
@@ -1520,7 +2092,7 @@ cancel multiple orders using WebSocket post request
 
 
 ```javascript
-hyperliquid.cancelOrdersWs (ids, symbol[, params])
+hyperliquid.cancelOrdersWs (ids, symbol, params?)
 ```
 
 
@@ -1544,7 +2116,7 @@ cancel a single order using WebSocket post request
 
 
 ```javascript
-hyperliquid.cancelOrderWs (id, symbol[, params])
+hyperliquid.cancelOrderWs (id, symbol, params?)
 ```
 
 
@@ -1554,7 +2126,7 @@ hyperliquid.cancelOrderWs (id, symbol[, params])
 watches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
 **Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
-**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure) indexed by market symbols
+**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
 
 **See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions  
 
@@ -1566,7 +2138,7 @@ watches information on open orders with bid (buy) and ask (sell) prices, volumes
 
 
 ```javascript
-hyperliquid.watchOrderBook (symbol[, limit, params])
+hyperliquid.watchOrderBook (symbol, limit?, params?)
 ```
 
 
@@ -1576,7 +2148,7 @@ hyperliquid.watchOrderBook (symbol[, limit, params])
 unWatches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
 **Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
-**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure) indexed by market symbols
+**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure)
 
 **See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions  
 
@@ -1587,7 +2159,49 @@ unWatches information on open orders with bid (buy) and ask (sell) prices, volum
 
 
 ```javascript
-hyperliquid.unWatchOrderBook (symbol[, params])
+hyperliquid.unWatchOrderBook (symbol, params?)
+```
+
+
+<a name="watchBidsAsks" id="watchbidsasks"></a>
+
+### watchBidsAsks{docsify-ignore}
+watches the best bid & ask of a market
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a dictionary of [ticker structures](https://docs.ccxt.com/?id=ticker-structure)
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | Yes | a list with a single unified symbol, the stream is per market so the method must be called once for each symbol to watch |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.watchBidsAsks (symbols, params?)
+```
+
+
+<a name="unWatchBidsAsks" id="unwatchbidsasks"></a>
+
+### unWatchBidsAsks{docsify-ignore}
+unWatches the best bid & ask of a market
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - the exchange response
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | Yes | a list with a single unified symbol, the stream is per market so the method must be called once for each symbol to unwatch |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.unWatchBidsAsks (symbols, params?)
 ```
 
 
@@ -1605,11 +2219,31 @@ watches a price ticker, a statistical calculation with the information calculate
 | --- | --- | --- | --- |
 | symbol | <code>string</code> | Yes | unified symbol of the market to fetch the ticker for |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.channel | <code>string</code> | No | 'webData2' or 'allMids', default is 'webData2' |
 
 
 ```javascript
-hyperliquid.watchTicker (symbol[, params])
+hyperliquid.watchTicker (symbol, params?)
+```
+
+
+<a name="unWatchTicker" id="unwatchticker"></a>
+
+### unWatchTicker{docsify-ignore}
+unWatches the price ticker stream of a specific market
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>any</code> - status of the unwatch request
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified symbol of the market to stop watching the ticker for |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.unWatchTicker (symbol, params?)
 ```
 
 
@@ -1627,12 +2261,11 @@ watches a price ticker, a statistical calculation with the information calculate
 | --- | --- | --- | --- |
 | symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbol of the market to fetch the ticker for |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.channel | <code>string</code> | No | 'webData2' or 'allMids', default is 'webData2' |
-| params.dex | <code>string</code> | No | for for hip3 tokens subscription, eg: 'xyz' or 'flx`, if symbols are provided we will infer it from the first symbol's market |
+| params.dex | <code>string</code> | No | for hip3 tokens subscription, eg: 'xyz' or 'flx`, if symbols are provided we will infer it from the first symbol's market |
 
 
 ```javascript
-hyperliquid.watchTickers (symbols[, params])
+hyperliquid.watchTickers (symbols, params?)
 ```
 
 
@@ -1650,11 +2283,10 @@ unWatches a price ticker, a statistical calculation with the information calcula
 | --- | --- | --- | --- |
 | symbols | <code>Array&lt;string&gt;</code> | Yes | unified symbol of the market to fetch the ticker for |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-| params.channel | <code>string</code> | No | 'webData2' or 'allMids', default is 'webData2' |
 
 
 ```javascript
-hyperliquid.unWatchTickers (symbols[, params])
+hyperliquid.unWatchTickers (symbols, params?)
 ```
 
 
@@ -1678,7 +2310,55 @@ watches information on multiple trades made by the user
 
 
 ```javascript
-hyperliquid.watchMyTrades (symbol[, since, limit, params])
+hyperliquid.watchMyTrades (symbol, since?, limit?, params?)
+```
+
+
+<a name="watchMyLiquidations" id="watchmyliquidations"></a>
+
+### watchMyLiquidations{docsify-ignore}
+watch the private liquidations of a trading pair
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - an array of [liquidation structures](https://docs.ccxt.com/?id=liquidation-structure)
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | Yes | unified CCXT market symbol |
+| since | <code>int</code> | No | the earliest time in ms to fetch liquidations for |
+| limit | <code>int</code> | No | the maximum number of liquidation structures to retrieve |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.user | <code>string</code> | No | user address, will default to this.walletAddress if not provided |
+
+
+```javascript
+hyperliquid.watchMyLiquidations (symbol, since?, limit?, params?)
+```
+
+
+<a name="watchMyLiquidationsForSymbols" id="watchmyliquidationsforsymbols"></a>
+
+### watchMyLiquidationsForSymbols{docsify-ignore}
+watch the private liquidations of a list of trading pairs
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - an array of [liquidation structures](https://docs.ccxt.com/?id=liquidation-structure)
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | Yes | list of unified market symbols |
+| since | <code>int</code> | No | the earliest time in ms to fetch liquidations for |
+| limit | <code>int</code> | No | the maximum number of liquidation structures to retrieve |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.user | <code>string</code> | No | user address, will default to this.walletAddress if not provided |
+
+
+```javascript
+hyperliquid.watchMyLiquidationsForSymbols (symbols, since?, limit?, params?)
 ```
 
 
@@ -1700,7 +2380,7 @@ unWatches information on multiple trades made by the user
 
 
 ```javascript
-hyperliquid.unWatchMyTrades (symbol[, params])
+hyperliquid.unWatchMyTrades (symbol, params?)
 ```
 
 
@@ -1723,7 +2403,7 @@ watches information on multiple trades made in a market
 
 
 ```javascript
-hyperliquid.watchTrades (symbol[, since, limit, params])
+hyperliquid.watchTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -1744,7 +2424,7 @@ unWatches information on multiple trades made in a market
 
 
 ```javascript
-hyperliquid.unWatchTrades (symbol[, params])
+hyperliquid.unWatchTrades (symbol, params?)
 ```
 
 
@@ -1768,7 +2448,7 @@ watches historical candlestick data containing the open, high, low, close price,
 
 
 ```javascript
-hyperliquid.watchOHLCV (symbol, timeframe[, since, limit, params])
+hyperliquid.watchOHLCV (symbol, timeframe, since?, limit?, params?)
 ```
 
 
@@ -1790,7 +2470,93 @@ watches historical candlestick data containing the open, high, low, close price,
 
 
 ```javascript
-hyperliquid.unWatchOHLCV (symbol, timeframe[, params])
+hyperliquid.unWatchOHLCV (symbol, timeframe, params?)
+```
+
+
+<a name="watchBalance" id="watchbalance"></a>
+
+### watchBalance{docsify-ignore}
+watch balance and get the amount of funds available for trading or funds locked in orders
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - a [balance structure](https://docs.ccxt.com/?id=balance-structure)
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.dex | <code>string</code> | No | for hip3 tokens subscription, eg: 'xyz' or 'flx' |
+
+
+```javascript
+hyperliquid.watchBalance (params?)
+```
+
+
+<a name="unWatchBalance" id="unwatchbalance"></a>
+
+### unWatchBalance{docsify-ignore}
+unWatches balance
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - status of the unwatch request
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.unWatchBalance (params?)
+```
+
+
+<a name="watchPositions" id="watchpositions"></a>
+
+### watchPositions{docsify-ignore}
+watch all open positions
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [position structure](https://docs.ccxt.com/en/latest/manual.html#position-structure)
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | No | list of unified market symbols |
+| since | <code>int</code> | No | the earliest time in ms to fetch positions for |
+| limit | <code>int</code> | No | the maximum number of positions to retrieve |
+| params | <code>object</code> | Yes | extra parameters specific to the exchange API endpoint |
+| params.dex | <code>string</code> | No | for hip3 tokens subscription, eg: 'xyz' or 'flx`, if symbols are provided we will infer it from the first symbol's market |
+
+
+```javascript
+hyperliquid.watchPositions (symbols?, since?, limit?, params)
+```
+
+
+<a name="unWatchPositions" id="unwatchpositions"></a>
+
+### unWatchPositions{docsify-ignore}
+unWatches all open positions
+
+**Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
+**Returns**: <code>object</code> - status of the unwatch request
+
+**See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbols | <code>Array&lt;string&gt;</code> | No | list of unified market symbols |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+
+
+```javascript
+hyperliquid.unWatchPositions (symbols?, params?)
 ```
 
 
@@ -1814,7 +2580,7 @@ watches information on multiple orders made by the user
 
 
 ```javascript
-hyperliquid.watchOrders (symbol[, since, limit, params])
+hyperliquid.watchOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -1824,7 +2590,7 @@ hyperliquid.watchOrders (symbol[, since, limit, params])
 unWatches information on multiple orders made by the user
 
 **Kind**: instance method of [<code>hyperliquid</code>](#hyperliquid)  
-**Returns**: <code>Array&lt;object&gt;</code> - a list of [order structures](https://docs.ccxt.com/#/?id=order-structure)
+**Returns**: <code>Array&lt;object&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
 
 **See**: https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions  
 
@@ -1836,6 +2602,6 @@ unWatches information on multiple orders made by the user
 
 
 ```javascript
-hyperliquid.unWatchOrders (symbol[, params])
+hyperliquid.unWatchOrders (symbol, params?)
 ```
 

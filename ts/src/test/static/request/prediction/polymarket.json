@@ -1,0 +1,364 @@
+{
+    "exchange": "polymarket",
+    "asyncOnly": true,
+    "skipKeys": [
+        "owner"
+    ],
+    "outputType": "json",
+    "options": {
+        "l2ApiKey": "0xabc123",
+        "l2Secret": "0xdef456",
+        "relayerApiKey": "relayer-key"
+    },
+    "methods": {
+        "fetchOrderBook": [
+            {
+                "description": "fetchOrderBook for a yes outcome",
+                "method": "fetchOrderBook",
+                "url": "https://clob.polymarket.com/book?token_id=16040015440196279900485035793550429453516625694844857319147506590755961451627",
+                "input": [
+                    "JD_VANCE_WIN_2028_US_PRESIDENTIAL_ELECTION:YES"
+                ]
+            }
+        ],
+        "fetchTrades": [
+            {
+                "description": "fetchTrades with limit",
+                "method": "fetchTrades",
+                "url": "https://data-api.polymarket.com/trades?market=0x7ad403c3508f8e3912940fd1a913f227591145ca0614074208e0b962d5fcc422&limit=500",
+                "input": [
+                    "JD_VANCE_WIN_2028_US_PRESIDENTIAL_ELECTION:YES",
+                    null,
+                    5
+                ]
+            }
+        ],
+        "fetchOHLCV": [
+            {
+                "description": "fetchOHLCV with since and limit",
+                "method": "fetchOHLCV",
+                "url": "https://clob.polymarket.com/prices-history?market=16040015440196279900485035793550429453516625694844857319147506590755961451627&fidelity=1&startTs=1740000000&endTs=1740006000",
+                "input": [
+                    "JD_VANCE_WIN_2028_US_PRESIDENTIAL_ELECTION:YES",
+                    "1m",
+                    1740000000000,
+                    100
+                ]
+            }
+        ],
+        "fetchTime": [
+            {
+                "description": "fetchTime",
+                "method": "fetchTime",
+                "url": "https://clob.polymarket.com/time",
+                "input": []
+            }
+        ],
+        "fetchBalance": [
+            {
+                "description": "fetchBalance reads the COLLATERAL balance-allowance for the default signature type",
+                "method": "fetchBalance",
+                "url": "https://clob.polymarket.com/balance-allowance?asset_type=COLLATERAL&signature_type=0",
+                "input": [
+                    {
+                        "signatureType": 0
+                    }
+                ]
+            },
+            {
+                "description": "fetchBalance with a deposit-wallet signature type (POLY_1271)",
+                "method": "fetchBalance",
+                "url": "https://clob.polymarket.com/balance-allowance?asset_type=COLLATERAL&signature_type=3",
+                "input": [
+                    {
+                        "signatureType": 3
+                    }
+                ]
+            }
+        ],
+        "fetchMyTrades": [
+            {
+                "description": "fetchMyTrades reads the authenticated user's CLOB trade history",
+                "method": "fetchMyTrades",
+                "url": "https://clob.polymarket.com/data/trades",
+                "input": []
+            }
+        ],
+        "cancelOrder": [
+            {
+                "description": "cancelOrder sends the orderID body key to DELETE /order",
+                "method": "cancelOrder",
+                "url": "https://clob.polymarket.com/order",
+                "input": [
+                    "0xabc123"
+                ],
+                "output": "{\"orderID\":\"0xabc123\"}"
+            }
+        ],
+        "cancelOrders": [
+            {
+                "description": "cancelOrders sends the bare array of order ids to DELETE /orders",
+                "method": "cancelOrders",
+                "url": "https://clob.polymarket.com/orders",
+                "input": [
+                    [
+                        "0xaaa",
+                        "0xbbb"
+                    ]
+                ],
+                "output": "[\"0xaaa\",\"0xbbb\"]"
+            }
+        ],
+        "cancelAllOrders": [
+            {
+                "description": "cancelAllOrders with no symbol hits DELETE /cancel-all with no body",
+                "method": "cancelAllOrders",
+                "url": "https://clob.polymarket.com/cancel-all",
+                "input": []
+            }
+        ],
+        "createOrder": [
+            {
+                "description": "createOrder limit buy from a POLY_1271 deposit wallet (ERC-7739 signature)",
+                "method": "createOrder",
+                "url": "https://clob.polymarket.com/order",
+                "input": [
+                    "JD_VANCE_WIN_2028_US_PRESIDENTIAL_ELECTION:YES",
+                    "limit",
+                    "buy",
+                    5,
+                    0.5,
+                    {
+                        "signatureType": 3,
+                        "funder": "0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB",
+                        "tickSize": "0.01",
+                        "negRisk": false,
+                        "salt": "1700000000000",
+                        "timestamp": "1700000000000"
+                    }
+                ],
+                "output": "{\"deferExec\":false,\"postOnly\":false,\"order\":{\"salt\":1700000000000,\"maker\":\"0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB\",\"signer\":\"0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB\",\"taker\":\"0x0000000000000000000000000000000000000000\",\"tokenId\":\"16040015440196279900485035793550429453516625694844857319147506590755961451627\",\"makerAmount\":\"2500000\",\"takerAmount\":\"5000000\",\"side\":\"BUY\",\"signatureType\":3,\"timestamp\":\"1700000000000\",\"expiration\":\"0\",\"metadata\":\"0x0000000000000000000000000000000000000000000000000000000000000000\",\"builder\":\"0x000000000000000000000000ea409de8b037bb6ac664b6d12d6831b03cb04a37\",\"signature\":\"0x47162d18e5c3c193cb4d9ec60043aa36ecf94fabc89310cb0c5f0a3e2876247c5179c61625de80f35c239de5f1e830f4efb687763a11052fb1fceca847f1eeca1c3264e159346253e26a64e00b69032db0e7d32f94628de3e6eecb50304d7af3d2118c02d059d8cdfc17b1add1ca7a5a47d42989de6abe3dc03d663576ba3ea4454f726465722875696e743235362073616c742c61646472657373206d616b65722c61646472657373207369676e65722c75696e7432353620746f6b656e49642c75696e74323536206d616b6572416d6f756e742c75696e743235362074616b6572416d6f756e742c75696e743820736964652c75696e7438207369676e6174757265547970652c75696e743235362074696d657374616d702c62797465733332206d657461646174612c62797465733332206275696c6465722900ba\"},\"owner\":\"key\",\"orderType\":\"GTC\"}"
+            }
+        ],
+        "createOrders": [
+            {
+                "description": "createOrders batches signed order bodies into POST /orders (array)",
+                "method": "createOrders",
+                "url": "https://clob.polymarket.com/orders",
+                "input": [
+                    [
+                        {
+                            "outcome": "JD_VANCE_WIN_2028_US_PRESIDENTIAL_ELECTION:YES",
+                            "type": "limit",
+                            "side": "buy",
+                            "amount": 5,
+                            "price": 0.5,
+                            "params": {
+                                "signatureType": 3,
+                                "funder": "0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB",
+                                "tickSize": "0.01",
+                                "negRisk": false,
+                                "salt": "1700000000000",
+                                "timestamp": "1700000000000"
+                            }
+                        }
+                    ]
+                ],
+                "output": "[{\"deferExec\":false,\"postOnly\":false,\"order\":{\"salt\":1700000000000,\"maker\":\"0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB\",\"signer\":\"0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB\",\"taker\":\"0x0000000000000000000000000000000000000000\",\"tokenId\":\"16040015440196279900485035793550429453516625694844857319147506590755961451627\",\"makerAmount\":\"2500000\",\"takerAmount\":\"5000000\",\"side\":\"BUY\",\"signatureType\":3,\"timestamp\":\"1700000000000\",\"expiration\":\"0\",\"metadata\":\"0x0000000000000000000000000000000000000000000000000000000000000000\",\"builder\":\"0x000000000000000000000000ea409de8b037bb6ac664b6d12d6831b03cb04a37\",\"signature\":\"0x47162d18e5c3c193cb4d9ec60043aa36ecf94fabc89310cb0c5f0a3e2876247c5179c61625de80f35c239de5f1e830f4efb687763a11052fb1fceca847f1eeca1c3264e159346253e26a64e00b69032db0e7d32f94628de3e6eecb50304d7af3d2118c02d059d8cdfc17b1add1ca7a5a47d42989de6abe3dc03d663576ba3ea4454f726465722875696e743235362073616c742c61646472657373206d616b65722c61646472657373207369676e65722c75696e7432353620746f6b656e49642c75696e74323536206d616b6572416d6f756e742c75696e743235362074616b6572416d6f756e742c75696e743820736964652c75696e7438207369676e6174757265547970652c75696e743235362074696d657374616d702c62797465733332206d657461646174612c62797465733332206275696c6465722900ba\"},\"owner\":\"key\",\"orderType\":\"GTC\"}]"
+            }
+        ],
+        "fetchEvents": [
+            {
+                "description": "fetchEvents scoped by multiple tags pushes the first tag_slug server-side (one listing per tag)",
+                "method": "fetchEvents",
+                "url": "https://gamma-api.polymarket.com/events?limit=100&order=volume&ascending=false&tag_slug=crypto&active=true&closed=false&offset=0",
+                "input": [
+                    {
+                        "tags": [
+                            "crypto",
+                            "politics"
+                        ]
+                    }
+                ]
+            },
+            {
+                "description": "fetchEvents scoped by a human-readable tag label slugifies it for gamma tag_slug",
+                "method": "fetchEvents",
+                "url": "https://gamma-api.polymarket.com/events?limit=100&order=volume&ascending=false&tag_slug=fed-rates&active=true&closed=false&offset=0",
+                "input": [
+                    {
+                        "tags": [
+                            "Fed Rates"
+                        ]
+                    }
+                ]
+            }
+        ],
+        "fetchTickers": [
+            {
+                "description": "fetchTickers batch-resolves uncached token ids through one gamma request with repeated clob_token_ids params",
+                "method": "fetchTickers",
+                "url": "https://gamma-api.polymarket.com/markets?clob_token_ids=11110001&clob_token_ids=22220002&limit=50",
+                "input": [
+                    [
+                        "11110001",
+                        "22220002"
+                    ]
+                ]
+            }
+        ],
+        "redeemPosition": [
+            {
+                "description": "redeemPosition by conditionId from a deposit wallet (EIP-712 Batch signature)",
+                "method": "redeemPosition",
+                "url": "https://relayer-v2.polymarket.com/submit",
+                "input": [
+                    null,
+                    {
+                        "conditionId": "0x3d69cc559693ee46ba58da16e43c4e75b8da67b99c2e9a9d2f72bb0222d0f137",
+                        "funder": "0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB",
+                        "nonce": 7,
+                        "deadline": 1800000000
+                    }
+                ],
+                "output": "{\"type\":\"WALLET\",\"from\":\"0xb67f9a782D3678a0BAC50C22eacbb4924Fe9D4cF\",\"to\":\"0x00000000000Fb5C9ADea0298D729A0CB3823Cc07\",\"nonce\":\"7\",\"signature\":\"0xd1eb6b53af92149cf68ee311a227d8d4fe3fe6155525a45afacc399b9b15780244e9e546a081f0563b3bd5465eb49baf440591090d7bc8f29223d62a044d3b8b1c\",\"metadata\":\"Redeem positions\",\"depositWalletParams\":{\"depositWallet\":\"0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB\",\"deadline\":\"1800000000\",\"calls\":[{\"target\":\"0xAdA100Db00Ca00073811820692005400218FcE1f\",\"value\":\"0\",\"data\":\"0x01b7037c000000000000000000000000c011a7e12a19f7b1f670d46f03b03f3342e82dfb00000000000000000000000000000000000000000000000000000000000000003d69cc559693ee46ba58da16e43c4e75b8da67b99c2e9a9d2f72bb0222d0f1370000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000002\"}]}}"
+            },
+            {
+                "description": "redeemPosition on a protocol v2 market reads the position balances from the Polygon node first",
+                "method": "redeemPosition",
+                "url": "https://polygon.drpc.org",
+                "input": [
+                    null,
+                    {
+                        "conditionId": "0x0151f501b3e62913211132ab7366cdc16e000000000000000000000000000000",
+                        "version": "v2",
+                        "funder": "0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB",
+                        "nonce": 7,
+                        "deadline": 1800000000
+                    }
+                ],
+                "output": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_call\",\"params\":[{\"to\":\"0x006F54F7f9A22e0000CC2AB60031000000ae9fEF\",\"data\":\"0x4e1273f4000000000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000a00000000000000000000000000000000000000000000000000000000000000002000000000000000000000000cdce79f820be9d6c5033db5c31d1ae3a8c2399bb000000000000000000000000cdce79f820be9d6c5033db5c31d1ae3a8c2399bb00000000000000000000000000000000000000000000000000000000000000020151f501b3e62913211132ab7366cdc16e0000000000000000000000000000000151f501b3e62913211132ab7366cdc16e000000000000000000000000000001\"},\"latest\"]}"
+            }
+        ],
+        "redeemPositions": [
+            {
+                "description": "redeemPositions lists the redeemable positions of the wallet first",
+                "method": "redeemPositions",
+                "url": "https://data-api.polymarket.com/v2/positions?user=0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB&status=REDEEMABLE&limit=500",
+                "input": [
+                    null,
+                    {
+                        "funder": "0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB"
+                    }
+                ]
+            },
+            {
+                "description": "redeemPositions batches two negative-risk markets with approvals from a deposit wallet",
+                "method": "redeemPositions",
+                "url": "https://relayer-v2.polymarket.com/submit",
+                "input": [
+                    null,
+                    {
+                        "conditionIds": [
+                            "0x3d69cc559693ee46ba58da16e43c4e75b8da67b99c2e9a9d2f72bb0222d0f137",
+                            "0x76e7094eb23ada51bcd63dda84a344c8729edda41a62f09f289ba1c170434cf8"
+                        ],
+                        "negRisk": true,
+                        "approve": true,
+                        "funder": "0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB",
+                        "nonce": 7,
+                        "deadline": 1800000000
+                    }
+                ],
+                "output": "{\"type\":\"WALLET\",\"from\":\"0xb67f9a782D3678a0BAC50C22eacbb4924Fe9D4cF\",\"to\":\"0x00000000000Fb5C9ADea0298D729A0CB3823Cc07\",\"nonce\":\"7\",\"signature\":\"0xe21f01a119e9984cdc1e52631284b1974c1effddff115d6229c4c10d5bb909fa1cf734c096b470bdc62584c7bfca836655f98b89e297ff9b2bcbc55d1f2512d41c\",\"metadata\":\"Redeem positions\",\"depositWalletParams\":{\"depositWallet\":\"0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB\",\"deadline\":\"1800000000\",\"calls\":[{\"target\":\"0x4D97DCd97eC945f40cF65F87097ACe5EA0476045\",\"value\":\"0\",\"data\":\"0xa22cb465000000000000000000000000ada2005600dec949baf300f4c6120000bdb6eaab0000000000000000000000000000000000000000000000000000000000000001\"},{\"target\":\"0xadA2005600Dec949baf300f4C6120000bDB6eAab\",\"value\":\"0\",\"data\":\"0x01b7037c000000000000000000000000c011a7e12a19f7b1f670d46f03b03f3342e82dfb00000000000000000000000000000000000000000000000000000000000000003d69cc559693ee46ba58da16e43c4e75b8da67b99c2e9a9d2f72bb0222d0f1370000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000002\"},{\"target\":\"0x4D97DCd97eC945f40cF65F87097ACe5EA0476045\",\"value\":\"0\",\"data\":\"0xa22cb465000000000000000000000000ada2005600dec949baf300f4c6120000bdb6eaab0000000000000000000000000000000000000000000000000000000000000001\"},{\"target\":\"0xadA2005600Dec949baf300f4C6120000bDB6eAab\",\"value\":\"0\",\"data\":\"0x01b7037c000000000000000000000000c011a7e12a19f7b1f670d46f03b03f3342e82dfb000000000000000000000000000000000000000000000000000000000000000076e7094eb23ada51bcd63dda84a344c8729edda41a62f09f289ba1c170434cf80000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000002\"}]}}"
+            },
+            {
+                "description": "redeemPositions batches two markets from a safe through MultiSend (SafeTx signature)",
+                "method": "redeemPositions",
+                "url": "https://relayer-v2.polymarket.com/submit",
+                "input": [
+                    null,
+                    {
+                        "conditionIds": [
+                            "0x3d69cc559693ee46ba58da16e43c4e75b8da67b99c2e9a9d2f72bb0222d0f137",
+                            "0x76e7094eb23ada51bcd63dda84a344c8729edda41a62f09f289ba1c170434cf8"
+                        ],
+                        "signatureType": 2,
+                        "funder": "0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB",
+                        "nonce": 7
+                    }
+                ],
+                "output": "{\"type\":\"SAFE\",\"from\":\"0xb67f9a782D3678a0BAC50C22eacbb4924Fe9D4cF\",\"to\":\"0xA238CBeb142c10Ef7Ad8442C6D1f9E89e07e7761\",\"proxyWallet\":\"0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB\",\"data\":\"0x8d80ff0a0000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000027200ada100db00ca00073811820692005400218fce1f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e401b7037c000000000000000000000000c011a7e12a19f7b1f670d46f03b03f3342e82dfb00000000000000000000000000000000000000000000000000000000000000003d69cc559693ee46ba58da16e43c4e75b8da67b99c2e9a9d2f72bb0222d0f137000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000200ada100db00ca00073811820692005400218fce1f000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000e401b7037c000000000000000000000000c011a7e12a19f7b1f670d46f03b03f3342e82dfb000000000000000000000000000000000000000000000000000000000000000076e7094eb23ada51bcd63dda84a344c8729edda41a62f09f289ba1c170434cf800000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000\",\"nonce\":\"7\",\"signature\":\"0xd428d96003e1f86c8f22ee6a8ce1bca48b4941ca9a23582951d8c0f686ded2871c38c7993ab2fb82cf25c4fd14c8c2df1e1d6ec0c738171aa219cc5c15ebdbb720\",\"signatureParams\":{\"gasPrice\":\"0\",\"operation\":\"1\",\"safeTxnGas\":\"0\",\"baseGas\":\"0\",\"gasToken\":\"0x0000000000000000000000000000000000000000\",\"refundReceiver\":\"0x0000000000000000000000000000000000000000\"},\"metadata\":\"Redeem positions\"}"
+            },
+            {
+                "description": "redeemPositions redeems one market from a safe with a direct call",
+                "method": "redeemPositions",
+                "url": "https://relayer-v2.polymarket.com/submit",
+                "input": [
+                    null,
+                    {
+                        "conditionIds": [
+                            "0x3d69cc559693ee46ba58da16e43c4e75b8da67b99c2e9a9d2f72bb0222d0f137"
+                        ],
+                        "signatureType": 2,
+                        "funder": "0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB",
+                        "nonce": 7
+                    }
+                ],
+                "output": "{\"type\":\"SAFE\",\"from\":\"0xb67f9a782D3678a0BAC50C22eacbb4924Fe9D4cF\",\"to\":\"0xAdA100Db00Ca00073811820692005400218FcE1f\",\"proxyWallet\":\"0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB\",\"data\":\"0x01b7037c000000000000000000000000c011a7e12a19f7b1f670d46f03b03f3342e82dfb00000000000000000000000000000000000000000000000000000000000000003d69cc559693ee46ba58da16e43c4e75b8da67b99c2e9a9d2f72bb0222d0f1370000000000000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000002\",\"nonce\":\"7\",\"signature\":\"0x822b0d07e6c3953dfee746c4f6383637b5f3fc1b0eb13e29a5d76193cf7ba6b479486ec9863f2261328a6e1bd8a2427e6b9aaee013fe25bdd377e0132b41598320\",\"signatureParams\":{\"gasPrice\":\"0\",\"operation\":\"0\",\"safeTxnGas\":\"0\",\"baseGas\":\"0\",\"gasToken\":\"0x0000000000000000000000000000000000000000\",\"refundReceiver\":\"0x0000000000000000000000000000000000000000\"},\"metadata\":\"Redeem positions\"}"
+            }
+        ],
+        "deposit": [
+            {
+                "description": "deposit collateral into the perps account from a deposit wallet through the relayer (EIP-712 Batch signature), never tested live",
+                "method": "deposit",
+                "url": "https://relayer-v2.polymarket.com/submit",
+                "input": [
+                    "PUSD",
+                    12.5,
+                    {
+                        "funder": "0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB",
+                        "nonce": 7,
+                        "deadline": 1800000000
+                    }
+                ],
+                "output": "{\"type\":\"WALLET\",\"from\":\"0xb67f9a782D3678a0BAC50C22eacbb4924Fe9D4cF\",\"to\":\"0x00000000000Fb5C9ADea0298D729A0CB3823Cc07\",\"nonce\":\"7\",\"signature\":\"0x954b7c1bb6f2ccb3f00fba179bf692ad1cdbb13ac4a2d4b125f957024ae2f52c60ba975c3e8b40968f886ae1f80dbec09e5ddf32d69b67342b7f4d9fc8dd14591b\",\"metadata\":\"Deposit to perps\",\"depositWalletParams\":{\"depositWallet\":\"0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB\",\"deadline\":\"1800000000\",\"calls\":[{\"target\":\"0xDCa4af75705dbB50f62437045afF9921947917d2\",\"value\":\"0\",\"data\":\"0xf45346dc000000000000000000000000c011a7e12a19f7b1f670d46f03b03f3342e82dfb0000000000000000000000000000000000000000000000000000000000bebc20000000000000000000000000b67f9a782d3678a0bac50c22eacbb4924fe9d4cf\"}]}}"
+            },
+            {
+                "description": "deposit collateral into the perps account from a safe with the token approval through MultiSend (SafeTx signature), never tested live",
+                "method": "deposit",
+                "url": "https://relayer-v2.polymarket.com/submit",
+                "input": [
+                    "PUSD",
+                    12.5,
+                    {
+                        "funder": "0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB",
+                        "signatureType": 2,
+                        "approve": true,
+                        "nonce": 7
+                    }
+                ],
+                "output": "{\"type\":\"SAFE\",\"from\":\"0xb67f9a782D3678a0BAC50C22eacbb4924Fe9D4cF\",\"to\":\"0xA238CBeb142c10Ef7Ad8442C6D1f9E89e07e7761\",\"proxyWallet\":\"0xcdcE79F820BE9d6C5033db5c31d1AE3A8c2399bB\",\"data\":\"0x8d80ff0a0000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000015200c011a7e12a19f7b1f670d46f03b03f3342e82dfb00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000044095ea7b3000000000000000000000000dca4af75705dbb50f62437045aff9921947917d20000000000000000000000000000000000000000000000000000000000bebc2000dca4af75705dbb50f62437045aff9921947917d200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000064f45346dc000000000000000000000000c011a7e12a19f7b1f670d46f03b03f3342e82dfb0000000000000000000000000000000000000000000000000000000000bebc20000000000000000000000000b67f9a782d3678a0bac50c22eacbb4924fe9d4cf0000000000000000000000000000\",\"nonce\":\"7\",\"signature\":\"0x0d502cb926db19c561d917e23b15c30f038c1517b04b4c8372c2cd4c7a0e4841611f23dc961c1731f1998e8710458fb2a4d57cb04842ea550a85402d7ede0d901f\",\"signatureParams\":{\"gasPrice\":\"0\",\"operation\":\"1\",\"safeTxnGas\":\"0\",\"baseGas\":\"0\",\"gasToken\":\"0x0000000000000000000000000000000000000000\",\"refundReceiver\":\"0x0000000000000000000000000000000000000000\"},\"metadata\":\"Deposit to perps\"}"
+            }
+        ],
+        "transfer": [
+            {
+                "description": "transfer collateral to another perps account, signed by the wallet key, never tested live",
+                "method": "transfer",
+                "url": "https://api.perpetuals.polymarket.com/v1/account/internal-transfer",
+                "input": [
+                    "PUSD",
+                    5,
+                    "perps",
+                    "0x4444444444444444444444444444444444444444",
+                    {
+                        "ts": 1800000000000,
+                        "salt": 123456789,
+                        "label": "ccxt"
+                    }
+                ],
+                "output": "{\"op\":{\"type\":\"internalTransfer\",\"args\":{\"account\":\"0xb67f9a782d3678a0bac50c22eacbb4924fe9d4cf\",\"token\":\"0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB\",\"amount\":\"5\",\"to\":\"0x4444444444444444444444444444444444444444\"}},\"sig\":\"0xd9986478824197c499197cad41516a2669c3c01e8ffc53ea922865ae2d3fb80743d7de73af0c998a22825d757c94b6d761f8e83d504c7680d0c181272c5e15e01b\",\"salt\":123456789,\"ts\":1800000000000,\"label\":\"ccxt\"}"
+            }
+        ]
+    }
+}

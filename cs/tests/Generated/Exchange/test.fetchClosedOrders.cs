@@ -7,15 +7,15 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchClosedOrders(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchClosedOrders(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
-        object method = "fetchClosedOrders";
-        object orders = await exchange.fetchClosedOrders(symbol);
+        string method = "fetchClosedOrders";
+        List<object> orders = await invokeExchangeDynamicallyList(exchange, "fetchClosedOrders", symbol);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, orders, symbol);
-        object now = exchange.milliseconds();
-        for (object i = 0; isLessThan(i, getArrayLength(orders)); postFixIncrement(ref i))
+        Int64 now = exchange.milliseconds();
+        for (int i = 0; i < (orders?.Count ?? 0); i++)
         {
-            object order = getValue(orders, i);
+            object order = (orders != null && i >= 0 && i < orders.Count ? orders[i] : null);
             testOrder(exchange, skippedProperties, method, order, symbol, now);
             testSharedMethods.assertInArray(exchange, skippedProperties, method, order, "status", new List<object>() {"closed", "canceled"});
         }

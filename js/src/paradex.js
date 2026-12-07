@@ -5,13 +5,13 @@
 // EDIT THE CORRESPONDENT .ts FILE INSTEAD
 
 //  ---------------------------------------------------------------------------
+import { keccak_256 as keccak } from '@noble/hashes/sha3.js';
+import { secp256k1 } from '@noble/curves/secp256k1.js';
 import { Precise } from './base/Precise.js';
 import Exchange from './abstract/paradex.js';
-import { ExchangeError, PermissionDenied, AuthenticationError, BadRequest, ArgumentsRequired, OperationRejected, InvalidOrder } from './base/errors.js';
+import { ExchangeError, PermissionDenied, AuthenticationError, BadRequest, ArgumentsRequired, BadSymbol, OperationRejected, InvalidOrder, OrderNotFound, DuplicateOrderId, ExchangeNotAvailable, AccountNotEnabled, AccountSuspended, OnMaintenance, RateLimitExceeded, NotSupported } from './base/errors.js';
 import { TICK_SIZE } from './base/functions/number.js';
 import { ecdsa } from './base/functions/crypto.js';
-import { keccak_256 as keccak } from './static_dependencies/noble-hashes/sha3.js';
-import { secp256k1 } from './static_dependencies/noble-curves/secp256k1.js';
 //  ---------------------------------------------------------------------------
 /**
  * @class paradex
@@ -26,24 +26,26 @@ export default class paradex extends Exchange {
             'name': 'Paradex',
             'countries': [],
             'version': 'v1',
-            'rateLimit': 50,
+            // public calls are limited to 1500 per minute per ip, which also caps every private call from the
+            // same ip, so 25 per second is the base rate, see https://docs.paradex.trade/api/general-information/rate-limits/api
+            'rateLimit': 40,
             'certified': false,
             'pro': true,
             'dex': true,
             'has': {
                 'CORS': undefined,
-                'spot': false,
+                'spot': true,
                 'margin': false,
                 'swap': true,
                 'future': false,
-                'option': false,
+                'option': true,
                 'addMargin': false,
                 'borrowCrossMargin': false,
                 'borrowIsolatedMargin': false,
                 'cancelAllOrders': true,
                 'cancelAllOrdersAfter': false,
-                'cancelOrder': false,
-                'cancelOrders': false,
+                'cancelOrder': true,
+                'cancelOrders': true,
                 'cancelOrdersForSymbols': false,
                 'closeAllPositions': false,
                 'closePosition': false,
@@ -51,11 +53,11 @@ export default class paradex extends Exchange {
                 'createMarketOrderWithCost': false,
                 'createMarketSellOrderWithCost': false,
                 'createOrder': true,
-                'createOrders': false,
+                'createOrders': true,
                 'createReduceOnlyOrder': false,
                 'createStopOrder': true,
                 'createTriggerOrder': true,
-                'editOrder': false,
+                'editOrder': true,
                 'fetchAccounts': false,
                 'fetchAllGreeks': true,
                 'fetchBalance': true,
@@ -73,27 +75,29 @@ export default class paradex extends Exchange {
                 'fetchDepositWithdrawFee': false,
                 'fetchDepositWithdrawFees': false,
                 'fetchFundingHistory': true,
-                'fetchFundingRate': false,
+                'fetchFundingRate': true,
                 'fetchFundingRateHistory': true,
-                'fetchFundingRates': false,
+                'fetchFundingRates': true,
                 'fetchGreeks': true,
-                'fetchIndexOHLCV': false,
+                'fetchIndexOHLCV': true,
                 'fetchIsolatedBorrowRate': false,
                 'fetchIsolatedBorrowRates': false,
                 'fetchLedger': false,
                 'fetchLeverage': true,
                 'fetchLeverageTiers': false,
-                'fetchLiquidations': true,
+                'fetchLiquidations': false,
                 'fetchMarginMode': true,
                 'fetchMarketLeverageTiers': false,
                 'fetchMarkets': true,
-                'fetchMarkOHLCV': false,
-                'fetchMyLiquidations': false,
+                'fetchMarkOHLCV': true,
+                'fetchMyLiquidations': true,
                 'fetchMyTrades': true,
                 'fetchOHLCV': true,
                 'fetchOpenInterest': true,
                 'fetchOpenInterestHistory': false,
                 'fetchOpenOrders': true,
+                'fetchOption': true,
+                'fetchOptionChain': true,
                 'fetchOrder': true,
                 'fetchOrderBook': true,
                 'fetchOrders': true,
@@ -108,10 +112,10 @@ export default class paradex extends Exchange {
                 'fetchTickers': true,
                 'fetchTime': true,
                 'fetchTrades': true,
-                'fetchTradingFee': false,
-                'fetchTradingFees': false,
+                'fetchTradingFee': true,
+                'fetchTradingFees': true,
                 'fetchTransfer': false,
-                'fetchTransfers': false,
+                'fetchTransfers': true,
                 'fetchWithdrawal': false,
                 'fetchWithdrawals': true,
                 'reduceMargin': false,
@@ -137,9 +141,11 @@ export default class paradex extends Exchange {
                 'logo': 'https://github.com/user-attachments/assets/84628770-784e-4ec4-a759-ec2fbb2244ea',
                 'api': {
                     'v1': 'https://api.prod.{hostname}/v1',
+                    'v2': 'https://api.prod.{hostname}/v2',
                 },
                 'test': {
                     'v1': 'https://api.testnet.{hostname}/v1',
+                    'v2': 'https://api.testnet.{hostname}/v2',
                 },
                 'www': 'https://www.paradex.trade/',
                 'doc': 'https://docs.api.testnet.paradex.trade/',
@@ -149,86 +155,161 @@ export default class paradex extends Exchange {
             'api': {
                 'public': {
                     'get': {
-                        'bbo/{market}': 1,
-                        'funding/data': 1,
-                        'markets': 1,
-                        'markets/klines': 1,
-                        'markets/summary': 1,
-                        'orderbook/{market}': 1,
-                        'insurance': 1,
-                        'referrals/config': 1,
-                        'system/config': 1,
-                        'system/state': 1,
-                        'system/time': 1,
-                        'trades': 1,
-                        'vaults': 1,
-                        'vaults/balance': 1,
-                        'vaults/config': 1,
-                        'vaults/history': 1,
-                        'vaults/positions': 1,
-                        'vaults/summary': 1,
-                        'vaults/transfers': 1,
+                        'bbo/{market}': { 'cost': 1 },
+                        'bbo/{market}/interactive': { 'cost': 1 },
+                        'funding/data': { 'cost': 1 },
+                        'markets': { 'cost': 1 },
+                        'markets/history': { 'cost': 1 },
+                        'markets/klines': { 'cost': 1 },
+                        'markets/settlement-price': { 'cost': 1 },
+                        'markets/summary': { 'cost': 1 },
+                        'orderbook/{market}': { 'cost': 1 },
+                        'orderbook/{market}/impact-price': { 'cost': 1 },
+                        'orderbook/{market}/interactive': { 'cost': 1 },
+                        'insurance': { 'cost': 1 },
+                        'jwks.json': { 'cost': 1 },
+                        'onboarding': { 'cost': 1 },
+                        'referrals/config': { 'cost': 1 },
+                        'staking/balance/history/global': { 'cost': 1 },
+                        'staking/config': { 'cost': 1 },
+                        'system/announcements': { 'cost': 1 },
+                        'system/config': { 'cost': 1 },
+                        'system/portfolio-margin-config': { 'cost': 1 },
+                        'system/state': { 'cost': 1 },
+                        'system/time': { 'cost': 1 },
+                        'system/volume-tiers': { 'cost': 1 },
+                        'trades': { 'cost': 1 },
+                        'vaults': { 'cost': 1 },
+                        'vaults/analytics': { 'cost': 1 },
+                        'vaults/balance': { 'cost': 1 },
+                        'vaults/config': { 'cost': 1 },
+                        'vaults/history': { 'cost': 1 },
+                        'vaults/positions': { 'cost': 1 },
+                        'vaults/summary': { 'cost': 1 },
+                        'vaults/transfers': { 'cost': 1 },
+                        'xp/fee-config': { 'cost': 1 },
+                        'xp/public-transfers': { 'cost': 1 },
+                        'xp/transfer/{transfer_id}': { 'cost': 1 },
                     },
                 },
                 'private': {
                     'get': {
-                        'account': 1,
-                        'account/info': 1,
-                        'account/history': 1,
-                        'account/margin': 1,
-                        'account/profile': 1,
-                        'account/subaccounts': 1,
-                        'balance': 1,
-                        'fills': 1,
-                        'funding/payments': 1,
-                        'positions': 1,
-                        'tradebusts': 1,
-                        'transactions': 1,
-                        'liquidations': 1,
-                        'orders': 1,
-                        'orders-history': 1,
-                        'orders/by_client_id/{client_id}': 1,
-                        'orders/{order_id}': 1,
-                        'points_data/{market}/{program}': 1,
-                        'referrals/qr-code': 1,
-                        'referrals/summary': 1,
-                        'transfers': 1,
-                        'algo/orders': 1,
-                        'algo/orders-history': 1,
-                        'algo/orders/{algo_id}': 1,
-                        'vaults/account-summary': 1,
+                        'account': { 'cost': 2.5 },
+                        'account/compliance': { 'cost': 2.5 },
+                        'account/history': { 'cost': 2.5 },
+                        'account/info': { 'cost': 2.5 },
+                        'account/margin': { 'cost': 2.5 },
+                        'account/profile': { 'cost': 2.5 },
+                        'account/settings': { 'cost': 2.5 },
+                        'account/subaccounts': { 'cost': 2.5 },
+                        'account/summary': { 'cost': 2.5 },
+                        'balance': { 'cost': 2.5 },
+                        'fills': { 'cost': 2.5 },
+                        'funding/payments': { 'cost': 2.5 },
+                        'positions': { 'cost': 2.5 },
+                        'tradebusts': { 'cost': 2.5 },
+                        'transactions': { 'cost': 2.5 },
+                        'account/keys/subkeys': { 'cost': 2.5 },
+                        'account/keys/subkeys/{public_key}': { 'cost': 2.5 },
+                        'account/tokens': { 'cost': 2.5 },
+                        'algo/orders': { 'cost': 2.5 },
+                        'algo/orders-history': { 'cost': 2.5 },
+                        'algo/orders/{algo_id}': { 'cost': 2.5 },
+                        'block-trades': { 'cost': 2.5 },
+                        'block-trades/{block_trade_id}': { 'cost': 2.5 },
+                        'block-trades/{block_trade_id}/offers': { 'cost': 2.5 },
+                        'block-trades/{block_trade_id}/offers/{offer_id}': { 'cost': 2.5 },
+                        'liquidations': { 'cost': 2.5 },
+                        'orders': { 'cost': 2.5 },
+                        'orders-history': { 'cost': 2.5 },
+                        'orders/by_client_id/{client_id}': { 'cost': 2.5 },
+                        'orders/{order_id}': { 'cost': 2.5 },
+                        'referrals/qr-code': { 'cost': 2.5 },
+                        'referrals/summary': { 'cost': 2.5 },
+                        'rfqs': { 'cost': 2.5 },
+                        'rfqs/drafts': { 'cost': 2.5 },
+                        'rfqs/markets': { 'cost': 2.5 },
+                        'rfqs/{rfq_id}/bbo': { 'cost': 2.5 },
+                        'staking/balance/history': { 'cost': 2.5 },
+                        'staking/history': { 'cost': 2.5 },
+                        'staking/summary': { 'cost': 2.5 },
+                        'transfers': { 'cost': 2.5 },
+                        'vaults/account-summary': { 'cost': 2.5 },
+                        'vaults/mine': { 'cost': 2.5 },
+                        'xp/account-balance': { 'cost': 2.5 },
+                        'xp/transfers': { 'cost': 2.5 },
+                        // 'points_data/{market}/{program}': 1,
                     },
                     'post': {
-                        'account/margin/{market}': 1,
-                        'account/profile/max_slippage': 1,
-                        'account/profile/referral_code': 1,
-                        'account/profile/username': 1,
-                        'auth': 1,
-                        'onboarding': 1,
-                        'orders': 1,
-                        'orders/batch': 1,
-                        'algo/orders': 1,
-                        'vaults': 1,
+                        'account/compliance': { 'cost': 1 },
+                        'account/margin/{market}': { 'cost': 1 },
+                        'account/profile/market_max_slippage/{market}': { 'cost': 1 },
+                        'account/profile/notifications': { 'cost': 1 },
+                        'account/profile/notifications/last_seen': { 'cost': 1 },
+                        'account/profile/referral_code': { 'cost': 1 },
+                        'account/profile/refresh_inventory': { 'cost': 1 },
+                        'account/profile/size_currency_display': { 'cost': 1 },
+                        'account/profile/username': { 'cost': 1 },
+                        'account/referrer': { 'cost': 1 },
+                        'account/settings/trading_value_display': { 'cost': 1 },
+                        'account/paradigm/enable': { 'cost': 1 },
+                        'account/terminal-token': { 'cost': 1 },
+                        'account/keys/subkeys/activate': { 'cost': 1 },
+                        'account/keys/subkeys': { 'cost': 1 },
+                        'account/tokens': { 'cost': 1 },
+                        'algo/orders': { 'cost': 1 },
+                        'auth': { 'cost': 2.5 },
+                        'block-trades': { 'cost': 1 },
+                        'block-trades/{block_trade_id}/execute': { 'cost': 1 },
+                        'block-trades/{block_trade_id}/offers': { 'cost': 1 },
+                        'block-trades/{block_trade_id}/offers/{offer_id}/execute': { 'cost': 1 },
+                        'onboarding': { 'cost': 2.5 },
+                        'orders': { 'cost': 1 },
+                        'orders/batch': { 'cost': 1 },
+                        'rfqs': { 'cost': 1 },
+                        'rfqs/drafts': { 'cost': 1 },
+                        'rfqs/{rfq_id}/execute': { 'cost': 1 },
+                        'v2/auth': { 'cost': 2.5 },
+                        'v2/onboarding': { 'cost': 2.5 },
+                        'vaults': { 'cost': 1 },
+                        'xp/transfer': { 'cost': 1 },
+                        // 'account/profile/max_slippage': 1,
                     },
                     'put': {
-                        'orders/{order_id}': 1,
+                        'account/profile': { 'cost': 1 },
+                        'account/keys/subkeys/{public_key}': { 'cost': 1 },
+                        'account/keys/subkeys/{public_key}/allowed-cidrs': { 'cost': 1 },
+                        'account/tokens/{lookup_id}/allowed-cidrs': { 'cost': 1 },
+                        'orders/{order_id}': { 'cost': 1 },
                     },
                     'delete': {
-                        'orders': 1,
-                        'orders/by_client_id/{client_id}': 1,
-                        'orders/{order_id}': 1,
-                        'algo/orders/{algo_id}': 1,
+                        'account/keys/subkeys/{public_key}': { 'cost': 1 },
+                        'account/tokens/{lookup_id}': { 'cost': 1 },
+                        'algo/orders/{algo_id}': { 'cost': 1 },
+                        'block-trades/{block_trade_id}': { 'cost': 1 },
+                        'block-trades/{block_trade_id}/offers/{offer_id}': { 'cost': 1 },
+                        'orders': { 'cost': 1 },
+                        'orders/batch': { 'cost': 1 },
+                        'orders/by_client_id/{client_id}': { 'cost': 1 },
+                        'orders/{order_id}': { 'cost': 1 },
+                        'rfqs/drafts/{draft_id}': { 'cost': 1 },
+                        'rfqs/{rfq_id}': { 'cost': 1 },
                     },
                 },
             },
+            // the defaults of the api fee schedule, every market carries its own in fee_config
             'fees': {
                 'swap': {
                     'taker': this.parseNumber('0.0002'),
-                    'maker': this.parseNumber('0.0002'),
+                    'maker': this.parseNumber('0'),
                 },
                 'spot': {
                     'taker': this.parseNumber('0.0002'),
-                    'maker': this.parseNumber('0.0002'),
+                    'maker': this.parseNumber('0'),
+                },
+                'option': {
+                    'taker': this.parseNumber('0.0001'),
+                    'maker': this.parseNumber('0.0001'),
                 },
             },
             'requiredCredentials': {
@@ -239,44 +320,63 @@ export default class paradex extends Exchange {
             },
             'exceptions': {
                 'exact': {
-                    'VALIDATION_ERROR': AuthenticationError,
-                    'BINDING_ERROR': OperationRejected,
+                    'VALIDATION_ERROR': BadRequest,
+                    'BINDING_ERROR': BadRequest,
                     'INTERNAL_ERROR': ExchangeError,
                     'NOT_FOUND': BadRequest,
-                    'SERVICE_UNAVAILABLE': ExchangeError,
+                    'SERVICE_UNAVAILABLE': ExchangeNotAvailable,
                     'INVALID_REQUEST_PARAMETER': BadRequest,
-                    'ORDER_ID_NOT_FOUND': InvalidOrder,
+                    'ORDER_ID_NOT_FOUND': OrderNotFound,
                     'ORDER_IS_CLOSED': InvalidOrder,
-                    'ORDER_IS_NOT_OPEN_YET': InvalidOrder,
-                    'CLIENT_ORDER_ID_NOT_FOUND': InvalidOrder,
-                    'DUPLICATED_CLIENT_ID': InvalidOrder,
-                    'INVALID_PRICE_PRECISION': OperationRejected,
-                    'INVALID_SYMBOL': OperationRejected,
-                    'INVALID_TOKEN': OperationRejected,
+                    'ORDER_IS_NOT_OPEN': InvalidOrder,
+                    'INVALID_PRICE_PRECISION': InvalidOrder,
+                    'INVALID_ORDER_SIZE': InvalidOrder,
+                    'CLIENT_ORDER_ID_NOT_FOUND': OrderNotFound,
+                    'ALGO_ID_NOT_FOUND': OrderNotFound,
+                    'DUPLICATED_CLIENT_ID': DuplicateOrderId,
+                    'INVALID_SYMBOL': BadSymbol,
+                    'INVALID_TOKEN': AuthenticationError,
+                    'INVALID_TOKEN_SCOPE': PermissionDenied,
                     'INVALID_ETHEREUM_ADDRESS': OperationRejected,
-                    'INVALID_ETHEREUM_SIGNATURE': OperationRejected,
+                    'INVALID_ETHEREUM_SIGNATURE': AuthenticationError,
+                    'INVALID_EVM_SIGNATURE': AuthenticationError,
                     'INVALID_STARKNET_ADDRESS': OperationRejected,
-                    'INVALID_STARKNET_SIGNATURE': OperationRejected,
+                    'INVALID_STARKNET_SIGNATURE': AuthenticationError,
                     'STARKNET_SIGNATURE_VERIFICATION_FAILED': AuthenticationError,
+                    'EVM_SIGNATURE_VERIFICATION_FAILED': AuthenticationError,
+                    'INVALID_SUBKEY': AuthenticationError,
+                    'SUBKEY_REVOKED': AuthenticationError,
                     'BAD_STARKNET_REQUEST': BadRequest,
                     'ETHEREUM_SIGNER_MISMATCH': BadRequest,
                     'ETHEREUM_HASH_MISMATCH': BadRequest,
-                    'NOT_ONBOARDED': BadRequest,
+                    'NOT_ONBOARDED': AccountNotEnabled,
                     'INVALID_TIMESTAMP': BadRequest,
-                    'INVALID_SIGNATURE_EXPIRATION': AuthenticationError,
+                    'INVALID_BLOCK_EXPIRATION': AuthenticationError,
                     'ACCOUNT_NOT_FOUND': AuthenticationError,
                     'INVALID_ORDER_SIGNATURE': AuthenticationError,
                     'PUBLIC_KEY_INVALID': BadRequest,
                     'UNAUTHORIZED_ETHEREUM_ADDRESS': BadRequest,
+                    'UNAUTHORIZED_ERROR': PermissionDenied,
+                    'NO_ACCESS_TO_MARKET': PermissionDenied,
+                    'IP_NOT_ALLOWED': PermissionDenied,
+                    'RPI_ACCOUNT_NOT_WHITELISTED': PermissionDenied,
                     'ETHEREUM_ADDRESS_ALREADY_ONBOARDED': BadRequest,
-                    'MARKET_NOT_FOUND': BadRequest,
+                    'MARKET_NOT_FOUND': BadSymbol,
                     'ALLOWLIST_ENTRY_NOT_FOUND': BadRequest,
                     'USERNAME_IN_USE': AuthenticationError,
                     'GEO_IP_BLOCK': PermissionDenied,
-                    'ETHEREUM_ADDRESS_BLOCKED': PermissionDenied,
+                    'ETHEREUM_ADDRESS_BLOCKED': AccountSuspended,
                     'PROGRAM_NOT_FOUND': BadRequest,
                     'INVALID_DASHBOARD': OperationRejected,
                     'MARKET_NOT_OPEN': BadRequest,
+                    'SYSTEM_STATUS_CANCEL_ONLY': OnMaintenance,
+                    'SYSTEM_STATUS_POST_ONLY': OperationRejected,
+                    'MMP_CONFIG_INVALID': OperationRejected,
+                    'MMP_NOT_ENABLED': OperationRejected,
+                    'MMP_NOT_CONFIGURED': OperationRejected,
+                    'MMP_MIN_FREEZE_NOT_ELAPSED': OperationRejected,
+                    'ONBOARDING_RATE_LIMITED': RateLimitExceeded,
+                    'RFQ_CREATE_BUDGET_EXCEEDED': RateLimitExceeded,
                     'INVALID_REFERRAL_CODE': OperationRejected,
                     'PARENT_ADDRESS_ALREADY_ONBOARDED': BadRequest,
                     'INVALID_PARENT_ACCOUNT': OperationRejected,
@@ -286,37 +386,58 @@ export default class paradex extends Exchange {
                     'BATCH_SIZE_OUT_OF_RANGE': OperationRejected,
                     'ISOLATED_MARKET_ACCOUNT_MISMATCH': OperationRejected,
                     'POINTS_SUMMARY_NOT_FOUND': OperationRejected,
-                    '-32700': BadRequest,
-                    '-32600': BadRequest,
-                    '-32601': BadRequest,
-                    '-32602': BadRequest,
-                    '-32603': ExchangeError,
-                    '100': BadRequest,
-                    '40110': AuthenticationError,
-                    '40111': AuthenticationError,
+                    '-32700': BadRequest, // Parse error
+                    '-32600': BadRequest, // Invalid request
+                    '-32601': BadRequest, // Method not found
+                    '-32602': BadRequest, // Invalid parameterss
+                    '-32603': ExchangeError, // Internal error
+                    '100': BadRequest, // Method error
+                    '40110': AuthenticationError, // Malformed Bearer Token
+                    '40111': AuthenticationError, // Invalid Bearer Token
                     '40112': PermissionDenied, // Geo IP blocked
+                    '40300': PermissionDenied, // Permission denied
+                    '40301': NotSupported, // SBE encoding required
+                    '42900': OperationRejected, // Max subscriptions per connection, a retry does not help until a channel is unsubscribed
+                    '42901': RateLimitExceeded, // Rate limited
                 },
                 'broad': {
+                    // INVALID_REQUEST_PARAMETER is shared by every validation failure, its message tells them apart
+                    'must be a multiple of': InvalidOrder,
+                    'market not found': BadSymbol,
                     'missing or malformed jwt': AuthenticationError,
                 },
             },
             'precisionMode': TICK_SIZE,
             'commonCurrencies': {},
             'options': {
-                'paradexAccount': undefined,
+                'paradexAccount': undefined, // add {"privateKey": "copy Paradex Private Key from UI", "publicKey": "used when onboard (optional)", "address": "copy Paradex Address from UI"}
                 'broker': 'CCXT',
+                'fetchMarkets': {
+                    // the venue lists thousands of dated options, drop 'option' to load perpetuals and spot only
+                    'types': ['swap', 'spot', 'option'],
+                },
             },
             'features': {
-                'spot': undefined,
+                'spot': {
+                    'extends': 'forSwap',
+                    'createOrder': {
+                        // spot takes limit and market orders only, no trigger, stop loss or take profit types
+                        'triggerPrice': false,
+                        'triggerDirection': false,
+                        'stopLossPrice': false,
+                        'takeProfitPrice': false,
+                    },
+                },
                 'forSwap': {
                     'sandbox': true,
                     'createOrder': {
                         'marginMode': false,
                         'triggerPrice': true,
-                        'triggerDirection': true,
+                        // a stop order fires on the side of the trigger price, there is no direction to choose
+                        'triggerDirection': false,
                         'triggerPriceType': undefined,
-                        'stopLossPrice': false,
-                        'takeProfitPrice': false,
+                        'stopLossPrice': true,
+                        'takeProfitPrice': true,
                         'attachedStopLossTakeProfit': undefined,
                         'timeInForce': {
                             'IOC': true,
@@ -329,15 +450,18 @@ export default class paradex extends Exchange {
                         'leverage': false,
                         'marketBuyByCost': false,
                         'marketBuyRequiresPrice': false,
-                        'selfTradePrevention': true,
+                        // the venue takes EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH as the raw stp param, the unified param is not mapped
+                        'selfTradePrevention': false,
                         'iceberg': false,
                     },
-                    'createOrders': undefined,
+                    'createOrders': {
+                        'max': 10, // https://docs.paradex.trade/api/prod/orders/batch
+                    },
                     'fetchMyTrades': {
                         'marginMode': false,
-                        'limit': 100,
-                        'daysBack': 100000,
-                        'untilDays': 100000,
+                        'limit': 5000,
+                        'daysBack': undefined,
+                        'untilDays': undefined,
                         'symbolRequired': false,
                     },
                     'fetchOrder': {
@@ -348,23 +472,23 @@ export default class paradex extends Exchange {
                     },
                     'fetchOpenOrders': {
                         'marginMode': false,
-                        'limit': 100,
+                        'limit': undefined,
                         'trigger': false,
                         'trailing': false,
                         'symbolRequired': false,
                     },
                     'fetchOrders': {
                         'marginMode': false,
-                        'limit': 100,
-                        'daysBack': 100000,
-                        'untilDays': 100000,
+                        'limit': 5000,
+                        'daysBack': undefined,
+                        'untilDays': undefined,
                         'trigger': false,
                         'trailing': false,
                         'symbolRequired': false,
                     },
                     'fetchClosedOrders': undefined,
                     'fetchOHLCV': {
-                        'limit': undefined, // todo by from/to
+                        'limit': 1000,
                     },
                 },
                 'swap': {
@@ -375,6 +499,13 @@ export default class paradex extends Exchange {
                 },
                 'future': {
                     'linear': undefined,
+                    'inverse': undefined,
+                },
+                'option': {
+                    // dated options settle in USDC and take the same order types as perpetuals
+                    'linear': {
+                        'extends': 'forSwap',
+                    },
                     'inverse': undefined,
                 },
             },
@@ -424,13 +555,29 @@ export default class paradex extends Exchange {
     /**
      * @method
      * @name paradex#fetchMarkets
-     * @description retrieves data on all markets for bitget
+     * @description retrieves data on all markets for paradex
      * @see https://docs.paradex.trade/api/prod/markets/get-markets
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string[]|string} [params.types] the market types to load, any of 'swap', 'spot' and 'option' as a list or a comma separated string, default is options.fetchMarkets.types, which loads all of them
      * @returns {object[]} an array of objects representing market data
      */
     async fetchMarkets(params = {}) {
-        const response = await this.publicGetMarkets(params);
+        const fetchMarketsOptions = this.safeDict(this.options, 'fetchMarkets', {});
+        // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
+        const typesSource = ('types' in params) ? params : fetchMarketsOptions;
+        let types = ['swap', 'spot', 'option'];
+        const typesString = this.safeString(typesSource, 'types');
+        if (typesString !== undefined) {
+            types = typesString.split(',');
+        }
+        else {
+            const typesList = this.safeStringList(typesSource, ['types']);
+            if (typesList !== undefined) {
+                types = typesList;
+            }
+        }
+        const request = this.omit(params, 'types');
+        const response = await this.publicGetMarkets(request);
         //
         //     {
         //         "results": [
@@ -464,8 +611,33 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        const data = this.safeList(response, 'results');
-        return this.parseMarkets(data);
+        const data = this.safeList(response, 'results', []);
+        // the endpoint has no type filter, so unwanted kinds are dropped before the costly parse
+        const assetKinds = {};
+        for (let i = 0; i < types.length; i++) {
+            const marketType = this.safeString(types, i, '');
+            if (marketType === 'swap') {
+                assetKinds['PERP'] = true;
+            }
+            else if (marketType === 'spot') {
+                assetKinds['SPOT'] = true;
+            }
+            else if (marketType === 'option') {
+                assetKinds['OPTION'] = true;
+                assetKinds['PERP_OPTION'] = true;
+            }
+            else {
+                throw new BadRequest(this.id + ' fetchMarkets() types must be any of swap, spot and option, got ' + marketType);
+            }
+        }
+        const wanted = [];
+        for (let i = 0; i < data.length; i++) {
+            const assetKind = this.safeString(data[i], 'asset_kind');
+            if (this.safeBool(assetKinds, assetKind, false)) {
+                wanted.push(data[i]);
+            }
+        }
+        return this.parseMarkets(wanted);
     }
     parseMarket(market) {
         //
@@ -544,30 +716,85 @@ export default class paradex extends Exchange {
         //     ]
         //  }
         //
+        // spot
+        //
+        //     {
+        //         "symbol": "ETH-USD",
+        //         "base_currency": "ETH",
+        //         "quote_currency": "USD",
+        //         "settlement_currency": "USDC",
+        //         "order_size_increment": "0.0001",
+        //         "price_tick_size": "0.01",
+        //         "min_notional": "10",
+        //         "asset_kind": "SPOT",
+        //         "market_kind": "cross",
+        //         ...
+        //     }
+        //
         const assetKind = this.safeString(market, 'asset_kind');
-        const isOption = (assetKind === 'PERP_OPTION');
-        const type = (isOption) ? 'option' : 'swap';
+        const isSpot = (assetKind === 'SPOT');
+        const isOptionPerpetual = (assetKind === 'PERP_OPTION');
+        const isOptionDelivery = (assetKind === 'OPTION');
+        const isOption = isOptionPerpetual || isOptionDelivery;
+        let type = 'swap';
+        if (isSpot) {
+            type = 'spot';
+        }
+        else if (isOption) {
+            type = 'option';
+        }
         const isSwap = (type === 'swap');
         const marketId = this.safeString(market, 'symbol');
-        const quoteId = this.safeString(market, 'quote_currency');
+        let quoteId = this.safeString(market, 'quote_currency');
         const baseId = this.safeString(market, 'base_currency');
+        let settleId = this.safeString(market, 'settlement_currency');
+        if (isSpot) {
+            // spot is quoted in "USD" but paid and received in the settlement token (USDC),
+            // a spot market has no settle, so the token it trades against is the quote
+            quoteId = settleId;
+            settleId = undefined;
+        }
         const quote = this.safeCurrencyCode(quoteId);
         const base = this.safeCurrencyCode(baseId);
-        const settleId = this.safeString(market, 'settlement_currency');
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         const settle = this.safeCurrencyCode(settleId);
-        let symbol = base + '/' + quote + ':' + settle;
+        let symbol = base + '/' + quote;
+        if (!isSpot && (settle !== undefined)) {
+            symbol = symbol + ':' + settle;
+        }
         let expiry = this.safeInteger(market, 'expiry_at');
         const optionType = this.safeString(market, 'option_type');
         const strikePrice = this.safeString(market, 'strike_price');
-        const takerFee = this.parseNumber('0.0003');
-        let makerFee = this.parseNumber('-0.00005');
         if (isOption) {
             const optionTypeSuffix = (optionType === 'CALL') ? 'C' : 'P';
-            symbol = symbol + '-' + strikePrice + '-' + optionTypeSuffix;
-            makerFee = this.parseNumber('0.0003');
+            let deliveryValue = '';
+            if (expiry !== 0) {
+                deliveryValue = this.yymmdd(expiry) + '-';
+            }
+            if (strikePrice !== undefined) {
+                symbol = symbol + '-' + deliveryValue + strikePrice + '-' + optionTypeSuffix;
+            }
         }
         else {
             expiry = undefined;
+        }
+        const expireDatetime = (expiry === 0) ? undefined : this.iso8601(expiry);
+        // the fee an api order pays, the market falls back to the default schedule of its type
+        const apiFee = this.safeDict(this.safeDict(market, 'fee_config', {}), 'api_fee', {});
+        const defaultFees = this.safeDict(this.fees, type, {});
+        const makerFee = this.safeNumber(this.safeDict(apiFee, 'maker_fee', {}), 'fee', this.safeNumber(defaultFees, 'maker'));
+        const takerFee = this.safeNumber(this.safeDict(apiFee, 'taker_fee', {}), 'fee', this.safeNumber(defaultFees, 'taker'));
+        // an rfq only market takes block trades and rejects orders on the book
+        const openAt = this.safeInteger(market, 'open_at');
+        const tradingMode = this.safeString(market, 'trading_mode');
+        let active = undefined;
+        if ((tradingMode !== undefined) || (openAt !== undefined)) {
+            const now = this.milliseconds();
+            const isOpen = (openAt === undefined) || (openAt <= now);
+            const isLive = (expiry === undefined) || (expiry === 0) || (expiry > now);
+            active = (tradingMode !== 'RFQ_ONLY') && isOpen && isLive;
         }
         return this.safeMarketStructure({
             'id': marketId,
@@ -579,20 +806,20 @@ export default class paradex extends Exchange {
             'quoteId': quoteId,
             'settleId': settleId,
             'type': type,
-            'spot': false,
+            'spot': isSpot,
             'margin': undefined,
             'swap': isSwap,
             'future': false,
             'option': isOption,
-            'active': this.safeBool(market, 'enableTrading'),
-            'contract': true,
-            'linear': true,
-            'inverse': false,
+            'active': active,
+            'contract': !isSpot,
+            'linear': (isSpot) ? undefined : true,
+            'inverse': (isSpot) ? undefined : false,
             'taker': takerFee,
             'maker': makerFee,
-            'contractSize': this.parseNumber('1'),
+            'contractSize': (isSpot) ? undefined : this.parseNumber('1'),
             'expiry': expiry,
-            'expiryDatetime': (expiry === 0) ? undefined : this.iso8601(expiry),
+            'expiryDatetime': expireDatetime,
             'strike': this.parseNumber(strikePrice),
             'optionType': this.safeStringLower(market, 'option_type'),
             'precision': {
@@ -617,9 +844,251 @@ export default class paradex extends Exchange {
                     'max': undefined,
                 },
             },
-            'created': undefined,
+            'created': openAt,
             'info': market,
         });
+    }
+    createExpiredOptionMarket(symbol) {
+        //
+        // an option leaves the market list once it expires, while fills, orders and positions still name it
+        //
+        //     id      NEAR-USD-30OCT26-5_6-C
+        //     symbol  NEAR/USD:USDC-261030-5.6-C
+        //
+        const parts = symbol.split('-');
+        const partsLength = parts.length;
+        let base = '';
+        let quote = '';
+        let settle = undefined;
+        let expiryDate = undefined;
+        let strike = '';
+        let optionType = '';
+        if (symbol.indexOf('/') > -1) {
+            if (partsLength !== 4) {
+                throw new BadSymbol(this.id + ' does not have market symbol ' + symbol);
+            }
+            const pair = parts[0];
+            const pairParts = pair.split('/');
+            base = this.safeString(pairParts, 0, '');
+            const quoteAndSettle = this.safeString(pairParts, 1, '');
+            const quoteParts = quoteAndSettle.split(':');
+            quote = this.safeString(quoteParts, 0, '');
+            settle = this.safeString(quoteParts, 1, quote);
+            expiryDate = this.safeString(parts, 1);
+            strike = this.safeString(parts, 2, '');
+            optionType = this.safeString(parts, 3, '');
+        }
+        else {
+            if (partsLength !== 5) {
+                throw new BadSymbol(this.id + ' does not have market symbol ' + symbol);
+            }
+            base = this.safeString(parts, 0, '');
+            quote = this.safeString(parts, 1, '');
+            settle = 'USDC'; // every option on the venue settles in USDC
+            expiryDate = this.convertMarketIdExpireDate(this.safeString(parts, 2));
+            const strikeId = parts[3];
+            strike = strikeId.replace('_', '.');
+            optionType = this.safeString(parts, 4, '');
+        }
+        if (expiryDate === undefined) {
+            throw new BadSymbol(this.id + ' does not have market symbol ' + symbol);
+        }
+        // the id carries the day without a leading zero, 6NOV26
+        let idDate = this.convertExpireDateToMarketIdDate(expiryDate);
+        if (idDate.startsWith('0')) {
+            idDate = idDate.slice(1);
+        }
+        // the id names the expiry day only, the hour depends on the underlying
+        const datetime = this.convertExpireDate(expiryDate);
+        const timestamp = this.parse8601(datetime);
+        let active = undefined;
+        if ((timestamp !== undefined) && (this.sum(timestamp, 86400000) <= this.milliseconds())) {
+            active = false;
+        }
+        const strikeInId = strike.replace('.', '_');
+        const idTail = '-' + strikeInId + '-' + optionType;
+        const symbolTail = '-' + strike + '-' + optionType;
+        return {
+            'id': base + '-' + quote + '-' + idDate + idTail,
+            'symbol': base + '/' + quote + ':' + settle + '-' + expiryDate + symbolTail,
+            'base': base,
+            'quote': quote,
+            'settle': settle,
+            'baseId': base,
+            'quoteId': quote,
+            'settleId': settle,
+            'active': active,
+            'type': 'option',
+            'subType': 'linear',
+            'linear': true,
+            'inverse': false,
+            'spot': false,
+            'swap': false,
+            'future': false,
+            'option': true,
+            'margin': false,
+            'contract': true,
+            'contractSize': this.parseNumber('1'),
+            'expiry': timestamp,
+            'expiryDatetime': datetime,
+            'optionType': (optionType === 'C') ? 'call' : 'put',
+            'strike': this.parseNumber(strike),
+            'precision': {
+                'amount': undefined,
+                'price': undefined,
+            },
+            'limits': {
+                'amount': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+                'price': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+                'cost': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+            },
+            'info': undefined,
+        };
+    }
+    safeMarket(marketId = undefined, market = undefined, delimiter = undefined, marketType = undefined) {
+        // a dated option id has five parts, BTC-USD-29MAY26-80000-C
+        if ((marketId !== undefined) && (marketId.indexOf('/') < 0) && (marketId.endsWith('-C') || marketId.endsWith('-P'))) {
+            const isKnown = (this.markets_by_id !== undefined) && (marketId in this.markets_by_id);
+            if (!isKnown) {
+                const marketIdParts = marketId.split('-');
+                const marketIdPartsLength = marketIdParts.length;
+                if (marketIdPartsLength === 5) {
+                    return this.createExpiredOptionMarket(marketId);
+                }
+            }
+        }
+        return super.safeMarket(marketId, market, delimiter, marketType);
+    }
+    parseTradingFee(fee, market = undefined) {
+        //
+        //     {
+        //         "symbol": "BTC-USD-PERP",
+        //         "fee_config": {
+        //             "api_fee": {
+        //                 "maker_fee": {
+        //                     "fee": "0.000075",
+        //                     "fee_cap": "0.125",
+        //                     "fee_floor": "-0.125"
+        //                 },
+        //                 "taker_fee": {
+        //                     "fee": "0.000125",
+        //                     "fee_cap": "0.125",
+        //                     "fee_floor": "-0.125"
+        //                 }
+        //             }
+        //         }
+        //     }
+        //
+        const marketId = this.safeString(fee, 'symbol');
+        const marketResolved = this.safeMarket(marketId, market);
+        const feeConfig = this.safeDict(fee, 'fee_config', {});
+        const apiFee = this.safeDict(feeConfig, 'api_fee', {});
+        const makerFee = this.safeDict(apiFee, 'maker_fee', {});
+        const takerFee = this.safeDict(apiFee, 'taker_fee', {});
+        return {
+            'info': fee,
+            'symbol': marketResolved['symbol'],
+            'maker': this.safeNumber(makerFee, 'fee', this.safeNumber(marketResolved, 'maker')),
+            'taker': this.safeNumber(takerFee, 'fee', this.safeNumber(marketResolved, 'taker')),
+            'percentage': true,
+            'tierBased': false,
+        };
+    }
+    /**
+     * @method
+     * @name paradex#fetchTradingFee
+     * @description fetch the trading fees for a market
+     * @see https://docs.paradex.trade/api/prod/markets/get-markets
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [fee structure]{@link https://docs.ccxt.com/?id=fee-structure}
+     */
+    async fetchTradingFee(symbol, params = {}) {
+        if (symbol === undefined) {
+            throw new ArgumentsRequired(this.id + ' fetchTradingFee() requires a symbol argument');
+        }
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const request = {
+            'market': market['id'],
+        };
+        const response = await this.publicGetMarkets(this.extend(request, params));
+        //
+        //     {
+        //         "results": [
+        //             {
+        //                 "symbol": "BTC-USD-PERP",
+        //                 "fee_config": {
+        //                     "api_fee": {
+        //                         "maker_fee": {
+        //                             "fee": "0.000075"
+        //                         },
+        //                         "taker_fee": {
+        //                             "fee": "0.000125"
+        //                         }
+        //                     }
+        //                 }
+        //             }
+        //         ]
+        //     }
+        //
+        const data = this.safeList(response, 'results', []);
+        const first = this.safeDict(data, 0, {});
+        return this.parseTradingFee(first, market);
+    }
+    /**
+     * @method
+     * @name paradex#fetchTradingFees
+     * @description fetch the trading fees for multiple markets
+     * @see https://docs.paradex.trade/api/prod/markets/get-markets
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
+     */
+    async fetchTradingFees(params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const response = await this.publicGetMarkets(params);
+        //
+        //     {
+        //         "results": [
+        //             {
+        //                 "symbol": "BTC-USD-PERP",
+        //                 "fee_config": {
+        //                     "api_fee": {
+        //                         "maker_fee": {
+        //                             "fee": "0.000075"
+        //                         },
+        //                         "taker_fee": {
+        //                             "fee": "0.000125"
+        //                         }
+        //                     }
+        //                 }
+        //             }
+        //         ]
+        //     }
+        //
+        const fees = this.safeList(response, 'results', []);
+        // markets left out by options.fetchMarkets.types are skipped
+        const loadedFees = this.filterLoadedSummaries(fees);
+        const result = {};
+        for (let i = 0; i < loadedFees.length; i++) {
+            const fee = this.parseTradingFee(this.extend({}, loadedFees[i]));
+            const symbol = this.safeString(fee, 'symbol');
+            result[symbol] = fee;
+        }
+        return result;
     }
     /**
      * @method
@@ -632,43 +1101,53 @@ export default class paradex extends Exchange {
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest candle to fetch
-     * @param {string} [params.price] "last", "mark", "index", default is "last"
+     * @param {string} [params.price] "last", "mark", "index" (sent as "underlying"), default is "last"
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     async fetchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const maxLimit = 1000; // exchange has undocumented limit slightly above, but this is reliable limit
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
+        if (paginate) {
+            return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit);
+        }
         const market = this.market(symbol);
         const request = {
             'resolution': this.safeString(this.timeframes, timeframe, timeframe),
             'symbol': market['id'],
         };
-        const now = this.milliseconds();
         const duration = this.parseTimeframe(timeframe);
-        const until = this.safeInteger2(params, 'until', 'till', now);
-        const price = this.safeString(params, 'price');
+        const price = this.safeString(paramsPaginate, 'price');
         if (price !== undefined) {
-            request['price_kind'] = price;
+            // the exchange names the index price "underlying" and rejects "index"
+            request['price_kind'] = (price === 'index') ? 'underlying' : price;
         }
-        params = this.omit(params, ['until', 'till', 'price']);
+        const [requestUntil, paramsUntil] = this.handleUntilOption('end_at', request, paramsPaginate);
+        const hasEnd = (this.safeInteger(requestUntil, 'end_at') !== undefined);
+        const paramsOmitted = this.omit(paramsUntil, ['price']);
+        // exchange has undocumented limit slightly above, but 1000 is reliable limit
+        const limitResolved = ((limit === undefined) || (limit > 1000)) ? 1000 : limit;
+        const windowLength = this.parseToInt(duration * (this.parseToInt(limitResolved) + 1) * 1000);
         if (since !== undefined) {
-            request['start_at'] = since;
-            if (limit !== undefined) {
-                request['end_at'] = this.sum(since, duration * (limit + 1) * 1000) - 1;
-            }
-            else {
-                request['end_at'] = until;
+            requestUntil['start_at'] = since;
+            // the venue rejects a range wider than its bar cap, so an until past the window is clamped to it
+            const barWindowEnd = this.sum(this.parseToInt(since), windowLength - 1);
+            const clampedEndAt = this.safeInteger(requestUntil, 'end_at', barWindowEnd);
+            if (!hasEnd || (clampedEndAt > barWindowEnd)) {
+                requestUntil['end_at'] = barWindowEnd;
             }
         }
         else {
-            request['end_at'] = until;
-            if (limit !== undefined) {
-                request['start_at'] = until - duration * (limit + 1) * 1000 + 1;
-            }
-            else {
-                request['start_at'] = until - duration * 101 * 1000 + 1;
-            }
+            const endAtRaw = this.safeInteger(requestUntil, 'end_at', this.milliseconds());
+            const endAt = this.parseToInt(endAtRaw);
+            const startAt = endAt - (windowLength - 1);
+            requestUntil['end_at'] = endAt;
+            requestUntil['start_at'] = startAt;
         }
-        const response = await this.publicGetMarketsKlines(this.extend(request, params));
+        const response = await this.publicGetMarketsKlines(this.extend(requestUntil, paramsOmitted));
         //
         //     {
         //         "results": [
@@ -716,10 +1195,12 @@ export default class paradex extends Exchange {
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     async fetchTickers(symbols = undefined, params = {}) {
-        await this.loadMarkets();
-        symbols = this.marketSymbols(symbols);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols);
         const request = {
-            'market': 'ALL',
+            'market': this.summaryMarketId(symbolsNormalized),
         };
         const response = await this.publicGetMarketsSummary(this.extend(request, params));
         //
@@ -744,7 +1225,59 @@ export default class paradex extends Exchange {
         //     }
         //
         const data = this.safeList(response, 'results', []);
-        return this.parseTickers(data, symbols);
+        if (this.safeString(request, 'market') === 'ALL') {
+            return this.parseTickers(this.filterLoadedSummaries(data), symbolsNormalized);
+        }
+        return this.parseTickers(data, symbolsNormalized);
+    }
+    /**
+     * @method
+     * @ignore
+     * @name paradex#summaryMarketId
+     * @description the market a markets/summary request asks for, the endpoint takes one market id or ALL, which answers for every market on the venue in megabytes, so a single symbol is asked for by name
+     * @param {string[]|undefined} symbols unified market symbols
+     * @returns {string} the market id, or ALL
+     */
+    summaryMarketId(symbols = undefined) {
+        if (symbols !== undefined) {
+            const symbolsLength = symbols.length;
+            if (symbolsLength === 1) {
+                return this.safeString(this.market(symbols[0]), 'id', '');
+            }
+        }
+        return 'ALL';
+    }
+    /**
+     * @method
+     * @ignore
+     * @name paradex#filterLoadedSummaries
+     * @description keeps the markets or markets/summary rows of loaded markets, the endpoints also answer for the USDC collateral and for market types left out by options.fetchMarkets.types
+     * @param {object[]} summaries the results of markets or markets/summary
+     * @param {string} [marketType] keep this market type only
+     * @returns {object[]} the rows of loaded markets
+     */
+    filterLoadedSummaries(summaries, marketType = undefined) {
+        const result = [];
+        const marketsById = this.markets_by_id;
+        if (marketsById === undefined) {
+            return result;
+        }
+        for (let i = 0; i < summaries.length; i++) {
+            const summary = summaries[i];
+            const marketId = this.safeString(summary, 'symbol');
+            if ((marketId !== undefined) && (marketId in marketsById)) {
+                if (marketType === undefined) {
+                    result.push(summary);
+                }
+                else {
+                    const market = this.safeMarket(marketId);
+                    if (this.safeString(market, 'type') === marketType) {
+                        result.push(summary);
+                    }
+                }
+            }
+        }
+        return result;
     }
     /**
      * @method
@@ -756,7 +1289,9 @@ export default class paradex extends Exchange {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     async fetchTicker(symbol, params = {}) {
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'market': market['id'],
@@ -811,8 +1346,8 @@ export default class paradex extends Exchange {
         }
         const last = this.safeString(ticker, 'last_traded_price');
         const marketId = this.safeString(ticker, 'symbol');
-        market = this.safeMarket(marketId, market);
-        const symbol = market['symbol'];
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger(ticker, 'created_at');
         return this.safeTicker({
             'symbol': symbol,
@@ -821,9 +1356,9 @@ export default class paradex extends Exchange {
             'high': undefined,
             'low': undefined,
             'bid': this.safeString(ticker, 'bid'),
-            'bidVolume': undefined,
+            'bidVolume': this.safeString(ticker, 'bid_size'),
             'ask': this.safeString(ticker, 'ask'),
-            'askVolume': undefined,
+            'askVolume': this.safeString(ticker, 'ask_size'),
             'vwap': undefined,
             'open': undefined,
             'close': last,
@@ -835,8 +1370,112 @@ export default class paradex extends Exchange {
             'baseVolume': undefined,
             'quoteVolume': this.safeString(ticker, 'volume_24h'),
             'markPrice': this.safeString(ticker, 'mark_price'),
+            'indexPrice': this.safeString(ticker, 'underlying_price'),
             'info': ticker,
-        }, market);
+        }, marketResolved);
+    }
+    /**
+     * @method
+     * @name paradex#fetchFundingRates
+     * @description fetches the current funding rate for multiple markets
+     * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+     * @param {string[]} [symbols] unified market symbols
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}
+     */
+    async fetchFundingRates(symbols = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols);
+        const request = {
+            'market': this.summaryMarketId(symbolsNormalized),
+        };
+        const response = await this.publicGetMarketsSummary(this.extend(request, params));
+        const data = this.safeList(response, 'results', []);
+        // only a perpetual funds, the other rows are dropped before they are parsed
+        if (this.safeString(request, 'market') === 'ALL') {
+            return this.parseFundingRates(this.filterLoadedSummaries(data, 'swap'), symbolsNormalized);
+        }
+        return this.parseFundingRates(data, symbolsNormalized);
+    }
+    /**
+     * @method
+     * @name paradex#fetchFundingRate
+     * @description fetches the current funding rate
+     * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
+     */
+    async fetchFundingRate(symbol, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const marketSymbol = this.safeString(market, 'symbol', '');
+        const rates = await this.fetchFundingRates([marketSymbol], params);
+        const rate = this.safeDict(rates, marketSymbol);
+        if (rate === undefined) {
+            throw new BadSymbol(this.id + ' fetchFundingRate() could not find a funding rate for ' + symbol);
+        }
+        return rate;
+    }
+    parseFundingRate(contract, market = undefined) {
+        //
+        //     {
+        //         "symbol": "BTC-USD-PERP",
+        //         "oracle_price": "68465.17449906",
+        //         "mark_price": "68465.17449906",
+        //         "last_traded_price": "68495.1",
+        //         "bid": "68477.6",
+        //         "ask": "69578.2",
+        //         "volume_24h": "5815541.397939004",
+        //         "total_volume": "584031465.525259686",
+        //         "created_at": 1718170156580,
+        //         "underlying_price": "67367.37268422",
+        //         "open_interest": "162.272",
+        //         "funding_rate": "0.01629574927887",
+        //         "price_change_rate_24h": "0.009032"
+        //     }
+        //
+        const marketId = this.safeString(contract, 'symbol');
+        const marketResolved = this.safeMarket(marketId, market, undefined, 'swap');
+        const timestamp = this.safeInteger(contract, 'created_at');
+        // the summary answers for every product, and only a perpetual funds: an
+        // option row carries an empty funding_rate and a period of zero. left
+        // without a symbol, parseFundingRates drops the row
+        const rate = this.safeString(contract, 'funding_rate');
+        const funds = (marketResolved['swap'] === true) && (rate !== undefined) && (rate !== '');
+        // the funding period belongs to the market and is not always eight hours:
+        // fetchMarkets documents one on twenty four. funding accrues each second
+        // against an index, and this rate is the amount for a whole period
+        const hours = this.safeString(this.safeDict(marketResolved, 'info', {}), 'funding_period_hours');
+        // zero hours is not an interval, and a caller annualising a rate divides by it
+        let interval = undefined;
+        if ((hours !== undefined) && Precise.stringGt(hours, '0')) {
+            interval = hours + 'h';
+        }
+        return {
+            'info': contract,
+            'symbol': funds ? marketResolved['symbol'] : undefined,
+            'markPrice': this.safeNumber(contract, 'mark_price'),
+            'indexPrice': this.safeNumber(contract, 'underlying_price'),
+            'interestRate': undefined,
+            'estimatedSettlePrice': undefined,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'fundingRate': this.safeNumber(contract, 'funding_rate'),
+            'fundingTimestamp': undefined,
+            'fundingDatetime': undefined,
+            'nextFundingRate': undefined,
+            'nextFundingTimestamp': undefined,
+            'nextFundingDatetime': undefined,
+            'previousFundingRate': undefined,
+            'previousFundingTimestamp': undefined,
+            'previousFundingDatetime': undefined,
+            'interval': interval,
+        };
     }
     /**
      * @method
@@ -844,14 +1483,20 @@ export default class paradex extends Exchange {
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.paradex.trade/api/prod/markets/get-orderbook
      * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
+     * @param {int} [limit] the maximum amount of order book entries to return, up to 100 per side, default is 20
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure} indexed by market symbols
+     * @param {string} [params.price_tick] aggregate the levels to this price increment, one of the values the market allows
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     async fetchOrderBook(symbol, limit = undefined, params = {}) {
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = { 'market': market['id'] };
+        if (limit !== undefined) {
+            request['depth'] = Math.min(limit, 100);
+        }
         const response = await this.publicGetOrderbookMarket(this.extend(request, params));
         //
         //     {
@@ -872,9 +1517,6 @@ export default class paradex extends Exchange {
         //         ]
         //     }
         //
-        if (limit !== undefined) {
-            request['depth'] = limit;
-        }
         const timestamp = this.safeInteger(response, 'last_updated_at');
         const orderbook = this.parseOrderBook(response, market['symbol'], timestamp);
         orderbook['nonce'] = this.safeInteger(response, 'seq_no');
@@ -894,24 +1536,25 @@ export default class paradex extends Exchange {
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     async fetchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        await this.loadMarkets();
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchTrades', 'paginate');
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchTrades', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallCursor('fetchTrades', symbol, since, limit, params, 'next', 'cursor', undefined, 100);
+            return await this.fetchPaginatedCallCursor('fetchTrades', symbol, since, limit, paramsPaginate, 'next', 'cursor', undefined, 100);
         }
         const market = this.market(symbol);
-        let request = {
+        const request = {
             'market': market['id'],
         };
         if (limit !== undefined) {
-            request['page_size'] = limit;
+            request['page_size'] = Math.min(limit, 1000);
         }
         if (since !== undefined) {
             request['start_at'] = since;
         }
-        [request, params] = this.handleUntilOption('end_at', request, params);
-        const response = await this.publicGetTrades(this.extend(request, params));
+        const [requestUntil, paramsUntil] = this.handleUntilOption('end_at', request, paramsPaginate);
+        const response = await this.publicGetTrades(this.extend(requestUntil, paramsUntil));
         //
         //     {
         //         "next": "...",
@@ -930,10 +1573,11 @@ export default class paradex extends Exchange {
         //     }
         //
         const trades = this.safeList(response, 'results', []);
+        const tagged = [];
         for (let i = 0; i < trades.length; i++) {
-            trades[i]['next'] = this.safeString(response, 'next');
+            tagged.push(this.extend(trades[i], { 'next': this.safeString(response, 'next') }));
         }
-        return this.parseTrades(trades, market, since, limit);
+        return this.parseTrades(tagged, market, since, limit);
     }
     parseTrade(trade, market = undefined) {
         //
@@ -968,7 +1612,7 @@ export default class paradex extends Exchange {
         //     }
         //
         const marketId = this.safeString(trade, 'market');
-        market = this.safeMarket(marketId, market);
+        const marketResolved = this.safeMarket(marketId, market);
         const id = this.safeString(trade, 'id');
         const timestamp = this.safeInteger(trade, 'created_at');
         const priceString = this.safeString(trade, 'price');
@@ -976,7 +1620,10 @@ export default class paradex extends Exchange {
         const side = this.safeStringLower(trade, 'side');
         const liability = this.safeStringLower(trade, 'liquidity', 'taker');
         const isTaker = liability === 'taker';
-        const takerOrMaker = (isTaker) ? 'taker' : 'maker';
+        let takerOrMaker = 'maker';
+        if (isTaker) {
+            takerOrMaker = 'taker';
+        }
         const currencyId = this.safeString(trade, 'fee_currency');
         const code = this.safeCurrencyCode(currencyId);
         return this.safeTrade({
@@ -985,7 +1632,7 @@ export default class paradex extends Exchange {
             'order': this.safeString(trade, 'order_id'),
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': undefined,
             'takerOrMaker': takerOrMaker,
             'side': side,
@@ -997,7 +1644,7 @@ export default class paradex extends Exchange {
                 'currency': code,
                 'rate': undefined,
             },
-        }, market);
+        }, marketResolved);
     }
     /**
      * @method
@@ -1009,9 +1656,11 @@ export default class paradex extends Exchange {
      * @returns {object} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
     async fetchOpenInterest(symbol, params = {}) {
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
-        if (!market['contract']) {
+        if (!this.safeBool(market, 'contract', false)) {
             throw new BadRequest(this.id + ' fetchOpenInterest() supports contract markets only');
         }
         const request = {
@@ -1063,8 +1712,8 @@ export default class paradex extends Exchange {
         //
         const timestamp = this.safeInteger(interest, 'created_at');
         const marketId = this.safeString(interest, 'symbol');
-        market = this.safeMarket(marketId, market);
-        const symbol = market['symbol'];
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = this.safeString(marketResolved, 'symbol');
         return this.safeOpenInterest({
             'symbol': symbol,
             'openInterestAmount': this.safeString(interest, 'open_interest'),
@@ -1072,15 +1721,16 @@ export default class paradex extends Exchange {
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'info': interest,
-        }, market);
+        }, marketResolved);
     }
     hashMessage(message) {
-        return '0x' + this.hash(message, keccak, 'hex');
+        const hashed = this.hash(message, keccak, 'hex');
+        return '0x' + hashed;
     }
     signHash(hash, privateKey) {
         const signature = ecdsa(hash.slice(-64), privateKey.slice(-64), secp256k1, undefined);
-        const r = signature['r'];
-        const s = signature['s'];
+        const r = this.safeString(signature, 'r', '');
+        const s = this.safeString(signature, 's', '');
         const v = this.intToBase16(this.sum(27, signature['v']));
         return '0x' + r.padStart(64, '0') + s.padStart(64, '0') + v;
     }
@@ -1088,80 +1738,48 @@ export default class paradex extends Exchange {
         return this.signHash(this.hashMessage(message), privateKey.slice(-64));
     }
     async getSystemConfig() {
-        const cachedConfig = this.safeDict(this.options, 'systemConfig');
-        if (cachedConfig !== undefined) {
-            return cachedConfig;
+        if (this.safeDict(this.options, 'systemConfig') === undefined) {
+            const response = await this.publicGetSystemConfig();
+            this.options['systemConfig'] = response;
         }
-        const response = await this.publicGetSystemConfig();
-        //
-        // {
-        //     "starknet_gateway_url": "https://potc-testnet-sepolia.starknet.io",
-        //     "starknet_fullnode_rpc_url": "https://pathfinder.api.testnet.paradex.trade/rpc/v0_7",
-        //     "starknet_chain_id": "PRIVATE_SN_POTC_SEPOLIA",
-        //     "block_explorer_url": "https://voyager.testnet.paradex.trade/",
-        //     "paraclear_address": "0x286003f7c7bfc3f94e8f0af48b48302e7aee2fb13c23b141479ba00832ef2c6",
-        //     "paraclear_decimals": 8,
-        //     "paraclear_account_proxy_hash": "0x3530cc4759d78042f1b543bf797f5f3d647cde0388c33734cf91b7f7b9314a9",
-        //     "paraclear_account_hash": "0x41cb0280ebadaa75f996d8d92c6f265f6d040bb3ba442e5f86a554f1765244e",
-        //     "oracle_address": "0x2c6a867917ef858d6b193a0ff9e62b46d0dc760366920d631715d58baeaca1f",
-        //     "bridged_tokens": [
-        //         {
-        //             "name": "TEST USDC",
-        //             "symbol": "USDC",
-        //             "decimals": 6,
-        //             "l1_token_address": "0x29A873159D5e14AcBd63913D4A7E2df04570c666",
-        //             "l1_bridge_address": "0x8586e05adc0C35aa11609023d4Ae6075Cb813b4C",
-        //             "l2_token_address": "0x6f373b346561036d98ea10fb3e60d2f459c872b1933b50b21fe6ef4fda3b75e",
-        //             "l2_bridge_address": "0x46e9237f5408b5f899e72125dd69bd55485a287aaf24663d3ebe00d237fc7ef"
-        //         }
-        //     ],
-        //     "l1_core_contract_address": "0x582CC5d9b509391232cd544cDF9da036e55833Af",
-        //     "l1_operator_address": "0x11bACdFbBcd3Febe5e8CEAa75E0Ef6444d9B45FB",
-        //     "l1_chain_id": "11155111",
-        //     "liquidation_fee": "0.2"
-        // }
-        //
-        this.options['systemConfig'] = response;
-        return response;
+        return this.safeDict(this.options, 'systemConfig', {});
     }
     async prepareParadexDomain(l1 = false) {
         const systemConfig = await this.getSystemConfig();
-        if (l1 === true) {
+        if (l1) {
             const l1D = {
                 'name': 'Paradex',
-                'chainId': systemConfig['l1_chain_id'],
+                'chainId': this.safeString(systemConfig, 'l1_chain_id'),
                 'version': '1',
             };
             return l1D;
         }
         const domain = {
             'name': 'Paradex',
-            'chainId': systemConfig['starknet_chain_id'],
+            'chainId': this.safeString(systemConfig, 'starknet_chain_id'),
             'version': 1,
         };
         return domain;
     }
     async retrieveAccount() {
-        const cachedAccount = this.safeDict(this.options, 'paradexAccount');
-        if (cachedAccount !== undefined) {
-            return cachedAccount;
+        if (this.safeDict(this.options, 'paradexAccount') === undefined) {
+            this.checkRequiredCredentials();
+            const systemConfig = await this.getSystemConfig();
+            const domain = await this.prepareParadexDomain(true);
+            const messageTypes = {
+                'Constant': [
+                    { 'name': 'action', 'type': 'string' },
+                ],
+            };
+            const message = {
+                'action': 'STARK Key',
+            };
+            const msg = this.ethEncodeStructuredData(domain, messageTypes, message);
+            const signature = this.signMessage(msg, this.privateKey);
+            const account = this.retrieveStarkAccount(signature, this.safeString(systemConfig, 'paraclear_account_hash'), this.safeString(systemConfig, 'paraclear_account_proxy_hash'));
+            this.options['paradexAccount'] = account;
         }
-        this.checkRequiredCredentials();
-        const systemConfig = await this.getSystemConfig();
-        const domain = await this.prepareParadexDomain(true);
-        const messageTypes = {
-            'Constant': [
-                { 'name': 'action', 'type': 'string' },
-            ],
-        };
-        const message = {
-            'action': 'STARK Key',
-        };
-        const msg = this.ethEncodeStructuredData(domain, messageTypes, message);
-        const signature = this.signMessage(msg, this.privateKey);
-        const account = this.retrieveStarkAccount(signature, systemConfig['paraclear_account_hash'], systemConfig['paraclear_account_proxy_hash']);
-        this.options['paradexAccount'] = account;
-        return account;
+        return this.safeDict(this.options, 'paradexAccount', {});
     }
     async onboarding(params = {}) {
         const account = await this.retrieveAccount();
@@ -1174,19 +1792,24 @@ export default class paradex extends Exchange {
                 { 'name': 'action', 'type': 'felt' },
             ],
         };
-        const msg = this.starknetEncodeStructuredData(domain, messageTypes, req, account['address']);
+        const msg = this.starknetEncodeStructuredData(domain, messageTypes, req, this.safeString(account, 'address'));
         const signature = this.starknetSign(msg, account['privateKey']);
-        params['signature'] = signature;
-        params['account'] = account['address'];
-        params['public_key'] = account['publicKey'];
-        const response = await this.privatePostOnboarding(params);
+        const request = {
+            'signature': signature,
+            'account': this.safeString(account, 'address'),
+            'public_key': this.safeString(account, 'publicKey'),
+        };
+        const response = await this.privatePostOnboarding(this.extend(params, request));
         return response;
     }
     async authenticateRest(params = {}) {
         const cachedToken = this.safeString(this.options, 'authToken');
-        const now = this.nonce();
+        const now = this.parseToInt(this.nonce());
         if (cachedToken !== undefined) {
             const cachedExpires = this.safeInteger(this.options, 'expires');
+            if (cachedExpires === undefined) {
+                throw new ExchangeError(this.id + ' authenticateRest() missing cachedExpires');
+            }
             if (now < cachedExpires) {
                 return cachedToken;
             }
@@ -1211,13 +1834,15 @@ export default class paradex extends Exchange {
                 { 'name': 'expiration', 'type': 'felt' },
             ],
         };
-        const msg = this.starknetEncodeStructuredData(domain, messageTypes, req, account['address']);
+        const msg = this.starknetEncodeStructuredData(domain, messageTypes, req, this.safeString(account, 'address'));
         const signature = this.starknetSign(msg, account['privateKey']);
-        params['signature'] = signature;
-        params['account'] = account['address'];
-        params['timestamp'] = req['timestamp'];
-        params['expiration'] = req['expiration'];
-        const response = await this.privatePostAuth(params);
+        const request = {
+            'signature': signature,
+            'account': this.safeString(account, 'address'),
+            'timestamp': now,
+            'expiration': expires,
+        };
+        const response = await this.privatePostAuth(this.extend(params, request));
         //
         // {
         //     jwt_token: "ooooccxtooootoooootheoooomoonooooo"
@@ -1259,10 +1884,14 @@ export default class paradex extends Exchange {
         //
         const timestamp = this.safeInteger(order, 'created_at');
         const orderId = this.safeString(order, 'id');
-        const clientOrderId = this.omitZero(this.safeString(order, 'client_id'));
+        // a client id is free text, omitZero would drop every non-numeric one in php
+        let clientOrderId = this.safeString(order, 'client_id');
+        if (clientOrderId === '') {
+            clientOrderId = undefined;
+        }
         const marketId = this.safeString(order, 'market');
-        market = this.safeMarket(marketId, market);
-        const symbol = market['symbol'];
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = this.safeString(marketResolved, 'symbol');
         const price = this.safeString(order, 'price');
         const amount = this.safeString(order, 'size');
         const orderType = this.safeString(order, 'type');
@@ -1279,11 +1908,27 @@ export default class paradex extends Exchange {
         const side = this.safeStringLower(order, 'side');
         const average = this.omitZero(this.safeString(order, 'avg_fill_price'));
         const remaining = this.omitZero(this.safeString(order, 'remaining_size'));
+        const triggerPrice = this.omitZero(this.safeString(order, 'trigger_price'));
+        let stopLossPrice = undefined;
+        let takeProfitPrice = undefined;
+        if (orderType !== undefined) {
+            if (orderType.indexOf('STOP_LOSS') >= 0) {
+                stopLossPrice = triggerPrice;
+            }
+            else if (orderType.indexOf('TAKE_PROFIT') >= 0) {
+                takeProfitPrice = triggerPrice;
+            }
+        }
+        const timeInForce = this.parseTimeInForce(this.safeString(order, 'instruction'));
+        let postOnly = undefined;
+        if (timeInForce !== undefined) {
+            postOnly = (timeInForce === 'PO');
+        }
         const lastUpdateTimestamp = this.safeInteger(order, 'last_updated_at');
-        const flags = this.safeList(order, 'flags', []);
+        const flags = this.safeList(order, 'flags');
         let reduceOnly = undefined;
-        if ('REDUCE_ONLY' in flags) {
-            reduceOnly = true;
+        if (flags !== undefined) {
+            reduceOnly = this.inArray('REDUCE_ONLY', flags);
         }
         return this.safeOrder({
             'id': orderId,
@@ -1295,14 +1940,14 @@ export default class paradex extends Exchange {
             'status': this.parseOrderStatus(status),
             'symbol': symbol,
             'type': this.parseOrderType(orderType),
-            'timeInForce': this.parseTimeInForce(this.safeString(order, 'instruction')),
-            'postOnly': undefined,
+            'timeInForce': timeInForce,
+            'postOnly': postOnly,
             'reduceOnly': reduceOnly,
             'side': side,
             'price': price,
-            'triggerPrice': this.safeString(order, 'trigger_price'),
-            'takeProfitPrice': undefined,
-            'stopLossPrice': undefined,
+            'triggerPrice': triggerPrice,
+            'takeProfitPrice': takeProfitPrice,
+            'stopLossPrice': stopLossPrice,
             'average': average,
             'amount': amount,
             'filled': undefined,
@@ -1314,15 +1959,16 @@ export default class paradex extends Exchange {
                 'currency': undefined,
             },
             'info': order,
-        }, market);
+        }, marketResolved);
     }
     parseTimeInForce(timeInForce) {
         const timeInForces = {
             'IOC': 'IOC',
             'GTC': 'GTC',
             'POST_ONLY': 'PO',
+            'RPI': 'PO', // retail price improvement orders only rest on the book, the raw instruction stays in info
         };
-        return this.safeString(timeInForces, timeInForce, undefined);
+        return this.safeString(timeInForces, timeInForce);
     }
     parseOrderStatus(status) {
         if (status !== undefined) {
@@ -1334,7 +1980,7 @@ export default class paradex extends Exchange {
             };
             return this.safeString(statuses, status, status);
         }
-        return status;
+        return undefined;
     }
     parseOrderType(type) {
         const types = {
@@ -1342,42 +1988,40 @@ export default class paradex extends Exchange {
             'MARKET': 'market',
             'STOP_LIMIT': 'limit',
             'STOP_MARKET': 'market',
+            'STOP_LOSS_LIMIT': 'limit',
+            'STOP_LOSS_MARKET': 'market',
+            'TAKE_PROFIT_LIMIT': 'limit',
+            'TAKE_PROFIT_MARKET': 'market',
         };
         return this.safeStringLower(types, type, type);
-    }
-    convertShortString(str) {
-        // TODO: add stringToBase16 in exchange
-        return '0x' + this.binaryToBase16(this.base64ToBinary(this.stringToBase64(str)));
     }
     scaleNumber(num) {
         return Precise.stringMul(num, '100000000');
     }
-    /**
-     * @method
-     * @name paradex#createOrder
-     * @description create a trade order
-     * @see https://docs.paradex.trade/api/prod/orders/new
-     * @param {string} symbol unified symbol of the market to create an order in
-     * @param {string} type 'market' or 'limit'
-     * @param {string} side 'buy' or 'sell'
-     * @param {float} amount how much of currency you want to trade in units of base currency
-     * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {float} [params.stopPrice] alias for triggerPrice
-     * @param {float} [params.triggerPrice] The price a trigger order is triggered at
-     * @param {float} [params.stopLossPrice] the price that a stop loss order is triggered at
-     * @param {float} [params.takeProfitPrice] the price that a take profit order is triggered at
-     * @param {string} [params.timeInForce] "GTC", "IOC", or "POST_ONLY"
-     * @param {bool} [params.postOnly] true or false
-     * @param {bool} [params.reduceOnly] Ensures that the executed order does not flip the opened position.
-     * @param {string} [params.clientOrderId] a unique id for the order
-     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
-     */
-    async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
-        await this.authenticateRest();
-        await this.loadMarkets();
+    encodeTimeInForce(timeInForce) {
+        const timeInForces = {
+            'GTC': 'GTC',
+            'IOC': 'IOC',
+            'PO': 'POST_ONLY',
+            'POST_ONLY': 'POST_ONLY',
+            'RPI': 'RPI',
+        };
+        const instruction = this.safeString(timeInForces, timeInForce);
+        if (instruction === undefined) {
+            throw new NotSupported(this.id + ' createOrder() does not support timeInForce ' + timeInForce + ', supported values are GTC, IOC, PO and RPI');
+        }
+        return instruction;
+    }
+    createOrderRequest(symbol, type, side, amount, price = undefined, params = {}) {
+        if (type === undefined) {
+            throw new ArgumentsRequired(this.id + ' requires a type argument');
+        }
+        if (side === undefined) {
+            throw new ArgumentsRequired(this.id + ' requires a side argument');
+        }
         const market = this.market(symbol);
-        let reduceOnly = this.safeBool2(params, 'reduceOnly', 'reduce_only');
+        const reduceOnlyParam = this.safeBool2(params, 'reduceOnly', 'reduce_only');
+        let reduceOnly = (reduceOnlyParam === true);
         const orderType = type.toUpperCase();
         const orderSide = side.toUpperCase();
         const request = {
@@ -1393,100 +2037,155 @@ export default class paradex extends Exchange {
         const isStopLossOrder = (stopLossPrice !== undefined);
         const isStopOrder = (triggerPrice !== undefined) || isTakeProfitOrder || isStopLossOrder;
         const timeInForce = this.safeStringUpper(params, 'timeInForce');
-        const postOnly = this.isPostOnly(isMarket, undefined, params);
-        if (!isMarket) {
-            if (postOnly) {
-                request['instruction'] = 'POST_ONLY';
+        const postOnly = this.isPostOnly(isMarket, false, params);
+        let instruction = 'GTC';
+        if (timeInForce !== undefined) {
+            instruction = this.encodeTimeInForce(timeInForce);
+        }
+        if (postOnly && (instruction !== 'RPI')) {
+            instruction = 'POST_ONLY';
+        }
+        if ((instruction === 'POST_ONLY') || (instruction === 'RPI')) {
+            // both instructions only rest on the book, the exchange rejects them on market and trigger orders
+            if (isMarket) {
+                throw new InvalidOrder(this.id + ' createOrder() market orders cannot be post only or RPI');
             }
-            else if (timeInForce === 'ioc') {
-                request['instruction'] = 'IOC';
+            if (isStopOrder) {
+                throw new InvalidOrder(this.id + ' createOrder() trigger, stop loss and take profit orders cannot be post only or RPI');
             }
         }
-        if (price !== undefined) {
+        request['instruction'] = instruction;
+        // the exchange requires the price to be omitted for every market order type
+        if ((price !== undefined) && !isMarket) {
             request['price'] = this.priceToPrecision(symbol, price);
         }
         const clientOrderId = this.safeStringN(params, ['clOrdID', 'clientOrderId', 'client_order_id']);
         if (clientOrderId !== undefined) {
             request['client_id'] = clientOrderId;
         }
+        const [recvWindow, paramsRecvWindow] = this.handleOptionAndParams2(params, 'createOrder', 'recvWindow', 'recv_window');
+        if (recvWindow !== undefined) {
+            request['recv_window'] = this.parseToInt(recvWindow);
+        }
+        const isTakeProfitOrStopLoss = isStopLossOrder || isTakeProfitOrder;
         let sizeString = '0';
+        // a stop loss or take profit order with a size of 0 closes the whole position when triggered
+        const amountStr = this.numberToString(amount);
+        if (!isTakeProfitOrStopLoss || ((amountStr !== undefined) && Precise.stringGt(amountStr, '0'))) {
+            sizeString = this.amountToPrecision(symbol, amount);
+        }
         let stopPrice = undefined;
         if (isStopOrder) {
-            // flags: Reduce_Only must be provided for TPSL orders.
-            if (isMarket) {
-                if (isStopLossOrder) {
-                    stopPrice = this.priceToPrecision(symbol, stopLossPrice);
-                    reduceOnly = true;
-                    request['type'] = 'STOP_LOSS_MARKET';
-                }
-                else if (isTakeProfitOrder) {
-                    stopPrice = this.priceToPrecision(symbol, takeProfitPrice);
-                    reduceOnly = true;
-                    request['type'] = 'TAKE_PROFIT_MARKET';
-                }
-                else {
-                    stopPrice = this.priceToPrecision(symbol, triggerPrice);
-                    sizeString = this.amountToPrecision(symbol, amount);
-                    request['type'] = 'STOP_MARKET';
-                }
+            if (isTakeProfitOrStopLoss) {
+                // flags: Reduce_Only must be provided for TPSL orders.
+                reduceOnly = true;
+            }
+            if (isStopLossOrder) {
+                stopPrice = this.priceToPrecision(symbol, stopLossPrice);
+                request['type'] = (isMarket) ? 'STOP_LOSS_MARKET' : 'STOP_LOSS_LIMIT';
+            }
+            else if (isTakeProfitOrder) {
+                stopPrice = this.priceToPrecision(symbol, takeProfitPrice);
+                request['type'] = (isMarket) ? 'TAKE_PROFIT_MARKET' : 'TAKE_PROFIT_LIMIT';
             }
             else {
-                if (isStopLossOrder) {
-                    stopPrice = this.priceToPrecision(symbol, stopLossPrice);
-                    reduceOnly = true;
-                    request['type'] = 'STOP_LOSS_LIMIT';
-                }
-                else if (isTakeProfitOrder) {
-                    stopPrice = this.priceToPrecision(symbol, takeProfitPrice);
-                    reduceOnly = true;
-                    request['type'] = 'TAKE_PROFIT_LIMIT';
-                }
-                else {
-                    stopPrice = this.priceToPrecision(symbol, triggerPrice);
-                    sizeString = this.amountToPrecision(symbol, amount);
-                    request['type'] = 'STOP_LIMIT';
-                }
+                stopPrice = this.priceToPrecision(symbol, triggerPrice);
+                request['type'] = (isMarket) ? 'STOP_MARKET' : 'STOP_LIMIT';
             }
-        }
-        else {
-            sizeString = this.amountToPrecision(symbol, amount);
         }
         if (stopPrice !== undefined) {
             request['trigger_price'] = stopPrice;
         }
         request['size'] = sizeString;
-        if (reduceOnly) {
+        if (reduceOnly === true) {
             request['flags'] = [
                 'REDUCE_ONLY',
             ];
         }
-        params = this.omit(params, ['reduceOnly', 'reduce_only', 'clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice']);
+        const paramsOmitted = this.omit(paramsRecvWindow, ['reduceOnly', 'reduce_only', 'clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice']);
+        return this.extend(request, paramsOmitted);
+    }
+    async signOrderRequest(request, modify = false) {
         const account = await this.retrieveAccount();
-        const now = this.nonce();
+        const now = this.milliseconds();
+        const orderType = this.safeString(request, 'type');
+        if (orderType === undefined) {
+            throw new ExchangeError(this.id + ' signOrderRequest() missing orderType');
+        }
+        const isMarket = (orderType.indexOf('MARKET') >= 0);
+        let orderPrice = '0';
+        if (!isMarket) {
+            orderPrice = this.scaleNumber(this.safeString(request, 'price'));
+        }
         const orderReq = {
-            'timestamp': now * 1000,
-            'market': this.convertShortString(request['market']),
-            'side': (orderSide === 'BUY') ? '1' : '2',
-            'orderType': this.convertShortString(request['type']),
-            'size': this.scaleNumber(request['size']),
-            'price': (isMarket) ? '0' : this.scaleNumber(request['price']),
+            'timestamp': now,
+            'market': this.stringToBase16(this.safeString(request, 'market')),
+            'side': (this.safeString(request, 'side') === 'BUY') ? '1' : '2',
+            'orderType': this.stringToBase16(this.safeString(request, 'type')),
+            'size': this.scaleNumber(this.safeString(request, 'size')),
+            'price': orderPrice,
         };
+        const orderFields = [
+            { 'name': 'timestamp', 'type': 'felt' },
+            { 'name': 'market', 'type': 'felt' },
+            { 'name': 'side', 'type': 'felt' },
+            { 'name': 'orderType', 'type': 'felt' },
+            { 'name': 'size', 'type': 'felt' },
+            { 'name': 'price', 'type': 'felt' },
+        ];
+        let messageTypes = {};
+        if (modify) {
+            orderReq['id'] = this.safeString(request, 'id');
+            orderFields.push({ 'name': 'id', 'type': 'felt' });
+            messageTypes = {
+                'ModifyOrder': orderFields,
+            };
+        }
+        else {
+            messageTypes = {
+                'Order': orderFields,
+            };
+        }
         const domain = await this.prepareParadexDomain();
-        const messageTypes = {
-            'Order': [
-                { 'name': 'timestamp', 'type': 'felt' },
-                { 'name': 'market', 'type': 'felt' },
-                { 'name': 'side', 'type': 'felt' },
-                { 'name': 'orderType', 'type': 'felt' },
-                { 'name': 'size', 'type': 'felt' },
-                { 'name': 'price', 'type': 'felt' },
-            ],
-        };
-        const msg = this.starknetEncodeStructuredData(domain, messageTypes, orderReq, account['address']);
+        const msg = this.starknetEncodeStructuredData(domain, messageTypes, orderReq, this.safeString(account, 'address'));
         const signature = this.starknetSign(msg, account['privateKey']);
-        request['signature'] = signature;
-        request['signature_timestamp'] = orderReq['timestamp'];
-        const response = await this.privatePostOrders(this.extend(request, params));
+        const signedRequest = this.extend(request, {
+            'signature': signature,
+            'signature_timestamp': orderReq['timestamp'],
+        });
+        return signedRequest;
+    }
+    /**
+     * @method
+     * @name paradex#createOrder
+     * @description create a trade order
+     * @see https://docs.paradex.trade/api/prod/orders/new
+     * @param {string} symbol unified symbol of the market to create an order in
+     * @param {string} type 'market' or 'limit'
+     * @param {string} side 'buy' or 'sell'
+     * @param {float} amount how much of currency you want to trade in units of base currency
+     * @param {float} [price] the price at which the order is to be fullfilled, in units of the quote currency, ignored in market orders
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {float} [params.stopPrice] alias for triggerPrice
+     * @param {float} [params.triggerPrice] The price a trigger order is triggered at
+     * @param {float} [params.stopLossPrice] the price that a stop loss order is triggered at, an amount of 0 closes the whole position
+     * @param {float} [params.takeProfitPrice] the price that a take profit order is triggered at, an amount of 0 closes the whole position
+     * @param {string} [params.timeInForce] "GTC", "IOC", "PO" or "RPI" (retail price improvement), "FOK" and "GTD" are not supported
+     * @param {bool} [params.postOnly] true or false
+     * @param {bool} [params.reduceOnly] Ensures that the executed order does not flip the opened position.
+     * @param {string} [params.clientOrderId] a unique id for the order
+     * @param {int} [params.recvWindow] the number of milliseconds after the signature timestamp the order is accepted for, the exchange applies its own default when omitted
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
+        await this.authenticateRest();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        let request = this.createOrderRequest(symbol, type, side, amount, price, params);
+        request = await this.signOrderRequest(request);
+        const response = await this.privatePostOrders(request);
         //
         // {
         //     "account": "0x4638e3041366aa71720be63e32e53e1223316c7f0d56f7aa617542ed1e7512x",
@@ -1520,6 +2219,150 @@ export default class paradex extends Exchange {
     }
     /**
      * @method
+     * @name paradex#editOrder
+     * @description edit an open limit order or TPSL order
+     * @see https://docs.paradex.trade/api/prod/orders/modify
+     * @param {string} id order id
+     * @param {string} symbol unified symbol of the market to edit an order in
+     * @param {string} type 'limit' or a TPSL order type
+     * @param {string} side 'buy' or 'sell'
+     * @param {float} amount how much of the currency you want to trade in units of the base currency
+     * @param {float} [price] the price at which the order is to be fulfilled, in units of the quote currency, required for limit orders and ignored for market orders
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {float} [params.stopPrice] alias for triggerPrice
+     * @param {float} [params.triggerPrice] The price a trigger order is triggered at
+     * @param {float} [params.stopLossPrice] the price a stop loss order is triggered at
+     * @param {float} [params.takeProfitPrice] the price a take profit order is triggered at
+     * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
+        if (amount === undefined) {
+            throw new ArgumentsRequired(this.id + ' editOrder() requires an amount argument');
+        }
+        const isMarket = (type !== undefined) && (type.toUpperCase() === 'MARKET');
+        if ((price === undefined) && !isMarket) {
+            throw new ArgumentsRequired(this.id + ' editOrder() requires a price argument for limit orders');
+        }
+        await this.authenticateRest();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        let request = this.createOrderRequest(symbol, type, side, amount, price, params);
+        request = this.omit(request, ['instruction', 'client_id', 'flags', 'recv_window']);
+        const editRequest = this.extend(request, { 'order_id': id, 'id': id });
+        request = await this.signOrderRequest(editRequest, true);
+        const response = await this.privatePutOrdersOrderId(request);
+        //
+        //     {
+        //         "account": "0x4638e3041366aa71720be63e32e53e1223316c7f0d56f7aa617542ed1e7512x",
+        //         "avg_fill_price": "26000",
+        //         "cancel_reason": "NOT_ENOUGH_MARGIN",
+        //         "client_id": "x1234",
+        //         "created_at": 1681493746016,
+        //         "flags": [
+        //             "REDUCE_ONLY"
+        //         ],
+        //         "id": "123456",
+        //         "instruction": "GTC",
+        //         "last_updated_at": 1681493746016,
+        //         "market": "BTC-USD-PERP",
+        //         "price": "26000",
+        //         "published_at": 1681493746016,
+        //         "received_at": 1681493746016,
+        //         "remaining_size": "0",
+        //         "request_info": {
+        //             "id": "string",
+        //             "message": "string",
+        //             "request_type": "string",
+        //             "status": "string"
+        //         },
+        //         "seq_no": 1681471234972000000,
+        //         "side": "BUY",
+        //         "size": "0.05",
+        //         "status": "NEW",
+        //         "stp": "EXPIRE_MAKER",
+        //         "timestamp": 1681493746016,
+        //         "trigger_price": "26000",
+        //         "type": "MARKET"
+        //     }
+        //
+        return this.parseOrder(response, market);
+    }
+    /**
+     * @method
+     * @name paradex#createOrders
+     * @description create a list of trade orders
+     * @see https://docs.paradex.trade/api/prod/orders/batch
+     * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    async createOrders(orders, params = {}) {
+        await this.authenticateRest();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const ordersRequests = [];
+        for (let i = 0; i < orders.length; i++) {
+            const rawOrder = this.safeDict(orders, i);
+            const symbol = this.safeString(rawOrder, 'symbol');
+            const type = this.safeString(rawOrder, 'type');
+            const side = this.safeString(rawOrder, 'side');
+            const amount = this.safeNumber(rawOrder, 'amount');
+            const price = this.safeNumber(rawOrder, 'price');
+            const orderParams = this.safeDict(rawOrder, 'params', {});
+            const extendedParams = this.extend(params, orderParams);
+            let orderRequest = this.createOrderRequest(symbol, type, side, amount, price, extendedParams);
+            orderRequest = await this.signOrderRequest(orderRequest);
+            ordersRequests.push(orderRequest);
+        }
+        const response = await this.privatePostOrdersBatch(ordersRequests);
+        //
+        // orders and errors are index-aligned with the request, null where the other array has the entry
+        //
+        //     {
+        //         "errors": [
+        //             null,
+        //             {
+        //                 "error": "DUPLICATED_CLIENT_ID",
+        //                 "message": "duplicated client order id"
+        //             }
+        //         ],
+        //         "orders": [
+        //             {
+        //                 "id": "123456",
+        //                 "market": "BTC-USD-PERP",
+        //                 "side": "BUY",
+        //                 "type": "LIMIT",
+        //                 "price": "26000",
+        //                 "size": "0.05",
+        //                 "status": "NEW"
+        //             },
+        //             null
+        //         ]
+        //     }
+        //
+        const responseOrders = this.safeList(response, 'orders', []);
+        const errors = this.safeList(response, 'errors', []);
+        const result = [];
+        for (let i = 0; i < orders.length; i++) {
+            const responseOrder = this.safeDict(responseOrders, i);
+            if (responseOrder !== undefined) {
+                result.push(this.parseOrder(this.extend({}, responseOrder)));
+            }
+            else {
+                const error = this.safeDict(errors, i);
+                result.push(this.safeOrder({
+                    'info': error,
+                    'status': 'rejected',
+                }));
+            }
+        }
+        return result;
+    }
+    /**
+     * @method
      * @name paradex#cancelOrder
      * @description cancels an open order
      * @see https://docs.paradex.trade/api/prod/orders/cancel
@@ -1532,10 +2375,12 @@ export default class paradex extends Exchange {
      */
     async cancelOrder(id, symbol = undefined, params = {}) {
         await this.authenticateRest();
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const request = {};
         const clientOrderId = this.safeStringN(params, ['clOrdID', 'clientOrderId', 'client_order_id']);
-        let response = undefined;
+        let response;
         if (clientOrderId !== undefined) {
             request['client_id'] = clientOrderId;
             response = await this.privateDeleteOrdersByClientIdClientId(this.extend(request, params));
@@ -1551,6 +2396,88 @@ export default class paradex extends Exchange {
     }
     /**
      * @method
+     * @name paradex#cancelOrders
+     * @description cancel multiple orders
+     * @see https://docs.paradex.trade/api/prod/orders/cancel-batch
+     * @param {string[]} ids order ids
+     * @param {string} [symbol] unified market symbol, not used by cancelOrders()
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string[]} [params.clientOrderIds] client order ids
+     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    async cancelOrders(ids, symbol = undefined, params = {}) {
+        await this.authenticateRest();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const clientOrderIds = this.safeListN(params, ['clOrdIDs', 'clientOrderIds', 'client_order_ids']);
+        const paramsOmitted = this.omit(params, ['clOrdIDs', 'clientOrderIds', 'client_order_ids']);
+        const hasOrderIds = (ids !== undefined);
+        const hasClientOrderIds = (clientOrderIds !== undefined);
+        if (!hasOrderIds && !hasClientOrderIds) {
+            throw new ArgumentsRequired(this.id + ' cancelOrders() requires a non-empty ids argument or a non-empty clientOrderIds parameter');
+        }
+        const request = {};
+        if (hasOrderIds) {
+            request['order_ids'] = ids;
+        }
+        if (hasClientOrderIds) {
+            request['client_order_ids'] = clientOrderIds;
+        }
+        const response = await this.privateDeleteOrdersBatch(this.extend(request, paramsOmitted));
+        //
+        // {
+        //     "results": [
+        //         {
+        //             "id": "order-id-1",
+        //             "client_id": "client-id-X",
+        //             "account": "account-1",
+        //             "market": "BTC-USD-PERP",
+        //             "status": "QUEUED_FOR_CANCELLATION"
+        //         },
+        //         {
+        //             "id": "order-id-2",
+        //             "client_id": "client-id-Y",
+        //             "account": "account-1",
+        //             "market": "ETH-USD-PERP",
+        //             "status": "ALREADY_CLOSED"
+        //         },
+        //         {
+        //             "client_id": "client-id-2",
+        //             "status": "NOT_FOUND"
+        //         }
+        //     ]
+        // }
+        //
+        const results = this.safeList(response, 'results', []);
+        const orders = [];
+        for (let i = 0; i < results.length; i++) {
+            const result = results[i];
+            const marketId = this.safeString(result, 'market');
+            const market = this.safeMarket(marketId);
+            const status = this.safeString(result, 'status');
+            let orderStatus = undefined;
+            if (status === 'QUEUED_FOR_CANCELLATION') {
+                orderStatus = 'canceled';
+            }
+            else if (status === 'ALREADY_CLOSED') {
+                orderStatus = 'closed';
+            }
+            else if (status === 'NOT_FOUND') {
+                orderStatus = 'rejected';
+            }
+            orders.push(this.safeOrder({
+                'info': result,
+                'id': this.safeString(result, 'id'),
+                'clientOrderId': this.safeString(result, 'client_id'),
+                'status': orderStatus,
+                'symbol': market['symbol'],
+            }, market));
+        }
+        return orders;
+    }
+    /**
+     * @method
      * @name paradex#cancelAllOrders
      * @description cancel all open orders in a market
      * @see https://docs.paradex.trade/api/prod/orders/cancel-all
@@ -1563,7 +2490,9 @@ export default class paradex extends Exchange {
             throw new ArgumentsRequired(this.id + ' cancelAllOrders() requires a symbol argument');
         }
         await this.authenticateRest();
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'market': market['id'],
@@ -1588,18 +2517,20 @@ export default class paradex extends Exchange {
      */
     async fetchOrder(id, symbol = undefined, params = {}) {
         await this.authenticateRest();
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const request = {};
         const clientOrderId = this.safeStringN(params, ['clOrdID', 'clientOrderId', 'client_order_id']);
-        params = this.omit(params, ['clOrdID', 'clientOrderId', 'client_order_id']);
-        let response = undefined;
+        const paramsOmitted = this.omit(params, ['clOrdID', 'clientOrderId', 'client_order_id']);
+        let response;
         if (clientOrderId !== undefined) {
             request['client_id'] = clientOrderId;
-            response = await this.privateGetOrdersByClientIdClientId(this.extend(request, params));
+            response = await this.privateGetOrdersByClientIdClientId(this.extend(request, paramsOmitted));
         }
         else {
             request['order_id'] = id;
-            response = await this.privateGetOrdersOrderId(this.extend(request, params));
+            response = await this.privateGetOrdersOrderId(this.extend(request, paramsOmitted));
         }
         //
         //     {
@@ -1645,13 +2576,14 @@ export default class paradex extends Exchange {
      */
     async fetchOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         await this.authenticateRest();
-        await this.loadMarkets();
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchOrders', 'paginate');
-        if (paginate) {
-            return await this.fetchPaginatedCallCursor('fetchOrders', symbol, since, limit, params, 'next', 'cursor', undefined, 50);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
         }
-        let request = {};
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOrders', 'paginate', false);
+        if (paginate) {
+            return await this.fetchPaginatedCallCursor('fetchOrders', symbol, since, limit, paramsPaginate, 'next', 'cursor', undefined, 50);
+        }
+        const request = {};
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
@@ -1663,8 +2595,8 @@ export default class paradex extends Exchange {
         if (limit !== undefined) {
             request['page_size'] = limit;
         }
-        [request, params] = this.handleUntilOption('end_at', request, params);
-        const response = await this.privateGetOrdersHistory(this.extend(request, params));
+        const [requestUntil, paramsUntil] = this.handleUntilOption('end_at', request, paramsPaginate);
+        const response = await this.privateGetOrdersHistory(this.extend(requestUntil, paramsUntil));
         //
         // {
         //     "next": "eyJmaWx0ZXIiMsIm1hcmtlciI6eyJtYXJrZXIiOiIxNjc1NjUwMDE3NDMxMTAxNjk5N=",
@@ -1703,8 +2635,7 @@ export default class paradex extends Exchange {
         const paginationCursor = this.safeString(response, 'next');
         const ordersLength = orders.length;
         if ((paginationCursor !== undefined) && (ordersLength > 0)) {
-            const first = orders[0];
-            first['next'] = paginationCursor;
+            const first = this.extend(orders[0], { 'next': paginationCursor });
             orders[0] = first;
         }
         return this.parseOrders(orders, market, since, limit);
@@ -1722,7 +2653,9 @@ export default class paradex extends Exchange {
      */
     async fetchOpenOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         await this.authenticateRest();
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const request = {};
         let market = undefined;
         if (symbol !== undefined) {
@@ -1775,7 +2708,9 @@ export default class paradex extends Exchange {
      */
     async fetchBalance(params = {}) {
         await this.authenticateRest();
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const response = await this.privateGetBalance();
         //
         //     {
@@ -1789,9 +2724,9 @@ export default class paradex extends Exchange {
         //     }
         //
         const data = this.safeList(response, 'results', []);
-        return this.parseBalance(data);
+        return this.parseBalanceList(data);
     }
-    parseBalance(response) {
+    parseBalanceList(response) {
         const result = { 'info': response };
         for (let i = 0; i < response.length; i++) {
             const balance = this.safeDict(response, i, {});
@@ -1799,7 +2734,9 @@ export default class paradex extends Exchange {
             const code = this.safeCurrencyCode(currencyId);
             const account = this.account();
             account['total'] = this.safeString(balance, 'size');
-            result[code] = account;
+            if (code !== undefined) {
+                result[code] = account;
+            }
         }
         return this.safeBalance(result);
     }
@@ -1818,13 +2755,14 @@ export default class paradex extends Exchange {
      */
     async fetchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         await this.authenticateRest();
-        await this.loadMarkets();
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchMyTrades', 'paginate');
-        if (paginate) {
-            return await this.fetchPaginatedCallCursor('fetchMyTrades', symbol, since, limit, params, 'next', 'cursor', undefined, 100);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
         }
-        let request = {};
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchMyTrades', 'paginate', false);
+        if (paginate) {
+            return await this.fetchPaginatedCallCursor('fetchMyTrades', symbol, since, limit, paramsPaginate, 'next', 'cursor', undefined, 100);
+        }
+        const request = {};
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
@@ -1836,8 +2774,8 @@ export default class paradex extends Exchange {
         if (since !== undefined) {
             request['start_at'] = since;
         }
-        [request, params] = this.handleUntilOption('end_at', request, params);
-        const response = await this.privateGetFills(this.extend(request, params));
+        const [requestUntil, paramsUntil] = this.handleUntilOption('end_at', request, paramsPaginate);
+        const response = await this.privateGetFills(this.extend(requestUntil, paramsUntil));
         //
         //     {
         //         "next": null,
@@ -1862,15 +2800,16 @@ export default class paradex extends Exchange {
         //     }
         //
         const trades = this.safeList(response, 'results', []);
+        const tagged = [];
         for (let i = 0; i < trades.length; i++) {
-            trades[i]['next'] = this.safeString(response, 'next');
+            tagged.push(this.extend(trades[i], { 'next': this.safeString(response, 'next') }));
         }
-        return this.parseTrades(trades, market, since, limit);
+        return this.parseTrades(tagged, market, since, limit);
     }
     /**
      * @method
      * @name paradex#fetchPosition
-     * @description fetch data on an open position
+     * @description fetch data on a single position, a closed one included
      * @see https://docs.paradex.trade/api/prod/account/get-positions
      * @param {string} symbol unified market symbol of the market the position is held in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -1878,9 +2817,22 @@ export default class paradex extends Exchange {
      */
     async fetchPosition(symbol, params = {}) {
         await this.authenticateRest();
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
-        const positions = await this.fetchPositions([market['symbol']], params);
+        const response = await this.privateGetPositions(params);
+        const data = this.safeList(response, 'results', []);
+        // unlike fetchPositions, a closed or flat position is kept so the market still gets a structured position
+        const matching = [];
+        const marketId = this.safeString(market, 'id', '');
+        for (let i = 0; i < data.length; i++) {
+            const rowMarketId = this.safeString(data[i], 'market', '');
+            if (rowMarketId === marketId) {
+                matching.push(data[i]);
+            }
+        }
+        const positions = this.parsePositions(matching, [this.safeString(market, 'symbol', '')]);
         return this.safeDict(positions, 0, {});
     }
     /**
@@ -1894,9 +2846,11 @@ export default class paradex extends Exchange {
      */
     async fetchPositions(symbols = undefined, params = {}) {
         await this.authenticateRest();
-        await this.loadMarkets();
-        symbols = this.marketSymbols(symbols);
-        const response = await this.privateGetPositions();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols);
+        const response = await this.privateGetPositions(params);
         //
         //     {
         //         "results": [
@@ -1911,9 +2865,11 @@ export default class paradex extends Exchange {
         //                 "realized_pnl": "0",
         //                 "unrealized_pnl": "-2.39677214",
         //                 "unrealized_funding_pnl": "-0.11214013",
+        //                 "leverage": "5",
         //                 "cost": "648.39960537",
         //                 "cost_usd": "648.529",
         //                 "cached_funding_index": "35202.1002351",
+        //                 "created_at": 1718947571560,
         //                 "last_updated_at": 1718950074249,
         //                 "last_fill_id": "1718947571560201703986670001",
         //                 "seq_no": 1718950074249176253,
@@ -1923,7 +2879,17 @@ export default class paradex extends Exchange {
         //     }
         //
         const data = this.safeList(response, 'results', []);
-        return this.parsePositions(data, symbols);
+        // the endpoint keeps returning a market's position after it is closed, with a size of 0
+        const openPositions = [];
+        for (let i = 0; i < data.length; i++) {
+            const position = data[i];
+            const status = this.safeString(position, 'status');
+            const size = this.safeString(position, 'size');
+            if ((status !== 'CLOSED') && !Precise.stringEq(size, '0')) {
+                openPositions.push(position);
+            }
+        }
+        return this.parsePositions(openPositions, symbolsNormalized);
     }
     parsePosition(position, market = undefined) {
         //
@@ -1938,9 +2904,11 @@ export default class paradex extends Exchange {
         //         "realized_pnl": "0",
         //         "unrealized_pnl": "-2.39677214",
         //         "unrealized_funding_pnl": "-0.11214013",
+        //         "leverage": "5",
         //         "cost": "648.39960537",
         //         "cost_usd": "648.529",
         //         "cached_funding_index": "35202.1002351",
+        //         "created_at": 1718947571560,
         //         "last_updated_at": 1718950074249,
         //         "last_fill_id": "1718947571560201703986670001",
         //         "seq_no": 1718950074249176253,
@@ -1948,64 +2916,73 @@ export default class paradex extends Exchange {
         //     }
         //
         const marketId = this.safeString(position, 'market');
-        market = this.safeMarket(marketId, market);
-        const symbol = market['symbol'];
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = this.safeString(marketResolved, 'symbol');
         const side = this.safeStringLower(position, 'side');
-        let quantity = this.safeString(position, 'size');
-        if (side !== 'long') {
-            quantity = Precise.stringMul('-1', quantity);
-        }
-        const timestamp = this.safeInteger(position, 'time');
+        // side carries the direction, the unified contracts is a magnitude whether or not size is signed
+        const quantity = Precise.stringAbs(this.safeString(position, 'size'));
+        const timestamp = this.safeInteger(position, 'created_at');
+        const liquidationPrice = this.parseNumber(this.omitZero(this.safeString(position, 'liquidation_price')));
+        // cost_usd is signed by side, the unified notional is a magnitude
+        const notionalString = Precise.stringAbs(this.safeString(position, 'cost_usd'));
         return this.safePosition({
             'info': position,
             'id': this.safeString(position, 'id'),
             'symbol': symbol,
-            'entryPrice': this.safeString(position, 'average_entry_price'),
+            'entryPrice': this.safeNumber(position, 'average_entry_price'),
             'markPrice': undefined,
-            'notional': undefined,
-            'collateral': this.safeString(position, 'cost'),
-            'unrealizedPnl': this.safeString(position, 'unrealized_pnl'),
+            'notional': this.parseNumber(notionalString),
+            'collateral': undefined, // cross margin is held at the account level, the position payload only carries its cost
+            'unrealizedPnl': this.safeNumber(position, 'unrealized_pnl'),
+            'realizedPnl': this.safeNumber(position, 'realized_pnl'),
             'side': side,
             'contracts': this.parseNumber(quantity),
             'contractSize': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
+            'lastUpdateTimestamp': this.safeInteger(position, 'last_updated_at'),
             'hedged': undefined,
             'maintenanceMargin': undefined,
             'maintenanceMarginPercentage': undefined,
             'initialMargin': undefined,
             'initialMarginPercentage': undefined,
-            'leverage': undefined,
-            'liquidationPrice': undefined,
+            'leverage': this.safeNumber(position, 'leverage'),
+            'liquidationPrice': liquidationPrice,
             'marginRatio': undefined,
-            'marginMode': undefined,
+            'marginMode': 'cross', // isolated margin positions live on their own sub-account
             'percentage': undefined,
         });
     }
     /**
      * @method
-     * @name paradex#fetchLiquidations
-     * @description retrieves the public liquidations of a trading pair
+     * @name paradex#fetchMyLiquidations
+     * @description retrieves the users liquidated positions
      * @see https://docs.paradex.trade/api/prod/liquidations/get-liquidations
-     * @param {string} symbol unified CCXT market symbol
+     * @param {string} [symbol] unified CCXT market symbol
      * @param {int} [since] the earliest time in ms to fetch liquidations for
      * @param {int} [limit] the maximum number of liquidation structures to retrieve
-     * @param {object} [params] exchange specific parameters for the huobi api endpoint
+     * @param {object} [params] exchange specific parameters
      * @param {int} [params.until] timestamp in ms of the latest liquidation
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
-    async fetchLiquidations(symbol, since = undefined, limit = undefined, params = {}) {
+    async fetchMyLiquidations(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         await this.authenticateRest();
-        let request = {};
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const request = {};
         if (since !== undefined) {
             request['from'] = since;
         }
         else {
             request['from'] = 1;
         }
-        const market = this.market(symbol);
-        [request, params] = this.handleUntilOption('to', request, params);
-        const response = await this.privateGetLiquidations(this.extend(request, params));
+        let market = undefined;
+        if (symbol !== undefined) {
+            market = this.market(symbol);
+        }
+        const [requestUntil, paramsUntil] = this.handleUntilOption('to', request, params);
+        const response = await this.privateGetLiquidations(this.extend(requestUntil, paramsUntil));
         //
         //     {
         //         "results": [
@@ -2029,7 +3006,7 @@ export default class paradex extends Exchange {
         const timestamp = this.safeInteger(liquidation, 'created_at');
         return this.safeLiquidation({
             'info': liquidation,
-            'symbol': undefined,
+            'symbol': this.safeString(market, 'symbol'),
             'contracts': undefined,
             'contractSize': undefined,
             'price': undefined,
@@ -2042,7 +3019,7 @@ export default class paradex extends Exchange {
     }
     /**
      * @method
-     * @name paradex#fetchTransfers
+     * @name paradex#fetchDeposits
      * @description fetch all deposits made to an account
      * @see https://docs.paradex.trade/api/prod/transfers/get
      * @param {string} code unified currency code
@@ -2050,26 +3027,32 @@ export default class paradex extends Exchange {
      * @param {int} [limit] the maximum number of deposits structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch entries for
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     async fetchDeposits(code = undefined, since = undefined, limit = undefined, params = {}) {
         await this.authenticateRest();
-        await this.loadMarkets();
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchDeposits', 'paginate');
-        if (paginate) {
-            return await this.fetchPaginatedCallCursor('fetchDeposits', code, since, limit, params, 'next', 'cursor', undefined, 100);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
         }
-        let request = {};
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchDeposits', 'paginate', false);
+        if (paginate) {
+            // a page can hold no deposit at all, which would end the pagination early, so every row is paginated and filtered afterwards
+            const transactions = await this.fetchPaginatedCallCursor('fetchDeposits', code, since, undefined, this.extend(paramsPaginate, { 'allKinds': true }), 'next', 'cursor', undefined, 100);
+            const transactionsOfKind = this.filterTransactionsByKind(transactions, 'DEPOSIT');
+            return this.filterBySinceLimit(transactionsOfKind, since, limit);
+        }
+        const allKinds = this.safeBool(paramsPaginate, 'allKinds', false);
+        const paramsKinds = this.omit(paramsPaginate, 'allKinds');
+        const request = {};
         if (limit !== undefined) {
             request['page_size'] = limit;
         }
         if (since !== undefined) {
             request['start_at'] = since;
         }
-        [request, params] = this.handleUntilOption('end_at', request, params);
-        const response = await this.privateGetTransfers(this.extend(request, params));
+        const [requestUntil, paramsUntil] = this.handleUntilOption('end_at', request, paramsKinds);
+        const response = await this.privateGetTransfers(this.extend(requestUntil, paramsUntil));
         //
         //     {
         //         "next": null,
@@ -2092,11 +3075,13 @@ export default class paradex extends Exchange {
         //     }
         //
         const rows = this.safeList(response, 'results', []);
+        // the cursor pagination reads the next page cursor from the parsed entries
+        const next = this.safeString(response, 'next');
         const deposits = [];
         for (let i = 0; i < rows.length; i++) {
-            const row = rows[i];
-            if (row['kind'] === 'DEPOSIT') {
-                deposits.push(row);
+            if (allKinds || (this.safeString(rows[i], 'kind') === 'DEPOSIT')) {
+                const withCursor = this.extend(rows[i], { 'next': next });
+                deposits.push(withCursor);
             }
         }
         return this.parseTransactions(deposits, undefined, since, limit);
@@ -2111,26 +3096,32 @@ export default class paradex extends Exchange {
      * @param {int} [limit] the maximum number of withdrawals structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] the latest time in ms to fetch withdrawals for
-     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     async fetchWithdrawals(code = undefined, since = undefined, limit = undefined, params = {}) {
         await this.authenticateRest();
-        await this.loadMarkets();
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchWithdrawals', 'paginate');
-        if (paginate) {
-            return await this.fetchPaginatedCallCursor('fetchWithdrawals', code, since, limit, params, 'next', 'cursor', undefined, 100);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
         }
-        let request = {};
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchWithdrawals', 'paginate', false);
+        if (paginate) {
+            // a page can hold no withdrawal at all, which would end the pagination early, so every row is paginated and filtered afterwards
+            const transactions = await this.fetchPaginatedCallCursor('fetchWithdrawals', code, since, undefined, this.extend(paramsPaginate, { 'allKinds': true }), 'next', 'cursor', undefined, 100);
+            const transactionsOfKind = this.filterTransactionsByKind(transactions, 'WITHDRAWAL');
+            return this.filterBySinceLimit(transactionsOfKind, since, limit);
+        }
+        const allKinds = this.safeBool(paramsPaginate, 'allKinds', false);
+        const paramsKinds = this.omit(paramsPaginate, 'allKinds');
+        const request = {};
         if (limit !== undefined) {
             request['page_size'] = limit;
         }
         if (since !== undefined) {
             request['start_at'] = since;
         }
-        [request, params] = this.handleUntilOption('end_at', request, params);
-        const response = await this.privateGetTransfers(this.extend(request, params));
+        const [requestUntil, paramsUntil] = this.handleUntilOption('end_at', request, paramsKinds);
+        const response = await this.privateGetTransfers(this.extend(requestUntil, paramsUntil));
         //
         //     {
         //         "next": null,
@@ -2153,14 +3144,123 @@ export default class paradex extends Exchange {
         //     }
         //
         const rows = this.safeList(response, 'results', []);
+        // the cursor pagination reads the next page cursor from the parsed entries
+        const next = this.safeString(response, 'next');
         const deposits = [];
         for (let i = 0; i < rows.length; i++) {
-            const row = rows[i];
-            if (row['kind'] === 'WITHDRAWAL') {
-                deposits.push(row);
+            if (allKinds || (this.safeString(rows[i], 'kind') === 'WITHDRAWAL')) {
+                const withCursor = this.extend(rows[i], { 'next': next });
+                deposits.push(withCursor);
             }
         }
         return this.parseTransactions(deposits, undefined, since, limit);
+    }
+    /**
+     * @method
+     * @name paradex#fetchTransfers
+     * @description fetch a history of transfers made on an account
+     * @see https://docs.paradex.trade/api/prod/transfers/get
+     * @param {string} code unified currency code
+     * @param {int} [since] the earliest time in ms to fetch transfers for
+     * @param {int} [limit] the maximum number of transfer structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] the latest time in ms to fetch entries for
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
+     */
+    async fetchTransfers(code = undefined, since = undefined, limit = undefined, params = {}) {
+        await this.authenticateRest();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchTransfers', 'paginate', false);
+        if (paginate) {
+            return await this.fetchPaginatedCallCursor('fetchTransfers', code, since, limit, paramsPaginate, 'next', 'cursor', undefined, 100);
+        }
+        const request = {};
+        let currency = undefined;
+        if (code !== undefined) {
+            currency = this.safeCurrency(code);
+        }
+        if (limit !== undefined) {
+            request['page_size'] = limit;
+        }
+        if (since !== undefined) {
+            request['start_at'] = since;
+        }
+        const [requestUntil, paramsUntil] = this.handleUntilOption('end_at', request, paramsPaginate);
+        const response = await this.privateGetTransfers(this.extend(requestUntil, paramsUntil));
+        //
+        //     {
+        //         "next": null,
+        //         "prev": null,
+        //         "results": [
+        //             {
+        //                 "id": "1718940471200201703989430000",
+        //                 "account": "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3",
+        //                 "kind": "DEPOSIT",
+        //                 "status": "COMPLETED",
+        //                 "amount": "100000",
+        //                 "token": "USDC",
+        //                 "created_at": 1718940471208,
+        //                 "last_updated_at": 1718941455546,
+        //                 "txn_hash": "0x73a415ca558a97bbdcd1c43e52b45f1e0486a0a84b3bb4958035ad6c59cb866",
+        //                 "external_txn_hash": "",
+        //                 "socialized_loss_factor": ""
+        //             }
+        //         ]
+        //     }
+        //
+        const rows = this.safeList(response, 'results', []);
+        // the cursor pagination reads the next page cursor from the parsed entries
+        const next = this.safeString(response, 'next');
+        const tagged = [];
+        for (let i = 0; i < rows.length; i++) {
+            tagged.push(this.extend(rows[i], { 'next': next }));
+        }
+        return this.parseTransfers(tagged, currency, since, limit);
+    }
+    parseTransfer(transfer, currency = undefined) {
+        //
+        //     {
+        //         "id": "1718940471200201703989430000",
+        //         "account": "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3",
+        //         "kind": "DEPOSIT",
+        //         "status": "COMPLETED",
+        //         "amount": "100000",
+        //         "token": "USDC",
+        //         "created_at": 1718940471208,
+        //         "last_updated_at": 1718941455546,
+        //         "txn_hash": "0x73a415ca558a97bbdcd1c43e52b45f1e0486a0a84b3bb4958035ad6c59cb866",
+        //         "external_txn_hash": "",
+        //         "socialized_loss_factor": ""
+        //     }
+        //
+        const currencyId = this.safeString(transfer, 'token');
+        const code = this.safeCurrencyCode(currencyId, currency);
+        const timestamp = this.safeInteger(transfer, 'created_at');
+        const kind = this.safeString(transfer, 'kind');
+        let fromAccount = undefined;
+        let toAccount = undefined;
+        if (kind === 'DEPOSIT') {
+            fromAccount = 'external';
+            toAccount = 'account';
+        }
+        else if (kind === 'WITHDRAWAL') {
+            fromAccount = 'account';
+            toAccount = 'external';
+        }
+        return {
+            'info': transfer,
+            'id': this.safeString(transfer, 'id'),
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'currency': code,
+            'amount': this.safeNumber(transfer, 'amount'),
+            'fromAccount': fromAccount,
+            'toAccount': toAccount,
+            'status': this.parseTransactionStatus(this.safeString(transfer, 'status')),
+        };
     }
     parseTransaction(transaction, currency = undefined) {
         //
@@ -2214,6 +3314,16 @@ export default class paradex extends Exchange {
             'fee': undefined,
         };
     }
+    filterTransactionsByKind(transactions, kind) {
+        const result = [];
+        for (let i = 0; i < transactions.length; i++) {
+            const info = this.safeDict(transactions[i], 'info');
+            if (this.safeString(info, 'kind') === kind) {
+                result.push(transactions[i]);
+            }
+        }
+        return result;
+    }
     parseTransactionStatus(status) {
         const statuses = {
             'PENDING': 'pending',
@@ -2234,7 +3344,9 @@ export default class paradex extends Exchange {
      */
     async fetchMarginMode(symbol, params = {}) {
         await this.authenticateRest();
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'market': market['id'],
@@ -2253,15 +3365,15 @@ export default class paradex extends Exchange {
         // }
         //
         const configs = this.safeList(response, 'configs');
-        return this.parseMarginMode(this.safeDict(configs, 0), market);
+        return this.parseMarginMode(this.safeDict(configs, 0, {}), market);
     }
     parseMarginMode(rawMarginMode, market = undefined) {
         const marketId = this.safeString(rawMarginMode, 'market');
-        market = this.safeMarket(marketId, market);
+        const marketResolved = this.safeMarket(marketId, market);
         const marginMode = this.safeStringLower(rawMarginMode, 'margin_type');
         return {
             'info': rawMarginMode,
-            'symbol': market['symbol'],
+            'symbol': this.safeString(marketResolved, 'symbol'),
             'marginMode': marginMode,
         };
     }
@@ -2273,22 +3385,33 @@ export default class paradex extends Exchange {
      * @param {string} marginMode 'cross' or 'isolated'
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {float} [params.leverage] the rate of leverage
+     * @param {float} [params.leverage] the rate of leverage, the current leverage of the market is kept when omitted
      * @returns {object} response from the exchange
      */
     async setMarginMode(marginMode, symbol = undefined, params = {}) {
         this.checkRequiredArgument('setMarginMode', symbol, 'symbol');
         await this.authenticateRest();
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
-        let leverage = undefined;
-        [leverage, params] = this.handleOptionAndParams(params, 'setMarginMode', 'leverage', 1);
+        const [leverageOption, paramsLeverage] = this.handleOptionAndParams(params, 'setMarginMode', 'leverage');
+        let leverage = leverageOption;
+        if (leverage === undefined) {
+            // the endpoint always sets the leverage too, keep the current one instead of resetting it
+            const leverageSymbol = this.safeString(market, 'symbol', '');
+            const currentLeverage = await this.fetchLeverage(leverageSymbol);
+            leverage = this.safeInteger(currentLeverage, 'longLeverage');
+            if (leverage === undefined) {
+                throw new ArgumentsRequired(this.id + ' setMarginMode() requires a params.leverage argument, the current leverage of ' + market['symbol'] + ' could not be fetched');
+            }
+        }
         const request = {
             'market': market['id'],
             'leverage': leverage,
             'margin_type': this.encodeMarginMode(marginMode),
         };
-        return await this.privatePostAccountMarginMarket(this.extend(request, params));
+        return await this.privatePostAccountMarginMarket(this.extend(request, paramsLeverage));
     }
     /**
      * @method
@@ -2301,7 +3424,9 @@ export default class paradex extends Exchange {
      */
     async fetchLeverage(symbol, params = {}) {
         await this.authenticateRest();
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'market': market['id'],
@@ -2320,15 +3445,15 @@ export default class paradex extends Exchange {
         // }
         //
         const configs = this.safeList(response, 'configs');
-        return this.parseLeverage(this.safeDict(configs, 0), market);
+        return this.parseLeverage(this.safeDict(configs, 0, {}), market);
     }
     parseLeverage(leverage, market = undefined) {
         const marketId = this.safeString(leverage, 'market');
-        market = this.safeMarket(marketId, market);
+        const marketResolved = this.safeMarket(marketId, market);
         const marginMode = this.safeStringLower(leverage, 'margin_type');
         return {
             'info': leverage,
-            'symbol': this.safeSymbol(marketId, market),
+            'symbol': this.safeSymbol(marketId, marketResolved),
             'marginMode': marginMode,
             'longLeverage': this.safeInteger(leverage, 'leverage'),
             'shortLeverage': this.safeInteger(leverage, 'leverage'),
@@ -2355,16 +3480,17 @@ export default class paradex extends Exchange {
     async setLeverage(leverage, symbol = undefined, params = {}) {
         this.checkRequiredArgument('setLeverage', symbol, 'symbol');
         await this.authenticateRest();
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
-        let marginMode = undefined;
-        [marginMode, params] = this.handleMarginModeAndParams('setLeverage', params, 'cross');
+        const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('setLeverage', params, 'cross');
         const request = {
             'market': market['id'],
             'leverage': leverage,
             'margin_type': this.encodeMarginMode(marginMode),
         };
-        return await this.privatePostAccountMarginMarket(this.extend(request, params));
+        return await this.privatePostAccountMarginMarket(this.extend(request, paramsMarginMode));
     }
     /**
      * @method
@@ -2376,7 +3502,9 @@ export default class paradex extends Exchange {
      * @returns {object} a [greeks structure]{@link https://docs.ccxt.com/?id=greeks-structure}
      */
     async fetchGreeks(symbol, params = {}) {
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
         const market = this.market(symbol);
         const request = {
             'market': market['id'],
@@ -2425,15 +3553,17 @@ export default class paradex extends Exchange {
      * @name paradex#fetchAllGreeks
      * @description fetches all option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
      * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
-     * @param {string[]} [symbols] unified symbols of the markets to fetch greeks for, all markets are returned if not assigned
+     * @param {string[]} [symbols] unified symbols of the option markets to fetch greeks for, all options are returned if not assigned
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} a [greeks structure]{@link https://docs.ccxt.com/?id=greeks-structure}
+     * @returns {object} a dictionary of [greeks structures]{@link https://docs.ccxt.com/?id=greeks-structure} indexed by market symbol
      */
     async fetchAllGreeks(symbols = undefined, params = {}) {
-        await this.loadMarkets();
-        symbols = this.marketSymbols(symbols, undefined, true, true, true);
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, true, true, true);
         const request = {
-            'market': 'ALL',
+            'market': this.summaryMarketId(symbolsNormalized),
         };
         const response = await this.publicGetMarketsSummary(this.extend(request, params));
         //
@@ -2471,7 +3601,11 @@ export default class paradex extends Exchange {
         //     }
         //
         const results = this.safeList(response, 'results', []);
-        return this.parseAllGreeks(results, symbols);
+        // the summary also answers for perpetuals, spot and the USDC collateral, which carry no option greeks
+        if (this.safeString(request, 'market') === 'ALL') {
+            return this.parseAllGreeks(this.filterLoadedSummaries(results, 'option'), symbolsNormalized);
+        }
+        return this.parseAllGreeks(results, symbolsNormalized);
     }
     parseGreeks(greeks, market = undefined) {
         //
@@ -2505,8 +3639,8 @@ export default class paradex extends Exchange {
         //     }
         //
         const marketId = this.safeString(greeks, 'symbol');
-        market = this.safeMarket(marketId, market, undefined, 'option');
-        const symbol = market['symbol'];
+        const marketResolved = this.safeMarket(marketId, market, undefined, 'option');
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger(greeks, 'created_at');
         const greeksData = this.safeDict(greeks, 'greeks', {});
         return {
@@ -2515,13 +3649,13 @@ export default class paradex extends Exchange {
             'datetime': this.iso8601(timestamp),
             'delta': this.safeNumber(greeksData, 'delta'),
             'gamma': this.safeNumber(greeksData, 'gamma'),
-            'theta': undefined,
+            'theta': this.safeNumber(greeksData, 'theta'),
             'vega': this.safeNumber(greeksData, 'vega'),
             'rho': this.safeNumber(greeksData, 'rho'),
             'vanna': this.safeNumber(greeksData, 'vanna'),
             'volga': this.safeNumber(greeksData, 'volga'),
-            'bidSize': undefined,
-            'askSize': undefined,
+            'bidSize': this.safeNumber(greeks, 'bid_size'),
+            'askSize': this.safeNumber(greeks, 'ask_size'),
             'bidImpliedVolatility': this.safeNumber(greeks, 'bid_iv'),
             'askImpliedVolatility': this.safeNumber(greeks, 'ask_iv'),
             'markImpliedVolatility': this.safeNumber(greeks, 'mark_iv'),
@@ -2535,6 +3669,241 @@ export default class paradex extends Exchange {
     }
     /**
      * @method
+     * @name paradex#fetchOption
+     * @description fetches option data that is commonly found in an option chain
+     * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [option chain structure]{@link https://docs.ccxt.com/?id=option-chain-structure}
+     */
+    async fetchOption(symbol, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        if (market['option'] !== true) {
+            throw new BadSymbol(this.id + ' fetchOption() supports option markets only');
+        }
+        const request = {
+            'market': market['id'],
+        };
+        const response = await this.publicGetMarketsSummary(this.extend(request, params));
+        //
+        //     {
+        //         "results": [
+        //             {
+        //                 "symbol": "BTC-USD-25JUN27-86000-C",
+        //                 "mark_price": "10200.41688775",
+        //                 "mark_iv": "0.38613775",
+        //                 "delta": "0.56444713",
+        //                 "greeks": { "delta": "0.5644471336358705", "gamma": "0.000015727298531837943", "vega": "278.58404031445025", "theta": "-28.10779287090323", "rho": "-70.27668935000763", "vanna": "-0.0018540944752723594", "volga": "-0.1676414184328563" },
+        //                 "last_traded_price": "",
+        //                 "bid": "9724.82",
+        //                 "bid_size": "1",
+        //                 "bid_iv": "0.36986",
+        //                 "ask": "10717.12",
+        //                 "ask_size": "1",
+        //                 "ask_iv": "0.4054928",
+        //                 "volume_24h": "0",
+        //                 "total_volume": "0",
+        //                 "created_at": 1792183389215,
+        //                 "underlying_price": "81598.69900987",
+        //                 "open_interest": "0",
+        //                 "funding_rate": "",
+        //                 "price_change_rate_24h": "-0.047715",
+        //                 "future_funding_rate": "0.00009503",
+        //                 "forward_rate": "0.05324806",
+        //                 "risk_free_rate": "0"
+        //             }
+        //         ]
+        //     }
+        //
+        const data = this.safeList(response, 'results', []);
+        const chain = this.safeDict(data, 0, {});
+        return this.parseOption(chain, undefined, market);
+    }
+    /**
+     * @method
+     * @name paradex#fetchOptionChain
+     * @description fetches data for an underlying asset that is commonly found in an option chain
+     * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+     * @param {string} code base currency to fetch an option chain for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a list of [option chain structures]{@link https://docs.ccxt.com/?id=option-chain-structure}
+     */
+    async fetchOptionChain(code, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        // the summary takes one market or all of them, so the chain is cut from the whole venue
+        const request = {
+            'market': 'ALL',
+        };
+        const response = await this.publicGetMarketsSummary(this.extend(request, params));
+        const data = this.safeList(response, 'results', []);
+        const result = {};
+        const prefix = code + '-';
+        for (let i = 0; i < data.length; i++) {
+            const marketId = this.safeString(data[i], 'symbol', '');
+            // the id starts with the base, so the other underlyings are skipped before the market is resolved
+            if (marketId.startsWith(prefix)) {
+                // options left out by options.fetchMarkets.types are rebuilt from their id
+                const market = this.safeMarket(marketId);
+                if (market['option'] === true) {
+                    const optionSymbol = this.safeString(market, 'symbol', '');
+                    result[optionSymbol] = this.parseOption(this.safeDict(data, i, {}), undefined, market);
+                }
+            }
+        }
+        return result;
+    }
+    parseOption(chain, currency = undefined, market = undefined) {
+        //
+        //     {
+        //         "symbol": "BTC-USD-25JUN27-86000-C",
+        //         "mark_price": "10200.41688775",
+        //         "mark_iv": "0.38613775",
+        //         "last_traded_price": "",
+        //         "bid": "9724.82",
+        //         "bid_size": "1",
+        //         "bid_iv": "0.36986",
+        //         "ask": "10717.12",
+        //         "ask_size": "1",
+        //         "ask_iv": "0.4054928",
+        //         "volume_24h": "0",
+        //         "created_at": 1792183389215,
+        //         "underlying_price": "81598.69900987",
+        //         "open_interest": "0",
+        //         "price_change_rate_24h": "-0.047715"
+        //     }
+        //
+        const marketId = this.safeString(chain, 'symbol');
+        const marketResolved = this.safeMarket(marketId, market, undefined, 'option');
+        const timestamp = this.safeInteger(chain, 'created_at');
+        const bid = this.safeString(chain, 'bid');
+        const ask = this.safeString(chain, 'ask');
+        let mid = undefined;
+        if ((bid !== undefined) && (ask !== undefined)) {
+            mid = Precise.stringDiv(Precise.stringAdd(bid, ask), '2');
+        }
+        let percentage = this.safeString(chain, 'price_change_rate_24h');
+        if (percentage !== undefined) {
+            percentage = Precise.stringMul(percentage, '100');
+        }
+        return {
+            'info': chain,
+            'currency': marketResolved['base'],
+            'symbol': marketResolved['symbol'],
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'impliedVolatility': this.safeNumber(chain, 'mark_iv'),
+            'openInterest': this.safeNumber(chain, 'open_interest'),
+            'bidPrice': this.parseNumber(bid),
+            'askPrice': this.parseNumber(ask),
+            'midPrice': this.parseNumber(mid),
+            'markPrice': this.safeNumber(chain, 'mark_price'),
+            'lastPrice': this.safeNumber(chain, 'last_traded_price'),
+            'underlyingPrice': this.safeNumber(chain, 'underlying_price'),
+            'change': undefined,
+            'percentage': this.parseNumber(percentage),
+            'baseVolume': undefined,
+            'quoteVolume': this.safeNumber(chain, 'volume_24h'),
+        };
+    }
+    /**
+     * @method
+     * @name paradex#fetchFundingHistory
+     * @description fetch the history of funding payments paid and received on this account
+     * @see https://docs.paradex.trade/api/prod/account/get-funding
+     * @param {string} symbol unified market symbol
+     * @param {int} [since] the earliest time in ms to fetch funding history for
+     * @param {int} [limit] the maximum number of funding history structures to retrieve
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.cursor] returns the next paginated page
+     * @param {int} [params.until] the latest time in ms to fetch entries for
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
+     * @returns {object[]} a list of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
+     */
+    async fetchFundingHistory(symbol = undefined, since = undefined, limit = undefined, params = {}) {
+        if (symbol === undefined) {
+            throw new ArgumentsRequired(this.id + ' fetchFundingHistory() requires a symbol argument');
+        }
+        await this.authenticateRest();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchFundingHistory', 'paginate', false);
+        if (paginate) {
+            return await this.fetchPaginatedCallCursor('fetchFundingHistory', symbol, since, limit, paramsPaginate, 'next', 'cursor', undefined, 100);
+        }
+        const market = this.market(symbol);
+        const request = {
+            'market': market['id'],
+        };
+        if (limit !== undefined) {
+            request['page_size'] = Math.min(limit, 5000);
+        }
+        else {
+            request['page_size'] = 100;
+        }
+        if (since !== undefined) {
+            request['start_at'] = since;
+        }
+        const [requestUntil, paramsUntil] = this.handleUntilOption('end_at', request, paramsPaginate);
+        const response = await this.privateGetFundingPayments(this.extend(requestUntil, paramsUntil));
+        //
+        // {
+        //     "next": "eyJmaWx0ZXIiMsIm1hcmtlciI6eyJtYXJrZXIiOiIxNjc1NjUwMDE3NDMxMTAxNjk5N=",
+        //     "prev": "eyJmaWx0ZXIiOnsiTGltaXQiOjkwfSwidGltZSI6MTY4MTY3OTgzNzk3MTMwOTk1MywibWFya2VyIjp7Im1zMjExMD==",
+        //     "results": [
+        //         {
+        //             "account": "string",
+        //             "created_at": 1681375481000,
+        //             "fill_id": "8615262148007718462",
+        //             "id": "1681375578221101699352320000",
+        //             "index": "-2819.53434361",
+        //             "market": "BTC-USD-PERP",
+        //             "payment": "34.4490622"
+        //         }
+        //     ]
+        // }
+        //
+        const results = this.safeList(response, 'results', []);
+        // the cursor pagination reads the next page cursor from the parsed entries
+        const next = this.safeString(response, 'next');
+        const tagged = [];
+        for (let i = 0; i < results.length; i++) {
+            tagged.push(this.extend(results[i], { 'next': next }));
+        }
+        return this.parseIncomes(tagged, market, since, limit);
+    }
+    parseIncome(income, market = undefined) {
+        //
+        //     {
+        //         "account": "string",
+        //         "created_at": 1681375481000,
+        //         "fill_id": "8615262148007718462",
+        //         "id": "1681375578221101699352320000",
+        //         "index": "-2819.53434361",
+        //         "market": "BTC-USD-PERP",
+        //         "payment": "34.4490622"
+        //     }
+        //
+        const marketId = this.safeString(income, 'market');
+        const marketResolved = this.safeMarket(marketId, market);
+        const timestamp = this.safeInteger(income, 'created_at');
+        return {
+            'info': income,
+            'symbol': marketResolved['symbol'],
+            'code': marketResolved['settle'],
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'id': this.safeString(income, 'id'),
+            'amount': this.safeNumber(income, 'payment'),
+        };
+    }
+    /**
+     * @method
      * @name paradex#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://docs.paradex.trade/api/prod/markets/get-funding-data
@@ -2543,32 +3912,62 @@ export default class paradex extends Exchange {
      * @param {int} [limit] the maximum amount of funding rate structures
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate to fetch
+     * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times, back from until (default now) to since, which is required. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
     async fetchFundingRateHistory(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (symbol === undefined) {
             throw new ArgumentsRequired(this.id + ' fetchFundingRateHistory() requires a symbol argument');
         }
-        await this.loadMarkets();
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchFundingRateHistory', 'paginate', false);
+        const rowSpacing = 5000; // the venue records a funding rate observation every five seconds
+        if (paginate) {
+            if (since === undefined) {
+                throw new ArgumentsRequired(this.id + ' fetchFundingRateHistory() requires a since argument when paginate is true');
+            }
+            // the pages run newest first from end_at and the cursor keeps the start_at filter, so they stop at since,
+            // end_at is set to as many full pages from since as the calls allow, so the rows begin at since
+            const [paginationCalls, paramsCalls] = this.handleOptionIntegerAndParams(paramsPaginate, 'fetchFundingRateHistory', 'paginationCalls', 10);
+            const until = this.safeInteger(paramsCalls, 'until');
+            const pageSpan = this.parseToInt(paginationCalls * 25000000); // 5000 rows per page * 5000ms rowSpacing
+            const sinceEnd = this.sum(since, pageSpan);
+            let endAt = this.milliseconds();
+            if (sinceEnd < endAt) {
+                endAt = sinceEnd;
+            }
+            if (until !== undefined) {
+                endAt = until;
+            }
+            const paramsEndAt = this.extend(this.omit(paramsPaginate, 'until'), { 'end_at': endAt });
+            // the cursor helper returns the newest rows first, the limit is applied once they are oldest first
+            const pages = await this.fetchPaginatedCallCursor('fetchFundingRateHistory', symbol, since, undefined, paramsEndAt, 'next', 'cursor', undefined, 5000);
+            const sortedPages = this.sortBy(pages, 'timestamp');
+            return this.filterBySinceLimit(sortedPages, since, limit);
+        }
         const market = this.market(symbol);
         const request = {
             'market': market['id'],
         };
+        let pageSize = 1000;
         if (limit !== undefined) {
-            request['page_size'] = Math.min(limit, 5000); // api maximum 5000
+            pageSize = Math.min(limit, 5000); // api maximum 5000
         }
-        else {
-            request['page_size'] = 1000; // max is 5000
-        }
+        request['page_size'] = pageSize;
+        const [requestUntil, paramsUntil] = this.handleUntilOption('end_at', request, paramsPaginate);
         if (since !== undefined) {
-            request['start_at'] = since;
+            requestUntil['start_at'] = since;
+            // a page holds the newest rows of its range, so a range wider than one page would return the latest
+            // rows and skip since, the range is cut to one page of rows from since
+            const pageWindowEnd = this.sum(this.parseToInt(since), pageSize * rowSpacing);
+            const pageEndAt = this.safeInteger(requestUntil, 'end_at', pageWindowEnd);
+            if ((this.safeInteger(requestUntil, 'end_at') === undefined) || (pageEndAt > pageWindowEnd)) {
+                requestUntil['end_at'] = pageWindowEnd;
+            }
         }
-        const until = this.safeInteger(params, 'until');
-        if (until !== undefined) {
-            params = this.omit(params, 'until');
-            request['end_at'] = until;
-        }
-        const response = await this.publicGetFundingData(this.extend(request, params));
+        const response = await this.publicGetFundingData(this.extend(requestUntil, paramsUntil));
         //
         // {
         //     "next": "eyJmaWx0ZXIiMsIm1hcmtlciI6eyJtYXJrZXIiOiIxNjc1NjUwMDE3NDMxMTAxNjk5N=",
@@ -2586,10 +3985,17 @@ export default class paradex extends Exchange {
         //     ]
         // }
         //
+        // every row is one observation of a rate quoted for a whole funding period,
+        // not a settled payment: paradex accrues it into funding_index each second
+        // and records an observation every five seconds, so the series cannot be summed
         const results = this.safeList(response, 'results', []);
+        const next = this.safeString(response, 'next');
         const rates = [];
         for (let i = 0; i < results.length; i++) {
-            const rate = results[i];
+            const rate = this.extend({}, results[i]);
+            if (next !== undefined) {
+                rate['next'] = next; // the cursor helper reads it from info, the last page has none
+            }
             const timestamp = this.safeInteger(rate, 'created_at');
             const datetime = this.iso8601(timestamp);
             rates.push({
@@ -2601,44 +4007,61 @@ export default class paradex extends Exchange {
             });
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        return this.filterBySymbolSinceLimit(sorted, market['symbol'], since, limit);
+        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, 'symbol'), since, limit);
     }
-    sign(path, api = 'public', method = 'GET', params = {}, headers = undefined, body = undefined) {
-        let url = this.implodeHostname(this.urls['api'][this.version]) + '/' + this.implodeParams(path, params);
-        const query = this.omit(params, this.extractParams(path));
-        if (api === 'public') {
-            if (Object.keys(query).length) {
+    sign(path, api = ['public'], method = 'GET', params = {}) {
+        const apiName = api[0];
+        let version = this.version;
+        let pathValue = path;
+        if (path.indexOf('v2/') === 0) {
+            pathValue = path.replace('v2/', '');
+        }
+        if (path.indexOf('v2/') === 0) {
+            version = 'v2';
+        }
+        const baseApiUrl = this.safeString(this.urls['api'], version);
+        if (baseApiUrl === undefined) {
+            throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+        }
+        let url = this.implodeHostname(baseApiUrl) + '/' + this.implodeParams(pathValue, params);
+        const query = this.omit(params, this.extractParams(pathValue));
+        if (apiName === 'public') {
+            if (Object.keys(query).length > 0) {
                 url += '?' + this.urlencode(query);
             }
         }
-        else if (api === 'private') {
-            headers = {
+        else if (apiName === 'private') {
+            const privateHeaders = {
                 'Accept': 'application/json',
                 'PARADEX-PARTNER': this.safeString(this.options, 'broker', 'CCXT'),
             };
+            let privateBody = undefined;
             // TODO: optimize
-            if (path === 'auth') {
-                headers['PARADEX-STARKNET-ACCOUNT'] = query['account'];
-                headers['PARADEX-STARKNET-SIGNATURE'] = query['signature'];
-                headers['PARADEX-TIMESTAMP'] = query['timestamp'].toString();
-                headers['PARADEX-SIGNATURE-EXPIRATION'] = query['expiration'].toString();
+            if (pathValue === 'auth') {
+                privateHeaders['PARADEX-STARKNET-ACCOUNT'] = this.safeString(query, 'account');
+                privateHeaders['PARADEX-STARKNET-SIGNATURE'] = this.safeString(query, 'signature');
+                privateHeaders['PARADEX-TIMESTAMP'] = this.safeString(query, 'timestamp');
+                privateHeaders['PARADEX-SIGNATURE-EXPIRATION'] = this.safeString(query, 'expiration');
             }
-            else if (path === 'onboarding') {
-                headers['PARADEX-ETHEREUM-ACCOUNT'] = this.walletAddress;
-                headers['PARADEX-STARKNET-ACCOUNT'] = query['account'];
-                headers['PARADEX-STARKNET-SIGNATURE'] = query['signature'];
-                headers['PARADEX-TIMESTAMP'] = this.nonce().toString();
-                headers['Content-Type'] = 'application/json';
-                body = this.json({
-                    'public_key': query['public_key'],
+            else if (pathValue === 'onboarding') {
+                privateHeaders['PARADEX-ETHEREUM-ACCOUNT'] = this.walletAddress;
+                privateHeaders['PARADEX-STARKNET-ACCOUNT'] = this.safeString(query, 'account');
+                privateHeaders['PARADEX-STARKNET-SIGNATURE'] = this.safeString(query, 'signature');
+                privateHeaders['PARADEX-TIMESTAMP'] = this.numberToString(this.nonce());
+                privateHeaders['Content-Type'] = 'application/json';
+                privateBody = this.json({
+                    'public_key': this.safeString(query, 'public_key'),
                 });
             }
             else {
-                const token = this.options['authToken'];
-                headers['Authorization'] = 'Bearer ' + token;
-                if (method === 'POST') {
-                    headers['Content-Type'] = 'application/json';
-                    body = this.json(query);
+                const token = this.safeString(this.options, 'authToken');
+                if (token === undefined) {
+                    throw new AuthenticationError(this.id + ' sign() requires an authToken, call authenticateRest() first');
+                }
+                privateHeaders['Authorization'] = 'Bearer ' + token;
+                if ((method === 'POST') || (method === 'PUT') || ((method === 'DELETE') && (pathValue === 'orders/batch'))) {
+                    privateHeaders['Content-Type'] = 'application/json';
+                    privateBody = this.json(query);
                 }
                 else {
                     url = url + '?' + this.urlencode(query);
@@ -2656,11 +4079,13 @@ export default class paradex extends Exchange {
             //         url += '?' + this.urlencode (query);
             //     }
             // }
+            const bodyResolved = privateBody;
+            return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': privateHeaders };
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
-        if (!response) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+        if (response === undefined) {
             return undefined; // fallback to default error handler
         }
         //
@@ -2670,13 +4095,53 @@ export default class paradex extends Exchange {
         //         "message": "User has never called /onboarding endpoint"
         //     }
         //
-        const errorCode = this.safeString(response, 'error');
-        if (errorCode !== undefined) {
-            const feedback = this.id + ' ' + body;
-            this.throwBroadlyMatchedException(this.exceptions['broad'], body, feedback);
-            this.throwExactlyMatchedException(this.exceptions['exact'], errorCode, feedback);
-            throw new ExchangeError(feedback); // unknown message
+        //     {
+        //         "error": "INVALID_REQUEST_PARAMETER",
+        //         "message": "market: FOO-USD-PERP does not exist.",
+        //         "data": { "market": "FOO-USD-PERP does not exist." }
+        //     }
+        //
+        //     {
+        //         "message": "missing or malformed jwt"
+        //     }
+        //
+        let errorCode = this.safeString(response, 'error');
+        let message = this.safeString(response, 'message');
+        if ((errorCode === undefined) && (code === 400)) {
+            //
+            // a batch where every order was rejected, errors are index-aligned with the request
+            //
+            //     {
+            //         "errors": [ { "error": "DUPLICATED_CLIENT_ID", "message": "..." } ],
+            //         "orders": [ null ]
+            //     }
+            //
+            const batchErrors = this.safeList(response, 'errors', []);
+            for (let i = 0; i < batchErrors.length; i++) {
+                const batchErrorCode = this.safeString(batchErrors[i], 'error');
+                if (batchErrorCode !== undefined) {
+                    errorCode = batchErrorCode;
+                    message = this.safeString(batchErrors[i], 'message');
+                    break;
+                }
+            }
         }
-        return undefined;
+        const feedback = this.id + ' ' + body;
+        if (errorCode === undefined) {
+            if ((code >= 400) && (message !== undefined)) {
+                this.throwBroadlyMatchedException(this.exceptions['broad'], message, feedback);
+            }
+            return undefined; // fallback to default error handler
+        }
+        // the broad patterns read the message of a validation failure only, other codes carry free text that could match them by accident
+        if ((errorCode === 'INVALID_REQUEST_PARAMETER') && (message !== undefined)) {
+            // an unknown market fails the validation of the market field, "market: FOO-USD-PERP does not exist."
+            if ((message.indexOf('market') === 0) && (message.indexOf('does not exist') >= 0)) {
+                throw new BadSymbol(feedback);
+            }
+            this.throwBroadlyMatchedException(this.exceptions['broad'], message, feedback);
+        }
+        this.throwExactlyMatchedException(this.exceptions['exact'], errorCode, feedback);
+        throw new ExchangeError(feedback); // unknown message
     }
 }

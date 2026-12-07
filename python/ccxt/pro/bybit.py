@@ -5,22 +5,24 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
-import asyncio
 import hashlib
-from ccxt.base.types import Any, Balances, Bool, Int, Liquidation, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Bool, Int, Liquidation, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
-from typing import List
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import NotSupported
+from ccxt.base.precise import Precise
 
 
 class bybit(ccxt.async_support.bybit):
 
-    def describe(self) -> Any:
-        return self.deep_extend(super(bybit, self).describe(), {
+    def describe(self) -> dict:
+        return self.deep_extend(super(bybit, self).describe(), self.describe_data())
+
+    def describe_data(self) -> dict:
+        return {
             'has': {
                 'ws': True,
                 'createOrderWs': True,
@@ -51,6 +53,7 @@ class bybit(ccxt.async_support.bybit):
                 'watchTradesForSymbols': True,
                 'unWatchTicker': True,
                 'unWatchTickers': True,
+                'unWatchBidsAsks': True,
                 'unWatchOHLCV': True,
                 'unWatchOHLCVForSymbols': True,
                 'unWatchOrderBook': True,
@@ -125,12 +128,12 @@ class bybit(ccxt.async_support.bybit):
                     'name': 'tickers',  # 'tickers' for 24hr statistical ticker or 'tickers_lt' for leverage token ticker
                 },
                 'watchPositions': {
-                    'fetchPositionsSnapshot': True,  # or False
+                    'fetchPositionsSnapshot': True,  # or false
                     'awaitPositionsSnapshot': True,  # whether to wait for the positions snapshot before providing updates
                 },
                 'watchMyTrades': {
                     # filter execType: https://bybit-exchange.github.io/docs/api-explorer/v5/position/execution
-                    'filterExecTypes': [
+                    'execType': [
                         'Trade', 'AdlTrade', 'BustTrade', 'Settle',
                     ],
                 },
@@ -173,58 +176,61 @@ class bybit(ccxt.async_support.bybit):
                 'ping': self.ping,
                 'keepAlive': 18000,
             },
-        })
+        }
 
-    def request_id(self):
+    def request_id(self) -> int:
         self.lock_id()
         requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
         self.options['requestId'] = requestId
         self.unlock_id()
         return requestId
 
-    async def get_url_by_market_type(self, symbol: Str = None, isPrivate=False, method: Str = None, params={}):
-        accessibility = 'private' if isPrivate else 'public'
+    async def get_url_by_market_type(self, symbol: Str = None, isPrivate: Bool = False, method: Str = None, params: dict = {}) -> str:
+        accessibility = 'private' if (isPrivate) else 'public'
+        methodValue = '' if (method is None) else method
         isUsdcSettled = None
         isSpot = None
         type = None
         market = None
+        wsUrls = self.safe_dict(self.urls['api'], 'ws', {})
+        accessibilityUrls = self.safe_dict(wsUrls, accessibility, {})
         url = self.urls['api']['ws']
         if symbol is not None:
             market = self.market(symbol)
             isUsdcSettled = market['settle'] == 'USDC'
-            type = market['type']
+            type = self.safe_string(market, 'type')
         else:
-            type, params = self.handle_market_type_and_params(method, None, params)
+            marketType, paramsMarketType = self.handle_market_type_and_params(methodValue, None, params)
+            type = marketType
             defaultSettle = self.safe_string(self.options, 'defaultSettle')
-            defaultSettle = self.safe_string_2(params, 'settle', 'defaultSettle', defaultSettle)
+            defaultSettle = self.safe_string_2(paramsMarketType, 'settle', 'defaultSettle', defaultSettle)
             isUsdcSettled = (defaultSettle == 'USDC')
         isSpot = (type == 'spot')
         if isPrivate:
             unified = await self.isUnifiedEnabled()
             isUnifiedMargin = self.safe_bool(unified, 0, False)
             isUnifiedAccount = self.safe_bool(unified, 1, False)
-            if isUsdcSettled and not isUnifiedMargin and not isUnifiedAccount:
-                url = url[accessibility]['usdc']
+            if isUsdcSettled and (not isUnifiedMargin) and (not isUnifiedAccount):
+                url = accessibilityUrls['usdc']
             else:
-                url = url[accessibility]['contract']
+                url = accessibilityUrls['contract']
         else:
             if isSpot:
-                url = url[accessibility]['spot']
+                url = accessibilityUrls['spot']
             elif (type == 'swap') or (type == 'future'):
-                subType = None
-                subType, params = self.handle_sub_type_and_params(method, market, params, 'linear')
-                url = url[accessibility][subType]
+                subType = self.handle_sub_type_and_params(methodValue, market, params, 'linear')[0]
+                url = self.safe_string(accessibilityUrls, subType)
             else:
                 # option
-                url = url[accessibility]['option']
-        url = self.implode_hostname(url)
-        return url
+                url = accessibilityUrls['option']
+        urlResolved = self.implode_hostname(url)
+        return urlResolved
 
-    def clean_params(self, params):
-        params = self.omit(params, ['type', 'subType', 'settle', 'defaultSettle', 'unifiedMargin'])
-        return params
+    def clean_params(self, params: dict) -> dict:
+        paramsOmitted = self.omit(params, ['type', 'subType', 'settle', 'defaultSettle', 'unifiedMargin'])
+        return paramsOmitted
 
-    async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params={}):
+    async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
         create a trade order
 
@@ -244,7 +250,7 @@ class bybit(ccxt.async_support.bybit):
         :param boolean [params.isLeverage]: *unified spot only* False then spot trading True then margin trading
         :param str [params.tpslMode]: *contract only* 'full' or 'partial'
         :param str [params.mmp]: *option only* market maker protection
-        :param str [params.triggerDirection]: *contract only* the direction for trigger orders, 'above' or 'below'
+        :param str [params.triggerDirection]: *contract only* the direction for trigger orders, 'ascending' or 'descending'
         :param float [params.triggerPrice]: The price at which a trigger order is triggered at
         :param float [params.stopLossPrice]: The price at which a stop loss order is triggered at
         :param float [params.takeProfitPrice]: The price at which a take profit order is triggered at
@@ -256,12 +262,13 @@ class bybit(ccxt.async_support.bybit):
         :param str [params.trailingTriggerPrice]: the price to trigger a trailing order, default uses the price argument
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         orderRequest = self.create_order_request(symbol, type, side, amount, price, params, True)
-        url = self.urls['api']['ws']['private']['trade']
+        url = self.implode_hostname(self.safe_string(self.urls['api']['ws']['private'], 'trade', ''))
         await self.authenticate(url)
         requestId = str(self.request_id())
-        request: dict = {
+        request = {
             'op': 'order.create',
             'reqId': requestId,
             'args': [
@@ -269,12 +276,12 @@ class bybit(ccxt.async_support.bybit):
             ],
             'header': {
                 'X-BAPI-TIMESTAMP': str(self.milliseconds()),
-                'X-BAPI-RECV-WINDOW': str(self.options['recvWindow']),
+                'X-BAPI-RECV-WINDOW': self.number_to_string(self.options['recvWindow']),
             },
         }
         return await self.watch(url, requestId, request, requestId, True)
 
-    async def edit_order_ws(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params={}):
+    async def edit_order_ws(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
         edit a trade order
 
@@ -300,12 +307,13 @@ class bybit(ccxt.async_support.bybit):
         :param str [params.tpTriggerby]: 'IndexPrice', 'MarkPrice' or 'LastPrice', default is 'LastPrice', required if no initial value for takeProfit
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         orderRequest = self.edit_order_request(id, symbol, type, side, amount, price, params)
-        url = self.urls['api']['ws']['private']['trade']
+        url = self.implode_hostname(self.safe_string(self.urls['api']['ws']['private'], 'trade', ''))
         await self.authenticate(url)
         requestId = str(self.request_id())
-        request: dict = {
+        request = {
             'op': 'order.amend',
             'reqId': requestId,
             'args': [
@@ -313,12 +321,12 @@ class bybit(ccxt.async_support.bybit):
             ],
             'header': {
                 'X-BAPI-TIMESTAMP': str(self.milliseconds()),
-                'X-BAPI-RECV-WINDOW': str(self.options['recvWindow']),
+                'X-BAPI-RECV-WINDOW': self.number_to_string(self.options['recvWindow']),
             },
         }
         return await self.watch(url, requestId, request, requestId, True)
 
-    async def cancel_order_ws(self, id: str, symbol: Str = None, params={}):
+    async def cancel_order_ws(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         cancels an open order
 
@@ -332,16 +340,17 @@ class bybit(ccxt.async_support.bybit):
         :param str [params.orderFilter]: *spot only* 'Order' or 'StopOrder' or 'tpslOrder'
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         if symbol is None:
             raise ArgumentsRequired(self.id + ' cancelOrderWs() requires a symbol argument')
         orderRequest = self.cancel_order_request(id, symbol, params)
-        url = self.urls['api']['ws']['private']['trade']
+        url = self.implode_hostname(self.safe_string(self.urls['api']['ws']['private'], 'trade', ''))
         await self.authenticate(url)
         requestId = str(self.request_id())
         if 'orderFilter' in orderRequest:
             del orderRequest['orderFilter']
-        request: dict = {
+        request = {
             'op': 'order.cancel',
             'reqId': requestId,
             'args': [
@@ -349,12 +358,12 @@ class bybit(ccxt.async_support.bybit):
             ],
             'header': {
                 'X-BAPI-TIMESTAMP': str(self.milliseconds()),
-                'X-BAPI-RECV-WINDOW': str(self.options['recvWindow']),
+                'X-BAPI-RECV-WINDOW': self.number_to_string(self.options['recvWindow']),
             },
         }
         return await self.watch(url, requestId, request, requestId, True)
 
-    async def watch_ticker(self, symbol: str, params={}) -> Ticker:
+    async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
 
@@ -365,21 +374,21 @@ class bybit(ccxt.async_support.bybit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        messageHash = 'ticker:' + symbol
-        url = await self.get_url_by_market_type(symbol, False, 'watchTicker', params)
-        params = self.clean_params(params)
-        options = self.safe_value(self.options, 'watchTicker', {})
+        symbolValue = self.safe_string(market, 'symbol', '')
+        messageHash = 'ticker:' + symbolValue
+        url = await self.get_url_by_market_type(symbolValue, False, 'watchTicker', params)
+        paramsValue = self.clean_params(params)
+        options = self.safe_dict(self.options, 'watchTicker', {})
         topic = self.safe_string(options, 'name', 'tickers')
-        if not market['spot'] and topic != 'tickers':
+        if (not self.safe_bool(market, 'spot', False)) and topic != 'tickers':
             raise BadRequest(self.id + ' watchTicker() only supports name tickers for contract markets')
-        topic += '.' + market['id']
-        topics = [topic]
-        return await self.watch_topics(url, [messageHash], topics, params)
+        topics = [topic + '.' + self.safe_string(market, 'id', '')]
+        return await self.watch_topics(url, [messageHash], topics, paramsValue)
 
-    async def watch_tickers(self, symbols: Strings = None, params={}) -> Tickers:
+    async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
 
@@ -390,27 +399,30 @@ class bybit(ccxt.async_support.bybit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
+        if self.markets is None:
+            await self.load_markets()
+        symbolsValue = self.market_symbols(symbols, None, False)
         messageHashes = []
-        url = await self.get_url_by_market_type(symbols[0], False, 'watchTickers', params)
-        params = self.clean_params(params)
-        options = self.safe_value(self.options, 'watchTickers', {})
+        url = await self.get_url_by_market_type(symbolsValue[0], False, 'watchTickers', params)
+        paramsValue = self.clean_params(params)
+        options = self.safe_dict(self.options, 'watchTickers', {})
         topic = self.safe_string(options, 'name', 'tickers')
-        marketIds = self.market_ids(symbols)
+        marketIds = self.market_ids(symbolsValue)
         topics = []
         for i in range(0, len(marketIds)):
-            marketId = marketIds[i]
+            marketId = self.safe_string(marketIds, i, '')
             topics.append(topic + '.' + marketId)
-            messageHashes.append('ticker:' + symbols[i])
-        ticker = await self.watch_topics(url, messageHashes, topics, params)
+            messageHashes.append('ticker:' + self.safe_string(symbolsValue, i, ''))
+        ticker = await self.watch_topics(url, messageHashes, topics, paramsValue)
         if self.newUpdates:
-            result: dict = {}
-            result[ticker['symbol']] = ticker
+            result = {}
+            tickerSymbol = self.safe_string(ticker, 'symbol')
+            if tickerSymbol is not None:
+                result[tickerSymbol] = ticker
             return result
-        return self.filter_by_array(self.tickers, 'symbol', symbols)
+        return self.filter_by_array(self.tickers, 'symbol', symbolsValue)
 
-    async def un_watch_tickers(self, symbols: Strings = None, params={}) -> Any:
+    async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> object:
         """
         unWatches a price ticker
 
@@ -421,24 +433,25 @@ class bybit(ccxt.async_support.bybit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
-        options = self.safe_value(self.options, 'watchTickers', {})
+        if self.markets is None:
+            await self.load_markets()
+        symbolsValue = self.market_symbols(symbols, None, False)
+        options = self.safe_dict(self.options, 'watchTickers', {})
         topic = self.safe_string(options, 'name', 'tickers')
         messageHashes = []
         subMessageHashes = []
-        marketIds = self.market_ids(symbols)
+        marketIds = self.market_ids(symbolsValue)
         topics = []
         for i in range(0, len(marketIds)):
-            marketId = marketIds[i]
-            symbol = symbols[i]
+            marketId = self.safe_string(marketIds, i, '')
+            symbol = symbolsValue[i]
             topics.append(topic + '.' + marketId)
             subMessageHashes.append('ticker:' + symbol)
             messageHashes.append('unsubscribe:ticker:' + symbol)
-        url = await self.get_url_by_market_type(symbols[0], False, 'watchTickers', params)
-        return await self.un_watch_topics(url, 'ticker', symbols, messageHashes, subMessageHashes, topics, params)
+        url = await self.get_url_by_market_type(symbolsValue[0], False, 'watchTickers', params)
+        return await self.un_watch_topics(url, 'ticker', symbolsValue, messageHashes, subMessageHashes, topics, params)
 
-    async def un_watch_ticker(self, symbol: str, params={}) -> Any:
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches a price ticker
 
@@ -449,10 +462,9 @@ class bybit(ccxt.async_support.bybit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        await self.load_markets()
         return await self.un_watch_tickers([symbol], params)
 
-    def handle_ticker(self, client: Client, message):
+    def handle_ticker(self, client: Client, message: dict):
         #
         # linear
         #     {
@@ -571,23 +583,28 @@ class bybit(ccxt.async_support.bybit):
         updateType = self.safe_string(message, 'type', '')
         data = self.safe_dict(message, 'data', {})
         isSpot = self.safe_string(data, 'usdIndexPrice') is not None
-        type = 'spot' if isSpot else 'contract'
-        symbol = None
-        parsed = None
-        if (updateType == 'snapshot'):
-            parsed = self.parse_ticker(data)
-            symbol = parsed['symbol']
-        elif updateType == 'delta':
+        type = 'contract'
+        if isSpot:
+            type = 'spot'
+        if (updateType != 'snapshot') and (updateType != 'delta'):
+            return
+        symbol = ''
+        tickerInput = data
+        if updateType == 'delta':
             topicParts = topic.split('.')
             topicLength = len(topicParts)
             marketId = self.safe_string(topicParts, topicLength - 1)
             market = self.safe_market(marketId, None, None, type)
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol', '')
             # update the info in place
             ticker = self.safe_dict(self.tickers, symbol, {})
             rawTicker = self.safe_dict(ticker, 'info', {})
-            merged = self.extend(rawTicker, data)
-            parsed = self.parse_ticker(merged)
+            tickerInput = self.extend(rawTicker, data)
+        parsed = self.parse_ticker(self.extend({}, tickerInput))
+        if updateType == 'snapshot':
+            symbol = self.safe_string(parsed, 'symbol', '')
+        if symbol == '':
+            return
         timestamp = self.safe_integer(message, 'ts')
         parsed['timestamp'] = timestamp
         parsed['datetime'] = self.iso8601(timestamp)
@@ -595,7 +612,7 @@ class bybit(ccxt.async_support.bybit):
         messageHash = 'ticker:' + symbol
         client.resolve(self.tickers[symbol], messageHash)
 
-    async def watch_bids_asks(self, symbols: Strings = None, params={}) -> Tickers:
+    async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         watches best bid & ask for symbols
 
@@ -605,31 +622,58 @@ class bybit(ccxt.async_support.bybit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
+        if self.markets is None:
+            await self.load_markets()
+        symbolsValue = self.market_symbols(symbols, None, False)
         messageHashes = []
-        url = await self.get_url_by_market_type(symbols[0], False, 'watchBidsAsks', params)
-        params = self.clean_params(params)
-        marketIds = self.market_ids(symbols)
+        url = await self.get_url_by_market_type(symbolsValue[0], False, 'watchBidsAsks', params)
+        paramsValue = self.clean_params(params)
+        marketIds = self.market_ids(symbolsValue)
         topics = []
         for i in range(0, len(marketIds)):
-            marketId = marketIds[i]
+            marketId = self.safe_string(marketIds, i, '')
             topic = 'orderbook.1.' + marketId
             topics.append(topic)
-            messageHashes.append('bidask:' + symbols[i])
-        ticker = await self.watch_topics(url, messageHashes, topics, params)
+            messageHashes.append('bidask:' + self.safe_string(symbolsValue, i, ''))
+        ticker = await self.watch_topics(url, messageHashes, topics, paramsValue)
         if self.newUpdates:
             return ticker
-        return self.filter_by_array(self.bidsasks, 'symbol', symbols)
+        return self.filter_by_array(self.bidsasks, 'symbol', symbolsValue)
 
-    def parse_ws_bid_ask(self, orderbook, market=None):
+    async def un_watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> object:
+        """
+        unWatches best bid & ask for symbols
+
+        https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook
+
+        :param str[] symbols: unified symbol of the market to fetch the ticker for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolsValue = self.market_symbols(symbols, None, False)
+        messageHashes = []
+        subMessageHashes = []
+        marketIds = self.market_ids(symbolsValue)
+        topics = []
+        for i in range(0, len(marketIds)):
+            marketId = self.safe_string(marketIds, i, '')
+            symbol = symbolsValue[i]
+            topics.append('orderbook.1.' + marketId)
+            subMessageHashes.append('bidask:' + symbol)
+            messageHashes.append('unsubscribe:bidask:' + symbol)
+        url = await self.get_url_by_market_type(symbolsValue[0], False, 'watchBidsAsks', params)
+        return await self.un_watch_topics(url, 'bidsasks', symbolsValue, messageHashes, subMessageHashes, topics, params)
+
+    def parse_ws_bid_ask(self, orderbook: object, market: Market = None) -> Ticker:
         timestamp = self.safe_integer(orderbook, 'timestamp')
         bids = self.sort_by(self.aggregate(orderbook['bids']), 0)
         asks = self.sort_by(self.aggregate(orderbook['asks']), 0)
         bestBid = self.safe_list(bids, 0, [])
         bestAsk = self.safe_list(asks, 0, [])
         return self.safe_ticker({
-            'symbol': market['symbol'],
+            'symbol': self.safe_string(market, 'symbol'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'ask': self.safe_number(bestAsk, 0),
@@ -639,7 +683,7 @@ class bybit(ccxt.async_support.bybit):
             'info': orderbook,
         }, market)
 
-    async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params={}) -> List[list]:
+    async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
@@ -651,13 +695,14 @@ class bybit(ccxt.async_support.bybit):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns int[][]: A list of candles ordered, open, high, low, close, volume
+        :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         params['callerMethodName'] = 'watchOHLCV'
         result = await self.watch_ohlcv_for_symbols([[symbol, timeframe]], since, limit, params)
-        return result[symbol][timeframe]
+        bySymbol = result[symbol]
+        return bySymbol[timeframe]
 
-    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: List[List[str]], since: Int = None, limit: Int = None, params={}):
+    async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}):
         """
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
@@ -668,31 +713,33 @@ class bybit(ccxt.async_support.bybit):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: A list of candles ordered, open, high, low, close, volume
+        :returns dict: A list of candles ordered as timestamp, open, high, low, close, volume
         """
-        await self.load_markets()
-        symbols = self.get_list_from_object_values(symbolsAndTimeframes, 0)
+        if self.markets is None:
+            await self.load_markets()
+        symbols = self.get_list_from_array_index(symbolsAndTimeframes, 0)
         marketSymbols = self.market_symbols(symbols, None, False, True, True)
         firstSymbol = marketSymbols[0]
         url = await self.get_url_by_market_type(firstSymbol, False, 'watchOHLCVForSymbols', params)
         rawHashes = []
         messageHashes = []
         for i in range(0, len(symbolsAndTimeframes)):
-            data = symbolsAndTimeframes[i]
-            symbolString = self.safe_string(data, 0)
-            market = self.market(symbolString)
-            symbolString = market['symbol']
-            unfiedTimeframe = self.safe_string(data, 1)
+            data = self.safe_list(symbolsAndTimeframes, i)
+            market = self.market(self.safe_string(data, 0, ''))
+            symbolString = self.safe_string(market, 'symbol', '')
+            unfiedTimeframe = self.safe_string(data, 1, '')
             timeframeId = self.safe_string(self.timeframes, unfiedTimeframe, unfiedTimeframe)
-            rawHashes.append('kline.' + timeframeId + '.' + market['id'])
+            marketId = self.safe_string(market, 'id', '')
+            rawHashes.append('kline.' + timeframeId + '.' + marketId)
             messageHashes.append('ohlcv::' + symbolString + '::' + unfiedTimeframe)
         symbol, timeframe, stored = await self.watch_topics(url, messageHashes, rawHashes, params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = stored.getLimit(symbol, limit)
-        filtered = self.filter_by_since_limit(stored, since, limit, 0, True)
+            limitResolved = stored.getLimit(symbol, limit)
+        filtered = self.filter_by_since_limit(stored, since, limitResolved, 0, True)
         return self.create_ohlcv_object(symbol, timeframe, filtered)
 
-    async def un_watch_ohlcv_for_symbols(self, symbolsAndTimeframes: List[List[str]], params={}) -> Any:
+    async def un_watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], params: dict = {}) -> object:
         """
         unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
@@ -701,10 +748,11 @@ class bybit(ccxt.async_support.bybit):
 
         :param str[][] symbolsAndTimeframes: array of arrays containing unified symbols and timeframes to fetch OHLCV data for, example [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: A list of candles ordered, open, high, low, close, volume
+        :returns dict: A list of candles ordered as timestamp, open, high, low, close, volume
         """
-        await self.load_markets()
-        symbols = self.get_list_from_object_values(symbolsAndTimeframes, 0)
+        if self.markets is None:
+            await self.load_markets()
+        symbols = self.get_list_from_array_index(symbolsAndTimeframes, 0)
         marketSymbols = self.market_symbols(symbols, None, False, True, True)
         firstSymbol = marketSymbols[0]
         url = await self.get_url_by_market_type(firstSymbol, False, 'watchOHLCVForSymbols', params)
@@ -712,13 +760,13 @@ class bybit(ccxt.async_support.bybit):
         subMessageHashes = []
         messageHashes = []
         for i in range(0, len(symbolsAndTimeframes)):
-            data = symbolsAndTimeframes[i]
-            symbolString = self.safe_string(data, 0)
-            market = self.market(symbolString)
-            symbolString = market['symbol']
-            unfiedTimeframe = self.safe_string(data, 1)
+            data = self.safe_list(symbolsAndTimeframes, i)
+            market = self.market(self.safe_string(data, 0, ''))
+            symbolString = self.safe_string(market, 'symbol', '')
+            unfiedTimeframe = self.safe_string(data, 1, '')
             timeframeId = self.safe_string(self.timeframes, unfiedTimeframe, unfiedTimeframe)
-            rawHashes.append('kline.' + timeframeId + '.' + market['id'])
+            marketId = self.safe_string(market, 'id', '')
+            rawHashes.append('kline.' + timeframeId + '.' + marketId)
             subMessageHashes.append('ohlcv::' + symbolString + '::' + unfiedTimeframe)
             messageHashes.append('unsubscribe::ohlcv::' + symbolString + '::' + unfiedTimeframe)
         subExtension = {
@@ -726,7 +774,7 @@ class bybit(ccxt.async_support.bybit):
         }
         return await self.un_watch_topics(url, 'ohlcv', symbols, messageHashes, subMessageHashes, rawHashes, params, subExtension)
 
-    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params={}) -> Any:
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
         """
         unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
@@ -736,12 +784,12 @@ class bybit(ccxt.async_support.bybit):
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns int[][]: A list of candles ordered, open, high, low, close, volume
+        :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         params['callerMethodName'] = 'watchOHLCV'
         return await self.un_watch_ohlcv_for_symbols([[symbol, timeframe]], params)
 
-    def handle_ohlcv(self, client: Client, message):
+    def handle_ohlcv(self, client: Client, message: dict):
         #
         #     {
         #         "topic": "kline.5.BTCUSDT",
@@ -756,7 +804,7 @@ class bybit(ccxt.async_support.bybit):
         #                 "low": "16608",
         #                 "volume": "2.081",
         #                 "turnover": "34666.4005",
-        #                 "confirm": False,
+        #                 "confirm": false,
         #                 "timestamp": 1672324988882
         #             }
         #         ],
@@ -764,21 +812,24 @@ class bybit(ccxt.async_support.bybit):
         #         "type": "snapshot"
         #     }
         #
-        data = self.safe_value(message, 'data', {})
-        topic = self.safe_string(message, 'topic')
+        data = self.safe_list(message, 'data', [])
+        topic = self.safe_string(message, 'topic', '')
         topicParts = topic.split('.')
         topicLength = len(topicParts)
         timeframeId = self.safe_string(topicParts, 1)
         timeframe = self.find_timeframe(timeframeId)
+        if timeframe is None:
+            return
         marketId = self.safe_string(topicParts, topicLength - 1)
         isSpot = client.url.find('spot') > -1
-        marketType = 'spot' if isSpot else 'contract'
+        marketType = 'contract'
+        if isSpot:
+            marketType = 'spot'
         market = self.safe_market(marketId, None, None, marketType)
-        symbol = market['symbol']
-        ohlcvsByTimeframe = self.safe_value(self.ohlcvs, symbol)
-        if ohlcvsByTimeframe is None:
+        symbol = self.safe_string(market, 'symbol', '')
+        if not (symbol in self.ohlcvs):
             self.ohlcvs[symbol] = {}
-        if self.safe_value(ohlcvsByTimeframe, timeframe) is None:
+        if self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe) is None:
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
             self.ohlcvs[symbol][timeframe] = ArrayCacheByTimestamp(limit)
         stored = self.ohlcvs[symbol][timeframe]
@@ -789,7 +840,7 @@ class bybit(ccxt.async_support.bybit):
         resolveData = [symbol, timeframe, stored]
         client.resolve(resolveData, messageHash)
 
-    def parse_ws_ohlcv(self, ohlcv, market=None) -> list:
+    def parse_ws_ohlcv(self, ohlcv: object, market: Market = None) -> list:
         #
         #     {
         #         "start": 1670363160000,
@@ -801,11 +852,14 @@ class bybit(ccxt.async_support.bybit):
         #         "low": "16987.5",
         #         "volume": "23.511",
         #         "turnover": "399396.344",
-        #         "confirm": False,
+        #         "confirm": false,
         #         "timestamp": 1670363219614
         #     }
         #
-        volumeIndex = 'turnover' if (market['inverse']) else 'volume'
+        isInverse = self.safe_bool(market, 'inverse', False)
+        volumeIndex = 'volume'
+        if isInverse:
+            volumeIndex = 'turnover'
         return [
             self.safe_integer(ohlcv, 'start'),
             self.safe_number(ohlcv, 'open'),
@@ -815,7 +869,7 @@ class bybit(ccxt.async_support.bybit):
             self.safe_number(ohlcv, volumeIndex),
         ]
 
-    async def watch_order_book(self, symbol: str, limit: Int = None, params={}) -> OrderBook:
+    async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
 
@@ -824,11 +878,11 @@ class bybit(ccxt.async_support.bybit):
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return.
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>` indexed by market symbols
+        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
         return await self.watch_order_book_for_symbols([symbol], limit, params)
 
-    async def watch_order_book_for_symbols(self, symbols: List[str], limit: Int = None, params={}) -> OrderBook:
+    async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
         watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
 
@@ -837,42 +891,43 @@ class bybit(ccxt.async_support.bybit):
         :param str[] symbols: unified array of symbols
         :param int [limit]: the maximum amount of order book entries to return.
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>` indexed by market symbols
+        :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         symbolsLength = len(symbols)
         if symbolsLength == 0:
             raise ArgumentsRequired(self.id + ' watchOrderBookForSymbols() requires a non-empty array of symbols')
-        symbols = self.market_symbols(symbols)
-        url = await self.get_url_by_market_type(symbols[0], False, 'watchOrderBook', params)
-        params = self.clean_params(params)
-        market = self.market(symbols[0])
-        if limit is None:
-            limit = 50
-            if market['option']:
-                limit = 100
-        else:
+        symbolsNormalized = self.market_symbols(symbols)
+        url = await self.get_url_by_market_type(symbolsNormalized[0], False, 'watchOrderBook', params)
+        paramsValue = self.clean_params(params)
+        market = self.market(symbolsNormalized[0])
+        if limit is not None:
             limits = {
                 'spot': [1, 50, 200, 1000],
                 'option': [25, 100],
                 'default': [1, 50, 200, 1000],
             }
-            selectedLimits = self.safe_list_2(limits, market['type'], 'default')
+            selectedLimits = self.safe_list_2(limits, market['type'], 'default', [])
             if not self.in_array(limit, selectedLimits):
-                raise BadRequest(self.id + ' watchOrderBookForSymbols(): for ' + market['type'] + ' markets limit can be one of: ' + self.json(selectedLimits))
+                raise BadRequest(self.id + ' watchOrderBookForSymbols(): for ' + self.safe_string(market, 'type', '') + ' markets limit can be one of: ' + self.json(selectedLimits))
+        limitParam = self.safe_integer({'limit': limit}, 'limit')
+        limitDefault = 100 if (self.safe_bool(market, 'option', False)) else 50
+        limitValue = limitDefault if (limitParam is None) else limitParam
+        topicPrefix = 'orderbook.' + str(limitValue) + '.'
         topics = []
         messageHashes = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
-            marketId = self.market_id(symbol)
-            topic = 'orderbook.' + str(limit) + '.' + marketId
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
+            marketId = self.safe_string(self.market(symbol), 'id', '')
+            topic = topicPrefix + marketId
             topics.append(topic)
             messageHash = 'orderbook:' + symbol
             messageHashes.append(messageHash)
-        orderbook = await self.watch_topics(url, messageHashes, topics, params)
+        orderbook = await self.watch_topics(url, messageHashes, topics, paramsValue)
         return orderbook.limit()
 
-    async def un_watch_order_book_for_symbols(self, symbols: List[str], params={}) -> Any:
+    async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
         """
         unsubscribe from the orderbook channel
 
@@ -881,33 +936,35 @@ class bybit(ccxt.async_support.bybit):
         :param str[] symbols: unified symbol of the market to unwatch the trades for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.limit]: orderbook limit, default is None
-        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>` indexed by market symbols
+        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, False)
         channel = 'orderbook.'
-        limit = self.safe_integer(params, 'limit')
-        if limit is not None:
-            params = self.omit(params, 'limit')
-        else:
-            firstMarket = self.market(symbols[0])
-            limit = 50 if firstMarket['spot'] else 500
+        limitParam = self.safe_integer(params, 'limit')
+        paramsOmitted = self.omit(params, 'limit') if (limitParam is not None) else params
+        defaultLimit = 500
+        if limitParam is None:
+            firstMarket = self.market(symbolsNormalized[0])
+            defaultLimit = 50 if (self.safe_bool(firstMarket, 'spot', False)) else 500
+        limit = defaultLimit if (limitParam is None) else limitParam
         channel += str(limit)
         subMessageHashes = []
         messageHashes = []
         topics = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             market = self.market(symbol)
-            marketId = market['id']
+            marketId = self.safe_string(market, 'id', '')
             topic = channel + '.' + marketId
             messageHashes.append('unsubscribe:orderbook:' + symbol)
             subMessageHashes.append('orderbook:' + symbol)
             topics.append(topic)
-        url = await self.get_url_by_market_type(symbols[0], False, 'watchOrderBook', params)
-        return await self.un_watch_topics(url, 'orderbook', symbols, messageHashes, subMessageHashes, topics, params)
+        url = await self.get_url_by_market_type(symbolsNormalized[0], False, 'watchOrderBook', paramsOmitted)
+        return await self.un_watch_topics(url, 'orderbook', symbolsNormalized, messageHashes, subMessageHashes, topics, paramsOmitted)
 
-    async def un_watch_order_book(self, symbol: str, params={}) -> Any:
+    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
         unsubscribe from the orderbook channel
 
@@ -916,12 +973,11 @@ class bybit(ccxt.async_support.bybit):
         :param str symbol: symbol of the market to unwatch the trades for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.limit]: orderbook limit, default is None
-        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>` indexed by market symbols
+        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        await self.load_markets()
         return await self.un_watch_order_book_for_symbols([symbol], params)
 
-    def handle_order_book(self, client: Client, message):
+    def handle_order_book(self, client: Client, message: dict):
         #
         #     {
         #         "topic": "orderbook.50.BTCUSDT",
@@ -955,16 +1011,18 @@ class bybit(ccxt.async_support.bybit):
         #         }
         #     }
         #
-        topic = self.safe_string(message, 'topic')
-        limit = topic.split('.')[1]
+        topic = self.safe_string(message, 'topic', '')
+        limit = self.safe_string(topic.split('.'), 1)
         isSpot = client.url.find('spot') >= 0
         type = self.safe_string(message, 'type')
         isSnapshot = (type == 'snapshot')
         data = self.safe_dict(message, 'data', {})
         marketId = self.safe_string(data, 's')
-        marketType = 'spot' if isSpot else 'contract'
+        marketType = 'contract'
+        if isSpot:
+            marketType = 'spot'
         market = self.safe_market(marketId, None, None, marketType)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         timestamp = self.safe_integer(message, 'ts')
         if not (symbol in self.orderbooks):
             self.orderbooks[symbol] = self.order_book()
@@ -985,20 +1043,20 @@ class bybit(ccxt.async_support.bybit):
         client.resolve(orderbook, messageHash)
         if limit == '1':
             bidask = self.parse_ws_bid_ask(self.orderbooks[symbol], market)
-            newBidsAsks: dict = {}
+            newBidsAsks = {}
             newBidsAsks[symbol] = bidask
             self.bidsasks[symbol] = bidask
             client.resolve(newBidsAsks, 'bidask:' + symbol)
 
-    def handle_delta(self, bookside, delta):
-        bidAsk = self.parse_bid_ask(delta, 0, 1)
+    def handle_delta(self, bookside: object, delta: object):
+        bidAsk = self.parse_order_book_bid_ask(delta, 0, 1)
         bookside.storeArray(bidAsk)
 
-    def handle_deltas(self, bookside, deltas):
+    def handle_deltas(self, bookside: object, deltas: list[object]):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
-    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params={}) -> List[Trade]:
+    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         watches information on multiple trades made in a market
 
@@ -1012,7 +1070,7 @@ class bybit(ccxt.async_support.bybit):
         """
         return await self.watch_trades_for_symbols([symbol], since, limit, params)
 
-    async def watch_trades_for_symbols(self, symbols: List[str], since: Int = None, limit: Int = None, params={}) -> List[Trade]:
+    async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a list of symbols
 
@@ -1024,30 +1082,33 @@ class bybit(ccxt.async_support.bybit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        await self.load_markets()
-        symbols = self.market_symbols(symbols)
-        symbolsLength = len(symbols)
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
+        symbolsLength = len(symbolsNormalized)
         if symbolsLength == 0:
             raise ArgumentsRequired(self.id + ' watchTradesForSymbols() requires a non-empty array of symbols')
-        params = self.clean_params(params)
-        url = await self.get_url_by_market_type(symbols[0], False, 'watchTrades', params)
+        paramsValue = self.clean_params(params)
+        url = await self.get_url_by_market_type(symbolsNormalized[0], False, 'watchTrades', paramsValue)
         topics = []
         messageHashes = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             market = self.market(symbol)
-            topic = 'publicTrade.' + market['id']
+            marketId = self.safe_string(market, 'id', '')
+            topic = 'publicTrade.' + marketId
             topics.append(topic)
             messageHash = 'trade:' + symbol
             messageHashes.append(messageHash)
-        trades = await self.watch_topics(url, messageHashes, topics, params)
+        trades = await self.watch_topics(url, messageHashes, topics, paramsValue)
+        first = self.safe_dict(trades, 0)
+        tradeSymbol = self.safe_string(first, 'symbol')
+        limitResolved = limit
         if self.newUpdates:
-            first = self.safe_value(trades, 0)
-            tradeSymbol = self.safe_string(first, 'symbol')
-            limit = trades.getLimit(tradeSymbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+            limitResolved = trades.getLimit(tradeSymbol, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
-    async def un_watch_trades_for_symbols(self, symbols: List[str], params={}) -> Any:
+    async def un_watch_trades_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
         """
         unsubscribe from the trades channel
 
@@ -1057,23 +1118,25 @@ class bybit(ccxt.async_support.bybit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns any: status of the unwatch request
         """
-        await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False, True)
-        url = await self.get_url_by_market_type(symbols[0], False, 'unWatchTradesForSymbols', params)
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, False, True)
+        url = await self.get_url_by_market_type(symbolsNormalized[0], False, 'unWatchTradesForSymbols', params)
         messageHashes = []
         topics = []
         subMessageHashes = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             market = self.market(symbol)
-            topic = 'publicTrade.' + market['id']
+            marketId = self.safe_string(market, 'id', '')
+            topic = 'publicTrade.' + marketId
             topics.append(topic)
             messageHash = 'unsubscribe:trade:' + symbol
             messageHashes.append(messageHash)
             subMessageHashes.append('trade:' + symbol)
-        return await self.un_watch_topics(url, 'trades', symbols, messageHashes, subMessageHashes, topics, params)
+        return await self.un_watch_topics(url, 'trades', symbolsNormalized, messageHashes, subMessageHashes, topics, params)
 
-    async def un_watch_trades(self, symbol: str, params={}) -> Any:
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
         unsubscribe from the trades channel
 
@@ -1083,10 +1146,9 @@ class bybit(ccxt.async_support.bybit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns any: status of the unwatch request
         """
-        await self.load_markets()
         return await self.un_watch_trades_for_symbols([symbol], params)
 
-    def handle_trades(self, client: Client, message):
+    def handle_trades(self, client: Client, message: dict):
         #
         #     {
         #         "topic": "publicTrade.BTCUSDT",
@@ -1101,20 +1163,22 @@ class bybit(ccxt.async_support.bybit):
         #                 "p": "16578.50",
         #                 "L": "PlusTick",
         #                 "i": "20f43950-d8dd-5b31-9112-a178eb6023af",
-        #                 "BT": False
+        #                 "BT": false
         #             }
         #         ]
         #     }
         #
-        data = self.safe_value(message, 'data', {})
-        topic = self.safe_string(message, 'topic')
+        data = self.safe_list(message, 'data', [])
+        topic = self.safe_string(message, 'topic', '')
         trades = data
         parts = topic.split('.')
         isSpot = client.url.find('spot') >= 0
-        marketType = 'spot' if (isSpot) else 'contract'
+        marketType = 'contract'
+        if isSpot:
+            marketType = 'spot'
         marketId = self.safe_string(parts, 1)
         market = self.safe_market(marketId, None, None, marketType)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         stored = self.safe_value(self.trades, symbol)
         if stored is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
@@ -1126,7 +1190,7 @@ class bybit(ccxt.async_support.bybit):
         messageHash = 'trade' + ':' + symbol
         client.resolve(stored, messageHash)
 
-    def parse_ws_trade(self, trade, market=None):
+    def parse_ws_trade(self, trade: dict, market: Market = None) -> Trade:
         #
         # public
         #    {
@@ -1137,7 +1201,7 @@ class bybit(ccxt.async_support.bybit):
         #         "p": "16578.50",
         #         "L": "PlusTick",
         #         "i": "20f43950-d8dd-5b31-9112-a178eb6023af",
-        #         "BT": False
+        #         "BT": false
         #     }
         #
         # spot private
@@ -1154,27 +1218,30 @@ class bybit(ccxt.async_support.bybit):
         #         "O": "1238225004531834368",
         #         "a": "533287",
         #         "A": "642908",
-        #         "m": False,
+        #         "m": false,
         #         "S": "BUY"
         #     }
         #
         id = self.safe_string_n(trade, ['i', 'T', 'v'])
-        isContract = ('BT' in trade)
-        marketType = 'contract' if isContract else 'spot'
+        isContract = (self.safe_bool(trade, 'BT') is not None)
+        marketType = 'spot'
+        if isContract:
+            marketType = 'contract'
         if market is not None:
-            marketType = market['type']
+            marketType = self.safe_string(market, 'type', marketType)
         marketId = self.safe_string(trade, 's')
-        market = self.safe_market(marketId, market, None, marketType)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market, None, marketType)
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         timestamp = self.safe_integer_2(trade, 't', 'T')
         side = self.safe_string_lower(trade, 'S')
         takerOrMaker = None
-        m = self.safe_value(trade, 'm')
         if side is None:
-            side = 'buy' if m else 'sell'
+            side = 'sell'
+            if self.safe_bool(trade, 'm', False):
+                side = 'buy'
         else:
             # spot private
-            takerOrMaker = m
+            takerOrMaker = self.safe_value(trade, 'm')
         price = self.safe_string(trade, 'p')
         amount = self.safe_string_2(trade, 'q', 'v')
         orderId = self.safe_string(trade, 'o')
@@ -1192,9 +1259,9 @@ class bybit(ccxt.async_support.bybit):
             'amount': amount,
             'cost': None,
             'fee': None,
-        }, market)
+        }, marketResolved)
 
-    def get_private_type(self, url):
+    def get_private_type(self, url: str) -> str:
         if url.find('spot') >= 0:
             return 'spot'
         elif url.find('v5/private') >= 0:
@@ -1202,7 +1269,7 @@ class bybit(ccxt.async_support.bybit):
         else:
             return 'usdc'
 
-    async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Trade]:
+    async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         watches information on multiple trades made by the user
 
@@ -1219,28 +1286,30 @@ class bybit(ccxt.async_support.bybit):
         """
         method = 'watchMyTrades'
         messageHash = 'myTrades'
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
+        symbolResolved = None
         if symbol is not None:
-            symbol = self.symbol(symbol)
-            messageHash += ':' + symbol
-        url = await self.get_url_by_market_type(symbol, True, method, params)
+            symbolResolved = self.symbol(symbol)
+            messageHash += ':' + symbolResolved
+        url = await self.get_url_by_market_type(symbolResolved, True, method, params)
         await self.authenticate(url)
-        topicByMarket: dict = {
-            'spot': 'ticketInfo',
-            'unified': 'execution',
-            'usdc': 'user.openapi.perp.trade',
-        }
-        topic = self.safe_value(topicByMarket, self.get_private_type(url))
-        executionFast = False
-        executionFast, params = self.handle_option_and_params(params, 'watchMyTrades', 'executionFast', False)
+        privateType = self.get_private_type(url)
+        topic = 'execution'
+        if privateType == 'spot':
+            topic = 'ticketInfo'
+        elif privateType == 'usdc':
+            topic = 'user.openapi.perp.trade'
+        executionFast, paramsExecutionFast = self.handle_option_bool_and_params(params, 'watchMyTrades', 'executionFast', False)
         if executionFast:
             topic = 'execution.fast'
-        trades = await self.watch_topics(url, [messageHash], [topic], params)
+        trades = await self.watch_topics(url, [messageHash], [topic], paramsExecutionFast)
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(trades, symbol, since, limit, True)
+            limitResolved = trades.getLimit(symbolResolved, limit)
+        return self.filter_by_symbol_since_limit(trades, symbolResolved, since, limitResolved, True)
 
-    async def un_watch_my_trades(self, symbol: Str = None, params={}) -> Any:
+    async def un_watch_my_trades(self, symbol: Str = None, params: dict = {}) -> object:
         """
         unWatches information on multiple trades made by the user
 
@@ -1256,24 +1325,24 @@ class bybit(ccxt.async_support.bybit):
         method = 'watchMyTrades'
         messageHash = 'unsubscribe:myTrades'
         subHash = 'myTrades'
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         if symbol is not None:
             raise NotSupported(self.id + ' unWatchMyTrades() does not support a symbol parameter, you must unwatch all my trades')
         url = await self.get_url_by_market_type(symbol, True, method, params)
         await self.authenticate(url)
-        topicByMarket: dict = {
-            'spot': 'ticketInfo',
-            'unified': 'execution',
-            'usdc': 'user.openapi.perp.trade',
-        }
-        topic = self.safe_value(topicByMarket, self.get_private_type(url))
-        executionFast = False
-        executionFast, params = self.handle_option_and_params(params, 'watchMyTrades', 'executionFast', False)
+        privateType = self.get_private_type(url)
+        topic = 'execution'
+        if privateType == 'spot':
+            topic = 'ticketInfo'
+        elif privateType == 'usdc':
+            topic = 'user.openapi.perp.trade'
+        executionFast, paramsExecutionFast = self.handle_option_bool_and_params(params, 'watchMyTrades', 'executionFast', False)
         if executionFast:
             topic = 'execution.fast'
-        return await self.un_watch_topics(url, 'myTrades', [], [messageHash], [subHash], [topic], params)
+        return await self.un_watch_topics(url, 'myTrades', [], [messageHash], [subHash], [topic], paramsExecutionFast)
 
-    def handle_my_trades(self, client: Client, message):
+    def handle_my_trades(self, client: Client, message: dict):
         #
         # spot
         #    {
@@ -1294,7 +1363,7 @@ class bybit(ccxt.async_support.bybit):
         #                "O": "1238225004531834368",
         #                "a": "533287",
         #                "A": "642908",
-        #                "m": False,
+        #                "m": false,
         #                "S": "BUY"
         #            }
         #        ]
@@ -1314,7 +1383,7 @@ class bybit(ccxt.async_support.bybit):
         #                 "execQty": "25",
         #                 "execType": "Trade",
         #                 "execValue": "8.435",
-        #                 "isMaker": False,
+        #                 "isMaker": false,
         #                 "feeRate": "0.0006",
         #                 "tradeIv": "",
         #                 "markIv": "",
@@ -1349,7 +1418,7 @@ class bybit(ccxt.async_support.bybit):
         #                 "execPrice": "112529.6",
         #                 "execQty": "0.001",
         #                 "orderId": "6e25ab73-7a55-4ae7-adc2-8ea95f167c85",
-        #                 "isMaker": False,
+        #                 "isMaker": false,
         #                 "orderLinkId": "test-00001",
         #                 "side": "Buy",
         #                 "execTime": "1757405601977",
@@ -1358,20 +1427,31 @@ class bybit(ccxt.async_support.bybit):
         #         ]
         #     }
         #
-        topic = self.safe_string(message, 'topic')
+        topic = self.safe_string(message, 'topic', '')
         spot = topic == 'ticketInfo'
         executionFast = topic == 'execution.fast'
-        data = self.safe_value(message, 'data', [])
-        if not isinstance(data, list):
-            data = self.safe_value(data, 'result', [])
+        data = self.safe_list(message, 'data', [])
         if self.myTrades is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             self.myTrades = ArrayCacheBySymbolById(limit)
         trades = self.myTrades
-        symbols: dict = {}
-        filterExecTypes = self.handle_option('watchMyTrades', 'filterExecTypes', [])
+        symbols = {}
+        # the option was renamed from filterExecTypes to execType to mirror
+        # the exchange's own field name, the old key is still read as a
+        # fallback for backward compatibility
+        # see https://github.com/ccxt/ccxt/issues/17244
+        # and https://github.com/ccxt/ccxt/issues/28181
+        execTypeOption = self.handle_option('watchMyTrades', 'execType')
+        if execTypeOption is None:
+            execTypeOption = self.handle_option('watchMyTrades', 'filterExecTypes')
+        execTypes = None
+        if isinstance(execTypeOption, str):
+            # a single execution type is accepted as a plain string as well
+            execTypes = [execTypeOption]
+        else:
+            execTypes = execTypeOption
         for i in range(0, len(data)):
-            rawTrade = data[i]
+            rawTrade = self.safe_dict(data, i, {})
             parsed = None
             if spot and not executionFast:
                 parsed = self.parse_ws_trade(rawTrade)
@@ -1380,10 +1460,12 @@ class bybit(ccxt.async_support.bybit):
                 execType = self.safe_string(rawTrade, 'execType', '')
                 if executionFast:
                     execType = 'Trade'
-                if not self.in_array(execType, filterExecTypes):
+                if (execTypes is not None) and not self.in_array(execType, execTypes):
                     continue
                 parsed = self.parse_trade(rawTrade)
-            symbol = parsed['symbol']
+            symbol = self.safe_string(parsed, 'symbol')
+            if symbol is None:
+                continue
             symbols[symbol] = True
             trades.append(parsed)
         keys = list(symbols.keys())
@@ -1394,7 +1476,7 @@ class bybit(ccxt.async_support.bybit):
         messageHash = 'myTrades'
         client.resolve(trades, messageHash)
 
-    async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params={}) -> List[Position]:
+    async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
 
         https://bybit-exchange.github.io/docs/v5/websocket/private/position
@@ -1406,35 +1488,37 @@ class bybit(ccxt.async_support.bybit):
         :param dict params: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/en/latest/manual.html#position-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         method = 'watchPositions'
         messageHash = ''
-        if not self.is_empty(symbols):
-            symbols = self.market_symbols(symbols)
-            messageHash = '::' + ','.join(symbols)
-        firstSymbol = self.safe_string(symbols, 0)
+        symbolsNormalized = symbols
+        if (symbols is not None) and not self.is_empty(symbols):
+            marketSymbols = self.market_symbols(symbols)
+            symbolsNormalized = marketSymbols
+            messageHash = '::' + ','.join(marketSymbols)
+        firstSymbol = self.safe_string(symbolsNormalized, 0)
         url = await self.get_url_by_market_type(firstSymbol, True, method, params)
         messageHash = 'positions' + messageHash
         client = self.client(url)
         await self.authenticate(url)
-        self.set_positions_cache(client, symbols)
+        self.set_positions_cache(client, symbolsNormalized)
         cache = self.positions
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', True)
         awaitPositionsSnapshot = self.handle_option('watchPositions', 'awaitPositionsSnapshot', True)
-        if fetchPositionsSnapshot and awaitPositionsSnapshot and cache is None:
+        if (fetchPositionsSnapshot is True) and (awaitPositionsSnapshot is True) and (cache is None):
             snapshot = await client.future('fetchPositionsSnapshot')
-            return self.filter_by_symbols_since_limit(snapshot, symbols, since, limit, True)
-        topics = ['position']
-        newPositions = await self.watch_topics(url, [messageHash], topics, params)
+            return self.filter_by_symbols_since_limit(snapshot, symbolsNormalized, since, limit, True)
+        newPositions = await self.watch_topics(url, [messageHash], ['position'], params)
         if self.newUpdates:
             return newPositions
-        return self.filter_by_symbols_since_limit(cache, symbols, since, limit, True)
+        return self.filter_by_symbols_since_limit(cache, symbolsNormalized, since, limit, True)
 
     def set_positions_cache(self, client: Client, symbols: Strings = None):
         if self.positions is not None:
             return
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', True)
-        if fetchPositionsSnapshot:
+        if fetchPositionsSnapshot is True:
             messageHash = 'fetchPositionsSnapshot'
             if not (messageHash in client.futures):
                 client.future(messageHash)
@@ -1442,27 +1526,23 @@ class bybit(ccxt.async_support.bybit):
         else:
             self.positions = ArrayCacheBySymbolBySide()
 
-    async def load_positions_snapshot(self, client, messageHash):
-        # one ws channel gives positions for all types, for snapshot must load all positions
-        fetchFunctions = [
-            self.fetch_positions(None, {'type': 'swap', 'subType': 'linear'}),
-            self.fetch_positions(None, {'type': 'swap', 'subType': 'inverse'}),
-        ]
-        promises = await asyncio.gather(*fetchFunctions)
+    async def load_positions_snapshot(self, client: Client, messageHash: str):
+        # as only one ws channel gives positions for all types, for snapshot must load all positions
+        linearPositions = await self.fetch_positions(None, {'type': 'swap', 'subType': 'linear'})
+        inversePositions = await self.fetch_positions(None, {'type': 'swap', 'subType': 'inverse'})
         self.positions = ArrayCacheBySymbolBySide()
         cache = self.positions
-        for i in range(0, len(promises)):
-            positions = promises[i]
-            for ii in range(0, len(positions)):
-                position = positions[ii]
-                cache.append(position)
+        for i in range(0, len(linearPositions)):
+            cache.append(linearPositions[i])
+        for i in range(0, len(inversePositions)):
+            cache.append(inversePositions[i])
         # don't remove the future from the .futures cache
         if messageHash in client.futures:
             future = client.futures[messageHash]
             future.resolve(cache)
             client.resolve(cache, 'position')
 
-    def handle_positions(self, client, message):
+    def handle_positions(self, client: Client, message: dict):
         #
         #    {
         #        topic: 'position',
@@ -1506,13 +1586,13 @@ class bybit(ccxt.async_support.bybit):
             self.positions = ArrayCacheBySymbolBySide()
         cache = self.positions
         newPositions = []
-        rawPositions = self.safe_value(message, 'data', [])
+        rawPositions = self.safe_list(message, 'data', [])
         for i in range(0, len(rawPositions)):
             rawPosition = rawPositions[i]
             position = self.parse_position(rawPosition)
             side = self.safe_string(position, 'side')
             # hacky solution to handle closing positions
-            # without crashing, we should handle self properly later
+            # without crashing, we should handle this properly later
             newPositions.append(position)
             if side is None or side == '':
                 # closing update, adding both sides to "reset" both sides
@@ -1536,7 +1616,7 @@ class bybit(ccxt.async_support.bybit):
                 client.resolve(positions, messageHash)
         client.resolve(newPositions, 'positions')
 
-    async def un_watch_positions(self, symbols: Strings = None, params={}) -> Any:
+    async def un_watch_positions(self, symbols: Strings = None, params: dict = {}) -> object:
         """
         unWatches all open positions
 
@@ -1546,18 +1626,19 @@ class bybit(ccxt.async_support.bybit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: status of the unwatch request
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         method = 'watchPositions'
         messageHash = 'unsubscribe:positions'
         subHash = 'positions'
-        if not self.is_empty(symbols):
+        if (symbols is not None) and not self.is_empty(symbols):
             raise NotSupported(self.id + ' unWatchPositions() does not support a symbol parameter, you must unwatch all orders')
         url = await self.get_url_by_market_type(None, True, method, params)
         await self.authenticate(url)
         topics = ['position']
         return await self.un_watch_topics(url, 'positions', symbols, [messageHash], [subHash], topics, params)
 
-    async def watch_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params={}) -> List[Liquidation]:
+    async def watch_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
         """
         watch the public liquidations of a trading pair
 
@@ -1570,21 +1651,21 @@ class bybit(ccxt.async_support.bybit):
         :param str [params.method]: exchange specific method, supported: liquidation, allLiquidation
         :returns dict: an array of `liquidation structures <https://github.com/ccxt/ccxt/wiki/Manual#liquidation-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        url = await self.get_url_by_market_type(symbol, False, 'watchLiquidations', params)
-        params = self.clean_params(params)
-        method = None
-        method, params = self.handle_option_and_params(params, 'watchLiquidations', 'method', 'allLiquidation')
-        messageHash = 'liquidations::' + symbol
-        topic = method + '.' + market['id']
-        newLiquidation = await self.watch_topics(url, [messageHash], [topic], params)
+        symbolValue = self.safe_string(market, 'symbol', '')
+        url = await self.get_url_by_market_type(symbolValue, False, 'watchLiquidations', params)
+        method, paramsMethod = self.handle_option_string_and_params(self.clean_params(params), 'watchLiquidations', 'method', 'allLiquidation')
+        messageHash = 'liquidations::' + symbolValue
+        marketId = self.safe_string(market, 'id', '')
+        topic = method + '.' + marketId
+        newLiquidation = await self.watch_topics(url, [messageHash], [topic], paramsMethod)
         if self.newUpdates:
             return newLiquidation
-        return self.filter_by_symbols_since_limit(self.liquidations, [symbol], since, limit, True)
+        return self.filter_by_symbols_since_limit(self.liquidations, [symbolValue], since, limit, True)
 
-    def handle_liquidation(self, client: Client, message):
+    def handle_liquidation(self, client: Client, message: dict):
         #
         #     {
         #         "data": {
@@ -1617,10 +1698,10 @@ class bybit(ccxt.async_support.bybit):
         if isinstance(message['data'], list):
             rawLiquidations = self.safe_list(message, 'data', [])
             for i in range(0, len(rawLiquidations)):
-                rawLiquidation = rawLiquidations[i]
+                rawLiquidation = self.safe_dict(rawLiquidations, i)
                 marketId = self.safe_string(rawLiquidation, 's')
                 market = self.safe_market(marketId, None, '', 'contract')
-                symbol = market['symbol']
+                symbol = self.safe_string(market, 'symbol', '')
                 liquidation = self.parse_ws_liquidation(rawLiquidation, market)
                 if self.liquidations is None:
                     limit = self.safe_integer(self.options, 'liquidationsLimit', 1000)
@@ -1633,7 +1714,7 @@ class bybit(ccxt.async_support.bybit):
             rawLiquidation = self.safe_dict(message, 'data', {})
             marketId = self.safe_string(rawLiquidation, 'symbol')
             market = self.safe_market(marketId, None, '', 'contract')
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol', '')
             liquidation = self.parse_ws_liquidation(rawLiquidation, market)
             if self.liquidations is None:
                 limit = self.safe_integer(self.options, 'liquidationsLimit', 1000)
@@ -1643,7 +1724,7 @@ class bybit(ccxt.async_support.bybit):
             client.resolve([liquidation], 'liquidations')
             client.resolve([liquidation], 'liquidations::' + symbol)
 
-    def parse_ws_liquidation(self, liquidation, market=None):
+    def parse_ws_liquidation(self, liquidation: dict, market: Market = None) -> Liquidation:
         #
         #     {
         #         "price": "0.03803",
@@ -1662,22 +1743,30 @@ class bybit(ccxt.async_support.bybit):
         #     }
         #
         marketId = self.safe_string_2(liquidation, 'symbol', 's')
-        market = self.safe_market(marketId, market, '', 'contract')
+        marketResolved = self.safe_market(marketId, market, '', 'contract')
         timestamp = self.safe_integer_2(liquidation, 'updatedTime', 'T')
+        # bybit sends the side of the liquidated position (Buy - a long was liquidated),
+        # the unified side is the side of the liquidation order, as on binance and okx
+        positionSide = self.safe_string_lower_2(liquidation, 'side', 'S')
+        side = None
+        if positionSide == 'buy':
+            side = 'sell'
+        elif positionSide == 'sell':
+            side = 'buy'
         return self.safe_liquidation({
             'info': liquidation,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'contracts': self.safe_number_2(liquidation, 'size', 'v'),
-            'contractSize': self.safe_number(market, 'contractSize'),
+            'contractSize': self.safe_number(marketResolved, 'contractSize'),
             'price': self.safe_number_2(liquidation, 'price', 'p'),
-            'side': self.safe_string_lower(liquidation, 'side', 'S'),
+            'side': side,
             'baseValue': None,
             'quoteValue': None,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
         })
 
-    async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
+    async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         watches information on multiple orders made by the user
 
@@ -1689,26 +1778,31 @@ class bybit(ccxt.async_support.bybit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         method = 'watchOrders'
         messageHash = 'orders'
+        symbolResolved = None
         if symbol is not None:
-            symbol = self.symbol(symbol)
-            messageHash += ':' + symbol
-        url = await self.get_url_by_market_type(symbol, True, method, params)
+            symbolResolved = self.symbol(symbol)
+            messageHash += ':' + symbolResolved
+        url = await self.get_url_by_market_type(symbolResolved, True, method, params)
         await self.authenticate(url)
-        topicsByMarket: dict = {
-            'spot': ['order', 'stopOrder'],
-            'unified': ['order'],
-            'usdc': ['user.openapi.perp.order'],
-        }
-        topics = self.safe_value(topicsByMarket, self.get_private_type(url))
+        privateType = self.get_private_type(url)
+        topics = []
+        if privateType == 'usdc':
+            topics.append('user.openapi.perp.order')
+        else:
+            topics.append('order')
+            if privateType == 'spot':
+                topics.append('stopOrder')
         orders = await self.watch_topics(url, [messageHash], topics, params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(orders, symbol, since, limit, True)
+            limitResolved = orders.getLimit(symbolResolved, limit)
+        return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
 
-    async def un_watch_orders(self, symbol: Str = None, params={}) -> Any:
+    async def un_watch_orders(self, symbol: Str = None, params: dict = {}) -> object:
         """
         unWatches information on multiple orders made by the user
 
@@ -1719,7 +1813,8 @@ class bybit(ccxt.async_support.bybit):
         :param boolean [params.unifiedMargin]: use unified margin account
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         method = 'watchOrders'
         messageHash = 'unsubscribe:orders'
         subHash = 'orders'
@@ -1727,15 +1822,17 @@ class bybit(ccxt.async_support.bybit):
             raise NotSupported(self.id + ' unWatchOrders() does not support a symbol parameter, you must unwatch all orders')
         url = await self.get_url_by_market_type(symbol, True, method, params)
         await self.authenticate(url)
-        topicsByMarket: dict = {
-            'spot': ['order', 'stopOrder'],
-            'unified': ['order'],
-            'usdc': ['user.openapi.perp.order'],
-        }
-        topics = self.safe_value(topicsByMarket, self.get_private_type(url))
+        privateType = self.get_private_type(url)
+        topics = []
+        if privateType == 'usdc':
+            topics.append('user.openapi.perp.order')
+        else:
+            topics.append('order')
+            if privateType == 'spot':
+                topics.append('stopOrder')
         return await self.un_watch_topics(url, 'orders', [], [messageHash], [subHash], topics, params)
 
-    def handle_order_ws(self, client: Client, message):
+    def handle_order_ws(self, client: Client, message: dict):
         #
         #    {
         #        "reqId":"1",
@@ -1757,11 +1854,11 @@ class bybit(ccxt.async_support.bybit):
         #    }
         #
         messageHash = self.safe_string(message, 'reqId')
-        data = self.safe_dict(message, 'data')
+        data = self.safe_dict(message, 'data', {})
         order = self.parse_order(data)
         client.resolve(order, messageHash)
 
-    def handle_order(self, client: Client, message):
+    def handle_order(self, client: Client, message: dict):
         #
         #     spot
         #     {
@@ -1787,13 +1884,13 @@ class bybit(ccxt.async_support.bybit):
         #                 "L": "19842.02",
         #                 "n": "0",
         #                 "N": "BTC",
-        #                 "u": True,
-        #                 "w": True,
-        #                 "m": False,
+        #                 "u": true,
+        #                 "w": true,
+        #                 "m": false,
         #                 "O": "1662348310368",
         #                 "Z": "19.98091414",
         #                 "A": "0",
-        #                 "C": False,
+        #                 "C": false,
         #                 "v": "0",
         #                 "d": "NO_LIQ",
         #                 "t": "2100000000002220938"
@@ -1819,7 +1916,7 @@ class bybit(ccxt.async_support.bybit):
         #                 "orderStatus": "Filled",
         #                 "orderLinkId": "",
         #                 "lastPriceOnCreated": "",
-        #                 "reduceOnly": False,
+        #                 "reduceOnly": false,
         #                 "leavesQty": "",
         #                 "leavesValue": "",
         #                 "cumExecQty": "1",
@@ -1839,7 +1936,7 @@ class bybit(ccxt.async_support.bybit):
         #                 "slTriggerBy": "",
         #                 "triggerDirection": 0,
         #                 "triggerBy": "",
-        #                 "closeOnTrigger": False,
+        #                 "closeOnTrigger": false,
         #                 "category": "option"
         #             }
         #         ]
@@ -1849,21 +1946,13 @@ class bybit(ccxt.async_support.bybit):
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
             self.orders = ArrayCacheBySymbolById(limit)
         orders = self.orders
-        rawOrders = self.safe_value(message, 'data', [])
-        first = self.safe_value(rawOrders, 0, {})
-        category = self.safe_string(first, 'category')
-        isSpot = category == 'spot'
-        if not isSpot:
-            rawOrders = self.safe_value(rawOrders, 'result', rawOrders)
-        symbols: dict = {}
+        rawOrders = self.safe_list(message, 'data', [])
+        symbols = {}
         for i in range(0, len(rawOrders)):
-            parsed = self.parse_order(rawOrders[i])
-            # if isSpot:
-            #     parsed = self.parseWsSpotOrder(rawOrders[i])
-            # else:
-            #     parsed = self.parse_order(rawOrders[i])
-            # }
-            symbol = parsed['symbol']
+            parsed = self.parse_order(self.safe_dict(rawOrders, i, {}))
+            symbol = self.safe_string(parsed, 'symbol')
+            if symbol is None:
+                continue
             symbols[symbol] = True
             orders.append(parsed)
         symbolsArray = list(symbols.keys())
@@ -1873,7 +1962,7 @@ class bybit(ccxt.async_support.bybit):
         messageHash = 'orders'
         client.resolve(orders, messageHash)
 
-    async def watch_balance(self, params={}) -> Balances:
+    async def watch_balance(self, params: dict = {}) -> Balances:
         """
         watch balance and get the amount of funds available for trading or funds locked in orders
 
@@ -1882,29 +1971,24 @@ class bybit(ccxt.async_support.bybit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
-        await self.load_markets()
+        if self.markets is None:
+            await self.load_markets()
         method = 'watchBalance'
         messageHash = 'balances'
-        type = None
-        type, params = self.handle_market_type_and_params('watchBalance', None, params)
-        subType = None
-        subType, params = self.handle_sub_type_and_params('watchBalance', None, params)
+        type, paramsMarketType = self.handle_market_type_and_params('watchBalance', None, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('watchBalance', None, paramsMarketType)
         unified = await self.isUnifiedEnabled()
         isUnifiedMargin = self.safe_bool(unified, 0, False)
         isUnifiedAccount = self.safe_bool(unified, 1, False)
-        url = await self.get_url_by_market_type(None, True, method, params)
+        url = await self.get_url_by_market_type(None, True, method, paramsSubType)
         await self.authenticate(url)
-        topicByMarket: dict = {
-            'spot': 'outboundAccountInfo',
-            'unified': 'wallet',
-        }
         if isUnifiedAccount:
             # unified account
             if subType == 'inverse':
                 messageHash += ':contract'
             else:
                 messageHash += ':unified'
-        if not isUnifiedMargin and not isUnifiedAccount:
+        if (not isUnifiedMargin) and (not isUnifiedAccount):
             # normal account using v5
             if type == 'spot':
                 messageHash += ':spot'
@@ -1919,10 +2003,16 @@ class bybit(ccxt.async_support.bybit):
                     messageHash += ':unified'
                 else:
                     messageHash += ':contract'
-        topics = [self.safe_value(topicByMarket, self.get_private_type(url))]
-        return await self.watch_topics(url, [messageHash], topics, params)
+        privateType = self.get_private_type(url)
+        if privateType == 'usdc':
+            raise NotSupported(self.id + ' watchBalance() is not supported on the usdc private stream')
+        topic = 'wallet'
+        if privateType == 'spot':
+            topic = 'outboundAccountInfo'
+        topics = [topic]
+        return await self.watch_topics(url, [messageHash], topics, paramsSubType)
 
-    def handle_balance(self, client: Client, message):
+    def handle_balance(self, client: Client, message: dict):
         #
         # spot
         #    {
@@ -1933,9 +2023,9 @@ class bybit(ccxt.async_support.bybit):
         #            {
         #                "e": "outboundAccountInfo",
         #                "E": "1662107217640",
-        #                "T": True,
-        #                "W": True,
-        #                "D": True,
+        #                "T": true,
+        #                "W": true,
+        #                "D": true,
         #                "B": [
         #                    {
         #                        "a": "USDT",
@@ -2068,34 +2158,35 @@ class bybit(ccxt.async_support.bybit):
         if self.balance is None:
             self.balance = {}
         messageHash = 'balance'
-        topic = self.safe_value(message, 'topic')
+        topic = self.safe_string(message, 'topic')
         info = None
         rawBalances = []
         account = None
         if topic == 'outboundAccountInfo':
             account = 'spot'
-            data = self.safe_value(message, 'data', [])
+            data = self.safe_list(message, 'data', [])
             for i in range(0, len(data)):
-                B = self.safe_value(data[i], 'B', [])
+                B = self.safe_list(data[i], 'B', [])
                 rawBalances = self.array_concat(rawBalances, B)
             info = rawBalances
         if topic == 'wallet':
-            data = self.safe_value(message, 'data', {})
+            data = self.safe_list(message, 'data', [])
             for i in range(0, len(data)):
-                result = self.safe_value(data, 0, {})
+                result = self.safe_dict(data, 0, {})
                 account = self.safe_string_lower(result, 'accountType')
-                rawBalances = self.array_concat(rawBalances, self.safe_value(result, 'coin', []))
-            info = data
+                rawBalances = self.array_concat(rawBalances, self.safe_list(result, 'coin', []))
+            info = self.safe_list(message, 'data', [])
         for i in range(0, len(rawBalances)):
-            self.parse_ws_balance(rawBalances[i], account)
+            self.parse_ws_balance(self.safe_dict(rawBalances, i, {}), account)
         if account is not None:
-            if self.safe_value(self.balance, account) is None:
+            if self.safe_dict(self.balance, account) is None:
                 self.balance[account] = {}
-            self.balance[account]['info'] = info
+            balance = self.safe_dict(self.balance, account, {})
+            balance['info'] = info
             timestamp = self.safe_integer(message, 'ts')
-            self.balance[account]['timestamp'] = timestamp
-            self.balance[account]['datetime'] = self.iso8601(timestamp)
-            self.balance[account] = self.safe_balance(self.balance[account])
+            balance['timestamp'] = timestamp
+            balance['datetime'] = self.iso8601(timestamp)
+            self.balance[account] = self.safe_balance(balance)
             messageHash = 'balances:' + account
             client.resolve(self.balance[account], messageHash)
         else:
@@ -2107,7 +2198,7 @@ class bybit(ccxt.async_support.bybit):
             messageHash = 'balances'
             client.resolve(self.balance, messageHash)
 
-    def parse_ws_balance(self, balance, accountType=None):
+    def parse_ws_balance(self, balance: dict, accountType: Str = None):
         #
         # spot
         #    {
@@ -2136,28 +2227,77 @@ class bybit(ccxt.async_support.bybit):
         account = self.account()
         currencyId = self.safe_string_2(balance, 'a', 'coin')
         code = self.safe_currency_code(currencyId)
-        account['free'] = self.safe_string_n(balance, ['availableToWithdraw', 'f', 'free', 'availableToWithdraw'])
-        account['used'] = self.safe_string_2(balance, 'l', 'locked')
-        account['total'] = self.safe_string(balance, 'walletBalance')
-        if accountType is not None:
-            if self.safe_value(self.balance, accountType) is None:
-                self.balance[accountType] = {}
-            self.balance[accountType][code] = account
+        account['free'] = self.safe_string_n(balance, ['availableToWithdraw', 'f', 'free'])
+        used = self.safe_string_2(balance, 'l', 'locked')
+        if used is not None:
+            account['used'] = used
         else:
-            self.balance[code] = account
+            # the unified account wallet stream has no locked field, the margin
+            # lives in the per coin initial margin fields, so the used amount
+            # is derived from those, see https://github.com/ccxt/ccxt/issues/24365
+            totalPositionIm = self.safe_string(balance, 'totalPositionIM', '0')
+            totalOrderIm = self.safe_string(balance, 'totalOrderIM', '0')
+            account['used'] = Precise.string_add(totalPositionIm, totalOrderIm)
+        # on the unified rows the free amount and the margin are both measured
+        # against the equity, which includes the unrealized pnl, so the equity
+        # is the consistent total, the spot rows fall back to the wallet balance
+        account['total'] = self.safe_string_2(balance, 'equity', 'walletBalance')
+        if accountType is not None:
+            accountBalance = self.safe_dict(self.balance, accountType, {})
+            if code is not None:
+                accountBalance[code] = account
+            self.balance[accountType] = accountBalance
+        else:
+            if code is not None:
+                self.balance[code] = account
 
-    async def watch_topics(self, url, messageHashes, topics, params={}):
-        request: dict = {
-            'op': 'subscribe',
-            'req_id': self.request_id(),
-            'args': topics,
-        }
-        message = self.extend(request, params)
-        return await self.watch_multiple(url, messageHashes, message, messageHashes)
+    async def watch_topics(self, url: str, messageHashes: list[str], topics: list[str], params: dict = {}):
+        client = self.client(url)
+        newTopics = []
+        topicsLength = len(topics)
+        messageHashesLength = len(messageHashes)
+        if topicsLength == messageHashesLength:
+            for i in range(0, messageHashesLength):
+                messageHash = messageHashes[i]
+                if not (messageHash in client.subscriptions):
+                    newTopics.append(self.safe_string(topics, i, ''))
+        else:
+            # watchOrders spot: two topics, one hash. Collect topics already
+            # recorded on any subscription so a later call with a new hash
+            # does not resend already-subscribed topics.
+            subscribedTopics = {}
+            subscriptionHashes = list(client.subscriptions.keys())
+            for i in range(0, len(subscriptionHashes)):
+                existing = self.safe_dict(client.subscriptions, subscriptionHashes[i], {})
+                recordedTopics = self.safe_list(existing, 'topics', [])
+                recordedLength = len(recordedTopics)
+                for j in range(0, recordedLength):
+                    recordedTopic = self.safe_string(recordedTopics, j, '')
+                    subscribedTopics[recordedTopic] = True
+            for i in range(0, topicsLength):
+                topic = topics[i]
+                if not (topic in subscribedTopics):
+                    newTopics.append(topic)
+        message = None
+        subscription = None
+        newTopicsLength = len(newTopics)
+        if newTopicsLength > 0:
+            reqId = self.request_id()
+            request = {
+                'op': 'subscribe',
+                'req_id': reqId,
+                'args': newTopics,
+            }
+            message = self.extend(request, params)
+            subscription = {
+                'id': reqId,
+                'topics': newTopics,
+            }
+        return await self.watch_multiple(url, messageHashes, message, messageHashes, subscription)
 
-    async def un_watch_topics(self, url: str, topic: str, symbols: Strings, messageHashes: List[str], subMessageHashes: List[str], topics, params={}, subExtension={}):
+    async def un_watch_topics(self, url: str, topic: str, symbols: Strings, messageHashes: list[str], subMessageHashes: list[str], topics: list[str], params: dict = {}, subExtension: dict = {}):
         reqId = self.request_id()
-        request: dict = {
+        request = {
             'op': 'unsubscribe',
             'req_id': reqId,
             'args': topics,
@@ -2172,7 +2312,7 @@ class bybit(ccxt.async_support.bybit):
         message = self.extend(request, params)
         return await self.watch_multiple(url, messageHashes, message, messageHashes, self.extend(subscription, subExtension))
 
-    async def authenticate(self, url, params={}):
+    async def authenticate(self, url: str, params: dict = {}):
         self.check_required_credentials()
         messageHash = 'authenticated'
         client = self.client(url)
@@ -2184,7 +2324,7 @@ class bybit(ccxt.async_support.bybit):
             path = 'GET/realtime'
             auth = path + expires
             signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256, 'hex')
-            request: dict = {
+            request = {
                 'op': 'auth',
                 'args': [
                     self.apiKey, expires, signature,
@@ -2194,19 +2334,19 @@ class bybit(ccxt.async_support.bybit):
             self.watch(url, messageHash, message, messageHash)
         return await future
 
-    def handle_error_message(self, client: Client, message) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #   {
-        #       "success": False,
+        #       "success": false,
         #       "ret_msg": "error:invalid op",
         #       "conn_id": "5e079fdd-9c7f-404d-9dbf-969d650838b5",
-        #       "request": {op: '', args: null}
+        #       "request": { op: '', args: null }
         #   }
         #
         # auth error
         #
         #   {
-        #       "success": False,
+        #       "success": false,
         #       "ret_msg": "error:USVC1111",
         #       "conn_id": "e73770fb-a0dc-45bd-8028-140e20958090",
         #       "request": {
@@ -2218,7 +2358,7 @@ class bybit(ccxt.async_support.bybit):
         #         ]
         #   }
         #
-        #   {code: '-10009', desc: "Invalid period!"}
+        #   { code: '-10009', desc: "Invalid period!" }
         #
         #   {
         #       "reqId":"1",
@@ -2246,10 +2386,10 @@ class bybit(ccxt.async_support.bybit):
                 msg = self.safe_string_2(message, 'retMsg', 'ret_msg')
                 self.throw_broadly_matched_exception(self.exceptions['broad'], msg, feedback)
                 raise ExchangeError(feedback)
-            success = self.safe_value(message, 'success')
-            if success is not None and not success:
-                ret_msg = self.safe_string(message, 'ret_msg')
-                request = self.safe_value(message, 'request', {})
+            success = self.safe_bool(message, 'success')
+            if (success is not None) and (not success):
+                ret_msg = self.safe_string(message, 'ret_msg', '')
+                request = self.safe_dict(message, 'request', {})
                 op = self.safe_string(request, 'op')
                 if op == 'auth':
                     raise AuthenticationError('Authentication failed: ' + ret_msg)
@@ -2257,19 +2397,45 @@ class bybit(ccxt.async_support.bybit):
                     raise ExchangeError(self.id + ' ' + ret_msg)
             return False
         except Exception as error:
-            if isinstance(error, AuthenticationError):
-                messageHash = 'authenticated'
-                client.reject(error, messageHash)
-                if messageHash in client.subscriptions:
-                    del client.subscriptions[messageHash]
-            else:
-                messageHash = self.safe_string(message, 'reqId')
-                client.reject(error, messageHash)
+            reqId = self.safe_string_2(message, 'req_id', 'reqId')
+            foundSubscription = False
+            if reqId is not None:
+                keys = list(client.subscriptions.keys())
+                for i in range(0, len(keys)):
+                    messageHash = keys[i]
+                    if not (messageHash in client.subscriptions):
+                        continue
+                    subscription = self.safe_dict(client.subscriptions, messageHash)
+                    subId = self.safe_string(subscription, 'id')
+                    if reqId == subId:
+                        foundSubscription = True
+                        del client.subscriptions[messageHash]
+                        client.reject(error, messageHash)
+            if not foundSubscription:
+                if reqId is not None:
+                    client.reject(error, reqId)
+                elif isinstance(error, AuthenticationError):
+                    authenticatedHash = 'authenticated'
+                    client.reject(error, authenticatedHash)
+                    if authenticatedHash in client.subscriptions:
+                        del client.subscriptions[authenticatedHash]
+                    op = self.safe_string(message, 'op')
+                    if (op is not None) and (op != 'auth'):
+                        # an operation response that carries no reqId, e.g. bybit
+                        # omits it on some permission rejections of trade ops,
+                        # would leave the awaiting future pending forever, and
+                        # since nothing on this client can proceed without
+                        # authentication, reject everything pending, mirroring the
+                        # behavior of unattributable non auth errors, see
+                        # https://github.com/ccxt/ccxt/issues/29361
+                        client.reject(error)
+                else:
+                    client.reject(error, reqId)
             return True
 
-    def handle_message(self, client: Client, message):
+    def handle_message(self, client: Client, message: dict):
         topic = self.safe_string_2(message, 'topic', 'op', '')
-        if self.handle_error_message(client, message):
+        if self.handle_error_message(client, message) is True:
             return
         # contract pong
         ret_msg = self.safe_string(message, 'ret_msg')
@@ -2286,7 +2452,7 @@ class bybit(ccxt.async_support.bybit):
         if event == 'sub' or (topic == 'subscribe'):
             self.handle_subscription_status(client, message)
             return
-        methods: dict = {
+        methods = {
             'orderbook': self.handle_order_book,
             'kline': self.handle_ohlcv,
             'order': self.handle_order,
@@ -2315,10 +2481,17 @@ class bybit(ccxt.async_support.bybit):
         if exacMethod is not None:
             exacMethod(client, message)
             return
+        # 'order' is a substring of 'orderbook', so an orderbook topic like
+        # 'orderbook.50.BTCUSDT' could be wrongly captured by the 'order' key in a
+        # first-match loop (in Go map iteration order is randomized). Check the
+        # orderbook prefix explicitly, then fall back to a simple first-match.
+        if topic.find('orderbook') >= 0:
+            self.handle_order_book(client, message)
+            return
         keys = list(methods.keys())
         for i in range(0, len(keys)):
             key = keys[i]
-            if topic.find(keys[i]) >= 0:
+            if topic.find(key) >= 0:
                 method = methods[key]
                 method(client, message)
                 return
@@ -2327,38 +2500,38 @@ class bybit(ccxt.async_support.bybit):
         if type == 'AUTH_RESP':
             self.handle_authenticate(client, message)
 
-    def ping(self, client: Client):
+    def ping(self, client: Client) -> dict:
         return {
             'req_id': self.request_id(),
             'op': 'ping',
         }
 
-    def handle_pong(self, client: Client, message):
+    def handle_pong(self, client: Client, message: dict) -> dict:
         #
         #   {
-        #       "success": True,
+        #       "success": true,
         #       "ret_msg": "pong",
         #       "conn_id": "db3158a0-8960-44b9-a9de-ac350ee13158",
-        #       "request": {op: "ping", args: null}
+        #       "request": { op: "ping", args: null }
         #   }
         #
-        #   {pong: 1653296711335}
+        #   { pong: 1653296711335 }
         #
         #
         #   {
         #       "req_id": "2",
         #       "op": "pong",
-        #       "args": ["1757405570352"],
+        #       "args": [ "1757405570352" ],
         #       "conn_id": "d266o6hqo29sqmnq4vk0-1yus1"
         #   }
         #
         client.lastPong = self.safe_integer(message, 'pong', self.milliseconds())
         return message
 
-    def handle_authenticate(self, client: Client, message):
+    def handle_authenticate(self, client: Client, message: dict) -> dict:
         #
         #    {
-        #        "success": True,
+        #        "success": true,
         #        "ret_msg": '',
         #        "op": "auth",
         #        "conn_id": "ce3dpomvha7dha97tvp0-2xh"
@@ -2372,16 +2545,16 @@ class bybit(ccxt.async_support.bybit):
         #    }
         #
         #    {
-        #        "success": True,
+        #        "success": true,
         #        "ret_msg": "",
         #        "op": "auth",
         #        "conn_id": "d266o6hqo29sqmnq4vk0-1yus1"
         #    }
         #
-        success = self.safe_value(message, 'success')
+        success = self.safe_bool(message, 'success', False)
         code = self.safe_integer(message, 'retCode')
         messageHash = 'authenticated'
-        if success or code == 0:
+        if success or (code == 0):
             future = self.safe_value(client.futures, messageHash)
             future.resolve(True)
         else:
@@ -2391,7 +2564,7 @@ class bybit(ccxt.async_support.bybit):
                 del client.subscriptions[messageHash]
         return message
 
-    def handle_subscription_status(self, client: Client, message):
+    def handle_subscription_status(self, client: Client, message: dict) -> dict:
         #
         #    {
         #        "topic": "kline",
@@ -2408,7 +2581,7 @@ class bybit(ccxt.async_support.bybit):
         #
         return message
 
-    def handle_un_subscribe(self, client: Client, message):
+    def handle_un_subscribe(self, client: Client, message: dict) -> dict:
         #
         # {"success":true,"ret_msg":"","conn_id":"7188110e-6908-41e9-b863-6365127e92ad","req_id":"3","op":"unsubscribe"}
         #
@@ -2433,12 +2606,13 @@ class bybit(ccxt.async_support.bybit):
                 subId = self.safe_string(subscription, 'id')
                 if reqId != subId:
                     continue
-                messageHashes = self.safe_list(subscription, 'messageHashes', [])
+                messageHashes = self.safe_string_list(subscription, ['messageHashes'])
                 subMessageHashes = self.safe_list(subscription, 'subMessageHashes', [])
-                for j in range(0, len(messageHashes)):
-                    unsubHash = messageHashes[j]
-                    subHash = subMessageHashes[j]
-                    usePrefix = (subHash == 'orders') or (subHash == 'myTrades') or (subHash == 'positions')
-                    self.clean_unsubscription(client, subHash, unsubHash, usePrefix)
+                if messageHashes is not None:
+                    for j in range(0, len(messageHashes)):
+                        unsubHash = messageHashes[j]
+                        subHash = self.safe_string(subMessageHashes, j)
+                        usePrefix = (subHash == 'orders') or (subHash == 'myTrades') or (subHash == 'positions')
+                        self.clean_unsubscription(client, subHash, unsubHash, usePrefix)
                 self.clean_cache(subscription)
         return message

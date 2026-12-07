@@ -7,1370 +7,1812 @@
 
 package ccxt
 
-func (this *KucoinCore) PublicGetCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCurrencies", args...)
+// PublicGetCurrencies returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("currencies", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PublicGetCurrenciesCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCurrenciesCurrency", args...)
+// PublicGetCurrenciesCurrency returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetCurrenciesCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("currencies/{currency}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PublicGetSymbols(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetSymbols", args...)
+// PublicGetSymbols returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetSymbols(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("symbols", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) PublicGetMarketOrderbookLevel1(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketOrderbookLevel1", args...)
+// PublicGetMarketOrderbookLevel1 returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetMarketOrderbookLevel1(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/orderbook/level1", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PublicGetMarketAllTickers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketAllTickers", args...)
+// PublicGetMarketAllTickers returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetMarketAllTickers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/allTickers", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *KucoinCore) PublicGetMarketStats(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketStats", args...)
+// PublicGetMarketStats returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetMarketStats(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/stats", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *KucoinCore) PublicGetMarkets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarkets", args...)
+// PublicGetMarkets returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetMarkets(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("markets", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PublicGetMarketOrderbookLevelLevelLimit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketOrderbookLevelLevelLimit", args...)
+// PublicGetMarketOrderbookLevelLevelLimit returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetMarketOrderbookLevelLevelLimit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/orderbook/level{level}_{limit}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) PublicGetMarketOrderbookLevel220(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketOrderbookLevel220", args...)
+// PublicGetMarketOrderbookLevel220 returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetMarketOrderbookLevel220(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/orderbook/level2_20", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PublicGetMarketOrderbookLevel2100(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketOrderbookLevel2100", args...)
+// PublicGetMarketOrderbookLevel2100 returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetMarketOrderbookLevel2100(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/orderbook/level2_100", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) PublicGetMarketHistories(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketHistories", args...)
+// PublicGetMarketHistories returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetMarketHistories(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/histories", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PublicGetMarketCandles(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketCandles", args...)
+// PublicGetMarketCandles returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetMarketCandles(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/candles", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PublicGetPrices(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPrices", args...)
+// PublicGetPrices returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetPrices(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("prices", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PublicGetTimestamp(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTimestamp", args...)
+// PublicGetTimestamp returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetTimestamp(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("timestamp", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PublicGetStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetStatus", args...)
+// PublicGetStatus returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("status", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PublicGetMarkPriceSymbolCurrent(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarkPriceSymbolCurrent", args...)
+// PublicGetMarkPriceSymbolCurrent returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetMarkPriceSymbolCurrent(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("mark-price/{symbol}/current", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PublicGetMarkPriceAllSymbols(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarkPriceAllSymbols", args...)
+// PublicGetMarkPriceAllSymbols returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetMarkPriceAllSymbols(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("mark-price/all-symbols", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) PublicGetMarginConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarginConfig", args...)
+// PublicGetMarginConfig returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetMarginConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/config", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(25)}))
 }
 
-func (this *KucoinCore) PublicGetAnnouncements(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAnnouncements", args...)
+// PublicGetAnnouncements returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetAnnouncements(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("announcements", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PublicGetMarginCollateralRatio(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarginCollateralRatio", args...)
+// PublicGetMarginCollateralRatio returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetMarginCollateralRatio(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/collateralRatio", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) PublicGetConvertSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConvertSymbol", args...)
+// PublicGetMarginAvailableInventory returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetMarginAvailableInventory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/available-inventory", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) PublicGetConvertCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConvertCurrencies", args...)
+// PublicGetConvertSymbol returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetConvertSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/symbol", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PublicPostBulletPublic(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostBulletPublic", args...)
+// PublicGetConvertCurrencies returns a channel that yields a JSON object.
+func (this *Kucoin) PublicGetConvertCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/currencies", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivateGetUserInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetUserInfo", args...)
+// PublicPostBulletPublic returns a channel that yields a JSON object.
+func (this *Kucoin) PublicPostBulletPublic(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bullet-public", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) PrivateGetAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccounts", args...)
+// PrivateGetUserInfo returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetUserInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user-info", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetAccountsAccountId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountsAccountId", args...)
+// PrivateGetUserApiKey returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetUserApiKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/api-key", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetAccountsLedgers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountsLedgers", args...)
+// PrivateGetAccounts returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivateGetHfAccountsLedgers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfAccountsLedgers", args...)
+// PrivateGetAccountsAccountId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetAccountsAccountId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts/{accountId}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivateGetHfMarginAccountLedgers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfMarginAccountLedgers", args...)
+// PrivateGetAccountsLedgers returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetAccountsLedgers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts/ledgers", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetTransactionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTransactionHistory", args...)
+// PrivateGetHfAccountsLedgers returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfAccountsLedgers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/accounts/ledgers", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetSubUser(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSubUser", args...)
+// PrivateGetHfMarginAccountLedgers returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfMarginAccountLedgers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/account/ledgers", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetSubAccountsSubUserId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSubAccountsSubUserId", args...)
+// PrivateGetTransactionHistory returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetTransactionHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transaction-history", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetSubAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSubAccounts", args...)
+// PrivateGetSubUser returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetSubUser(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub/user", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetSubApiKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSubApiKey", args...)
+// PrivateGetSubAccountsSubUserId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetSubAccountsSubUserId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-accounts/{subUserId}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *KucoinCore) PrivateGetMarginAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginAccount", args...)
+// PrivateGetSubAccounts returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetSubAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-accounts", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetMarginAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginAccounts", args...)
+// PrivateGetSubApiKey returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetSubApiKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub/api-key", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetIsolatedAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetIsolatedAccounts", args...)
+// PrivateGetMarginAccount returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetMarginAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/account", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *KucoinCore) PrivateGetDepositAddresses(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetDepositAddresses", args...)
+// PrivateGetMarginAccounts returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetMarginAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/accounts", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *KucoinCore) PrivateGetDeposits(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetDeposits", args...)
+// PrivateGetIsolatedAccounts returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetIsolatedAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("isolated/accounts", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *KucoinCore) PrivateGetHistDeposits(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHistDeposits", args...)
+// PrivateGetDepositAddresses returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetDepositAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("deposit-addresses", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivateGetWithdrawals(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWithdrawals", args...)
+// PrivateGetDeposits returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("deposits", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivateGetHistWithdrawals(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHistWithdrawals", args...)
+// PrivateGetHistDeposits returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHistDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hist-deposits", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivateGetWithdrawalsQuotas(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWithdrawalsQuotas", args...)
+// PrivateGetWithdrawals returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetWithdrawals(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawals", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetAccountsTransferable(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountsTransferable", args...)
+// PrivateGetHistWithdrawals returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHistWithdrawals(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hist-withdrawals", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetTransferList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTransferList", args...)
+// PrivateGetWithdrawalsQuotas returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetWithdrawalsQuotas(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawals/quotas", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetBaseFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetBaseFee", args...)
+// PrivateGetAccountsTransferable returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetAccountsTransferable(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts/transferable", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetTradeFees(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeFees", args...)
+// PrivateGetTransferList returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetTransferList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer-list", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetMarketOrderbookLevelLevel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarketOrderbookLevelLevel", args...)
+// PrivateGetBaseFee returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetBaseFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("base-fee", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetMarketOrderbookLevel2(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarketOrderbookLevel2", args...)
+// PrivateGetTradeFees returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetTradeFees(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade-fees", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetMarketOrderbookLevel3(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarketOrderbookLevel3", args...)
+// PrivateGetMarketOrderbookLevelLevel returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetMarketOrderbookLevelLevel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/orderbook/level{level}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetHfAccountsOpened(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfAccountsOpened", args...)
+// PrivateGetMarketOrderbookLevel2 returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetMarketOrderbookLevel2(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/orderbook/level2", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetHfOrdersActive(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfOrdersActive", args...)
+// PrivateGetMarketOrderbookLevel3 returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetMarketOrderbookLevel3(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/orderbook/level3", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetHfOrdersActiveSymbols(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfOrdersActiveSymbols", args...)
+// PrivateGetHfAccountsOpened returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfAccountsOpened(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/accounts/opened", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetHfMarginOrderActiveSymbols(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfMarginOrderActiveSymbols", args...)
+// PrivateGetHfOrdersActive returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfOrdersActive(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/active", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetHfOrdersDone(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfOrdersDone", args...)
+// PrivateGetHfOrdersActiveSymbols returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfOrdersActiveSymbols(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/active/symbols", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetHfOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfOrdersOrderId", args...)
+// PrivateGetHfMarginOrderActiveSymbols returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfMarginOrderActiveSymbols(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/order/active/symbols", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetHfOrdersClientOrderClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfOrdersClientOrderClientOid", args...)
+// PrivateGetHfOrdersDone returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfOrdersDone(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/done", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetHfOrdersDeadCancelAllQuery(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfOrdersDeadCancelAllQuery", args...)
+// PrivateGetHfOrdersOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/{orderId}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetHfFills(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfFills", args...)
+// PrivateGetHfOrdersClientOrderClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfOrdersClientOrderClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/client-order/{clientOid}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrders", args...)
+// PrivateGetHfOrdersDeadCancelAllQuery returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfOrdersDeadCancelAllQuery(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/dead-cancel-all/query", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetLimitOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetLimitOrders", args...)
+// PrivateGetHfFills returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfFills(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/fills", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrdersOrderId", args...)
+// PrivateGetOrders returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetOrderClientOrderClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrderClientOrderClientOid", args...)
+// PrivateGetLimitOrders returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetLimitOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("limit/orders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetFills(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFills", args...)
+// PrivateGetOrdersOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{orderId}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetLimitFills(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetLimitFills", args...)
+// PrivateGetOrderClientOrderClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetOrderClientOrderClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/client-order/{clientOid}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetStopOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetStopOrder", args...)
+// PrivateGetFills returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetFills(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("fills", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) PrivateGetStopOrderOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetStopOrderOrderId", args...)
+// PrivateGetLimitFills returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetLimitFills(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("limit/fills", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetStopOrderQueryOrderByClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetStopOrderQueryOrderByClientOid", args...)
+// PrivateGetStopOrder returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetStopOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stop-order", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *KucoinCore) PrivateGetOcoOrderOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOcoOrderOrderId", args...)
+// PrivateGetStopOrderOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetStopOrderOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stop-order/{orderId}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetOcoOrderDetailsOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOcoOrderDetailsOrderId", args...)
+// PrivateGetStopOrderQueryOrderByClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetStopOrderQueryOrderByClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stop-order/queryOrderByClientOid", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetOcoClientOrderClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOcoClientOrderClientOid", args...)
+// PrivateGetOcoOrderOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetOcoOrderOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("oco/order/{orderId}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetOcoOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOcoOrders", args...)
+// PrivateGetOcoOrderDetailsOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetOcoOrderDetailsOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("oco/order/details/{orderId}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetHfMarginOrdersActive(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfMarginOrdersActive", args...)
+// PrivateGetOcoClientOrderClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetOcoClientOrderClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("oco/client-order/{clientOid}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetHfMarginOrdersDone(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfMarginOrdersDone", args...)
+// PrivateGetOcoOrders returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetOcoOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("oco/orders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetHfMarginOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfMarginOrdersOrderId", args...)
+// PrivateGetHfMarginOrdersActive returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfMarginOrdersActive(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/orders/active", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) PrivateGetHfMarginOrdersClientOrderClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfMarginOrdersClientOrderClientOid", args...)
+// PrivateGetHfMarginOrdersDone returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfMarginOrdersDone(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/orders/done", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) PrivateGetHfMarginFills(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfMarginFills", args...)
+// PrivateGetHfMarginOrdersOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfMarginOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/orders/{orderId}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) PrivateGetHfMarginStopOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfMarginStopOrders", args...)
+// PrivateGetHfMarginOrdersClientOrderClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfMarginOrdersClientOrderClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/orders/client-order/{clientOid}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivateGetHfMarginStopOrderOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfMarginStopOrderOrderId", args...)
+// PrivateGetHfMarginFills returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfMarginFills(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/fills", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivateGetHfMarginStopOrderClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfMarginStopOrderClientOid", args...)
+// PrivateGetHfMarginStopOrders returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfMarginStopOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/stop-orders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *KucoinCore) PrivateGetHfMarginOcoOrderOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfMarginOcoOrderOrderId", args...)
+// PrivateGetHfMarginStopOrderOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfMarginStopOrderOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/stop-order/orderId", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetHfMarginOcoOrderClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfMarginOcoOrderClientOid", args...)
+// PrivateGetHfMarginStopOrderClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfMarginStopOrderClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/stop-order/clientOid", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetHfMarginOcoOrderDetailOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfMarginOcoOrderDetailOrderId", args...)
+// PrivateGetHfMarginOcoOrderOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfMarginOcoOrderOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/oco-order/orderId", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetHfMarginOcoOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetHfMarginOcoOrders", args...)
+// PrivateGetHfMarginOcoOrderClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfMarginOcoOrderClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/oco-order/clientOid", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetEtfInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetEtfInfo", args...)
+// PrivateGetHfMarginOcoOrderDetailOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfMarginOcoOrderDetailOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/oco-order/detail/orderId", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetMarginCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginCurrencies", args...)
+// PrivateGetHfMarginOcoOrders returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetHfMarginOcoOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/oco-orders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateGetRiskLimitStrategy(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetRiskLimitStrategy", args...)
+// PrivateGetEtfInfo returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetEtfInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("etf/info", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(25)}))
 }
 
-func (this *KucoinCore) PrivateGetIsolatedSymbols(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetIsolatedSymbols", args...)
+// PrivateGetMarginCurrencies returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetMarginCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/currencies", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetMarginSymbols(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginSymbols", args...)
+// PrivateGetRiskLimitStrategy returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetRiskLimitStrategy(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("risk/limit/strategy", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetIsolatedAccountSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetIsolatedAccountSymbol", args...)
+// PrivateGetIsolatedSymbols returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetIsolatedSymbols(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("isolated/symbols", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetMarginBorrow(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginBorrow", args...)
+// PrivateGetMarginSymbols returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetMarginSymbols(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/symbols", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetMarginRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginRepay", args...)
+// PrivateGetIsolatedAccountSymbol returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetIsolatedAccountSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("isolated/account/{symbol}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(50)}))
 }
 
-func (this *KucoinCore) PrivateGetMarginInterest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginInterest", args...)
+// PrivateGetMarginBorrow returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetMarginBorrow(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/borrow", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *KucoinCore) PrivateGetProjectList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetProjectList", args...)
+// PrivateGetMarginRepay returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetMarginRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/repay", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *KucoinCore) PrivateGetProjectMarketInterestRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetProjectMarketInterestRate", args...)
+// PrivateGetMarginInterest returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetMarginInterest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/interest", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetRedeemOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetRedeemOrders", args...)
+// PrivateGetMarginBorrowRate returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetMarginBorrowRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/borrowRate", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetPurchaseOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetPurchaseOrders", args...)
+// PrivateGetProjectList returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetProjectList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("project/list", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) PrivateGetBrokerApiRebaseDownload(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetBrokerApiRebaseDownload", args...)
+// PrivateGetProjectMarketInterestRate returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetProjectMarketInterestRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("project/marketInterestRate", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivateGetBrokerQueryMyCommission(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetBrokerQueryMyCommission", args...)
+// PrivateGetRedeemOrders returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetRedeemOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("redeem/orders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) PrivateGetBrokerQueryUser(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetBrokerQueryUser", args...)
+// PrivateGetPurchaseOrders returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetPurchaseOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("purchase/orders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) PrivateGetBrokerQueryDetailByUid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetBrokerQueryDetailByUid", args...)
+// PrivateGetBrokerApiRebaseDownload returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetBrokerApiRebaseDownload(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/api/rebase/download", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetMigrateUserAccountStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMigrateUserAccountStatus", args...)
+// PrivateGetBrokerQueryMyCommission returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetBrokerQueryMyCommission(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/queryMyCommission", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetConvertQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetConvertQuote", args...)
+// PrivateGetBrokerQueryUser returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetBrokerQueryUser(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/queryUser", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetConvertOrderDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetConvertOrderDetail", args...)
+// PrivateGetBrokerQueryDetailByUid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetBrokerQueryDetailByUid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/queryDetailByUid", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetConvertOrderHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetConvertOrderHistory", args...)
+// PrivateGetMigrateUserAccountStatus returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetMigrateUserAccountStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("migrate/user/account/status", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateGetConvertLimitQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetConvertLimitQuote", args...)
+// PrivateGetConvertQuote returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetConvertQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/quote", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateGetConvertLimitOrderDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetConvertLimitOrderDetail", args...)
+// PrivateGetConvertOrderDetail returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetConvertOrderDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/order/detail", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivateGetConvertLimitOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetConvertLimitOrders", args...)
+// PrivateGetConvertOrderHistory returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetConvertOrderHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/order/history", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivateGetAffiliateInviterStatistics(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAffiliateInviterStatistics", args...)
+// PrivateGetConvertLimitQuote returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetConvertLimitQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/limit/quote", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivatePostSubUserCreated(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSubUserCreated", args...)
+// PrivateGetConvertLimitOrderDetail returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetConvertLimitOrderDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/limit/order/detail", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivatePostSubApiKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSubApiKey", args...)
+// PrivateGetConvertLimitOrders returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetConvertLimitOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/limit/orders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivatePostSubApiKeyUpdate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSubApiKeyUpdate", args...)
+// PrivateGetAffiliateInviterStatistics returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetAffiliateInviterStatistics(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("affiliate/inviter/statistics", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *KucoinCore) PrivatePostDepositAddresses(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDepositAddresses", args...)
+// PrivateGetAffiliateQueryInvitees returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetAffiliateQueryInvitees(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("affiliate/queryInvitees", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *KucoinCore) PrivatePostWithdrawals(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdrawals", args...)
+// PrivateGetAffiliateQueryMyCommission returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetAffiliateQueryMyCommission(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("affiliate/queryMyCommission", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *KucoinCore) PrivatePostAccountsUniversalTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountsUniversalTransfer", args...)
+// PrivateGetAffiliateQueryTransactionByUid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetAffiliateQueryTransactionByUid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("affiliate/queryTransactionByUid", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *KucoinCore) PrivatePostAccountsSubTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountsSubTransfer", args...)
+// PrivateGetAffiliateQueryTransactionByTime returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetAffiliateQueryTransactionByTime(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("affiliate/queryTransactionByTime", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *KucoinCore) PrivatePostAccountsInnerTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountsInnerTransfer", args...)
+// PrivateGetAffiliateQueryKumining returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateGetAffiliateQueryKumining(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("affiliate/queryKumining", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *KucoinCore) PrivatePostTransferOut(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransferOut", args...)
+// PrivatePostSubUserCreated returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostSubUserCreated(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub/user/created", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *KucoinCore) PrivatePostTransferIn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransferIn", args...)
+// PrivatePostSubApiKey returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostSubApiKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub/api-key", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivatePostHfOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostHfOrders", args...)
+// PrivatePostSubApiKeyUpdate returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostSubApiKeyUpdate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub/api-key/update", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *KucoinCore) PrivatePostHfOrdersTest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostHfOrdersTest", args...)
+// PrivatePostDepositAddresses returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostDepositAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("deposit-addresses", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivatePostHfOrdersSync(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostHfOrdersSync", args...)
+// PrivatePostWithdrawals returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostWithdrawals(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawals", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivatePostHfOrdersMulti(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostHfOrdersMulti", args...)
+// PrivatePostAccountsUniversalTransfer returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostAccountsUniversalTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts/universal-transfer", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) PrivatePostHfOrdersMultiSync(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostHfOrdersMultiSync", args...)
+// PrivatePostAccountsSubTransfer returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostAccountsSubTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts/sub-transfer", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *KucoinCore) PrivatePostHfOrdersAlter(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostHfOrdersAlter", args...)
+// PrivatePostAccountsInnerTransfer returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostAccountsInnerTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts/inner-transfer", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *KucoinCore) PrivatePostHfOrdersDeadCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostHfOrdersDeadCancelAll", args...)
+// PrivatePostTransferOut returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostTransferOut(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer-out", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivatePostOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrders", args...)
+// PrivatePostTransferIn returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostTransferIn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer-in", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivatePostOrdersTest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrdersTest", args...)
+// PrivatePostHfOrders returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostHfOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KucoinCore) PrivatePostOrdersMulti(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrdersMulti", args...)
+// PrivatePostHfOrdersTest returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostHfOrdersTest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/test", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KucoinCore) PrivatePostStopOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostStopOrder", args...)
+// PrivatePostHfOrdersSync returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostHfOrdersSync(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/sync", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KucoinCore) PrivatePostOcoOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOcoOrder", args...)
+// PrivatePostHfOrdersMulti returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostHfOrdersMulti(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/multi", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KucoinCore) PrivatePostHfMarginOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostHfMarginOrder", args...)
+// PrivatePostHfOrdersMultiSync returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostHfOrdersMultiSync(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/multi/sync", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KucoinCore) PrivatePostHfMarginOrderTest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostHfMarginOrderTest", args...)
+// PrivatePostHfOrdersAlter returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostHfOrdersAlter(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/alter", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KucoinCore) PrivatePostHfMarginStopOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostHfMarginStopOrder", args...)
+// PrivatePostHfOrdersDeadCancelAll returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostHfOrdersDeadCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/dead-cancel-all", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivatePostMarginOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMarginOrder", args...)
+// PrivatePostOrders returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivatePostMarginOrderTest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMarginOrderTest", args...)
+// PrivatePostOrdersTest returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostOrdersTest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/test", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivatePostHfMarginOcoOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostHfMarginOcoOrder", args...)
+// PrivatePostOrdersMulti returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostOrdersMulti(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/multi", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivatePostMarginBorrow(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMarginBorrow", args...)
+// PrivatePostStopOrder returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostStopOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stop-order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivatePostMarginRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMarginRepay", args...)
+// PrivatePostOcoOrder returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostOcoOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("oco/order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivatePostPurchase(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPurchase", args...)
+// PrivatePostHfMarginOrder returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostHfMarginOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivatePostRedeem(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRedeem", args...)
+// PrivatePostHfMarginOrderTest returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostHfMarginOrderTest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/order/test", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivatePostLendPurchaseUpdate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLendPurchaseUpdate", args...)
+// PrivatePostHfMarginStopOrder returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostHfMarginStopOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/stop-order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivatePostConvertOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostConvertOrder", args...)
+// PrivatePostMarginOrder returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostMarginOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivatePostConvertLimitOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostConvertLimitOrder", args...)
+// PrivatePostMarginOrderTest returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostMarginOrderTest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/order/test", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivatePostBulletPrivate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostBulletPrivate", args...)
+// PrivatePostHfMarginOcoOrder returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostHfMarginOcoOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/oco-order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivatePostPositionUpdateUserLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPositionUpdateUserLeverage", args...)
+// PrivatePostMarginBorrow returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostMarginBorrow(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/borrow", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *KucoinCore) PrivatePostDepositAddressCreate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDepositAddressCreate", args...)
+// PrivatePostMarginRepay returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostMarginRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/repay", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) PrivateDeleteSubApiKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteSubApiKey", args...)
+// PrivatePostPurchase returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostPurchase(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("purchase", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *KucoinCore) PrivateDeleteWithdrawalsWithdrawalId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteWithdrawalsWithdrawalId", args...)
+// PrivatePostRedeem returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostRedeem(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("redeem", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(15)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfOrdersOrderId", args...)
+// PrivatePostLendPurchaseUpdate returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostLendPurchaseUpdate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("lend/purchase/update", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfOrdersSyncOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfOrdersSyncOrderId", args...)
+// PrivatePostConvertOrder returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostConvertOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfOrdersClientOrderClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfOrdersClientOrderClientOid", args...)
+// PrivatePostConvertLimitOrder returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostConvertLimitOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/limit/order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfOrdersSyncClientOrderClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfOrdersSyncClientOrderClientOid", args...)
+// PrivatePostBulletPrivate returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostBulletPrivate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bullet-private", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfOrdersCancelOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfOrdersCancelOrderId", args...)
+// PrivatePostPositionUpdateUserLeverage returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostPositionUpdateUserLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("position/update-user-leverage", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfOrders", args...)
+// PrivatePostDepositAddressCreate returns a channel that yields a JSON object.
+func (this *Kucoin) PrivatePostDepositAddressCreate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("deposit-address/create", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfOrdersCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfOrdersCancelAll", args...)
+// PrivateDeleteSubApiKey returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteSubApiKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub/api-key", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *KucoinCore) PrivateDeleteOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteOrdersOrderId", args...)
+// PrivateDeleteWithdrawalsWithdrawalId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteWithdrawalsWithdrawalId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawals/{withdrawalId}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateDeleteOrderClientOrderClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteOrderClientOrderClientOid", args...)
+// PrivateDeleteHfOrdersOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/{orderId}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KucoinCore) PrivateDeleteOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteOrders", args...)
+// PrivateDeleteHfOrdersSyncOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfOrdersSyncOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/sync/{orderId}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KucoinCore) PrivateDeleteStopOrderOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteStopOrderOrderId", args...)
+// PrivateDeleteHfOrdersClientOrderClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfOrdersClientOrderClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/client-order/{clientOid}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KucoinCore) PrivateDeleteStopOrderCancelOrderByClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteStopOrderCancelOrderByClientOid", args...)
+// PrivateDeleteHfOrdersSyncClientOrderClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfOrdersSyncClientOrderClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/sync/client-order/{clientOid}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KucoinCore) PrivateDeleteStopOrderCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteStopOrderCancel", args...)
+// PrivateDeleteHfOrdersCancelOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfOrdersCancelOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/cancel/{orderId}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KucoinCore) PrivateDeleteOcoOrderOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteOcoOrderOrderId", args...)
+// PrivateDeleteHfOrders returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateDeleteOcoClientOrderClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteOcoClientOrderClientOid", args...)
+// PrivateDeleteHfOrdersCancelAll returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfOrdersCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/orders/cancelAll", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *KucoinCore) PrivateDeleteOcoOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteOcoOrders", args...)
+// PrivateDeleteOrdersOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{orderId}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfMarginOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfMarginOrdersOrderId", args...)
+// PrivateDeleteOrderClientOrderClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteOrderClientOrderClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/client-order/{clientOid}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfMarginOrdersClientOrderClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfMarginOrdersClientOrderClientOid", args...)
+// PrivateDeleteOrders returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfMarginOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfMarginOrders", args...)
+// PrivateDeleteStopOrderOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteStopOrderOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stop-order/{orderId}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfMarginStopOrderCancelById(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfMarginStopOrderCancelById", args...)
+// PrivateDeleteStopOrderCancelOrderByClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteStopOrderCancelOrderByClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stop-order/cancelOrderByClientOid", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfMarginStopOrderCancelByClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfMarginStopOrderCancelByClientOid", args...)
+// PrivateDeleteStopOrderCancel returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteStopOrderCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stop-order/cancel", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfMarginStopOrderCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfMarginStopOrderCancel", args...)
+// PrivateDeleteOcoOrderOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteOcoOrderOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("oco/order/{orderId}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfMarginOcoOrderCancelById(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfMarginOcoOrderCancelById", args...)
+// PrivateDeleteOcoClientOrderClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteOcoClientOrderClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("oco/client-order/{clientOid}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfMarginOcoOrderCancelByClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfMarginOcoOrderCancelByClientOid", args...)
+// PrivateDeleteOcoOrders returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteOcoOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("oco/orders", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) PrivateDeleteHfMarginOcoOrderCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteHfMarginOcoOrderCancel", args...)
+// PrivateDeleteHfMarginOrdersOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfMarginOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/orders/{orderId}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) PrivateDeleteConvertLimitOrderCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateDeleteConvertLimitOrderCancel", args...)
+// PrivateDeleteHfMarginOrdersClientOrderClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfMarginOrdersClientOrderClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/orders/client-order/{clientOid}", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetContractsActive(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetContractsActive", args...)
+// PrivateDeleteHfMarginOrders returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfMarginOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/orders", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetContractsSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetContractsSymbol", args...)
+// PrivateDeleteHfMarginStopOrderCancelById returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfMarginStopOrderCancelById(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/stop-order/cancel-by-id", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetTicker", args...)
+// PrivateDeleteHfMarginStopOrderCancelByClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfMarginStopOrderCancelByClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/stop-order/cancel-by-clientOid", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetAllTickers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetAllTickers", args...)
+// PrivateDeleteHfMarginStopOrderCancel returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfMarginStopOrderCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/stop-order/cancel", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetLevel2Snapshot(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetLevel2Snapshot", args...)
+// PrivateDeleteHfMarginOcoOrderCancelById returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfMarginOcoOrderCancelById(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/oco-order/cancel-by-id", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetLevel2Depth20(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetLevel2Depth20", args...)
+// PrivateDeleteHfMarginOcoOrderCancelByClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfMarginOcoOrderCancelByClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/oco-order/cancel-by-clientOid", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetLevel2Depth100(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetLevel2Depth100", args...)
+// PrivateDeleteHfMarginOcoOrderCancel returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteHfMarginOcoOrderCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("hf/margin/oco-order/cancel", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetTradeHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetTradeHistory", args...)
+// PrivateDeleteConvertLimitOrderCancel returns a channel that yields a JSON object.
+func (this *Kucoin) PrivateDeleteConvertLimitOrderCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("convert/limit/order/cancel", []string{"private"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetKlineQuery(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetKlineQuery", args...)
+// FuturesPublicGetContractsActive returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetContractsActive(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("contracts/active", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetInterestQuery(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetInterestQuery", args...)
+// FuturesPublicGetContractsSymbol returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetContractsSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("contracts/{symbol}", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetIndexQuery(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetIndexQuery", args...)
+// FuturesPublicGetTicker returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetMarkPriceSymbolCurrent(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetMarkPriceSymbolCurrent", args...)
+// FuturesPublicGetAllTickers returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetAllTickers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("allTickers", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetPremiumQuery(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetPremiumQuery", args...)
+// FuturesPublicGetLevel2Snapshot returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetLevel2Snapshot(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("level2/snapshot", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetTradeStatistics(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetTradeStatistics", args...)
+// FuturesPublicGetLevel2Depth20 returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetLevel2Depth20(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("level2/depth20", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetFundingRateSymbolCurrent(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetFundingRateSymbolCurrent", args...)
+// FuturesPublicGetLevel2Depth100 returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetLevel2Depth100(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("level2/depth100", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetContractFundingRates(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetContractFundingRates", args...)
+// FuturesPublicGetTradeHistory returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetTradeHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade/history", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetTimestamp(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetTimestamp", args...)
+// FuturesPublicGetKlineQuery returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetKlineQuery(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("kline/query", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetStatus", args...)
+// FuturesPublicGetInterestQuery returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetInterestQuery(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("interest/query", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetLevel2MessageQuery(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetLevel2MessageQuery", args...)
+// FuturesPublicGetIndexQuery returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetIndexQuery(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("index/query", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetContractsRiskLimitSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetContractsRiskLimitSymbol", args...)
+// FuturesPublicGetMarkPriceSymbolCurrent returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetMarkPriceSymbolCurrent(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("mark-price/{symbol}/current", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetLevel3MessageQuery(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetLevel3MessageQuery", args...)
+// FuturesPublicGetPremiumQuery returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetPremiumQuery(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("premium/query", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) FuturesPublicGetLevel3Snapshot(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicGetLevel3Snapshot", args...)
+// FuturesPublicGetTradeStatistics returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetTradeStatistics(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade-statistics", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) FuturesPublicPostBulletPublic(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPublicPostBulletPublic", args...)
+// FuturesPublicGetFundingRateSymbolCurrent returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetFundingRateSymbolCurrent(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("funding-rate/{symbol}/current", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetTransactionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetTransactionHistory", args...)
+// FuturesPublicGetContractFundingRates returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetContractFundingRates(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("contract/funding-rates", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetAccountOverview(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetAccountOverview", args...)
+// FuturesPublicGetTimestamp returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetTimestamp(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("timestamp", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetAccountOverviewAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetAccountOverviewAll", args...)
+// FuturesPublicGetStatus returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("status", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetTransferList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetTransferList", args...)
+// FuturesPublicGetLevel2MessageQuery returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetLevel2MessageQuery(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("futuresPublicGetLevel2MessageQuery", args...))
 }
 
-func (this *KucoinCore) FuturesPrivateGetOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetOrders", args...)
+// FuturesPublicGetContractsRiskLimitSymbol returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetContractsRiskLimitSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("contracts/risk-limit/{symbol}", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetStopOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetStopOrders", args...)
+// FuturesPublicGetLevel3MessageQuery returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetLevel3MessageQuery(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("level3/message/query", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetRecentDoneOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetRecentDoneOrders", args...)
+// FuturesPublicGetLevel3Snapshot returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicGetLevel3Snapshot(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("level3/snapshot", []string{"futuresPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(3)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetOrdersOrderId", args...)
+// FuturesPublicPostBulletPublic returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPublicPostBulletPublic(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bullet-public", []string{"futuresPublic"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetOrdersByClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetOrdersByClientOid", args...)
+// FuturesPrivateGetTransactionHistory returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetTransactionHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transaction-history", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetFills(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetFills", args...)
+// FuturesPrivateGetAccountOverview returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetAccountOverview(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account-overview", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetRecentFills(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetRecentFills", args...)
+// FuturesPrivateGetAccountOverviewAll returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetAccountOverviewAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account-overview-all", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(12)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetTradeFees(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetTradeFees", args...)
+// FuturesPrivateGetTransferList returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetTransferList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer-list", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetOpenOrderStatistics(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetOpenOrderStatistics", args...)
+// FuturesPrivateGetOrders returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetPosition(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetPosition", args...)
+// FuturesPrivateGetStopOrders returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetStopOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stopOrders", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(12)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetPositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetPositions", args...)
+// FuturesPrivateGetRecentDoneOrders returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetRecentDoneOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("recentDoneOrders", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetMarginMaxWithdrawMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetMarginMaxWithdrawMargin", args...)
+// FuturesPrivateGetOrdersOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{orderId}", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetContractsRiskLimitSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetContractsRiskLimitSymbol", args...)
+// FuturesPrivateGetOrdersByClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetOrdersByClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/byClientOid", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetFundingHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetFundingHistory", args...)
+// FuturesPrivateGetFills returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetFills(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("fills", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetCopyTradeFuturesGetMaxOpenSize(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetCopyTradeFuturesGetMaxOpenSize", args...)
+// FuturesPrivateGetRecentFills returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetRecentFills(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("recentFills", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetCopyTradeFuturesPositionMarginMaxWithdrawMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetCopyTradeFuturesPositionMarginMaxWithdrawMargin", args...)
+// FuturesPrivateGetTradeFees returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetTradeFees(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade-fees", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetHistoryPositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetHistoryPositions", args...)
+// FuturesPrivateGetOpenOrderStatistics returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetOpenOrderStatistics(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("openOrderStatistics", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetPositionGetMarginMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetPositionGetMarginMode", args...)
+// FuturesPrivateGetPosition returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetPosition(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("position", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetPositionGetPositionMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetPositionGetPositionMode", args...)
+// FuturesPrivateGetPositions returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetPositions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positions", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetDepositAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetDepositAddress", args...)
+// FuturesPrivateGetMarginMaxWithdrawMargin returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetMarginMaxWithdrawMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/maxWithdrawMargin", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetDepositList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetDepositList", args...)
+// FuturesPrivateGetContractsRiskLimitSymbol returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetContractsRiskLimitSymbol(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("contracts/risk-limit/{symbol}", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetWithdrawalsQuotas(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetWithdrawalsQuotas", args...)
+// FuturesPrivateGetFundingHistory returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetFundingHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("funding-history", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetWithdrawalList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetWithdrawalList", args...)
+// FuturesPrivateGetCopyTradeFuturesGetMaxOpenSize returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetCopyTradeFuturesGetMaxOpenSize(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copy-trade/futures/get-max-open-size", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetSubApiKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetSubApiKey", args...)
+// FuturesPrivateGetCopyTradeFuturesPositionMarginMaxWithdrawMargin returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetCopyTradeFuturesPositionMarginMaxWithdrawMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copy-trade/futures/position/margin/max-withdraw-margin", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetTradeStatistics(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetTradeStatistics", args...)
+// FuturesPrivateGetHistoryPositions returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetHistoryPositions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("history-positions", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetGetMaxOpenSize(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetGetMaxOpenSize", args...)
+// FuturesPrivateGetPositionGetMarginMode returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetPositionGetMarginMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("position/getMarginMode", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateGetGetCrossUserLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateGetGetCrossUserLeverage", args...)
+// FuturesPrivateGetPositionGetPositionMode returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetPositionGetPositionMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("position/getPositionMode", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostTransferOut(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostTransferOut", args...)
+// FuturesPrivateGetDepositAddress returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetDepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("deposit-address", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostTransferIn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostTransferIn", args...)
+// FuturesPrivateGetDepositList returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetDepositList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("deposit-list", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostOrders", args...)
+// FuturesPrivateGetWithdrawalsQuotas returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetWithdrawalsQuotas(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawals/quotas", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostStOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostStOrders", args...)
+// FuturesPrivateGetWithdrawalList returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetWithdrawalList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawal-list", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostOrdersTest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostOrdersTest", args...)
+// FuturesPrivateGetSubApiKey returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetSubApiKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub/api-key", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostOrdersMulti(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostOrdersMulti", args...)
+// FuturesPrivateGetTradeStatistics returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetTradeStatistics(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade-statistics", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostPositionMarginAutoDepositStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostPositionMarginAutoDepositStatus", args...)
+// FuturesPrivateGetGetMaxOpenSize returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetGetMaxOpenSize(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("getMaxOpenSize", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostMarginWithdrawMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostMarginWithdrawMargin", args...)
+// FuturesPrivateGetGetCrossUserLeverage returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateGetGetCrossUserLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("getCrossUserLeverage", []string{"futuresPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostPositionMarginDepositMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostPositionMarginDepositMargin", args...)
+// FuturesPrivatePostTransferOut returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostTransferOut(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer-out", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostPositionRiskLimitLevelChange(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostPositionRiskLimitLevelChange", args...)
+// FuturesPrivatePostTransferIn returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostTransferIn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer-in", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostCopyTradeFuturesOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostCopyTradeFuturesOrders", args...)
+// FuturesPrivatePostOrders returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostCopyTradeFuturesOrdersTest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostCopyTradeFuturesOrdersTest", args...)
+// FuturesPrivatePostStOrders returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostStOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("st-orders", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostCopyTradeFuturesStOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostCopyTradeFuturesStOrders", args...)
+// FuturesPrivatePostOrdersTest returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostOrdersTest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/test", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostCopyTradeFuturesPositionMarginDepositMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostCopyTradeFuturesPositionMarginDepositMargin", args...)
+// FuturesPrivatePostOrdersMulti returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostOrdersMulti(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/multi", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostCopyTradeFuturesPositionMarginWithdrawMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostCopyTradeFuturesPositionMarginWithdrawMargin", args...)
+// FuturesPrivatePostPositionMarginAutoDepositStatus returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostPositionMarginAutoDepositStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("position/margin/auto-deposit-status", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostCopyTradeFuturesPositionRiskLimitLevelChange(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostCopyTradeFuturesPositionRiskLimitLevelChange", args...)
+// FuturesPrivatePostMarginWithdrawMargin returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostMarginWithdrawMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/withdrawMargin", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostCopyTradeFuturesPositionMarginAutoDepositStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostCopyTradeFuturesPositionMarginAutoDepositStatus", args...)
+// FuturesPrivatePostPositionMarginDepositMargin returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostPositionMarginDepositMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("position/margin/deposit-margin", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostCopyTradeFuturesPositionChangeMarginMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostCopyTradeFuturesPositionChangeMarginMode", args...)
+// FuturesPrivatePostPositionRiskLimitLevelChange returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostPositionRiskLimitLevelChange(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("position/risk-limit-level/change", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostCopyTradeFuturesPositionChangeCrossUserLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostCopyTradeFuturesPositionChangeCrossUserLeverage", args...)
+// FuturesPrivatePostCopyTradeFuturesOrders returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostCopyTradeFuturesOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copy-trade/futures/orders", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostCopyTradeGetCrossModeMarginRequirement(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostCopyTradeGetCrossModeMarginRequirement", args...)
+// FuturesPrivatePostCopyTradeFuturesOrdersTest returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostCopyTradeFuturesOrdersTest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copy-trade/futures/orders/test", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostCopyTradePositionSwitchPositionMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostCopyTradePositionSwitchPositionMode", args...)
+// FuturesPrivatePostCopyTradeFuturesStOrders returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostCopyTradeFuturesStOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copy-trade/futures/st-orders", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostChangeCrossUserLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostChangeCrossUserLeverage", args...)
+// FuturesPrivatePostCopyTradeFuturesPositionMarginDepositMargin returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostCopyTradeFuturesPositionMarginDepositMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copy-trade/futures/position/margin/deposit-margin", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostWithdrawals(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostWithdrawals", args...)
+// FuturesPrivatePostCopyTradeFuturesPositionMarginWithdrawMargin returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostCopyTradeFuturesPositionMarginWithdrawMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copy-trade/futures/position/margin/withdraw-margin", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostSubApiKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostSubApiKey", args...)
+// FuturesPrivatePostCopyTradeFuturesPositionRiskLimitLevelChange returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostCopyTradeFuturesPositionRiskLimitLevelChange(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copy-trade/futures/position/risk-limit-level/change", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostSubApiKeyUpdate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostSubApiKeyUpdate", args...)
+// FuturesPrivatePostCopyTradeFuturesPositionMarginAutoDepositStatus returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostCopyTradeFuturesPositionMarginAutoDepositStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copy-trade/futures/position/margin/auto-deposit-status", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostPositionChangeMarginMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostPositionChangeMarginMode", args...)
+// FuturesPrivatePostCopyTradeFuturesPositionChangeMarginMode returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostCopyTradeFuturesPositionChangeMarginMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copy-trade/futures/position/changeMarginMode", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostPositionSwitchPositionMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostPositionSwitchPositionMode", args...)
+// FuturesPrivatePostCopyTradeFuturesPositionChangeCrossUserLeverage returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostCopyTradeFuturesPositionChangeCrossUserLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copy-trade/futures/position/changeCrossUserLeverage", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivatePostBulletPrivate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivatePostBulletPrivate", args...)
+// FuturesPrivatePostCopyTradeGetCrossModeMarginRequirement returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostCopyTradeGetCrossModeMarginRequirement(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copy-trade/getCrossModeMarginRequirement", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) FuturesPrivateDeleteOrdersOrderId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateDeleteOrdersOrderId", args...)
+// FuturesPrivatePostCopyTradePositionSwitchPositionMode returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostCopyTradePositionSwitchPositionMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copy-trade/position/switchPositionMode", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateDeleteOrdersClientOrderClientOid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateDeleteOrdersClientOrderClientOid", args...)
+// FuturesPrivatePostChangeCrossUserLeverage returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostChangeCrossUserLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("changeCrossUserLeverage", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateDeleteOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateDeleteOrders", args...)
+// FuturesPrivatePostWithdrawals returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostWithdrawals(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawals", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateDeleteStopOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateDeleteStopOrders", args...)
+// FuturesPrivatePostSubApiKey returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostSubApiKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub/api-key", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateDeleteCopyTradeFuturesOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateDeleteCopyTradeFuturesOrders", args...)
+// FuturesPrivatePostSubApiKeyUpdate returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostSubApiKeyUpdate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub/api-key/update", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateDeleteCopyTradeFuturesOrdersClientOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateDeleteCopyTradeFuturesOrdersClientOrder", args...)
+// FuturesPrivatePostPositionChangeMarginMode returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostPositionChangeMarginMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("position/changeMarginMode", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateDeleteOrdersMultiCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateDeleteOrdersMultiCancel", args...)
+// FuturesPrivatePostPositionSwitchPositionMode returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostPositionSwitchPositionMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("position/switchPositionMode", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) FuturesPrivateDeleteWithdrawalsWithdrawalId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateDeleteWithdrawalsWithdrawalId", args...)
+// FuturesPrivatePostBulletPrivate returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivatePostBulletPrivate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bullet-private", []string{"futuresPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) FuturesPrivateDeleteCancelTransferOut(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateDeleteCancelTransferOut", args...)
+// FuturesPrivateDeleteOrdersOrderId returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateDeleteOrdersOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{orderId}", []string{"futuresPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) FuturesPrivateDeleteSubApiKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("futuresPrivateDeleteSubApiKey", args...)
+// FuturesPrivateDeleteOrdersClientOrderClientOid returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateDeleteOrdersClientOrderClientOid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/client-order/{clientOid}", []string{"futuresPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) WebExchangeGetCurrencyCurrencyChainInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("webExchangeGetCurrencyCurrencyChainInfo", args...)
+// FuturesPrivateDeleteOrders returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateDeleteOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"futuresPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) WebExchangeGetContractSymbolFundingRates(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("webExchangeGetContractSymbolFundingRates", args...)
+// FuturesPrivateDeleteStopOrders returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateDeleteStopOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stopOrders", []string{"futuresPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *KucoinCore) BrokerGetBrokerNdInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("brokerGetBrokerNdInfo", args...)
+// FuturesPrivateDeleteCopyTradeFuturesOrders returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateDeleteCopyTradeFuturesOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("futuresPrivateDeleteCopyTradeFuturesOrders", args...))
 }
 
-func (this *KucoinCore) BrokerGetBrokerNdAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("brokerGetBrokerNdAccount", args...)
+// FuturesPrivateDeleteCopyTradeFuturesOrdersClientOrder returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateDeleteCopyTradeFuturesOrdersClientOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("futuresPrivateDeleteCopyTradeFuturesOrdersClientOrder", args...))
 }
 
-func (this *KucoinCore) BrokerGetBrokerNdAccountApikey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("brokerGetBrokerNdAccountApikey", args...)
+// FuturesPrivateDeleteOrdersMultiCancel returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateDeleteOrdersMultiCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/multi-cancel", []string{"futuresPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *KucoinCore) BrokerGetBrokerNdRebaseDownload(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("brokerGetBrokerNdRebaseDownload", args...)
+// FuturesPrivateDeleteWithdrawalsWithdrawalId returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateDeleteWithdrawalsWithdrawalId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawals/{withdrawalId}", []string{"futuresPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) BrokerGetAssetNdbrokerDepositList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("brokerGetAssetNdbrokerDepositList", args...)
+// FuturesPrivateDeleteCancelTransferOut returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateDeleteCancelTransferOut(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel/transfer-out", []string{"futuresPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) BrokerGetBrokerNdTransferDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("brokerGetBrokerNdTransferDetail", args...)
+// FuturesPrivateDeleteSubApiKey returns a channel that yields a JSON object.
+func (this *Kucoin) FuturesPrivateDeleteSubApiKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub/api-key", []string{"futuresPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) BrokerGetBrokerNdDepositDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("brokerGetBrokerNdDepositDetail", args...)
+// WebExchangeGetCurrencyCurrencyChainInfo returns a channel that yields a JSON object.
+func (this *Kucoin) WebExchangeGetCurrencyCurrencyChainInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("currency/currency/chain-info", []string{"webExchange"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *KucoinCore) BrokerGetBrokerNdWithdrawDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("brokerGetBrokerNdWithdrawDetail", args...)
+// WebExchangeGetContractSymbolFundingRates returns a channel that yields a JSON object.
+func (this *Kucoin) WebExchangeGetContractSymbolFundingRates(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("contract/{symbol}/funding-rates", []string{"webExchange"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) BrokerPostBrokerNdTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("brokerPostBrokerNdTransfer", args...)
+// BrokerGetBrokerNdInfo returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerGetBrokerNdInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/nd/info", []string{"broker"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) BrokerPostBrokerNdAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("brokerPostBrokerNdAccount", args...)
+// BrokerGetBrokerNdAccount returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerGetBrokerNdAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/nd/account", []string{"broker"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) BrokerPostBrokerNdAccountApikey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("brokerPostBrokerNdAccountApikey", args...)
+// BrokerGetBrokerNdAccountApikey returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerGetBrokerNdAccountApikey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/nd/account/apikey", []string{"broker"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) BrokerPostBrokerNdAccountUpdateApikey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("brokerPostBrokerNdAccountUpdateApikey", args...)
+// BrokerGetBrokerNdRebaseDownload returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerGetBrokerNdRebaseDownload(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/nd/rebase/download", []string{"broker"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) BrokerDeleteBrokerNdAccountApikey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("brokerDeleteBrokerNdAccountApikey", args...)
+// BrokerGetBrokerNdMarkUp returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerGetBrokerNdMarkUp(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/nd/mark-up", []string{"broker"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) EarnGetOtcLoanDiscountRateConfigs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnGetOtcLoanDiscountRateConfigs", args...)
+// BrokerGetAssetNdbrokerDepositList returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerGetAssetNdbrokerDepositList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset/ndbroker/deposit/list", []string{"broker"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) EarnGetOtcLoanLoan(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnGetOtcLoanLoan", args...)
+// BrokerGetBrokerNdTransferDetail returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerGetBrokerNdTransferDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/nd/transfer/detail", []string{"broker"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) EarnGetOtcLoanAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnGetOtcLoanAccounts", args...)
+// BrokerGetBrokerNdDepositDetail returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerGetBrokerNdDepositDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/nd/deposit/detail", []string{"broker"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) EarnGetEarnRedeemPreview(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnGetEarnRedeemPreview", args...)
+// BrokerGetBrokerNdWithdrawDetail returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerGetBrokerNdWithdrawDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/nd/withdraw/detail", []string{"broker"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) EarnGetEarnSavingProducts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnGetEarnSavingProducts", args...)
+// BrokerPostBrokerNdTransfer returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerPostBrokerNdTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/nd/transfer", []string{"broker"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) EarnGetEarnHoldAssets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnGetEarnHoldAssets", args...)
+// BrokerPostBrokerNdAccount returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerPostBrokerNdAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/nd/account", []string{"broker"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) EarnGetEarnPromotionProducts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnGetEarnPromotionProducts", args...)
+// BrokerPostBrokerNdAccountApikey returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerPostBrokerNdAccountApikey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/nd/account/apikey", []string{"broker"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) EarnGetEarnKcsStakingProducts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnGetEarnKcsStakingProducts", args...)
+// BrokerPostBrokerNdAccountUpdateApikey returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerPostBrokerNdAccountUpdateApikey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/nd/account/update-apikey", []string{"broker"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) EarnGetEarnStakingProducts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnGetEarnStakingProducts", args...)
+// BrokerPostBrokerNdMarkUp returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerPostBrokerNdMarkUp(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/nd/mark-up", []string{"broker"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) EarnGetEarnEthStakingProducts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnGetEarnEthStakingProducts", args...)
+// BrokerDeleteBrokerNdAccountApikey returns a channel that yields a JSON object.
+func (this *Kucoin) BrokerDeleteBrokerNdAccountApikey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("broker/nd/account/apikey", []string{"broker"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) EarnGetStructEarnDualProducts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnGetStructEarnDualProducts", args...)
+// EarnGetOtcLoanDiscountRateConfigs returns a channel that yields a JSON object.
+func (this *Kucoin) EarnGetOtcLoanDiscountRateConfigs(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("otc-loan/discount-rate-configs", []string{"earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) EarnGetStructEarnOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnGetStructEarnOrders", args...)
+// EarnGetOtcLoanLoan returns a channel that yields a JSON object.
+func (this *Kucoin) EarnGetOtcLoanLoan(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("otc-loan/loan", []string{"earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) EarnPostEarnOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnPostEarnOrders", args...)
+// EarnGetOtcLoanAccounts returns a channel that yields a JSON object.
+func (this *Kucoin) EarnGetOtcLoanAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("otc-loan/accounts", []string{"earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
 }
 
-func (this *KucoinCore) EarnPostStructEarnOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnPostStructEarnOrders", args...)
+// EarnGetEarnRedeemPreview returns a channel that yields a JSON object.
+func (this *Kucoin) EarnGetEarnRedeemPreview(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("earn/redeem-preview", []string{"earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) EarnDeleteEarnOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("earnDeleteEarnOrders", args...)
+// EarnGetEarnSavingProducts returns a channel that yields a JSON object.
+func (this *Kucoin) EarnGetEarnSavingProducts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("earn/saving/products", []string{"earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaGetMarketAnnouncement(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetMarketAnnouncement", args...)
+// EarnGetEarnHoldAssets returns a channel that yields a JSON object.
+func (this *Kucoin) EarnGetEarnHoldAssets(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("earn/hold-assets", []string{"earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaGetMarketCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetMarketCurrency", args...)
+// EarnGetEarnPromotionProducts returns a channel that yields a JSON object.
+func (this *Kucoin) EarnGetEarnPromotionProducts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("earn/promotion/products", []string{"earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaGetAssetCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetAssetCurrencies", args...)
+// EarnGetEarnKcsStakingProducts returns a channel that yields a JSON object.
+func (this *Kucoin) EarnGetEarnKcsStakingProducts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("earn/kcs-staking/products", []string{"earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaGetMarketInstrument(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetMarketInstrument", args...)
+// EarnGetEarnStakingProducts returns a channel that yields a JSON object.
+func (this *Kucoin) EarnGetEarnStakingProducts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("earn/staking/products", []string{"earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaGetMarketTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetMarketTicker", args...)
+// EarnGetEarnEthStakingProducts returns a channel that yields a JSON object.
+func (this *Kucoin) EarnGetEarnEthStakingProducts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("earn/eth-staking/products", []string{"earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaGetMarketTrade(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetMarketTrade", args...)
+// EarnGetStructEarnDualProducts returns a channel that yields a JSON object.
+func (this *Kucoin) EarnGetStructEarnDualProducts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("struct-earn/dual/products", []string{"earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) UtaGetMarketKline(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetMarketKline", args...)
+// EarnGetStructEarnOrders returns a channel that yields a JSON object.
+func (this *Kucoin) EarnGetStructEarnOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("struct-earn/orders", []string{"earn"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaGetMarketFundingRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetMarketFundingRate", args...)
+// EarnPostEarnOrders returns a channel that yields a JSON object.
+func (this *Kucoin) EarnPostEarnOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("earn/orders", []string{"earn"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaGetMarketFundingRateHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetMarketFundingRateHistory", args...)
+// EarnPostStructEarnOrders returns a channel that yields a JSON object.
+func (this *Kucoin) EarnPostStructEarnOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("struct-earn/orders", []string{"earn"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaGetMarketCrossConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetMarketCrossConfig", args...)
+// EarnDeleteEarnOrders returns a channel that yields a JSON object.
+func (this *Kucoin) EarnDeleteEarnOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("earn/orders", []string{"earn"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaGetMarketCollateralDiscountRatio(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetMarketCollateralDiscountRatio", args...)
+// UtaGetMarketAnnouncement returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketAnnouncement(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/announcement", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *KucoinCore) UtaGetMarketIndexPrice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetMarketIndexPrice", args...)
+// UtaGetMarketCurrency returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/currency", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) UtaGetMarketPositionTiers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetMarketPositionTiers", args...)
+// UtaGetAssetCurrencies returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetAssetCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset/currencies", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) UtaGetMarketOpenInterest(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetMarketOpenInterest", args...)
+// UtaGetMarketInstrument returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketInstrument(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/instrument", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *KucoinCore) UtaGetServerStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaGetServerStatus", args...)
+// UtaGetMarketTicker returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/ticker", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetMarketOrderbook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetMarketOrderbook", args...)
+// UtaGetMarketTrade returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketTrade(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/trade", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountBalance", args...)
+// UtaGetMarketKline returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketKline(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/kline", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountTransferQuota(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountTransferQuota", args...)
+// UtaGetMarketFundingRate returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketFundingRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/funding-rate", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountMode", args...)
+// UtaGetMarketFundingRateHistory returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketFundingRateHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/funding-rate-history", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountLedger(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountLedger", args...)
+// UtaGetMarketCrossConfig returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketCrossConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/cross-config", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(50)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountInterestHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountInterestHistory", args...)
+// UtaGetMarketCollateralDiscountRatio returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketCollateralDiscountRatio(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/collateral-discount-ratio", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAssetDepositAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAssetDepositAddress", args...)
+// UtaGetMarketIndexPrice returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketIndexPrice(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/index-price", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountDepositAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountDepositAddress", args...)
+// UtaGetMarketPositionTiers returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketPositionTiers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/position-tiers", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountModeAccountBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountModeAccountBalance", args...)
+// UtaGetMarketOpenInterest returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketOpenInterest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/open-interest", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountModeAccountOverview(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountModeAccountOverview", args...)
+// UtaGetServerStatus returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetServerStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("server/status", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountModeOrderDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountModeOrderDetail", args...)
+// UtaGetMarketBorrowableCurrency returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketBorrowableCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/borrowable-currency", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountModeOrderOpenList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountModeOrderOpenList", args...)
+// UtaGetUserMyIp returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetUserMyIp(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/my-ip", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountModeOrderHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountModeOrderHistory", args...)
+// UtaGetMarketFiatPrice returns a channel that yields a JSON object.
+func (this *Kucoin) UtaGetMarketFiatPrice(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/fiat-price", []string{"uta"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountModeOrderExecution(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountModeOrderExecution", args...)
+// UtaV2GetMarketFundingRate returns a channel that yields a JSON object.
+func (this *Kucoin) UtaV2GetMarketFundingRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/funding-rate", []string{"utaV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountModePositionOpenList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountModePositionOpenList", args...)
+// UtaV2GetMarketOrderbook returns a channel that yields a JSON object.
+func (this *Kucoin) UtaV2GetMarketOrderbook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/orderbook", []string{"utaV2"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountModePositionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountModePositionHistory", args...)
+// UtaPrivateGetMarketOrderbook returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetMarketOrderbook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/orderbook", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetAccountModePositionTiers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetAccountModePositionTiers", args...)
+// UtaPrivateGetAccountBalance returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/balance", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetSubAccountBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetSubAccountBalance", args...)
+// UtaPrivateGetAccountTransferQuota returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountTransferQuota(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/transfer-quota", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetUserFeeRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetUserFeeRate", args...)
+// UtaPrivateGetAccountMode returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/mode", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(60)}))
 }
 
-func (this *KucoinCore) UtaPrivateGetDcpQuery(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivateGetDcpQuery", args...)
+// UtaPrivateGetAccountLedger returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountLedger(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/ledger", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *KucoinCore) UtaPrivatePostAccountTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivatePostAccountTransfer", args...)
+// UtaPrivateGetAccountInterestHistory returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountInterestHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/interest-history", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
 }
 
-func (this *KucoinCore) UtaPrivatePostAccountMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivatePostAccountMode", args...)
+// UtaPrivateGetAssetDepositAddress returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAssetDepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset/deposit/address", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaPrivatePostAccountModeAccountModifyLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivatePostAccountModeAccountModifyLeverage", args...)
+// UtaPrivateGetAccountDepositAddress returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountDepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/deposit/address", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *KucoinCore) UtaPrivatePostAccountModeOrderPlace(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivatePostAccountModeOrderPlace", args...)
+// UtaPrivateGetAccountModeAccountBalance returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountModeAccountBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/account/balance", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaPrivatePostAccountModeOrderPlaceBatch(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivatePostAccountModeOrderPlaceBatch", args...)
+// UtaPrivateGetAccountModeAccountOverview returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountModeAccountOverview(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/account/overview", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *KucoinCore) UtaPrivatePostAccountModeOrderCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivatePostAccountModeOrderCancel", args...)
+// UtaPrivateGetAccountModeOrderDetail returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountModeOrderDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/order/detail", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *KucoinCore) UtaPrivatePostAccountModeOrderCancelBatch(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivatePostAccountModeOrderCancelBatch", args...)
+// UtaPrivateGetAccountModeOrderOpenList returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountModeOrderOpenList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/order/open-list", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *KucoinCore) UtaPrivatePostAccountModeOrderCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivatePostAccountModeOrderCancelAll", args...)
+// UtaPrivateGetAccountModeOrderHistory returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountModeOrderHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/order/history", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *KucoinCore) UtaPrivatePostSubAccountCanTransferOut(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivatePostSubAccountCanTransferOut", args...)
+// UtaPrivateGetAccountModeOrderExecution returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountModeOrderExecution(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/order/execution", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *KucoinCore) UtaPrivatePostDcpSet(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("utaPrivatePostDcpSet", args...)
+// UtaPrivateGetAccountModePositionOpenList returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountModePositionOpenList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/position/open-list", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
+}
+
+// UtaPrivateGetAccountModePositionHistory returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountModePositionHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/position/history", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// UtaPrivateGetPositionHistory returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetPositionHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("position/history", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// UtaPrivateGetAccountModePositionTiers returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountModePositionTiers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/position/tiers", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
+}
+
+// UtaPrivateGetSubAccountBalance returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetSubAccountBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/balance", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
+}
+
+// UtaPrivateGetUserFeeRate returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetUserFeeRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/fee-rate", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(6)}))
+}
+
+// UtaPrivateGetDcpQuery returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetDcpQuery(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dcp/query", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// UtaPrivateGetUnifiedAccountLeverage returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetUnifiedAccountLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("unified/account/leverage", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
+}
+
+// UtaPrivateGetPositionFundingHistory returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetPositionFundingHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("position/funding-history", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(30)}))
+}
+
+// UtaPrivateGetAccountInterestLimits returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivateGetAccountInterestLimits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/interest-limits", []string{"utaPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(20)}))
+}
+
+// UtaPrivatePostAccountTransfer returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivatePostAccountTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/transfer", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
+}
+
+// UtaPrivatePostAccountMode returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivatePostAccountMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/mode", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(60)}))
+}
+
+// UtaPrivatePostAccountModeAccountModifyLeverage returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivatePostAccountModeAccountModifyLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/account/modify-leverage", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
+}
+
+// UtaPrivatePostAccountModeOrderPlace returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivatePostAccountModeOrderPlace(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/order/place", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// UtaPrivatePostAccountModeOrderPlaceBatch returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivatePostAccountModeOrderPlaceBatch(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/order/place-batch", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
+}
+
+// UtaPrivatePostAccountModeOrderCancel returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivatePostAccountModeOrderCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/order/cancel", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(2)}))
+}
+
+// UtaPrivatePostAccountModeOrderCancelBatch returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivatePostAccountModeOrderCancelBatch(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/order/cancel-batch", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
+}
+
+// UtaPrivatePostAccountModeOrderCancelAll returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivatePostAccountModeOrderCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/order/cancel-all", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
+}
+
+// UtaPrivatePostSubAccountCanTransferOut returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivatePostSubAccountCanTransferOut(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-account/canTransferOut", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
+}
+
+// UtaPrivatePostDcpSet returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivatePostDcpSet(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dcp/set", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// UtaPrivatePostAccountModeAccountModifyLeverageMarginCross returns a channel that yields a JSON object.
+func (this *Kucoin) UtaPrivatePostAccountModeAccountModifyLeverageMarginCross(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("{accountMode}/account/modify-leverage-margin-cross", []string{"utaPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(40)}))
 }

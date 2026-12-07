@@ -15,6 +15,7 @@
 * [fetchBalance](#fetchbalance)
 * [fetchOpenOrders](#fetchopenorders)
 * [fetchClosedOrders](#fetchclosedorders)
+* [fetchCanceledOrders](#fetchcanceledorders)
 * [createOrder](#createorder)
 * [createOrders](#createorders)
 * [cancelOrder](#cancelorder)
@@ -47,7 +48,7 @@ Retrieves data on all markets for foxbit.
 
 
 ```javascript
-foxbit.fetchMarkets ([params])
+foxbit.fetchMarkets (params?)
 ```
 
 
@@ -68,7 +69,7 @@ Get last 24 hours ticker information, in real-time, for given market.
 
 
 ```javascript
-foxbit.fetchTicker (symbol[, params])
+foxbit.fetchTicker (symbol, params?)
 ```
 
 
@@ -89,7 +90,7 @@ Retrieve the ticker data of all markets.
 
 
 ```javascript
-foxbit.fetchTickers (symbols[, params])
+foxbit.fetchTickers (symbols, params?)
 ```
 
 
@@ -109,7 +110,7 @@ fetch the trading fees for multiple markets
 
 
 ```javascript
-foxbit.fetchTradingFees ([params])
+foxbit.fetchTradingFees (params?)
 ```
 
 
@@ -119,7 +120,7 @@ foxbit.fetchTradingFees ([params])
 Exports a copy of the order book of a specific market.
 
 **Kind**: instance method of [<code>foxbit</code>](#foxbit)  
-**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure) indexed by market symbols
+**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
 
 **See**: https://docs.foxbit.com.br/rest/v3/#tag/Market-Data/operation/MarketsController_findOrderbook  
 
@@ -131,7 +132,7 @@ Exports a copy of the order book of a specific market.
 
 
 ```javascript
-foxbit.fetchOrderBook (symbol[, limit, params])
+foxbit.fetchOrderBook (symbol, limit?, params?)
 ```
 
 
@@ -154,7 +155,7 @@ Retrieve the trades of a specific market.
 
 
 ```javascript
-foxbit.fetchTrades (symbol[, since, limit, params])
+foxbit.fetchTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -178,7 +179,7 @@ Fetch historical candlestick data containing the open, high, low, and close pric
 
 
 ```javascript
-foxbit.fetchOHLCV (symbol, timeframe[, since, limit, params])
+foxbit.fetchOHLCV (symbol, timeframe, since?, limit?, params?)
 ```
 
 
@@ -198,7 +199,7 @@ Query for balance and get the amount of funds available for trading or funds loc
 
 
 ```javascript
-foxbit.fetchBalance ([params])
+foxbit.fetchBalance (params?)
 ```
 
 
@@ -221,7 +222,7 @@ Fetch all unfilled currently open orders.
 
 
 ```javascript
-foxbit.fetchOpenOrders (symbol[, since, limit, params])
+foxbit.fetchOpenOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -244,7 +245,32 @@ Fetch all currently closed orders.
 
 
 ```javascript
-foxbit.fetchClosedOrders (symbol[, since, limit, params])
+foxbit.fetchClosedOrders (symbol, since?, limit?, params?)
+```
+
+
+<a name="fetchCanceledOrders" id="fetchcanceledorders"></a>
+
+### fetchCanceledOrders{docsify-ignore}
+fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a state of the order listing and is not returned
+
+**Kind**: instance method of [<code>foxbit</code>](#foxbit)  
+**Returns**: <code>Array&lt;Order&gt;</code> - a list of [order structures](https://docs.ccxt.com/?id=order-structure)
+
+**See**: https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders  
+
+| Param | Type | Required | Description |
+| --- | --- | --- | --- |
+| symbol | <code>string</code> | No | unified market symbol of the market orders were made in |
+| since | <code>int</code> | No | the earliest time in ms to fetch orders for, with limit the latest orders after it are returned |
+| limit | <code>int</code> | No | the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each state |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.state | <code>string</code> | No | 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them |
+| params.page | <code>int</code> | No | the page to fetch, only with params.state, since a page of each state is not a page of both |
+
+
+```javascript
+foxbit.fetchCanceledOrders (symbol?, since?, limit?, params?)
 ```
 
 
@@ -273,7 +299,7 @@ Create an order with the specified characteristics
 
 
 ```javascript
-foxbit.createOrder (symbol, type, side, amount[, price, params])
+foxbit.createOrder (symbol, type, side, amount, price?, params?)
 ```
 
 
@@ -294,7 +320,7 @@ create a list of trade orders
 
 
 ```javascript
-foxbit.createOrders (orders[, params])
+foxbit.createOrders (orders, params?)
 ```
 
 
@@ -316,7 +342,7 @@ Cancel open orders.
 
 
 ```javascript
-foxbit.cancelOrder (id, symbol[, params])
+foxbit.cancelOrder (id, symbol, params?)
 ```
 
 
@@ -332,12 +358,12 @@ Cancel all open orders or all open orders for a specific market.
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified market symbol of the market to cancel orders in |
+| symbol | <code>string</code> | No | unified market symbol of the market to cancel orders in |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 
 ```javascript
-foxbit.cancelAllOrders (symbol[, params])
+foxbit.cancelAllOrders (symbol?, params?)
 ```
 
 
@@ -359,7 +385,7 @@ Get an order by ID.
 
 
 ```javascript
-foxbit.fetchOrder (id, symbol[, params])
+foxbit.fetchOrder (id, symbol, params?)
 ```
 
 
@@ -384,7 +410,7 @@ fetches information on multiple orders made by the user
 
 
 ```javascript
-foxbit.fetchOrders (symbol[, since, limit, params])
+foxbit.fetchOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -407,7 +433,7 @@ Trade history queries will only have data available for the last 3 months, in de
 
 
 ```javascript
-foxbit.fetchMyTrades (symbol[, since, limit, params])
+foxbit.fetchMyTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -429,7 +455,7 @@ Fetch the deposit address for a currency associated with this account.
 
 
 ```javascript
-foxbit.fetchDepositAddress (code[, params])
+foxbit.fetchDepositAddress (code, params?)
 ```
 
 
@@ -452,7 +478,7 @@ Fetch all deposits made to an account.
 
 
 ```javascript
-foxbit.fetchDeposits ([code, since, limit, params])
+foxbit.fetchDeposits (code?, since?, limit?, params?)
 ```
 
 
@@ -475,7 +501,7 @@ Fetch all withdrawals made from an account.
 
 
 ```javascript
-foxbit.fetchWithdrawals ([code, since, limit, params])
+foxbit.fetchWithdrawals (code?, since?, limit?, params?)
 ```
 
 
@@ -496,13 +522,13 @@ Fetch all transactions (deposits and withdrawals) made from an account.
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
 | code | <code>string</code> | No | unified currency code |
-| since | <code>int</code> | No | the earliest time in ms to fetch withdrawals for |
-| limit | <code>int</code> | No | the maximum number of withdrawal structures to retrieve |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| since | <code>int</code> | No | the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned |
+| limit | <code>int</code> | No | the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of deposits and of withdrawals |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint, params.page is not supported since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page |
 
 
 ```javascript
-foxbit.fetchTransactions ([code, since, limit, params])
+foxbit.fetchTransactions (code?, since?, limit?, params?)
 ```
 
 
@@ -522,7 +548,7 @@ The latest known information on the availability of the exchange API.
 
 
 ```javascript
-foxbit.fetchStatus ([params])
+foxbit.fetchStatus (params?)
 ```
 
 
@@ -548,7 +574,7 @@ Simultaneously cancel an existing order and create a new one.
 
 
 ```javascript
-foxbit.editOrder (id, symbol, type, side, amount[, price, params])
+foxbit.editOrder (id, symbol, type, side, amount, price?, params?)
 ```
 
 
@@ -567,12 +593,12 @@ Make a withdrawal.
 | code | <code>string</code> | Yes | unified currency code |
 | amount | <code>float</code> | Yes | the amount to withdraw |
 | address | <code>string</code> | Yes | the address to withdraw to |
-| tag | <code>string</code> | Yes |  |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.tag | <code>string</code> | No | memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies'] |
 
 
 ```javascript
-foxbit.withdraw (code, amount, address, tag[, params])
+foxbit.withdraw (code, amount, address, params?)
 ```
 
 
@@ -595,6 +621,6 @@ fetch the history of changes, actions done by the user or operations that altere
 
 
 ```javascript
-foxbit.fetchLedger (code[, since, limit, params])
+foxbit.fetchLedger (code, since?, limit?, params?)
 ```
 

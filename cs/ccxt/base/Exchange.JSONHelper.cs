@@ -5,7 +5,7 @@ namespace ccxt;
 
 using dict = Dictionary<string, object>;
 
-public partial class Exchange
+public partial class BaseExchange
 {
 
     public static bool isValidJson(string json)
@@ -65,6 +65,16 @@ public static class JsonHelper
             // we need this to avoid wrong dates
             // https://github.com/JamesNK/Newtonsoft.Json/issues/1241
         }
+    }
+
+    public static Dictionary<string, object> DeserializeDict(string json)
+    {
+        return Deserialize(json) as Dictionary<string, object>;
+    }
+
+    public static List<object> DeserializeList(string json)
+    {
+        return Deserialize(json) as List<object>;
     }
 
     public static object ToObject(JToken token)

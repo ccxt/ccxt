@@ -23,7 +23,7 @@ def log_template(exchange, method, entry):
     # there are cases when exchange is undefined (eg. base tests)
     id = exchange.id if (exchange is not None) else 'undefined'
     method_string = method if (method is not None) else 'undefined'
-    entry_string = exchange.json(entry) if (exchange is not None) else ''
+    entry_string = exchange.json(entry) if (exchange is not None and entry is not None) else ''
     return ' <<< ' + id + ' ' + method_string + ' ::: ' + entry_string + ' >>> '
 
 
@@ -52,7 +52,13 @@ def assert_type(exchange, skipped_properties, entry, key, format):
     same_numeric = (isinstance(entry_key_val, numbers.Real)) and (isinstance(format_key_val, numbers.Real))
     same_boolean = ((entry_key_val) or (entry_key_val is False)) and ((format_key_val) or (format_key_val is False))
     same_array = isinstance(entry_key_val, list) and isinstance(format_key_val, list)
-    same_object = (isinstance(entry_key_val, dict)) and (isinstance(format_key_val, dict))
+    # PHP cannot tell an empty dict {} from an empty list [] (both are array()), so isDictionary
+    # returns false for an empty {} format marker — accept a dict entry against an empty-array format
+    format_is_empty_array = False
+    if isinstance(format_key_val, list):
+        format_len = len(format_key_val)
+        format_is_empty_array = (format_len == 0)
+    same_object = exchange.is_dictionary(entry_key_val) and (exchange.is_dictionary(format_key_val) or format_is_empty_array)
     result = (entry_key_val is None) or same_string or same_numeric or same_boolean or same_array or same_object
     return result
 
@@ -72,31 +78,29 @@ def assert_structure(exchange, skipped_properties, method, entry, format, empty_
         for i in range(0, len(format)):
             empty_allowed_for_this_key = (empty_allowed_for is None) or exchange.in_array(i, empty_allowed_for)
             value = entry[i]
-            if i in skipped_properties:
-                continue
             # check when:
             # - it's not inside "allowe empty values" list
             # - it's not undefined
-            if empty_allowed_for_this_key and (value is None):
+            if (empty_allowed_for_this_key and (value is None)) or (i in skipped_properties):
                 continue
             assert value is not None, str(i) + ' index is expected to have a value' + log_text
             # because of other langs, this is needed for arrays
-            type_assertion = assert_type(exchange, skipped_properties, entry, i, format)
+            type_assertion = assert_type(exchange, {}, entry, i, format)
             assert type_assertion, str(i) + ' index does not have an expected type ' + log_text
     else:
-        assert isinstance(entry, dict), 'entry is not an object' + log_text
-        keys = list(format.keys())
+        assert exchange.is_dictionary(entry), 'entry is not a dict' + log_text
+        entry_dict = exchange.extend(entry, {})
+        format_dict = exchange.extend(format, {})
+        keys = list(format_dict.keys())
         for i in range(0, len(keys)):
             key = keys[i]
             if key in skipped_properties:
                 continue
-            assert key in entry, '"' + string_value(key) + '" key is missing from structure' + log_text
-            if key in skipped_properties:
-                continue
+            assert key in entry_dict, '"' + string_value(key) + '" key is missing from structure' + log_text
             empty_allowed_for_this_key = (empty_allowed_for is None) or exchange.in_array(key, empty_allowed_for)
-            value = entry[key]
+            value = entry_dict[key]
             # check when:
-            # - it's not inside "allowe empty values" list
+            # - it's not inside "allowed empty values" list
             # - it's not undefined
             if empty_allowed_for_this_key and (value is None):
                 continue
@@ -104,11 +108,11 @@ def assert_structure(exchange, skipped_properties, method, entry, format, empty_
             assert value is not None, '"' + string_value(key) + '" key is expected to have a value' + log_text
             # add exclusion for info key, as it can be any type
             if key != 'info':
-                type_assertion = assert_type(exchange, skipped_properties, entry, key, format)
+                type_assertion = assert_type(exchange, {}, entry, key, format)
                 assert type_assertion, '"' + string_value(key) + '" key is neither undefined, neither of expected type' + log_text
                 if deep:
-                    if isinstance(value, dict):
-                        assert_structure(exchange, skipped_properties, method, value, format[key], empty_allowed_for, deep)
+                    if exchange.is_dictionary(value) or isinstance(value, list):
+                        assert_structure(exchange, skipped_properties, method, value, format_dict[key], empty_allowed_for, deep)
 
 
 def assert_timestamp(exchange, skipped_properties, method, entry, now_to_check=None, key_name_or_index='timestamp', allow_null=True):
@@ -118,22 +122,25 @@ def assert_timestamp(exchange, skipped_properties, method, entry, now_to_check=N
         return   # skipped
     is_date_time_object = isinstance(key_name_or_index, str)
     if is_date_time_object:
-        assert (key_name_or_index in entry), 'timestamp key "' + key_name_or_index + '" is missing from structure' + log_text
+        entry_dict = exchange.extend(entry, {})
+        assert (key_name_or_index in entry_dict), 'timestamp key "' + key_name_or_index + '" is missing from structure' + log_text
     else:
         # if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
-        assert not (entry[key_name_or_index] is None), 'timestamp index ' + string_value(key_name_or_index) + ' is undefined' + log_text
-    ts = entry[key_name_or_index]
+        assert not (exchange.safe_value(entry, key_name_or_index) is None), 'timestamp index ' + string_value(key_name_or_index) + ' is undefined' + log_text
+    ts = exchange.safe_value(entry, key_name_or_index)
     assert ts is not None or allow_null, 'timestamp is null' + log_text
     if ts is not None:
         assert isinstance(ts, numbers.Real), 'timestamp is not numeric' + log_text
         assert isinstance(ts, int), 'timestamp should be an integer' + log_text
+        ts_int = exchange.parse_to_int(ts)
         min_ts = 1230940800000  # 03 Jan 2009 - first block
         max_ts = 2147483648000  # 19 Jan 2038 - max int
-        assert ts > min_ts, 'timestamp is impossible to be before ' + str(min_ts) + ' (03.01.2009)' + log_text  # 03 Jan 2009 - first block
-        assert ts < max_ts, 'timestamp more than ' + str(max_ts) + ' (19.01.2038)' + log_text  # 19 Jan 2038 - int32 overflows # 7258118400000  -> Jan 1 2200
+        assert ts_int > min_ts, 'timestamp is impossible to be before ' + str(min_ts) + ' (03.01.2009)' + log_text  # 03 Jan 2009 - first block
+        assert ts_int < max_ts, 'timestamp more than ' + str(max_ts) + ' (19.01.2038)' + log_text  # 19 Jan 2038 - int32 overflows # 7258118400000  -> Jan 1 2200
         if now_to_check is not None:
             max_ms_offset = 60000  # 1 min
-            assert ts < now_to_check + max_ms_offset, 'returned item timestamp (' + exchange.iso8601(ts) + ') is ahead of the current time (' + exchange.iso8601(now_to_check) + ')' + log_text
+            now_int = exchange.parse_to_int(now_to_check)
+            assert ts_int < now_int + max_ms_offset, 'returned item timestamp (' + exchange.iso8601(ts) + ') is ahead of the current time (' + exchange.iso8601(now_to_check) + ')' + log_text
 
 
 def assert_timestamp_and_datetime(exchange, skipped_properties, method, entry, now_to_check=None, key_name_or_index='timestamp', allow_null=True):
@@ -146,8 +153,9 @@ def assert_timestamp_and_datetime(exchange, skipped_properties, method, entry, n
     # only in case if the entry is a dictionary, thus it must have 'timestamp' & 'datetime' string keys
     if is_date_time_object:
         # we also test 'datetime' here because it's certain sibling of 'timestamp'
-        assert ('datetime' in entry), '"datetime" key is missing from structure' + log_text
-        dt = entry['datetime']
+        entry_dict = exchange.extend(entry, {})
+        assert ('datetime' in entry_dict), '"datetime" key is missing from structure' + log_text
+        dt = entry_dict['datetime']
         assert dt is not None or allow_null, 'timestamp is null' + log_text
         if dt is not None:
             assert isinstance(dt, str), '"datetime" key does not have a string value' + log_text
@@ -155,12 +163,15 @@ def assert_timestamp_and_datetime(exchange, skipped_properties, method, entry, n
             #    assert (dt === exchange.iso8601 (entry['timestamp']))
             # so, we have to compare with millisecond accururacy
             dt_parsed = exchange.parse8601(dt)
-            ts_ms = entry['timestamp']
-            diff = abs(dt_parsed - ts_ms)
-            if diff >= 500:
-                dt_parsed_string = exchange.iso8601(dt_parsed)
-                dt_entry_string = exchange.iso8601(ts_ms)
-                assert False, 'datetime is not iso8601 of timestamp:' + dt_parsed_string + '(string) != ' + dt_entry_string + '(from ts)' + log_text
+            ts_ms = exchange.safe_integer(entry, 'timestamp')
+            if dt_parsed is None:
+                assert False, 'datetime is not parseable: ' + dt + log_text
+            if ts_ms is not None:
+                diff = abs(dt_parsed - ts_ms)
+                if diff >= 500:
+                    dt_parsed_string = exchange.iso8601(dt_parsed)
+                    dt_entry_string = exchange.iso8601(ts_ms)
+                    assert False, 'datetime is not iso8601 of timestamp:' + dt_parsed_string + '(string) != ' + dt_entry_string + '(from ts)' + log_text
 
 
 def assert_currency_code(exchange, skipped_properties, method, entry, actual_code, expected_code=None, allow_null=True):
@@ -208,7 +219,7 @@ def assert_symbol(exchange, skipped_properties, method, entry, key, expected_sym
 
 def assert_symbol_in_markets(exchange, skipped_properties, method, symbol):
     log_text = log_template(exchange, method, {})
-    assert (symbol in exchange.markets), 'symbol should be present in exchange.symbols' + log_text
+    assert (exchange.markets is not None) and (symbol in exchange.markets), 'symbol should be present in exchange.symbols' + log_text
 
 
 def assert_greater(exchange, skipped_properties, method, entry, key, compare_to, allow_null=True):
@@ -261,6 +272,15 @@ def assert_equal(exchange, skipped_properties, method, entry, key, compare_to, a
         assert Precise.string_eq(value, compare_to), string_value(key) + ' key (with a value of ' + string_value(value) + ') was expected to be equal to ' + string_value(compare_to) + log_text
 
 
+def assert_unified_network_code(exchange, skipped_properties, method, entry, network_code):
+    # returned network codes must be the unified code, never one of its aliases (e.g. ERC20, not ETH)
+    if ('network' in skipped_properties) or (network_code is None):
+        return
+    log_text = log_template(exchange, method, entry)
+    unified_code = exchange.safe_string(exchange.networkAliases, network_code, network_code)
+    assert unified_code == network_code, 'network code ' + network_code + ' is an alias, expected the unified code ' + unified_code + log_text
+
+
 def assert_non_equal(exchange, skipped_properties, method, entry, key, compare_to, allow_null=True):
     if key in skipped_properties:
         return
@@ -288,14 +308,16 @@ def assert_fee_structure(exchange, skipped_properties, method, entry, key, allow
     key_string = string_value(key)
     if isinstance(key, int):
         assert isinstance(entry, list), 'fee container is expected to be an array' + log_text
-        assert key < len(entry), 'fee key ' + key_string + ' was expected to be present in entry' + log_text
+        assert exchange.parse_to_int(key) < len(entry), 'fee key ' + key_string + ' was expected to be present in entry' + log_text
     else:
-        assert isinstance(entry, dict), 'fee container is expected to be an object' + log_text
-        assert key in entry, 'fee key "' + key + '" was expected to be present in entry' + log_text
-    fee_object = exchange.safe_value(entry, key)
-    assert fee_object is not None or allow_null, 'fee object is null' + log_text
+        assert exchange.is_dictionary(entry), 'fee container is expected to be a dict' + log_text
+        entry_dict = exchange.extend(entry, {})
+        assert key in entry_dict, 'fee key "' + key + '" was expected to be present in entry' + log_text
+    fee_value = exchange.safe_value(entry, key)
+    assert fee_value is not None or allow_null, 'fee object is null' + log_text
     # todo: remove undefined check to make stricter
-    if fee_object is not None:
+    if fee_value is not None:
+        fee_object = exchange.safe_dict(entry, key, {})
         assert 'cost' in fee_object, key_string + ' fee object should contain "cost" key' + log_text
         if fee_object['cost'] is None:
             return   # todo: remove undefined check to make stricter
@@ -308,8 +330,10 @@ def assert_fee_structure(exchange, skipped_properties, method, entry, key, allow
 def assert_timestamp_order(exchange, method, code_or_symbol, items, ascending=True):
     for i in range(0, len(items)):
         if i > 0:
-            current_ts = items[i - 1]['timestamp']
-            next_ts = items[i]['timestamp']
+            current_item = exchange.safe_dict(items, i - 1, {})
+            next_item = exchange.safe_dict(items, i, {})
+            current_ts = exchange.safe_integer(current_item, 'timestamp')
+            next_ts = exchange.safe_integer(next_item, 'timestamp')
             if current_ts is not None and next_ts is not None:
                 ascending_or_descending = 'ascending' if ascending else 'descending'
                 comparison = (current_ts <= next_ts) if ascending else (current_ts >= next_ts)
@@ -355,7 +379,7 @@ def fetch_best_bid_ask(exchange, method, symbol):
     best_bid = None
     best_ask = None
     used_method = None
-    if exchange.has['fetchOrderBook']:
+    if (exchange.has['fetchOrderBook'] is not None) and (exchange.has['fetchOrderBook'] is not False):
         used_method = 'fetchOrderBook'
         orderbook = exchange.fetch_order_book(symbol)
         bids = exchange.safe_list(orderbook, 'bids')
@@ -364,18 +388,18 @@ def fetch_best_bid_ask(exchange, method, symbol):
         best_ask_array = exchange.safe_list(asks, 0)
         best_bid = exchange.safe_number(best_bid_array, 0)
         best_ask = exchange.safe_number(best_ask_array, 0)
-    elif exchange.has['fetchBidsAsks']:
+    elif (exchange.has['fetchBidsAsks'] is not None) and (exchange.has['fetchBidsAsks'] is not False):
         used_method = 'fetchBidsAsks'
         tickers = exchange.fetch_bids_asks([symbol])
         ticker = exchange.safe_dict(tickers, symbol)
         best_bid = exchange.safe_number(ticker, 'bid')
         best_ask = exchange.safe_number(ticker, 'ask')
-    elif exchange.has['fetchTicker']:
+    elif (exchange.has['fetchTicker'] is not None) and (exchange.has['fetchTicker'] is not False):
         used_method = 'fetchTicker'
         ticker = exchange.fetch_ticker(symbol)
         best_bid = exchange.safe_number(ticker, 'bid')
         best_ask = exchange.safe_number(ticker, 'ask')
-    elif exchange.has['fetchTickers']:
+    elif (exchange.has['fetchTickers'] is not None) and (exchange.has['fetchTickers'] is not False):
         used_method = 'fetchTickers'
         tickers = exchange.fetch_tickers([symbol])
         ticker = exchange.safe_dict(tickers, symbol)
@@ -395,10 +419,10 @@ def fetch_order(exchange, symbol, order_id, skipped_properties):
     methods_singular = ['fetchOrder', 'fetchOpenOrder', 'fetchClosedOrder', 'fetchCanceledOrder']
     for i in range(0, len(methods_singular)):
         singular_fetch_name = methods_singular[i]
-        if exchange.has[singular_fetch_name]:
+        if (exchange.has[singular_fetch_name] is not None) and (exchange.has[singular_fetch_name] is not False):
             current_order = exchange[singular_fetch_name](original_id, symbol)
             # if there is an id inside the order, it means the order was fetched successfully
-            if current_order['id'] == original_id:
+            if exchange.safe_string(current_order, 'id') == original_id:
                 fetched_order = current_order
                 break
     #
@@ -407,12 +431,15 @@ def fetch_order(exchange, symbol, order_id, skipped_properties):
         methods_plural = ['fetchOrders', 'fetchOpenOrders', 'fetchClosedOrders', 'fetchCanceledOrders']
         for i in range(0, len(methods_plural)):
             plural_fetch_name = methods_plural[i]
-            if exchange.has[plural_fetch_name]:
-                orders = exchange[plural_fetch_name](symbol, since_time)
+            if (exchange.has[plural_fetch_name] is not None) and (exchange.has[plural_fetch_name] is not False):
+                orders_raw = exchange[plural_fetch_name](symbol, since_time)
+                orders = exchange.safe_list({
+                    'orders': orders_raw,
+                }, 'orders', [])
                 found = False
                 for j in range(0, len(orders)):
-                    current_order = orders[j]
-                    if current_order['id'] == original_id:
+                    current_order = exchange.safe_dict(orders, j)
+                    if exchange.safe_string(current_order, 'id') == original_id:
                         fetched_order = current_order
                         found = True
                         break
@@ -428,10 +455,11 @@ def assert_order_state(exchange, skipped_properties, method, order, asserted_sta
     filled = exchange.safe_string(order, 'filled')
     amount = exchange.safe_string(order, 'amount')
     # shorthand variables
-    status_undefined = (order['status'] is None)
-    status_open = (order['status'] == 'open')
-    status_closed = (order['status'] == 'closed')
-    status_clanceled = (order['status'] == 'canceled')
+    status = exchange.safe_string(order, 'status')
+    status_undefined = (status is None)
+    status_open = (status == 'open')
+    status_closed = (status == 'closed')
+    status_clanceled = (status == 'canceled')
     filled_defined = (filled is not None)
     amount_defined = (amount is not None)
     condition = None
@@ -525,6 +553,20 @@ def concat(a=None, b=None):
         return result
 
 
+def assert_dictionary_response(exchange, method, response, hint=None):
+    # php cannot distinguish an empty dict from an empty list, both are a plain array
+    # there, so an empty array response is shape indeterminate and accepted, observed
+    # as false positive FAILs in the live tests on https://github.com/ccxt/ccxt/pull/29696
+    is_empty_array_response = False
+    if isinstance(response, list):
+        response_length = len(response)
+        is_empty_array_response = (response_length == 0)
+    hint_text = ''
+    if hint is not None:
+        hint_text = ' ' + hint
+    assert exchange.is_dictionary(response) or is_empty_array_response, exchange.id + ' ' + method + hint_text + ' must return a dict. ' + exchange.json(response)
+
+
 def assert_non_emtpy_array(exchange, skipped_properties, method, entry, hint=None):
     log_text = log_template(exchange, method, entry)
     if hint is not None:
@@ -550,3 +592,48 @@ def deep_equal(exchange, a, b):
 def assert_deep_equal(exchange, skipped_properties, method, a, b):
     log_text = log_template(exchange, method, {})
     assert deep_equal(exchange, a, b), 'two dicts do not match: ' + json.dumps(a) + ' != ' + json.dumps(b) + log_text
+
+
+def exchange_prop(exchange, key, default_value=None):
+    value = exchange.get_property(exchange, str(key))
+    if value is not None:
+        return value
+    # try UpperCase key also, for other langs
+    key_upper = exchange.capitalize(str(key))
+    return exchange.get_property(exchange, key_upper, default_value)
+
+
+def ticker_exception_needs_ohlcv(ex, exchange, ticker):
+    # pure helper (no awaits): files under test/Exchange/base transpile into a single
+    # sync-flavored php shared by both lanes, so the actual fetchOHLCV await must live
+    # in the per-lane callers - this tells them whether the probe is needed
+    e_message = exchange.exception_message(ex, False)  # typed string so the php transpile uses mb_strpos, not in_array
+    if 'percentage should be above' in e_message or 'percentage should be below' in e_message:
+        symbol = exchange.safe_string(ticker, 'symbol')
+        if symbol is not None:
+            if (exchange.markets is not None) and (symbol in exchange.markets):
+                if exchange.feature_value(symbol, 'fetchOHLCV') is not None:
+                    return True
+    return False
+
+
+def validate_ticker_exception_for_percentage(ex, exchange, ticker, ohlcv=None):
+    # only skip cases of "too far price" when it's the first day of listing, otherwise rethrow abnormality
+    # pure (no awaits) for the sync-shared php transpile - the ohlcv candles, when needed
+    # per tickerExceptionNeedsOhlcv, are fetched by the per-lane caller and passed in
+    e_message = exchange.exception_message(ex, False)  # typed string so the php transpile uses mb_strpos, not in_array
+    if 'percentage should be above' in e_message or 'percentage should be below' in e_message:
+        symbol = exchange.safe_string(ticker, 'symbol')
+        if symbol is not None:
+            # if it's not in markets, then maybe newly added symbol, so can can compromise there
+            if (exchange.markets is None) or not (symbol in exchange.markets):
+                return
+            if ohlcv is not None:
+                ohlcv_list = exchange.safe_list({
+                    'ohlcv': ohlcv,
+                }, 'ohlcv', [])
+                ohlcv_length = len(ohlcv_list)
+                if ohlcv_length <= 1:
+                    # if only 1 day of listing, then allow it
+                    return
+    assert e_message == '', e_message  # trigger error

@@ -10,6 +10,12 @@ namespace ccxt;
 use \ccxt\Precise;
 
 function test_order_book($exchange, $skipped_properties, $method, $orderbook, $symbol) {
+    // prediction-market structures are keyed by an outcome handle, not a `symbol`
+    if ($exchange->safe_bool($exchange->has, 'prediction', false)) {
+        $skipped_properties = $exchange->extend(array(
+            'symbol' => true,
+        ), $skipped_properties);
+    }
     $format = array(
         'symbol' => 'ETH/BTC',
         'asks' => [[$exchange->parse_number('1.24'), $exchange->parse_number('0.453')], [$exchange->parse_number('1.25'), $exchange->parse_number('0.157')]],
@@ -19,14 +25,12 @@ function test_order_book($exchange, $skipped_properties, $method, $orderbook, $s
         'nonce' => 134234234,
     );
     $empty_allowed_for = ['nonce'];
-    // turn into copy: https://discord.com/channels/690203284119617602/921046068555313202/1220626834887282728
-    $orderbook = $exchange->deep_extend(array(), $orderbook);
     assert_structure($exchange, $skipped_properties, $method, $orderbook, $format, $empty_allowed_for);
     assert_timestamp_and_datetime($exchange, $skipped_properties, $method, $orderbook);
     assert_symbol($exchange, $skipped_properties, $method, $orderbook, 'symbol', $symbol);
     $log_text = log_template($exchange, $method, $orderbook);
     // todo: check non-emtpy arrays for bids/asks for toptier exchanges
-    $bids = $orderbook['bids'];
+    $bids = $exchange->safe_list($orderbook, 'bids', []);
     $bids_length = count($bids);
     for ($i = 0; $i < $bids_length; $i++) {
         $current_bid_string = $exchange->safe_string($bids[$i], 0);
@@ -43,7 +47,7 @@ function test_order_book($exchange, $skipped_properties, $method, $orderbook, $s
             assert_greater($exchange, $skipped_properties, $method, $bids[$i], 1, '0');
         }
     }
-    $asks = $orderbook['asks'];
+    $asks = $exchange->safe_list($orderbook, 'asks', []);
     $asks_length = count($asks);
     for ($i = 0; $i < $asks_length; $i++) {
         $current_ask_string = $exchange->safe_string($asks[$i], 0);
@@ -61,7 +65,7 @@ function test_order_book($exchange, $skipped_properties, $method, $orderbook, $s
         }
     }
     if (!(is_array($skipped_properties) && array_key_exists('spread', $skipped_properties))) {
-        if ($bids_length && $asks_length) {
+        if (($bids_length > 0) && ($asks_length > 0)) {
             $first_bid = $exchange->safe_string($bids[0], 0);
             $first_ask = $exchange->safe_string($asks[0], 0);
             // check bid-ask spread

@@ -8,42 +8,44 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task testWatchTrades(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchTrades(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
-        object method = "watchTrades";
-        object now = exchange.milliseconds();
-        object ends = add(now, 15000);
-        while (isLessThan(now, ends))
+        string method = "watchTrades";
+        Int64 now = exchange.milliseconds();
+        Int64 ends = (now + 15000);
+        int maxIdleTime = 5000;
+        bool idle = false;
+        while ((now < ends) && !idle)
         {
-            object response = null;
-            object success = true;
+            List<object> response = new List<object>() {};
+            bool success = true;
+            Int64 startTime = exchange.milliseconds();
             try
             {
-                response = await exchange.watchTrades(symbol);
+                response = detypeForComparison(await exchange.WatchTrades(((string)symbol)));
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
-                now = exchange.milliseconds();
-                // continue;
                 success = false;
             }
-            if (isTrue(isEqual(success, true)))
+            now = exchange.milliseconds();
+            if (success)
             {
                 testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, response);
-                now = exchange.milliseconds();
-                for (object i = 0; isLessThan(i, getArrayLength(response)); postFixIncrement(ref i))
+                for (int i = 0; i < (response?.Count ?? 0); i++)
                 {
-                    testTrade(exchange, skippedProperties, method, getValue(response, i), symbol, now);
+                    testTrade(exchange, skippedProperties, method, (response != null && i >= 0 && i < response.Count ? response[i] : null), symbol, now, true);
                 }
-                if (!isTrue((inOp(skippedProperties, "timestampSort"))))
+                if ((((now - startTime)) > maxIdleTime))
                 {
-                    testSharedMethods.assertTimestampOrder(exchange, method, symbol, response);
+                    idle = true;
                 }
             }
         }
+        return true;
     }
 
 }

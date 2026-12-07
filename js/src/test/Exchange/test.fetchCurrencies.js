@@ -18,7 +18,7 @@ async function testFetchCurrencies(exchange, skippedProperties) {
     const featuresSpot = exchange.safeDict(features, 'spot', {});
     const fetchCurrencies = exchange.safeDict(featuresSpot, 'fetchCurrencies', {});
     const isFetchCurrenciesPrivate = exchange.safeValue(fetchCurrencies, 'private', false);
-    if (!isFetchCurrenciesPrivate) {
+    if (isFetchCurrenciesPrivate !== true) {
         const values = Object.values(currencies);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, values);
         const currenciesLength = values.length;
@@ -30,7 +30,7 @@ async function testFetchCurrencies(exchange, skippedProperties) {
         const skipMajorCurrencyCheck = ('activeMajorCurrencies' in skippedProperties);
         // loop
         for (let i = 0; i < currenciesLength; i++) {
-            const currency = values[i];
+            const currency = exchange.safeDict(values, i, {});
             testCurrency(exchange, skippedProperties, method, currency);
             // detailed check for deposit/withdraw
             const active = exchange.safeBool(currency, 'active');
@@ -38,11 +38,13 @@ async function testFetchCurrencies(exchange, skippedProperties) {
                 numInactiveCurrencies = numInactiveCurrencies + 1;
             }
             // ensure that major currencies are active and enabled for deposit and withdrawal
-            const code = exchange.safeString(currency, 'code', undefined);
+            const code = exchange.safeString(currency, 'code');
             const withdraw = exchange.safeBool(currency, 'withdraw');
             const deposit = exchange.safeBool(currency, 'deposit');
-            if (exchange.inArray(code, requiredActiveCurrencies)) {
-                assert(skipMajorCurrencyCheck || (withdraw && deposit), 'Major currency ' + code + ' should have withdraw and deposit flags enabled');
+            const isMicaCompliant = exchange.safeBool(exchange.options, 'mica', false);
+            const skipUsdtForMica = (isMicaCompliant) && (code === 'USDT');
+            if (exchange.inArray(code, requiredActiveCurrencies) && !skipMajorCurrencyCheck && (!skipUsdtForMica)) {
+                assert((withdraw === true) && (deposit === true), 'Major currency ' + code + ' should have withdraw and deposit flags enabled ::: ' + exchange.json(currency));
             }
         }
         // check at least X% of currencies are active
@@ -58,7 +60,7 @@ function detectCurrencyConflicts(exchange, currencyValues) {
     const keys = Object.keys(currencyValues);
     for (let i = 0; i < keys.length; i++) {
         const key = keys[i];
-        const currency = currencyValues[key];
+        const currency = exchange.safeDict(currencyValues, key, {});
         const code = currency['code'];
         if (!(code in ids)) {
             ids[code] = currency['id'];

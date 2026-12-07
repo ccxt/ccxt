@@ -7,54 +7,81 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchTickers(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchTickers(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
-        object withoutSymbol = testFetchTickersHelper(exchange, skippedProperties, null);
-        object withSymbol = testFetchTickersHelper(exchange, skippedProperties, new List<object>() {symbol});
-        object results = await promiseAll(new List<object>() {withoutSymbol, withSymbol});
-        testFetchTickersAmounts(exchange, skippedProperties, getValue(results, 0));
+        // prediction venues list thousands of outcome markets, so fetching ALL tickers (no-arg)
+        // is impractical and the "every active market has a ticker" check doesn't apply — test
+        // fetchTickers by the outcome handle instead
+        if ((exchange.safeBool(exchange.has, "prediction", false) == true))
+        {
+            object predictionResult = await fetchTickersHelperTest(exchange, skippedProperties, new List<object>() {symbol});
+            return new List<object>() {predictionResult};
+        }
+        var withoutSymbol = fetchTickersHelperTest(exchange, skippedProperties, null);
+        var withSymbol = fetchTickersHelperTest(exchange, skippedProperties, new List<object>() {symbol});
+        await Task.WhenAll(withoutSymbol, withSymbol);
+        List<object> results = new List<object> { withoutSymbol.Result, withSymbol.Result };
+        fetchTickersAmountsTest(exchange, skippedProperties, (results != null && 0 < results.Count ? results[0] : null));
         return results;
     }
-    async static public Task<object> testFetchTickersHelper(Exchange exchange, object skippedProperties, object argSymbols, object argParams = null)
+    async static public Task<object> fetchTickersHelperTest(BaseExchange exchange, IDictionary<string, object> skippedProperties, IList<object> argSymbols, object argParams = null)
     {
         argParams ??= new Dictionary<string, object>();
-        object method = "fetchTickers";
-        object response = await exchange.fetchTickers(argSymbols, argParams);
-        assert((response is IDictionary<string, object>), add(add(add(add(add(add(exchange.id, " "), method), " "), exchange.json(argSymbols)), " must return an object. "), exchange.json(response)));
-        object values = new List<object>(((IDictionary<string,object>)response).Values);
+        string method = "fetchTickers";
+        object response = await invokeExchangeDynamically(exchange, "fetchTickers", argSymbols, argParams);
+        testSharedMethods.assertDictionaryResponse(exchange, method, response, exchange.json(argSymbols));
+        Dictionary<string, object> responseDict = exchange.extend(response, new Dictionary<string, object>() {});
+        List<object> values = new List<object>(((IDictionary<string,object>)responseDict).Values);
         object checkedSymbol = null;
-        if (isTrue(isTrue(!isEqual(argSymbols, null)) && isTrue(isEqual(getArrayLength(argSymbols), 1))))
+        if ((argSymbols != null) && ((argSymbols?.Count ?? 0) == 1))
         {
-            checkedSymbol = getValue(argSymbols, 0);
+            checkedSymbol = (argSymbols != null && 0 < argSymbols.Count ? argSymbols[0] : null);
         }
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol);
-        for (object i = 0; isLessThan(i, getArrayLength(values)); postFixIncrement(ref i))
+        for (int i = 0; i < values.Count; i++)
         {
             // todo: symbol check here
-            object ticker = getValue(values, i);
-            testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
+            IDictionary<string, object> ticker = exchange.safeDict(values, i, new Dictionary<string, object>() {});
+            try
+            {
+                testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
+            } catch(Exception ex)
+            {
+                List<object> ohlcv = null;
+                string? tickerSymbol = exchange.safeString(ticker, "symbol");
+                if (((tickerSymbol != null)) && testSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker))
+                {
+                    ohlcv = await invokeExchangeDynamicallyList(exchange, "fetchOHLCV", tickerSymbol, "1d", null, 5);
+                }
+                testSharedMethods.validateTickerExceptionForPercentage(ex, exchange, ticker, ohlcv);
+            }
         }
         return response;
     }
-    public static void testFetchTickersAmounts(Exchange exchange, object skippedProperties, object tickers)
+    public static void fetchTickersAmountsTest(BaseExchange exchange, IDictionary<string, object> skippedProperties, object tickers)
     {
-        object tickersValues = new List<object>(((IDictionary<string,object>)tickers).Values);
-        if (!isTrue((inOp(skippedProperties, "checkActiveSymbols"))))
+        Dictionary<string, object> tickersDict = exchange.extend(tickers, new Dictionary<string, object>() {});
+        List<object> tickersValues = new List<object>(((IDictionary<string,object>)tickersDict).Values);
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("checkActiveSymbols"))))
         {
             //
             // ensure all "active" symbols have tickers
             //
-            object nonInactiveMarkets = testSharedMethods.getActiveMarkets(exchange);
-            object notInactiveSymbolsLength = getArrayLength(nonInactiveMarkets);
-            object obtainedTickersLength = getArrayLength(tickersValues);
-            object minRatio = 0.99; // 1.0 - 0.01 = 0.99, hardcoded to avoid C# transpiler type casting issues
-            assert(isGreaterThanOrEqual(obtainedTickersLength, multiply(notInactiveSymbolsLength, minRatio)), add(add(add(add(add(add(add(exchange.id, " "), "fetchTickers"), " must return tickers for all active markets. but returned: "), ((object)obtainedTickersLength).ToString()), " tickers, "), ((object)notInactiveSymbolsLength).ToString()), " active markets"));
+            List<object> nonInactiveMarkets = testSharedMethods.getActiveMarkets(exchange);
+            int notInactiveSymbolsLength = (nonInactiveMarkets?.Count ?? 0);
+            int obtainedTickersLength = tickersValues.Count;
+            double minRatio = 0.99; // 1.0 - 0.01 = 0.99, hardcoded to avoid C# transpiler type casting issues
+            assert((obtainedTickersLength >= (notInactiveSymbolsLength * minRatio)), (((((((exchange.id + " ") + "fetchTickers") + " must return tickers for all active markets. but returned: ") + ((object)obtainedTickersLength).ToString()) + " tickers, ") + ((object)notInactiveSymbolsLength).ToString()) + " active markets"));
             //
             // ensure tickers length is less than markets length
             //
-            object allMarkets = exchange.markets;
-            object allMarketsLength = getArrayLength(new List<object>(((IDictionary<string,object>)allMarkets).Keys));
-            assert(isLessThanOrEqual(obtainedTickersLength, allMarketsLength), add(add(add(add(add(add(add(exchange.id, " "), "fetchTickers"), " must return <= than all markets, but returned: "), ((object)obtainedTickersLength).ToString()), " tickers, "), ((object)allMarketsLength).ToString()), " markets"));
+            IDictionary<string, object> allMarkets = exchange.markets;
+            if ((allMarkets == null))
+            {
+                return;
+            }
+            int allMarketsLength = (new List<object>(((IDictionary<string,object>)allMarkets).Keys)).Count;
+            assert(obtainedTickersLength <= allMarketsLength, (((((((exchange.id + " ") + "fetchTickers") + " must return <= than all markets, but returned: ") + ((object)obtainedTickersLength).ToString()) + " tickers, ") + ((object)allMarketsLength).ToString()) + " markets"));
         }
     }
 

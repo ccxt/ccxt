@@ -8,42 +8,45 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testWatchLiquidations(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchLiquidations(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         // log (symbol.green, 'watching trades...')
-        object method = "watchLiquidations";
+        string method = "watchLiquidations";
         // we have to skip some exchanges here due to the frequency of trading
-        object skippedExchanges = new List<object>() {};
-        if (isTrue(exchange.inArray(exchange.id, skippedExchanges)))
+        List<object> skippedExchanges = new List<object>() {};
+        if (exchange.inArray(exchange.id, skippedExchanges))
         {
-            Console.WriteLine(exchange.id, add(method, "() test skipped"));
+            string m1 = ((((exchange.id + " ") + method) + "() test skipped"));
+            Console.WriteLine(m1);
             return false;
         }
-        if (!isTrue(getValue(exchange.has, method)))
+        if (((exchange.has != null && method != null && exchange.has.ContainsKey(method) ? exchange.has[method] : null) == null) || ((exchange.has != null && method != null && exchange.has.ContainsKey(method) ? exchange.has[method] : null) is false))
         {
-            Console.WriteLine(exchange.id, "does not support", add(method, "() method"));
+            string m2 = ((((exchange.id + " does not support ") + method) + "() method"));
+            Console.WriteLine(m2);
             return false;
         }
-        object response = null;
-        object now = (new DateTimeOffset(DateTime.UtcNow)).ToUnixTimeMilliseconds();
-        object ends = add(now, 10000);
-        while (isLessThan(now, ends))
+        List<object> response = new List<object>() {};
+        Int64 now = (new DateTimeOffset(DateTime.UtcNow)).ToUnixTimeMilliseconds();
+        Int64 ends = (now + 10000);
+        while (now < ends)
         {
             try
             {
-                response = await ((Task<object>)callDynamically(exchange, method, new object[] { symbol }));
+                response = await invokeExchangeDynamicallyList(exchange, method, symbol);
                 now = (new DateTimeOffset(DateTime.UtcNow)).ToUnixTimeMilliseconds();
-                object isArray = ((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
+                bool isArray = ((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
                 assert(isArray, "response must be an array");
-                Console.WriteLine(exchange.iso8601(now), exchange.id, symbol, method, getArrayLength(new List<object>(((IDictionary<string,object>)response).Values)), "liquidations");
+                string m3 = ((((((exchange.id + " ") + method) + "() returned ") + (response?.Count ?? 0)) + " liquidations"));
+                Console.WriteLine(m3);
                 // log.noLocate (asTable (response))
-                for (object i = 0; isLessThan(i, getArrayLength(response)); postFixIncrement(ref i))
+                for (int i = 0; i < (response?.Count ?? 0); i++)
                 {
-                    testLiquidation(exchange, skippedProperties, method, getValue(response, i), symbol);
+                    testLiquidation(exchange, skippedProperties, method, (response != null && i >= 0 && i < response.Count ? response[i] : null), symbol);
                 }
             } catch(Exception e)
             {
-                if (!isTrue((e is NetworkError)))
+                if (!(e is NetworkError))
                 {
                     throw e;
                 }

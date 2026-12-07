@@ -6,7 +6,7 @@ namespace ccxt;
 
 using dict = Dictionary<string, object>;
 
-public partial class Exchange
+public partial class BaseExchange
 {
 
     private bool isHttpMethod(string method)
@@ -15,7 +15,21 @@ public partial class Exchange
     }
 
 
-    public dict keysort(object parameters2)
+    // Declared types spell Dictionary<string, object> out (never the file-local `dict` alias, which
+    // stays expression-position only) so the classifier's string-keyed type tables name them verbatim.
+    public Dictionary<string, object> keysort(IDictionary<string, List<object>> parameters)
+    {
+        var keys = new List<string>(parameters.Keys);
+        keys.Sort();
+        var outDict = new dict();
+        foreach (string key in keys)
+        {
+            outDict.Add(key, parameters[key]);
+        }
+        return outDict;
+    }
+
+    public Dictionary<string, object> keysort(object parameters2)
     {
         var parameters = (IDictionary<string, object>)parameters2;
         var keys = new List<string>(parameters.Keys);
@@ -57,6 +71,8 @@ public partial class Exchange
     }
 
 
+    // list params (e.g. batch-order bodies) flow through fetch2 into omit and must
+    // pass through untouched, so the object-receiver overloads stay object-returning
     public object omit(object a, params object[] parameters)
     {
         var keys = new List<object>();
@@ -97,102 +113,90 @@ public partial class Exchange
         return outDict;
     }
 
-    public dict omitN(object aa, List<object> keys)
-    {
-        var a = (dict)aa;
-        var outDict = new dict();
-        var aKeys = new List<string>(a.Keys);
-        foreach (string key in aKeys)
-        {
-            if (!keys.Contains(key))
-            {
-                outDict.Add(key, a[key]);
-            }
-        }
-        return outDict;
-    }
-
-    public object omit(dict a, string key)
+    // A Dictionary<string, object> receiver can never be the pass-through above (the concrete
+    // class implements no IList, and no box reaching omit derives from it): both dict-receiver
+    // overloads hand back the fresh outDict, the object key form through the same object path.
+    public Dictionary<string, object> omit(Dictionary<string, object> a, string key)
     {
         var keys = new List<object>();
         keys.Add(key);
         return omit(a, keys);
     }
 
-    public IList<object> toArray(object a)
+    public Dictionary<string, object> omit(Dictionary<string, object> a, object k)
     {
-        if (a == null)
-            return null;
-
-        // if (a.GetType() == typeof(List<object>))
-        // {
-        //     return (List<object>)a;
-        // }
-        if (a is List<object>)
-        {
-            return (List<object>)a;
-        }
-
-        if (a is IList<object>)
-        {
-            // return ((IList<object>)a).ToList();
-            return ((IList<object>)a);
-        }
-        // if (a.GetType() == typeof(List<string>))
-        // {
-        //     return (List<string>)a;
-        // }
-
-        if (a is IDictionary<string, object>)
-        {
-            // var b = (Dictionary<string, object>)a;
-            var b2 = (IDictionary<string, object>)a;
-            var outList2 = new List<object>();
-            var keys2 = new List<string>(((IDictionary<string, object>)a).Keys);
-            foreach (string key in keys2)
-            {
-                outList2.Add(b2[key]);
-            }
-            return outList2;
-        }
-
-        var b = (dict)a;
-        var outList = new List<object>();
-        var keys = new List<string>(((dict)a).Keys);
-        foreach (string key in keys)
-        {
-            outList.Add(b[key]);
-        }
-        return outList;
+        return (dict)omit((object)a, k);
     }
 
-    public object arrayConcat(object aa, object bb)
+    // Same for an interface-typed receiver: no type in the tree implements both
+    // IDictionary<string, object> and IList<object>, so the pass-through branch is
+    // unreachable and the object path hands back the fresh outDict (cast back below).
+    public Dictionary<string, object> omit(IDictionary<string, object> a, string key)
     {
-        // if (aa.GetType() == typeof(List<object>))
-        if (aa is List<object>)
-        {
-            var a = (List<object>)aa;
-            var b = (List<object>)bb;
-            var outList = new List<object>();
-            foreach (object elem in a)
-                outList.Add(elem);
-            foreach (object elem in b)
-                outList.Add(elem);
-            return outList;
-        }
+        var keys = new List<object>();
+        keys.Add(key);
+        return (dict)omit((object)a, keys);
+    }
 
-        if (aa.GetType() == typeof(List<Task<object>>))
+    public Dictionary<string, object> omit(IDictionary<string, object> a, object k)
+    {
+        return (dict)omit((object)a, k);
+    }
+
+    // Multi-key varargs overloads for dictionary receivers so 3+ arg omits keep Dictionary return type.
+    public Dictionary<string, object> omit(Dictionary<string, object> a, params object[] parameters)
+    {
+        var keys = new List<object>();
+        foreach (object parameter in parameters)
         {
-            var a = (List<Task<object>>)aa;
-            var b = (List<Task<object>>)bb;
-            var outList = new List<Task<object>>();
-            foreach (var elem in a)
+            keys.Add(parameter);
+        }
+        return omit(a, (object)keys);
+    }
+
+    public Dictionary<string, object> omit(IDictionary<string, object> a, params object[] parameters)
+    {
+        var keys = new List<object>();
+        foreach (object parameter in parameters)
+        {
+            keys.Add(parameter);
+        }
+        return omit(a, (object)keys);
+    }
+
+    // Concatenate two IList instances into a fresh List<object>, or return null.
+    public List<object> arrayConcat(object aa, object bb)
+    {
+        if (aa is System.Collections.IList aList && bb is System.Collections.IList bList)
+        {
+            var outList = new List<object>(aList.Count + bList.Count);
+            foreach (var elem in aList)
                 outList.Add(elem);
-            foreach (var elem in b)
+            foreach (var elem in bList)
                 outList.Add(elem);
             return outList;
         }
         return null;
+    }
+
+    public List<T> arrayConcat<T>(IList<T> aa, IList<T> bb) where T : struct
+    {
+        if (aa == null || bb == null)
+            return null;
+        var outList = new List<T>(aa.Count + bb.Count);
+        outList.AddRange(aa);
+        outList.AddRange(bb);
+        return outList;
+    }
+
+    public List<Transaction> arrayConcat(IList<Transaction> aa, IList<Transaction> bb)
+    {
+        if (aa == null || bb == null)
+            return null;
+        var outList = new List<Transaction>(aa.Count + bb.Count);
+        outList.AddRange(aa);
+        outList.AddRange(bb);
+        return outList;
     }
 
     // public List<object> aggregate(object bidasks)
@@ -318,27 +322,6 @@ public partial class Exchange
         }
 
         return JsonConvert.SerializeObject(obj);
-        // if (obj.GetType() == typeof(dict))
-        // {
-        //     var obj2 = (dict)obj;
-        //     return JsonSerializer.Serialize<Dictionary<string, object>>(obj2)dd;
-        // }
-        // if (obj.GetType() == typeof(List<object>))
-        // {
-        //     var obj2 = (List<object>)obj;
-        //     return JsonSerializer.Serialize<List<object>>(obj2);
-        // }
-        // if (obj.GetType() == typeof(List<string>))
-        // {
-        //     var obj2 = (List<string>)obj;
-        //     return JsonSerializer.Serialize<List<string>>(obj2);
-        // }
-        // if (obj.GetType() == typeof(List<int>))
-        // {
-        //     var obj2 = (List<int>)obj;
-        //     return JsonSerializer.Serialize<List<int>>(obj2);
-        // }
-        // return null;
     }
 
 }

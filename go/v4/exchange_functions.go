@@ -2,49 +2,39 @@ package ccxt
 
 import (
 	"encoding/json"
-	"fmt"
+	"math"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
-	"sync"
 )
 
 // keysort sorts the keys of a map and returns a new map with the sorted keys.
-// func (this *Exchange) Keysort(parameters2 interface{}) map[string]interface{} {
-// 	parameters := parameters2.(map[string]interface{})
+// func (this *BaseExchange) Keysort(parameters2 any) map[string]any {
+// 	parameters := parameters2.(map[string]any)
 // 	keys := make([]string, 0, len(parameters))
 // 	for k := range parameters {
 // 		keys = append(keys, k)
 // 	}
 // 	sort.Strings(keys)
 
-// 	outDict := make(map[string]interface{})
+// 	outDict := make(map[string]any)
 // 	for _, key := range keys {
 // 		outDict[key] = parameters[key]
 // 	}
 // 	return outDict
 // }
 
-func (this *Exchange) Keysort(parameters2 interface{}) map[string]interface{} {
-	var tempMap map[string]interface{}
+func (this *BaseExchange) Keysort(parameters2 any) map[string]any {
+	var tempMap map[string]any
 
 	switch v := parameters2.(type) {
-	case map[string]interface{}:
+	case map[string]any:
 		tempMap = v
-
-	case *sync.Map:
-		tempMap = make(map[string]interface{})
-		v.Range(func(k, val interface{}) bool {
-			keyStr, ok := k.(string)
-			if ok {
-				tempMap[keyStr] = val
-			}
-			return true
-		})
 
 	default:
 		// Unsupported type; return empty map
-		return map[string]interface{}{}
+		return map[string]any{}
 	}
 
 	keys := make([]string, 0, len(tempMap))
@@ -53,192 +43,94 @@ func (this *Exchange) Keysort(parameters2 interface{}) map[string]interface{} {
 	}
 	sort.Strings(keys)
 
-	outDict := make(map[string]interface{}, len(keys))
+	outDict := make(map[string]any, len(keys))
 	for _, key := range keys {
 		outDict[key] = tempMap[key]
 	}
 	return outDict
 }
 
-func (this *Exchange) Sort(input interface{}) []interface{} {
-	var list []interface{}
+func (this *BaseExchange) Sort(input any) []any {
+	list := []any{}
 
 	switch v := input.(type) {
 	case []string:
 		for _, item := range v {
 			list = append(list, item)
 		}
-	case []interface{}:
-		list = append([]interface{}{}, v...)
+	case []any:
+		// typed-pointer elements (*string from SafeStringPtr) sort and return by value, as in JS
+		for _, item := range v {
+			list = append(list, derefScalar(item))
+		}
 	default:
-		return []interface{}{}
+		return []any{}
 	}
 
 	sort.Slice(list, func(i, j int) bool {
-		ai, aok := toFloat64(list[i])
-		bi, bok := toFloat64(list[j])
-		if aok && bok {
-			return ai < bi
-		}
-		return fmt.Sprintf("%v", list[i]) < fmt.Sprintf("%v", list[j])
+		return compareSortValues(list[i], list[j])
 	})
 	return list
 }
 
-func toFloat64(v interface{}) (float64, bool) {
-	switch n := v.(type) {
-	case int:
-		return float64(n), true
-	case int32:
-		return float64(n), true
-	case int64:
-		return float64(n), true
-	case float32:
-		return float64(n), true
-	case float64:
-		return n, true
-	}
-	return 0, false
-}
-
-// omit removes specified keys from a map.
-// func (this *Exchange) Omit(a interface{}, parameters ...interface{}) interface{} {
-// 	if len(parameters) == 1 {
-// 		// maybe we got []interface{} as the only variadic argument, handle it
-// 		if reflect.TypeOf(parameters[0]).Kind() == reflect.Slice {
-// 			return this.OmitN(a, parameters[0].([]interface{}))
-// 		}
-// 	}
-// 	keys := make([]interface{}, len(parameters))
-// 	for i, parameter := range parameters {
-// 		keys[i] = parameter
-// 	}
-// 	return this.OmitMap(a, keys)
-// }
-
-func (this *Exchange) Omit(a interface{}, parameters ...interface{}) interface{} {
-	if len(parameters) == 1 {
-		// Handle single argument which could be a slice of various types
-		switch keys := parameters[0].(type) {
-		case []interface{}:
-			return this.OmitN(a, keys)
-		case []string:
-			// Convert []string to []interface{}
-			interfaceKeys := make([]interface{}, len(keys))
-			for i, key := range keys {
-				interfaceKeys[i] = key
-			}
-			return this.OmitN(a, interfaceKeys)
-		}
-	}
-
-	// Handle variadic parameters as individual keys
-	keys := make([]interface{}, len(parameters))
-	copy(keys, parameters)
-	return this.OmitMap(a, keys)
-}
-
-// omitMap removes specified keys from a map.
-func (this *Exchange) OmitMap(aa interface{}, k interface{}) interface{} {
-	// if reflect.TypeOf(aa).Kind() == reflect.Slice {
-	// 	return aa
-	// 	//  if ok {
-	// 	// 	 return res
-	// 	//  }
-	// 	//  return
-	// }
-
-	switch aa.(type) {
-	case []interface{}, []string, []bool, []int, []int64, []float64, []map[string]interface{}:
-		return aa
-	}
-
-	// Handle case where aa is not a map (e.g., string, nil, etc.)
-	if aa == nil {
-		return aa
-	}
-
-	// Try to convert to map, if it fails, return the original value
-	a, ok := aa.(map[string]interface{})
+// Omit returns a shallow copy of map a without the specified keys; non-map values are returned unchanged.
+func (this *BaseExchange) Omit(a any, parameters ...any) any {
+	a = derefScalar(a)
+	m, ok := a.(map[string]any)
 	if !ok {
-		// If it's not a map, return the original value
-		return aa
+		return a
 	}
-
-	var keys []interface{}
-	switch k.(type) {
-	case string:
-		// keys = []string{k.(string)}
-	case []interface{}:
-		for _, v := range k.([]interface{}) {
-			keys = append(keys, v.(string))
+	var keys []string
+	src := parameters
+	if len(parameters) == 1 {
+		switch raw := parameters[0].(type) {
+		case []string:
+			keys = raw
+			src = nil
+		case []any:
+			src = raw
 		}
 	}
-
-	outDict := make(map[string]interface{})
-	for key, value := range a {
-		if !this.Contains(keys, key) {
+	if len(src) > 0 {
+		keys = make([]string, 0, len(src))
+		for _, v := range src {
+			if s, ok := derefScalar(v).(string); ok {
+				keys = append(keys, s)
+			}
+		}
+	}
+	outDict := make(map[string]any, len(m))
+	for key, value := range m {
+		if !slices.Contains(keys, key) {
 			outDict[key] = value
 		}
 	}
 	return outDict
 }
 
-// omitN removes specified keys from a map.
-func (this *Exchange) OmitN(aa interface{}, keys []interface{}) interface{} {
-	outDict := make(map[string]interface{})
-	a, ok := aa.(map[string]interface{})
-	if ok {
-		for key, value := range a {
-			if !this.Contains(keys, key) {
-				outDict[key] = value
-			}
-		}
-		return outDict
-	}
-	return aa
+// OmitDict is Omit for a map argument: a fresh map, or nil for a nil map (as Omit answers absent).
+func (this *BaseExchange) OmitDict(a map[string]any, parameters ...any) map[string]any {
+	res, _ := this.Omit(a, parameters...).(map[string]any)
+	return res
 }
 
-// contains checks if a slice contains a specific element.
-func (this *Exchange) Contains(slice []interface{}, elem string) bool {
-	for _, s := range slice {
-		if s.(string) == elem {
-			return true
-		}
-	}
-	return false
-}
-
-// toArray converts a map to a slice of its values.
-// func (this *Exchange) ToArray(a interface{}) []interface{} {
-// 	if a == nil {
-// 		return nil
-// 	}
-
-// 	if reflect.TypeOf(a).Kind() == reflect.Slice {
-// 		return a.([]interface{})
-// 	}
-
-// 	if reflect.TypeOf(a).Kind() == reflect.Map {
-// 		b := a.(map[string]interface{})
-// 		outList := make([]interface{}, 0, len(b))
-// 		for _, value := range b {
-// 			outList = append(outList, value)
-// 		}
-// 		return outList
-// 	}
-
-// 	return nil
-// }
-
-func (this *Exchange) ToArray(a interface{}) []interface{} {
+func (this *BaseExchange) ToArray(a any) []any {
+	// SafeList and friends can hand over a typed pointer
+	a = derefScalar(a)
 	if a == nil {
 		return nil
 	}
 
-	// Check if `a` is a slice of `[]interface{}`
-	if slice, ok := a.([]interface{}); ok {
+	// Check if `a` is a slice of `[]any`
+	if slice, ok := a.([]any); ok {
 		return slice
+	}
+	if rows, ok := a.([][]any); ok {
+		outList := make([]any, len(rows))
+		for i, row := range rows {
+			outList[i] = row
+		}
+		return outList
 	}
 
 	// Check if `a` implements IArrayCache interface (handles all cache types)
@@ -246,19 +138,12 @@ func (this *Exchange) ToArray(a interface{}) []interface{} {
 		return cache.ToArray()
 	}
 
-	// Check if `a` is a map of `map[string]interface{}`
-	if m, ok := a.(map[string]interface{}); ok {
-		outList := make([]interface{}, 0, len(m))
+	// Check if `a` is a map of `map[string]any`
+	if m, ok := a.(map[string]any); ok {
+		outList := make([]any, 0, len(m))
 		for _, value := range m {
 			outList = append(outList, value)
 		}
-		return outList
-	} else if m, ok := a.(*sync.Map); ok {
-		outList := make([]interface{}, 0)
-		m.Range(func(key, value interface{}) bool {
-			outList = append(outList, value)
-			return true
-		})
 		return outList
 	}
 
@@ -266,56 +151,61 @@ func (this *Exchange) ToArray(a interface{}) []interface{} {
 	return nil
 }
 
-// arrayConcat concatenates two slices.
-func (this *Exchange) ArrayConcat(aa, bb interface{}) interface{} {
-	if reflect.TypeOf(aa).Kind() == reflect.Slice && reflect.TypeOf(bb).Kind() == reflect.Slice {
-		a := aa.([]interface{})
-		b := bb.([]interface{})
-		outList := make([]interface{}, len(a)+len(b))
-		copy(outList, a)
-		copy(outList[len(a):], b)
-		return outList
-	}
-
-	if reflect.TypeOf(aa).Kind() == reflect.Slice && reflect.TypeOf(bb).Kind() == reflect.Slice {
-		a := aa.([]interface{})
-		b := bb.([]interface{})
-		outList := make([]interface{}, len(a)+len(b))
-		copy(outList, a)
-		copy(outList[len(a):], b)
+// arrayConcat concatenates two slices. Elements are copied through reflection so any slice type
+// works (e.g. ObjectKeys returns []string in Go, which a direct .([]any) assertion would panic on).
+// TS `arrayConcat (a: any[], b: any[])` is always an array, so the Go twin reports `[]any`
+// instead of boxing it back into `any` (nil when an operand is not a slice, as before).
+func (this *BaseExchange) ArrayConcat(aa, bb any) []any {
+	aa, bb = derefScalar(aa), derefScalar(bb)
+	if aa != nil && bb != nil && reflect.TypeOf(aa).Kind() == reflect.Slice && reflect.TypeOf(bb).Kind() == reflect.Slice {
+		va := reflect.ValueOf(aa)
+		vb := reflect.ValueOf(bb)
+		outList := make([]any, 0, va.Len()+vb.Len())
+		for i := 0; i < va.Len(); i++ {
+			outList = append(outList, va.Index(i).Interface())
+		}
+		for i := 0; i < vb.Len(); i++ {
+			outList = append(outList, vb.Index(i).Interface())
+		}
 		return outList
 	}
 	return nil
 }
 
 // aggregate is a stub function that returns an empty slice.
-// func (this *Exchange) Aggregate(bidasks interface{}) []interface{} {
-// 	var outList []interface{}
+// func (this *BaseExchange) Aggregate(bidasks any) []any {
+// 	var outList []any
 // 	return outList
 // }
 
-func (this *Exchange) Aggregate(bidasks interface{}) []interface{} {
+func (this *BaseExchange) Aggregate(bidasks any) []any {
 	result := make(map[float64]float64)
 
-	for _, pair := range bidasks.([][]interface{}) {
+	for _, pair := range bidasks.([][]any) {
 		if len(pair) >= 2 {
-			price := ToFloat64(pair[0])
-			volume := ToFloat64(pair[1])
+			price := math.NaN()
+			if f, err := ToSafeFloat(pair[0]); err == nil {
+				price = f
+			}
+			volume := math.NaN()
+			if f, err := ToSafeFloat(pair[1]); err == nil {
+				volume = f
+			}
 			result[price] += volume
 		}
 	}
 
-	// Convert map back to [][]interface{}
-	res := make([]interface{}, 0, len(result))
+	// Convert map back to [][]any
+	res := make([]any, 0, len(result))
 	for price, volume := range result {
-		res = append(res, []interface{}{price, volume})
+		res = append(res, []any{price, volume})
 	}
 
 	return res
 }
 
-func (this *Exchange) ExtractParams(str2 interface{}) []interface{} {
-	str := str2.(string)
+func (this *BaseExchange) ExtractParams(str2 any) []any {
+	str := derefScalar(str2).(string)
 	// Compile the regular expression
 	regex := regexp.MustCompile(`\{([^\}]+)\}`)
 
@@ -323,7 +213,7 @@ func (this *Exchange) ExtractParams(str2 interface{}) []interface{} {
 	matches := regex.FindAllStringSubmatch(str, -1)
 
 	// Create a list to store the extracted parameters
-	outList := make([]interface{}, 0, len(matches))
+	outList := make([]any, 0, len(matches))
 
 	// Iterate over the matches and add the captured groups to the list
 	for _, match := range matches {
@@ -335,7 +225,7 @@ func (this *Exchange) ExtractParams(str2 interface{}) []interface{} {
 	return outList
 }
 
-func Json(obj interface{}) string {
+func Json(obj any) string {
 	if obj == nil {
 		return ""
 	}

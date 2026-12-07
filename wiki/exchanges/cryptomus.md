@@ -7,7 +7,7 @@
 
 * [fetchMarkets](#fetchmarkets)
 * [fetchCurrencies](#fetchcurrencies)
-* [fetchTickers](#fetchtickers)
+* [fetchTicker](#fetchticker)
 * [fetchOrderBook](#fetchorderbook)
 * [fetchTrades](#fetchtrades)
 * [fetchBalance](#fetchbalance)
@@ -25,7 +25,7 @@ retrieves data on all markets for the exchange
 **Kind**: instance method of [<code>cryptomus</code>](#cryptomus)  
 **Returns**: <code>Array&lt;object&gt;</code> - an array of objects representing market data
 
-**See**: https://doc.cryptomus.com/personal/market-cap/tickers  
+**See**: https://doc.cryptomus.com/methods/exchange/list-of-available-trading-pairs  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ retrieves data on all markets for the exchange
 
 
 ```javascript
-cryptomus.fetchMarkets ([params])
+cryptomus.fetchMarkets (params?)
 ```
 
 
@@ -53,28 +53,28 @@ fetches all available currencies on an exchange
 
 
 ```javascript
-cryptomus.fetchCurrencies ([params])
+cryptomus.fetchCurrencies (params?)
 ```
 
 
-<a name="fetchTickers" id="fetchtickers"></a>
+<a name="fetchTicker" id="fetchticker"></a>
 
-### fetchTickers{docsify-ignore}
-fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+### fetchTicker{docsify-ignore}
+fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
 
 **Kind**: instance method of [<code>cryptomus</code>](#cryptomus)  
-**Returns**: <code>object</code> - a dictionary of [ticker structures](https://docs.ccxt.com/?id=ticker-structure)
+**Returns**: <code>object</code> - a [ticker structure](https://docs.ccxt.com/?id=ticker-structure)
 
-**See**: https://doc.cryptomus.com/personal/market-cap/tickers  
+**See**: https://doc.cryptomus.com/methods/exchange/get-current-market-price  
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
-| symbols | <code>Array&lt;string&gt;</code> | No | unified symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned |
+| symbol | <code>string</code> | Yes | unified symbol of the market to fetch the ticker for |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 
 ```javascript
-cryptomus.fetchTickers ([symbols, params])
+cryptomus.fetchTicker (symbol, params?)
 ```
 
 
@@ -84,7 +84,7 @@ cryptomus.fetchTickers ([symbols, params])
 fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
 **Kind**: instance method of [<code>cryptomus</code>](#cryptomus)  
-**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure) indexed by market symbols
+**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
 
 **See**: https://doc.cryptomus.com/personal/market-cap/orderbook  
 
@@ -97,7 +97,7 @@ fetches information on open orders with bid (buy) and ask (sell) prices, volumes
 
 
 ```javascript
-cryptomus.fetchOrderBook (symbol[, limit, params])
+cryptomus.fetchOrderBook (symbol, limit?, params?)
 ```
 
 
@@ -120,7 +120,7 @@ get the list of most recent trades for a particular symbol
 
 
 ```javascript
-cryptomus.fetchTrades (symbol[, since, limit, params])
+cryptomus.fetchTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -140,7 +140,7 @@ query for balance and get the amount of funds available for trading or funds loc
 
 
 ```javascript
-cryptomus.fetchBalance ([params])
+cryptomus.fetchBalance (params?)
 ```
 
 
@@ -171,7 +171,7 @@ create a trade order
 
 
 ```javascript
-cryptomus.createOrder (symbol, type, side, amount[, price, params])
+cryptomus.createOrder (symbol, type, side, amount, price?, params?)
 ```
 
 
@@ -193,7 +193,7 @@ cancels an open limit order
 
 
 ```javascript
-cryptomus.cancelOrder (id, symbol[, params])
+cryptomus.cancelOrder (id, symbol, params?)
 ```
 
 
@@ -221,7 +221,7 @@ fetches information on multiple orders made by the user
 
 
 ```javascript
-cryptomus.fetchOrders (symbol[, since, limit, params])
+cryptomus.fetchOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -249,7 +249,7 @@ fetch all unfilled currently open orders
 
 
 ```javascript
-cryptomus.fetchOpenOrders (symbol[, since, limit, params])
+cryptomus.fetchOpenOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -269,6 +269,6 @@ fetch the trading fees for multiple markets
 
 
 ```javascript
-cryptomus.fetchTradingFees ([params])
+cryptomus.fetchTradingFees (params?)
 ```
 

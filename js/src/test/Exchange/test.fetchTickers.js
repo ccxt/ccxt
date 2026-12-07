@@ -8,17 +8,25 @@ import assert from 'assert';
 import testTicker from './base/test.ticker.js';
 import testSharedMethods from './base/test.sharedMethods.js';
 async function testFetchTickers(exchange, skippedProperties, symbol) {
-    const withoutSymbol = testFetchTickersHelper(exchange, skippedProperties, undefined);
-    const withSymbol = testFetchTickersHelper(exchange, skippedProperties, [symbol]);
+    // prediction venues list thousands of outcome markets, so fetching ALL tickers (no-arg)
+    // is impractical and the "every active market has a ticker" check doesn't apply — test
+    // fetchTickers by the outcome handle instead
+    if (exchange.safeBool(exchange.has, 'prediction', false)) {
+        const predictionResult = await fetchTickersHelperTest(exchange, skippedProperties, [symbol]);
+        return [predictionResult];
+    }
+    const withoutSymbol = fetchTickersHelperTest(exchange, skippedProperties, undefined);
+    const withSymbol = fetchTickersHelperTest(exchange, skippedProperties, [symbol]);
     const results = await Promise.all([withoutSymbol, withSymbol]);
-    testFetchTickersAmounts(exchange, skippedProperties, results[0]);
+    fetchTickersAmountsTest(exchange, skippedProperties, results[0]);
     return results;
 }
-async function testFetchTickersHelper(exchange, skippedProperties, argSymbols, argParams = {}) {
+async function fetchTickersHelperTest(exchange, skippedProperties, argSymbols, argParams = {}) {
     const method = 'fetchTickers';
     const response = await exchange.fetchTickers(argSymbols, argParams);
-    assert(typeof response === 'object', exchange.id + ' ' + method + ' ' + exchange.json(argSymbols) + ' must return an object. ' + exchange.json(response));
-    const values = Object.values(response);
+    testSharedMethods.assertDictionaryResponse(exchange, method, response, exchange.json(argSymbols));
+    const responseDict = exchange.extend(response, {});
+    const values = Object.values(responseDict);
     let checkedSymbol = undefined;
     if (argSymbols !== undefined && argSymbols.length === 1) {
         checkedSymbol = argSymbols[0];
@@ -26,13 +34,24 @@ async function testFetchTickersHelper(exchange, skippedProperties, argSymbols, a
     testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol);
     for (let i = 0; i < values.length; i++) {
         // todo: symbol check here
-        const ticker = values[i];
-        testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
+        const ticker = exchange.safeDict(values, i, {});
+        try {
+            testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
+        }
+        catch (ex) {
+            let ohlcv = undefined;
+            const tickerSymbol = exchange.safeString(ticker, 'symbol');
+            if ((tickerSymbol !== undefined) && testSharedMethods.tickerExceptionNeedsOhlcv(ex, exchange, ticker)) {
+                ohlcv = await exchange.fetchOHLCV(tickerSymbol, '1d', undefined, 5);
+            }
+            testSharedMethods.validateTickerExceptionForPercentage(ex, exchange, ticker, ohlcv);
+        }
     }
     return response;
 }
-function testFetchTickersAmounts(exchange, skippedProperties, tickers) {
-    const tickersValues = Object.values(tickers);
+function fetchTickersAmountsTest(exchange, skippedProperties, tickers) {
+    const tickersDict = exchange.extend(tickers, {});
+    const tickersValues = Object.values(tickersDict);
     if (!('checkActiveSymbols' in skippedProperties)) {
         //
         // ensure all "active" symbols have tickers
@@ -46,6 +65,9 @@ function testFetchTickersAmounts(exchange, skippedProperties, tickers) {
         // ensure tickers length is less than markets length
         //
         const allMarkets = exchange.markets;
+        if (allMarkets === undefined) {
+            return;
+        }
         const allMarketsLength = Object.keys(allMarkets).length;
         assert(obtainedTickersLength <= allMarketsLength, exchange.id + ' ' + 'fetchTickers' + ' must return <= than all markets, but returned: ' + obtainedTickersLength.toString() + ' tickers, ' + allMarketsLength.toString() + ' markets');
     }

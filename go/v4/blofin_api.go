@@ -7,254 +7,522 @@
 
 package ccxt
 
-func (this *BlofinCore) PublicGetMarketInstruments(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketInstruments", args...)
+// PublicGetMarketInstruments returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetMarketInstruments(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/instruments", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PublicGetMarketTickers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketTickers", args...)
+// PublicGetMarketInstrumentsHistory returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetMarketInstrumentsHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/instruments-history", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PublicGetMarketBooks(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketBooks", args...)
+// PublicGetMarketTickers returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetMarketTickers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/tickers", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PublicGetMarketTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketTrades", args...)
+// PublicGetMarketBooks returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetMarketBooks(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/books", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PublicGetMarketCandles(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketCandles", args...)
+// PublicGetMarketTrades returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetMarketTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/trades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PublicGetMarketMarkPrice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketMarkPrice", args...)
+// PublicGetMarketMarkPrice returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetMarketMarkPrice(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/mark-price", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PublicGetMarketFundingRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketFundingRate", args...)
+// PublicGetMarketFundingRate returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetMarketFundingRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/funding-rate", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PublicGetMarketFundingRateHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetMarketFundingRateHistory", args...)
+// PublicGetMarketFundingRateHistory returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetMarketFundingRateHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/funding-rate-history", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetAssetBalances(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAssetBalances", args...)
+// PublicGetMarketCandles returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetMarketCandles(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/candles", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetTradeOrdersPending(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeOrdersPending", args...)
+// PublicGetMarketIndexCandles returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetMarketIndexCandles(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/index-candles", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetTradeFillsHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeFillsHistory", args...)
+// PublicGetMarketMarkPriceCandles returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetMarketMarkPriceCandles(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/mark-price-candles", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetAssetDepositHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAssetDepositHistory", args...)
+// PublicGetMarketPositionTiers returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetMarketPositionTiers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market/position-tiers", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetAssetWithdrawalHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAssetWithdrawalHistory", args...)
+// PublicGetSpotMarketInstruments returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetSpotMarketInstruments(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("spot/market/instruments", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetAssetBills(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAssetBills", args...)
+// PublicGetSpotMarketTickers returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetSpotMarketTickers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("spot/market/tickers", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetAccountBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountBalance", args...)
+// PublicGetSpotMarketBooks returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetSpotMarketBooks(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("spot/market/books", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetAccountPositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountPositions", args...)
+// PublicGetSpotMarketTrades returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetSpotMarketTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("spot/market/trades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetAccountLeverageInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountLeverageInfo", args...)
+// PublicGetSpotMarketCandles returns a channel that yields a JSON object.
+func (this *Blofin) PublicGetSpotMarketCandles(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("spot/market/candles", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetAccountMarginMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountMarginMode", args...)
+// PrivateGetAssetBalances returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAssetBalances(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset/balances", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetAccountPositionMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountPositionMode", args...)
+// PrivateGetAssetBills returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAssetBills(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset/bills", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetAccountBatchLeverageInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountBatchLeverageInfo", args...)
+// PrivateGetAssetWithdrawalHistory returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAssetWithdrawalHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset/withdrawal-history", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetTradeOrdersTpslPending(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeOrdersTpslPending", args...)
+// PrivateGetAssetDepositHistory returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAssetDepositHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset/deposit-history", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetTradeOrdersAlgoPending(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeOrdersAlgoPending", args...)
+// PrivateGetAssetDepositAddress returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAssetDepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset/deposit-address", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetTradeOrdersHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeOrdersHistory", args...)
+// PrivateGetAccountConfig returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAccountConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/config", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetTradeOrdersTpslHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeOrdersTpslHistory", args...)
+// PrivateGetAssetCurrencies returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAssetCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset/currencies", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetTradeOrdersAlgoHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeOrdersAlgoHistory", args...)
+// PrivateGetAccountBalance returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAccountBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/balance", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetTradeOrderPriceRange(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTradeOrderPriceRange", args...)
+// PrivateGetAccountPositions returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAccountPositions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/positions", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetUserQueryApikey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetUserQueryApikey", args...)
+// PrivateGetAccountPositionsHistory returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAccountPositionsHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/positions-history", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetAffiliateBasic(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAffiliateBasic", args...)
+// PrivateGetAccountFundingFees returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAccountFundingFees(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/funding-fees", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetCopytradingInstruments(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCopytradingInstruments", args...)
+// PrivateGetAccountMarginMode returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAccountMarginMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/margin-mode", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetCopytradingAccountBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCopytradingAccountBalance", args...)
+// PrivateGetAccountPositionMode returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAccountPositionMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/position-mode", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetCopytradingAccountPositionsByOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCopytradingAccountPositionsByOrder", args...)
+// PrivateGetAccountLeverageInfo returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAccountLeverageInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/leverage-info", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetCopytradingAccountPositionsDetailsByOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCopytradingAccountPositionsDetailsByOrder", args...)
+// PrivateGetAccountBatchLeverageInfo returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAccountBatchLeverageInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/batch-leverage-info", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivateGetCopytradingAccountPositionsByContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCopytradingAccountPositionsByContract", args...)
+// PrivateGetTradeOrdersPending returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetTradeOrdersPending(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetTradeOrdersPending", args...))
 }
 
-func (this *BlofinCore) PrivateGetCopytradingAccountPositionMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCopytradingAccountPositionMode", args...)
+// PrivateGetTradeOrderDetail returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetTradeOrderDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetTradeOrderDetail", args...))
 }
 
-func (this *BlofinCore) PrivateGetCopytradingAccountLeverageInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCopytradingAccountLeverageInfo", args...)
+// PrivateGetTradeOrdersTpslPending returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetTradeOrdersTpslPending(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetTradeOrdersTpslPending", args...))
 }
 
-func (this *BlofinCore) PrivateGetCopytradingTradeOrdersPending(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCopytradingTradeOrdersPending", args...)
+// PrivateGetTradeOrderTpslDetail returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetTradeOrderTpslDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetTradeOrderTpslDetail", args...))
 }
 
-func (this *BlofinCore) PrivateGetCopytradingTradePendingTpslByContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCopytradingTradePendingTpslByContract", args...)
+// PrivateGetTradeOrdersAlgoPending returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetTradeOrdersAlgoPending(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetTradeOrdersAlgoPending", args...))
 }
 
-func (this *BlofinCore) PrivateGetCopytradingTradePositionHistoryByOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCopytradingTradePositionHistoryByOrder", args...)
+// PrivateGetTradeOrdersHistory returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetTradeOrdersHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetTradeOrdersHistory", args...))
 }
 
-func (this *BlofinCore) PrivateGetCopytradingTradeOrdersHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCopytradingTradeOrdersHistory", args...)
+// PrivateGetTradeOrdersTpslHistory returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetTradeOrdersTpslHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetTradeOrdersTpslHistory", args...))
 }
 
-func (this *BlofinCore) PrivateGetCopytradingTradePendingTpslByOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCopytradingTradePendingTpslByOrder", args...)
+// PrivateGetTradeOrdersAlgoHistory returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetTradeOrdersAlgoHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetTradeOrdersAlgoHistory", args...))
 }
 
-func (this *BlofinCore) PrivatePostAccountSetMarginMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountSetMarginMode", args...)
+// PrivateGetTradeFillsHistory returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetTradeFillsHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetTradeFillsHistory", args...))
 }
 
-func (this *BlofinCore) PrivatePostAccountSetPositionMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountSetPositionMode", args...)
+// PrivateGetTradeOrderPriceRange returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetTradeOrderPriceRange(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetTradeOrderPriceRange", args...))
 }
 
-func (this *BlofinCore) PrivatePostTradeOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTradeOrder", args...)
+// PrivateGetAffiliateBasic returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAffiliateBasic(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("affiliate/basic", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostTradeOrderAlgo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTradeOrderAlgo", args...)
+// PrivateGetAffiliateReferralCode returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAffiliateReferralCode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("affiliate/referral-code", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostTradeCancelOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTradeCancelOrder", args...)
+// PrivateGetAffiliateInvitees returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAffiliateInvitees(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("affiliate/invitees", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostTradeCancelAlgo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTradeCancelAlgo", args...)
+// PrivateGetAffiliateSubInvitees returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAffiliateSubInvitees(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("affiliate/sub-invitees", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostAccountSetLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountSetLeverage", args...)
+// PrivateGetAffiliateSubAffiliates returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAffiliateSubAffiliates(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("affiliate/sub-affiliates", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostTradeBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTradeBatchOrders", args...)
+// PrivateGetAffiliateInviteesDailyInfo returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetAffiliateInviteesDailyInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("affiliate/invitees/daily/info", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostTradeOrderTpsl(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTradeOrderTpsl", args...)
+// PrivateGetCopytradingInstruments returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetCopytradingInstruments(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copytrading/instruments", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostTradeCancelBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTradeCancelBatchOrders", args...)
+// PrivateGetCopytradingConfig returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetCopytradingConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copytrading/config", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostTradeCancelTpsl(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTradeCancelTpsl", args...)
+// PrivateGetCopytradingAccountBalance returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetCopytradingAccountBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copytrading/account/balance", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostTradeClosePosition(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTradeClosePosition", args...)
+// PrivateGetCopytradingAccountPositionsByOrder returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetCopytradingAccountPositionsByOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copytrading/account/positions-by-order", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostAssetTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAssetTransfer", args...)
+// PrivateGetCopytradingAccountPositionsDetailsByOrder returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetCopytradingAccountPositionsDetailsByOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copytrading/account/positions-details-by-order", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostCopytradingAccountSetPositionMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCopytradingAccountSetPositionMode", args...)
+// PrivateGetCopytradingAccountPositionsByContract returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetCopytradingAccountPositionsByContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copytrading/account/positions-by-contract", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostCopytradingAccountSetLeverage(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCopytradingAccountSetLeverage", args...)
+// PrivateGetCopytradingAccountPositionMode returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetCopytradingAccountPositionMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copytrading/account/position-mode", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostCopytradingTradePlaceOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCopytradingTradePlaceOrder", args...)
+// PrivateGetCopytradingAccountLeverageInfo returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetCopytradingAccountLeverageInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("copytrading/account/leverage-info", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostCopytradingTradeCancelOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCopytradingTradeCancelOrder", args...)
+// PrivateGetCopytradingTradeOrdersPending returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetCopytradingTradeOrdersPending(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetCopytradingTradeOrdersPending", args...))
 }
 
-func (this *BlofinCore) PrivatePostCopytradingTradePlaceTpslByContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCopytradingTradePlaceTpslByContract", args...)
+// PrivateGetCopytradingTradePendingTpslByContract returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetCopytradingTradePendingTpslByContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetCopytradingTradePendingTpslByContract", args...))
 }
 
-func (this *BlofinCore) PrivatePostCopytradingTradeCancelTpslByContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCopytradingTradeCancelTpslByContract", args...)
+// PrivateGetCopytradingTradePositionHistoryByOrder returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetCopytradingTradePositionHistoryByOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetCopytradingTradePositionHistoryByOrder", args...))
 }
 
-func (this *BlofinCore) PrivatePostCopytradingTradePlaceTpslByOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCopytradingTradePlaceTpslByOrder", args...)
+// PrivateGetCopytradingTradeOrdersHistory returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetCopytradingTradeOrdersHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetCopytradingTradeOrdersHistory", args...))
 }
 
-func (this *BlofinCore) PrivatePostCopytradingTradeCancelTpslByOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCopytradingTradeCancelTpslByOrder", args...)
+// PrivateGetCopytradingTradePendingTpslByOrder returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetCopytradingTradePendingTpslByOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetCopytradingTradePendingTpslByOrder", args...))
 }
 
-func (this *BlofinCore) PrivatePostCopytradingTradeClosePositionByOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCopytradingTradeClosePositionByOrder", args...)
+// PrivateGetUserQueryApikey returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetUserQueryApikey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/query-apikey", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BlofinCore) PrivatePostCopytradingTradeClosePositionByContract(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCopytradingTradeClosePositionByContract", args...)
+// PrivateGetSpotTradeFillsHistory returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetSpotTradeFillsHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("spot/trade/fills-history", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateGetSpotTradeOrdersPending returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetSpotTradeOrdersPending(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetSpotTradeOrdersPending", args...))
+}
+
+// PrivateGetSpotTradeOrderDetail returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetSpotTradeOrderDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetSpotTradeOrderDetail", args...))
+}
+
+// PrivateGetSpotTradeOrdersAlgoPending returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetSpotTradeOrdersAlgoPending(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetSpotTradeOrdersAlgoPending", args...))
+}
+
+// PrivateGetSpotTradeOrdersHistory returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetSpotTradeOrdersHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetSpotTradeOrdersHistory", args...))
+}
+
+// PrivateGetSpotTradeOrdersAlgoHistory returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetSpotTradeOrdersAlgoHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetSpotTradeOrdersAlgoHistory", args...))
+}
+
+// PrivateGetSpotTradeOrderPriceRange returns a channel that yields a JSON object.
+func (this *Blofin) PrivateGetSpotTradeOrderPriceRange(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetSpotTradeOrderPriceRange", args...))
+}
+
+// PrivatePostAssetTransfer returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostAssetTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset/transfer", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostAssetDemoApplyMoney returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostAssetDemoApplyMoney(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset/demo-apply-money", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostAssetWithdrawalApply returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostAssetWithdrawalApply(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset/withdrawal-apply", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostAccountSetMarginMode returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostAccountSetMarginMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostAccountSetMarginMode", args...))
+}
+
+// PrivatePostAccountSetPositionMode returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostAccountSetPositionMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostAccountSetPositionMode", args...))
+}
+
+// PrivatePostAccountSetLeverage returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostAccountSetLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostAccountSetLeverage", args...))
+}
+
+// PrivatePostTradeOrder returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostTradeOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostTradeOrder", args...))
+}
+
+// PrivatePostTradeBatchOrders returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostTradeBatchOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostTradeBatchOrders", args...))
+}
+
+// PrivatePostTradeOrderTpsl returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostTradeOrderTpsl(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostTradeOrderTpsl", args...))
+}
+
+// PrivatePostTradeOrderAlgo returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostTradeOrderAlgo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostTradeOrderAlgo", args...))
+}
+
+// PrivatePostTradeCancelOrder returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostTradeCancelOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostTradeCancelOrder", args...))
+}
+
+// PrivatePostTradeCancelBatchOrders returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostTradeCancelBatchOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostTradeCancelBatchOrders", args...))
+}
+
+// PrivatePostTradeCancelTpsl returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostTradeCancelTpsl(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostTradeCancelTpsl", args...))
+}
+
+// PrivatePostTradeCancelAlgo returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostTradeCancelAlgo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostTradeCancelAlgo", args...))
+}
+
+// PrivatePostTradeAmendOrder returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostTradeAmendOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostTradeAmendOrder", args...))
+}
+
+// PrivatePostTradeAmendBatchOrders returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostTradeAmendBatchOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostTradeAmendBatchOrders", args...))
+}
+
+// PrivatePostTradeAmendTpsl returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostTradeAmendTpsl(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostTradeAmendTpsl", args...))
+}
+
+// PrivatePostTradeAmendAlgo returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostTradeAmendAlgo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostTradeAmendAlgo", args...))
+}
+
+// PrivatePostTradeClosePosition returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostTradeClosePosition(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostTradeClosePosition", args...))
+}
+
+// PrivatePostSpotTradeOrder returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostSpotTradeOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostSpotTradeOrder", args...))
+}
+
+// PrivatePostSpotTradeBatchOrders returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostSpotTradeBatchOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostSpotTradeBatchOrders", args...))
+}
+
+// PrivatePostSpotTradeOrderAlgo returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostSpotTradeOrderAlgo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostSpotTradeOrderAlgo", args...))
+}
+
+// PrivatePostSpotTradeCancelOrder returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostSpotTradeCancelOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostSpotTradeCancelOrder", args...))
+}
+
+// PrivatePostSpotTradeCancelBatchOrders returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostSpotTradeCancelBatchOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostSpotTradeCancelBatchOrders", args...))
+}
+
+// PrivatePostSpotTradeCancelAlgo returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostSpotTradeCancelAlgo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostSpotTradeCancelAlgo", args...))
+}
+
+// PrivatePostCopytradingAccountSetPositionMode returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostCopytradingAccountSetPositionMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostCopytradingAccountSetPositionMode", args...))
+}
+
+// PrivatePostCopytradingAccountSetLeverage returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostCopytradingAccountSetLeverage(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostCopytradingAccountSetLeverage", args...))
+}
+
+// PrivatePostCopytradingTradePlaceOrder returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostCopytradingTradePlaceOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostCopytradingTradePlaceOrder", args...))
+}
+
+// PrivatePostCopytradingTradeCancelOrder returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostCopytradingTradeCancelOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostCopytradingTradeCancelOrder", args...))
+}
+
+// PrivatePostCopytradingTradePlaceTpslByContract returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostCopytradingTradePlaceTpslByContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostCopytradingTradePlaceTpslByContract", args...))
+}
+
+// PrivatePostCopytradingTradeCancelTpslByContract returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostCopytradingTradeCancelTpslByContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostCopytradingTradeCancelTpslByContract", args...))
+}
+
+// PrivatePostCopytradingTradePlaceTpslByOrder returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostCopytradingTradePlaceTpslByOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostCopytradingTradePlaceTpslByOrder", args...))
+}
+
+// PrivatePostCopytradingTradeCancelTpslByOrder returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostCopytradingTradeCancelTpslByOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostCopytradingTradeCancelTpslByOrder", args...))
+}
+
+// PrivatePostCopytradingTradeClosePositionByOrder returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostCopytradingTradeClosePositionByOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostCopytradingTradeClosePositionByOrder", args...))
+}
+
+// PrivatePostCopytradingTradeClosePositionByContract returns a channel that yields a JSON object.
+func (this *Blofin) PrivatePostCopytradingTradeClosePositionByContract(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostCopytradingTradeClosePositionByContract", args...))
 }

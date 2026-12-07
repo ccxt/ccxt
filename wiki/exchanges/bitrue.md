@@ -32,8 +32,6 @@
 * [transfer](#transfer)
 * [setLeverage](#setleverage)
 * [setMargin](#setmargin)
-* [watchBalance](#watchbalance)
-* [watchOrders](#watchorders)
 
 <a name="fetchStatus" id="fetchstatus"></a>
 
@@ -51,7 +49,7 @@ the latest known information on the availability of the exchange API
 
 
 ```javascript
-bitrue.fetchStatus ([params])
+bitrue.fetchStatus (params?)
 ```
 
 
@@ -71,7 +69,7 @@ fetches the current integer timestamp in milliseconds from the exchange server
 
 
 ```javascript
-bitrue.fetchTime ([params])
+bitrue.fetchTime (params?)
 ```
 
 
@@ -90,7 +88,7 @@ fetches all available currencies on an exchange
 
 
 ```javascript
-bitrue.fetchCurrencies ([params])
+bitrue.fetchCurrencies (params?)
 ```
 
 
@@ -111,11 +109,11 @@ retrieves data on all markets for bitrue
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
-| params | <code>object</code> | No | extra parameters specific to the exchange api endpoint |
+| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 
 
 ```javascript
-bitrue.fetchMarkets ([params])
+bitrue.fetchMarkets (params?)
 ```
 
 
@@ -142,7 +140,7 @@ query for balance and get the amount of funds available for trading or funds loc
 
 
 ```javascript
-bitrue.fetchBalance ([params])
+bitrue.fetchBalance (params?)
 ```
 
 
@@ -152,7 +150,7 @@ bitrue.fetchBalance ([params])
 fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
 
 **Kind**: instance method of [<code>bitrue</code>](#bitrue)  
-**Returns**: <code>object</code> - A dictionary of [order book structures](https://docs.ccxt.com/?id=order-book-structure) indexed by market symbols
+**Returns**: <code>object</code> - an [order book structure](https://docs.ccxt.com/?id=order-book-structure)
 
 **See**
 
@@ -169,7 +167,7 @@ fetches information on open orders with bid (buy) and ask (sell) prices, volumes
 
 
 ```javascript
-bitrue.fetchOrderBook (symbol[, limit, params])
+bitrue.fetchOrderBook (symbol, limit?, params?)
 ```
 
 
@@ -195,7 +193,7 @@ fetches a price ticker, a statistical calculation with the information calculate
 
 
 ```javascript
-bitrue.fetchTicker (symbol[, params])
+bitrue.fetchTicker (symbol, params?)
 ```
 
 
@@ -224,7 +222,7 @@ fetches historical candlestick data containing the open, high, low, and close pr
 
 
 ```javascript
-bitrue.fetchOHLCV (symbol, timeframe[, since, limit, params])
+bitrue.fetchOHLCV (symbol, timeframe, since?, limit?, params?)
 ```
 
 
@@ -250,7 +248,7 @@ fetches the bid and ask price and volume for multiple markets
 
 
 ```javascript
-bitrue.fetchBidsAsks (symbols[, params])
+bitrue.fetchBidsAsks (symbols, params?)
 ```
 
 
@@ -276,7 +274,7 @@ fetches price tickers for multiple markets, statistical information calculated o
 
 
 ```javascript
-bitrue.fetchTickers (symbols[, params])
+bitrue.fetchTickers (symbols, params?)
 ```
 
 
@@ -299,7 +297,7 @@ get the list of most recent trades for a particular symbol
 
 
 ```javascript
-bitrue.fetchTrades (symbol[, since, limit, params])
+bitrue.fetchTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -325,7 +323,7 @@ create a market buy order by providing the symbol and cost
 
 
 ```javascript
-bitrue.createMarketBuyOrderWithCost (symbol, cost[, params])
+bitrue.createMarketBuyOrderWithCost (symbol, cost, params?)
 ```
 
 
@@ -363,7 +361,7 @@ create a trade order
 
 
 ```javascript
-bitrue.createOrder (symbol, type, side, amount[, price, params])
+bitrue.createOrder (symbol, type, side, amount, price?, params?)
 ```
 
 
@@ -389,7 +387,7 @@ fetches information on an order made by the user
 
 
 ```javascript
-bitrue.fetchOrder (id, symbol[, params])
+bitrue.fetchOrder (id, symbol, params?)
 ```
 
 
@@ -412,7 +410,7 @@ fetches information on multiple closed orders made by the user
 
 
 ```javascript
-bitrue.fetchClosedOrders (symbol[, since, limit, params])
+bitrue.fetchClosedOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -439,7 +437,7 @@ fetch all unfilled currently open orders
 
 
 ```javascript
-bitrue.fetchOpenOrders (symbol[, since, limit, params])
+bitrue.fetchOpenOrders (symbol, since?, limit?, params?)
 ```
 
 
@@ -466,7 +464,7 @@ cancels an open order
 
 
 ```javascript
-bitrue.cancelOrder (id, symbol[, params])
+bitrue.cancelOrder (id, symbol, params?)
 ```
 
 
@@ -486,13 +484,13 @@ cancel all open orders in a market
 
 | Param | Type | Required | Description |
 | --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes | unified market symbol of the market to cancel orders in |
+| symbol | <code>string</code> | No | unified market symbol of the market to cancel orders in |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
 | params.marginMode | <code>string</code> | No | 'cross' or 'isolated', for spot margin trading |
 
 
 ```javascript
-bitrue.cancelAllOrders (symbol[, params])
+bitrue.cancelAllOrders (symbol?, params?)
 ```
 
 
@@ -519,7 +517,7 @@ fetch all trades made by the user
 
 
 ```javascript
-bitrue.fetchMyTrades (symbol[, since, limit, params])
+bitrue.fetchMyTrades (symbol, since?, limit?, params?)
 ```
 
 
@@ -542,7 +540,7 @@ fetch all deposits made to an account
 
 
 ```javascript
-bitrue.fetchDeposits (code[, since, limit, params])
+bitrue.fetchDeposits (code, since?, limit?, params?)
 ```
 
 
@@ -565,7 +563,7 @@ fetch all withdrawals made from an account
 
 
 ```javascript
-bitrue.fetchWithdrawals (code[, since, limit, params])
+bitrue.fetchWithdrawals (code, since?, limit?, params?)
 ```
 
 
@@ -584,12 +582,12 @@ make a withdrawal
 | code | <code>string</code> | Yes | unified currency code |
 | amount | <code>float</code> | Yes | the amount to withdraw |
 | address | <code>string</code> | Yes | the address to withdraw to |
-| tag | <code>string</code> | Yes |  |
 | params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
+| params.tag | <code>string</code> | No | memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies'] |
 
 
 ```javascript
-bitrue.withdraw (code, amount, address, tag[, params])
+bitrue.withdraw (code, amount, address, params?)
 ```
 
 
@@ -610,7 +608,7 @@ fetch deposit and withdraw fees
 
 
 ```javascript
-bitrue.fetchDepositWithdrawFees (codes[, params])
+bitrue.fetchDepositWithdrawFees (codes, params?)
 ```
 
 
@@ -639,7 +637,7 @@ fetch a history of internal transfers made on an account
 
 
 ```javascript
-bitrue.fetchTransfers (code[, since, limit, params])
+bitrue.fetchTransfers (code, since?, limit?, params?)
 ```
 
 
@@ -667,7 +665,7 @@ transfer currency internally between wallets on the same account
 
 
 ```javascript
-bitrue.transfer (code, amount, fromAccount, toAccount[, params])
+bitrue.transfer (code, amount, fromAccount, toAccount, params?)
 ```
 
 
@@ -693,7 +691,7 @@ set the level of leverage for a market
 
 
 ```javascript
-bitrue.setLeverage (leverage, symbol[, params])
+bitrue.setLeverage (leverage, symbol, params?)
 ```
 
 
@@ -719,49 +717,6 @@ Either adds or reduces margin in an isolated position in order to set the margin
 
 
 ```javascript
-bitrue.setMargin (symbol, amount[, params])
-```
-
-
-<a name="watchBalance" id="watchbalance"></a>
-
-### watchBalance{docsify-ignore}
-watch balance and get the amount of funds available for trading or funds locked in orders
-
-**Kind**: instance method of [<code>bitrue</code>](#bitrue)  
-**Returns**: <code>object</code> - a [balance structure](https://docs.ccxt.com/?id=balance-structure)
-
-**See**: https://github.com/Bitrue-exchange/Spot-official-api-docs#balance-update  
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-bitrue.watchBalance ([params])
-```
-
-
-<a name="watchOrders" id="watchorders"></a>
-
-### watchOrders{docsify-ignore}
-watches information on user orders
-
-**Kind**: instance method of [<code>bitrue</code>](#bitrue)  
-**Returns**: <code>object</code> - A dictionary of [order structure](https://docs.ccxt.com/?id=order-structure) indexed by market symbols
-
-**See**: https://github.com/Bitrue-exchange/Spot-official-api-docs#order-update  
-
-| Param | Type | Required | Description |
-| --- | --- | --- | --- |
-| symbol | <code>string</code> | Yes |  |
-| since | <code>int</code> | No | timestamp in ms of the earliest order |
-| limit | <code>int</code> | No | the maximum amount of orders to return |
-| params | <code>object</code> | No | extra parameters specific to the exchange API endpoint |
-
-
-```javascript
-bitrue.watchOrders (symbol[, since, limit, params])
+bitrue.setMargin (symbol, amount, params?)
 ```
 

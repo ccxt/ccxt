@@ -7,10 +7,10 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchBalance(Exchange exchange, object skippedProperties)
+    async static public Task<object> testFetchBalance(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
-        object method = "fetchBalance";
-        object response = await exchange.fetchBalance();
+        string method = "fetchBalance";
+        Dictionary<string, object> response = await invokeExchangeDynamicallyDict(exchange, "fetchBalance");
         testBalance(exchange, skippedProperties, method, response);
         return true;
     }

@@ -7,7 +7,7 @@ namespace ccxt.pro;
 public partial class bullish { public bullish(object args = null) : base(args) { } }
 public partial class bullish : ccxt.bullish
 {
-    public override object describe()
+    public override Dictionary<string, object> describe()
     {
         return this.deepExtend(base.describe(), new Dictionary<string, object>() {
             { "has", new Dictionary<string, object>() {
@@ -15,10 +15,15 @@ public partial class bullish : ccxt.bullish
                 { "watchTicker", true },
                 { "watchTickers", false },
                 { "watchOrderBook", true },
+                { "unWatchOrderBook", true },
                 { "watchOrders", true },
+                { "unWatchOrders", true },
                 { "watchTrades", true },
+                { "unWatchTrades", true },
                 { "watchPositions", true },
+                { "unWatchPositions", true },
                 { "watchMyTrades", true },
+                { "unWatchMyTrades", true },
                 { "watchBalance", true },
                 { "watchOHLCV", false },
             } },
@@ -48,10 +53,10 @@ public partial class bullish : ccxt.bullish
         });
     }
 
-    public virtual object requestId()
+    public virtual Int64 requestId()
     {
-        object requestId = this.sum(this.safeInteger(this.options, "requestId", 0), 1);
-        ((IDictionary<string,object>)this.options)["requestId"] = requestId;
+        Int64 requestId = this.sum(this.safeInteger(this.options, "requestId", 0), 1);
+        this.options["requestId"] = requestId;
         return requestId;
     }
 
@@ -59,7 +64,7 @@ public partial class bullish : ccxt.bullish
     {
         // bullish does not support built-in ws protocol-level ping-pong
         // https://api.exchange.bullish.com/docs/api/rest/trading-api/v2/#overview--keep-websocket-open
-        object id = ((object)this.requestId()).ToString();
+        string id = this.requestId().ToString();
         return new Dictionary<string, object>() {
             { "jsonrpc", "2.0" },
             { "type", "command" },
@@ -69,7 +74,7 @@ public partial class bullish : ccxt.bullish
         };
     }
 
-    public virtual object handlePong(WebSocketClient client, object message)
+    public virtual Dictionary<string, object> handlePong(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -86,42 +91,173 @@ public partial class bullish : ccxt.bullish
         return message;  // current line is for transpilation compatibility
     }
 
-    public async virtual Task<object> watchPublic(object url, object messageHash, object request = null, object parameters = null)
+    public async virtual Task<T> watchPublic<T>(string url, string messageHash, object request = null, IDictionary<string, object>? parameters = null)
     {
         request ??= new Dictionary<string, object>();
         parameters ??= new Dictionary<string, object>();
-        object id = ((object)this.requestId()).ToString();
-        object message = new Dictionary<string, object>() {
+        string id = this.requestId().ToString();
+        Dictionary<string, object> message = new Dictionary<string, object>() {
             { "jsonrpc", "2.0" },
             { "type", "command" },
             { "method", "subscribe" },
             { "params", request },
             { "id", id },
         };
-        object fullUrl = add(getValue(getValue(getValue(this.urls, "api"), "ws"), "public"), url);
-        return await this.watch(fullUrl, messageHash, this.deepExtend(message, parameters), messageHash);
+        string? wsUrl = this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), "public");
+        if ((wsUrl == null))
+        {
+            throw new ExchangeError ((this.id + " watchPublic() has no public websocket url")) ;
+        }
+        return await this.watch<T>((wsUrl == null ? null : wsUrl + (string)(object)(url)), messageHash, this.deepExtend(message, parameters), messageHash);
     }
 
-    public async virtual Task<object> watchPrivate(object messageHash, object subscribeHash, object request = null, object parameters = null)
+    /**
+     * @ignore
+     * @method
+     * @name bullish#unsubscribePublic
+     * @description sends an unsubscribe command for one public topic and registers the pending unsubscription under the request id
+     * @param {string} url path of the public websocket endpoint the subscription was opened on
+     * @param {string} topic unified cache topic: trades, orderbook
+     * @param {string} messageHash message hash the subscription was opened with
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} request exchange-specific topic and symbol of the subscription
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    public async virtual Task<object> unsubscribePublic(string url, string? topic, string? messageHash, object symbol, IDictionary<string, object>? request = null, IDictionary<string, object> parameters = null)
     {
         request ??= new Dictionary<string, object>();
         parameters ??= new Dictionary<string, object>();
-        object url = getValue(getValue(getValue(this.urls, "api"), "ws"), "private");
-        object token = await this.handleToken();
-        object cookies = new Dictionary<string, object>() {
+        string? wsUrl = this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), "public");
+        if ((wsUrl == null))
+        {
+            throw new ExchangeError ((this.id + " unsubscribePublic() has no public websocket url")) ;
+        }
+        string requestId = this.requestId().ToString();
+        Dictionary<string, object> message = new Dictionary<string, object>() {
+            { "jsonrpc", "2.0" },
+            { "type", "command" },
+            { "method", "unsubscribe" },
+            { "params", request },
+            { "id", requestId },
+        };
+        string unsubHash = ("unsubscribe::" + messageHash);
+        List<object> symbols = new List<object>() {symbol};
+        // the acknowledgement is matched by the request id, so the pending unsubscription is stored under it
+        Dictionary<string, object> subscription = new Dictionary<string, object>() {
+            { "unsubscribe", true },
+            { "id", requestId },
+            { "topic", topic },
+            { "symbols", symbols },
+            { "subMessageHash", messageHash },
+            { "messageHash", unsubHash },
+        };
+        return await this.watch((wsUrl == null ? null : wsUrl + (string)(object)(url)), unsubHash, this.deepExtend(message, parameters), requestId, subscription);
+    }
+
+    public virtual void handleUnSubscription(WebSocketClient client, IDictionary<string, object> subscription)
+    {
+        //
+        //     {
+        //         "jsonrpc": "2.0",
+        //         "id": "2",
+        //         "result": {
+        //             "responseCode": "200",
+        //             "responseCodeName": "OK",
+        //             "message": "Successfully unsubscribed (anonymousTrades BTCUSDC)"
+        //         }
+        //     }
+        //
+        string? subHash = this.safeString(subscription, "subMessageHash");
+        string? unsubHash = this.safeString(subscription, "messageHash");
+        bool? subHashIsPrefix = this.safeBool(subscription, "subHashIsPrefix", false);
+        this.cleanUnsubscription(client, subHash, unsubHash, subHashIsPrefix);
+        this.cleanCache(subscription);
+        string? requestId = this.safeString(subscription, "id", "");
+        if (((requestId != null) && (client.subscriptions != null && client.subscriptions.ContainsKey(requestId))))
+        {
+            ((IDictionary<string,object>)client.subscriptions).Remove(requestId);
+        }
+    }
+
+    public async virtual Task<T> watchPrivate<T>(string messageHash, string subscribeHash, object request = null, IDictionary<string, object>? parameters = null)
+    {
+        request ??= new Dictionary<string, object>();
+        parameters ??= new Dictionary<string, object>();
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("private") ? this.urlsApiSections["ws"]["private"] : null));
+        string? token = await this.handleToken();
+        Dictionary<string, object> cookies = new Dictionary<string, object>() {
             { "JWT_COOKIE", token },
         };
-        ((IDictionary<string,object>)getValue(this.options, "ws"))["cookies"] = cookies;
-        object id = ((object)this.requestId()).ToString();
-        object message = new Dictionary<string, object>() {
+        IDictionary<string, object> wsDict = this.safeDict(this.options, "ws", new Dictionary<string, object>() {});
+        wsDict["cookies"] = cookies;
+        this.options["ws"] = wsDict;
+        string id = this.requestId().ToString();
+        Dictionary<string, object> message = new Dictionary<string, object>() {
             { "jsonrpc", "2.0" },
             { "type", "command" },
             { "method", "subscribe" },
             { "params", request },
             { "id", id },
         };
-        object result = await this.watch(url, messageHash, this.deepExtend(message, parameters), subscribeHash);
+        T result = await this.watch<T>(url, messageHash, this.deepExtend(message, parameters), subscribeHash);
         return result;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name bullish#unsubscribePrivate
+     * @description sends an unsubscribe command for one private topic and registers the pending unsubscription under the request id
+     * @param {string} topic unified cache topic: orders, myTrades, positions
+     * @param {string} subscribeHash hash the subscription was opened with, per-symbol message hashes start with it
+     * @param {object} request exchange-specific topic of the subscription
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
+     * @returns {any} status of the unwatch request
+     */
+    public async virtual Task<object> unsubscribePrivate(string topic, string subscribeHash, IDictionary<string, object>? request = null, IDictionary<string, object>? parameters = null)
+    {
+        request ??= new Dictionary<string, object>();
+        parameters ??= new Dictionary<string, object>();
+        string? url = ((string)(this.urlsApiSections.ContainsKey("ws") && this.urlsApiSections["ws"].ContainsKey("private") ? this.urlsApiSections["ws"]["private"] : null));
+        string? token = await this.handleToken();
+        Dictionary<string, object> cookies = new Dictionary<string, object>() {
+            { "JWT_COOKIE", token },
+        };
+        IDictionary<string, object> wsDict = this.safeDict(this.options, "ws", new Dictionary<string, object>() {});
+        wsDict["cookies"] = cookies;
+        this.options["ws"] = wsDict;
+        string? tradingAccountId = this.safeString(parameters, "tradingAccountId");
+        IDictionary<string, object> paramsOmitted = parameters;
+        IDictionary<string, object> requestParams = request;
+        if ((tradingAccountId != null))
+        {
+            Dictionary<string, object> accountRequest = new Dictionary<string, object>() {
+                { "tradingAccountId", tradingAccountId },
+            };
+            paramsOmitted = this.omit(parameters, "tradingAccountId");
+            requestParams = this.extend(request, accountRequest);
+        }
+        string requestId = this.requestId().ToString();
+        Dictionary<string, object> message = new Dictionary<string, object>() {
+            { "jsonrpc", "2.0" },
+            { "type", "command" },
+            { "method", "unsubscribe" },
+            { "params", requestParams },
+            { "id", requestId },
+        };
+        string unsubHash = ("unsubscribe::" + subscribeHash);
+        // the acknowledgement is matched by the request id, so the pending unsubscription is stored under it
+        Dictionary<string, object> subscription = new Dictionary<string, object>() {
+            { "unsubscribe", true },
+            { "id", requestId },
+            { "topic", topic },
+            { "subMessageHash", subscribeHash },
+            { "subHashIsPrefix", true },
+            { "messageHash", unsubHash },
+        };
+        return await this.watch(url, unsubHash, this.deepExtend(message, paramsOmitted), requestId, subscription);
     }
 
     /**
@@ -135,26 +271,58 @@ public partial class bullish : ccxt.bullish
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<object> watchTrades(object symbol, object since = null, object limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object market = this.market(symbol);
-        object messageHash = add("trades::", getValue(market, "symbol"));
-        object url = "/trading-api/v1/market-data/trades";
-        object request = new Dictionary<string, object>() {
-            { "topic", "anonymousTrades" },
-            { "symbol", getValue(market, "id") },
-        };
-        object trades = await this.watchPublic(url, messageHash, request, parameters);
-        if (isTrue(this.newUpdates))
+        if ((this.markets == null))
         {
-            limit = callDynamically(trades, "getLimit", new object[] {symbol, limit});
+            await this.loadMarkets();
         }
-        return this.filterBySinceLimit(trades, since, limit, "timestamp", true);
+        Dictionary<string, object> market = this.market(symbol);
+        string messageHash = ("trades::" + this.safeString(market, "symbol", ""));
+        string url = "/trading-api/v1/market-data/trades";
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "topic", "anonymousTrades" },
+            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
+        };
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublic<object>(url, messageHash, request, parameters));
+        Int64? limitResolved = limit;
+        if (this.newUpdates)
+        {
+            limitResolved = trades.getLimit(symbol, limit);
+        }
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
-    public virtual void handleTrades(WebSocketClient client, object message)
+    /**
+     * @method
+     * @name bullish#unWatchTrades
+     * @description unsubscribes from the trades channel
+     * @see https://docs.exchange.bullish.com/websocket/api/ws-mkt-data-trades/operation-send-unsubscribe
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    public async override Task<object> unWatchTrades(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        string? marketSymbol = this.safeString(market, "symbol", "");
+        string? marketId = this.safeString(market, "id", "");
+        string messageHash = ("trades::" + marketSymbol);
+        string url = "/trading-api/v1/market-data/trades";
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "topic", "anonymousTrades" },
+            { "symbol", marketId },
+        };
+        return await this.unsubscribePublic(url, "trades", messageHash, marketSymbol, request, parameters);
+    }
+
+    public virtual void handleTrades(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -180,26 +348,31 @@ public partial class bullish : ccxt.bullish
         //         }
         //     }
         //
-        object data = this.safeDict(message, "data", new Dictionary<string, object>() {});
-        object marketId = this.safeString(data, "symbol");
-        object symbol = this.safeSymbol(marketId);
-        object market = this.market(symbol);
-        object rawTrades = this.safeList(data, "trades", new List<object>() {});
-        object trades = this.parseTrades(rawTrades, market);
-        if (!isTrue((inOp(this.trades, symbol))))
+        IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
+        string? marketId = this.safeString(data, "symbol");
+        string? symbol = this.safeSymbol(marketId);
+        if ((symbol == null))
         {
-            object limit = this.safeInteger(this.options, "tradesLimit", 1000);
+            return;
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        List<object> rawTrades = this.safeList(data, "trades", new List<object>() {});
+        IList<object> trades = ccxt.BaseExchange.FromTradeList(this.parseTrades(rawTrades, market));
+        if (!((this.trades != null && symbol != null && this.trades.ContainsKey(symbol))))
+        {
+            Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
             var tradesArrayCache = new ArrayCache(limit);
-            ((IDictionary<string,object>)this.trades)[(string)symbol] = tradesArrayCache;
+            this.trades[(string)symbol] = tradesArrayCache;
         }
-        object tradesArray = getValue(this.trades, symbol);
-        for (object i = 0; isLessThan(i, getArrayLength(trades)); postFixIncrement(ref i))
+        ccxt.pro.ArrayCache tradesArray = ((ccxt.pro.ArrayCache)(this.trades != null && symbol != null && this.trades.ContainsKey(symbol) ? this.trades[symbol] : null));
+        IList<object> tradesList = trades;
+        for (int i = 0; i < (tradesList?.Count ?? 0); i++)
         {
-            callDynamically(tradesArray, "append", new object[] {getValue(trades, i)});
+            tradesArray.append(tradesList[i]);
         }
-        ((IDictionary<string,object>)this.trades)[(string)symbol] = tradesArray;
-        object messageHash = add("trades::", getValue(market, "symbol"));
-        callDynamically(client as WebSocketClient, "resolve", new object[] {tradesArray, messageHash});
+        this.trades[(string)symbol] = tradesArray;
+        string messageHash = ("trades::" + this.safeString(market, "symbol", ""));
+        client.resolve(tradesArray, messageHash);
     }
 
     /**
@@ -211,18 +384,25 @@ public partial class bullish : ccxt.bullish
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<object> watchTicker(object symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> WatchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object market = this.market(symbol);
-        symbol = getValue(market, "symbol");
-        object url = add(add(getValue(getValue(getValue(this.urls, "api"), "ws"), "public"), "/trading-api/v1/market-data/tick/"), getValue(market, "id"));
-        object messageHash = add("ticker::", symbol);
-        return await this.watch(url, messageHash, parameters, messageHash);  // no need to send a subscribe message, the server sends a ticker update on connect
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string? wsUrl = this.safeString((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), "public");
+        if ((wsUrl == null))
+        {
+            throw new ExchangeError ((this.id + " watchTicker() has no public websocket url")) ;
+        }
+        string messageHash = ("ticker::" + symbolValue);
+        return ccxt.BaseExchange.ToTicker(await this.watch(((wsUrl + "/trading-api/v1/market-data/tick/") + this.safeString(market, "id", "")), messageHash, parameters, messageHash));  // no need to send a subscribe message, the server sends a ticker update on connect
     }
 
-    public virtual void handleTicker(WebSocketClient client, object message)
+    public virtual void handleTicker(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -268,25 +448,20 @@ public partial class bullish : ccxt.bullish
         //         }
         //     }
         //
-        object updateType = this.safeString(message, "type", "");
-        object data = this.safeDict(message, "data", new Dictionary<string, object>() {});
-        object marketId = this.safeString(data, "symbol");
-        object market = this.safeMarket(marketId);
-        object symbol = getValue(market, "symbol");
-        object parsed = null;
-        if (isTrue((isEqual(updateType, "snapshot"))))
+        string? updateType = this.safeString(message, "type", "");
+        IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
+        string? marketId = this.safeString(data, "symbol");
+        Dictionary<string, object> market = this.safeMarket(marketId);
+        string? symbol = this.safeString(market, "symbol", "");
+        Dictionary<string, object> parsed = ccxt.BaseExchange.FromTicker(this.parseTicker(data, market));
+        if (updateType == "update")
         {
-            parsed = this.parseTicker(data, market);
-        } else if (isTrue(isEqual(updateType, "update")))
-        {
-            object ticker = this.safeDict(this.tickers, symbol, new Dictionary<string, object>() {});
-            object rawTicker = this.safeDict(ticker, "info", new Dictionary<string, object>() {});
-            object merged = this.extend(rawTicker, data);
-            parsed = this.parseTicker(merged, market);
+            IDictionary<string, object> ticker = this.safeDict(this.tickers, symbol, new Dictionary<string, object>() {});
+            parsed = ccxt.BaseExchange.FromTicker(this.parseTicker(this.extend(this.safeDict(ticker, "info", new Dictionary<string, object>() {}), data), market));
         }
-        ((IDictionary<string,object>)this.tickers)[(string)symbol] = parsed;
-        object messageHash = add("ticker::", symbol);
-        callDynamically(client as WebSocketClient, "resolve", new object[] {getValue(this.tickers, symbol), messageHash});
+        this.tickers[(string)symbol] = parsed;
+        string messageHash = ("ticker::" + symbol);
+        client.resolve((this.tickers != null && symbol != null && this.tickers.ContainsKey(symbol) ? this.tickers[symbol] : null), messageHash);
     }
 
     /**
@@ -297,24 +472,55 @@ public partial class bullish : ccxt.bullish
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure} indexed by market symbols
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<object> watchOrderBook(object symbol, object limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object market = this.market(symbol);
-        object url = "/trading-api/v1/market-data/orderbook";
-        object messageHash = add("orderbook::", getValue(market, "symbol"));
-        object request = new Dictionary<string, object>() {
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        string url = "/trading-api/v1/market-data/orderbook";
+        string messageHash = ("orderbook::" + this.safeString(market, "symbol", ""));
+        Dictionary<string, object> request = new Dictionary<string, object>() {
             { "topic", "l2Orderbook" },
-            { "symbol", getValue(market, "id") },
+            { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
-        object orderbook = await this.watchPublic(url, messageHash, request, parameters);
-        return (orderbook as IOrderBook).limit();
+        ccxt.pro.IOrderBook orderbook = await this.watchPublic<ccxt.pro.IOrderBook>(url, messageHash, request, parameters);
+        return (orderbook as IOrderBook).limit().Copy();
     }
 
-    public virtual void handleOrderBook(WebSocketClient client, object message)
+    /**
+     * @method
+     * @name bullish#unWatchOrderBook
+     * @description unsubscribes from the orderbook channel
+     * @see https://docs.exchange.bullish.com/websocket/api/ws-mkt-data-orderbook/operation-send-unsubscribe
+     * @param {string} symbol unified symbol of the market to unsubscribe from
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    public async override Task<object> unWatchOrderBook(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> market = this.market(symbol);
+        string? marketSymbol = this.safeString(market, "symbol", "");
+        string? marketId = this.safeString(market, "id", "");
+        string messageHash = ("orderbook::" + marketSymbol);
+        string url = "/trading-api/v1/market-data/orderbook";
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "topic", "l2Orderbook" },
+            { "symbol", marketId },
+        };
+        return await this.unsubscribePublic(url, "orderbook", messageHash, marketSymbol, request, parameters);
+    }
+
+    public virtual void handleOrderBook(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -338,49 +544,50 @@ public partial class bullish : ccxt.bullish
         //     }
         //
         // current channel is 'l2Orderbook' which returns only snapshots
-        object data = this.safeDict(message, "data", new Dictionary<string, object>() {});
-        object marketId = this.safeString(data, "symbol");
-        object symbol = this.safeSymbol(marketId);
-        object messageHash = add("orderbook::", symbol);
-        object timestamp = this.safeInteger(data, "timestamp");
-        if (!isTrue((inOp(this.orderbooks, symbol))))
+        IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
+        string? marketId = this.safeString(data, "symbol");
+        string? symbol = this.safeSymbol(marketId);
+        string messageHash = ("orderbook::" + symbol);
+        Int64? timestamp = this.safeInteger(data, "timestamp");
+        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
         {
             ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook();
         }
-        object orderbook = getValue(this.orderbooks, symbol);
-        object bids = this.separateBidsOrAsks(this.safeList(data, "bids", new List<object>() {}));
-        object asks = this.separateBidsOrAsks(this.safeList(data, "asks", new List<object>() {}));
-        object snapshot = new Dictionary<string, object>() {
+        ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
+        List<object> bids = this.separateBidsOrAsks(this.safeList(data, "bids", new List<object>() {}));
+        List<object> asks = this.separateBidsOrAsks(this.safeList(data, "asks", new List<object>() {}));
+        Dictionary<string, object> snapshot = new Dictionary<string, object>() {
             { "bids", bids },
             { "asks", asks },
         };
-        object parsed = this.parseOrderBook(snapshot, symbol, timestamp);
-        object sequenceNumberRange = this.safeList(data, "sequenceNumberRange", new List<object>() {});
-        if (isTrue(isGreaterThan(getArrayLength(sequenceNumberRange), 0)))
+        ccxt.OrderBook parsed = this.parseOrderBook(snapshot, symbol, timestamp);
+        List<object> sequenceNumberRange = this.safeList(data, "sequenceNumberRange", new List<object>() {});
+        int sequenceNumberRangeLength = sequenceNumberRange.Count;
+        if (sequenceNumberRangeLength > 0)
         {
-            object lastIndex = subtract(getArrayLength(sequenceNumberRange), 1);
-            ((IDictionary<string,object>)parsed)["nonce"] = this.safeInteger(sequenceNumberRange, lastIndex);
+            int lastIndex = (sequenceNumberRangeLength - 1);
+            parsed.nonce = ccxt.BaseExchange.StructInt64(this.safeInteger(sequenceNumberRange, lastIndex));
         }
-        (orderbook as IOrderBook).reset(parsed);
+        (orderbook as IOrderBook).reset(ccxt.BaseExchange.FromOrderBook(parsed));
         ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = orderbook;
-        callDynamically(client as WebSocketClient, "resolve", new object[] {orderbook, messageHash});
+        client.resolve(orderbook, messageHash);
     }
 
-    public virtual object separateBidsOrAsks(object entry)
+    public virtual List<object> separateBidsOrAsks(IList<object> entry)
     {
-        object result = new List<object>() {};
+        List<object> result = new List<object>() {};
         // 300 = '54885.0000000'
         // 301 = '0.06141566'
         // 302 ='53714.0000000'
-        for (object i = 0; isLessThan(i, getArrayLength(entry)); postFixIncrement(ref i))
+        IList<object> entries = entry;
+        for (int i = 0; i < (entries?.Count ?? 0); i++)
         {
-            if (isTrue(!isEqual(mod(i, 2), 0)))
+            if (((Int64)i % 2L != 0))
             {
                 continue;
             }
-            object price = this.safeString(entry, i);
-            object amount = this.safeString(entry, add(i, 1));
-            ((IList<object>)result).Add(new List<object>() {price, amount});
+            string? price = this.safeString(entries, i);
+            result.Add(new List<object>() {price, this.safeString(entries, (i + 1L))});
         }
         return result;
     }
@@ -397,35 +604,63 @@ public partial class bullish : ccxt.bullish
      * @param {string} [params.tradingAccountId] the trading account id to fetch entries for
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<object> watchOrders(object symbol = null, object since = null, object limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object subscribeHash = "orders";
-        object messageHash = subscribeHash;
-        if (isTrue(!isEqual(symbol, null)))
+        if ((this.markets == null))
         {
-            symbol = this.symbol(symbol);
-            messageHash = add(add(messageHash, "::"), symbol);
+            await this.loadMarkets();
         }
-        object request = new Dictionary<string, object>() {
+        string subscribeHash = "orders";
+        string messageHash = subscribeHash;
+        string? symbolResolved = null;
+        if ((symbol != null))
+        {
+            symbolResolved = this.symbol(symbol);
+            messageHash = ((subscribeHash + "::") + symbolResolved);
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
             { "topic", "orders" },
         };
-        object tradingAccountId = this.safeString(parameters, "tradingAccountId");
-        if (isTrue(!isEqual(tradingAccountId, null)))
+        string? tradingAccountId = this.safeString(parameters, "tradingAccountId");
+        IDictionary<string, object> paramsOmitted = ((tradingAccountId != null)) ? this.omit(parameters, "tradingAccountId") : parameters;
+        if ((tradingAccountId != null))
         {
-            ((IDictionary<string,object>)request)["tradingAccountId"] = tradingAccountId;
-            parameters = this.omit(parameters, "tradingAccountId");
+            request["tradingAccountId"] = tradingAccountId;
         }
-        object orders = await this.watchPrivate(messageHash, subscribeHash, request, parameters);
-        if (isTrue(this.newUpdates))
+        ccxt.pro.ArrayCache orders = await this.watchPrivate<ccxt.pro.ArrayCache>(messageHash, subscribeHash, request, paramsOmitted);
+        Int64? limitResolved = limit;
+        if (this.newUpdates)
         {
-            limit = callDynamically(orders, "getLimit", new object[] {symbol, limit});
+            limitResolved = orders.getLimit(symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbol, since, limit, true);
+        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true));
     }
 
-    public virtual void handleOrders(WebSocketClient client, object message)
+    /**
+     * @method
+     * @name bullish#unWatchOrders
+     * @description unsubscribes from the orders channel, the subscription is account-wide so all symbols are unsubscribed
+     * @see https://docs.exchange.bullish.com/websocket/api/ws-private-data/operation-send-unsubscribe
+     * @param {string} [symbol] not used by bullish unWatchOrders
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
+     * @returns {any} status of the unwatch request
+     */
+    public async override Task<object> unWatchOrders(string? symbol = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "topic", "orders" },
+        };
+        return await this.unsubscribePrivate("orders", "orders", request, parameters);
+    }
+
+    public virtual void handleOrders(WebSocketClient client, Dictionary<string, object> message)
     {
         // snapshot
         //     {
@@ -471,41 +706,44 @@ public partial class bullish : ccxt.bullish
         //         }
         //     }
         //
-        object type = this.safeString(message, "type");
-        object rawOrders = new List<object>() {};
-        if (isTrue(isEqual(type, "update")))
+        string? type = this.safeString(message, "type");
+        List<object> rawOrders = new List<object>() {};
+        if (type == "update")
         {
-            object data = this.safeDict(message, "data", new Dictionary<string, object>() {});
-            ((IList<object>)rawOrders).Add(data); // update is a single order
+            IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
+            rawOrders.Add(data); // update is a single order
         } else
         {
             rawOrders = this.safeList(message, "data", new List<object>() {}); // snapshot is a list of orders
         }
-        if (isTrue(isGreaterThan(getArrayLength(rawOrders), 0)))
+        int numRawOrders = (rawOrders?.Count ?? 0); // hoisted - inline .length within conditionals becomes strlen for php, fatal on arrays
+        if (numRawOrders > 0)
         {
-            if (isTrue(isEqual(this.orders, null)))
+            if ((this.orders == null))
             {
-                object limit = this.safeInteger(this.options, "ordersLimit", 1000);
+                Int64? limit = this.safeInteger(this.options, "ordersLimit", 1000);
                 this.orders = new ArrayCacheBySymbolById(limit);
             }
-            object orders = this.orders;
-            object symbols = new Dictionary<string, object>() {};
-            for (object i = 0; isLessThan(i, getArrayLength(rawOrders)); postFixIncrement(ref i))
+            ccxt.pro.ArrayCache orders = this.orders;
+            Dictionary<string, object> symbols = new Dictionary<string, object>() {};
+            for (int i = 0; i < (rawOrders?.Count ?? 0); i++)
             {
-                object rawOrder = getValue(rawOrders, i);
-                object parsedOrder = this.parseOrder(rawOrder);
-                callDynamically(orders, "append", new object[] {parsedOrder});
-                object symbol = this.safeString(parsedOrder, "symbol");
-                ((IDictionary<string,object>)symbols)[(string)symbol] = true;
+                ccxt.Order parsedOrder = this.parseOrder(this.safeDict(rawOrders, i, new Dictionary<string, object>() {}));
+                orders.append(ccxt.BaseExchange.FromOrder(parsedOrder));
+                string? symbol = parsedOrder.symbol;
+                if ((symbol != null))
+                {
+                    symbols[(string)symbol] = true;
+                }
             }
-            object messageHash = "orders";
-            callDynamically(client as WebSocketClient, "resolve", new object[] {orders, messageHash});
-            object keys = new List<object>(((IDictionary<string,object>)symbols).Keys);
-            for (object i = 0; isLessThan(i, getArrayLength(keys)); postFixIncrement(ref i))
+            string messageHash = "orders";
+            client.resolve(orders, messageHash);
+            List<object> keys = new List<object>(symbols.Keys);
+            for (int i = 0; i < keys.Count; i++)
             {
-                object hashSymbol = getValue(keys, i);
-                object symbolMessageHash = add(add(messageHash, "::"), hashSymbol);
-                callDynamically(client as WebSocketClient, "resolve", new object[] {this.orders, symbolMessageHash});
+                string? hashSymbol = ((string)keys[i]);
+                string symbolMessageHash = ((messageHash + "::") + hashSymbol);
+                client.resolve(this.orders, symbolMessageHash);
             }
         }
     }
@@ -522,35 +760,63 @@ public partial class bullish : ccxt.bullish
      * @param {string} [params.tradingAccountId] the trading account id to fetch entries for
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<object> watchMyTrades(object symbol = null, object since = null, object limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object subscribeHash = "myTrades";
-        object messageHash = subscribeHash;
-        if (isTrue(!isEqual(symbol, null)))
+        if ((this.markets == null))
         {
-            symbol = this.symbol(symbol);
-            messageHash = add(messageHash, add("::", symbol));
+            await this.loadMarkets();
         }
-        object request = new Dictionary<string, object>() {
+        string subscribeHash = "myTrades";
+        string messageHash = subscribeHash;
+        string? symbolResolved = null;
+        if ((symbol != null))
+        {
+            symbolResolved = this.symbol(symbol);
+            messageHash = ((subscribeHash + "::") + symbolResolved);
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
             { "topic", "trades" },
         };
-        object tradingAccountId = this.safeString(parameters, "tradingAccountId");
-        if (isTrue(!isEqual(tradingAccountId, null)))
+        string? tradingAccountId = this.safeString(parameters, "tradingAccountId");
+        IDictionary<string, object> paramsOmitted = ((tradingAccountId != null)) ? this.omit(parameters, "tradingAccountId") : parameters;
+        if ((tradingAccountId != null))
         {
-            ((IDictionary<string,object>)request)["tradingAccountId"] = tradingAccountId;
-            parameters = this.omit(parameters, "tradingAccountId");
+            request["tradingAccountId"] = tradingAccountId;
         }
-        object trades = await this.watchPrivate(messageHash, subscribeHash, request, parameters);
-        if (isTrue(this.newUpdates))
+        ccxt.pro.ArrayCache trades = await this.watchPrivate<ccxt.pro.ArrayCache>(messageHash, subscribeHash, request, paramsOmitted);
+        Int64? limitResolved = limit;
+        if (this.newUpdates)
         {
-            limit = callDynamically(trades, "getLimit", new object[] {symbol, limit});
+            limitResolved = trades.getLimit(symbolResolved, limit);
         }
-        return this.filterBySinceLimit(trades, since, limit, "timestamp", true);
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
-    public virtual void handleMyTrades(WebSocketClient client, object message)
+    /**
+     * @method
+     * @name bullish#unWatchMyTrades
+     * @description unsubscribes from the user trades channel, the subscription is account-wide so all symbols are unsubscribed
+     * @see https://docs.exchange.bullish.com/websocket/api/ws-private-data/operation-send-unsubscribe
+     * @param {string} [symbol] not used by bullish unWatchMyTrades
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
+     * @returns {any} status of the unwatch request
+     */
+    public async override Task<object> unWatchMyTrades(string? symbol = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "topic", "trades" },
+        };
+        return await this.unsubscribePrivate("myTrades", "myTrades", request, parameters);
+    }
+
+    public virtual void handleMyTrades(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         // snapshot
@@ -589,41 +855,44 @@ public partial class bullish : ccxt.bullish
         //         }
         //     }
         //
-        object type = this.safeString(message, "type");
-        object rawTrades = new List<object>() {};
-        if (isTrue(isEqual(type, "update")))
+        string? type = this.safeString(message, "type");
+        List<object> rawTrades = new List<object>() {};
+        if (type == "update")
         {
-            object data = this.safeDict(message, "data", new Dictionary<string, object>() {});
-            ((IList<object>)rawTrades).Add(data); // update is a single trade
+            IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
+            rawTrades.Add(data); // update is a single trade
         } else
         {
             rawTrades = this.safeList(message, "data", new List<object>() {}); // snapshot is a list of trades
         }
-        if (isTrue(isGreaterThan(getArrayLength(rawTrades), 0)))
+        int numRawTrades = (rawTrades?.Count ?? 0); // hoisted - inline .length within conditionals becomes strlen for php, fatal on arrays
+        if (numRawTrades > 0)
         {
-            if (isTrue(isEqual(this.myTrades, null)))
+            if ((this.myTrades == null))
             {
-                object limit = this.safeInteger(this.options, "tradesLimit", 1000);
+                Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
                 this.myTrades = new ArrayCacheBySymbolById(limit);
             }
-            object trades = this.myTrades;
-            object symbols = new Dictionary<string, object>() {};
-            for (object i = 0; isLessThan(i, getArrayLength(rawTrades)); postFixIncrement(ref i))
+            ccxt.pro.ArrayCache trades = this.myTrades;
+            Dictionary<string, object> symbols = new Dictionary<string, object>() {};
+            for (int i = 0; i < (rawTrades?.Count ?? 0); i++)
             {
-                object rawTrade = getValue(rawTrades, i);
-                object parsedTrade = this.parseTrade(rawTrade);
-                callDynamically(trades, "append", new object[] {parsedTrade});
-                object symbol = this.safeString(parsedTrade, "symbol");
-                ((IDictionary<string,object>)symbols)[(string)symbol] = true;
+                ccxt.Trade parsedTrade = this.parseTrade(this.safeDict(rawTrades, i, new Dictionary<string, object>() {}));
+                trades.append(ccxt.BaseExchange.FromTrade(parsedTrade));
+                string? symbol = parsedTrade.symbol;
+                if ((symbol != null))
+                {
+                    symbols[(string)symbol] = true;
+                }
             }
-            object messageHash = "myTrades";
-            callDynamically(client as WebSocketClient, "resolve", new object[] {trades, messageHash});
-            object keys = new List<object>(((IDictionary<string,object>)symbols).Keys);
-            for (object i = 0; isLessThan(i, getArrayLength(keys)); postFixIncrement(ref i))
+            string messageHash = "myTrades";
+            client.resolve(trades, messageHash);
+            List<object> keys = new List<object>(symbols.Keys);
+            for (int i = 0; i < keys.Count; i++)
             {
-                object hashSymbol = getValue(keys, i);
-                object symbolMessageHash = add(add(messageHash, "::"), hashSymbol);
-                callDynamically(client as WebSocketClient, "resolve", new object[] {this.myTrades, symbolMessageHash});
+                string? hashSymbol = ((string)keys[i]);
+                string symbolMessageHash = ((messageHash + "::") + hashSymbol);
+                client.resolve(this.myTrades, symbolMessageHash);
             }
         }
     }
@@ -637,25 +906,28 @@ public partial class bullish : ccxt.bullish
      * @param {string} [params.tradingAccountId] the trading account id to fetch entries for
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public async override Task<object> watchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> WatchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object request = new Dictionary<string, object>() {
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
             { "topic", "assetAccounts" },
         };
-        object messageHash = "balance";
-        object tradingAccountId = this.safeString(parameters, "tradingAccountId");
-        if (isTrue(!isEqual(tradingAccountId, null)))
+        string messageHash = "balance";
+        string? tradingAccountId = this.safeString(parameters, "tradingAccountId");
+        IDictionary<string, object> paramsOmitted = ((tradingAccountId != null)) ? this.omit(parameters, "tradingAccountId") : parameters;
+        if ((tradingAccountId != null))
         {
-            parameters = this.omit(parameters, "tradingAccountId");
-            ((IDictionary<string,object>)request)["tradingAccountId"] = tradingAccountId;
-            messageHash = add(messageHash, add("::", tradingAccountId));
+            request["tradingAccountId"] = tradingAccountId;
+            messageHash = messageHash + ("::" + tradingAccountId);
         }
-        return await this.watchPrivate(messageHash, messageHash, request, parameters);
+        return ccxt.BaseExchange.ToBalances(await this.watchPrivate<object>(messageHash, messageHash, request, paramsOmitted));
     }
 
-    public virtual void handleBalance(WebSocketClient client, object message)
+    public virtual void handleBalance(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         // snapshot
@@ -698,32 +970,48 @@ public partial class bullish : ccxt.bullish
         //         }
         //     }
         //
-        object tradingAccountId = this.safeString(message, "tradingAccountId");
-        if (!isTrue((inOp(this.balance, tradingAccountId))))
+        string? tradingAccountId = this.safeString(message, "tradingAccountId");
+        if ((tradingAccountId == null))
         {
-            ((IDictionary<string,object>)this.balance)[(string)tradingAccountId] = new Dictionary<string, object>() {};
+            return;
         }
-        object messageType = this.safeString(message, "type");
-        if (isTrue(isEqual(messageType, "snapshot")))
+        if (!(((tradingAccountId != null) && (this.balance != null && this.balance.ContainsKey(tradingAccountId)))))
         {
-            object data = this.safeList(message, "data", new List<object>() {});
-            ((IDictionary<string,object>)this.balance)[(string)tradingAccountId] = this.parseBalance(data);
+            this.balance[(string)tradingAccountId] = new Dictionary<string, object>() {};
+        }
+        string? messageType = this.safeString(message, "type");
+        if (messageType == "snapshot")
+        {
+            List<object> data = this.safeList(message, "data", new List<object>() {});
+            Dictionary<string, object> parsed = this.parseBalanceList(data);
+            List<object> parsedKeys = new List<object>(parsed.Keys);
+            IDictionary<string, object> balance = this.safeDict(this.balance, tradingAccountId, new Dictionary<string, object>() {});
+            for (int i = 0; i < parsedKeys.Count; i++)
+            {
+                string? parsedKey = ((string)parsedKeys[i]);
+                balance[(string)parsedKey] = (parsed != null && parsedKey != null && parsed.ContainsKey(parsedKey) ? parsed[parsedKey] : null);
+            }
+            this.balance[(string)tradingAccountId] = this.safeBalance(balance);
         } else
         {
-            object data = this.safeDict(message, "data", new Dictionary<string, object>() {});
-            object assetId = this.safeString(data, "assetSymbol");
-            object account = this.account();
-            ((IDictionary<string,object>)account)["total"] = this.safeString(data, "availableQuantity");
-            ((IDictionary<string,object>)account)["used"] = this.safeString(data, "lockedQuantity");
-            object code = this.safeCurrencyCode(assetId);
-            ((IDictionary<string,object>)getValue(this.balance, tradingAccountId))[(string)code] = account;
-            ((IDictionary<string,object>)getValue(this.balance, tradingAccountId))["info"] = message;
-            ((IDictionary<string,object>)this.balance)[(string)tradingAccountId] = this.safeBalance(getValue(this.balance, tradingAccountId));
+            IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
+            string? assetId = this.safeString(data, "assetSymbol");
+            Dictionary<string, object> account = this.account();
+            account["total"] = this.safeString(data, "availableQuantity");
+            account["used"] = this.safeString(data, "lockedQuantity");
+            string? code = this.safeCurrencyCode(assetId);
+            IDictionary<string, object> deltaBalance = this.safeDict(this.balance, tradingAccountId, new Dictionary<string, object>() {});
+            deltaBalance["info"] = message;
+            if (((tradingAccountId != null)) && ((code != null)))
+            {
+                deltaBalance[(string)code] = account;
+            }
+            this.balance[(string)tradingAccountId] = this.safeBalance(deltaBalance);
         }
-        object messageHash = "balance";
-        object tradingAccountIdHash = add("::", tradingAccountId);
-        callDynamically(client as WebSocketClient, "resolve", new object[] {getValue(this.balance, tradingAccountId), messageHash});
-        callDynamically(client as WebSocketClient, "resolve", new object[] {getValue(this.balance, tradingAccountId), add(messageHash, tradingAccountIdHash)});
+        string messageHash = "balance";
+        string tradingAccountIdHash = ("::" + tradingAccountId);
+        client.resolve((this.balance != null && tradingAccountId != null && this.balance.ContainsKey(tradingAccountId) ? this.balance[tradingAccountId] : null), messageHash);
+        client.resolve((this.balance != null && tradingAccountId != null && this.balance.ContainsKey(tradingAccountId) ? this.balance[tradingAccountId] : null), (messageHash + tradingAccountIdHash));
     }
 
     /**
@@ -737,73 +1025,99 @@ public partial class bullish : ccxt.bullish
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
-    public async override Task<object> watchPositions(object symbols = null, object since = null, object limit = null, object parameters = null)
+    public async override Task<List<ccxt.Position>> WatchPositions(IList<object> symbols = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        await this.loadMarkets();
-        object subscribeHash = "positions";
-        object messageHash = subscribeHash;
-        if (!isTrue(this.isEmpty(symbols)))
+        if ((this.markets == null))
         {
-            symbols = this.marketSymbols(symbols);
-            messageHash = add(messageHash, add("::", String.Join(",", ((IList<object>)symbols).ToArray())));
+            await this.loadMarkets();
         }
-        object request = new Dictionary<string, object>() {
+        string subscribeHash = "positions";
+        string messageHash = subscribeHash;
+        bool hasSymbols = ((symbols != null)) && !this.isEmpty(symbols);
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
+        if (hasSymbols && ((symbolsNormalized != null)))
+        {
+            messageHash = messageHash + ("::" + String.Join(",", symbolsNormalized.ToArray()));
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
             { "topic", "derivativesPositionsV2" },
         };
-        object positions = await this.watchPrivate(messageHash, subscribeHash, request, parameters);
-        if (isTrue(this.newUpdates))
+        IList<object> positions = await this.watchPrivate<IList<object>>(messageHash, subscribeHash, request, parameters);
+        if (this.newUpdates)
         {
-            return positions;
+            return ccxt.BaseExchange.ToPositionList(positions);
         }
-        return this.filterBySymbolsSinceLimit(positions, symbols, since, limit, true);
+        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(positions, symbolsNormalized, since, limit, true));
     }
 
-    public virtual void handlePositions(WebSocketClient client, object message)
+    /**
+     * @method
+     * @name bullish#unWatchPositions
+     * @description unsubscribes from the positions channel, the subscription is account-wide so all symbols are unsubscribed
+     * @see https://docs.exchange.bullish.com/websocket/api/ws-private-data/operation-send-unsubscribe
+     * @param {string[]} [symbols] not used by bullish unWatchPositions
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tradingAccountId] the trading account id the subscription was opened with
+     * @returns {any} status of the unwatch request
+     */
+    public async override Task<object> unWatchPositions(IList<object> symbols = null, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.markets == null))
+        {
+            await this.loadMarkets();
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "topic", "derivativesPositionsV2" },
+        };
+        return await this.unsubscribePrivate("positions", "positions", request, parameters);
+    }
+
+    public virtual void handlePositions(WebSocketClient client, Dictionary<string, object> message)
     {
         // exchange does not return messages for sandbox mode
         // current method is implemented blindly
         // todo: check if this works with not-sandbox mode
-        object messageType = this.safeString(message, "type");
-        object rawPositions = new List<object>() {};
-        if (isTrue(isEqual(messageType, "update")))
+        string? messageType = this.safeString(message, "type");
+        List<object> rawPositions = new List<object>() {};
+        if (messageType == "update")
         {
-            object data = this.safeDict(message, "data", new Dictionary<string, object>() {});
-            ((IList<object>)rawPositions).Add(data);
+            IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
+            rawPositions.Add(data);
         } else
         {
             rawPositions = this.safeList(message, "data", new List<object>() {});
         }
-        if (isTrue(isEqual(this.positions, null)))
+        if ((this.positions == null))
         {
             this.positions = new ArrayCacheBySymbolBySide();
         }
-        object positions = this.positions;
-        object newPositions = new List<object>() {};
-        for (object i = 0; isLessThan(i, getArrayLength(rawPositions)); postFixIncrement(ref i))
+        ccxt.pro.ArrayCache positions = ((ccxt.pro.ArrayCache)this.positions);
+        List<object> newPositions = new List<object>() {};
+        for (int i = 0; i < (rawPositions?.Count ?? 0); i++)
         {
-            object rawPosition = getValue(rawPositions, i);
-            object position = this.parsePosition(rawPosition);
-            callDynamically(positions, "append", new object[] {position});
-            ((IList<object>)newPositions).Add(position);
+            Dictionary<string, object> position = this.parsePosition(this.safeDict(rawPositions, i, new Dictionary<string, object>() {}));
+            positions.append(position);
+            newPositions.Add(position);
         }
-        object messageHashes = this.findMessageHashes(client as WebSocketClient, "positions::");
-        for (object i = 0; isLessThan(i, getArrayLength(messageHashes)); postFixIncrement(ref i))
+        List<object> messageHashes = this.findMessageHashes(client, "positions::");
+        for (int i = 0; i < (messageHashes?.Count ?? 0); i++)
         {
-            object messageHash = getValue(messageHashes, i);
-            object parts = ((string)messageHash).Split(new [] {((string)"::")}, StringSplitOptions.None).ToList<object>();
-            object symbolsString = getValue(parts, 1);
-            object symbols = ((string)symbolsString).Split(new [] {((string)",")}, StringSplitOptions.None).ToList<object>();
-            object symbolPositions = this.filterByArray(newPositions, "symbol", symbols, false);
-            if (!isTrue(this.isEmpty(symbolPositions)))
+            string? messageHash = ((string)messageHashes[i]);
+            List<object> parts = messageHash.Split(new [] {"::"}, StringSplitOptions.None).ToList<object>();
+            string? symbolsString = ((string)(parts != null && 1 < parts.Count ? parts[1] : null));
+            List<object> symbols = symbolsString.Split(new [] {","}, StringSplitOptions.None).ToList<object>();
+            IList<object> symbolPositions = ((IList<object>)this.filterByArray(newPositions, "symbol", symbols, false));
+            if (!this.isEmpty(symbolPositions))
             {
-                callDynamically(client as WebSocketClient, "resolve", new object[] {symbolPositions, messageHash});
+                client.resolve(symbolPositions, messageHash);
             }
         }
-        callDynamically(client as WebSocketClient, "resolve", new object[] {positions, "positions"});
+        client.resolve(positions, "positions");
     }
 
-    public virtual void handleErrorMessage(WebSocketClient client, object message)
+    public virtual bool handleErrorMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //     {
@@ -816,61 +1130,116 @@ public partial class bullish : ccxt.bullish
         //         "type": "error"
         //     }
         //
-        object data = this.safeDict(message, "data", new Dictionary<string, object>() {});
-        object feedback = add(add(this.id, " "), this.json(data));
+        IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
+        string feedback = ((this.id + " ") + this.json(data));
         try
         {
-            object errorCode = this.safeString(data, "errorCode");
-            object errorCodeName = this.safeString(data, "errorCodeName");
-            this.throwExactlyMatchedException(getValue(this.exceptions, "exact"), errorCode, feedback);
-            this.throwBroadlyMatchedException(getValue(this.exceptions, "broad"), errorCodeName, feedback);
-            throw new ExchangeError ((string)feedback) ;
+            string? errorCode = this.safeString(data, "errorCode");
+            string? errorCodeName = this.safeString(data, "errorCodeName");
+            this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorCodeName, feedback);
+            throw new ExchangeError (feedback) ;
         } catch(Exception e)
         {
-            ((WebSocketClient)client).reject(e);
+            client.reject(e);
+        }
+        return false;
+    }
+
+    public virtual void handleUnSubscriptionError(WebSocketClient client, IDictionary<string, object> message)
+    {
+        //
+        //     {
+        //         "jsonrpc": "2.0",
+        //         "id": "1",
+        //         "error": {
+        //             "code": "-32602",
+        //             "errorCode": "29013",
+        //             "errorCodeName": "'abcde' is not a valid topic"
+        //         }
+        //     }
+        //
+        string? messageId = this.safeString(message, "id");
+        if (((messageId == null)) || !(((messageId != null) && (client.subscriptions != null && client.subscriptions.ContainsKey(messageId)))))
+        {
+            return;
+        }
+        IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageId);
+        if (((subscription == null)) || !(this.safeBool(subscription, "unsubscribe", false) == true))
+        {
+            return;
+        }
+        // the subscription stays active, only the pending unsubscription is dropped and rejected
+        ((IDictionary<string,object>)client.subscriptions).Remove(messageId);
+        string? unsubHash = this.safeString(subscription, "messageHash");
+        IDictionary<string, object> errorResponse = this.safeDict(message, "error", new Dictionary<string, object>() {});
+        string feedback = ((this.id + " ") + this.json(errorResponse));
+        try
+        {
+            string? errorCode = this.safeString(errorResponse, "errorCode");
+            string? errorCodeName = this.safeString(errorResponse, "errorCodeName");
+            this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorCodeName, feedback);
+            throw new ExchangeError (feedback) ;
+        } catch(Exception e)
+        {
+            client.reject(e, unsubHash);
         }
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
-        object dataType = this.safeString(message, "dataType");
-        object result = this.safeDict(message, "result");
-        if (isTrue(!isEqual(result, null)))
+        string? dataType = this.safeString(message, "dataType");
+        IDictionary<string, object> result = this.safeDict(message, "result");
+        IDictionary<string, object> errorResponse = this.safeDict(message, "error");
+        if ((result != null))
         {
-            object response = this.safeString(result, "message");
-            if (isTrue(isEqual(response, "Keep alive pong")))
+            string? response = this.safeString(result, "message");
+            if (response == "Keep alive pong")
             {
-                this.handlePong(client as WebSocketClient, message);
+                this.handlePong(client, (Dictionary<string, object>)message);
             }
-        } else if (isTrue(!isEqual(dataType, null)))
+            string? messageId = this.safeString(message, "id");
+            if (((messageId != null)) && (((messageId != null) && (client.subscriptions != null && client.subscriptions.ContainsKey(messageId)))))
+            {
+                IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageId);
+                if (((subscription != null)) && (this.safeBool(subscription, "unsubscribe", false) == true))
+                {
+                    this.handleUnSubscription(client, subscription);
+                }
+            }
+        } else if ((errorResponse != null))
         {
-            if (isTrue(isEqual(dataType, "V1TAAnonymousTradeUpdate")))
+            this.handleUnSubscriptionError(client, message);
+        } else if ((dataType != null))
+        {
+            if (dataType == "V1TAAnonymousTradeUpdate")
             {
-                this.handleTrades(client as WebSocketClient, message);
+                this.handleTrades(client, (Dictionary<string, object>)message);
             }
-            if (isTrue(isEqual(dataType, "V1TATickerResponse")))
+            if (dataType == "V1TATickerResponse")
             {
-                this.handleTicker(client as WebSocketClient, message);
+                this.handleTicker(client, (Dictionary<string, object>)message);
             }
-            if (isTrue(isEqual(dataType, "V1TALevel2")))
+            if (dataType == "V1TALevel2")
             {
-                this.handleOrderBook(client as WebSocketClient, message);
+                this.handleOrderBook(client, (Dictionary<string, object>)message);
             }
-            if (isTrue(isEqual(dataType, "V1TAOrder")))
+            if (dataType == "V1TAOrder")
             {
-                this.handleOrders(client as WebSocketClient, message);
+                this.handleOrders(client, (Dictionary<string, object>)message);
             }
-            if (isTrue(isEqual(dataType, "V1TATrade")))
+            if (dataType == "V1TATrade")
             {
-                this.handleMyTrades(client as WebSocketClient, message);
+                this.handleMyTrades(client, (Dictionary<string, object>)message);
             }
-            if (isTrue(isEqual(dataType, "V1TAAssetAccount")))
+            if (dataType == "V1TAAssetAccount")
             {
-                this.handleBalance(client as WebSocketClient, message);
+                this.handleBalance(client, (Dictionary<string, object>)message);
             }
-            if (isTrue(isEqual(dataType, "V1TAErrorResponse")))
+            if (dataType == "V1TAErrorResponse")
             {
-                this.handleErrorMessage(client as WebSocketClient, message);
+                this.handleErrorMessage(client, message);
             }
         }
     }

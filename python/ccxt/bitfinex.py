@@ -6,8 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bitfinex import ImplicitAPI
 import hashlib
-from ccxt.base.types import Any, Balances, Currencies, Currency, DepositAddress, Int, LedgerEntry, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFees, Transaction, TransferEntry
-from typing import List
+from ccxt.base.types import Balances, Bool, Currencies, Currency, DepositAddress, Int, LedgerEntry, Liquidation, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFees, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -31,7 +30,7 @@ from ccxt.base.precise import Precise
 
 class bitfinex(Exchange, ImplicitAPI):
 
-    def describe(self) -> Any:
+    def describe(self) -> dict:
         return self.deep_extend(super(bitfinex, self).describe(), {
             'id': 'bitfinex',
             'name': 'Bitfinex',
@@ -57,6 +56,7 @@ class bitfinex(Exchange, ImplicitAPI):
                 'createLimitOrder': True,
                 'createMarketOrder': True,
                 'createOrder': True,
+                'createOrders': True,
                 'createPostOnlyOrder': True,
                 'createReduceOnlyOrder': True,
                 'createStopLimitOrder': True,
@@ -97,6 +97,7 @@ class bitfinex(Exchange, ImplicitAPI):
                 'fetchLiquidations': True,
                 'fetchMarginMode': False,
                 'fetchMarketLeverageTiers': False,
+                'fetchMarkets': True,
                 'fetchMarkOHLCV': False,
                 'fetchMyTrades': True,
                 'fetchOHLCV': True,
@@ -116,8 +117,10 @@ class bitfinex(Exchange, ImplicitAPI):
                 'fetchPositions': True,
                 'fetchPremiumIndexOHLCV': False,
                 'fetchStatus': True,
+                'fetchTicker': True,
                 'fetchTickers': True,
                 'fetchTime': False,
+                'fetchTrades': True,
                 'fetchTradingFee': False,
                 'fetchTradingFees': True,
                 'fetchTransactionFees': None,
@@ -149,7 +152,7 @@ class bitfinex(Exchange, ImplicitAPI):
                 '2w': '14D',
                 '1M': '1M',
             },
-            # cheapest endpoint is 240 requests per minute => ~ 4 requests per second =>( 1000ms / 4 ) = 250ms between requests on average
+            # cheapest endpoint is 240 requests per minute => ~ 4 requests per second => ( 1000ms / 4 ) = 250ms between requests on average
             'rateLimit': 250,
             'urls': {
                 'logo': 'https://github.com/user-attachments/assets/4a8e947f-ab46-481a-a8ae-8b20e9b03178',
@@ -168,150 +171,158 @@ class bitfinex(Exchange, ImplicitAPI):
             'api': {
                 'public': {
                     'get': {
-                        'conf/{config}': 2.7,  # 90 requests a minute, 90/60 = 1.5, 1000 / (250 * 2.66) = 1.503, use 2.7 instead of 2.66 to ensure rateLimitExceeded is not triggered
-                        'conf/pub:{action}:{object}': 2.7,
-                        'conf/pub:{action}:{object}:{detail}': 2.7,
-                        'conf/pub:map:{object}': 2.7,
-                        'conf/pub:map:{object}:{detail}': 2.7,
-                        'conf/pub:map:currency:{detail}': 2.7,
-                        'conf/pub:map:currency:sym': 2.7,  # maps symbols to their API symbols, BAB > BCH
-                        'conf/pub:map:currency:label': 2.7,  # verbose friendly names, BNT > Bancor
-                        'conf/pub:map:currency:unit': 2.7,  # maps symbols to unit of measure where applicable
-                        'conf/pub:map:currency:undl': 2.7,  # maps derivatives symbols to their underlying currency
-                        'conf/pub:map:currency:pool': 2.7,  # maps symbols to underlying network/protocol they operate on
-                        'conf/pub:map:currency:explorer': 2.7,  # maps symbols to their recognised block explorer URLs
-                        'conf/pub:map:currency:tx:fee': 2.7,  # maps currencies to their withdrawal fees https://github.com/ccxt/ccxt/issues/7745
-                        'conf/pub:map:tx:method': 2.7,
-                        'conf/pub:list:{object}': 2.7,
-                        'conf/pub:list:{object}:{detail}': 2.7,
-                        'conf/pub:list:currency': 2.7,
-                        'conf/pub:list:pair:exchange': 2.7,
-                        'conf/pub:list:pair:margin': 2.7,
-                        'conf/pub:list:pair:futures': 2.7,
-                        'conf/pub:list:competitions': 2.7,
-                        'conf/pub:info:{object}': 2.7,
-                        'conf/pub:info:{object}:{detail}': 2.7,
-                        'conf/pub:info:pair': 2.7,
-                        'conf/pub:info:pair:futures': 2.7,
-                        'conf/pub:info:tx:status': 2.7,  # [deposit, withdrawal] statuses 1 = active, 0 = maintenance
-                        'conf/pub:fees': 2.7,
-                        'platform/status': 8,  # 30 requests per minute = 0.5 requests per second =>( 1000ms / rateLimit ) / 0.5 = 8
-                        'tickers': 2.7,  # 90 requests a minute = 1.5 requests per second =>( 1000 / rateLimit ) / 1.5 = 2.666666666
-                        'ticker/{symbol}': 2.7,
-                        'tickers/hist': 2.7,
-                        'trades/{symbol}/hist': 2.7,
-                        'book/{symbol}/{precision}': 1,  # 240 requests a minute
-                        'book/{symbol}/P0': 1,
-                        'book/{symbol}/P1': 1,
-                        'book/{symbol}/P2': 1,
-                        'book/{symbol}/P3': 1,
-                        'book/{symbol}/R0': 1,
-                        'stats1/{key}:{size}:{symbol}:{side}/{section}': 2.7,
-                        'stats1/{key}:{size}:{symbol}:{side}/last': 2.7,
-                        'stats1/{key}:{size}:{symbol}:{side}/hist': 2.7,
-                        'stats1/{key}:{size}:{symbol}/{section}': 2.7,
-                        'stats1/{key}:{size}:{symbol}/last': 2.7,
-                        'stats1/{key}:{size}:{symbol}/hist': 2.7,
-                        'stats1/{key}:{size}:{symbol}:long/last': 2.7,
-                        'stats1/{key}:{size}:{symbol}:long/hist': 2.7,
-                        'stats1/{key}:{size}:{symbol}:short/last': 2.7,
-                        'stats1/{key}:{size}:{symbol}:short/hist': 2.7,
-                        'candles/trade:{timeframe}:{symbol}:{period}/{section}': 2.7,
-                        'candles/trade:{timeframe}:{symbol}/{section}': 2.7,
-                        'candles/trade:{timeframe}:{symbol}/last': 2.7,
-                        'candles/trade:{timeframe}:{symbol}/hist': 2.7,
-                        'status/{type}': 2.7,
-                        'status/deriv': 2.7,
-                        'status/deriv/{symbol}/hist': 2.7,
-                        'liquidations/hist': 80,  # 3 requests a minute = 0.05 requests a second =>( 1000ms / rateLimit ) / 0.05 = 80
-                        'rankings/{key}:{timeframe}:{symbol}/{section}': 2.7,
-                        'rankings/{key}:{timeframe}:{symbol}/hist': 2.7,
-                        'pulse/hist': 2.7,
-                        'pulse/profile/{nickname}': 2.7,
-                        'funding/stats/{symbol}/hist': 10,  # ratelimit not in docs
-                        'ext/vasps': 1,
+                        'conf/{config}': {'cost': 2.7},  # 90 requests a minute, 90/60 = 1.5, 1000 / (250 * 2.66) = 1.503, use 2.7 instead of 2.66 to ensure rateLimitExceeded is not triggered
+                        'conf/pub:{action}:{object}': {'cost': 2.7},
+                        'conf/pub:{action}:{object}:{detail}': {'cost': 2.7},
+                        'conf/pub:map:{object}': {'cost': 2.7},
+                        'conf/pub:map:{object}:{detail}': {'cost': 2.7},
+                        'conf/pub:map:currency:{detail}': {'cost': 2.7},
+                        'conf/pub:map:currency:sym': {'cost': 2.7},  # maps symbols to their API symbols, BAB > BCH
+                        'conf/pub:map:currency:label': {'cost': 2.7},  # verbose friendly names, BNT > Bancor
+                        'conf/pub:map:currency:unit': {'cost': 2.7},  # maps symbols to unit of measure where applicable
+                        'conf/pub:map:currency:undl': {'cost': 2.7},  # maps derivatives symbols to their underlying currency
+                        'conf/pub:map:currency:pool': {'cost': 2.7},  # maps symbols to underlying network/protocol they operate on
+                        'conf/pub:map:currency:explorer': {'cost': 2.7},  # maps symbols to their recognised block explorer URLs
+                        'conf/pub:map:currency:tx:fee': {'cost': 2.7},  # maps currencies to their withdrawal fees https://github.com/ccxt/ccxt/issues/7745
+                        'conf/pub:map:tx:method': {'cost': 2.7},
+                        'conf/pub:list:{object}': {'cost': 2.7},
+                        'conf/pub:list:{object}:{detail}': {'cost': 2.7},
+                        'conf/pub:list:currency': {'cost': 2.7},
+                        'conf/pub:list:pair:exchange': {'cost': 2.7},
+                        'conf/pub:list:pair:margin': {'cost': 2.7},
+                        'conf/pub:list:pair:futures': {'cost': 2.7},
+                        'conf/pub:list:competitions': {'cost': 2.7},
+                        'conf/pub:info:{object}': {'cost': 2.7},
+                        'conf/pub:info:{object}:{detail}': {'cost': 2.7},
+                        'conf/pub:info:pair': {'cost': 2.7},
+                        'conf/pub:info:pair:futures': {'cost': 2.7},
+                        'conf/pub:info:tx:status': {'cost': 2.7},  # [ deposit, withdrawal ] statuses 1 = active, 0 = maintenance
+                        'conf/pub:fees': {'cost': 2.7},
+                        'platform/status': {'cost': 8},  # 30 requests per minute = 0.5 requests per second => ( 1000ms / rateLimit ) / 0.5 = 8
+                        'tickers': {'cost': 2.7},  # 90 requests a minute = 1.5 requests per second => ( 1000 / rateLimit ) / 1.5 = 2.666666666
+                        'ticker/{symbol}': {'cost': 2.7},
+                        'tickers/hist': {'cost': 2.7},
+                        'trades/{symbol}/hist': {'cost': 2.7},
+                        'book/{symbol}/{precision}': {'cost': 1},  # 240 requests a minute
+                        'book/{symbol}/P0': {'cost': 1},
+                        'book/{symbol}/P1': {'cost': 1},
+                        'book/{symbol}/P2': {'cost': 1},
+                        'book/{symbol}/P3': {'cost': 1},
+                        'book/{symbol}/R0': {'cost': 1},
+                        'stats1/{key}:{size}:{symbol}:{side}/{section}': {'cost': 2.7},
+                        'stats1/{key}:{size}:{symbol}:{side}/last': {'cost': 2.7},
+                        'stats1/{key}:{size}:{symbol}:{side}/hist': {'cost': 2.7},
+                        'stats1/{key}:{size}:{symbol}/{section}': {'cost': 2.7},
+                        'stats1/{key}:{size}:{symbol}/last': {'cost': 2.7},
+                        'stats1/{key}:{size}:{symbol}/hist': {'cost': 2.7},
+                        'stats1/{key}:{size}:{symbol}:long/last': {'cost': 2.7},
+                        'stats1/{key}:{size}:{symbol}:long/hist': {'cost': 2.7},
+                        'stats1/{key}:{size}:{symbol}:short/last': {'cost': 2.7},
+                        'stats1/{key}:{size}:{symbol}:short/hist': {'cost': 2.7},
+                        'candles/trade:{timeframe}:{symbol}:{period}/{section}': {'cost': 2.7},
+                        'candles/trade:{timeframe}:{symbol}/{section}': {'cost': 2.7},
+                        'candles/trade:{timeframe}:{symbol}/last': {'cost': 2.7},
+                        'candles/trade:{timeframe}:{symbol}/hist': {'cost': 2.7},
+                        'status/{type}': {'cost': 2.7},
+                        'status/deriv': {'cost': 2.7},
+                        'status/deriv/{symbol}/hist': {'cost': 2.7},
+                        'liquidations/hist': {'cost': 80},  # 3 requests a minute = 0.05 requests a second => ( 1000ms / rateLimit ) / 0.05 = 80
+                        'rankings/{key}:{timeframe}:{symbol}/{section}': {'cost': 2.7},
+                        'rankings/{key}:{timeframe}:{symbol}/hist': {'cost': 2.7},
+                        'pulse/hist': {'cost': 2.7},
+                        'pulse/profile/{nickname}': {'cost': 2.7},
+                        'funding/stats/{symbol}/hist': {'cost': 10},  # ratelimit not in docs
+                        'ext/vasps': {'cost': 1},
                     },
                     'post': {
-                        'calc/trade/avg': 2.7,
-                        'calc/fx': 2.7,
+                        'calc/trade/avg': {'cost': 2.7},
+                        'calc/fx': {'cost': 2.7},
                     },
                 },
                 'private': {
                     'post': {
-                        # 'auth/r/orders/{symbol}/new',  # outdated
-                        # 'auth/r/stats/perf:{timeframe}/hist',  # outdated
-                        'auth/r/wallets': 2.7,
-                        'auth/r/wallets/hist': 2.7,
-                        'auth/r/orders': 2.7,
-                        'auth/r/orders/{symbol}': 2.7,
-                        'auth/w/order/submit': 2.7,
-                        'auth/w/order/update': 2.7,
-                        'auth/w/order/cancel': 2.7,
-                        'auth/w/order/multi': 2.7,
-                        'auth/w/order/cancel/multi': 2.7,
-                        'auth/r/orders/{symbol}/hist': 2.7,
-                        'auth/r/orders/hist': 2.7,
-                        'auth/r/order/{symbol}:{id}/trades': 2.7,
-                        'auth/r/trades/{symbol}/hist': 2.7,
-                        'auth/r/trades/hist': 2.7,
-                        'auth/r/ledgers/{currency}/hist': 2.7,
-                        'auth/r/ledgers/hist': 2.7,
-                        'auth/r/info/margin/{key}': 2.7,
-                        'auth/r/info/margin/base': 2.7,
-                        'auth/r/info/margin/sym_all': 2.7,
-                        'auth/r/positions': 2.7,
-                        'auth/w/position/claim': 2.7,
-                        'auth/w/position/increase:': 2.7,
-                        'auth/r/position/increase/info': 2.7,
-                        'auth/r/positions/hist': 2.7,
-                        'auth/r/positions/audit': 2.7,
-                        'auth/r/positions/snap': 2.7,
-                        'auth/w/deriv/collateral/set': 2.7,
-                        'auth/w/deriv/collateral/limits': 2.7,
-                        'auth/r/funding/offers': 2.7,
-                        'auth/r/funding/offers/{symbol}': 2.7,
-                        'auth/w/funding/offer/submit': 2.7,
-                        'auth/w/funding/offer/cancel': 2.7,
-                        'auth/w/funding/offer/cancel/all': 2.7,
-                        'auth/w/funding/close': 2.7,
-                        'auth/w/funding/auto': 2.7,
-                        'auth/w/funding/keep': 2.7,
-                        'auth/r/funding/offers/{symbol}/hist': 2.7,
-                        'auth/r/funding/offers/hist': 2.7,
-                        'auth/r/funding/loans': 2.7,
-                        'auth/r/funding/loans/hist': 2.7,
-                        'auth/r/funding/loans/{symbol}': 2.7,
-                        'auth/r/funding/loans/{symbol}/hist': 2.7,
-                        'auth/r/funding/credits': 2.7,
-                        'auth/r/funding/credits/hist': 2.7,
-                        'auth/r/funding/credits/{symbol}': 2.7,
-                        'auth/r/funding/credits/{symbol}/hist': 2.7,
-                        'auth/r/funding/trades/{symbol}/hist': 2.7,
-                        'auth/r/funding/trades/hist': 2.7,
-                        'auth/r/info/funding/{key}': 2.7,
-                        'auth/r/info/user': 2.7,
-                        'auth/r/summary': 2.7,
-                        'auth/r/logins/hist': 2.7,
-                        'auth/r/permissions': 2.7,
-                        'auth/w/token': 2.7,
-                        'auth/r/audit/hist': 2.7,
-                        'auth/w/transfer': 2.7,  # ratelimit not in docs...
-                        'auth/w/deposit/address': 24,  # 10 requests a minute = 0.166 requests per second =>( 1000ms / rateLimit ) / 0.166 = 24
-                        'auth/w/deposit/invoice': 24,  # ratelimit not in docs
-                        'auth/w/withdraw': 24,  # ratelimit not in docs
-                        'auth/r/movements/{currency}/hist': 2.7,
-                        'auth/r/movements/hist': 2.7,
-                        'auth/r/alerts': 5.34,  # 45 requests a minute = 0.75 requests per second =>( 1000ms / rateLimit ) / 0.749 => 5.34
-                        'auth/w/alert/set': 2.7,
-                        'auth/w/alert/price:{symbol}:{price}/del': 2.7,
-                        'auth/w/alert/{type}:{symbol}:{price}/del': 2.7,
-                        'auth/calc/order/avail': 2.7,
-                        'auth/w/settings/set': 2.7,
-                        'auth/r/settings': 2.7,
-                        'auth/w/settings/del': 2.7,
-                        'auth/r/pulse/hist': 2.7,
-                        'auth/w/pulse/add': 16,  # 15 requests a minute = 0.25 requests per second =>( 1000ms / rateLimit ) / 0.25 => 16
-                        'auth/w/pulse/del': 2.7,
+                        # 'auth/r/orders/{symbol}/new', // outdated
+                        # 'auth/r/stats/perf:{timeframe}/hist', // outdated
+                        'auth/r/wallets': {'cost': 2.7},
+                        'auth/r/wallets/hist': {'cost': 2.7},
+                        'auth/r/orders': {'cost': 2.7},
+                        'auth/r/orders/{symbol}': {'cost': 2.7},
+                        'auth/w/order/submit': {'cost': 2.7},
+                        'auth/w/order/update': {'cost': 2.7},
+                        'auth/w/order/cancel': {'cost': 2.7},
+                        'auth/w/order/multi': {'cost': 2.7},
+                        'auth/w/order/cancel/multi': {'cost': 2.7},
+                        'auth/r/orders/{symbol}/hist': {'cost': 2.7},
+                        'auth/r/orders/hist': {'cost': 2.7},
+                        'auth/r/orders/otc/{symbol}/hist': {'cost': 2.7},
+                        'auth/r/order/{symbol}:{id}/trades': {'cost': 2.7},
+                        'auth/r/trades/{symbol}/hist': {'cost': 2.7},
+                        'auth/r/trades/hist': {'cost': 2.7},
+                        'auth/r/ledgers/{currency}/hist': {'cost': 2.7},
+                        'auth/r/ledgers/hist': {'cost': 2.7},
+                        'auth/r/info/margin/{key}': {'cost': 2.7},
+                        'auth/r/info/margin/base': {'cost': 2.7},
+                        'auth/r/info/margin/sym_all': {'cost': 2.7},
+                        'auth/r/positions': {'cost': 2.7},
+                        'auth/w/position/claim': {'cost': 2.7},
+                        'auth/w/position/increase:': {'cost': 2.7},
+                        'auth/r/position/increase/info': {'cost': 2.7},
+                        'auth/r/positions/hist': {'cost': 2.7},
+                        'auth/r/positions/audit': {'cost': 2.7},
+                        'auth/r/positions/snap': {'cost': 2.7},
+                        'auth/w/position/update/funding/type': {'cost': 2.7},
+                        'auth/w/deriv/collateral/set': {'cost': 2.7},
+                        'auth/w/deriv/collateral/limits': {'cost': 2.7},
+                        'auth/r/funding/offers': {'cost': 2.7},
+                        'auth/r/funding/offers/{symbol}': {'cost': 2.7},
+                        'auth/w/funding/offer/submit': {'cost': 2.7},
+                        'auth/w/funding/offer/cancel': {'cost': 2.7},
+                        'auth/w/funding/offer/cancel/all': {'cost': 2.7},
+                        'auth/w/funding/close': {'cost': 2.7},
+                        'auth/w/funding/auto': {'cost': 2.7},
+                        'auth/w/funding/keep': {'cost': 2.7},
+                        'auth/r/funding/offers/{symbol}/hist': {'cost': 2.7},
+                        'auth/r/funding/offers/hist': {'cost': 2.7},
+                        'auth/r/funding/loans': {'cost': 2.7},
+                        'auth/r/funding/loans/hist': {'cost': 2.7},
+                        'auth/r/funding/loans/{symbol}': {'cost': 2.7},
+                        'auth/r/funding/loans/{symbol}/hist': {'cost': 2.7},
+                        'auth/r/funding/credits': {'cost': 2.7},
+                        'auth/r/funding/credits/hist': {'cost': 2.7},
+                        'auth/r/funding/credits/{symbol}': {'cost': 2.7},
+                        'auth/r/funding/credits/{symbol}/hist': {'cost': 2.7},
+                        'auth/r/funding/trades/{symbol}/hist': {'cost': 2.7},
+                        'auth/r/funding/trades/hist': {'cost': 2.7},
+                        'auth/r/info/funding/{key}': {'cost': 2.7},
+                        'auth/r/info/user': {'cost': 2.7},
+                        'auth/r/summary': {'cost': 2.7},
+                        'auth/r/logins/hist': {'cost': 2.7},
+                        'auth/r/permissions': {'cost': 2.7},
+                        'auth/w/token': {'cost': 2.7},
+                        'auth/r/audit/hist': {'cost': 2.7},
+                        'auth/w/transfer': {'cost': 2.7},  # ratelimit not in docs...
+                        'auth/w/deposit/address': {'cost': 24},  # 10 requests a minute = 0.166 requests per second => ( 1000ms / rateLimit ) / 0.166 = 24
+                        'auth/r/deposit/address/all': {'cost': 24},  # 10 requests a minute = 0.166 requests per second => ( 1000ms / rateLimit ) / 0.166 = 24
+                        'auth/w/deposit/invoice': {'cost': 24},  # ratelimit not in docs
+                        'auth/r/ext/invoice/payments': {'cost': 2.7},
+                        'auth/w/withdraw': {'cost': 24},  # ratelimit not in docs
+                        'auth/r/movements/{currency}/hist': {'cost': 2.7},
+                        'auth/r/movements/hist': {'cost': 2.7},
+                        'auth/r/movements/info': {'cost': 2.7},
+                        'auth/r/alerts': {'cost': 5.34},  # 45 requests a minute = 0.75 requests per second => ( 1000ms / rateLimit ) / 0.749 => 5.34
+                        'auth/w/alert/set': {'cost': 2.7},
+                        'auth/w/alert/price:{symbol}:{price}/del': {'cost': 2.7},
+                        'auth/w/alert/{type}:{symbol}:{price}/del': {'cost': 2.7},
+                        'auth/calc/order/avail': {'cost': 2.7},
+                        'auth/w/settings/set': {'cost': 2.7},
+                        'auth/r/settings': {'cost': 2.7},
+                        'auth/w/settings/del': {'cost': 2.7},
+                        'auth/r/pulse/hist': {'cost': 2.7},
+                        'auth/w/pulse/add': {'cost': 16},  # 15 requests a minute = 0.25 requests per second => ( 1000ms / rateLimit ) / 0.25 => 16
+                        'auth/w/pulse/del': {'cost': 2.7},
+                        'auth/w/ext/wallets/deposits/request': {'cost': 2.7},
+                        'auth/w/ext/wallets/withdrawals/request': {'cost': 2.7},
+                        'auth/r/ext/wallets/transfers/free/count': {'cost': 2.7},
                     },
                 },
             },
@@ -319,37 +330,9 @@ class bitfinex(Exchange, ImplicitAPI):
                 'trading': {
                     'feeSide': 'get',
                     'percentage': True,
-                    'tierBased': True,
-                    'maker': self.parse_number('0.001'),
-                    'taker': self.parse_number('0.002'),
-                    'tiers': {
-                        'taker': [
-                            [self.parse_number('0'), self.parse_number('0.002')],
-                            [self.parse_number('500000'), self.parse_number('0.002')],
-                            [self.parse_number('1000000'), self.parse_number('0.002')],
-                            [self.parse_number('2500000'), self.parse_number('0.002')],
-                            [self.parse_number('5000000'), self.parse_number('0.002')],
-                            [self.parse_number('7500000'), self.parse_number('0.002')],
-                            [self.parse_number('10000000'), self.parse_number('0.0018')],
-                            [self.parse_number('15000000'), self.parse_number('0.0016')],
-                            [self.parse_number('20000000'), self.parse_number('0.0014')],
-                            [self.parse_number('25000000'), self.parse_number('0.0012')],
-                            [self.parse_number('30000000'), self.parse_number('0.001')],
-                        ],
-                        'maker': [
-                            [self.parse_number('0'), self.parse_number('0.001')],
-                            [self.parse_number('500000'), self.parse_number('0.0008')],
-                            [self.parse_number('1000000'), self.parse_number('0.0006')],
-                            [self.parse_number('2500000'), self.parse_number('0.0004')],
-                            [self.parse_number('5000000'), self.parse_number('0.0002')],
-                            [self.parse_number('7500000'), self.parse_number('0')],
-                            [self.parse_number('10000000'), self.parse_number('0')],
-                            [self.parse_number('15000000'), self.parse_number('0')],
-                            [self.parse_number('20000000'), self.parse_number('0')],
-                            [self.parse_number('25000000'), self.parse_number('0')],
-                            [self.parse_number('30000000'), self.parse_number('0')],
-                        ],
-                    },
+                    'tierBased': False,
+                    'maker': self.parse_number('0'),
+                    'taker': self.parse_number('0'),
                 },
                 'funding': {
                     'withdraw': {},
@@ -357,7 +340,12 @@ class bitfinex(Exchange, ImplicitAPI):
             },
             'precisionMode': SIGNIFICANT_DIGITS,
             'options': {
-                'precision': 'R0',  # P0, P1, P2, P3, P4, R0
+                'fetchOrderBook': {
+                    'precision': 'R0',  # P0, P1, P2, P3, P4, R0
+                },
+                'fetchCurrencies': {
+                    'defaultPrecision': 8,  # default currency precision
+                },
                 # convert 'EXCHANGE MARKET' to lowercase 'market'
                 # convert 'EXCHANGE LIMIT' to lowercase 'limit'
                 # everything else remains uppercase
@@ -366,20 +354,20 @@ class bitfinex(Exchange, ImplicitAPI):
                     'EXCHANGE MARKET': 'market',
                     'LIMIT': 'limit',
                     'EXCHANGE LIMIT': 'limit',
-                    # 'STOP': None,
+                    # 'STOP': undefined,
                     'EXCHANGE STOP': 'market',
-                    # 'TRAILING STOP': None,
-                    # 'EXCHANGE TRAILING STOP': None,
-                    # 'FOK': None,
+                    # 'TRAILING STOP': undefined,
+                    # 'EXCHANGE TRAILING STOP': undefined,
+                    # 'FOK': undefined,
                     'EXCHANGE FOK': 'limit',
-                    # 'STOP LIMIT': None,
+                    # 'STOP LIMIT': undefined,
                     'EXCHANGE STOP LIMIT': 'limit',
-                    # 'IOC': None,
+                    # 'IOC': undefined,
                     'EXCHANGE IOC': 'limit',
                 },
                 # convert 'market' to 'EXCHANGE MARKET'
                 # convert 'limit' 'EXCHANGE LIMIT'
-                # everything else remains
+                # everything else remains as is
                 'orderTypes': {
                     'market': 'EXCHANGE MARKET',
                     'limit': 'EXCHANGE LIMIT',
@@ -392,7 +380,7 @@ class bitfinex(Exchange, ImplicitAPI):
                     'CHN': 'CHN',
                 },
                 # actually the correct names unlike the v1
-                # we don't want to self.extend self with accountsByType in v1
+                # we don't want to extend this with accountsByType in v1
                 'v2AccountsByType': {
                     'spot': 'exchange',
                     'exchange': 'exchange',
@@ -505,7 +493,7 @@ class bitfinex(Exchange, ImplicitAPI):
             'exceptions': {
                 'exact': {
                     '11010': RateLimitExceeded,
-                    '10001': PermissionDenied,  # api_key: permission invalid(#10001)
+                    '10001': PermissionDenied,  # api_key: permission invalid (#10001)
                     '10020': BadRequest,
                     '10100': AuthenticationError,
                     '10114': InvalidNonce,
@@ -518,6 +506,7 @@ class bitfinex(Exchange, ImplicitAPI):
                     'not enough exchange balance': InsufficientFunds,
                     'Order not found': OrderNotFound,
                     'symbol: invalid': BadSymbol,
+                    'Min price step': InvalidOrder,  # {"code":33,"errors":{"price":["Min price step = 0.00001"]},"message":"Validation failed"}
                 },
             },
             'commonCurrencies': {
@@ -542,7 +531,7 @@ class bitfinex(Exchange, ImplicitAPI):
                 'LUNA': 'LUNC',
                 'LUNA2': 'LUNA',
                 'MNA': 'MANA',
-                'ORS': 'ORS Group',  # conflict with Origin Sport  #3230
+                'ORS': 'ORS Group',  # conflict with Origin Sport #3230
                 'PAS': 'PASS',
                 'QSH': 'QASH',
                 'QTM': 'QTUM',
@@ -561,32 +550,36 @@ class bitfinex(Exchange, ImplicitAPI):
             },
         })
 
-    def is_fiat(self, code):
-        return(code in self.options['fiat'])
+    def is_fiat(self, code: object) -> bool:
+        fiat = self.safe_dict(self.options, 'fiat', {})
+        return self.safe_string(fiat, code) is not None
 
-    def get_currency_name(self, code):
-        # temporary fix for transpiler recognition, even though self is in parent class
-        if code in self.options['currencyNames']:
-            return self.options['currencyNames'][code]
+    def get_currency_name(self, code: str) -> str:
+        # temporary fix for transpiler recognition, even though this is in parent class
+        name = self.safe_string(self.options['currencyNames'], code)
+        if name is not None:
+            return name
         raise NotSupported(self.id + ' ' + code + ' not supported for withdrawal')
 
-    def amount_to_precision(self, symbol, amount):
+    def amount_to_precision(self, symbol: Str, amount: object) -> str:
         # https://docs.bitfinex.com/docs/introduction#amount-precision
         # The amount field allows up to 8 decimals.
-        # Anything exceeding self will be rounded to the 8th decimal.
-        symbol = self.safe_symbol(symbol)
-        return self.decimal_to_precision(amount, TRUNCATE, self.markets[symbol]['precision']['amount'], DECIMAL_PLACES)
+        # Anything exceeding this will be rounded to the 8th decimal.
+        symbolValue = self.safe_symbol(symbol)
+        market = self.market(symbolValue)
+        return self.decimal_to_precision(amount, TRUNCATE, self.safe_value(market['precision'], 'amount'), DECIMAL_PLACES)
 
-    def price_to_precision(self, symbol, price):
-        symbol = self.safe_symbol(symbol)
-        price = self.decimal_to_precision(price, ROUND, self.markets[symbol]['precision']['price'], self.precisionMode)
+    def price_to_precision(self, symbol: Str, price: object) -> str:
+        symbolValue = self.safe_symbol(symbol)
+        market = self.market(symbolValue)
+        priceValue = self.decimal_to_precision(price, ROUND, self.safe_value(market['precision'], 'price'), self.precisionMode)
         # https://docs.bitfinex.com/docs/introduction#price-precision
         # The precision level of all trading prices is based on significant figures.
-        # All pairs on Bitfinex use up to 5 significant digits and up to 8 decimals(e.g. 1.2345, 123.45, 1234.5, 0.00012345).
+        # All pairs on Bitfinex use up to 5 significant digits and up to 8 decimals (e.g. 1.2345, 123.45, 1234.5, 0.00012345).
         # Prices submit with a precision larger than 5 will be cut by the API.
-        return self.decimal_to_precision(price, TRUNCATE, 8, DECIMAL_PLACES)
+        return self.decimal_to_precision(priceValue, TRUNCATE, 8, DECIMAL_PLACES)
 
-    def fetch_status(self, params={}):
+    def fetch_status(self, params: dict = {}) -> Status:
         """
         the latest known information on the availability of the exchange API
 
@@ -596,8 +589,8 @@ class bitfinex(Exchange, ImplicitAPI):
         :returns dict: a `status structure <https://docs.ccxt.com/?id=exchange-status-structure>`
         """
         #
-        #    [1]  # operative
-        #    [0]  # maintenance
+        #    [1] // operative
+        #    [0] // maintenance
         #
         response = self.publicGetPlatformStatus(params)
         statusRaw = self.safe_string(response, 0)
@@ -609,7 +602,7 @@ class bitfinex(Exchange, ImplicitAPI):
             'info': response,
         }
 
-    def fetch_markets(self, params={}) -> List[Market]:
+    def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
         retrieves data on all markets for bitfinex
 
@@ -618,123 +611,124 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        spotMarketsInfoPromise = self.publicGetConfPubInfoPair(params)
-        futuresMarketsInfoPromise = self.publicGetConfPubInfoPairFutures(params)
-        marginIdsPromise = self.publicGetConfPubListPairMargin(params)
-        spotMarketsInfo, futuresMarketsInfo, marginIds = [spotMarketsInfoPromise, futuresMarketsInfoPromise, marginIdsPromise]
-        spotMarketsInfo = self.safe_list(spotMarketsInfo, 0, [])
-        futuresMarketsInfo = self.safe_list(futuresMarketsInfo, 0, [])
+        labels = [
+            'pub:info:pair',
+            # sample: 'AAVE:USD' with fields null,null,null,"0.02","5000.0",null,null,null,null,null,null,null
+            'pub:info:pair:futures',
+            # sample: 'AAVEF0:USTF0' with fields null,null,null,"0.02","5000.0",null,null,null,0.01,0.005
+            'pub:list:pair:securities',
+            # sample: "ALT2612:USD","ALT2612:UST","BMN2:BTC","BMN2:USD","TITAN1:GBP","TITAN1:USD","TITAN2:GBP","TITAN2:USD","USTBL:USD","USTBL:UST"
+            'pub:list:pair:margin',
+            # sample: 'ADABTC', 'AVAX:BTC', ... // delimiter inconsistency
+        ]
+        config = ','.join(labels)
+        request = {
+            'config': config,
+        }
+        response = self.publicGetConfConfig(self.extend(request, params))
+        spotMarketsInfo = self.safe_list(response, 0, [])
+        futuresMarketsInfo = self.safe_list(response, 1, [])
+        marginIds = self.safe_list(response, 3, [])
         markets = self.array_concat(spotMarketsInfo, futuresMarketsInfo)
-        marginIds = self.safe_value(marginIds, 0, [])
-        #
-        #    [
-        #        "1INCH:USD",
-        #        [
-        #           null,
-        #           null,
-        #           null,
-        #           "2.0",
-        #           "100000.0",
-        #           null,
-        #           null,
-        #           null,
-        #           null,
-        #           null,
-        #           null,
-        #           null
-        #        ]
-        #    ]
-        #
-        result = []
-        for i in range(0, len(markets)):
-            pair = markets[i]
-            id = self.safe_string_upper(pair, 0)
-            market = self.safe_value(pair, 1, {})
-            spot = True
-            if id.find('F0') >= 0:
-                spot = False
-            swap = not spot
-            baseId = None
-            quoteId = None
-            if id.find(':') >= 0:
-                parts = id.split(':')
-                baseId = parts[0]
-                quoteId = parts[1]
-            else:
-                baseId = id[0:3]
-                quoteId = id[3:6]
-            base = self.safe_currency_code(baseId)
-            quote = self.safe_currency_code(quoteId)
-            splitBase = base.split('F0')
-            splitQuote = quote.split('F0')
-            base = self.safe_string(splitBase, 0)
-            quote = self.safe_string(splitQuote, 0)
-            symbol = base + '/' + quote
-            # baseId = 'f' + baseId
-            # quoteId = 'f' + quoteId
-            settle = None
-            settleId = None
-            if swap:
-                settle = quote
-                settleId = quote
-                symbol = symbol + ':' + settle
-            minOrderSizeString = self.safe_string(market, 3)
-            maxOrderSizeString = self.safe_string(market, 4)
-            margin = False
-            if spot and self.in_array(id, marginIds):
-                margin = True
-            result.append({
-                'id': 't' + id,
-                'symbol': symbol,
-                'base': base,
-                'quote': quote,
-                'settle': settle,
-                'baseId': baseId,
-                'quoteId': quoteId,
-                'settleId': settleId,
-                'type': 'spot' if spot else 'swap',
-                'spot': spot,
-                'margin': margin,
-                'swap': swap,
-                'future': False,
-                'option': False,
-                'active': True,
-                'contract': swap,
-                'linear': True if swap else None,
-                'inverse': False if swap else None,
-                'contractSize': self.parse_number('1') if swap else None,
-                'expiry': None,
-                'expiryDatetime': None,
-                'strike': None,
-                'optionType': None,
-                'precision': {
-                    'amount': int('8'),  # https://github.com/ccxt/ccxt/issues/7310
-                    'price': int('5'),
-                },
-                'limits': {
-                    'leverage': {
-                        'min': None,
-                        'max': None,
-                    },
-                    'amount': {
-                        'min': self.parse_number(minOrderSizeString),
-                        'max': self.parse_number(maxOrderSizeString),
-                    },
-                    'price': {
-                        'min': self.parse_number('1e-8'),
-                        'max': None,
-                    },
-                    'cost': {
-                        'min': None,
-                        'max': None,
-                    },
-                },
-                'created': None,  # todo: the api needs revision for extra params & endpoints for possibility of returning a timestamp for self
-                'info': market,
-            })
-        return result
+        self.options['marginIds'] = marginIds
+        return self.parse_markets(markets)
 
-    def fetch_currencies(self, params={}) -> Currencies:
+    def parse_market(self, pairObj: dict) -> Market:
+        #
+        #     [ 'AAVE:USD', [ null, null, null, "0.02", "5000.0", null, null, null, null, null, null, null ] ]
+        #
+        marginIds = self.safe_list(self.options, 'marginIds', [])
+        id = self.safe_string_upper(pairObj, 0, '')
+        market = self.safe_list(pairObj, 1, [])
+        spot = True
+        type = None
+        if id.find('F0') >= 0:
+            spot = False
+            type = 'swap'
+        else:
+            type = 'spot'
+        swap = type == 'swap'
+        baseId = None
+        quoteId = None
+        if id.find(':') >= 0:
+            parts = id.split(':')
+            baseId = self.safe_string(parts, 0)
+            quoteId = self.safe_string(parts, 1)
+        else:
+            baseId = id[0:3]
+            quoteId = id[3:6]
+        base = self.safe_currency_code(baseId)
+        quote = self.safe_currency_code(quoteId)
+        splitBase = base.split('F0')
+        splitQuote = quote.split('F0')
+        base = self.safe_string(splitBase, 0)
+        quote = self.safe_string(splitQuote, 0)
+        if (base is None) or (quote is None):
+            return None
+        symbol = base + '/' + quote
+        # baseId = 'f' + baseId;
+        # quoteId = 'f' + quoteId;
+        settle = None
+        settleId = None
+        if swap:
+            settle = quote
+            settleId = quote
+            symbol = symbol + ':' + settle
+        minOrderSizeString = self.safe_string(market, 3)
+        maxOrderSizeString = self.safe_string(market, 4)
+        return {
+            'id': 't' + id,
+            'symbol': symbol,
+            'base': base,
+            'quote': quote,
+            'settle': settle,
+            'baseId': baseId,
+            'quoteId': quoteId,
+            'settleId': settleId,
+            'type': type,
+            'spot': spot,
+            'margin': (spot and self.in_array(id, marginIds)),
+            'swap': swap,
+            'future': False,
+            'option': False,
+            'active': True,
+            'contract': not spot,
+            'linear': True if swap else None,
+            'inverse': False if swap else None,
+            'maker': self.safe_number(self.fees['trading'], 'maker'),
+            'taker': self.safe_number(self.fees['trading'], 'taker'),
+            'contractSize': self.parse_number('1') if swap else None,
+            'expiry': None,
+            'expiryDatetime': None,
+            'strike': None,
+            'optionType': None,
+            'precision': {
+                'amount': int('8'),  # https://github.com/ccxt/ccxt/issues/7310
+                'price': int('5'),
+            },
+            'limits': {
+                'leverage': {
+                    'min': None,
+                    'max': None,
+                },
+                'amount': {
+                    'min': self.parse_number(minOrderSizeString),
+                    'max': self.parse_number(maxOrderSizeString),
+                },
+                'price': {
+                    'min': self.parse_number('1e-8'),
+                    'max': None,
+                },
+                'cost': {
+                    'min': None,
+                    'max': None,
+                },
+            },
+            'created': None,  # todo: the api needs revision for extra params & endpoints for possibility of returning a timestamp for this
+            'info': market,
+        }
+
+    def fetch_currencies(self, params: dict = {}) -> Currencies:
         """
         fetches all available currencies on an exchange
 
@@ -754,9 +748,10 @@ class bitfinex(Exchange, ImplicitAPI):
             'pub:map:currency:tx:fee',  # maps currencies to their withdrawal fees https://github.com/ccxt/ccxt/issues/7745,
             'pub:map:tx:method',  # maps withdrawal/deposit methods to their API symbols
             'pub:info:tx:status',  # maps withdrawal/deposit statuses, coins: 1 = enabled, 0 = maintenance
+            'pub:list:currency:margin',  # margin enabled currencies
         ]
         config = ','.join(labels)
-        request: dict = {
+        request = {
             'config': config,
         }
         response = self.publicGetConfConfig(self.extend(request, params))
@@ -766,58 +761,58 @@ class bitfinex(Exchange, ImplicitAPI):
         #         a list of symbols
         #         ["AAA","ABS","ADA"],
         #
-        #         # sym
-        #         # maps symbols to their API symbols, BAB > BCH
+        #         // sym
+        #         // maps symbols to their API symbols, BAB > BCH
         #         [
-        #             ["BAB", "BCH"],
-        #             ["CNHT", "CNHt"],
-        #             ["DSH", "DASH"],
-        #             ["IOT", "IOTA"],
-        #             ["LES", "LEO-EOS"],
-        #             ["LET", "LEO-ERC20"],
-        #             ["STJ", "STORJ"],
-        #             ["TSD", "TUSD"],
-        #             ["UDC", "USDC"],
-        #             ["USK", "USDK"],
-        #             ["UST", "USDt"],
-        #             ["USTF0", "USDt0"],
-        #             ["XCH", "XCHF"],
-        #             ["YYW", "YOYOW"],
-        #             # ...
+        #             [ "BAB", "BCH" ],
+        #             [ "CNHT", "CNHt" ],
+        #             [ "DSH", "DASH" ],
+        #             [ "IOT", "IOTA" ],
+        #             [ "LES", "LEO-EOS" ],
+        #             [ "LET", "LEO-ERC20" ],
+        #             [ "STJ", "STORJ" ],
+        #             [ "TSD", "TUSD" ],
+        #             [ "UDC", "USDC" ],
+        #             [ "USK", "USDK" ],
+        #             [ "UST", "USDt" ],
+        #             [ "USTF0", "USDt0" ],
+        #             [ "XCH", "XCHF" ],
+        #             [ "YYW", "YOYOW" ],
+        #             // ...
         #         ],
-        #         # label
-        #         # verbose friendly names, BNT > Bancor
+        #         // label
+        #         // verbose friendly names, BNT > Bancor
         #         [
-        #             ["BAB", "Bitcoin Cash"],
-        #             ["BCH", "Bitcoin Cash"],
-        #             ["LEO", "Unus Sed LEO"],
-        #             ["LES", "Unus Sed LEO(EOS)"],
-        #             ["LET", "Unus Sed LEO(ERC20)"],
-        #             # ...
+        #             [ "BAB", "Bitcoin Cash" ],
+        #             [ "BCH", "Bitcoin Cash" ],
+        #             [ "LEO", "Unus Sed LEO" ],
+        #             [ "LES", "Unus Sed LEO (EOS)" ],
+        #             [ "LET", "Unus Sed LEO (ERC20)" ],
+        #             // ...
         #         ],
-        #         # unit
-        #         # maps symbols to unit of measure where applicable
+        #         // unit
+        #         // maps symbols to unit of measure where applicable
         #         [
-        #             ["IOT", "Mi|MegaIOTA"],
+        #             [ "IOT", "Mi|MegaIOTA" ],
         #         ],
-        #         # undl
-        #         # maps derivatives symbols to their underlying currency
+        #         // undl
+        #         // maps derivatives symbols to their underlying currency
         #         [
-        #             ["USTF0", "UST"],
-        #             ["BTCF0", "BTC"],
-        #             ["ETHF0", "ETH"],
+        #             [ "USTF0", "UST" ],
+        #             [ "BTCF0", "BTC" ],
+        #             [ "ETHF0", "ETH" ],
         #         ],
-        #         # pool
-        #         # maps symbols to underlying network/protocol they operate on
+        #         // pool
+        #         // maps symbols to underlying network/protocol they operate on
         #         [
-        #             ['SAN', 'ETH'], ['OMG', 'ETH'], ['AVT', 'ETH'], ["EDO", "ETH"],
-        #             ['ESS', 'ETH'], ['ATD', 'EOS'], ['ADD', 'EOS'], ["MTO", "EOS"],
-        #             ['PNK', 'ETH'], ['BAB', 'BCH'], ['WLO', 'XLM'], ["VLD", "ETH"],
-        #             ['BTT', 'TRX'], ['IMP', 'ETH'], ['SCR', 'ETH'], ["GNO", "ETH"],
-        #             # ...
+        #             [ 'SAN', 'ETH' ], [ 'OMG', 'ETH' ], [ 'AVT', 'ETH' ], [ "EDO", "ETH" ],
+        #             [ 'ESS', 'ETH' ], [ 'ATD', 'EOS' ], [ 'ADD', 'EOS' ], [ "MTO", "EOS" ],
+        #             [ 'PNK', 'ETH' ], [ 'BAB', 'BCH' ], [ 'WLO', 'XLM' ], [ "VLD", "ETH" ],
+        #             [ 'BTT', 'TRX' ], [ 'IMP', 'ETH' ], [ 'SCR', 'ETH' ], [ "GNO", "ETH" ],
+        #             // ...
         #         ],
-        #         # explorer
-        #         # maps symbols to their recognised block explorer URLs
+        #         // explorer
+        #         // maps symbols to their recognised block explorer URLs
         #         [
         #             [
         #                 "AIO",
@@ -827,23 +822,24 @@ class bitfinex(Exchange, ImplicitAPI):
         #                     "https://mainnet.aion.network/#/transaction/VAL"
         #                 ]
         #             ],
-        #             # ...
+        #             // ...
         #         ],
-        #         # fee
-        #         # maps currencies to their withdrawal fees
+        #         // fee
+        #         // maps currencies to their withdrawal fees
         #         [
         #             ["AAA",[0,0]],
         #             ["ABS",[0,131.3]],
         #             ["ADA",[0,0.3]],
         #         ],
-        #         # deposit/withdrawal data
+        #         // deposit/withdrawal data
         #         [
         #           ["BITCOIN", 1, 1, null, null, null, null, 0, 0, null, null, 3],
         #           ...
         #         ]
         #     ]
         #
-        indexed: dict = {
+        networks = self.safe_list(response, 8, [])
+        indexed = {
             'sym': self.index_by(self.safe_list(response, 1, []), 0),
             'label': self.index_by(self.safe_list(response, 2, []), 0),
             'unit': self.index_by(self.safe_list(response, 3, []), 0),
@@ -851,12 +847,13 @@ class bitfinex(Exchange, ImplicitAPI):
             'pool': self.index_by(self.safe_list(response, 5, []), 0),
             'explorer': self.index_by(self.safe_list(response, 6, []), 0),
             'fees': self.index_by(self.safe_list(response, 7, []), 0),
-            'networks': self.safe_list(response, 8, []),
+            'networks': networks,
             'statuses': self.index_by(self.safe_list(response, 9, []), 0),
+            'marginables': self.safe_list(response, 10, []),
         }
-        indexedNetworks: dict = {}
-        for i in range(0, len(indexed['networks'])):
-            networkObj = indexed['networks'][i]
+        indexedNetworks = {}
+        for i in range(0, len(networks)):
+            networkObj = self.safe_list(networks, i)
             networkId = self.safe_string(networkObj, 0)
             valuesList = self.safe_list(networkObj, 1)
             networkName = self.safe_string(valuesList, 0)
@@ -865,41 +862,57 @@ class bitfinex(Exchange, ImplicitAPI):
             networksList.append(networkId)
             indexedNetworks[networkName] = networksList
         ids = self.safe_list(response, 0, [])
-        result: dict = {}
+        return self.parse_currencies_custom(ids, indexed, indexedNetworks)
+
+    def parse_currencies_custom(self, ids: list[object], indexed: dict, indexedNetworks: dict) -> dict:
+        result = {}
         for i in range(0, len(ids)):
-            id = ids[i]
+            id = self.safe_string(ids, i, '')
             if id.endswith('F0'):
                 # we get a lot of F0 currencies, skip those
                 continue
-            code = self.safe_currency_code(id)
-            label = self.safe_list(indexed['label'], id, [])
-            name = self.safe_string(label, 1)
-            pool = self.safe_list(indexed['pool'], id, [])
-            rawType = self.safe_string(pool, 1)
-            isCryptoCoin = (rawType is not None) or (id in indexed['explorer'])  # "hacky" solution
-            type = None
-            if isCryptoCoin:
-                type = 'crypto'
-            feeValues = self.safe_list(indexed['fees'], id, [])
-            fees = self.safe_list(feeValues, 1, [])
-            fee = self.safe_number(fees, 1)
-            undl = self.safe_list(indexed['undl'], id, [])
-            precision = '8'  # default precision, todo: fix "magic constants"
-            dwStatuses = self.safe_list(indexed['statuses'], id, [])
-            depositEnabled = self.safe_integer(dwStatuses, 1) == 1
-            withdrawEnabled = self.safe_integer(dwStatuses, 2) == 1
-            networks: dict = {}
-            netwokIds = self.safe_list(indexedNetworks, id, [])
-            for j in range(0, len(netwokIds)):
-                networkId = netwokIds[j]
-                network = self.network_id_to_code(networkId)
+            parsed = self.parse_currency_custom(id, indexed, indexedNetworks)
+            code = self.safe_string(parsed, 'code', '')
+            result[code] = parsed
+        return result
+
+    def parse_currency_custom(self, id: str, indexed: dict, indexedNetworks: dict) -> Currency:
+        code = self.safe_currency_code(id)
+        label = self.safe_list(indexed['label'], id, [])
+        name = self.safe_string(label, 1)
+        pool = self.safe_list(indexed['pool'], id, [])
+        rawType = self.safe_string(pool, 1)
+        explorer = self.safe_dict(indexed, 'explorer', {})
+        isCryptoCoin = (rawType is not None) or (id in explorer)  # "hacky" solution
+        type = 'crypto' if isCryptoCoin else None
+        feeValues = self.safe_list(indexed['fees'], id, [])
+        fees = self.safe_list(feeValues, 1, [])
+        fee = self.safe_number(fees, 1)
+        undl = self.safe_list(indexed['undl'], id, [])
+        defaultCurrencyPrecision = self.safe_string(self.options, 'defaultCurrencyPrecision', '8')  # kept here for backward-compatibility
+        # numberToString instead of an `as string` cast: the describe() default for this option is the
+        # NUMBER 8 (and users may override with numbers too), and the hard cast makes the C# build throw
+        # InvalidCastException Int32 to String here, breaking bitfinex loadMarkets entirely in C#
+        precision = self.number_to_string(self.handle_option('fetchCurrencies', 'defaultPrecision', defaultCurrencyPrecision))
+        networks = {}
+        networkIds = self.safe_list(indexedNetworks, id, [])
+        for j in range(0, len(networkIds)):
+            # safeString instead of raw access: the venue config payload can carry numeric
+            # network ids, and the raw value flows into toLowerCase and a dictionary key,
+            # which hard-casts to string in the C# build and throws InvalidCastException
+            networkId = self.safe_string(networkIds, j)
+            if networkId is None:
+                continue
+            network = self.network_id_to_code(networkId, code)
+            dwStatuses = self.safe_list(indexed['statuses'], networkId, [])
+            if network is not None:
                 networks[network] = {
                     'info': networkId,
                     'id': networkId.lower(),
-                    'network': networkId,
+                    'network': network,
                     'active': None,
-                    'deposit': None,
-                    'withdraw': None,
+                    'deposit': self.safe_integer(dwStatuses, 1) == 1,
+                    'withdraw': self.safe_integer(dwStatuses, 2) == 1,
                     'fee': None,
                     'precision': None,
                     'limits': {
@@ -909,32 +922,32 @@ class bitfinex(Exchange, ImplicitAPI):
                         },
                     },
                 }
-            result[code] = self.safe_currency_structure({
-                'id': id,
-                'code': code,
-                'info': [id, label, pool, feeValues, undl],
-                'type': type,
-                'name': name,
-                'active': True,
-                'deposit': depositEnabled,
-                'withdraw': withdrawEnabled,
-                'fee': fee,
-                'precision': int(precision),
-                'limits': {
-                    'amount': {
-                        'min': self.parse_number(self.parse_precision(precision)),
-                        'max': None,
-                    },
-                    'withdraw': {
-                        'min': fee,
-                        'max': None,
-                    },
+        return self.safe_currency_structure({
+            'id': id,
+            'code': code,
+            'info': [id, label, pool, feeValues, undl],
+            'type': type,
+            'name': name,
+            'active': True,
+            'deposit': None,
+            'withdraw': None,
+            'fee': fee,
+            'precision': self.parse_number(precision),
+            'limits': {
+                'amount': {
+                    'min': None,
+                    'max': None,
                 },
-                'networks': networks,
-            })
-        return result
+                'withdraw': {
+                    'min': fee,
+                    'max': None,
+                },
+            },
+            'networks': networks,
+            'margin': self.in_array(id, indexed['marginables']),
+        })
 
-    def fetch_balance(self, params={}) -> Balances:
+    def fetch_balance(self, params: dict = {}) -> Balances:
         """
         query for balance and get the amount of funds available for trading or funds locked in orders
 
@@ -943,10 +956,11 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
-        # self api call does not return the 'used' amount - use the v1 version instead(which also returns zero balances)
-        # there is a difference between self and the v1 api, namely trading wallet is called margin in v2
-        self.load_markets()
-        accountsByType = self.safe_value(self.options, 'v2AccountsByType', {})
+        # this api call does not return the 'used' amount - use the v1 version instead (which also returns zero balances)
+        # there is a difference between this and the v1 api, namely trading wallet is called margin in v2
+        if self.markets is None:
+            self.load_markets()
+        accountsByType = self.safe_dict(self.options, 'v2AccountsByType', {})
         requestedType = self.safe_string(params, 'type', 'exchange')
         accountType = self.safe_string(accountsByType, requestedType, requestedType)
         if accountType is None:
@@ -955,27 +969,28 @@ class bitfinex(Exchange, ImplicitAPI):
         isDerivative = requestedType == 'derivatives'
         query = self.omit(params, 'type')
         response = self.privatePostAuthRWallets(query)
-        result: dict = {'info': response}
-        for i in range(0, len(response)):
-            balance = response[i]
+        balances = self.to_array(response)
+        result = {'info': response}
+        for i in range(0, len(balances)):
+            balance = self.safe_list(balances, i)
             account = self.account()
             interest = self.safe_string(balance, 3)
             if interest != '0':
                 account['debt'] = interest
             type = self.safe_string(balance, 0)
             currencyId = self.safe_string_lower(balance, 1, '')
-            start = len(currencyId) - 2
-            isDerivativeCode = currencyId[start:] == 'f0'
-            # self will only filter the derivative codes if the requestedType is 'derivatives'
+            isDerivativeCode = (currencyId is not None) and (currencyId.endswith('f0') is True)
+            # this will only filter the derivative codes if the requestedType is 'derivatives'
             derivativeCondition = (not isDerivative or isDerivativeCode)
             if (accountType == type) and derivativeCondition:
                 code = self.safe_currency_code(currencyId)
                 account['total'] = self.safe_string(balance, 2)
                 account['free'] = self.safe_string(balance, 4)
-                result[code] = account
+                if code is not None:
+                    result[code] = account
         return self.safe_balance(result)
 
-    def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params={}) -> TransferEntry:
+    def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
         transfer currency internally between wallets on the same account
 
@@ -989,9 +1004,10 @@ class bitfinex(Exchange, ImplicitAPI):
         :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
         """
         # transferring between derivatives wallet and regular wallet is not documented in their API
-        # however we support it in CCXT(from just looking at web inspector)
-        self.load_markets()
-        accountsByType = self.safe_value(self.options, 'v2AccountsByType', {})
+        # however we support it in CCXT (from just looking at web inspector)
+        if self.markets is None:
+            self.load_markets()
+        accountsByType = self.safe_dict(self.options, 'v2AccountsByType', {})
         fromId = self.safe_string(accountsByType, fromAccount)
         if fromId is None:
             keys = list(accountsByType.keys())
@@ -1004,8 +1020,8 @@ class bitfinex(Exchange, ImplicitAPI):
         fromCurrencyId = self.convert_derivatives_id(currency, fromAccount)
         toCurrencyId = self.convert_derivatives_id(currency, toAccount)
         requestedAmount = self.currency_to_precision(code, amount)
-        # self request is slightly different from v1 fromAccount -> from
-        request: dict = {
+        # this request is slightly different from v1 fromAccount -> from
+        request = {
             'amount': requestedAmount,
             'currency': fromCurrencyId,
             'currency_to': toCurrencyId,
@@ -1037,7 +1053,7 @@ class bitfinex(Exchange, ImplicitAPI):
         error = self.safe_string(response, 0)
         if error == 'error':
             message = self.safe_string(response, 2, '')
-            # same message v1
+            # same message as in v1
             self.throw_exactly_matched_exception(self.exceptions['exact'], message, self.id + ' ' + message)
             raise ExchangeError(self.id + ' ' + message)
         return self.parse_transfer({'result': response}, currency)
@@ -1068,7 +1084,7 @@ class bitfinex(Exchange, ImplicitAPI):
         #
         result = self.safe_list(transfer, 'result')
         timestamp = self.safe_integer(result, 0)
-        info = self.safe_value(result, 4)
+        info = self.safe_list(result, 4)
         fromAccount = self.safe_string(info, 1)
         toAccount = self.safe_string(info, 2)
         currencyId = self.safe_string(info, 5)
@@ -1086,36 +1102,32 @@ class bitfinex(Exchange, ImplicitAPI):
         }
 
     def parse_transfer_status(self, status: Str) -> Str:
-        statuses: dict = {
+        statuses = {
             'SUCCESS': 'ok',
             'ERROR': 'failed',
             'FAILURE': 'failed',
         }
         return self.safe_string(statuses, status, status)
 
-    def convert_derivatives_id(self, currency, type):
-        # there is a difference between self and the v1 api, namely trading wallet is called margin in v2
+    def convert_derivatives_id(self, currency: Currency, type: str) -> Str:
+        # there is a difference between this and the v1 api, namely trading wallet is called margin in v2
         # {
         #   "id": "fUSTF0",
         #   "code": "USTF0",
-        #   "info": ['USTF0', [], [], [], ["USTF0", "UST"]],
-        info = self.safe_value(currency, 'info')
+        #   "info": [ 'USTF0', [], [], [], [ "USTF0", "UST" ] ],
+        info = self.safe_list(currency, 'info')
         transferId = self.safe_string(info, 0)
-        underlying = self.safe_value(info, 4, [])
-        currencyId = None
+        underlying = self.safe_list(info, 4, [])
         if type == 'derivatives':
-            currencyId = self.safe_string(underlying, 0, transferId)
-            start = len(currencyId) - 2
-            isDerivativeCode = currencyId[start:] == 'F0'
-            if not isDerivativeCode:
-                currencyId = currencyId + 'F0'
+            derivativesId = self.safe_string(underlying, 0, self.safe_string(info, 0, ''))
+            if not derivativesId.endswith('F0'):
+                return derivativesId + 'F0'
+            return derivativesId
         elif type != 'margin':
-            currencyId = self.safe_string(underlying, 1, transferId)
-        else:
-            currencyId = transferId
-        return currencyId
+            return self.safe_string(underlying, 1, transferId)
+        return transferId
 
-    def fetch_order_book(self, symbol: str, limit: Int = None, params={}) -> OrderBook:
+    def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         fetches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
 
@@ -1124,12 +1136,13 @@ class bitfinex(Exchange, ImplicitAPI):
         :param str symbol: unified symbol of the market to fetch the order book for
         :param int [limit]: the maximum amount of order book entries to return, bitfinex only allows 1, 25, or 100
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>` indexed by market symbols
+        :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        self.load_markets()
-        precision = self.safe_value(self.options, 'precision', 'R0')
+        if self.markets is None:
+            self.load_markets()
+        precision = self.handle_option('fetchOrderBook', 'precision', 'R0')
         market = self.market(symbol)
-        request: dict = {
+        request = {
             'symbol': market['id'],
             'precision': precision,
         }
@@ -1138,33 +1151,35 @@ class bitfinex(Exchange, ImplicitAPI):
         fullRequest = self.extend(request, params)
         orderbook = self.publicGetBookSymbolPrecision(fullRequest)
         timestamp = self.milliseconds()
-        result: dict = {
+        bids = []
+        asks = []
+        result = {
             'symbol': market['symbol'],
-            'bids': [],
-            'asks': [],
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'nonce': None,
         }
-        priceIndex = 1 if (fullRequest['precision'] == 'R0') else 0
-        for i in range(0, len(orderbook)):
-            order = orderbook[i]
+        priceIndex = 1 if (self.safe_string(fullRequest, 'precision') == 'R0') else 0
+        orders = self.to_array(orderbook)
+        for i in range(0, len(orders)):
+            order = orders[i]
             price = self.safe_number(order, priceIndex)
             signedAmount = self.safe_string(order, 2)
             amount = Precise.string_abs(signedAmount)
-            side = 'bids' if Precise.string_gt(signedAmount, '0') else 'asks'
-            resultSide = result[side]
-            resultSide.append([price, self.parse_number(amount)])
-        result['bids'] = self.sort_by(result['bids'], 0, True)
-        result['asks'] = self.sort_by(result['asks'], 0)
+            if Precise.string_gt(signedAmount, '0'):
+                bids.append([price, self.parse_number(amount)])
+            else:
+                asks.append([price, self.parse_number(amount)])
+        result['bids'] = self.sort_by(bids, 0, True)
+        result['asks'] = self.sort_by(asks, 0)
         return result
 
-    def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
+    def parse_ticker_list(self, ticker: list, market: Market = None) -> Ticker:
         #
-        # on trading pairs(ex. tBTCUSD)
+        # on trading pairs (ex. tBTCUSD)
         #
         #    [
-        #            SYMBOL,  # self index is not present in singular-ticker
+        #            SYMBOL, // this index is not present in singular-ticker
         #            BID,
         #            BID_SIZE,
         #            ASK,
@@ -1178,10 +1193,10 @@ class bitfinex(Exchange, ImplicitAPI):
         #    ]
         #
         #
-        # on funding currencies(ex. fUSD)
+        # on funding currencies (ex. fUSD)
         #
         #    [
-        #            SYMBOL,  # self index is not present in singular-ticker
+        #            SYMBOL, // this index is not present in singular-ticker
         #            FRR,
         #            BID,
         #            BID_PERIOD,
@@ -1201,38 +1216,45 @@ class bitfinex(Exchange, ImplicitAPI):
         #     ]
         #
         length = len(ticker)
-        isFetchTicker = (length == 10) or (length == 16)
-        symbol: Str = None
+        # the list shapes (fetchTickers) carry the market id in slot 0, the singular
+        # shapes (fetchTicker) do not. safeNumber is not a portable discriminator here:
+        # in PHP a non numeric string casts to 0.0 instead of undefined, so 'fUSD' would
+        # look like a number and the whole array would be read off by one.
+        firstValue = self.safe_string(ticker, 0)
+        hasMarketId = (firstValue is not None) and (firstValue.startswith('t') or firstValue.startswith('f'))
+        isFetchTicker = not hasMarketId
+        symbol = None
         minusIndex = 0
-        isFundingCurrency = False
         if isFetchTicker:
             minusIndex = 1
-            isFundingCurrency = (length == 16)
+        marketId = self.safe_string(ticker, 0)
+        marketResolved = None
+        if isFetchTicker:
+            marketResolved = market
         else:
-            marketId = self.safe_string(ticker, 0)
-            market = self.safe_market(marketId, market)
-            isFundingCurrency = (length == 17)
-        symbol = self.safe_symbol(None, market)
-        last: Str = None
-        bid: Str = None
-        ask: Str = None
-        change: Str = None
-        percentage: Str = None
-        volume: Str = None
-        high: Str = None
-        low: Str = None
+            marketResolved = self.safe_market(marketId, market)
+        isFundingCurrency = length >= 17
+        symbol = self.safe_symbol(None, marketResolved)
+        last = None
+        bid = None
+        ask = None
+        change = None
+        percentage = None
+        volume = None
+        high = None
+        low = None
         if isFundingCurrency:
             # per api docs, they are different array type
             last = self.safe_string(ticker, 10 - minusIndex)
             bid = self.safe_string(ticker, 2 - minusIndex)
             ask = self.safe_string(ticker, 5 - minusIndex)
             change = self.safe_string(ticker, 8 - minusIndex)
-            percentage = self.safe_string(ticker, 9 - minusIndex)
+            # funding DAILY_CHANGE_RELATIVE is not change / (last - change), let safeTicker derive percentage
             volume = self.safe_string(ticker, 11 - minusIndex)
             high = self.safe_string(ticker, 12 - minusIndex)
             low = self.safe_string(ticker, 13 - minusIndex)
         else:
-            # on trading pairs(ex. tBTCUSD or tHMSTR:USD)
+            # on trading pairs (ex. tBTCUSD or tHMSTR:USD)
             last = self.safe_string(ticker, 7 - minusIndex)
             bid = self.safe_string(ticker, 1 - minusIndex)
             ask = self.safe_string(ticker, 3 - minusIndex)
@@ -1263,9 +1285,9 @@ class bitfinex(Exchange, ImplicitAPI):
             'baseVolume': volume,
             'quoteVolume': None,
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
-    def fetch_tickers(self, symbols: Strings = None, params={}) -> Tickers:
+    def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
 
@@ -1275,18 +1297,19 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        self.load_markets()
-        symbols = self.market_symbols(symbols)
-        request: dict = {}
-        if symbols is not None:
-            ids = self.market_ids(symbols)
+        if self.markets is None:
+            self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
+        request = {}
+        if symbolsNormalized is not None:
+            ids = self.market_ids(symbolsNormalized)
             request['symbols'] = ','.join(ids)
         else:
             request['symbols'] = 'ALL'
         tickers = self.publicGetTickers(self.extend(request, params))
         #
         #     [
-        #         # on trading pairs(ex. tBTCUSD)
+        #         // on trading pairs (ex. tBTCUSD)
         #         [
         #             SYMBOL,
         #             BID,
@@ -1300,7 +1323,7 @@ class bitfinex(Exchange, ImplicitAPI):
         #             HIGH,
         #             LOW
         #         ],
-        #         # on funding currencies(ex. fUSD)
+        #         // on funding currencies (ex. fUSD)
         #         [
         #             SYMBOL,
         #             FRR,
@@ -1323,9 +1346,12 @@ class bitfinex(Exchange, ImplicitAPI):
         #         ...
         #     ]
         #
-        return self.parse_tickers(tickers, symbols)
+        results = []
+        for i in range(0, len(tickers)):
+            results.append(self.parse_ticker_list(self.safe_list(tickers, i, [])))
+        return self.filter_by_array_tickers(results, 'symbol', symbolsNormalized)
 
-    def fetch_ticker(self, symbol: str, params={}) -> Ticker:
+    def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
         fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
 
@@ -1335,26 +1361,27 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        request: dict = {
+        request = {
             'symbol': market['id'],
         }
         ticker = self.publicGetTickerSymbol(self.extend(request, params))
-        return self.parse_ticker(ticker, market)
+        return self.parse_ticker_list(ticker, market)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
-        # fetchTrades(public)
+        # fetchTrades (public)
         #
         #     [
         #         ID,
-        #         MTS,  # timestamp
+        #         MTS, // timestamp
         #         AMOUNT,
         #         PRICE
         #     ]
         #
-        # fetchMyTrades(private)
+        # fetchMyTrades (private)
         #
         #     [
         #         ID,
@@ -1380,7 +1407,7 @@ class bitfinex(Exchange, ImplicitAPI):
         amountString = self.safe_string(tradeList, amountIndex)
         priceIndex = 5 if isPrivate else 3
         priceString = self.safe_string(tradeList, priceIndex)
-        if amountString[0] == '-':
+        if amountString.startswith('-'):
             side = 'sell'
             amountString = Precise.string_abs(amountString)
         else:
@@ -1424,7 +1451,7 @@ class bitfinex(Exchange, ImplicitAPI):
             'info': tradeList,
         }, market)
 
-    def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params={}) -> List[Trade]:
+    def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
 
@@ -1438,14 +1465,14 @@ class bitfinex(Exchange, ImplicitAPI):
         :param int [params.until]: the latest time in ms to fetch entries for
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchTrades', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchTrades', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_dynamic('fetchTrades', symbol, since, limit, params, 10000)
+            return self.fetch_paginated_call_dynamic('fetchTrades', symbol, since, limit, paramsPaginate, 10000)
         market = self.market(symbol)
         sort = '-1'
-        request: dict = {
+        request = {
             'symbol': market['id'],
         }
         if since is not None:
@@ -1454,25 +1481,26 @@ class bitfinex(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = min(limit, 10000)  # default 120, max 10000
         request['sort'] = sort
-        request, params = self.handle_until_option('end', request, params)
-        response = self.publicGetTradesSymbolHist(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('end', request, paramsPaginate)
+        response = self.publicGetTradesSymbolHist(self.extend(requestUntil, paramsUntil))
         #
         #     [
         #         [
         #             ID,
-        #             MTS,  # timestamp
+        #             MTS, // timestamp
         #             AMOUNT,
         #             PRICE
         #         ]
         #     ]
         #
-        trades = self.sort_by(response, 1)
+        rawTrades = self.to_array(response)
+        trades = self.sort_by(rawTrades, 1)
         tradesList = []
         for i in range(0, len(trades)):
-            tradesList.append({'result': trades[i]})  # convert to array of dicts to match parseOrder signature
+            tradesList.append({'result': self.safe_list(trades, i)})  # convert to array of dicts to match parseOrder signature
         return self.parse_trades(tradesList, market, None, limit)
 
-    def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = 100, params={}) -> List[list]:
+    def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = 100, params: dict = {}) -> list[list]:
         """
         fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
@@ -1483,30 +1511,27 @@ class bitfinex(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch, default 100 max 10000
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :returns int[][]: A list of candles ordered, open, high, low, close, volume
+        :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         :param int [params.until]: timestamp in ms of the latest candle to fetch
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOHLCV', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, params, 10000)
+            return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 10000)
         market = self.market(symbol)
-        if limit is None:
-            limit = 10000
-        else:
-            limit = min(limit, 10000)
-        request: dict = {
+        limitResolved = 10000 if (limit is None) else min(limit, 10000)
+        request = {
             'symbol': market['id'],
             'timeframe': self.safe_string(self.timeframes, timeframe, timeframe),
-            'sort': 1,
-            'limit': limit,
+            'limit': limitResolved,
         }
         if since is not None:
             request['start'] = since
-        request, params = self.handle_until_option('end', request, params)
-        response = self.publicGetCandlesTradeTimeframeSymbolHist(self.extend(request, params))
+            request['sort'] = 1
+        requestUntil, paramsUntil = self.handle_until_option('end', request, paramsPaginate)
+        response = self.publicGetCandlesTradeTimeframeSymbolHist(self.extend(requestUntil, paramsUntil))
         #
         #     [
         #         [1591503840000,0.025069,0.025068,0.025069,0.025068,1.97828998],
@@ -1514,9 +1539,9 @@ class bitfinex(Exchange, ImplicitAPI):
         #         [1591504620000,0.025062,0.025062,0.025062,0.025062,0.5],
         #     ]
         #
-        return self.parse_ohlcvs(response, market, timeframe, since, limit)
+        return self.parse_ohlcvs(self.to_array(response), market, timeframe, since, limitResolved)
 
-    def parse_ohlcv(self, ohlcv, market: Market = None) -> list:
+    def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
         #
         #     [
         #         1457539800000,
@@ -1536,12 +1561,12 @@ class bitfinex(Exchange, ImplicitAPI):
             self.safe_number(ohlcv, 5),
         ]
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         if status is None:
-            return status
+            return None
         parts = status.split(' ')
         state = self.safe_string(parts, 0)
-        statuses: dict = {
+        statuses = {
             'ACTIVE': 'open',
             'PARTIALLY': 'open',
             'EXECUTED': 'closed',
@@ -1555,21 +1580,21 @@ class bitfinex(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, state, status)
 
-    def parse_order_flags(self, flags):
+    def parse_order_flags(self, flags: Str) -> list[str]:
         # flags can be added to each other...
-        flagValues: dict = {
+        flagValues = {
             '1024': ['reduceOnly'],
             '4096': ['postOnly'],
             '5120': ['reduceOnly', 'postOnly'],
-            # '64': 'hidden',  # The hidden order option ensures an order does not appear in the order book
-            # '512': 'close',  # Close position if position present.
-            # '16384': 'OCO',  # The one cancels other order option allows you to place a pair of orders stipulating that if one order is executed fully or partially, then the other is automatically canceled.
-            # '524288': 'No Var Rates'  # Excludes variable rate funding offers from matching against self order, if on margin
+            # '64': 'hidden', // The hidden order option ensures an order does not appear in the order book
+            # '512': 'close', // Close position if position present.
+            # '16384': 'OCO', // The one cancels other order option allows you to place a pair of orders stipulating that if one order is executed fully or partially, then the other is automatically canceled.
+            # '524288': 'No Var Rates' // Excludes variable rate funding offers from matching against this order, if on margin
         }
-        return self.safe_value(flagValues, flags, None)
+        return self.safe_list(flagValues, flags, [])
 
-    def parse_time_in_force(self, orderType):
-        orderTypes: dict = {
+    def parse_time_in_force(self, orderType: Str) -> str:
+        orderTypes = {
             'EXCHANGE IOC': 'IOC',
             'EXCHANGE FOK': 'FOK',
             'IOC': 'IOC',  # Margin
@@ -1583,22 +1608,23 @@ class bitfinex(Exchange, ImplicitAPI):
         marketId = self.safe_string(orderList, 3)
         symbol = self.safe_symbol(marketId)
         # https://github.com/ccxt/ccxt/issues/6686
-        # timestamp = self.safe_timestamp(orderObject, 5)
+        # const timestamp = this.safeTimestamp (orderObject, 5);
         timestamp = self.safe_integer(orderList, 5)
         remaining = Precise.string_abs(self.safe_string(orderList, 6))
         signedAmount = self.safe_string(orderList, 7)
         amount = Precise.string_abs(signedAmount)
-        side = 'sell' if Precise.string_lt(signedAmount, '0') else 'buy'
+        side = 'buy'
+        if Precise.string_lt(signedAmount, '0'):
+            side = 'sell'
         orderType = self.safe_string(orderList, 8)
-        type = self.safe_string(self.safe_value(self.options, 'exchangeTypes'), orderType)
+        type = self.safe_string(self.safe_dict(self.options, 'exchangeTypes'), orderType)
         timeInForce = self.parse_time_in_force(orderType)
         rawFlags = self.safe_string(orderList, 12)
         flags = self.parse_order_flags(rawFlags)
         postOnly = False
-        if flags is not None:
-            for i in range(0, len(flags)):
-                if flags[i] == 'postOnly':
-                    postOnly = True
+        for i in range(0, len(flags)):
+            if self.safe_string(flags, i) == 'postOnly':
+                postOnly = True
         price = self.safe_string(orderList, 16)
         triggerPrice = None
         if (orderType == 'EXCHANGE STOP') or (orderType == 'EXCHANGE STOP LIMIT'):
@@ -1637,7 +1663,11 @@ class bitfinex(Exchange, ImplicitAPI):
             'trades': None,
         }, market)
 
-    def create_order_request(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params={}):
+    def create_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
+        if type is None:
+            raise ArgumentsRequired(self.id + ' requires a type argument')
+        if side is None:
+            raise ArgumentsRequired(self.id + ' requires a side argument')
         """
  @ignore
         helper function to build an order request
@@ -1660,8 +1690,9 @@ class bitfinex(Exchange, ImplicitAPI):
         """
         market = self.market(symbol)
         amountString = self.amount_to_precision(symbol, amount)
-        amountString = amountString if (side == 'buy') else Precise.string_neg(amountString)
-        request: dict = {
+        if side != 'buy':
+            amountString = Precise.string_neg(amountString)
+        request = {
             'symbol': market['id'],
             'amount': amountString,
         }
@@ -1670,13 +1701,13 @@ class bitfinex(Exchange, ImplicitAPI):
         timeInForce = self.safe_string(params, 'timeInForce')
         postOnlyParam = self.safe_bool(params, 'postOnly', False)
         reduceOnly = self.safe_bool(params, 'reduceOnly', False)
-        clientOrderId = self.safe_value_2(params, 'cid', 'clientOrderId')
+        clientOrderId = self.safe_integer_2(params, 'cid', 'clientOrderId')
         orderType = type.upper()
         if trailingAmount is not None:
             orderType = 'TRAILING STOP'
             request['price_trailing'] = trailingAmount
         elif triggerPrice is not None:
-            # request['price'] is taken for stop orders
+            # request['price'] is taken as triggerPrice for stop orders
             request['price'] = self.price_to_precision(symbol, triggerPrice)
             if type == 'limit':
                 orderType = 'STOP LIMIT'
@@ -1685,7 +1716,7 @@ class bitfinex(Exchange, ImplicitAPI):
                 orderType = 'STOP'
         ioc = (timeInForce == 'IOC')
         fok = (timeInForce == 'FOK')
-        postOnly = (postOnlyParam or (timeInForce == 'PO'))
+        postOnly = ((postOnlyParam) or (timeInForce == 'PO'))
         if (ioc or fok) and (price is None):
             raise InvalidOrder(self.id + ' createOrder() requires a price argument with IOC and FOK orders')
         if (ioc or fok) and (type == 'market'):
@@ -1696,26 +1727,27 @@ class bitfinex(Exchange, ImplicitAPI):
             orderType = 'IOC'
         elif fok:
             orderType = 'FOK'
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('createOrder', params)
-        if market['spot'] and (marginMode is None):
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('createOrder', params)
+        if (self.safe_bool(market, 'spot', False)) and (marginMode is None):
             # The EXCHANGE prefix is only required for non margin spot markets
             orderType = 'EXCHANGE ' + orderType
         request['type'] = orderType
         # flag values may be summed to combine flags
         flags = 0
-        if postOnly:
-            flags = self.sum(flags, 4096)
-        if reduceOnly:
-            flags = self.sum(flags, 1024)
+        if postOnly and reduceOnly:
+            flags = 5120
+        elif postOnly:
+            flags = 4096
+        elif reduceOnly:
+            flags = 1024
         if flags != 0:
             request['flags'] = flags
         if clientOrderId is not None:
             request['cid'] = clientOrderId
-        params = self.omit(params, ['triggerPrice', 'stopPrice', 'timeInForce', 'postOnly', 'reduceOnly', 'trailingAmount', 'clientOrderId'])
-        return self.extend(request, params)
+        paramsOmitted = self.omit(paramsMarginMode, ['triggerPrice', 'stopPrice', 'timeInForce', 'postOnly', 'reduceOnly', 'trailingAmount', 'clientOrderId'])
+        return self.extend(request, paramsOmitted)
 
-    def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params={}):
+    def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
         create an order on the exchange
 
@@ -1738,68 +1770,69 @@ class bitfinex(Exchange, ImplicitAPI):
         :param str [params.trailingAmount]: *swap only* the quote amount to trail away from the current market price
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
         request = self.create_order_request(symbol, type, side, amount, price, params)
         response = self.privatePostAuthWOrderSubmit(request)
         #
         #      [
-        #          1653325121,   # Timestamp in milliseconds
-        #          "on-req",     # Purpose of notification('on-req', 'oc-req', "uca", 'fon-req', "foc-req")
-        #          null,         # unique ID of the message
+        #          1653325121,   // Timestamp in milliseconds
+        #          "on-req",     // Purpose of notification ('on-req', 'oc-req', "uca", 'fon-req', "foc-req")
+        #          null,         // unique ID of the message
         #          null,
         #              [
         #                  [
-        #                      95412102131,            # Order ID
-        #                      null,                   # Group ID
-        #                      1653325121798,          # Client Order ID
-        #                      "tDOGE:UST",            # Market ID
-        #                      1653325121798,          # Millisecond timestamp of creation
-        #                      1653325121798,          # Millisecond timestamp of update
-        #                      -10,                    # Amount(Positive means buy, negative means sell)
-        #                      -10,                    # Original amount
-        #                      "EXCHANGE LIMIT",       # Type of the order: LIMIT, EXCHANGE LIMIT, MARKET, EXCHANGE MARKET, STOP, EXCHANGE STOP, STOP LIMIT, EXCHANGE STOP LIMIT, TRAILING STOP, EXCHANGE TRAILING STOP, FOK, EXCHANGE FOK, IOC, EXCHANGE IOC.
-        #                      null,                   # Previous order type(stop-limit orders are converted to limit orders so for them previous type is always STOP)
-        #                      null,                   # Millisecond timestamp of Time-In-Force: automatic order cancellation
-        #                      null,                   # _PLACEHOLDER
-        #                      4096,                   # Flags, see parseOrderFlags()
-        #                      "ACTIVE",               # Order Status, see parseOrderStatus()
-        #                      null,                   # _PLACEHOLDER
-        #                      null,                   # _PLACEHOLDER
-        #                      0.071,                  # Price(Stop Price for stop-limit orders, Limit Price for limit orders)
-        #                      0,                      # Average Price
-        #                      0,                      # Trailing Price
-        #                      0,                      # Auxiliary Limit price(for STOP LIMIT)
-        #                      null,                   # _PLACEHOLDER
-        #                      null,                   # _PLACEHOLDER
-        #                      null,                   # _PLACEHOLDER
-        #                      0,                      # Hidden(0 if False, 1 if True)
-        #                      0,                      # Placed ID(If another order caused self order to be placed(OCO) self will be that other order's ID)
-        #                      null,                   # _PLACEHOLDER
-        #                      null,                   # _PLACEHOLDER
-        #                      null,                   # _PLACEHOLDER
-        #                      "API>BFX",              # Routing, indicates origin of action: BFX, ETHFX, API>BFX, API>ETHFX
-        #                      null,                   # _PLACEHOLDER
-        #                      null,                   # _PLACEHOLDER
-        #                      {"$F7":1}               # additional meta information about the order( $F7 = IS_POST_ONLY(0 if False, 1 if True), $F33 = Leverage(int))
+        #                      95412102131,            // Order ID
+        #                      null,                   // Group ID
+        #                      1653325121798,          // Client Order ID
+        #                      "tDOGE:UST",            // Market ID
+        #                      1653325121798,          // Millisecond timestamp of creation
+        #                      1653325121798,          // Millisecond timestamp of update
+        #                      -10,                    // Amount (Positive means buy, negative means sell)
+        #                      -10,                    // Original amount
+        #                      "EXCHANGE LIMIT",       // Type of the order: LIMIT, EXCHANGE LIMIT, MARKET, EXCHANGE MARKET, STOP, EXCHANGE STOP, STOP LIMIT, EXCHANGE STOP LIMIT, TRAILING STOP, EXCHANGE TRAILING STOP, FOK, EXCHANGE FOK, IOC, EXCHANGE IOC.
+        #                      null,                   // Previous order type (stop-limit orders are converted to limit orders so for them previous type is always STOP)
+        #                      null,                   // Millisecond timestamp of Time-In-Force: automatic order cancellation
+        #                      null,                   // _PLACEHOLDER
+        #                      4096,                   // Flags, see parseOrderFlags()
+        #                      "ACTIVE",               // Order Status, see parseOrderStatus()
+        #                      null,                   // _PLACEHOLDER
+        #                      null,                   // _PLACEHOLDER
+        #                      0.071,                  // Price (Stop Price for stop-limit orders, Limit Price for limit orders)
+        #                      0,                      // Average Price
+        #                      0,                      // Trailing Price
+        #                      0,                      // Auxiliary Limit price (for STOP LIMIT)
+        #                      null,                   // _PLACEHOLDER
+        #                      null,                   // _PLACEHOLDER
+        #                      null,                   // _PLACEHOLDER
+        #                      0,                      // Hidden (0 if false, 1 if true)
+        #                      0,                      // Placed ID (If another order caused this order to be placed (OCO) this will be that other order's ID)
+        #                      null,                   // _PLACEHOLDER
+        #                      null,                   // _PLACEHOLDER
+        #                      null,                   // _PLACEHOLDER
+        #                      "API>BFX",              // Routing, indicates origin of action: BFX, ETHFX, API>BFX, API>ETHFX
+        #                      null,                   // _PLACEHOLDER
+        #                      null,                   // _PLACEHOLDER
+        #                      {"$F7":1}               // additional meta information about the order ( $F7 = IS_POST_ONLY (0 if false, 1 if true), $F33 = Leverage (int))
         #                  ]
         #              ],
-        #          null,      # CODE(work in progress)
-        #          "SUCCESS",                    # Status of the request
-        #          "Submitting 1 orders."      # Message
+        #          null,      // CODE (work in progress)
+        #          "SUCCESS",                    // Status of the request
+        #          "Submitting 1 orders."      // Message
         #       ]
         #
-        status = self.safe_string(response, 6)
+        status = self.safe_string(response, 6, '')
         if status != 'SUCCESS':
-            errorCode = response[5]
-            errorText = response[7]
-            raise ExchangeError(self.id + ' ' + response[6] + ': ' + errorText + '(#' + errorCode + ')')
+            errorCode = self.safe_string(response, 5, '')
+            errorText = self.safe_string(response, 7, '')
+            raise ExchangeError(self.id + ' ' + status + ': ' + errorText + ' (#' + errorCode + ')')
         orders = self.safe_list(response, 4, [])
         order = self.safe_list(orders, 0)
         newOrder = {'result': order}
         return self.parse_order(newOrder, market)
 
-    def create_orders(self, orders: List[OrderRequest], params={}):
+    def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
         create a list of trade orders
 
@@ -1809,10 +1842,11 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         ordersRequests = []
         for i in range(0, len(orders)):
-            rawOrder = orders[i]
+            rawOrder = self.safe_dict(orders, i)
             symbol = self.safe_string(rawOrder, 'symbol')
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
@@ -1821,7 +1855,7 @@ class bitfinex(Exchange, ImplicitAPI):
             orderParams = self.safe_dict(rawOrder, 'params', {})
             orderRequest = self.create_order_request(symbol, type, side, amount, price, orderParams)
             ordersRequests.append(['on', orderRequest])
-        request: dict = {
+        request = {
             'ops': ordersRequests,
         }
         response = self.privatePostAuthWOrderMulti(request)
@@ -1853,33 +1887,32 @@ class bitfinex(Exchange, ImplicitAPI):
         results = []
         data = self.safe_list(response, 4, [])
         for i in range(0, len(data)):
-            entry = data[i]
-            individualOrder = entry[4]
-            results.append({'result': individualOrder[0]})
+            results.append({'result': self.safe_list(self.safe_list(self.safe_list(data, i), 4), 0)})
         return self.parse_orders(results)
 
-    def cancel_all_orders(self, symbol: Str = None, params={}):
+    def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
         cancel all open orders
 
         https://docs.bitfinex.com/reference/rest-auth-cancel-orders-multiple
 
-        :param str symbol: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
+        :param str [symbol]: unified market symbol, only orders in the market of self symbol are cancelled when symbol is not None
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
-        request: dict = {
+        if self.markets is None:
+            self.load_markets()
+        request = {
             'all': 1,
         }
         response = self.privatePostAuthWOrderCancelMulti(self.extend(request, params))
         orders = self.safe_list(response, 4, [])
         ordersList = []
         for i in range(0, len(orders)):
-            ordersList.append({'result': orders[i]})
+            ordersList.append({'result': self.safe_list(orders, i)})
         return self.parse_orders(ordersList)
 
-    def cancel_order(self, id: str, symbol: Str = None, params={}):
+    def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         cancels an open order
 
@@ -1890,31 +1923,36 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
-        cid = self.safe_value_2(params, 'cid', 'clientOrderId')  # client order id
-        request = None
+        if self.markets is None:
+            self.load_markets()
+        cid = self.safe_integer_2(params, 'cid', 'clientOrderId')  # client order id
+        request: dict
         market = None
         if symbol is not None:
             market = self.market(symbol)
         if cid is not None:
-            cidDate = self.safe_value(params, 'cidDate')  # client order id date
+            cidDate = self.safe_string(params, 'cidDate')  # client order id date
             if cidDate is None:
-                raise InvalidOrder(self.id + " canceling an order by clientOrderId('cid') requires both 'cid' and 'cid_date'('YYYY-MM-DD')")
+                raise InvalidOrder(self.id + " canceling an order by clientOrderId ('cid') requires both 'cid' and 'cid_date' ('YYYY-MM-DD')")
             request = {
                 'cid': cid,
                 'cid_date': cidDate,
             }
-            params = self.omit(params, ['cid', 'clientOrderId'])
         else:
             request = {
-                'id': int(id),
+                'id': self.parse_to_int(id),
             }
-        response = self.privatePostAuthWOrderCancel(self.extend(request, params))
-        order = self.safe_value(response, 4)
+        paramsOmitted = {}
+        if cid is not None:
+            paramsOmitted = self.omit(params, ['cid', 'clientOrderId'])
+        else:
+            paramsOmitted = params
+        response = self.privatePostAuthWOrderCancel(self.extend(request, paramsOmitted))
+        order = self.safe_list(response, 4)
         newOrder = {'result': order}
         return self.parse_order(newOrder, market)
 
-    def cancel_orders(self, ids: List[str], symbol: Str = None, params={}):
+    def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
         cancel multiple orders at the same time
 
@@ -1925,12 +1963,13 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an array of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         numericIds = []
         for i in range(0, len(ids)):
-            # numericIds[i] = self.parse_to_numeric(ids[i])
-            numericIds.append(self.parse_to_numeric(ids[i]))
-        request: dict = {
+            # numericIds[i] = this.parseToNumeric (ids[i]);
+            numericIds.append(self.parse_to_numeric(self.safe_string(ids, i)))
+        request = {
             'id': numericIds,
         }
         market = None
@@ -1990,10 +2029,10 @@ class bitfinex(Exchange, ImplicitAPI):
         orders = self.safe_list(response, 4, [])
         ordersList = []
         for i in range(0, len(orders)):
-            ordersList.append({'result': orders[i]})
+            ordersList.append({'result': self.safe_list(orders, i)})
         return self.parse_orders(ordersList, market)
 
-    def fetch_open_order(self, id: str, symbol: Str = None, params={}):
+    def fetch_open_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         fetch an open order by it's id
 
@@ -2005,16 +2044,16 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        request: dict = {
-            'id': [int(id)],
+        request = {
+            'id': [self.parse_to_int(id)],
         }
         orders = self.fetch_open_orders(symbol, None, None, self.extend(request, params))
-        order = self.safe_value(orders, 0)
+        order = self.safe_dict(orders, 0)
         if order is None:
             raise OrderNotFound(self.id + ' order ' + id + ' not found')
         return order
 
-    def fetch_closed_order(self, id: str, symbol: Str = None, params={}):
+    def fetch_closed_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         fetch an open order by it's id
 
@@ -2026,16 +2065,16 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        request: dict = {
-            'id': [int(id)],
+        request = {
+            'id': [self.parse_to_int(id)],
         }
         orders = self.fetch_closed_orders(symbol, None, None, self.extend(request, params))
-        order = self.safe_value(orders, 0)
+        order = self.safe_dict(orders, 0)
         if order is None:
             raise OrderNotFound(self.id + ' order ' + id + ' not found')
         return order
 
-    def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
+    def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetch all unfilled currently open orders
 
@@ -2048,10 +2087,11 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
-        request: dict = {}
+        if self.markets is None:
+            self.load_markets()
+        request = {}
         market = None
-        response = None
+        response: dict
         if symbol is None:
             response = self.privatePostAuthROrders(self.extend(request, params))
         else:
@@ -2061,47 +2101,47 @@ class bitfinex(Exchange, ImplicitAPI):
         #
         #      [
         #          [
-        #              95408916206,            # Order ID
-        #              null,                   # Group Order ID
-        #              1653322349926,          # Client Order ID
-        #              "tDOGE:UST",            # Market ID
-        #              1653322349926,          # Created Timestamp in milliseconds
-        #              1653322349927,          # Updated Timestamp in milliseconds
-        #              -10,                    # Amount remaining(Positive means buy, negative means sell)
-        #              -10,                    # Original amount
-        #              "EXCHANGE LIMIT",       # Order type
-        #              null,                   # Previous Order Type
-        #              null,                   # _PLACEHOLDER
-        #              null,                   # _PLACEHOLDER
-        #              0,                      # Flags, see parseOrderFlags()
-        #              "ACTIVE",               # Order Status, see parseOrderStatus()
-        #              null,                   # _PLACEHOLDER
-        #              null,                   # _PLACEHOLDER
-        #              0.11,                   # Price
-        #              0,                      # Average Price
-        #              0,                      # Trailing Price
-        #              0,                      # Auxiliary Limit price(for STOP LIMIT)
-        #              null,                   # _PLACEHOLDER
-        #              null,                   # _PLACEHOLDER
-        #              null,                   # _PLACEHOLDER
-        #              0,                      # Hidden(0 if False, 1 if True)
-        #              0,                      # Placed ID(If another order caused self order to be placed(OCO) self will be that other order's ID)
-        #              null,                   # _PLACEHOLDER
-        #              null,                   # _PLACEHOLDER
-        #              null,                   # _PLACEHOLDER
-        #              "API>BFX",              # Routing, indicates origin of action: BFX, ETHFX, API>BFX, API>ETHFX
-        #              null,                   # _PLACEHOLDER
-        #              null,                   # _PLACEHOLDER
-        #              {"$F7":1}               # additional meta information about the order( $F7 = IS_POST_ONLY(0 if False, 1 if True), $F33 = Leverage(int))
+        #              95408916206,            // Order ID
+        #              null,                   // Group Order ID
+        #              1653322349926,          // Client Order ID
+        #              "tDOGE:UST",            // Market ID
+        #              1653322349926,          // Created Timestamp in milliseconds
+        #              1653322349927,          // Updated Timestamp in milliseconds
+        #              -10,                    // Amount remaining (Positive means buy, negative means sell)
+        #              -10,                    // Original amount
+        #              "EXCHANGE LIMIT",       // Order type
+        #              null,                   // Previous Order Type
+        #              null,                   // _PLACEHOLDER
+        #              null,                   // _PLACEHOLDER
+        #              0,                      // Flags, see parseOrderFlags()
+        #              "ACTIVE",               // Order Status, see parseOrderStatus()
+        #              null,                   // _PLACEHOLDER
+        #              null,                   // _PLACEHOLDER
+        #              0.11,                   // Price
+        #              0,                      // Average Price
+        #              0,                      // Trailing Price
+        #              0,                      // Auxiliary Limit price (for STOP LIMIT)
+        #              null,                   // _PLACEHOLDER
+        #              null,                   // _PLACEHOLDER
+        #              null,                   // _PLACEHOLDER
+        #              0,                      // Hidden (0 if false, 1 if true)
+        #              0,                      // Placed ID (If another order caused this order to be placed (OCO) this will be that other order's ID)
+        #              null,                   // _PLACEHOLDER
+        #              null,                   // _PLACEHOLDER
+        #              null,                   // _PLACEHOLDER
+        #              "API>BFX",              // Routing, indicates origin of action: BFX, ETHFX, API>BFX, API>ETHFX
+        #              null,                   // _PLACEHOLDER
+        #              null,                   // _PLACEHOLDER
+        #              {"$F7":1}               // additional meta information about the order ( $F7 = IS_POST_ONLY (0 if false, 1 if true), $F33 = Leverage (int))
         #          ],
         #      ]
         #
         ordersList = []
         for i in range(0, len(response)):
-            ordersList.append({'result': response[i]})
+            ordersList.append({'result': self.safe_list(response, i)})
         return self.parse_orders(ordersList, market, since, limit)
 
-    def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Order]:
+    def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches information on multiple closed orders made by the user
 
@@ -2117,69 +2157,69 @@ class bitfinex(Exchange, ImplicitAPI):
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         # returns the most recent closed or canceled orders up to circa two weeks ago
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchClosedOrders', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchClosedOrders', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, params)
-        request: dict = {}
+            return self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, paramsPaginate)
+        request = {}
         if since is not None:
             request['start'] = since
         if limit is not None:
             request['limit'] = limit  # default 25, max 2500
-        request, params = self.handle_until_option('end', request, params)
+        requestUntil, paramsUntil = self.handle_until_option('end', request, paramsPaginate)
         market = None
-        response = None
+        response: dict
         if symbol is None:
-            response = self.privatePostAuthROrdersHist(self.extend(request, params))
+            response = self.privatePostAuthROrdersHist(self.extend(requestUntil, paramsUntil))
         else:
             market = self.market(symbol)
-            request['symbol'] = market['id']
-            response = self.privatePostAuthROrdersSymbolHist(self.extend(request, params))
+            requestUntil['symbol'] = market['id']
+            response = self.privatePostAuthROrdersSymbolHist(self.extend(requestUntil, paramsUntil))
         #
         #      [
         #          [
-        #              95412102131,            # Order ID
-        #              null,                   # Group Order ID
-        #              1653325121798,          # Client Order ID
-        #              "tDOGE:UST",            # Market ID
-        #              1653325122000,          # Created Timestamp in milliseconds
-        #              1653325122000,          # Updated Timestamp in milliseconds
-        #              -10,                    # Amount remaining(Positive means buy, negative means sell)
-        #              -10,                    # Original amount
-        #              "EXCHANGE LIMIT",       # Order type
-        #              null,                   # Previous Order Type
-        #              null,                   # Millisecond timestamp of Time-In-Force: automatic order cancellation
-        #              null,                   # _PLACEHOLDER
-        #              "4096",                 # Flags, see parseOrderFlags()
-        #              "POSTONLY CANCELED",    # Order Status, see parseOrderStatus()
-        #              null,                   # _PLACEHOLDER
-        #              null,                   # _PLACEHOLDER
-        #              0.071,                  # Price
-        #              0,                      # Average Price
-        #              0,                      # Trailing Price
-        #              0,                      # Auxiliary Limit price(for STOP LIMIT)
-        #              null,                   # _PLACEHOLDER
-        #              null,                   # _PLACEHOLDER
-        #              null,                   # _PLACEHOLDER
-        #              0,                      # Notify(0 if False, 1 if True)
-        #              0,                      # Hidden(0 if False, 1 if True)
-        #              null,                   # Placed ID(If another order caused self order to be placed(OCO) self will be that other order's ID)
-        #              null,                   # _PLACEHOLDER
-        #              null,                   # _PLACEHOLDER
-        #              "API>BFX",              # Routing, indicates origin of action: BFX, ETHFX, API>BFX, API>ETHFX
-        #              null,                   # _PLACEHOLDER
-        #              null,                   # _PLACEHOLDER
-        #              {"_$F7":1}              # additional meta information about the order( _$F7 = IS_POST_ONLY(0 if False, 1 if True), _$F33 = Leverage(int))
+        #              95412102131,            // Order ID
+        #              null,                   // Group Order ID
+        #              1653325121798,          // Client Order ID
+        #              "tDOGE:UST",            // Market ID
+        #              1653325122000,          // Created Timestamp in milliseconds
+        #              1653325122000,          // Updated Timestamp in milliseconds
+        #              -10,                    // Amount remaining (Positive means buy, negative means sell)
+        #              -10,                    // Original amount
+        #              "EXCHANGE LIMIT",       // Order type
+        #              null,                   // Previous Order Type
+        #              null,                   // Millisecond timestamp of Time-In-Force: automatic order cancellation
+        #              null,                   // _PLACEHOLDER
+        #              "4096",                 // Flags, see parseOrderFlags()
+        #              "POSTONLY CANCELED",    // Order Status, see parseOrderStatus()
+        #              null,                   // _PLACEHOLDER
+        #              null,                   // _PLACEHOLDER
+        #              0.071,                  // Price
+        #              0,                      // Average Price
+        #              0,                      // Trailing Price
+        #              0,                      // Auxiliary Limit price (for STOP LIMIT)
+        #              null,                   // _PLACEHOLDER
+        #              null,                   // _PLACEHOLDER
+        #              null,                   // _PLACEHOLDER
+        #              0,                      // Notify (0 if false, 1 if true)
+        #              0,                      // Hidden (0 if false, 1 if true)
+        #              null,                   // Placed ID (If another order caused this order to be placed (OCO) this will be that other order's ID)
+        #              null,                   // _PLACEHOLDER
+        #              null,                   // _PLACEHOLDER
+        #              "API>BFX",              // Routing, indicates origin of action: BFX, ETHFX, API>BFX, API>ETHFX
+        #              null,                   // _PLACEHOLDER
+        #              null,                   // _PLACEHOLDER
+        #              {"_$F7":1}              // additional meta information about the order ( _$F7 = IS_POST_ONLY (0 if false, 1 if true), _$F33 = Leverage (int))
         #          ]
         #      ]
         #
         ordersList = []
         for i in range(0, len(response)):
-            ordersList.append({'result': response[i]})
+            ordersList.append({'result': self.safe_list(response, i)})
         return self.parse_orders(ordersList, market, since, limit)
 
-    def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all the trades made from a single order
 
@@ -2194,21 +2234,23 @@ class bitfinex(Exchange, ImplicitAPI):
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchOrderTrades() requires a symbol argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        orderId = int(id)
-        request: dict = {
+        orderId = self.parse_to_int(id)
+        request = {
             'id': orderId,
             'symbol': market['id'],
         }
-        # valid for trades upto 10 days old
+        # valid for trades up to 10 days old
         response = self.privatePostAuthROrderSymbolIdTrades(self.extend(request, params))
+        rawTrades = self.to_array(response)
         tradesList = []
-        for i in range(0, len(response)):
-            tradesList.append({'result': response[i]})  # convert to array of dicts to match parseOrder signature
+        for i in range(0, len(rawTrades)):
+            tradesList.append({'result': self.safe_list(rawTrades, i)})  # convert to array of dicts to match parseOrder signature
         return self.parse_trades(tradesList, market, since, limit)
 
-    def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         fetch all trades made by the user
 
@@ -2221,16 +2263,17 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = None
-        request: dict = {
+        request = {
             'end': self.milliseconds(),
         }
         if since is not None:
             request['start'] = since
         if limit is not None:
             request['limit'] = limit  # default 25, max 1000
-        response = None
+        response: dict
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
@@ -2239,10 +2282,10 @@ class bitfinex(Exchange, ImplicitAPI):
             response = self.privatePostAuthRTradesHist(self.extend(request, params))
         tradesList = []
         for i in range(0, len(response)):
-            tradesList.append({'result': response[i]})  # convert to array of dicts to match parseOrder signature
+            tradesList.append({'result': self.safe_list(response, i)})  # convert to array of dicts to match parseOrder signature
         return self.parse_trades(tradesList, market, since, limit)
 
-    def create_deposit_address(self, code: str, params={}) -> DepositAddress:
+    def create_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
         create a currency deposit address
 
@@ -2252,13 +2295,14 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
-        self.load_markets()
-        request: dict = {
+        if self.markets is None:
+            self.load_markets()
+        request = {
             'op_renew': 1,
         }
         return self.fetch_deposit_address(code, self.extend(request, params))
 
-    def fetch_deposit_address(self, code: str, params={}) -> DepositAddress:
+    def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
         fetch the deposit address for a currency associated with self account
 
@@ -2268,43 +2312,45 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `address structure <https://docs.ccxt.com/?id=address-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
         # if not provided explicitly we will try to match using the currency name
-        network = self.safe_string(params, 'network', code)
-        currencyNetworks = self.safe_value(currency, 'networks', {})
-        currencyNetwork = self.safe_value(currencyNetworks, network)
+        networkParam = self.safe_string(params, 'network', code)
+        network = self.safe_string(self.networkAliases, networkParam, networkParam)
+        currencyNetworks = self.safe_dict(currency, 'networks', {})
+        currencyNetwork = self.safe_dict(currencyNetworks, network)
         networkId = self.safe_string(currencyNetwork, 'id')
         if networkId is None:
             raise ArgumentsRequired(self.id + " fetchDepositAddress() could not find a network for '" + code + "'. You can specify it by providing the 'network' value inside params")
         wallet = self.safe_string(params, 'wallet', 'exchange')  # 'exchange', 'margin', 'funding' and also old labels 'exchange', 'trading', 'deposit', respectively
-        params = self.omit(params, 'network', 'wallet')
-        request: dict = {
+        paramsOmitted = self.omit(params, 'network', 'wallet')
+        request = {
             'method': networkId,
             'wallet': wallet,
             'op_renew': 0,  # a value of 1 will generate a new address
         }
-        response = self.privatePostAuthWDepositAddress(self.extend(request, params))
+        response = self.privatePostAuthWDepositAddress(self.extend(request, paramsOmitted))
         #
         #     [
-        #         1582269616687,  # MTS Millisecond Time Stamp of the update
-        #         "acc_dep",  # TYPE Purpose of notification "acc_dep" for account deposit
-        #         null,  # MESSAGE_ID unique ID of the message
-        #         null,  # not documented
+        #         1582269616687, // MTS Millisecond Time Stamp of the update
+        #         "acc_dep", // TYPE Purpose of notification "acc_dep" for account deposit
+        #         null, // MESSAGE_ID unique ID of the message
+        #         null, // not documented
         #         [
-        #             null,  # PLACEHOLDER
-        #             "BITCOIN",  # METHOD Method of deposit
-        #             "BTC",  # CURRENCY_CODE Currency code of new address
-        #             null,  # PLACEHOLDER
-        #             "1BC9PZqpUmjyEB54uggn8TFKj49zSDYzqG",  # ADDRESS
-        #             null,  # POOL_ADDRESS
+        #             null, // PLACEHOLDER
+        #             "BITCOIN", // METHOD Method of deposit
+        #             "BTC", // CURRENCY_CODE Currency code of new address
+        #             null, // PLACEHOLDER
+        #             "1BC9PZqpUmjyEB54uggn8TFKj49zSDYzqG", // ADDRESS
+        #             null, // POOL_ADDRESS
         #         ],
-        #         null,  # CODE null or integer work in progress
-        #         "SUCCESS",  # STATUS Status of the notification, SUCCESS, ERROR, FAILURE
-        #         "success",  # TEXT Text of the notification
+        #         null, // CODE null or integer work in progress
+        #         "SUCCESS", // STATUS Status of the notification, SUCCESS, ERROR, FAILURE
+        #         "success", // TEXT Text of the notification
         #     ]
         #
-        result = self.safe_value(response, 4, [])
+        result = self.safe_list(response, 4, [])
         poolAddress = self.safe_string(result, 5)
         address = self.safe_string(result, 4) if (poolAddress is None) else poolAddress
         tag = None if (poolAddress is None) else self.safe_string(result, 4)
@@ -2317,8 +2363,8 @@ class bitfinex(Exchange, ImplicitAPI):
             'info': response,
         }
 
-    def parse_transaction_status(self, status: Str):
-        statuses: dict = {
+    def parse_transaction_status(self, status: Str) -> Str:
+        statuses = {
             'SUCCESS': 'ok',
             'COMPLETED': 'ok',
             'ERROR': 'failed',
@@ -2333,56 +2379,56 @@ class bitfinex(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
+    def parse_transaction_row(self, transaction: list, currency: Currency = None) -> Transaction:
         #
         # withdraw
         #
         #     [
-        #         1582271520931,  # MTS Millisecond Time Stamp of the update
-        #         "acc_wd-req",  # TYPE Purpose of notification "acc_wd-req" account withdrawal request
-        #         null,  # MESSAGE_ID unique ID of the message
-        #         null,  # not documented
+        #         1582271520931, // MTS Millisecond Time Stamp of the update
+        #         "acc_wd-req", // TYPE Purpose of notification "acc_wd-req" account withdrawal request
+        #         null, // MESSAGE_ID unique ID of the message
+        #         null, // not documented
         #         [
-        #             0,  # WITHDRAWAL_ID Unique Withdrawal ID
-        #             null,  # PLACEHOLDER
-        #             "bitcoin",  # METHOD Method of withdrawal
-        #             null,  # PAYMENT_ID Payment ID if relevant
-        #             "exchange",  # WALLET Sending wallet
-        #             1,  # AMOUNT Amount of Withdrawal less fee
-        #             null,  # PLACEHOLDER
-        #             null,  # PLACEHOLDER
-        #             0.0004,  # WITHDRAWAL_FEE Fee on withdrawal
+        #             0, // WITHDRAWAL_ID Unique Withdrawal ID
+        #             null, // PLACEHOLDER
+        #             "bitcoin", // METHOD Method of withdrawal
+        #             null, // PAYMENT_ID Payment ID if relevant
+        #             "exchange", // WALLET Sending wallet
+        #             1, // AMOUNT Amount of Withdrawal less fee
+        #             null, // PLACEHOLDER
+        #             null, // PLACEHOLDER
+        #             0.0004, // WITHDRAWAL_FEE Fee on withdrawal
         #         ],
-        #         null,  # CODE null or integer Work in progress
-        #         "SUCCESS",  # STATUS Status of the notification, it may vary over time SUCCESS, ERROR, FAILURE
-        #         "Invalid bitcoin address(abcdef)",  # TEXT Text of the notification
+        #         null, // CODE null or integer Work in progress
+        #         "SUCCESS", // STATUS Status of the notification, it may vary over time SUCCESS, ERROR, FAILURE
+        #         "Invalid bitcoin address (abcdef)", // TEXT Text of the notification
         #     ]
         #
         # fetchDepositsWithdrawals
         #
         #     [
-        #         13293039,  # ID
-        #         "ETH",  # CURRENCY
-        #         "ETHEREUM",  # CURRENCY_NAME
+        #         13293039, // ID
+        #         "ETH", // CURRENCY
+        #         "ETHEREUM", // CURRENCY_NAME
         #         null,
         #         null,
-        #         1574175052000,  # MTS_STARTED
-        #         1574181326000,  # MTS_UPDATED
+        #         1574175052000, // MTS_STARTED
+        #         1574181326000, // MTS_UPDATED
         #         null,
         #         null,
-        #         "CANCELED",  # STATUS
+        #         "CANCELED", // STATUS
         #         null,
         #         null,
-        #         -0.24,  # AMOUNT, negative for withdrawals
-        #         -0.00135,  # FEES
+        #         -0.24, // AMOUNT, negative for withdrawals
+        #         -0.00135, // FEES
         #         null,
         #         null,
-        #         "0x38110e0Fc932CB2BE...........",  # DESTINATION_ADDRESS
+        #         "0x38110e0Fc932CB2BE...........", // DESTINATION_ADDRESS
         #         null,
         #         null,
         #         null,
-        #         "0x523ec8945500.....................................",  # TRANSACTION_ID
-        #         "Purchase of 100 pizzas",  # WITHDRAW_TRANSACTION_NOTE, might also be: null
+        #         "0x523ec8945500.....................................", // TRANSACTION_ID
+        #         "Purchase of 100 pizzas", // WITHDRAW_TRANSACTION_NOTE, might also be: null
         #     ]
         #
         transactionLength = len(transaction)
@@ -2400,29 +2446,30 @@ class bitfinex(Exchange, ImplicitAPI):
         network = None
         comment = None
         if transactionLength == 8:
-            data = self.safe_value(transaction, 4, [])
+            data = self.safe_list(transaction, 4, [])
             timestamp = self.safe_integer(transaction, 0)
             if currency is not None:
-                code = currency['code']
+                code = self.safe_string(currency, 'code')
             feeCost = self.safe_string(data, 8)
             if feeCost is not None:
                 feeCost = Precise.string_abs(feeCost)
             amount = self.safe_number(data, 5)
-            id = self.safe_integer(data, 0)
+            withdrawId = self.safe_integer(data, 0)
+            id = withdrawId
             status = 'ok'
-            if id == 0:
+            if withdrawId == 0:
                 id = None
                 status = 'failed'
             tag = self.safe_string(data, 3)
             type = 'withdrawal'
             networkId = self.safe_string(data, 2)
-            network = self.network_id_to_code(networkId.upper())  # withdraw returns in lowercase
+            network = self.network_id_to_code(networkId.upper(), code)  # withdraw returns in lowercase
         elif transactionLength == 22:
             id = self.safe_string(transaction, 0)
             currencyId = self.safe_string(transaction, 1)
             code = self.safe_currency_code(currencyId, currency)
             networkId = self.safe_string(transaction, 2)
-            network = self.network_id_to_code(networkId)
+            network = self.network_id_to_code(networkId, code)
             timestamp = self.safe_integer(transaction, 5)
             updated = self.safe_integer(transaction, 6)
             status = self.parse_transaction_status(self.safe_string(transaction, 9))
@@ -2450,7 +2497,7 @@ class bitfinex(Exchange, ImplicitAPI):
             'status': status,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'address': addressTo,  # self is actually the tag for XRP transfers(the address is missing)
+            'address': addressTo,  # this is actually the tag for XRP transfers (the address is missing)
             'addressFrom': None,
             'addressTo': addressTo,
             'tag': tag,  # refix it properly for the tag from description
@@ -2466,7 +2513,7 @@ class bitfinex(Exchange, ImplicitAPI):
             },
         }
 
-    def fetch_trading_fees(self, params={}) -> TradingFees:
+    def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
         fetch the trading fees for multiple markets
 
@@ -2475,7 +2522,8 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/?id=fee-structure>` indexed by market symbols
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         response = self.privatePostAuthRSummary(params)
         #
         #      Response Spec:
@@ -2520,13 +2568,13 @@ class bitfinex(Exchange, ImplicitAPI):
         #         null,
         #         null,
         #         [
-        #          [0.001, 0.001, 0.001, null, null, 0.0002],
-        #          [0.002, 0.002, 0.002, null, null, 0.00065]
+        #          [ 0.001, 0.001, 0.001, null, null, 0.0002 ],
+        #          [ 0.002, 0.002, 0.002, null, null, 0.00065 ]
         #         ],
         #         [
         #          [
         #              {
-        #              "curr": "Total(USD)",
+        #              "curr": "Total (USD)",
         #              "vol": "0",
         #              "vol_safe": "0",
         #              "vol_maker": "0",
@@ -2538,17 +2586,17 @@ class bitfinex(Exchange, ImplicitAPI):
         #          {},
         #          0
         #         ],
-        #         [null, {}, 0],
+        #         [ null, {}, 0 ],
         #         null,
         #         null,
-        #         {leo_lev: "0", leo_amount_avg: "0"}
+        #         { leo_lev: "0", leo_amount_avg: "0" }
         #     ]
         #
-        result: dict = {}
-        fiat = self.safe_value(self.options, 'fiat', {})
-        feeData = self.safe_value(response, 4, [])
-        makerData = self.safe_value(feeData, 0, [])
-        takerData = self.safe_value(feeData, 1, [])
+        result = {}
+        fiat = self.safe_dict(self.options, 'fiat', {})
+        feeData = self.safe_list(response, 4, [])
+        makerData = self.safe_list(feeData, 0, [])
+        takerData = self.safe_list(feeData, 1, [])
         makerFee = self.safe_number(makerData, 0)
         makerFeeFiat = self.safe_number(makerData, 2)
         makerFeeDeriv = self.safe_number(makerData, 5)
@@ -2556,7 +2604,7 @@ class bitfinex(Exchange, ImplicitAPI):
         takerFeeFiat = self.safe_number(takerData, 2)
         takerFeeDeriv = self.safe_number(takerData, 5)
         for i in range(0, len(self.symbols)):
-            symbol = self.symbols[i]
+            symbol = self.safe_string(self.symbols, i, '')
             market = self.market(symbol)
             fee = {
                 'info': response,
@@ -2564,10 +2612,12 @@ class bitfinex(Exchange, ImplicitAPI):
                 'percentage': True,
                 'tierBased': True,
             }
-            if market['quote'] in fiat:
+            quote = self.safe_string(market, 'quote')
+            fiatQuote = self.safe_string(fiat, quote)
+            if fiatQuote is not None:
                 fee['maker'] = makerFeeFiat
                 fee['taker'] = takerFeeFiat
-            elif market['contract']:
+            elif self.safe_bool(market, 'contract', False):
                 fee['maker'] = makerFeeDeriv
                 fee['taker'] = takerFeeDeriv
             else:  # TODO check if stable coin
@@ -2576,7 +2626,7 @@ class bitfinex(Exchange, ImplicitAPI):
             result[symbol] = fee
         return result
 
-    def fetch_deposits_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params={}) -> List[Transaction]:
+    def fetch_deposits_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
         fetch history of deposits and withdrawals
 
@@ -2589,51 +2639,59 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a list of `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         currency = None
-        request: dict = {}
+        request = {}
         if since is not None:
             request['start'] = since
         if limit is not None:
             request['limit'] = limit  # max 1000
-        response = None
+        response: List
         if code is not None:
             currency = self.currency(code)
             request['currency'] = currency['id']
-            response = self.privatePostAuthRMovementsCurrencyHist(self.extend(request, params))
+            currencyMovements = self.privatePostAuthRMovementsCurrencyHist(self.extend(request, params))
+            response = self.to_array(currencyMovements)
         else:
-            response = self.privatePostAuthRMovementsHist(self.extend(request, params))
+            movements = self.privatePostAuthRMovementsHist(self.extend(request, params))
+            response = self.to_array(movements)
         #
         #     [
         #         [
-        #             13293039,  # ID
-        #             "ETH",  # CURRENCY
-        #             "ETHEREUM",  # CURRENCY_NAME
+        #             13293039, // ID
+        #             "ETH", // CURRENCY
+        #             "ETHEREUM", // CURRENCY_NAME
         #             null,
         #             null,
-        #             1574175052000,  # MTS_STARTED
-        #             1574181326000,  # MTS_UPDATED
+        #             1574175052000, // MTS_STARTED
+        #             1574181326000, // MTS_UPDATED
         #             null,
         #             null,
-        #             "CANCELED",  # STATUS
+        #             "CANCELED", // STATUS
         #             null,
         #             null,
-        #             -0.24,  # AMOUNT, negative for withdrawals
-        #             -0.00135,  # FEES
+        #             -0.24, // AMOUNT, negative for withdrawals
+        #             -0.00135, // FEES
         #             null,
         #             null,
-        #             "0x38110e0Fc932CB2BE...........",  # DESTINATION_ADDRESS
+        #             "0x38110e0Fc932CB2BE...........", // DESTINATION_ADDRESS
         #             null,
         #             null,
         #             null,
-        #             "0x523ec8945500.....................................",  # TRANSACTION_ID
-        #             "Purchase of 100 pizzas",  # WITHDRAW_TRANSACTION_NOTE, might also be: null
+        #             "0x523ec8945500.....................................", // TRANSACTION_ID
+        #             "Purchase of 100 pizzas", // WITHDRAW_TRANSACTION_NOTE, might also be: null
         #         ]
         #     ]
         #
-        return self.parse_transactions(response, currency, since, limit)
+        result = []
+        for i in range(0, len(response)):
+            row = self.safe_list(response, i, [])
+            result.append(self.parse_transaction_row(row, currency))
+        sorted = self.sort_by(result, 'timestamp')
+        return self.filter_by_currency_since_limit(sorted, self.safe_string(currency, 'code'), since, limit)
 
-    def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params={}) -> Transaction:
+    def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
 
@@ -2642,24 +2700,27 @@ class bitfinex(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
+        tag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
         self.check_address(address)
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         currency = self.currency(code)
         # if not provided explicitly we will try to match using the currency name
-        network = self.safe_string(params, 'network', code)
-        params = self.omit(params, 'network')
-        currencyNetworks = self.safe_value(currency, 'networks', {})
-        currencyNetwork = self.safe_value(currencyNetworks, network)
+        networkParam = self.safe_string(paramsWithdrawTag, 'network', code)
+        network = self.safe_string(self.networkAliases, networkParam, networkParam)
+        paramsOmitted = self.omit(paramsWithdrawTag, 'network')
+        currencyNetworks = self.safe_dict(currency, 'networks', {})
+        currencyNetwork = self.safe_dict(currencyNetworks, network)
         networkId = self.safe_string(currencyNetwork, 'id')
         if networkId is None:
             raise ArgumentsRequired(self.id + " withdraw() could not find a network for '" + code + "'. You can specify it by providing the 'network' value inside params")
-        wallet = self.safe_string(params, 'wallet', 'exchange')  # 'exchange', 'margin', 'funding' and also old labels 'exchange', 'trading', 'deposit', respectively
-        params = self.omit(params, 'network', 'wallet')
-        request: dict = {
+        wallet = self.safe_string(paramsOmitted, 'wallet', 'exchange')  # 'exchange', 'margin', 'funding' and also old labels 'exchange', 'trading', 'deposit', respectively
+        paramsOmitted2 = self.omit(paramsOmitted, 'network', 'wallet')
+        request = {
             'method': networkId,
             'wallet': wallet,
             'amount': self.number_to_string(amount),
@@ -2667,31 +2728,31 @@ class bitfinex(Exchange, ImplicitAPI):
         }
         if tag is not None:
             request['payment_id'] = tag
-        withdrawOptions = self.safe_value(self.options, 'withdraw', {})
+        withdrawOptions = self.safe_dict(self.options, 'withdraw', {})
         includeFee = self.safe_bool(withdrawOptions, 'includeFee', False)
         if includeFee:
             request['fee_deduct'] = 1
-        response = self.privatePostAuthWWithdraw(self.extend(request, params))
+        response = self.privatePostAuthWWithdraw(self.extend(request, paramsOmitted2))
         #
         #     [
-        #         1582271520931,  # MTS Millisecond Time Stamp of the update
-        #         "acc_wd-req",  # TYPE Purpose of notification "acc_wd-req" account withdrawal request
-        #         null,  # MESSAGE_ID unique ID of the message
-        #         null,  # not documented
+        #         1582271520931, // MTS Millisecond Time Stamp of the update
+        #         "acc_wd-req", // TYPE Purpose of notification "acc_wd-req" account withdrawal request
+        #         null, // MESSAGE_ID unique ID of the message
+        #         null, // not documented
         #         [
-        #             0,  # WITHDRAWAL_ID Unique Withdrawal ID
-        #             null,  # PLACEHOLDER
-        #             "bitcoin",  # METHOD Method of withdrawal
-        #             null,  # PAYMENT_ID Payment ID if relevant
-        #             "exchange",  # WALLET Sending wallet
-        #             1,  # AMOUNT Amount of Withdrawal less fee
-        #             null,  # PLACEHOLDER
-        #             null,  # PLACEHOLDER
-        #             0.0004,  # WITHDRAWAL_FEE Fee on withdrawal
+        #             0, // WITHDRAWAL_ID Unique Withdrawal ID
+        #             null, // PLACEHOLDER
+        #             "bitcoin", // METHOD Method of withdrawal
+        #             null, // PAYMENT_ID Payment ID if relevant
+        #             "exchange", // WALLET Sending wallet
+        #             1, // AMOUNT Amount of Withdrawal less fee
+        #             null, // PLACEHOLDER
+        #             null, // PLACEHOLDER
+        #             0.0004, // WITHDRAWAL_FEE Fee on withdrawal
         #         ],
-        #         null,  # CODE null or integer Work in progress
-        #         "SUCCESS",  # STATUS Status of the notification, it may vary over time SUCCESS, ERROR, FAILURE
-        #         "Invalid bitcoin address(abcdef)",  # TEXT Text of the notification
+        #         null, // CODE null or integer Work in progress
+        #         "SUCCESS", // STATUS Status of the notification, it may vary over time SUCCESS, ERROR, FAILURE
+        #         "Invalid bitcoin address (abcdef)", // TEXT Text of the notification
         #     ]
         #
         # in case of failure:
@@ -2704,18 +2765,18 @@ class bitfinex(Exchange, ImplicitAPI):
         #
         statusMessage = self.safe_string(response, 0)
         if statusMessage == 'error':
-            feedback = self.id + ' ' + response
+            feedback = self.id + ' ' + self.json(response)
             message = self.safe_string(response, 2, '')
-            # same message v1
+            # same message as in v1
             self.throw_exactly_matched_exception(self.exceptions['exact'], message, feedback)
             self.throw_broadly_matched_exception(self.exceptions['broad'], message, feedback)
             raise ExchangeError(feedback)  # unknown message
         text = self.safe_string(response, 7)
         if text != 'success':
             self.throw_broadly_matched_exception(self.exceptions['broad'], text, text)
-        return self.parse_transaction(response, currency)
+        return self.parse_transaction_row(response, currency)
 
-    def fetch_positions(self, symbols: Strings = None, params={}) -> List[Position]:
+    def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
         fetch all open positions
 
@@ -2725,32 +2786,33 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `position structure <https://docs.ccxt.com/?id=position-structure>`
         """
-        self.load_markets()
-        symbols = self.market_symbols(symbols)
+        if self.markets is None:
+            self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
         response = self.privatePostAuthRPositions(params)
         #
         #     [
         #         [
-        #             "tBTCUSD",  # SYMBOL
-        #             "ACTIVE",  # STATUS
-        #             0.0195,  # AMOUNT
-        #             8565.0267019,  # BASE_PRICE
-        #             0,  # MARGIN_FUNDING
-        #             0,  # MARGIN_FUNDING_TYPE
-        #             -0.33455568705000516,  # PL
-        #             -0.0003117550117425625,  # PL_PERC
-        #             7045.876419249083,  # PRICE_LIQ
-        #             3.0673001895895604,  # LEVERAGE
-        #             null,  # _PLACEHOLDER
-        #             142355652,  # POSITION_ID
-        #             1574002216000,  # MTS_CREATE
-        #             1574002216000,  # MTS_UPDATE
-        #             null,  # _PLACEHOLDER
-        #             0,  # TYPE
-        #             null,  # _PLACEHOLDER
-        #             0,  # COLLATERAL
-        #             0,  # COLLATERAL_MIN
-        #             # META
+        #             "tBTCUSD", // SYMBOL
+        #             "ACTIVE", // STATUS
+        #             0.0195, // AMOUNT
+        #             8565.0267019, // BASE_PRICE
+        #             0, // MARGIN_FUNDING
+        #             0, // MARGIN_FUNDING_TYPE
+        #             -0.33455568705000516, // PL
+        #             -0.0003117550117425625, // PL_PERC
+        #             7045.876419249083, // PRICE_LIQ
+        #             3.0673001895895604, // LEVERAGE
+        #             null, // _PLACEHOLDER
+        #             142355652, // POSITION_ID
+        #             1574002216000, // MTS_CREATE
+        #             1574002216000, // MTS_UPDATE
+        #             null, // _PLACEHOLDER
+        #             0, // TYPE
+        #             null, // _PLACEHOLDER
+        #             0, // COLLATERAL
+        #             0, // COLLATERAL_MIN
+        #             // META
         #             {
         #                 "reason":"TRADE",
         #                 "order_id":34271018124,
@@ -2762,34 +2824,35 @@ class bitfinex(Exchange, ImplicitAPI):
         #         ]
         #     ]
         #
+        rawPositions = self.to_array(response)
         positionsList = []
-        for i in range(0, len(response)):
-            positionsList.append({'result': response[i]})
-        return self.parse_positions(positionsList, symbols)
+        for i in range(0, len(rawPositions)):
+            positionsList.append({'result': self.safe_list(rawPositions, i)})
+        return self.parse_positions(positionsList, symbolsNormalized)
 
-    def parse_position(self, position: dict, market: Market = None):
+    def parse_position(self, position: dict, market: Market = None) -> Position:
         #
         #    [
-        #        "tBTCUSD",                    # SYMBOL
-        #        "ACTIVE",                     # STATUS
-        #        0.0195,                       # AMOUNT
-        #        8565.0267019,                 # BASE_PRICE
-        #        0,                            # MARGIN_FUNDING
-        #        0,                            # MARGIN_FUNDING_TYPE
-        #        -0.33455568705000516,         # PL
-        #        -0.0003117550117425625,       # PL_PERC
-        #        7045.876419249083,            # PRICE_LIQ
-        #        3.0673001895895604,           # LEVERAGE
-        #        null,                         # _PLACEHOLDER
-        #        142355652,                    # POSITION_ID
-        #        1574002216000,                # MTS_CREATE
-        #        1574002216000,                # MTS_UPDATE
-        #        null,                         # _PLACEHOLDER
-        #        0,                            # TYPE
-        #        null,                         # _PLACEHOLDER
-        #        0,                            # COLLATERAL
-        #        0,                            # COLLATERAL_MIN
-        #        # META
+        #        "tBTCUSD",                    // SYMBOL
+        #        "ACTIVE",                     // STATUS
+        #        0.0195,                       // AMOUNT
+        #        8565.0267019,                 // BASE_PRICE
+        #        0,                            // MARGIN_FUNDING
+        #        0,                            // MARGIN_FUNDING_TYPE
+        #        -0.33455568705000516,         // PL
+        #        -0.0003117550117425625,       // PL_PERC
+        #        7045.876419249083,            // PRICE_LIQ
+        #        3.0673001895895604,           // LEVERAGE
+        #        null,                         // _PLACEHOLDER
+        #        142355652,                    // POSITION_ID
+        #        1574002216000,                // MTS_CREATE
+        #        1574002216000,                // MTS_UPDATE
+        #        null,                         // _PLACEHOLDER
+        #        0,                            // TYPE
+        #        null,                         // _PLACEHOLDER
+        #        0,                            // COLLATERAL
+        #        0,                            // COLLATERAL_MIN
+        #        // META
         #        {
         #            "reason": "TRADE",
         #            "order_id": 34271018124,
@@ -2837,35 +2900,44 @@ class bitfinex(Exchange, ImplicitAPI):
             'takeProfitPrice': None,
         })
 
-    def nonce(self):
+    def nonce(self) -> int:
         return self.milliseconds()
 
-    def sign(self, path, api='public', method='GET', params={}, headers=None, body=None):
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
         request = '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
-        if api == 'v1':
-            request = api + request
+        if apiName == 'v1':
+            request = 'v1' + request
         else:
             request = self.version + request
-        url = self.urls['api'][api] + '/' + request
-        if api == 'public':
-            if query:
+        apiUrl = self.safe_string(self.urls['api'], apiName)
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = apiUrl + '/' + request
+        requestBody = None
+        requestHeaders = None
+        if apiName == 'public':
+            if len(query) > 0:
                 url += '?' + self.urlencode(query)
-        if api == 'private':
+        if apiName == 'private':
             self.check_required_credentials()
-            nonce = str(self.nonce())
-            body = self.json(query)
-            auth = '/api/' + request + nonce + body
+            # bitfinex rejects a nonce that is not greater than the previous one for the key (error 10114)
+            nonce = str(self.incrementing_nonce())
+            requestBody = self.json(query)
+            auth = '/api/' + request + nonce + requestBody
             signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha384)
-            headers = {
+            requestHeaders = {
                 'bfx-nonce': nonce,
                 'bfx-apikey': self.apiKey,
                 'bfx-signature': signature,
                 'Content-Type': 'application/json',
             }
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        bodyResolved = requestBody
+        headersResolved = requestHeaders
+        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
 
-    def handle_errors(self, statusCode, statusText, url, method, headers, body, response, requestHeaders, requestBody):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         # ["error", 11010, "ratelimit: error"]
         if response is not None:
             if not isinstance(response, list):
@@ -2874,11 +2946,9 @@ class bitfinex(Exchange, ImplicitAPI):
                 self.throw_exactly_matched_exception(self.exceptions['exact'], message, feedback)
                 self.throw_broadly_matched_exception(self.exceptions['broad'], message, feedback)
                 raise ExchangeError(self.id + ' ' + body)
-        elif response == '':
-            raise ExchangeError(self.id + ' returned empty response')
-        if statusCode == 429:
+        if code == 429:
             raise RateLimitExceeded(self.id + ' ' + body)
-        if statusCode == 500:
+        if code == 500:
             # See https://docs.bitfinex.com/docs/abbreviations-glossary#section-errorinfo-codes
             errorCode = self.safe_string(response, 1, '')
             errorText = self.safe_string(response, 2, '')
@@ -2886,10 +2956,12 @@ class bitfinex(Exchange, ImplicitAPI):
             self.throw_broadly_matched_exception(self.exceptions['broad'], errorText, feedback)
             self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
             self.throw_exactly_matched_exception(self.exceptions['exact'], errorText, feedback)
-            raise ExchangeError(self.id + ' ' + errorText + '(#' + errorCode + ')')
-        return response
+            raise ExchangeError(self.id + ' ' + errorText + ' (#' + errorCode + ')')
+        if response is None:
+            return None
+        return True
 
-    def parse_ledger_entry_type(self, type: Str):
+    def parse_ledger_entry_type(self, type: Str) -> Str:
         if type is None:
             return None
         elif type.find('fee') >= 0 or type.find('charged') >= 0:
@@ -2911,15 +2983,15 @@ class bitfinex(Exchange, ImplicitAPI):
         #
         #     [
         #         [
-        #             2531822314,  # ID: Ledger identifier
-        #             "USD",  # CURRENCY: The symbol of the currency(ex. "BTC")
-        #             null,  # PLACEHOLDER
-        #             1573521810000,  # MTS: Timestamp in milliseconds
-        #             null,  # PLACEHOLDER
-        #             0.01644445,  # AMOUNT: Amount of funds moved
-        #             0,  # BALANCE: New balance
-        #             null,  # PLACEHOLDER
-        #             "Settlement @ 185.79 on wallet margin"  # DESCRIPTION: Description of ledger transaction
+        #             2531822314, // ID: Ledger identifier
+        #             "USD", // CURRENCY: The symbol of the currency (ex. "BTC")
+        #             null, // PLACEHOLDER
+        #             1573521810000, // MTS: Timestamp in milliseconds
+        #             null, // PLACEHOLDER
+        #             0.01644445, // AMOUNT: Amount of funds moved
+        #             0, // BALANCE: New balance
+        #             null, // PLACEHOLDER
+        #             "Settlement @ 185.79 on wallet margin" // DESCRIPTION: Description of ledger transaction
         #         ]
         #     ]
         #
@@ -2928,7 +3000,7 @@ class bitfinex(Exchange, ImplicitAPI):
         id = self.safe_string(itemList, 0)
         currencyId = self.safe_string(itemList, 1)
         code = self.safe_currency_code(currencyId, currency)
-        currency = self.safe_currency(currencyId, currency)
+        currencyResolved = self.safe_currency(currencyId, currency)
         timestamp = self.safe_integer(itemList, 3)
         amount = self.safe_number(itemList, 5)
         after = self.safe_number(itemList, 6)
@@ -2953,9 +3025,9 @@ class bitfinex(Exchange, ImplicitAPI):
             'after': after,
             'status': None,
             'fee': None,
-        }, currency)
+        }, currencyResolved)
 
-    def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params={}) -> List[LedgerEntry]:
+    def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
         fetch the history of changes, actions done by the user or operations that altered the balance of the user
 
@@ -2969,47 +3041,46 @@ class bitfinex(Exchange, ImplicitAPI):
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: a `ledger structure <https://docs.ccxt.com/?id=ledger-entry-structure>`
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchLedger', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchLedger', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_dynamic('fetchLedger', code, since, limit, params, 2500)
+            return self.fetch_paginated_call_dynamic('fetchLedger', code, since, limit, paramsPaginate, 2500)
         currency = None
-        request: dict = {}
+        request = {}
         if since is not None:
             request['start'] = since
         if limit is not None:
             request['limit'] = limit
-        request, params = self.handle_until_option('end', request, params)
-        response = None
+        requestUntil, paramsUntil = self.handle_until_option('end', request, paramsPaginate)
+        response: dict
         if code is not None:
             currency = self.currency(code)
-            request['currency'] = currency['id']
-            response = self.privatePostAuthRLedgersCurrencyHist(self.extend(request, params))
+            requestUntil['currency'] = currency['id']
+            response = self.privatePostAuthRLedgersCurrencyHist(self.extend(requestUntil, paramsUntil))
         else:
-            response = self.privatePostAuthRLedgersHist(self.extend(request, params))
+            response = self.privatePostAuthRLedgersHist(self.extend(requestUntil, paramsUntil))
         #
         #     [
         #         [
-        #             2531822314,  # ID: Ledger identifier
-        #             "USD",  # CURRENCY: The symbol of the currency(ex. "BTC")
-        #             null,  # PLACEHOLDER
-        #             1573521810000,  # MTS: Timestamp in milliseconds
-        #             null,  # PLACEHOLDER
-        #             0.01644445,  # AMOUNT: Amount of funds moved
-        #             0,  # BALANCE: New balance
-        #             null,  # PLACEHOLDER
-        #             "Settlement @ 185.79 on wallet margin"  # DESCRIPTION: Description of ledger transaction
+        #             2531822314, // ID: Ledger identifier
+        #             "USD", // CURRENCY: The symbol of the currency (ex. "BTC")
+        #             null, // PLACEHOLDER
+        #             1573521810000, // MTS: Timestamp in milliseconds
+        #             null, // PLACEHOLDER
+        #             0.01644445, // AMOUNT: Amount of funds moved
+        #             0, // BALANCE: New balance
+        #             null, // PLACEHOLDER
+        #             "Settlement @ 185.79 on wallet margin" // DESCRIPTION: Description of ledger transaction
         #         ]
         #     ]
         #
         ledgerObjects = []
         for i in range(0, len(response)):
-            item = response[i]
-            ledgerObjects.append({'result': item})
+            ledgerObjects.append({'result': self.safe_list(response, i)})
         return self.parse_ledger(ledgerObjects, currency, since, limit)
 
-    def fetch_funding_rates(self, symbols: Strings = None, params={}) -> FundingRates:
+    def fetch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
         """
         fetch the current funding rate for multiple symbols
 
@@ -3021,9 +3092,10 @@ class bitfinex(Exchange, ImplicitAPI):
         """
         if symbols is None:
             raise ArgumentsRequired(self.id + ' fetchFundingRates() requires a symbols argument')
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         marketIds = self.market_ids(symbols)
-        request: dict = {
+        request = {
             'keys': ','.join(marketIds),
         }
         response = self.publicGetStatusDeriv(self.extend(request, params))
@@ -3057,9 +3129,15 @@ class bitfinex(Exchange, ImplicitAPI):
         #       ]
         #   ]
         #
-        return self.parse_funding_rates(response, symbols)
+        fundingRates = {}
+        fundingRows = self.to_array(response)
+        for i in range(0, len(fundingRows)):
+            rateSymbol = self.safe_symbol(self.safe_string(self.safe_list(fundingRows, i, []), 0))
+            if rateSymbol is not None:
+                fundingRates[rateSymbol] = self.parse_funding_rate_row(self.safe_list(fundingRows, i, []))
+        return self.index_by(self.filter_by_array(fundingRates, 'symbol', symbols, False), 'symbol')
 
-    def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params={}):
+    def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
         """
         fetches historical funding rate prices
 
@@ -3075,19 +3153,19 @@ class bitfinex(Exchange, ImplicitAPI):
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a symbol argument')
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchFundingRateHistory', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_deterministic('fetchFundingRateHistory', symbol, since, limit, '8h', params, 5000)
+            return self.fetch_paginated_call_deterministic('fetchFundingRateHistory', symbol, since, limit, '8h', paramsPaginate, 5000)
         market = self.market(symbol)
-        request: dict = {
+        request = {
             'symbol': market['id'],
         }
         if since is not None:
             request['start'] = since
-        request, params = self.handle_until_option('end', request, params)
-        response = self.publicGetStatusDerivSymbolHist(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('end', request, paramsPaginate)
+        response = self.publicGetStatusDerivSymbolHist(self.extend(requestUntil, paramsUntil))
         #
         #   [
         #       [
@@ -3118,11 +3196,11 @@ class bitfinex(Exchange, ImplicitAPI):
         #       ]
         #   ]
         #
+        rawRatesData = self.to_array(response)
         rates = []
-        for i in range(0, len(response)):
-            fr = response[i]
-            rate = self.parse_funding_rate_history(fr, market)
-            rates.append(rate)
+        for i in range(0, len(rawRatesData)):
+            fr = rawRatesData[i]
+            rates.append(self.parse_funding_rate_history_row(fr, market))
         reversedArray = []
         rawRates = self.filter_by_symbol_since_limit(rates, symbol, since, limit)
         ratesLength = len(rawRates)
@@ -3132,7 +3210,7 @@ class bitfinex(Exchange, ImplicitAPI):
             reversedArray.append(valueAtIndex)
         return reversedArray
 
-    def parse_funding_rate(self, contract, market: Market = None) -> FundingRate:
+    def parse_funding_rate_row(self, contract: list, market: Market = None) -> FundingRate:
         #
         #       [
         #          "tBTCF0:USTF0",
@@ -3165,7 +3243,6 @@ class bitfinex(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(contract, 1)
         nextFundingTimestamp = self.safe_integer(contract, 8)
         return {
-            'info': contract,
             'symbol': self.safe_symbol(marketId, market),
             'markPrice': self.safe_number(contract, 15),
             'indexPrice': self.safe_number(contract, 3),
@@ -3183,9 +3260,10 @@ class bitfinex(Exchange, ImplicitAPI):
             'previousFundingTimestamp': None,
             'previousFundingDatetime': None,
             'interval': None,
+            'info': contract,
         }
 
-    def parse_funding_rate_history(self, contract, market: Market = None):
+    def parse_funding_rate_history_row(self, contract: object, market: Market = None) -> FundingRateHistory:
         #
         # [
         #     1691165494000,
@@ -3214,28 +3292,15 @@ class bitfinex(Exchange, ImplicitAPI):
         # ]
         #
         timestamp = self.safe_integer(contract, 0)
-        nextFundingTimestamp = self.safe_integer(contract, 7)
         return {
             'info': contract,
             'symbol': self.safe_symbol(None, market),
-            'markPrice': self.safe_number(contract, 14),
-            'indexPrice': self.safe_number(contract, 2),
-            'interestRate': None,
-            'estimatedSettlePrice': None,
+            'fundingRate': self.safe_number(contract, 11),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'fundingRate': self.safe_number(contract, 11),
-            'fundingTimestamp': None,
-            'fundingDatetime': None,
-            'nextFundingRate': self.safe_number(contract, 8),
-            'nextFundingTimestamp': nextFundingTimestamp,
-            'nextFundingDatetime': self.iso8601(nextFundingTimestamp),
-            'previousFundingRate': None,
-            'previousFundingTimestamp': None,
-            'previousFundingDatetime': None,
         }
 
-    def fetch_open_interests(self, symbols: Strings = None, params={}):
+    def fetch_open_interests(self, symbols: Strings = None, params: dict = {}) -> OpenInterests:
         """
         Retrieves the open interest for a list of symbols
 
@@ -3245,48 +3310,56 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: exchange specific parameters
         :returns dict[]: a list of `open interest structures <https://docs.ccxt.com/?id=open-interest-structure>`
         """
-        self.load_markets()
-        symbols = self.market_symbols(symbols)
+        if self.markets is None:
+            self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
         marketIds = ['ALL']
-        if symbols is not None:
-            marketIds = self.market_ids(symbols)
-        request: dict = {
+        if symbolsNormalized is not None:
+            marketIds = self.market_ids(symbolsNormalized)
+        request = {
             'keys': ','.join(marketIds),
         }
         response = self.publicGetStatusDeriv(self.extend(request, params))
         #
         #     [
         #         [
-        #             "tXRPF0:USTF0",  # market id
-        #             1706256986000,   # millisecond timestamp
+        #             "tXRPF0:USTF0",  // market id
+        #             1706256986000,   // millisecond timestamp
         #             null,
-        #             0.512705,        # derivative mid price
-        #             0.512395,        # underlying spot mid price
+        #             0.512705,        // derivative mid price
+        #             0.512395,        // underlying spot mid price
         #             null,
-        #             37671483.04,     # insurance fund balance
+        #             37671483.04,     // insurance fund balance
         #             null,
-        #             1706284800000,   # timestamp of next funding
-        #             0.00002353,      # accrued funding for next period
-        #             317,             # next funding step
+        #             1706284800000,   // timestamp of next funding
+        #             0.00002353,      // accrued funding for next period
+        #             317,             // next funding step
         #             null,
-        #             0,               # current funding
-        #             null,
-        #             null,
-        #             0.5123016,       # mark price
+        #             0,               // current funding
         #             null,
         #             null,
-        #             2233562.03115,   # open interest in contracts
+        #             0.5123016,       // mark price
+        #             null,
+        #             null,
+        #             2233562.03115,   // open interest in contracts
         #             null,
         #             null,
         #             null,
-        #             0.0005,          # average spread without funding payment
-        #             0.0025           # funding payment cap
+        #             0.0005,          // average spread without funding payment
+        #             0.0025           // funding payment cap
         #         ]
         #     ]
         #
-        return self.parse_open_interests(response, symbols)
+        openInterests = {}
+        interestRows = self.to_array(response)
+        for i in range(0, len(interestRows)):
+            interestSymbol = self.safe_symbol(self.safe_string(self.safe_list(interestRows, i, []), 0), None, None, 'swap')
+            if interestSymbol is not None:
+                interestRow = self.safe_list(interestRows, i, [])
+                openInterests[interestSymbol] = self.parse_open_interest_row(interestRow)
+        return self.index_by(self.filter_by_array(openInterests, 'symbol', symbolsNormalized, False), 'symbol')
 
-    def fetch_open_interest(self, symbol: str, params={}):
+    def fetch_open_interest(self, symbol: str, params: dict = {}) -> OpenInterest:
         """
         retrieves the open interest of a contract trading pair
 
@@ -3296,46 +3369,47 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: exchange specific parameters
         :returns dict: an `open interest structure <https://docs.ccxt.com/?id=open-interest-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        request: dict = {
+        request = {
             'keys': market['id'],
         }
         response = self.publicGetStatusDeriv(self.extend(request, params))
         #
         #     [
         #         [
-        #             "tXRPF0:USTF0",  # market id
-        #             1706256986000,   # millisecond timestamp
+        #             "tXRPF0:USTF0",  // market id
+        #             1706256986000,   // millisecond timestamp
         #             null,
-        #             0.512705,        # derivative mid price
-        #             0.512395,        # underlying spot mid price
+        #             0.512705,        // derivative mid price
+        #             0.512395,        // underlying spot mid price
         #             null,
-        #             37671483.04,     # insurance fund balance
+        #             37671483.04,     // insurance fund balance
         #             null,
-        #             1706284800000,   # timestamp of next funding
-        #             0.00002353,      # accrued funding for next period
-        #             317,             # next funding step
+        #             1706284800000,   // timestamp of next funding
+        #             0.00002353,      // accrued funding for next period
+        #             317,             // next funding step
         #             null,
-        #             0,               # current funding
-        #             null,
-        #             null,
-        #             0.5123016,       # mark price
+        #             0,               // current funding
         #             null,
         #             null,
-        #             2233562.03115,   # open interest in contracts
+        #             0.5123016,       // mark price
+        #             null,
+        #             null,
+        #             2233562.03115,   // open interest in contracts
         #             null,
         #             null,
         #             null,
-        #             0.0005,          # average spread without funding payment
-        #             0.0025           # funding payment cap
+        #             0.0005,          // average spread without funding payment
+        #             0.0025           // funding payment cap
         #         ]
         #     ]
         #
-        oi = self.safe_list(response, 0)
-        return self.parse_open_interest(oi, market)
+        oi = self.safe_list(response, 0, [])
+        return self.parse_open_interest_row(oi, market)
 
-    def fetch_open_interest_history(self, symbol: str, timeframe='1m', since: Int = None, limit: Int = None, params={}):
+    def fetch_open_interest_history(self, symbol: str, timeframe='1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[OpenInterest]:
         """
         retrieves the open interest history of a currency
 
@@ -3343,116 +3417,122 @@ class bitfinex(Exchange, ImplicitAPI):
 
         :param str symbol: unified CCXT market symbol
         :param str timeframe: the time period of each row of data, not used by bitfinex
-        :param int [since]: the time in ms of the earliest record to retrieve unix timestamp
+        :param int [since]: the time in ms of the earliest record to retrieve as a unix timestamp
         :param int [limit]: the number of records in the response
         :param dict [params]: exchange specific parameters
-        :param int [params.until]: the time in ms of the latest record to retrieve unix timestamp
+        :param int [params.until]: the time in ms of the latest record to retrieve as a unix timestamp
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns: An array of `open interest structures <https://docs.ccxt.com/?id=open-interest-structure>`
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOpenInterestHistory', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOpenInterestHistory', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_deterministic('fetchOpenInterestHistory', symbol, since, limit, '8h', params, 5000)
+            return self.fetch_paginated_call_deterministic('fetchOpenInterestHistory', symbol, since, limit, '8h', paramsPaginate, 5000)
         market = self.market(symbol)
-        request: dict = {
+        request = {
             'symbol': market['id'],
         }
         if since is not None:
             request['start'] = since
         if limit is not None:
             request['limit'] = limit
-        request, params = self.handle_until_option('end', request, params)
-        response = self.publicGetStatusDerivSymbolHist(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('end', request, paramsPaginate)
+        response = self.publicGetStatusDerivSymbolHist(self.extend(requestUntil, paramsUntil))
         #
         #     [
         #         [
-        #             1706295191000,       # timestamp
+        #             1706295191000,       // timestamp
         #             null,
-        #             42152.425382,        # derivative mid price
-        #             42133,               # spot mid price
+        #             42152.425382,        // derivative mid price
+        #             42133,               // spot mid price
         #             null,
-        #             37671589.7853521,    # insurance fund balance
+        #             37671589.7853521,    // insurance fund balance
         #             null,
-        #             1706313600000,       # timestamp of next funding
-        #             0.00018734,          # accrued funding for next period
-        #             3343,                # next funding step
+        #             1706313600000,       // timestamp of next funding
+        #             0.00018734,          // accrued funding for next period
+        #             3343,                // next funding step
         #             null,
-        #             0.00007587,          # current funding
-        #             null,
-        #             null,
-        #             42134.1,             # mark price
+        #             0.00007587,          // current funding
         #             null,
         #             null,
-        #             5775.20348804,       # open interest number of contracts
+        #             42134.1,             // mark price
+        #             null,
+        #             null,
+        #             5775.20348804,       // open interest number of contracts
         #             null,
         #             null,
         #             null,
-        #             0.0005,              # average spread without funding payment
-        #             0.0025               # funding payment cap
+        #             0.0005,              // average spread without funding payment
+        #             0.0025               // funding payment cap
         #         ],
         #     ]
         #
-        return self.parse_open_interests_history(response, market, since, limit)
+        interests = []
+        historyRows = self.to_array(response)
+        for i in range(0, len(historyRows)):
+            historyRow = self.safe_list(historyRows, i, [])
+            interests.append(self.parse_open_interest_row(historyRow, market))
+        sortedInterests = self.sort_by(interests, 'timestamp')
+        return self.filter_by_symbol_since_limit(sortedInterests, self.safe_string(market, 'symbol'), since, limit)
 
-    def parse_open_interest(self, interest, market: Market = None):
+    def parse_open_interest_row(self, interest: list, market: Market = None) -> OpenInterest:
         #
         # fetchOpenInterest:
         #
         #     [
-        #         "tXRPF0:USTF0",  # market id
-        #         1706256986000,   # millisecond timestamp
+        #         "tXRPF0:USTF0",  // market id
+        #         1706256986000,   // millisecond timestamp
         #         null,
-        #         0.512705,        # derivative mid price
-        #         0.512395,        # underlying spot mid price
+        #         0.512705,        // derivative mid price
+        #         0.512395,        // underlying spot mid price
         #         null,
-        #         37671483.04,     # insurance fund balance
+        #         37671483.04,     // insurance fund balance
         #         null,
-        #         1706284800000,   # timestamp of next funding
-        #         0.00002353,      # accrued funding for next period
-        #         317,             # next funding step
+        #         1706284800000,   // timestamp of next funding
+        #         0.00002353,      // accrued funding for next period
+        #         317,             // next funding step
         #         null,
-        #         0,               # current funding
-        #         null,
-        #         null,
-        #         0.5123016,       # mark price
+        #         0,               // current funding
         #         null,
         #         null,
-        #         2233562.03115,   # open interest in contracts
+        #         0.5123016,       // mark price
+        #         null,
+        #         null,
+        #         2233562.03115,   // open interest in contracts
         #         null,
         #         null,
         #         null,
-        #         0.0005,          # average spread without funding payment
-        #         0.0025           # funding payment cap
+        #         0.0005,          // average spread without funding payment
+        #         0.0025           // funding payment cap
         #     ]
         #
         # fetchOpenInterestHistory:
         #
         #     [
-        #         1706295191000,       # timestamp
+        #         1706295191000,       // timestamp
         #         null,
-        #         42152.425382,        # derivative mid price
-        #         42133,               # spot mid price
+        #         42152.425382,        // derivative mid price
+        #         42133,               // spot mid price
         #         null,
-        #         37671589.7853521,    # insurance fund balance
+        #         37671589.7853521,    // insurance fund balance
         #         null,
-        #         1706313600000,       # timestamp of next funding
-        #         0.00018734,          # accrued funding for next period
-        #         3343,                # next funding step
+        #         1706313600000,       // timestamp of next funding
+        #         0.00018734,          // accrued funding for next period
+        #         3343,                // next funding step
         #         null,
-        #         0.00007587,          # current funding
-        #         null,
-        #         null,
-        #         42134.1,             # mark price
+        #         0.00007587,          // current funding
         #         null,
         #         null,
-        #         5775.20348804,       # open interest number of contracts
+        #         42134.1,             // mark price
+        #         null,
+        #         null,
+        #         5775.20348804,       // open interest number of contracts
         #         null,
         #         null,
         #         null,
-        #         0.0005,              # average spread without funding payment
-        #         0.0025               # funding payment cap
+        #         0.0005,              // average spread without funding payment
+        #         0.0025               // funding payment cap
         #     ]
         #
         interestLength = len(interest)
@@ -3468,7 +3548,7 @@ class bitfinex(Exchange, ImplicitAPI):
             'info': interest,
         }, market)
 
-    def fetch_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params={}):
+    def fetch_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
         """
         retrieves the public liquidations of a trading pair
 
@@ -3482,19 +3562,19 @@ class bitfinex(Exchange, ImplicitAPI):
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict: an array of `liquidation structures <https://docs.ccxt.com/?id=liquidation-structure>`
         """
-        self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchLiquidations', 'paginate')
+        if self.markets is None:
+            self.load_markets()
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchLiquidations', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_deterministic('fetchLiquidations', symbol, since, limit, '8h', params, 500)
+            return self.fetch_paginated_call_deterministic('fetchLiquidations', symbol, since, limit, '8h', paramsPaginate, 500)
         market = self.market(symbol)
-        request: dict = {}
+        request = {}
         if since is not None:
             request['start'] = since
         if limit is not None:
             request['limit'] = limit
-        request, params = self.handle_until_option('end', request, params)
-        response = self.publicGetLiquidationsHist(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('end', request, paramsPaginate)
+        response = self.publicGetLiquidationsHist(self.extend(requestUntil, paramsUntil))
         #
         #     [
         #         [
@@ -3515,28 +3595,33 @@ class bitfinex(Exchange, ImplicitAPI):
         #         ],
         #     ]
         #
-        return self.parse_liquidations(response, market, since, limit)
+        liquidationsParsed = []
+        liquidationRows = self.to_array(response)
+        for i in range(0, len(liquidationRows)):
+            liquidationsParsed.append(self.parse_liquidation_row(self.safe_list(liquidationRows, i, []), market))
+        sortedLiquidations = self.sort_by(liquidationsParsed, 'timestamp')
+        return self.filter_by_symbol_since_limit(sortedLiquidations, self.safe_string(market, 'symbol'), since, limit)
 
-    def parse_liquidation(self, liquidation, market: Market = None):
+    def parse_liquidation_row(self, liquidation: list, market: Market = None) -> Liquidation:
         #
         #     [
         #         [
         #             "pos",
-        #             171085137,       # position id
-        #             1706395919788,   # timestamp
+        #             171085137,       // position id
+        #             1706395919788,   // timestamp
         #             null,
-        #             "tAVAXF0:USTF0",  # market id
-        #             -8,              # amount in contracts
-        #             32.868,          # base price
+        #             "tAVAXF0:USTF0", // market id
+        #             -8,              // amount in contracts
+        #             32.868,          // base price
         #             null,
         #             1,
         #             1,
         #             null,
-        #             33.255           # acquired price
+        #             33.255           // acquired price
         #         ]
         #     ]
         #
-        entry = liquidation[0]
+        entry = self.safe_list(liquidation, 0)
         timestamp = self.safe_integer(entry, 2)
         marketId = self.safe_string(entry, 4)
         contracts = Precise.string_abs(self.safe_string(entry, 5))
@@ -3544,7 +3629,9 @@ class bitfinex(Exchange, ImplicitAPI):
         baseValue = Precise.string_mul(contracts, contractSize)
         price = self.safe_string(entry, 11)
         sideFlag = self.safe_integer(entry, 8)
-        side = 'buy' if (sideFlag == 1) else 'sell'
+        side = 'sell'
+        if sideFlag == 1:
+            side = 'buy'
         return self.safe_liquidation({
             'info': entry,
             'symbol': self.safe_symbol(marketId, market, None, 'contract'),
@@ -3558,7 +3645,7 @@ class bitfinex(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
         })
 
-    def set_margin(self, symbol: str, amount: float, params={}) -> MarginModification:
+    def set_margin(self, symbol: str, amount: float, params: dict = {}) -> MarginModification:
         """
         either adds or reduces margin in a swap position in order to set the margin to a specific value
 
@@ -3569,11 +3656,12 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: parameters specific to the exchange API endpoint
         :returns dict: A `margin structure <https://github.com/ccxt/ccxt/wiki/Manual#add-margin-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        if not market['swap']:
+        if not self.safe_bool(market, 'swap', False):
             raise NotSupported(self.id + ' setMargin() only support swap markets')
-        request: dict = {
+        request = {
             'symbol': market['id'],
             'collateral': self.parse_to_numeric(amount),
         }
@@ -3586,9 +3674,9 @@ class bitfinex(Exchange, ImplicitAPI):
         #     ]
         #
         data = self.safe_value(response, 0)
-        return self.parse_margin_modification(data, market)
+        return self.parse_margin_modification_row(data, market)
 
-    def parse_margin_modification(self, data, market=None) -> MarginModification:
+    def parse_margin_modification_row(self, data: list, market: Market = None) -> MarginModification:
         #
         # setMargin
         #
@@ -3598,11 +3686,13 @@ class bitfinex(Exchange, ImplicitAPI):
         #         ]
         #     ]
         #
-        marginStatusRaw = data[0]
-        marginStatus = 'ok' if (marginStatusRaw == 1) else 'failed'
+        marginStatusRaw = self.safe_integer(data, 0)
+        marginStatus = 'failed'
+        if marginStatusRaw == 1:
+            marginStatus = 'ok'
         return {
             'info': data,
-            'symbol': market['symbol'],
+            'symbol': self.safe_string(market, 'symbol'),
             'type': None,
             'marginMode': 'isolated',
             'amount': None,
@@ -3613,7 +3703,7 @@ class bitfinex(Exchange, ImplicitAPI):
             'datetime': None,
         }
 
-    def fetch_order(self, id: str, symbol: Str = None, params={}):
+    def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         fetches information on an order made by the user
 
@@ -3625,12 +3715,13 @@ class bitfinex(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
-        request: dict = {
+        if self.markets is None:
+            self.load_markets()
+        request = {
             'id': [self.parse_to_numeric(id)],
         }
         market = None
-        response = None
+        response: dict
         if symbol is None:
             response = self.privatePostAuthROrders(self.extend(request, params))
         else:
@@ -3679,7 +3770,7 @@ class bitfinex(Exchange, ImplicitAPI):
         newOrder = {'result': order}
         return self.parse_order(newOrder, market)
 
-    def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params={}):
+    def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
         edit a trade order
 
@@ -3701,14 +3792,16 @@ class bitfinex(Exchange, ImplicitAPI):
         :param float [params.trailingAmount]: *swap only* the quote amount to trail away from the current market price
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        self.load_markets()
+        if self.markets is None:
+            self.load_markets()
         market = self.market(symbol)
-        request: dict = {
+        request = {
             'id': self.parse_to_numeric(id),
         }
         if amount is not None:
             amountString = self.amount_to_precision(symbol, amount)
-            amountString = amountString if (side == 'buy') else Precise.string_neg(amountString)
+            if side != 'buy':
+                amountString = Precise.string_neg(amountString)
             request['amount'] = amountString
         triggerPrice = self.safe_string_2(params, 'stopPrice', 'triggerPrice')
         trailingAmount = self.safe_string(params, 'trailingAmount')
@@ -3719,19 +3812,21 @@ class bitfinex(Exchange, ImplicitAPI):
         if trailingAmount is not None:
             request['price_trailing'] = trailingAmount
         elif triggerPrice is not None:
-            # request['price'] is taken for stop orders
+            # request['price'] is taken as triggerPrice for stop orders
             request['price'] = self.price_to_precision(symbol, triggerPrice)
             if type == 'limit':
                 request['price_aux_limit'] = self.price_to_precision(symbol, price)
-        postOnly = (postOnlyParam or (timeInForce == 'PO'))
+        postOnly = ((postOnlyParam) or (timeInForce == 'PO'))
         if (type != 'market') and (triggerPrice is None):
             request['price'] = self.price_to_precision(symbol, price)
         # flag values may be summed to combine flags
         flags = 0
-        if postOnly:
-            flags = self.sum(flags, 4096)
-        if reduceOnly:
-            flags = self.sum(flags, 1024)
+        if postOnly and reduceOnly:
+            flags = 5120
+        elif postOnly:
+            flags = 4096
+        elif reduceOnly:
+            flags = 1024
         if flags != 0:
             request['flags'] = flags
         if clientOrderId is not None:
@@ -3739,8 +3834,8 @@ class bitfinex(Exchange, ImplicitAPI):
         leverage = self.safe_integer_2(params, 'leverage', 'lev')
         if leverage is not None:
             request['lev'] = leverage
-        params = self.omit(params, ['triggerPrice', 'stopPrice', 'timeInForce', 'postOnly', 'reduceOnly', 'trailingAmount', 'clientOrderId', 'leverage'])
-        response = self.privatePostAuthWOrderUpdate(self.extend(request, params))
+        paramsOmitted = self.omit(params, ['triggerPrice', 'stopPrice', 'timeInForce', 'postOnly', 'reduceOnly', 'trailingAmount', 'clientOrderId', 'leverage'])
+        response = self.privatePostAuthWOrderUpdate(self.extend(request, paramsOmitted))
         #
         #     [
         #         1706845376402,
@@ -3786,11 +3881,11 @@ class bitfinex(Exchange, ImplicitAPI):
         #         "Submitting update to exchange limit buy order for 0.0002 BTC."
         #     ]
         #
-        status = self.safe_string(response, 6)
+        status = self.safe_string(response, 6, '')
         if status != 'SUCCESS':
-            errorCode = response[5]
-            errorText = response[7]
-            raise ExchangeError(self.id + ' ' + response[6] + ': ' + errorText + '(#' + errorCode + ')')
+            errorCode = self.safe_string(response, 5, '')
+            errorText = self.safe_string(response, 7, '')
+            raise ExchangeError(self.id + ' ' + status + ': ' + errorText + ' (#' + errorCode + ')')
         order = self.safe_list(response, 4, [])
         newOrder = {'result': order}
         return self.parse_order(newOrder, market)

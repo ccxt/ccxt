@@ -7,158 +7,232 @@
 
 package ccxt
 
-func (this *IndependentreserveCore) PublicGetGetValidPrimaryCurrencyCodes(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetValidPrimaryCurrencyCodes", args...)
+// PublicGetGetValidPrimaryCurrencyCodes returns a channel that yields a JSON array.
+func (this *Independentreserve) PublicGetGetValidPrimaryCurrencyCodes(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetValidPrimaryCurrencyCodes", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetValidSecondaryCurrencyCodes(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetValidSecondaryCurrencyCodes", args...)
+// PublicGetGetValidSecondaryCurrencyCodes returns a channel that yields a JSON array.
+func (this *Independentreserve) PublicGetGetValidSecondaryCurrencyCodes(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetValidSecondaryCurrencyCodes", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetValidLimitOrderTypes(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetValidLimitOrderTypes", args...)
+// PublicGetGetValidLimitOrderTypes returns a channel that yields a JSON array.
+func (this *Independentreserve) PublicGetGetValidLimitOrderTypes(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetValidLimitOrderTypes", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetValidMarketOrderTypes(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetValidMarketOrderTypes", args...)
+// PublicGetGetValidMarketOrderTypes returns a channel that yields a JSON array.
+func (this *Independentreserve) PublicGetGetValidMarketOrderTypes(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetValidMarketOrderTypes", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetValidOrderTypes(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetValidOrderTypes", args...)
+// PublicGetGetValidOrderTypes returns a channel that yields a JSON array.
+func (this *Independentreserve) PublicGetGetValidOrderTypes(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetValidOrderTypes", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetValidTransactionTypes(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetValidTransactionTypes", args...)
+// PublicGetGetValidTransactionTypes returns a channel that yields a JSON array.
+func (this *Independentreserve) PublicGetGetValidTransactionTypes(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetValidTransactionTypes", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetMarketSummary(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetMarketSummary", args...)
+// PublicGetGetMarketSummary returns a channel that yields a JSON object.
+func (this *Independentreserve) PublicGetGetMarketSummary(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetMarketSummary", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetOrderBook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetOrderBook", args...)
+// PublicGetGetOrderBook returns a channel that yields a JSON object.
+func (this *Independentreserve) PublicGetGetOrderBook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetOrderBook", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetAllOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetAllOrders", args...)
+// PublicGetGetAllOrders returns a channel that yields a JSON object.
+func (this *Independentreserve) PublicGetGetAllOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetAllOrders", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetTradeHistorySummary(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetTradeHistorySummary", args...)
+// PublicGetGetTradeHistorySummary returns a channel that yields a JSON object.
+func (this *Independentreserve) PublicGetGetTradeHistorySummary(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetTradeHistorySummary", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetRecentTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetRecentTrades", args...)
+// PublicGetGetRecentTrades returns a channel that yields a JSON object.
+func (this *Independentreserve) PublicGetGetRecentTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetRecentTrades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetFxRates(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetFxRates", args...)
+// PublicGetGetFxRates returns a channel that yields a JSON array.
+func (this *Independentreserve) PublicGetGetFxRates(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetFxRates", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetOrderMinimumVolumes(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetOrderMinimumVolumes", args...)
+// PublicGetGetOrderMinimumVolumes returns a channel that yields a JSON object.
+func (this *Independentreserve) PublicGetGetOrderMinimumVolumes(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetOrderMinimumVolumes", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetCryptoWithdrawalFees(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetCryptoWithdrawalFees", args...)
+// PublicGetGetDepositFees returns a channel that yields a JSON array.
+func (this *Independentreserve) PublicGetGetDepositFees(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetDepositFees", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetCryptoWithdrawalFees2(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetCryptoWithdrawalFees2", args...)
+// PublicGetGetFiatWithdrawalFees returns a channel that yields a JSON array.
+func (this *Independentreserve) PublicGetGetFiatWithdrawalFees(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetFiatWithdrawalFees", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetNetworks(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetNetworks", args...)
+// PublicGetGetCryptoWithdrawalFees returns a channel that yields a JSON object.
+func (this *Independentreserve) PublicGetGetCryptoWithdrawalFees(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetCryptoWithdrawalFees", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PublicGetGetPrimaryCurrencyConfig2(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetPrimaryCurrencyConfig2", args...)
+// PublicGetGetCryptoWithdrawalFees2 returns a channel that yields a JSON array.
+func (this *Independentreserve) PublicGetGetCryptoWithdrawalFees2(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetCryptoWithdrawalFees2", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostGetOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetOpenOrders", args...)
+// PublicGetGetNetworks returns a channel that yields a JSON array.
+func (this *Independentreserve) PublicGetGetNetworks(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetNetworks", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostGetClosedOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetClosedOrders", args...)
+// PublicGetGetPrimaryCurrencyConfig2 returns a channel that yields a JSON array.
+func (this *Independentreserve) PublicGetGetPrimaryCurrencyConfig2(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetPrimaryCurrencyConfig2", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostGetClosedFilledOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetClosedFilledOrders", args...)
+// PrivatePostGetOpenOrders returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostGetOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetOpenOrders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostGetOrderDetails(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetOrderDetails", args...)
+// PrivatePostGetClosedOrders returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostGetClosedOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetClosedOrders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostGetAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetAccounts", args...)
+// PrivatePostGetClosedFilledOrders returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostGetClosedFilledOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetClosedFilledOrders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostGetTransactions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetTransactions", args...)
+// PrivatePostGetOrderDetails returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostGetOrderDetails(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetOrderDetails", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostGetFiatBankAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetFiatBankAccounts", args...)
+// PrivatePostGetAccounts returns a channel that yields a JSON array.
+func (this *Independentreserve) PrivatePostGetAccounts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetAccounts", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostGetDigitalCurrencyDepositAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetDigitalCurrencyDepositAddress", args...)
+// PrivatePostGetTransactions returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostGetTransactions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetTransactions", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostGetDigitalCurrencyDepositAddress2(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetDigitalCurrencyDepositAddress2", args...)
+// PrivatePostGetFiatBankAccounts returns a channel that yields a JSON array.
+func (this *Independentreserve) PrivatePostGetFiatBankAccounts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetFiatBankAccounts", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostGetDigitalCurrencyDepositAddresses(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetDigitalCurrencyDepositAddresses", args...)
+// PrivatePostGetDigitalCurrencyDepositAddress returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostGetDigitalCurrencyDepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetDigitalCurrencyDepositAddress", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostGetDigitalCurrencyDepositAddresses2(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetDigitalCurrencyDepositAddresses2", args...)
+// PrivatePostGetDigitalCurrencyDepositAddress2 returns a channel that yields a JSON array.
+func (this *Independentreserve) PrivatePostGetDigitalCurrencyDepositAddress2(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetDigitalCurrencyDepositAddress2", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostGetTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetTrades", args...)
+// PrivatePostGetDigitalCurrencyDepositAddresses returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostGetDigitalCurrencyDepositAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetDigitalCurrencyDepositAddresses", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostGetBrokerageFees(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetBrokerageFees", args...)
+// PrivatePostGetDigitalCurrencyDepositAddresses2 returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostGetDigitalCurrencyDepositAddresses2(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetDigitalCurrencyDepositAddresses2", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostGetDigitalCurrencyWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetDigitalCurrencyWithdrawal", args...)
+// PrivatePostGetTrades returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostGetTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetTrades", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostPlaceLimitOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPlaceLimitOrder", args...)
+// PrivatePostGetTradesByOrder returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostGetTradesByOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetTradesByOrder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostPlaceMarketOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPlaceMarketOrder", args...)
+// PrivatePostGetBrokerageFees returns a channel that yields a JSON array.
+func (this *Independentreserve) PrivatePostGetBrokerageFees(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("GetBrokerageFees", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostCancelOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelOrder", args...)
+// PrivatePostGetDigitalCurrencyWithdrawal returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostGetDigitalCurrencyWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetDigitalCurrencyWithdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostSynchDigitalCurrencyDepositAddressWithBlockchain(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSynchDigitalCurrencyDepositAddressWithBlockchain", args...)
+// PrivatePostGetFiatWithdrawal returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostGetFiatWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetFiatWithdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostRequestFiatWithdrawal(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRequestFiatWithdrawal", args...)
+// PrivatePostGetDepositLimits returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostGetDepositLimits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetDepositLimits", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostWithdrawFiatCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdrawFiatCurrency", args...)
+// PrivatePostGetWithdrawalLimits returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostGetWithdrawalLimits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("GetWithdrawalLimits", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostWithdrawDigitalCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdrawDigitalCurrency", args...)
+// PrivatePostPlaceLimitOrder returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostPlaceLimitOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("PlaceLimitOrder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndependentreserveCore) PrivatePostWithdrawCrypto(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdrawCrypto", args...)
+// PrivatePostPlaceMarketOrder returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostPlaceMarketOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("PlaceMarketOrder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostCancelOrder returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostCancelOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("CancelOrder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostCancelOrders returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostCancelOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("CancelOrders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostSynchDigitalCurrencyDepositAddressWithBlockchain returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostSynchDigitalCurrencyDepositAddressWithBlockchain(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("SynchDigitalCurrencyDepositAddressWithBlockchain", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostRequestFiatWithdrawal returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostRequestFiatWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("RequestFiatWithdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostWithdrawFiatCurrency returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostWithdrawFiatCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("WithdrawFiatCurrency", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostWithdrawDigitalCurrency returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostWithdrawDigitalCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("WithdrawDigitalCurrency", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostWithdrawCrypto returns a channel that yields a JSON object.
+func (this *Independentreserve) PrivatePostWithdrawCrypto(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("WithdrawCrypto", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

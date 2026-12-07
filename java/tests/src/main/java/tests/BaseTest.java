@@ -1,0 +1,708 @@
+package tests;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
+
+import io.github.ccxt.BaseExchange;
+import io.github.ccxt.Exchange;
+import io.github.ccxt.base.Functions;
+import io.github.ccxt.base.JsonHelper;
+
+public class BaseTest {
+
+    public int TRUNCATE = Exchange.TRUNCATE;
+    public int DECIMAL_PLACES = Exchange.DECIMAL_PLACES;
+    public int ROUND = Exchange.ROUND;
+    public int ROUND_UP = Exchange.ROUND_UP;
+    public int ROUND_DOWN = Exchange.ROUND_DOWN;
+    public int SIGNIFICANT_DIGITS = Exchange.SIGNIFICANT_DIGITS;
+    public int TICK_SIZE = Exchange.TICK_SIZE;
+    public int NO_PADDING = Exchange.NO_PADDING;
+    public int PAD_WITH_ZERO = Exchange.PAD_WITH_ZERO;
+
+    public static void Assert(Object condition2, Object message2) {
+        boolean condition = true;
+
+        if (condition2 == null) {
+            condition = false;
+        } else if (condition2 instanceof Boolean) {
+            condition = (Boolean) condition2;
+        }
+
+        String message = (message2 != null) ? message2.toString() : null;
+
+        if (!condition) {
+            String errorMessage = "Assertion failed";
+            if (message != null) {
+                errorMessage += ": " + message;
+            } else {
+                // errorMessage += ".";
+            }
+            throw new RuntimeException(errorMessage);
+        }
+    }
+
+    public static void Assert(Object condition2) {
+        Assert(condition2, null);
+    }
+
+    // Equal methods
+
+    public static void AssertDeepEqual(
+        Exchange exchange,
+        Object skippedProperties,
+        Object method,
+        Object a,
+        Object b
+    ) {
+        Assert(
+            Objects.equals(Functions.json(a), Functions.json(b)),
+            "two dicts do not match: " + Functions.json(a) + " != " + Functions.json(b) + method
+        );
+    }
+
+    // TestMain helpers
+
+    public static boolean getCliArgValue(Object option) {
+        String optionStr = (String) option;
+        String[] args = Main.args;
+        for (String arg : args) {
+            if (arg.equals(optionStr)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static void dump(Object... messObjects) {
+        StringBuilder sb = new StringBuilder();
+        // join with spaces like console.log / print do in the other lanes:
+        // glued args broke the [INFO] TESTING <exchange> <method> markers that
+        // run-tests.js diffs on RUNTEST_TIMED_OUT, so the java lane reported a
+        // phantom ".java{symbol=null,.method" instead of the stalled methods
+        for (Object obj : messObjects) {
+            if (sb.length() > 0) {
+                sb.append(' ');
+            }
+            sb.append(obj);
+        }
+        System.out.println(sb.toString());
+    }
+
+    public static void exitScript(int code) {
+        System.exit(code);
+    }
+
+    public boolean isSync() {
+        return false;
+    }
+
+    public boolean isWindows() {
+        return System.getProperty("os.name").toLowerCase().contains("win");
+    }
+
+    public boolean isAmd64() {
+        String arch = System.getProperty("os.arch").toLowerCase();
+        return arch.contains("amd64") || arch.contains("x86_64");
+    }
+
+    public String exceptionMessage(Object e) {
+        // Walk the cause chain — reflection wraps the real exception in
+        // InvocationTargetException → CompletionException → ..., so the
+        // surface message alone usually hides the real exchange/parser error.
+        // The 4-frame stack tail at the end pinpoints opaque JDK exceptions
+        // (IndexOutOfBoundsException, NullPointerException) that have no message.
+        if (!(e instanceof Throwable)) return String.valueOf(e);
+        Throwable cur = (Throwable) e;
+        StringBuilder sb = new StringBuilder();
+        int depth = 0;
+        Throwable deepest = cur;
+        while (cur != null && depth < 5) {
+            if (depth > 0) sb.append(" → caused by: ");
+            sb.append("[").append(cur.getClass().getSimpleName()).append("] ");
+            sb.append(String.valueOf(cur.getMessage()));
+            deepest = cur;
+            cur = cur.getCause();
+            depth++;
+        }
+        if (deepest != null && deepest.getStackTrace() != null) {
+            StackTraceElement[] st = deepest.getStackTrace();
+            int shown = 0;
+            for (int i = 0; i < st.length && shown < 4; i++) {
+                String fr = st[i].toString();
+                if (fr.startsWith("java.base/jdk.internal") || fr.startsWith("java.base/java.util.Objects")) continue;
+                sb.append(" @ ").append(fr);
+                shown++;
+            }
+        }
+        return sb.toString();
+    }
+
+    public static CompletableFuture<Void> close(Object exchange) {
+        // do nothing
+        return CompletableFuture.completedFuture(null);
+    }
+
+    public static BaseExchange setFetchResponse(Object exchange2, Object response) {
+        // BaseExchange, not Exchange — prediction venues don't extend the crypto tier
+        var exchange = (BaseExchange) exchange2;
+        exchange.setFetchResponse(response);
+        return exchange;
+    }
+
+    public static BaseExchange setFetchResponseByUrl(Object exchange2, Object responsesByUrl) {
+        var exchange = (BaseExchange) exchange2;
+        exchange.setFetchResponseByUrl(responsesByUrl);
+        return exchange;
+    }
+
+    public static Object setupWsMockTransport(Object exchange2, Object url) {
+        // put the ws client for the given url into an "already connected" state
+        // with a transport stub, so watch* methods never open a real socket;
+        // everything above the socket (subscriptions, futures, caches, message
+        // routing) runs unmodified
+        // block sleeps synchronously for the rest of the run — joining a
+        // delayed future inside a ForkJoinPool worker can steal the pending
+        // watch task onto the injector's own stack and deadlock the test
+        BaseExchange.syncSleep = true;
+        var exchange = (BaseExchange) exchange2;
+        var client = exchange.client(url);
+        client.startedConnecting = true;
+        client.isMock = true;
+        client.isConnected = true;
+        client.connected.complete(true);
+        return exchange;
+    }
+
+    public static void injectWsMessage(Object exchange2, Object url, Object message) {
+        // feed one already-json-parsed frame into the exchange's ws message
+        // handler - the same entry point the real transport invokes
+        var exchange = (BaseExchange) exchange2;
+        var client = exchange.client(url);
+        try {
+            client.dispatchMessage(message);
+        } catch (Exception e) {
+            // mirror the real transport (WsClient.onMessage): a handler that throws must
+            // fail the pending watch futures, otherwise the watch side of the static test
+            // joins forever and the whole suite hangs instead of reporting the error
+            System.err.println("[STATIC_WS] handleMessage threw on injected frame: " + e);
+            e.printStackTrace();
+            client.reject(e);
+        }
+    }
+
+    public static List<Object> getWsSentMessages(Object exchange2, Object url) {
+        // the frames the exchange sent over the mocked transport, already parsed
+        var exchange = (BaseExchange) exchange2;
+        var client = exchange.client(url);
+        return client.mockSentMessages;
+    }
+
+    public static boolean wsClientHasPendingFutures(Object exchange2, Object url) {
+        // whether the watch flow is currently awaiting a message - the frame
+        // injector polls this instead of relying on a fixed head-start sleep
+        var exchange = (BaseExchange) exchange2;
+        var client = exchange.client(url);
+        return !((java.util.Map<?, ?>) client.futures).isEmpty();
+    }
+
+    private static final java.util.Set<Object> wsCompletedClients =
+        java.util.Collections.synchronizedSet(new java.util.HashSet<Object>());
+
+    public static void markWsTestCompleted(Object exchange2, Object url) {
+        // the watch side of a static ws test flags completion here so the
+        // frame injector's rejection loop knows it can stop
+        var exchange = (BaseExchange) exchange2;
+        var client = exchange.client(url);
+        wsCompletedClients.add(client);
+    }
+
+    public static boolean isWsTestCompleted(Object exchange2, Object url) {
+        var exchange = (BaseExchange) exchange2;
+        var client = exchange.client(url);
+        return wsCompletedClients.contains(client);
+    }
+
+    public static void rejectPendingWsFutures(Object exchange2, Object url) {
+        // reject any futures the injected frames did not resolve, so a broken
+        // fixture fails the test instead of hanging it; resolved futures are
+        // already removed from the futures map, so only pending ones remain
+        var exchange = (BaseExchange) exchange2;
+        var client = exchange.client(url);
+        client.reject(new io.github.ccxt.errors.ExchangeError("static ws test: the injected messages did not resolve the watch future"));
+    }
+
+    @SuppressWarnings("unchecked")
+    public static CompletableFuture<Object> callExchangeMethodDynamicallySync(
+        Object exchange,
+        Object methodName2,
+        Object... args
+    ) throws Exception {
+        throw new Exception("Not implemented");
+    }
+
+    // JSON fixtures carry ids as bare numbers; a String-typed parameter takes the decimal text.
+    private static Object coerceArg(Class<?> target, Object value) {
+        if (value instanceof Number && target == String.class) {
+            return (value instanceof Long || value instanceof Integer) ? String.valueOf(value) : java.math.BigDecimal.valueOf(((Number) value).doubleValue()).toPlainString();
+        }
+        // JSON numbers parse as Integer/Double; typed Long/Double slots take the widened value
+        if (value instanceof Number n && target == Long.class) {
+            return n.longValue();
+        }
+        if (value instanceof Number n && target == Double.class) {
+            return n.doubleValue();
+        }
+        return value;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static CompletableFuture<Object> callExchangeMethodDynamically(
+        Object exchange,
+        Object methodName2,
+        Object args
+    ) throws Exception {
+        var methodName = (String) methodName2;
+        List<Object> realArgs;
+
+//        if (args.length == 0) {
+//            realArgs = new ArrayList<>();
+//        } else {
+//            realArgs = (List<Object>) args[0];
+//        }
+
+        if (args == null) {
+            realArgs = new ArrayList<>();
+        } else {
+            List<Object> args2 = (List<Object>) args;
+            realArgs = args2;
+        }
+        Method method = null;
+
+        Class<?> clazz = exchange.getClass();
+
+        // Every exchange method has ONE typed signature returning a CompletableFuture; the
+        // typed-surface defaults of the same name return sync values. Take the future-returning
+        // method with the fewest parameters that still takes every argument.
+        Method fallback = null;
+        for (Method m : clazz.getMethods()) {
+            if (!m.getName().equals(methodName) || m.isBridge()) continue;
+            int n = m.getParameterCount();
+            if (!(m.isVarArgs() ? realArgs.size() >= n - 1 : n >= realArgs.size())) continue;
+            if (!CompletableFuture.class.isAssignableFrom(m.getReturnType())) {
+                if (fallback == null) fallback = m;
+                continue;
+            }
+            if (method == null || n < method.getParameterCount()) method = m;
+        }
+        if (method == null) method = fallback;
+
+        if (method == null) {
+            throw new NoSuchMethodException(methodName);
+        }
+
+        method.setAccessible(true);
+
+        Class<?>[] parameterTypes = method.getParameterTypes();
+
+        Object[] invokeArgs;
+
+        if (method.isVarArgs()) {
+            int fixedCount = parameterTypes.length - 1; // last is the vararg array type
+
+            // fill fixed args
+            invokeArgs = new Object[parameterTypes.length];
+            for (int i = 0; i < fixedCount; i++) {
+                invokeArgs[i] = coerceArg(parameterTypes[i], (i < realArgs.size()) ? realArgs.get(i) : null);
+            }
+
+            // pack remaining args into an array for the varargs parameter
+            Class<?> varArgArrayType = parameterTypes[parameterTypes.length - 1]; // e.g., Object[]
+            Class<?> componentType = varArgArrayType.getComponentType();          // e.g., Object
+
+            int varCount = Math.max(0, realArgs.size() - fixedCount);
+            Object varArgArray = java.lang.reflect.Array.newInstance(componentType, varCount);
+            for (int j = 0; j < varCount; j++) {
+                java.lang.reflect.Array.set(varArgArray, j, realArgs.get(fixedCount + j));
+            }
+
+            invokeArgs[parameterTypes.length - 1] = varArgArray;
+
+        } else {
+            // omitted trailing arguments: null (TS undefined), a params bag gets the TS default {}
+            invokeArgs = new Object[parameterTypes.length];
+            for (int i = 0; i < parameterTypes.length; i++) {
+                if (i >= realArgs.size() && parameterTypes[i] == Map.class) {
+                    invokeArgs[i] = new java.util.HashMap<String, Object>();
+                } else {
+                    invokeArgs[i] = coerceArg(parameterTypes[i], (i < realArgs.size()) ? realArgs.get(i) : null);
+                }
+            }
+        }
+
+        Object result = method.invoke(exchange, invokeArgs);
+
+        if (result instanceof CompletableFuture<?>) {
+            // isolate the join from the ForkJoinPool: joining a common-pool
+            // future from a common-pool worker lets the pool "help" by
+            // stealing queued tasks (helpAsyncBlocker) onto the caller's
+            // stack — in the ws static test harness the watch side could
+            // steal the frame-injector task and deadlock beneath it. the
+            // wrapper joins on a dedicated plain thread and hands back a
+            // future whose executor is not the common pool, so joining it
+            // never steals anything.
+            CompletableFuture<Object> inner = (CompletableFuture<Object>) result;
+            return CompletableFuture.supplyAsync(() -> inner.join(), isolatedJoinPool);
+        }
+
+        return CompletableFuture.completedFuture(result);
+    }
+
+    // plain (non-ForkJoin) threads used to await exchange futures — see
+    // callExchangeMethodDynamically
+    private static final java.util.concurrent.ExecutorService isolatedJoinPool =
+        java.util.concurrent.Executors.newCachedThreadPool(runnable -> {
+            Thread thread = new Thread(runnable, "ccxt-test-isolated-join");
+            thread.setDaemon(true);
+            return thread;
+        });
+
+    public static Object getExchangeProp(Object exchange, Object prop) {
+        return getExchangeProp(exchange, prop, null);
+    }
+
+    public static Object getExchangeProp(Object exchange, Object prop, Object defaultValue) {
+        if (exchange == null || !(prop instanceof String)) {
+            return defaultValue;
+        }
+
+        String propName = (String) prop;
+
+        try {
+            // 2) Try public field
+            try {
+                Field field = exchange.getClass().getField(propName);
+                Object value = field.get(exchange);
+                return (value != null) ? value : defaultValue;
+            } catch (NoSuchFieldException ignored) {
+                // fall through
+            }
+
+        } catch (Exception ignored) {
+        }
+
+        return defaultValue;
+    }
+
+    public static void setExchangeProp(Object exchange, Object prop, Object value) {
+        if (exchange == null || !(prop instanceof String)) {
+            return;
+        }
+
+        String propName = (String) prop;
+
+        try {
+
+            try {
+                Field field = exchange.getClass().getField(propName);
+                field.set(exchange, value);
+            } catch (NoSuchFieldException ignored) {
+            }
+
+        } catch (Exception ignored) {
+            // do nothing
+        }
+    }
+
+    public static String getRootDir() {
+        var prefix = FileSystems.getDefault().getPath("").toAbsolutePath();
+//        var res = prefix + "/../../../../../" ;
+//        return res;
+        if (prefix.endsWith("java")) {
+            return prefix + "/../";
+        } else if (prefix.endsWith("tests")) {
+            return prefix + "/../../";
+        }
+        return prefix +  "/../../../../../";
+    }
+
+        public static Object ioFileRead(Object path2) {
+        if (!(path2 instanceof String)) {
+            return null;
+        }
+
+        String path = (String) path2;
+
+        try {
+            String text = Files.readString(Path.of(path), StandardCharsets.UTF_8);
+            return JsonHelper.deserialize(text);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static boolean ioFileExists(Object path2) {
+        if (!(path2 instanceof String)) {
+            return false;
+        }
+
+        String path = (String) path2;
+
+        try {
+            return Files.exists(Path.of(path));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static Object ioDirRead(Object path2) {
+        if (!(path2 instanceof String)) {
+            return null;
+        }
+
+        String path = (String) path2;
+
+        try (Stream<Path> stream = Files.list(Path.of(path))) {
+            List<String> fileNameOnly = new ArrayList<>();
+
+            stream
+                .filter(Files::isRegularFile)
+                .forEach(p -> fileNameOnly.add(p.getFileName().toString()));
+
+            return fileNameOnly;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static BaseExchange initExchange(Object exchangeId, Object exchangeArgs, Object isWs2) {
+        // the transpiled tests pass the isWs flag as an Object
+        var isWs = (isWs2 == null) ? false : (boolean) isWs2;
+        return initExchange(exchangeId, exchangeArgs, isWs);
+    }
+
+    public static BaseExchange initExchange(Object exchangeId, Object exchangeArgs, boolean isWs) {
+        if (!(exchangeId instanceof String)) {
+            return null;
+        }
+
+        String id = (String) exchangeId;
+
+        // if (isWs) {
+        //     id = "ccxt.pro." + id;
+        // }
+
+        if (id == "Exchange") {
+            // Exchange is a special case because lives in a different package
+            return new Exchange(exchangeArgs);
+        }
+
+        // --prediction routes ids that exist in both packages (hyperliquid) to the
+        // prediction-markets namespace, mirroring the js/python test harnesses
+        boolean forcePrediction = getCliArgValue("--prediction");
+        return Exchange.dynamicallyCreateInstance(id, exchangeArgs, isWs, forcePrediction);
+    }
+
+    public static BaseExchange initExchange(Object exchangeId, Object exchangeArgs) {
+        return initExchange(exchangeId, exchangeArgs, false);
+    }
+
+    public String getLang() {
+        return "java";
+    }
+
+    public String getExt() {
+        return ".java";
+    }
+
+    public static CompletableFuture<Map<String, Object>> getTestFiles(
+            Object properties,
+            boolean ws
+    ) {
+        return CompletableFuture.supplyAsync(() -> {
+            final List<String> keys = new ArrayList<>();
+
+            if (properties instanceof Collection<?> c) {
+                for (Object o : c) {
+                    if (o != null) keys.add(String.valueOf(o));
+                }
+            }
+
+            keys.add("features");
+
+            final String basePackage = ws ? "tests.exchange.ws" : "tests.exchange";
+            final Map<String, Object> testClasses = new HashMap<>();
+
+            for (String key : keys) {
+                if (key == null || key.isBlank()) continue;
+
+                String className = basePackage + ".Test" + capitalizeFirst(key);
+
+                Class<?> clazz = tryLoadClass(className);
+                if (clazz != null) {
+                    testClasses.put(key, clazz);
+                }
+            }
+
+            return testClasses;
+        });
+    }
+
+    private static String capitalizeFirst(String s) {
+        if (s == null || s.isEmpty()) return s;
+        char first = s.charAt(0);
+        char upper = Character.toUpperCase(first);
+        if (s.length() == 1) return String.valueOf(upper);
+        return upper + s.substring(1);
+    }
+
+    private static Class<?> tryLoadClass(String fqcn) {
+        try {
+            return Class.forName(fqcn);
+        } catch (ClassNotFoundException ignored) {
+            return null;
+        }
+    }
+
+    public static Map<String, Object> getTestFilesSync (Object properties, Object tests) {
+        throw new RuntimeException("Not implemented");
+    }
+
+    public static Object callMethodSync(Object testFiles2, Object methodName, Object exchange, Object... args)
+    {
+        throw new RuntimeException("Not implemented");
+    }
+
+
+    public static CompletableFuture<Object> callMethod(
+            Object testFiles2,
+            Object methodName,
+            Object exchange,
+            Object... args
+    ) {
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Class<?>> testFiles = (Map<String, Class<?>>) testFiles2;
+
+            String key = String.valueOf(methodName);
+            Class<?> testClass = testFiles.get(key);
+            if (testClass == null) {
+                return failedFuture(new IllegalArgumentException("No test class found for key: " + key));
+            }
+
+            // Build argsWithExchange: [exchange, ...args] with List spreading
+            List<Object> argsWithExchange = new ArrayList<>();
+            argsWithExchange.add(exchange);
+
+            if (args != null) {
+                for (Object arg : args) {
+                    if (arg == null) continue;
+
+                    if (arg instanceof List<?> list) {
+                        argsWithExchange.addAll(list);
+                    } else {
+                        argsWithExchange.add(arg);
+                    }
+                }
+            }
+
+            // key "fetchTicker" -> method "testFetchTicker"
+            String javaMethodName = "test" + capitalizeFirst(key);
+
+            Object testInstance = createInstance(testClass);
+
+            Method method = findCompatibleMethod(testClass, javaMethodName, argsWithExchange);
+            if (method == null) {
+                return failedFuture(new NoSuchMethodException(
+                        "No compatible method " + javaMethodName + "(...) found on " + testClass.getName()
+                ));
+            }
+            method.setAccessible(true);
+
+            Object result;
+            try {
+                result = method.invoke(testInstance, argsWithExchange.toArray());
+            } catch (Exception e) {
+                // unwrap underlying exception
+                return failedFuture(e);
+            }
+
+            // emulate "await ((Task)res); return null;"
+            if (result instanceof CompletableFuture<?> cf) {
+                return cf.thenApply(ignored -> null);
+            }
+
+            return CompletableFuture.completedFuture(null);
+
+        } catch (Throwable t) {
+            return failedFuture(t);
+        }
+    }
+
+    private static Object createInstance(Class<?> testClass) throws Exception {
+        Constructor<?> ctor = testClass.getDeclaredConstructor();
+        ctor.setAccessible(true);
+        return ctor.newInstance();
+    }
+
+    private static Method findCompatibleMethod(Class<?> cls, String name, List<Object> args) {
+        // prefer public methods first
+        Method m = findCompatibleIn(cls.getMethods(), name, args);
+        if (m != null) return m;
+        // then declared (non-public)
+        return findCompatibleIn(cls.getDeclaredMethods(), name, args);
+    }
+
+    private static Method findCompatibleIn(Method[] methods, String name, List<Object> args) {
+        for (Method m : methods) {
+            if (!m.getName().equals(name)) continue;
+
+            Class<?>[] p = m.getParameterTypes();
+            if (p.length != args.size()) continue;
+
+            boolean ok = true;
+            for (int i = 0; i < p.length; i++) {
+                Object a = args.get(i);
+                if (a == null) continue;
+                if (!isAssignable(p[i], a.getClass())) {
+                    ok = false;
+                    break;
+                }
+            }
+            if (ok) return m;
+        }
+        return null;
+    }
+
+    private static boolean isAssignable(Class<?> paramType, Class<?> argType) {
+        if (paramType.isPrimitive()) paramType = boxPrimitive(paramType);
+        return paramType.isAssignableFrom(argType);
+    }
+
+    private static Class<?> boxPrimitive(Class<?> c) {
+        if (c == boolean.class) return Boolean.class;
+        if (c == byte.class) return Byte.class;
+        if (c == short.class) return Short.class;
+        if (c == int.class) return Integer.class;
+        if (c == long.class) return Long.class;
+        if (c == float.class) return Float.class;
+        if (c == double.class) return Double.class;
+        if (c == char.class) return Character.class;
+        return c;
+    }
+
+    private static <T> CompletableFuture<T> failedFuture(Throwable t) {
+        CompletableFuture<T> cf = new CompletableFuture<>();
+        cf.completeExceptionally(t);
+        return cf;
+    }
+
+}

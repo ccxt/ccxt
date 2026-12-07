@@ -7,186 +7,297 @@
 
 package ccxt
 
-func (this *LighterCore) RootGet(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("rootGet", args...)
+// RootGet returns a channel that yields a JSON object.
+func (this *Lighter) RootGet(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("", []string{"root"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) RootGetInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("rootGetInfo", args...)
+// RootGetInfo returns a channel that yields a JSON object.
+func (this *Lighter) RootGetInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("info", []string{"root"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAccount", args...)
+// PublicGetAccount returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetAccountsByL1Address(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAccountsByL1Address", args...)
+// PublicGetAccountsByL1Address returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetAccountsByL1Address(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accountsByL1Address", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetApikeys(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetApikeys", args...)
+// PublicGetApikeys returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetApikeys(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("apikeys", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetExchangeStats(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetExchangeStats", args...)
+// PublicGetExchangeStats returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetExchangeStats(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("exchangeStats", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetAssetDetails(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAssetDetails", args...)
+// PublicGetAssetDetails returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetAssetDetails(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("assetDetails", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetOrderBookDetails(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetOrderBookDetails", args...)
+// PublicGetOrderBookDetails returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetOrderBookDetails(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orderBookDetails", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetOrderBookOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetOrderBookOrders", args...)
+// PublicGetOrderBookOrders returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetOrderBookOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orderBookOrders", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetOrderBooks(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetOrderBooks", args...)
+// PublicGetOrderBooks returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetOrderBooks(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orderBooks", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetRecentTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetRecentTrades", args...)
+// PublicGetRecentTrades returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetRecentTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("recentTrades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetBlockTxs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetBlockTxs", args...)
+// PublicGetBlockTxs returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetBlockTxs(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("blockTxs", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetNextNonce(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetNextNonce", args...)
+// PublicGetNextNonce returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetNextNonce(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("nextNonce", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetTx(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTx", args...)
+// PublicGetTx returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetTx(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tx", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetTxFromL1TxHash(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTxFromL1TxHash", args...)
+// PublicGetTxFromL1TxHash returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetTxFromL1TxHash(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("txFromL1TxHash", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetTxs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTxs", args...)
+// PublicGetTxs returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetTxs(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("txs", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetAnnouncement(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAnnouncement", args...)
+// PublicGetAnnouncement returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetAnnouncement(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("announcement", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetBlock(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetBlock", args...)
+// PublicGetBlock returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetBlock(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("block", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetBlocks(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetBlocks", args...)
+// PublicGetBlocks returns a channel that yields a JSON array.
+func (this *Lighter) PublicGetBlocks(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("blocks", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetCurrentHeight(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCurrentHeight", args...)
+// PublicGetCurrentHeight returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetCurrentHeight(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("currentHeight", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetCandles(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCandles", args...)
+// PublicGetCandles returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetCandles(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("candles", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetFundings(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetFundings", args...)
+// PublicGetMarkPriceCandles returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetMarkPriceCandles(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("markPriceCandles", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetFastbridgeInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetFastbridgeInfo", args...)
+// PublicGetFundings returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetFundings(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("fundings", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetFundingRates(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetFundingRates", args...)
+// PublicGetFastbridgeInfo returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetFastbridgeInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("fastbridge/info", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicGetWithdrawalDelay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetWithdrawalDelay", args...)
+// PublicGetFundingRates returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetFundingRates(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("funding-rates", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicPostSendTx(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostSendTx", args...)
+// PublicGetWithdrawalDelay returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetWithdrawalDelay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawalDelay", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PublicPostSendTxBatch(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostSendTxBatch", args...)
+// PublicGetPartnerStats returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetPartnerStats(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("partnerStats", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetAccountLimits(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountLimits", args...)
+// PublicGetSyntheticSpotInfo returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetSyntheticSpotInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("syntheticSpotInfo", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetAccountMetadata(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountMetadata", args...)
+// PublicGetTokenlist returns a channel that yields a JSON object.
+func (this *Lighter) PublicGetTokenlist(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tokenlist", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetPnl(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetPnl", args...)
+// PublicPostSendTx returns a channel that yields a JSON object.
+func (this *Lighter) PublicPostSendTx(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sendTx", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetL1Metadata(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetL1Metadata", args...)
+// PublicPostSendTxBatch returns a channel that yields a JSON object.
+func (this *Lighter) PublicPostSendTxBatch(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sendTxBatch", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetLiquidations(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetLiquidations", args...)
+// PrivateGetAccountLimits returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetAccountLimits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accountLimits", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetPositionFunding(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetPositionFunding", args...)
+// PrivateGetAccountMetadata returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetAccountMetadata(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accountMetadata", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetPublicPoolsMetadata(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetPublicPoolsMetadata", args...)
+// PrivateGetPnl returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetPnl(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("pnl", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetAccountActiveOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountActiveOrders", args...)
+// PrivateGetL1Metadata returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetL1Metadata(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("l1Metadata", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetAccountInactiveOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountInactiveOrders", args...)
+// PrivateGetLiquidations returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetLiquidations(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("liquidations", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetExport(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetExport", args...)
+// PrivateGetPositionFunding returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetPositionFunding(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positionFunding", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTrades", args...)
+// PrivateGetPublicPoolsMetadata returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetPublicPoolsMetadata(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("publicPoolsMetadata", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetAccountTxs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountTxs", args...)
+// PrivateGetGetMakerOnlyApiKeys returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetGetMakerOnlyApiKeys(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("getMakerOnlyApiKeys", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetDepositHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetDepositHistory", args...)
+// PrivateGetAccountActiveOrders returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetAccountActiveOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accountActiveOrders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetTransferHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTransferHistory", args...)
+// PrivateGetAccountInactiveOrders returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetAccountInactiveOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accountInactiveOrders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetWithdrawHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWithdrawHistory", args...)
+// PrivateGetAccountOrders returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetAccountOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accountOrders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetReferralPoints(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetReferralPoints", args...)
+// PrivateGetExport returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetExport(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("export", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivateGetTransferFeeInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTransferFeeInfo", args...)
+// PrivateGetExportHistoricalTrades returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetExportHistoricalTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("export/historicalTrades", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivatePostChangeAccountTier(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostChangeAccountTier", args...)
+// PrivateGetTrades returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trades", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *LighterCore) PrivatePostNotificationAck(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostNotificationAck", args...)
+// PrivateGetAccountTxs returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetAccountTxs(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accountTxs", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateGetDepositHistory returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetDepositHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("deposit/history", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateGetTransferHistory returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetTransferHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer/history", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateGetWithdrawHistory returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetWithdrawHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdraw/history", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateGetReferralPoints returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetReferralPoints(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("referral/points", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateGetTransferFeeInfo returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetTransferFeeInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transferFeeInfo", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateGetRfqGet returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetRfqGet(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rfq/get", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivateGetRfqList returns a channel that yields a JSON object.
+func (this *Lighter) PrivateGetRfqList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rfq/list", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostChangeAccountTier returns a channel that yields a JSON object.
+func (this *Lighter) PrivatePostChangeAccountTier(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("changeAccountTier", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostSetMakerOnlyApiKeys returns a channel that yields a JSON object.
+func (this *Lighter) PrivatePostSetMakerOnlyApiKeys(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("setMakerOnlyApiKeys", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostNotificationAck returns a channel that yields a JSON object.
+func (this *Lighter) PrivatePostNotificationAck(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("notification/ack", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostRfqCreate returns a channel that yields a JSON object.
+func (this *Lighter) PrivatePostRfqCreate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rfq/create", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostRfqRespond returns a channel that yields a JSON object.
+func (this *Lighter) PrivatePostRfqRespond(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rfq/respond", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostRfqUpdate returns a channel that yields a JSON object.
+func (this *Lighter) PrivatePostRfqUpdate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rfq/update", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

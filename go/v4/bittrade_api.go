@@ -7,442 +7,567 @@
 
 package ccxt
 
-func (this *BittradeCore) V2PublicGetReferenceCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PublicGetReferenceCurrencies", args...)
+// V2PublicGetReferenceCurrencies returns a channel that yields a JSON object.
+func (this *Bittrade) V2PublicGetReferenceCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("reference/currencies", []string{"v2Public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PublicGetMarketStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PublicGetMarketStatus", args...)
+// V2PublicGetMarketStatus returns a channel that yields a JSON object.
+func (this *Bittrade) V2PublicGetMarketStatus(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("market-status", []string{"v2Public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetAccountLedger(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetAccountLedger", args...)
+// V2PrivateGetAccountLedger returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetAccountLedger(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/ledger", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetAccountWithdrawQuota(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetAccountWithdrawQuota", args...)
+// V2PrivateGetAccountWithdrawQuota returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetAccountWithdrawQuota(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/withdraw/quota", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetAccountWithdrawAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetAccountWithdrawAddress", args...)
+// V2PrivateGetAccountWithdrawAddress returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetAccountWithdrawAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/withdraw/address", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetAccountDepositAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetAccountDepositAddress", args...)
+// V2PrivateGetAccountDepositAddress returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetAccountDepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/deposit/address", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetAccountRepayment(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetAccountRepayment", args...)
+// V2PrivateGetAccountRepayment returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetAccountRepayment(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/repayment", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BittradeCore) V2PrivateGetReferenceTransactFeeRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetReferenceTransactFeeRate", args...)
+// V2PrivateGetReferenceTransactFeeRate returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetReferenceTransactFeeRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("reference/transact-fee-rate", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetAccountAssetValuation(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetAccountAssetValuation", args...)
+// V2PrivateGetAccountAssetValuation returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetAccountAssetValuation(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("v2PrivateGetAccountAssetValuation", args...))
 }
 
-func (this *BittradeCore) V2PrivateGetPointAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetPointAccount", args...)
+// V2PrivateGetPointAccount returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetPointAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("point/account", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BittradeCore) V2PrivateGetSubUserUserList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetSubUserUserList", args...)
+// V2PrivateGetSubUserUserList returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetSubUserUserList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-user/user-list", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetSubUserUserState(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetSubUserUserState", args...)
+// V2PrivateGetSubUserUserState returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetSubUserUserState(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-user/user-state", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetSubUserAccountList(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetSubUserAccountList", args...)
+// V2PrivateGetSubUserAccountList returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetSubUserAccountList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-user/account-list", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetSubUserDepositAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetSubUserDepositAddress", args...)
+// V2PrivateGetSubUserDepositAddress returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetSubUserDepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-user/deposit-address", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetSubUserQueryDeposit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetSubUserQueryDeposit", args...)
+// V2PrivateGetSubUserQueryDeposit returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetSubUserQueryDeposit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-user/query-deposit", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetUserApiKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetUserApiKey", args...)
+// V2PrivateGetUserApiKey returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetUserApiKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/api-key", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetUserUid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetUserUid", args...)
+// V2PrivateGetUserUid returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetUserUid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("user/uid", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetAlgoOrdersOpening(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetAlgoOrdersOpening", args...)
+// V2PrivateGetAlgoOrdersOpening returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetAlgoOrdersOpening(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algo-orders/opening", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetAlgoOrdersHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetAlgoOrdersHistory", args...)
+// V2PrivateGetAlgoOrdersHistory returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetAlgoOrdersHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algo-orders/history", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetAlgoOrdersSpecific(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetAlgoOrdersSpecific", args...)
+// V2PrivateGetAlgoOrdersSpecific returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetAlgoOrdersSpecific(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algo-orders/specific", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetC2cOffers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetC2cOffers", args...)
+// V2PrivateGetC2cOffers returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetC2cOffers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("c2c/offers", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetC2cOffer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetC2cOffer", args...)
+// V2PrivateGetC2cOffer returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetC2cOffer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("c2c/offer", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetC2cTransactions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetC2cTransactions", args...)
+// V2PrivateGetC2cTransactions returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetC2cTransactions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("c2c/transactions", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetC2cRepayment(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetC2cRepayment", args...)
+// V2PrivateGetC2cRepayment returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetC2cRepayment(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("c2c/repayment", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetC2cAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetC2cAccount", args...)
+// V2PrivateGetC2cAccount returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetC2cAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("c2c/account", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetEtpReference(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetEtpReference", args...)
+// V2PrivateGetEtpReference returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetEtpReference(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("etp/reference", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetEtpTransactions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetEtpTransactions", args...)
+// V2PrivateGetEtpTransactions returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetEtpTransactions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("etp/transactions", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BittradeCore) V2PrivateGetEtpTransaction(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetEtpTransaction", args...)
+// V2PrivateGetEtpTransaction returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetEtpTransaction(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("etp/transaction", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BittradeCore) V2PrivateGetEtpRebalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetEtpRebalance", args...)
+// V2PrivateGetEtpRebalance returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetEtpRebalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("etp/rebalance", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivateGetEtpLimit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivateGetEtpLimit", args...)
+// V2PrivateGetEtpLimit returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivateGetEtpLimit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("etp/limit", []string{"v2Private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostAccountTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostAccountTransfer", args...)
+// V2PrivatePostAccountTransfer returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostAccountTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/transfer", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostAccountRepayment(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostAccountRepayment", args...)
+// V2PrivatePostAccountRepayment returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostAccountRepayment(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/repayment", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BittradeCore) V2PrivatePostPointTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostPointTransfer", args...)
+// V2PrivatePostPointTransfer returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostPointTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("point/transfer", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BittradeCore) V2PrivatePostSubUserManagement(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostSubUserManagement", args...)
+// V2PrivatePostSubUserManagement returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostSubUserManagement(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-user/management", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostSubUserCreation(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostSubUserCreation", args...)
+// V2PrivatePostSubUserCreation returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostSubUserCreation(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-user/creation", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostSubUserTradableMarket(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostSubUserTradableMarket", args...)
+// V2PrivatePostSubUserTradableMarket returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostSubUserTradableMarket(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-user/tradable-market", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostSubUserTransferability(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostSubUserTransferability", args...)
+// V2PrivatePostSubUserTransferability returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostSubUserTransferability(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-user/transferability", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostSubUserApiKeyGeneration(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostSubUserApiKeyGeneration", args...)
+// V2PrivatePostSubUserApiKeyGeneration returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostSubUserApiKeyGeneration(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-user/api-key-generation", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostSubUserApiKeyModification(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostSubUserApiKeyModification", args...)
+// V2PrivatePostSubUserApiKeyModification returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostSubUserApiKeyModification(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-user/api-key-modification", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostSubUserApiKeyDeletion(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostSubUserApiKeyDeletion", args...)
+// V2PrivatePostSubUserApiKeyDeletion returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostSubUserApiKeyDeletion(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-user/api-key-deletion", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostSubUserDeductMode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostSubUserDeductMode", args...)
+// V2PrivatePostSubUserDeductMode returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostSubUserDeductMode(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sub-user/deduct-mode", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostAlgoOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostAlgoOrders", args...)
+// V2PrivatePostAlgoOrders returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostAlgoOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algo-orders", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostAlgoOrdersCancelAllAfter(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostAlgoOrdersCancelAllAfter", args...)
+// V2PrivatePostAlgoOrdersCancelAllAfter returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostAlgoOrdersCancelAllAfter(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algo-orders/cancel-all-after", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostAlgoOrdersCancellation(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostAlgoOrdersCancellation", args...)
+// V2PrivatePostAlgoOrdersCancellation returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostAlgoOrdersCancellation(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("algo-orders/cancellation", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostC2cOffer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostC2cOffer", args...)
+// V2PrivatePostC2cOffer returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostC2cOffer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("c2c/offer", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostC2cCancellation(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostC2cCancellation", args...)
+// V2PrivatePostC2cCancellation returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostC2cCancellation(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("c2c/cancellation", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostC2cCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostC2cCancelAll", args...)
+// V2PrivatePostC2cCancelAll returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostC2cCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("c2c/cancel-all", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostC2cRepayment(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostC2cRepayment", args...)
+// V2PrivatePostC2cRepayment returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostC2cRepayment(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("c2c/repayment", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostC2cTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostC2cTransfer", args...)
+// V2PrivatePostC2cTransfer returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostC2cTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("c2c/transfer", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) V2PrivatePostEtpCreation(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostEtpCreation", args...)
+// V2PrivatePostEtpCreation returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostEtpCreation(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("etp/creation", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BittradeCore) V2PrivatePostEtpRedemption(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostEtpRedemption", args...)
+// V2PrivatePostEtpRedemption returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostEtpRedemption(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("etp/redemption", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *BittradeCore) V2PrivatePostEtpTransactIdCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostEtpTransactIdCancel", args...)
+// V2PrivatePostEtpTransactIdCancel returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostEtpTransactIdCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("etp/{transactId}/cancel", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BittradeCore) V2PrivatePostEtpBatchCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostEtpBatchCancel", args...)
+// V2PrivatePostEtpBatchCancel returns a channel that yields a JSON object.
+func (this *Bittrade) V2PrivatePostEtpBatchCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("etp/batch-cancel", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(50)}))
 }
 
-func (this *BittradeCore) MarketGetHistoryKline(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("marketGetHistoryKline", args...)
+// MarketGetHistoryKline returns a channel that yields a JSON object.
+func (this *Bittrade) MarketGetHistoryKline(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("history/kline", []string{"market"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) MarketGetDetailMerged(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("marketGetDetailMerged", args...)
+// MarketGetDetailMerged returns a channel that yields a JSON object.
+func (this *Bittrade) MarketGetDetailMerged(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("detail/merged", []string{"market"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) MarketGetDepth(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("marketGetDepth", args...)
+// MarketGetDepth returns a channel that yields a JSON object.
+func (this *Bittrade) MarketGetDepth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("depth", []string{"market"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) MarketGetTrade(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("marketGetTrade", args...)
+// MarketGetTrade returns a channel that yields a JSON object.
+func (this *Bittrade) MarketGetTrade(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade", []string{"market"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) MarketGetHistoryTrade(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("marketGetHistoryTrade", args...)
+// MarketGetHistoryTrade returns a channel that yields a JSON object.
+func (this *Bittrade) MarketGetHistoryTrade(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("history/trade", []string{"market"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) MarketGetDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("marketGetDetail", args...)
+// MarketGetDetail returns a channel that yields a JSON object.
+func (this *Bittrade) MarketGetDetail(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("detail", []string{"market"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) MarketGetTickers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("marketGetTickers", args...)
+// MarketGetTickers returns a channel that yields a JSON object.
+func (this *Bittrade) MarketGetTickers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tickers", []string{"market"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) MarketGetEtp(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("marketGetEtp", args...)
+// MarketGetEtp returns a channel that yields a JSON object.
+func (this *Bittrade) MarketGetEtp(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("etp", []string{"market"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PublicGetCommonSymbols(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCommonSymbols", args...)
+// PublicGetCommonSymbols returns a channel that yields a JSON object.
+func (this *Bittrade) PublicGetCommonSymbols(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("common/symbols", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PublicGetCommonCurrencys(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCommonCurrencys", args...)
+// PublicGetCommonCurrencys returns a channel that yields a JSON object.
+func (this *Bittrade) PublicGetCommonCurrencys(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("common/currencys", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PublicGetCommonTimestamp(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCommonTimestamp", args...)
+// PublicGetCommonTimestamp returns a channel that yields a JSON object.
+func (this *Bittrade) PublicGetCommonTimestamp(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("common/timestamp", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PublicGetCommonExchange(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCommonExchange", args...)
+// PublicGetCommonExchange returns a channel that yields a JSON object.
+func (this *Bittrade) PublicGetCommonExchange(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("common/exchange", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PublicGetSettingsCurrencys(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetSettingsCurrencys", args...)
+// PublicGetSettingsCurrencys returns a channel that yields a JSON object.
+func (this *Bittrade) PublicGetSettingsCurrencys(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("settings/currencys", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivateGetAccountAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountAccounts", args...)
+// PublicGetRetailMaintainTime returns a channel that yields a JSON object.
+func (this *Bittrade) PublicGetRetailMaintainTime(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("retail/maintain/time", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivateGetAccountAccountsIdBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountAccountsIdBalance", args...)
+// PrivateGetAccountAccounts returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetAccountAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetAccountAccounts", args...))
 }
 
-func (this *BittradeCore) PrivateGetAccountAccountsSubUid(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountAccountsSubUid", args...)
+// PrivateGetAccountAccountsIdBalance returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetAccountAccountsIdBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetAccountAccountsIdBalance", args...))
 }
 
-func (this *BittradeCore) PrivateGetAccountHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccountHistory", args...)
+// PrivateGetAccountAccountsSubUid returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetAccountAccountsSubUid(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/accounts/{sub-uid}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivateGetCrossMarginLoanInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCrossMarginLoanInfo", args...)
+// PrivateGetAccountHistory returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetAccountHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/history", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *BittradeCore) PrivateGetMarginLoanInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginLoanInfo", args...)
+// PrivateGetCrossMarginLoanInfo returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetCrossMarginLoanInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cross-margin/loan-info", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivateGetFeeFeeRateGet(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFeeFeeRateGet", args...)
+// PrivateGetMarginLoanInfo returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetMarginLoanInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/loan-info", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivateGetOrderOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrderOpenOrders", args...)
+// PrivateGetFeeFeeRateGet returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetFeeFeeRateGet(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("fee/fee-rate/get", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivateGetOrderOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrderOrders", args...)
+// PrivateGetOrderOpenOrders returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetOrderOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetOrderOpenOrders", args...))
 }
 
-func (this *BittradeCore) PrivateGetOrderOrdersId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrderOrdersId", args...)
+// PrivateGetOrderOrders returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetOrderOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetOrderOrders", args...))
 }
 
-func (this *BittradeCore) PrivateGetOrderOrdersIdMatchresults(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrderOrdersIdMatchresults", args...)
+// PrivateGetOrderOrdersId returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetOrderOrdersId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetOrderOrdersId", args...))
 }
 
-func (this *BittradeCore) PrivateGetOrderOrdersGetClientOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrderOrdersGetClientOrder", args...)
+// PrivateGetOrderOrdersIdMatchresults returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetOrderOrdersIdMatchresults(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetOrderOrdersIdMatchresults", args...))
 }
 
-func (this *BittradeCore) PrivateGetOrderHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrderHistory", args...)
+// PrivateGetOrderOrdersGetClientOrder returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetOrderOrdersGetClientOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetOrderOrdersGetClientOrder", args...))
 }
 
-func (this *BittradeCore) PrivateGetOrderMatchresults(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrderMatchresults", args...)
+// PrivateGetOrderHistory returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetOrderHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/history", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivateGetQueryDepositWithdraw(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetQueryDepositWithdraw", args...)
+// PrivateGetOrderMatchresults returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetOrderMatchresults(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/matchresults", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivateGetMarginLoanOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginLoanOrders", args...)
+// PrivateGetQueryDepositWithdraw returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetQueryDepositWithdraw(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("query/deposit-withdraw", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivateGetMarginAccountsBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetMarginAccountsBalance", args...)
+// PrivateGetMarginLoanOrders returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetMarginLoanOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetMarginLoanOrders", args...))
 }
 
-func (this *BittradeCore) PrivateGetCrossMarginLoanOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCrossMarginLoanOrders", args...)
+// PrivateGetMarginAccountsBalance returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetMarginAccountsBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privateGetMarginAccountsBalance", args...))
 }
 
-func (this *BittradeCore) PrivateGetCrossMarginAccountsBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetCrossMarginAccountsBalance", args...)
+// PrivateGetCrossMarginLoanOrders returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetCrossMarginLoanOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cross-margin/loan-orders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivateGetPointsActions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetPointsActions", args...)
+// PrivateGetCrossMarginAccountsBalance returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetCrossMarginAccountsBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cross-margin/accounts/balance", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivateGetPointsOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetPointsOrders", args...)
+// PrivateGetPointsActions returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetPointsActions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("points/actions", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivateGetSubuserAggregateBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetSubuserAggregateBalance", args...)
+// PrivateGetPointsOrders returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetPointsOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("points/orders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivateGetStableCoinExchangeRate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetStableCoinExchangeRate", args...)
+// PrivateGetSubuserAggregateBalance returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetSubuserAggregateBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("subuser/aggregate-balance", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BittradeCore) PrivateGetStableCoinQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetStableCoinQuote", args...)
+// PrivateGetStableCoinExchangeRate returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetStableCoinExchangeRate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stable-coin/exchange_rate", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivatePostAccountTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountTransfer", args...)
+// PrivateGetStableCoinQuote returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetStableCoinQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stable-coin/quote", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivatePostFuturesTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostFuturesTransfer", args...)
+// PrivateGetRetailOrderList returns a channel that yields a JSON object.
+func (this *Bittrade) PrivateGetRetailOrderList(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("retail/order/list", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivatePostOrderBatchOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderBatchOrders", args...)
+// PrivatePostAccountTransfer returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostAccountTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/transfer", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivatePostOrderOrdersPlace(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderOrdersPlace", args...)
+// PrivatePostFuturesTransfer returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostFuturesTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("futures/transfer", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivatePostOrderOrdersSubmitCancelClientOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderOrdersSubmitCancelClientOrder", args...)
+// PrivatePostOrderBatchOrders returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostOrderBatchOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrderBatchOrders", args...))
 }
 
-func (this *BittradeCore) PrivatePostOrderOrdersBatchCancelOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderOrdersBatchCancelOpenOrders", args...)
+// PrivatePostOrderOrdersPlace returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostOrderOrdersPlace(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrderOrdersPlace", args...))
 }
 
-func (this *BittradeCore) PrivatePostOrderOrdersIdSubmitcancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderOrdersIdSubmitcancel", args...)
+// PrivatePostOrderOrdersSubmitCancelClientOrder returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostOrderOrdersSubmitCancelClientOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrderOrdersSubmitCancelClientOrder", args...))
 }
 
-func (this *BittradeCore) PrivatePostOrderOrdersBatchcancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderOrdersBatchcancel", args...)
+// PrivatePostOrderOrdersBatchCancelOpenOrders returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostOrderOrdersBatchCancelOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrderOrdersBatchCancelOpenOrders", args...))
 }
 
-func (this *BittradeCore) PrivatePostDwWithdrawApiCreate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDwWithdrawApiCreate", args...)
+// PrivatePostOrderOrdersIdSubmitcancel returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostOrderOrdersIdSubmitcancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrderOrdersIdSubmitcancel", args...))
 }
 
-func (this *BittradeCore) PrivatePostDwWithdrawVirtualIdCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDwWithdrawVirtualIdCancel", args...)
+// PrivatePostOrderOrdersBatchcancel returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostOrderOrdersBatchcancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.callEndpointAsync("privatePostOrderOrdersBatchcancel", args...))
 }
 
-func (this *BittradeCore) PrivatePostDwTransferInMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDwTransferInMargin", args...)
+// PrivatePostDwWithdrawApiCreate returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostDwWithdrawApiCreate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dw/withdraw/api/create", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivatePostDwTransferOutMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDwTransferOutMargin", args...)
+// PrivatePostDwWithdrawVirtualIdCancel returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostDwWithdrawVirtualIdCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dw/withdraw-virtual/{id}/cancel", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivatePostMarginOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMarginOrders", args...)
+// PrivatePostDwTransferInMargin returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostDwTransferInMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dw/transfer-in/margin", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BittradeCore) PrivatePostMarginOrdersIdRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostMarginOrdersIdRepay", args...)
+// PrivatePostDwTransferOutMargin returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostDwTransferOutMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dw/transfer-out/margin", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BittradeCore) PrivatePostCrossMarginTransferIn(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCrossMarginTransferIn", args...)
+// PrivatePostMarginOrders returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostMarginOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BittradeCore) PrivatePostCrossMarginTransferOut(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCrossMarginTransferOut", args...)
+// PrivatePostMarginOrdersIdRepay returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostMarginOrdersIdRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin/orders/{id}/repay", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BittradeCore) PrivatePostCrossMarginOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCrossMarginOrders", args...)
+// PrivatePostCrossMarginTransferIn returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostCrossMarginTransferIn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cross-margin/transfer-in", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivatePostCrossMarginOrdersIdRepay(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCrossMarginOrdersIdRepay", args...)
+// PrivatePostCrossMarginTransferOut returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostCrossMarginTransferOut(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cross-margin/transfer-out", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivatePostStableCoinExchange(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostStableCoinExchange", args...)
+// PrivatePostCrossMarginOrders returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostCrossMarginOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cross-margin/orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BittradeCore) PrivatePostSubuserTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSubuserTransfer", args...)
+// PrivatePostCrossMarginOrdersIdRepay returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostCrossMarginOrdersIdRepay(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cross-margin/orders/{id}/repay", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostStableCoinExchange returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostStableCoinExchange(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("stable-coin/exchange", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostSubuserTransfer returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostSubuserTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("subuser/transfer", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
+}
+
+// PrivatePostRetailOrderPlace returns a channel that yields a JSON object.
+func (this *Bittrade) PrivatePostRetailOrderPlace(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("retail/order/place", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

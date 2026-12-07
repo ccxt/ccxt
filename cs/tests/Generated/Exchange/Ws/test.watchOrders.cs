@@ -8,21 +8,25 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testWatchOrders(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchOrders(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
-        object method = "watchOrders";
-        object now = exchange.milliseconds();
-        object ends = add(now, 15000);
-        while (isLessThan(now, ends))
+        string method = "watchOrders";
+        Int64 now = exchange.milliseconds();
+        Int64 ends = (now + 15000);
+        while (now < ends)
         {
-            object response = null;
-            object success = true;
+            List<object> response = null;
+            bool success = true;
             try
             {
-                response = await exchange.watchOrders(symbol);
+                response = detypeForComparison(await exchange.WatchOrders(((string)symbol)));
+                if ((response == null))
+                {
+                    throw new Exception ((exchange.id + " watch returned undefined response")) ;
+                }
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
@@ -30,13 +34,17 @@ public partial class testMainClass : BaseTest
                 // continue;
                 success = false;
             }
-            if (isTrue(isEqual(success, true)))
+            if (success)
             {
+                if ((response == null))
+                {
+                    throw new Exception ((exchange.id + " watch returned undefined response")) ;
+                }
                 testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, response, symbol);
                 now = exchange.milliseconds();
-                for (object i = 0; isLessThan(i, getArrayLength(response)); postFixIncrement(ref i))
+                for (int i = 0; i < (response?.Count ?? 0); i++)
                 {
-                    testOrder(exchange, skippedProperties, method, getValue(response, i), symbol, now);
+                    testOrder(exchange, skippedProperties, method, exchange.safeValue(response, i), symbol, now);
                 }
                 testSharedMethods.assertTimestampOrder(exchange, method, symbol, response);
             }

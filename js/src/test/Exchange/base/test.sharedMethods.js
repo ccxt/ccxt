@@ -12,7 +12,7 @@ function logTemplate(exchange, method, entry) {
     // there are cases when exchange is undefined (eg. base tests)
     const id = (exchange !== undefined) ? exchange.id : 'undefined';
     const methodString = (method !== undefined) ? method : 'undefined';
-    const entryString = (exchange !== undefined) ? exchange.json(entry) : '';
+    const entryString = (exchange !== undefined && entry !== undefined) ? exchange.json(entry) : '';
     return ' <<< ' + id + ' ' + methodString + ' ::: ' + entryString + ' >>> ';
 }
 function isTemporaryFailure(e) {
@@ -42,7 +42,14 @@ function assertType(exchange, skippedProperties, entry, key, format) {
     const same_numeric = (typeof entryKeyVal === 'number') && (typeof formatKeyVal === 'number');
     const same_boolean = ((entryKeyVal === true) || (entryKeyVal === false)) && ((formatKeyVal === true) || (formatKeyVal === false));
     const same_array = Array.isArray(entryKeyVal) && Array.isArray(formatKeyVal);
-    const same_object = (typeof entryKeyVal === 'object') && (typeof formatKeyVal === 'object');
+    // PHP cannot tell an empty dict {} from an empty list [] (both are array()), so isDictionary
+    // returns false for an empty {} format marker — accept a dict entry against an empty-array format
+    let formatIsEmptyArray = false;
+    if (Array.isArray(formatKeyVal)) {
+        const formatLen = formatKeyVal.length;
+        formatIsEmptyArray = (formatLen === 0);
+    }
+    const same_object = exchange.isDictionary(entryKeyVal) && (exchange.isDictionary(formatKeyVal) || formatIsEmptyArray);
     const result = (entryKeyVal === undefined) || same_string || same_numeric || same_boolean || same_array || same_object;
     return result;
 }
@@ -62,37 +69,35 @@ function assertStructure(exchange, skippedProperties, method, entry, format, emp
         for (let i = 0; i < format.length; i++) {
             const emptyAllowedForThisKey = (emptyAllowedFor === undefined) || exchange.inArray(i, emptyAllowedFor);
             const value = entry[i];
-            if (i in skippedProperties) {
-                continue;
-            }
             // check when:
             // - it's not inside "allowe empty values" list
             // - it's not undefined
-            if (emptyAllowedForThisKey && (value === undefined)) {
+            if ((emptyAllowedForThisKey && (value === undefined)) || (i in skippedProperties)) {
                 continue;
             }
             assert(value !== undefined, i.toString() + ' index is expected to have a value' + logText);
             // because of other langs, this is needed for arrays
-            const typeAssertion = assertType(exchange, skippedProperties, entry, i, format);
-            assert(typeAssertion, i.toString() + ' index does not have an expected type ' + logText);
+            const typeAssertion = assertType(exchange, {}, entry, i, format);
+            assert(typeAssertion === true, i.toString() + ' index does not have an expected type ' + logText);
         }
     }
     else {
-        assert(typeof entry === 'object', 'entry is not an object' + logText);
-        const keys = Object.keys(format);
+        assert(exchange.isDictionary(entry), 'entry is not a dict' + logText);
+        const entryDict = exchange.extend(entry, {});
+        const formatDict = exchange.extend(format, {});
+        const keys = Object.keys(formatDict);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
             if (key in skippedProperties) {
+                // a skipped key must not be required to exist at all, e.g. prediction
+                // market structures are keyed by an outcome handle and omit 'symbol'
                 continue;
             }
-            assert(key in entry, '"' + stringValue(key) + '" key is missing from structure' + logText);
-            if (key in skippedProperties) {
-                continue;
-            }
+            assert(key in entryDict, '"' + stringValue(key) + '" key is missing from structure' + logText);
             const emptyAllowedForThisKey = (emptyAllowedFor === undefined) || exchange.inArray(key, emptyAllowedFor);
-            const value = entry[key];
+            const value = entryDict[key];
             // check when:
-            // - it's not inside "allowe empty values" list
+            // - it's not inside "allowed empty values" list
             // - it's not undefined
             if (emptyAllowedForThisKey && (value === undefined)) {
                 continue;
@@ -101,11 +106,11 @@ function assertStructure(exchange, skippedProperties, method, entry, format, emp
             assert(value !== undefined, '"' + stringValue(key) + '" key is expected to have a value' + logText);
             // add exclusion for info key, as it can be any type
             if (key !== 'info') {
-                const typeAssertion = assertType(exchange, skippedProperties, entry, key, format);
-                assert(typeAssertion, '"' + stringValue(key) + '" key is neither undefined, neither of expected type' + logText);
+                const typeAssertion = assertType(exchange, {}, entry, key, format);
+                assert(typeAssertion === true, '"' + stringValue(key) + '" key is neither undefined, neither of expected type' + logText);
                 if (deep) {
-                    if (typeof value === 'object') {
-                        assertStructure(exchange, skippedProperties, method, value, format[key], emptyAllowedFor, deep);
+                    if (exchange.isDictionary(value) || Array.isArray(value)) {
+                        assertStructure(exchange, skippedProperties, method, value, formatDict[key], emptyAllowedFor, deep);
                     }
                 }
             }
@@ -120,24 +125,27 @@ function assertTimestamp(exchange, skippedProperties, method, entry, nowToCheck 
     }
     const isDateTimeObject = typeof keyNameOrIndex === 'string';
     if (isDateTimeObject) {
-        assert((keyNameOrIndex in entry), 'timestamp key "' + keyNameOrIndex + '" is missing from structure' + logText);
+        const entryDict = exchange.extend(entry, {});
+        assert((keyNameOrIndex in entryDict), 'timestamp key "' + keyNameOrIndex + '" is missing from structure' + logText);
     }
     else {
         // if index was provided (mostly from fetchOHLCV) then we check if it exists, as mandatory
-        assert(!(entry[keyNameOrIndex] === undefined), 'timestamp index ' + stringValue(keyNameOrIndex) + ' is undefined' + logText);
+        assert(!(exchange.safeValue(entry, keyNameOrIndex) === undefined), 'timestamp index ' + stringValue(keyNameOrIndex) + ' is undefined' + logText);
     }
-    const ts = entry[keyNameOrIndex];
+    const ts = exchange.safeValue(entry, keyNameOrIndex);
     assert(ts !== undefined || allowNull, 'timestamp is null' + logText);
     if (ts !== undefined) {
         assert(typeof ts === 'number', 'timestamp is not numeric' + logText);
         assert(Number.isInteger(ts), 'timestamp should be an integer' + logText);
+        const tsInt = exchange.parseToInt(ts);
         const minTs = 1230940800000; // 03 Jan 2009 - first block
         const maxTs = 2147483648000; // 19 Jan 2038 - max int
-        assert(ts > minTs, 'timestamp is impossible to be before ' + minTs.toString() + ' (03.01.2009)' + logText); // 03 Jan 2009 - first block
-        assert(ts < maxTs, 'timestamp more than ' + maxTs.toString() + ' (19.01.2038)' + logText); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
+        assert(tsInt > minTs, 'timestamp is impossible to be before ' + minTs.toString() + ' (03.01.2009)' + logText); // 03 Jan 2009 - first block
+        assert(tsInt < maxTs, 'timestamp more than ' + maxTs.toString() + ' (19.01.2038)' + logText); // 19 Jan 2038 - int32 overflows // 7258118400000  -> Jan 1 2200
         if (nowToCheck !== undefined) {
             const maxMsOffset = 60000; // 1 min
-            assert(ts < nowToCheck + maxMsOffset, 'returned item timestamp (' + exchange.iso8601(ts) + ') is ahead of the current time (' + exchange.iso8601(nowToCheck) + ')' + logText);
+            const nowInt = exchange.parseToInt(nowToCheck);
+            assert(tsInt < nowInt + maxMsOffset, 'returned item timestamp (' + exchange.iso8601(ts) + ') is ahead of the current time (' + exchange.iso8601(nowToCheck) + ')' + logText);
         }
     }
 }
@@ -152,8 +160,9 @@ function assertTimestampAndDatetime(exchange, skippedProperties, method, entry, 
     // only in case if the entry is a dictionary, thus it must have 'timestamp' & 'datetime' string keys
     if (isDateTimeObject) {
         // we also test 'datetime' here because it's certain sibling of 'timestamp'
-        assert(('datetime' in entry), '"datetime" key is missing from structure' + logText);
-        const dt = entry['datetime'];
+        const entryDict = exchange.extend(entry, {});
+        assert(('datetime' in entryDict), '"datetime" key is missing from structure' + logText);
+        const dt = entryDict['datetime'];
         assert(dt !== undefined || allowNull, 'timestamp is null' + logText);
         if (dt !== undefined) {
             assert(typeof dt === 'string', '"datetime" key does not have a string value' + logText);
@@ -161,12 +170,17 @@ function assertTimestampAndDatetime(exchange, skippedProperties, method, entry, 
             //    assert (dt === exchange.iso8601 (entry['timestamp']))
             // so, we have to compare with millisecond accururacy
             const dtParsed = exchange.parse8601(dt);
-            const tsMs = entry['timestamp'];
-            const diff = Math.abs(dtParsed - tsMs);
-            if (diff >= 500) { // tolerate up to 500ms skew // TODO: dont know if this is a proper solution
-                const dtParsedString = exchange.iso8601(dtParsed);
-                const dtEntryString = exchange.iso8601(tsMs);
-                assert(false, 'datetime is not iso8601 of timestamp:' + dtParsedString + '(string) != ' + dtEntryString + '(from ts)' + logText);
+            const tsMs = exchange.safeInteger(entry, 'timestamp');
+            if (dtParsed === undefined) {
+                assert(false, 'datetime is not parseable: ' + dt + logText);
+            }
+            if (tsMs !== undefined) {
+                const diff = Math.abs(dtParsed - tsMs);
+                if (diff >= 500) { // tolerate up to 500ms skew // TODO: dont know if this is a proper solution
+                    const dtParsedString = exchange.iso8601(dtParsed);
+                    const dtEntryString = exchange.iso8601(tsMs);
+                    assert(false, 'datetime is not iso8601 of timestamp:' + dtParsedString + '(string) != ' + dtEntryString + '(from ts)' + logText);
+                }
             }
         }
     }
@@ -223,7 +237,7 @@ function assertSymbol(exchange, skippedProperties, method, entry, key, expectedS
 }
 function assertSymbolInMarkets(exchange, skippedProperties, method, symbol) {
     const logText = logTemplate(exchange, method, {});
-    assert((symbol in exchange.markets), 'symbol should be present in exchange.symbols' + logText);
+    assert((exchange.markets !== undefined) && (symbol in exchange.markets), 'symbol should be present in exchange.symbols' + logText);
 }
 function assertGreater(exchange, skippedProperties, method, entry, key, compareTo, allowNull = true) {
     if (key in skippedProperties) {
@@ -280,6 +294,15 @@ function assertEqual(exchange, skippedProperties, method, entry, key, compareTo,
         assert(Precise.stringEq(value, compareTo), stringValue(key) + ' key (with a value of ' + stringValue(value) + ') was expected to be equal to ' + stringValue(compareTo) + logText);
     }
 }
+function assertUnifiedNetworkCode(exchange, skippedProperties, method, entry, networkCode) {
+    // returned network codes must be the unified code, never one of its aliases (e.g. ERC20, not ETH)
+    if (('network' in skippedProperties) || (networkCode === undefined)) {
+        return;
+    }
+    const logText = logTemplate(exchange, method, entry);
+    const unifiedCode = exchange.safeString(exchange.networkAliases, networkCode, networkCode);
+    assert(unifiedCode === networkCode, 'network code ' + networkCode + ' is an alias, expected the unified code ' + unifiedCode + logText);
+}
 function assertNonEqual(exchange, skippedProperties, method, entry, key, compareTo, allowNull = true) {
     if (key in skippedProperties) {
         return;
@@ -309,16 +332,18 @@ function assertFeeStructure(exchange, skippedProperties, method, entry, key, all
     const keyString = stringValue(key);
     if (Number.isInteger(key)) {
         assert(Array.isArray(entry), 'fee container is expected to be an array' + logText);
-        assert(key < entry.length, 'fee key ' + keyString + ' was expected to be present in entry' + logText);
+        assert(exchange.parseToInt(key) < entry.length, 'fee key ' + keyString + ' was expected to be present in entry' + logText);
     }
     else {
-        assert(typeof entry === 'object', 'fee container is expected to be an object' + logText);
-        assert(key in entry, 'fee key "' + key + '" was expected to be present in entry' + logText);
+        assert(exchange.isDictionary(entry), 'fee container is expected to be a dict' + logText);
+        const entryDict = exchange.extend(entry, {});
+        assert(key in entryDict, 'fee key "' + key + '" was expected to be present in entry' + logText);
     }
-    const feeObject = exchange.safeValue(entry, key);
-    assert(feeObject !== undefined || allowNull, 'fee object is null' + logText);
+    const feeValue = exchange.safeValue(entry, key);
+    assert(feeValue !== undefined || allowNull, 'fee object is null' + logText);
     // todo: remove undefined check to make stricter
-    if (feeObject !== undefined) {
+    if (feeValue !== undefined) {
+        const feeObject = exchange.safeDict(entry, key, {});
         assert('cost' in feeObject, keyString + ' fee object should contain "cost" key' + logText);
         if (feeObject['cost'] === undefined) {
             return; // todo: remove undefined check to make stricter
@@ -332,8 +357,10 @@ function assertFeeStructure(exchange, skippedProperties, method, entry, key, all
 function assertTimestampOrder(exchange, method, codeOrSymbol, items, ascending = true) {
     for (let i = 0; i < items.length; i++) {
         if (i > 0) {
-            const currentTs = items[i - 1]['timestamp'];
-            const nextTs = items[i]['timestamp'];
+            const currentItem = exchange.safeDict(items, i - 1, {});
+            const nextItem = exchange.safeDict(items, i, {});
+            const currentTs = exchange.safeInteger(currentItem, 'timestamp');
+            const nextTs = exchange.safeInteger(nextItem, 'timestamp');
             if (currentTs !== undefined && nextTs !== undefined) {
                 const ascendingOrDescending = ascending ? 'ascending' : 'descending';
                 const comparison = ascending ? (currentTs <= nextTs) : (currentTs >= nextTs);
@@ -387,7 +414,7 @@ async function fetchBestBidAsk(exchange, method, symbol) {
     let bestBid = undefined;
     let bestAsk = undefined;
     let usedMethod = undefined;
-    if (exchange.has['fetchOrderBook']) {
+    if ((exchange.has['fetchOrderBook'] !== undefined) && (exchange.has['fetchOrderBook'] !== false)) {
         usedMethod = 'fetchOrderBook';
         const orderbook = await exchange.fetchOrderBook(symbol);
         const bids = exchange.safeList(orderbook, 'bids');
@@ -397,20 +424,20 @@ async function fetchBestBidAsk(exchange, method, symbol) {
         bestBid = exchange.safeNumber(bestBidArray, 0);
         bestAsk = exchange.safeNumber(bestAskArray, 0);
     }
-    else if (exchange.has['fetchBidsAsks']) {
+    else if ((exchange.has['fetchBidsAsks'] !== undefined) && (exchange.has['fetchBidsAsks'] !== false)) {
         usedMethod = 'fetchBidsAsks';
         const tickers = await exchange.fetchBidsAsks([symbol]);
         const ticker = exchange.safeDict(tickers, symbol);
         bestBid = exchange.safeNumber(ticker, 'bid');
         bestAsk = exchange.safeNumber(ticker, 'ask');
     }
-    else if (exchange.has['fetchTicker']) {
+    else if ((exchange.has['fetchTicker'] !== undefined) && (exchange.has['fetchTicker'] !== false)) {
         usedMethod = 'fetchTicker';
         const ticker = await exchange.fetchTicker(symbol);
         bestBid = exchange.safeNumber(ticker, 'bid');
         bestAsk = exchange.safeNumber(ticker, 'ask');
     }
-    else if (exchange.has['fetchTickers']) {
+    else if ((exchange.has['fetchTickers'] !== undefined) && (exchange.has['fetchTickers'] !== false)) {
         usedMethod = 'fetchTickers';
         const tickers = await exchange.fetchTickers([symbol]);
         const ticker = exchange.safeDict(tickers, symbol);
@@ -430,10 +457,10 @@ async function fetchOrder(exchange, symbol, orderId, skippedProperties) {
     const methods_singular = ['fetchOrder', 'fetchOpenOrder', 'fetchClosedOrder', 'fetchCanceledOrder'];
     for (let i = 0; i < methods_singular.length; i++) {
         const singularFetchName = methods_singular[i];
-        if (exchange.has[singularFetchName]) {
+        if ((exchange.has[singularFetchName] !== undefined) && (exchange.has[singularFetchName] !== false)) {
             const currentOrder = await exchange[singularFetchName](originalId, symbol);
             // if there is an id inside the order, it means the order was fetched successfully
-            if (currentOrder['id'] === originalId) {
+            if (exchange.safeString(currentOrder, 'id') === originalId) {
                 fetchedOrder = currentOrder;
                 break;
             }
@@ -445,12 +472,13 @@ async function fetchOrder(exchange, symbol, orderId, skippedProperties) {
         const methods_plural = ['fetchOrders', 'fetchOpenOrders', 'fetchClosedOrders', 'fetchCanceledOrders'];
         for (let i = 0; i < methods_plural.length; i++) {
             const pluralFetchName = methods_plural[i];
-            if (exchange.has[pluralFetchName]) {
-                const orders = await exchange[pluralFetchName](symbol, sinceTime);
+            if ((exchange.has[pluralFetchName] !== undefined) && (exchange.has[pluralFetchName] !== false)) {
+                const ordersRaw = await exchange[pluralFetchName](symbol, sinceTime);
+                const orders = exchange.safeList({ 'orders': ordersRaw }, 'orders', []);
                 let found = false;
                 for (let j = 0; j < orders.length; j++) {
-                    const currentOrder = orders[j];
-                    if (currentOrder['id'] === originalId) {
+                    const currentOrder = exchange.safeDict(orders, j);
+                    if (exchange.safeString(currentOrder, 'id') === originalId) {
                         fetchedOrder = currentOrder;
                         found = true;
                         break;
@@ -471,10 +499,11 @@ function assertOrderState(exchange, skippedProperties, method, order, assertedSt
     const filled = exchange.safeString(order, 'filled');
     const amount = exchange.safeString(order, 'amount');
     // shorthand variables
-    const statusUndefined = (order['status'] === undefined);
-    const statusOpen = (order['status'] === 'open');
-    const statusClosed = (order['status'] === 'closed');
-    const statusClanceled = (order['status'] === 'canceled');
+    const status = exchange.safeString(order, 'status');
+    const statusUndefined = (status === undefined);
+    const statusOpen = (status === 'open');
+    const statusClosed = (status === 'closed');
+    const statusClanceled = (status === 'canceled');
     const filledDefined = (filled !== undefined);
     const amountDefined = (amount !== undefined);
     let condition = undefined;
@@ -573,6 +602,21 @@ function concat(a = undefined, b = undefined) {
         return result;
     }
 }
+function assertDictionaryResponse(exchange, method, response, hint = undefined) {
+    // php cannot distinguish an empty dict from an empty list, both are a plain array
+    // there, so an empty array response is shape indeterminate and accepted, observed
+    // as false positive FAILs in the live tests on https://github.com/ccxt/ccxt/pull/29696
+    let isEmptyArrayResponse = false;
+    if (Array.isArray(response)) {
+        const responseLength = response.length;
+        isEmptyArrayResponse = (responseLength === 0);
+    }
+    let hintText = '';
+    if (hint !== undefined) {
+        hintText = ' ' + hint;
+    }
+    assert(exchange.isDictionary(response) || isEmptyArrayResponse, exchange.id + ' ' + method + hintText + ' must return a dict. ' + exchange.json(response));
+}
 function assertNonEmtpyArray(exchange, skippedProperties, method, entry, hint = undefined) {
     let logText = logTemplate(exchange, method, entry);
     if (hint !== undefined) {
@@ -599,7 +643,58 @@ function assertDeepEqual(exchange, skippedProperties, method, a, b) {
     const logText = logTemplate(exchange, method, {});
     assert(deepEqual(exchange, a, b), 'two dicts do not match: ' + exchange.jsonStringifyWithNull(a) + ' != ' + exchange.jsonStringifyWithNull(b) + logText);
 }
+function exchangeProp(exchange, key, defaultValue = undefined) {
+    const value = exchange.getProperty(exchange, key.toString());
+    if (value !== undefined) {
+        return value;
+    }
+    // try UpperCase key also, for other langs
+    const keyUpper = exchange.capitalize(key.toString());
+    return exchange.getProperty(exchange, keyUpper, defaultValue);
+}
+function tickerExceptionNeedsOhlcv(ex, exchange, ticker) {
+    // pure helper (no awaits): files under test/Exchange/base transpile into a single
+    // sync-flavored php shared by both lanes, so the actual fetchOHLCV await must live
+    // in the per-lane callers - this tells them whether the probe is needed
+    const eMessage = exchange.exceptionMessage(ex, false); // typed string so the php transpile uses mb_strpos, not in_array
+    if (eMessage.indexOf('percentage should be above') >= 0 || eMessage.indexOf('percentage should be below') >= 0) {
+        const symbol = exchange.safeString(ticker, 'symbol');
+        if (symbol !== undefined) {
+            if ((exchange.markets !== undefined) && (symbol in exchange.markets)) {
+                if (exchange.featureValue(symbol, 'fetchOHLCV') !== undefined) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+function validateTickerExceptionForPercentage(ex, exchange, ticker, ohlcv = undefined) {
+    // only skip cases of "too far price" when it's the first day of listing, otherwise rethrow abnormality
+    // pure (no awaits) for the sync-shared php transpile - the ohlcv candles, when needed
+    // per tickerExceptionNeedsOhlcv, are fetched by the per-lane caller and passed in
+    const eMessage = exchange.exceptionMessage(ex, false); // typed string so the php transpile uses mb_strpos, not in_array
+    if (eMessage.indexOf('percentage should be above') >= 0 || eMessage.indexOf('percentage should be below') >= 0) {
+        const symbol = exchange.safeString(ticker, 'symbol');
+        if (symbol !== undefined) {
+            // if it's not in markets, then maybe newly added symbol, so can can compromise there
+            if ((exchange.markets === undefined) || !(symbol in exchange.markets)) {
+                return;
+            }
+            if (ohlcv !== undefined) {
+                const ohlcvList = exchange.safeList({ 'ohlcv': ohlcv }, 'ohlcv', []);
+                const ohlcvLength = ohlcvList.length;
+                if (ohlcvLength <= 1) {
+                    // if only 1 day of listing, then allow it
+                    return;
+                }
+            }
+        }
+    }
+    assert(eMessage === '', eMessage); // trigger error
+}
 export default {
+    exchangeProp,
     deepEqual,
     assertDeepEqual,
     logTemplate,
@@ -619,6 +714,7 @@ export default {
     assertLessOrEqual,
     assertEqual,
     assertNonEqual,
+    assertUnifiedNetworkCode,
     assertInteger,
     checkPrecisionAccuracy,
     fetchBestBidAsk,
@@ -629,7 +725,10 @@ export default {
     removeProxyOptions,
     setProxyOptions,
     assertNonEmtpyArray,
+    assertDictionaryResponse,
     assertRoundMinuteTimestamp,
     concat,
     getActiveMarkets,
+    tickerExceptionNeedsOhlcv,
+    validateTickerExceptionForPercentage,
 };

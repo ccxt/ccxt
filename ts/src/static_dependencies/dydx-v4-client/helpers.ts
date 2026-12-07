@@ -198,7 +198,7 @@ export type DeepPartial<T> = T extends Builtin
     : Partial<T>;
 
 type KeysOfUnion<T> = T extends T ? keyof T : never;
-export type Exact<P, I extends P> = P extends Builtin
+export type Exact<P, I extends P> = [P] extends [Builtin]
     ? P
     : P & { [K in keyof P]: Exact<P[K], I[K]> } & Record<Exclude<keyof I, KeysOfUnion<P>>, never>;
 
@@ -236,13 +236,6 @@ export function fromTimestamp(t: Timestamp): Date {
     let millis = t.seconds.toNumber() * 1000;
     millis += t.nanos / 1000000;
     return new Date(millis);
-};
-
-const fromJSON = (object: any): Timestamp => {
-    return {
-        seconds: isSet(object.seconds) ? Long.fromString(object.seconds) : Long.ZERO,
-        nanos: isSet(object.nanos) ? Number(object.nanos) : 0
-    };
 };
 
 const timestampFromJSON = (object: any): Timestamp => {

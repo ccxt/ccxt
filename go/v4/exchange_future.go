@@ -1,26 +1,22 @@
 package ccxt
 
-import (
-	"sync"
-)
-
 // Future is a one-shot promise
 //	- once resolved or rejected its channel is closed and subsequent Resolve/Reject calls are ignored.
 //	- matches the minimal API the generated WS code expects: Resolve(...).
 //	- use the channel returned by Await() (or the struct itself) to receive the value
 
 type GetsLimit interface {
-	GetLimit(symbol interface{}, limit interface{}) interface{}
+	GetLimit(symbol any, limit *int64) *int64
 }
 
 // used when a value does not implement GetsLimit
 // returns the caller-supplied limit unchanged
-type NoopLimit struct{ Val interface{} }
+type NoopLimit struct{ Val any }
 
-func (n NoopLimit) GetLimit(symbol interface{}, limit interface{}) interface{} { return limit }
+func (n NoopLimit) GetLimit(symbol any, limit *int64) *int64 { return limit }
 
 // converts arbitrary values to the GetsLimit interface expected by Future.Resolve
-func ToGetsLimit(v interface{}) GetsLimit {
+func ToGetsLimit(v any) GetsLimit {
 	if gl, ok := v.(GetsLimit); ok {
 		//If the value already implements GetsLimit it is returned verbatim
 		return gl
@@ -28,264 +24,194 @@ func ToGetsLimit(v interface{}) GetsLimit {
 	return NoopLimit{Val: v} // otherwise it is wrapped in NoopLimit
 }
 
+// futureState is the resolution state plus the pending subscribers; whoever
+// holds it out of the state channel is its only owner, so the resolved flag and
+// the subscriber list are never half-updated (ccxt issue 29586).
+type futureState struct {
+	resolved bool
+	value    any
+	err      any
+	subs     []chan AsyncResult[any]
+}
+
 type Future struct {
-	result        chan interface{}
-	err           chan interface{}
-	subscribers   []chan interface{}
-	resolved      bool
-	resolvedValue interface{}
-	resolvedError interface{}
-	mu            sync.Mutex
-	once          sync.Once
-	subscribersMu sync.Mutex
+	result chan any
+	err    chan any
+	state  chan futureState
 }
 
 // Create new Future
 func NewFuture() *Future {
-	return &Future{
-		result: make(chan interface{}, 1),
-		err:    make(chan interface{}, 1),
+	future := &Future{
+		result: make(chan any, 1),
+		err:    make(chan any, 1),
+		state:  make(chan futureState, 1),
+	}
+	future.state <- futureState{}
+	return future
+}
+
+func (f *Future) takeState() futureState {
+	return <-f.state
+}
+
+func (f *Future) putState(st futureState) {
+	f.state <- st
+}
+
+// deliverOutcome performs the non-blocking wake-up send a promise owes its waiters;
+// both channels involved are buffered with the single value they carry.
+func deliverOutcome(ch chan AsyncResult[any], outcome AsyncResult[any]) {
+	defer func() {
+		if r := recover(); r != nil {
+			// the waiter dropped its channel; the outcome stays readable in the state
+		}
+	}()
+	select {
+	case ch <- outcome:
+	default:
 	}
 }
 
 // Resolve asynchronously with a value
-func (f *Future) Resolve(args ...interface{}) {
-	var value interface{}
+func (f *Future) Resolve(args ...any) {
+	var value any
 	if len(args) == 0 {
 		value = nil
 	} else {
 		value = args[0]
 	}
-	f.once.Do(func() {
-		f.mu.Lock()
-		f.resolved = true
-		f.resolvedValue = value
-		f.resolvedError = nil
-		f.mu.Unlock()
+	st := f.takeState()
+	if st.resolved {
+		f.putState(st)
+		return
+	}
+	st.resolved = true
+	st.value = value
+	st.err = nil
+	subscribers := st.subs
+	st.subs = nil
+	f.putState(st)
 
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					// Channel is closed, but that's okay since we're using sync.Once
-					// and the future is already marked as resolved
-				}
-			}()
-			select {
-			case f.result <- value:
-			default:
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				// the result channel is already drained, nothing else to publish
 			}
 		}()
-
-		f.subscribersMu.Lock()
-		// Notify all subscribers
-		for _, sub := range f.subscribers {
-			func(sub chan interface{}) {
-				defer func() {
-					if r := recover(); r != nil {
-						// Channel is closed, but that's okay since we're using sync.Once
-						// and the future is already marked as resolved
-					}
-				}()
-				select {
-				case sub <- value:
-				default:
-				}
-			}(sub)
+		select {
+		case f.result <- value:
+		default:
 		}
-		f.subscribers = nil // Clear subscribers after notifying them
-		f.subscribersMu.Unlock()
-	})
+	}()
+
+	// notify the snapshot taken under the token, every subscriber channel has
+	// capacity 1 and receives at most this one send, so the non blocking
+	// send cannot drop a wakeup
+	for _, sub := range subscribers {
+		deliverOutcome(sub, AsyncResult[any]{Value: value})
+	}
 }
 
 // Reject asynchronously with an error
-func (f *Future) Reject(reason interface{}) {
-	f.once.Do(func() {
-		f.mu.Lock()
-		f.resolved = true
-		f.resolvedValue = nil
-		f.resolvedError = reason
-		f.mu.Unlock()
+func (f *Future) Reject(reason any) {
+	st := f.takeState()
+	if st.resolved {
+		f.putState(st)
+		return
+	}
+	st.resolved = true
+	st.value = nil
+	st.err = reason
+	subscribers := st.subs
+	st.subs = nil
+	f.putState(st)
 
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					// Channel is closed, but that's okay since we're using sync.Once
-					// and the future is already marked as resolved
-				}
-			}()
-			select {
-			case f.err <- reason:
-			default:
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				// the error channel is already drained, nothing else to publish
 			}
 		}()
-
-		// Notify all subscribers
-		for _, sub := range f.subscribers {
-			func(sub chan interface{}) {
-				defer func() {
-					if r := recover(); r != nil {
-						// Channel is closed, but that's okay since we're using sync.Once
-						// and the future is already marked as resolved
-					}
-				}()
-				select {
-				case sub <- reason:
-				default:
-				}
-			}(sub)
+		select {
+		case f.err <- reason:
+		default:
 		}
-		f.subscribers = nil // Clear subscribers after notifying them
-	})
+	}()
+
+	failure := rejectionError(reason)
+	for _, sub := range subscribers {
+		deliverOutcome(sub, AsyncResult[any]{Err: failure})
+	}
 }
 
-// // Await blocks until either result or error is received
-// // Returns the resolved value (which could be an error)
-// func (f *Future) Await() <-chan interface{} {
-// 	ch := make(chan interface{})
+// rejectionError is the Err a rejection reason is delivered as; a nil reason reads as nil, as before.
+func rejectionError(reason any) error {
+	if reason == nil {
+		return nil
+	}
+	return RecoveredError(reason)
+}
 
-// 	go func() {
-// 		defer close(ch)
-
-// 		// f.mu.Lock()
-// 		if f.resolved {
-// 			// f.mu.Unlock()
-// 			// for {
-// 			// Already resolved, return cached value immediately
-// 			// f.mu.Lock()
-// 			if f.resolvedError != nil {
-// 				ch <- f.resolvedError
-// 			} else {
-// 				ch <- f.resolvedValue
-// 			}
-// 			// f.mu.Unlock()
-// 			// f.mu.Unlock()
-// 			// return
-// 		}
-// 		// }
-// 		// f.mu.Unlock()
-
-// 		// // Not resolved yet, wait for it
-// 		// select {
-// 		// case res := <-f.result:
-// 		// 	for {
-// 		// 		ch <- res
-// 		// 	}
-// 		// case err := <-f.err:
-// 		// 	for {
-// 		// 		ch <- err
-// 		// 	}
-// 		// }
-
-// 		resCh, errCh := f.result, f.err
-// 		// f.mu.Unlock()
-
-// 		var out interface{}
-// 		select {
-// 		case out = <-resCh:
-// 		case out = <-errCh:
-// 		}
-
-// 		// Cache the resolution
-// 		f.mu.Lock()
-// 		f.resolved = true
-// 		if e, ok := out.(error); ok {
-// 			f.resolvedError = e
-// 		} else {
-// 			f.resolvedValue = out
-// 		}
-// 		val, err := f.resolvedValue, f.resolvedError
-// 		f.mu.Unlock()
-
-// 		// for {
-// 		if err != nil {
-// 			ch <- err
-// 		} else {
-// 			ch <- val
-// 		}
-// 		// }
-// 	}()
-
-// 	return ch
-// }
-
-func (f *Future) Await() <-chan interface{} {
-	ch := make(chan interface{}, 1)
-	f.mu.Lock()
-	if f.resolved {
-		// Already resolved, return cached value immediately
-		if f.resolvedError != nil {
-			ch <- f.resolvedError
+// Await delivers the outcome: {Value} on resolve, {Err} on reject.
+func (f *Future) Await() <-chan AsyncResult[any] {
+	ch := make(chan AsyncResult[any], 1)
+	st := f.takeState()
+	if st.resolved {
+		// Already resolved, hand the cached outcome over immediately
+		if st.err != nil {
+			ch <- AsyncResult[any]{Err: rejectionError(st.err)}
 		} else {
-			ch <- f.resolvedValue
+			ch <- AsyncResult[any]{Value: st.value}
 		}
-		f.mu.Unlock()
+		f.putState(st)
 		return ch
 	}
-	f.mu.Unlock()
-	f.subscribersMu.Lock()
-	if f.subscribers == nil {
-		f.subscribers = make([]chan interface{}, 0)
-	}
-	f.subscribers = append(f.subscribers, ch)
-	f.subscribersMu.Unlock()
-	// go func() {
-	// 	defer close(ch)
-	// 	// f.mu.Lock()
-	// 	if f.resolved {
-	// 		// Already resolved, return cached value immediately
-	// 		if f.resolvedError != nil {
-	// 			ch <- f.resolvedError
-	// 		} else {
-	// 			ch <- f.resolvedValue
-	// 		}
-	// 		// f.mu.Unlock()
-	// 		return
-	// 	}
-
-	// 	// f.mu.Unlock()
-
-	// 	// Not resolved yet, wait for it
-	// 	select {
-	// 	case res := <-f.result:
-	// 		ch <- res
-	// 	case err := <-f.err:
-	// 		ch <- err
-	// 	}
-	// }()
+	// the resolved check and the append are one ownership step, so a resolve
+	// cannot have snapshotted the subscriber list in between
+	st.subs = append(st.subs, ch)
+	f.putState(st)
 
 	return ch
 }
 
-// Wrap an existing channel that returns (interface{}, error) into Future
-func WrapFuture(ch <-chan struct {
-	val interface{}
-	err error
-}) *Future {
-	f := NewFuture()
-	go func() {
-		v := <-ch
-		if v.err != nil {
-			f.Reject(v.err)
-		} else {
-			f.Resolve(v.val)
-		}
-	}()
-	return f
-}
-
-// Race multiple Futures: returns the first resolved or rejected value/error
+// Race multiple Futures: returns the first resolved or rejected value/error.
+// Uses a shared subscriber channel instead of one goroutine per future to
+// avoid O(N) goroutine creation on every call (fixes #28182).
 func FutureRace(futures []*Future) *Future {
 	result := NewFuture()
+	// Buffered so that a non-blocking send from Future.Resolve succeeds
+	// even before the reader goroutine is scheduled.
+	sharedCh := make(chan AsyncResult[any], 1)
+
 	for _, f := range futures {
-		go func(fut *Future) {
-			futureC := fut.Await()
-			futureResponse := <-futureC
-			if err, isError := futureResponse.(error); isError {
+		st := f.takeState()
+		if st.resolved {
+			val, err := st.value, st.err
+			f.putState(st)
+			if err != nil {
 				result.Reject(err)
 			} else {
-				result.Resolve(futureResponse)
+				result.Resolve(val)
 			}
-		}(f)
+			return result
+		}
+		// the resolved check and the subscribe are one ownership step, a resolve
+		// landing in between would otherwise notify an empty list and this
+		// racer would never wake, see https://github.com/ccxt/ccxt/issues/29586
+		st.subs = append(st.subs, sharedCh)
+		f.putState(st)
 	}
+
+	// Single goroutine forwards the first resolved/rejected value.
+	go func() {
+		val := <-sharedCh
+		if val.Err != nil {
+			result.Reject(val.Err)
+		} else {
+			result.Resolve(val.Value)
+		}
+	}()
+
 	return result
 }

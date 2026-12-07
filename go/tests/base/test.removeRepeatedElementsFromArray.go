@@ -8,61 +8,93 @@ import ccxt "github.com/ccxt/ccxt/go/v4"
 func TestRemoveRepeatedElementsFromArray() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
 	exchange.DerivedExchange = exchange
-	exchange.InitParent(map[string]interface{}{
+	exchange.InitParent(map[string]any{
 		"id": "sampleexchange",
-	}, map[string]interface{}{}, exchange)
+	}, map[string]any{}, exchange)
 	// CASE 1: by id
-	var array1 interface{} = []interface{}{map[string]interface{}{
+	var array1 []any = []any{map[string]any{
 		"id":        "a",
 		"timestamp": 1,
 		"uniq":      "x1",
-	}, map[string]interface{}{
+	}, map[string]any{
 		"id":        "b",
 		"timestamp": 2,
 		"uniq":      "x2",
-	}, map[string]interface{}{
+	}, map[string]any{
 		"id":        "a",
 		"timestamp": 3,
 		"uniq":      "x3",
-	}, map[string]interface{}{
+	}, map[string]any{
 		"id":        "c",
 		"timestamp": 1,
 		"uniq":      "x4",
 	}}
-	var res1 interface{} = exchange.RemoveRepeatedElementsFromArray(array1, false)
-	var res1Length interface{} = ccxt.GetArrayLength(res1)
-	Assert(ccxt.IsEqual(res1Length, 3))
-	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(res1, 0), "uniq"), "x1"))
-	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(res1, 1), "uniq"), "x2"))
-	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(res1, 2), "uniq"), "x4"))
+	var res1 []any = exchange.RemoveRepeatedElementsFromArray(array1, false)
+	var res1Length int = len(res1)
+	Assert((res1Length == 3))
+	var nestedMap1 map[string]any
+	if len(res1) > 0 {
+		nestedMap1, _ = res1[0].(map[string]any)
+	}
+	Assert(IsEqual(nestedMap1["uniq"], "x1"))
+	var nestedMap2 map[string]any
+	if len(res1) > 1 {
+		nestedMap2, _ = res1[1].(map[string]any)
+	}
+	Assert(IsEqual(nestedMap2["uniq"], "x2"))
+	var nestedMap3 map[string]any
+	if len(res1) > 2 {
+		nestedMap3, _ = res1[2].(map[string]any)
+	}
+	Assert(IsEqual(nestedMap3["uniq"], "x4"))
 	// CASE 2: by timestamp
-	var array2 interface{} = []interface{}{map[string]interface{}{
+	var array2 []any = []any{map[string]any{
 		"id":        nil,
 		"timestamp": 1,
 		"uniq":      "x1",
-	}, map[string]interface{}{
+	}, map[string]any{
 		"id":        nil,
 		"timestamp": 2,
 		"uniq":      "x2",
-	}, map[string]interface{}{
+	}, map[string]any{
 		"id":        nil,
 		"timestamp": 1,
 		"uniq":      "x3",
-	}, map[string]interface{}{
+	}, map[string]any{
 		"id":        nil,
 		"timestamp": 3,
 		"uniq":      "x4",
 	}}
-	var res2 interface{} = exchange.RemoveRepeatedElementsFromArray(array2, true)
-	var res2Length interface{} = ccxt.GetArrayLength(res2)
-	Assert(ccxt.IsEqual(res2Length, 3))
-	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(res2, 0), "uniq"), "x1"))
-	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(res2, 1), "uniq"), "x2"))
-	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(res2, 2), "uniq"), "x4"))
+	var res2 []any = exchange.RemoveRepeatedElementsFromArray(array2, true)
+	var res2Length int = len(res2)
+	Assert((res2Length == 3))
+	var nestedMap4 map[string]any
+	if len(res2) > 0 {
+		nestedMap4, _ = res2[0].(map[string]any)
+	}
+	Assert(IsEqual(nestedMap4["uniq"], "x1"))
+	var nestedMap5 map[string]any
+	if len(res2) > 1 {
+		nestedMap5, _ = res2[1].(map[string]any)
+	}
+	Assert(IsEqual(nestedMap5["uniq"], "x2"))
+	var nestedMap6 map[string]any
+	if len(res2) > 2 {
+		nestedMap6, _ = res2[2].(map[string]any)
+	}
+	Assert(IsEqual(nestedMap6["uniq"], "x4"))
 	// CASE 3: by timestamp index (used in ohlcv)
-	var array3 interface{} = []interface{}{[]interface{}{555, 1, 1, "x1"}, []interface{}{666, 1, 1, "x2"}, []interface{}{555, 1, 1, "x3"}}
-	var res3 interface{} = exchange.RemoveRepeatedElementsFromArray(array3, true)
-	Assert(ccxt.IsEqual(ccxt.GetArrayLength(res3), 2))
-	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(res3, 0), 3), "x1"))
-	Assert(ccxt.IsEqual(ccxt.GetValue(ccxt.GetValue(res3, 1), 3), "x2"))
+	var array3 []any = []any{[]any{555, 1, 1, "x1"}, []any{666, 1, 1, "x2"}, []any{555, 1, 1, "x3"}}
+	var res3 []any = exchange.RemoveRepeatedElementsFromArray(array3, true)
+	Assert((len(res3) == 2))
+	var nestedList1 []any
+	if len(res3) > 0 {
+		nestedList1, _ = res3[0].([]any)
+	}
+	Assert(IsEqual(nestedList1[3], "x1"))
+	var nestedList2 []any
+	if len(res3) > 1 {
+		nestedList2, _ = res3[1].([]any)
+	}
+	Assert(IsEqual(nestedList2[3], "x2"))
 }

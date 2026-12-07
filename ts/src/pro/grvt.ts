@@ -3,14 +3,15 @@
 
 import grvtRest from '../grvt.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Dict, Position, Bool, Tickers } from '../base/types.js';
+import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Dict, List, Market, Position, Tickers, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError } from '../base/errors.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
 //  ---------------------------------------------------------------------------
 
 export default class grvt extends grvtRest {
-    describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'has': {
                 'ws': true,
@@ -42,6 +43,7 @@ export default class grvt extends grvtRest {
                 },
                 'watchTickers': {
                     'channel': 'v1.ticker.s', // v1.ticker.s | v1.ticker.d | v1.mini.s | v1.mini.d
+                    'interval': 500, // raw, 50, 100, 200, 500, 1000, 5000
                 },
             },
             'streaming': {
@@ -50,7 +52,7 @@ export default class grvt extends grvtRest {
         });
     }
 
-    handleMessage (client: Client, message) {
+    override handleMessage (client: Client, message: Dict) {
         //
         // confirmation
         //
@@ -82,7 +84,7 @@ export default class grvt extends grvtRest {
         //     prev_sequence_number: "0",
         //  }
         //
-        if (this.handleErrorMessage (client, message)) {
+        if (this.handleErrorMessage (client, message) === true) {
             return;
         }
         const methods: Dict = {
@@ -117,11 +119,14 @@ export default class grvt extends grvtRest {
             'params': request,
             'id': this.requestId (),
         };
-        const apiPart = publicOrPrivate ? 'publicMarket' : 'privateTrading';
-        return await this.watchMultiple (this.urls['api']['ws'][apiPart], messageHashes, payload, rawHashes);
+        let apiPart: Str = 'privateTrading';
+        if (publicOrPrivate) {
+            apiPart = 'publicMarket';
+        }
+        return await this.watchMultiple (this.safeString (this.urls['api']['ws'], apiPart), messageHashes, payload, rawHashes);
     }
 
-    requestId () {
+    override requestId (): int {
         this.lockId ();
         const newValue = this.sum (this.safeInteger (this.options, 'requestId', 0), 1);
         this.options['requestId'] = newValue;
@@ -138,54 +143,59 @@ export default class grvt extends grvtRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    async watchTicker (symbol: string, params = {}): Promise<Ticker> {
-        await this.loadMarkets ();
-        symbol = this.symbol (symbol);
-        const tickers = await this.watchTickers ([ symbol ], this.extend (params, { 'callerMethodName': 'watchTicker' }));
-        return tickers[symbol];
+    override async watchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const symbolValue: string = this.symbol (symbol);
+        const tickers = await this.watchTickers ([ symbolValue ], this.extend (params, { 'callerMethodName': 'watchTicker' }));
+        return tickers[symbolValue];
     }
 
     /**
      * @method
      * @name grvt#watchTickers
      * @description watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
-     * @see https://docs.backpack.exchange/#tag/Streams/Public/Ticker
+     * @see https://api-docs.grvt.io/market_data_streams/#mini-ticker-snap-feed-selector
      * @param {string[]} symbols unified symbol of the market to fetch the ticker for
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    async watchTickers (symbols: Strings = undefined, params = {}): Promise<Tickers> {
+    override async watchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<Tickers> {
         if (symbols === undefined) {
             throw new ArgumentsRequired (this.id + ' watchTickers requires a symbols argument');
         }
-        let channel = undefined;
-        [ channel, params ] = this.handleOptionAndParams (params, 'watchTickers', 'channel', 'v1.ticker.s');
-        await this.loadMarkets ();
-        symbols = this.marketSymbols (symbols);
-        const rawHashes = [];
-        const messageHashes = [];
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
+        const [ channel, paramsChannel ] = this.handleOptionStringAndParams (params, 'watchTickers', 'channel', 'v1.ticker.s');
+        const [ intervalOption, paramsInterval ] = this.handleOptionIntegerAndParams (paramsChannel, 'watchTickers', 'interval', 500);
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const symbolsNormalized: Strings = this.marketSymbols (symbols);
+        const rawHashes: string[] = [];
+        const messageHashes: string[] = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
             const market = this.market (symbol);
-            const marketId = market['id'];
-            const interval = this.safeInteger (params, 'interval', 500); // raw, 50, 100, 200, 500, 1000, 5000
-            rawHashes.push (marketId + '@' + interval);
+            rawHashes.push (this.safeString (market, 'id', '') + '@' + intervalOption.toString ());
             messageHashes.push ('ticker::' + market['symbol']);
         }
-        const request = {
+        const request: Dict = {
             'stream': channel,
             'selectors': rawHashes,
         };
-        const ticker = await this.subscribeMultiple (messageHashes, this.extend (params, request), rawHashes);
+        const ticker = await this.subscribeMultiple (messageHashes, this.extend (paramsInterval, request), rawHashes);
         if (this.newUpdates) {
             const tickers: Dict = {};
-            tickers[ticker['symbol']] = ticker;
+            const tickerSymbol = this.safeString (ticker, 'symbol');
+            if (tickerSymbol !== undefined) {
+                tickers[tickerSymbol] = ticker;
+            }
             return tickers;
         }
-        return this.filterByArray (this.tickers, 'symbol', symbols);
+        return this.filterByArray (this.tickers, 'symbol', symbolsNormalized);
     }
 
-    handleTicker (client: Client, message) {
+    handleTicker (client: Client, message: Dict) {
         //
         // v1.ticker.s
         //
@@ -263,17 +273,17 @@ export default class grvt extends grvtRest {
         //    }
         //
         const data = this.safeDict (message, 'feed', {});
-        const selector = this.safeString (message, 'selector');
+        const selector = this.safeString (message, 'selector', '');
         const parts = selector.split ('@');
         const marketId = this.safeString (parts, 0);
-        const market = this.safeMarket (marketId, undefined);
-        const symbol = market['symbol'];
+        const market = this.safeMarket (marketId);
+        const symbol = this.safeString (market, 'symbol', '');
         const ticker = this.parseWsTicker (data, market);
         this.tickers[symbol] = ticker;
         client.resolve (ticker, 'ticker::' + symbol);
     }
 
-    parseWsTicker (message, market = undefined) {
+    parseWsTicker (message: Dict, market: Market = undefined): Ticker {
         // same dict as REST api
         return this.parseTicker (message, market);
     }
@@ -289,7 +299,7 @@ export default class grvt extends grvtRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
+    override async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
         return await this.watchTradesForSymbols ([ symbol ], since, limit, params);
     }
 
@@ -305,33 +315,35 @@ export default class grvt extends grvtRest {
      * @param {string} [params.limit] 50, 200, 500, 1000 (default 50)
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    async watchTradesForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
-        await this.loadMarkets ();
-        symbols = this.marketSymbols (symbols);
-        const rawHashes = [];
-        const messageHashes = [];
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
+    override async watchTradesForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const symbolsNormalized: string[] = this.marketSymbols (symbols);
+        const rawHashes: string[] = [];
+        const messageHashes: string[] = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
             const market = this.market (symbol);
-            const marketId = market['id'];
             const limitRaw = this.safeInteger (params, 'limit', 50); // 50, 200, 500, 1000
-            rawHashes.push (marketId + '@' + limitRaw);
+            rawHashes.push (this.safeString (market, 'id', '') + '@' + limitRaw.toString ());
             messageHashes.push ('trade::' + market['symbol']);
         }
-        const request = {
+        const request: Dict = {
             'stream': 'v1.trade',
             'selectors': rawHashes,
         };
         const trades = await this.subscribeMultiple (messageHashes, this.extend (params, request), rawHashes);
+        const first = this.safeDict (trades, 0);
+        const tradeSymbol = this.safeString (first, 'symbol');
+        let limitResolved: Int = limit;
         if (this.newUpdates) {
-            const first = this.safeValue (trades, 0);
-            const tradeSymbol = this.safeString (first, 'symbol');
-            limit = trades.getLimit (tradeSymbol, limit);
+            limitResolved = trades.getLimit (tradeSymbol, limit);
         }
-        return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
+        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleTrades (client: Client, message) {
+    handleTrades (client: Client, message: Dict) {
         //
         //    {
         //        "stream": "v1.trade",
@@ -355,11 +367,11 @@ export default class grvt extends grvtRest {
         //    }
         //
         const data = this.safeDict (message, 'feed', {});
-        const selector = this.safeString (message, 'selector');
+        const selector = this.safeString (message, 'selector', '');
         const parts = selector.split ('@');
         const marketId = this.safeString (parts, 0);
-        const market = this.safeMarket (marketId, undefined);
-        const symbol = market['symbol'];
+        const market = this.safeMarket (marketId);
+        const symbol = this.safeString (market, 'symbol', '');
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.trades[symbol] = new ArrayCache (limit);
@@ -370,9 +382,9 @@ export default class grvt extends grvtRest {
         client.resolve (stored, 'trade::' + symbol);
     }
 
-    parseWsTrade (trade, market = undefined) {
+    override parseWsTrade (trade: Dict, market: Market = undefined): Trade {
         // same as REST api
-        return this.parseTrade (trade, market);
+        return this.parseTrade (this.extend ({}, trade), market);
     }
 
     /**
@@ -387,12 +399,15 @@ export default class grvt extends grvtRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    async watchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params = {}): Promise<OHLCV[]> {
-        await this.loadMarkets ();
-        symbol = this.symbol (symbol);
+    override async watchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const symbolValue: string = this.symbol (symbol);
         params['callerMethodName'] = 'watchOHLCV';
-        const result = await this.watchOHLCVForSymbols ([ [ symbol, timeframe ] ], since, limit, params);
-        return result[symbol][timeframe];
+        const result = await this.watchOHLCVForSymbols ([ [ symbolValue, timeframe ] ], since, limit, params);
+        const bySymbol: Dict = result[symbolValue];
+        return bySymbol[timeframe];
     }
 
     /**
@@ -406,33 +421,35 @@ export default class grvt extends grvtRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params = {}) {
-        await this.loadMarkets ();
-        const rawHashes = [];
-        const messageHashes = [];
+    override async watchOHLCVForSymbols (symbolsAndTimeframes: string[][], since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const rawHashes: string[] = [];
+        const messageHashes: string[] = [];
         for (let i = 0; i < symbolsAndTimeframes.length; i++) {
-            const data = symbolsAndTimeframes[i];
+            const data = this.safeList (symbolsAndTimeframes, i);
             const symbolString = this.safeString (data, 0);
             const market = this.market (symbolString);
-            const marketId = market['id'];
             const unfiedTimeframe = this.safeString (data, 1, '1');
             const timeframeId = this.safeString (this.timeframes, unfiedTimeframe, unfiedTimeframe);
-            rawHashes.push (marketId + '@' + timeframeId + '-TRADE');
+            rawHashes.push (this.safeString (market, 'id', '') + '@' + timeframeId + '-TRADE');
             messageHashes.push ('ohlcv::' + market['symbol'] + '::' + unfiedTimeframe);
         }
-        const request = {
+        const request: Dict = {
             'stream': 'v1.candle',
             'selectors': rawHashes,
         };
         const [ symbol, timeframe, stored ] = await this.subscribeMultiple (messageHashes, this.extend (params, request), rawHashes);
+        let limitResolved: Int = limit;
         if (this.newUpdates) {
-            limit = stored.getLimit (symbol, limit);
+            limitResolved = stored.getLimit (symbol, limit);
         }
-        const filtered = this.filterBySinceLimit (stored, since, limit, 0, true);
+        const filtered = this.filterBySinceLimit (stored, since, limitResolved, 0, true);
         return this.createOHLCVObject (symbol, timeframe, filtered);
     }
 
-    handleOHLCV (client: Client, message) {
+    handleOHLCV (client: Client, message: Dict) {
         //
         //    {
         //        "stream": "v1.candle",
@@ -454,16 +471,19 @@ export default class grvt extends grvtRest {
         //    }
         //
         const data = this.safeDict (message, 'feed', {});
-        const selector = this.safeString (message, 'selector');
+        const selector = this.safeString (message, 'selector', '');
         const parts = selector.split ('@');
         const marketId = this.safeString (parts, 0);
-        const market = this.safeMarket (marketId, undefined);
-        const symbol = market['symbol'];
-        const secondPart = this.safeString (parts, 1);
+        const market = this.safeMarket (marketId);
+        const symbol = this.safeString (market, 'symbol', '');
+        const secondPart = this.safeString (parts, 1, '');
         const timeframeId = secondPart.replace ('-TRADE', '');
         const timeframe = this.findTimeframe (timeframeId);
+        if (timeframe === undefined) {
+            return;
+        }
         const messageHash = 'ohlcv::' + symbol + '::' + timeframe;
-        this.ohlcvs[symbol] = this.safeValue (this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = this.safeDict (this.ohlcvs, symbol, {});
         if (!(timeframe in this.ohlcvs[symbol])) {
             const limit = this.handleOption ('watchOHLCV', 'limit', 1000);
             this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
@@ -475,7 +495,7 @@ export default class grvt extends grvtRest {
         client.resolve (resolveData, messageHash);
     }
 
-    parseWsOHLCV (ohlcv, market = undefined): OHLCV {
+    override parseWsOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
         // same as REST api
         return this.parseOHLCV (ohlcv, market);
     }
@@ -489,12 +509,14 @@ export default class grvt extends grvtRest {
      * @param {string} symbol unified symbol of the market to fetch the order book for
      * @param {int} [limit] the maximum amount of order book entries to return.
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure} indexed by market symbols
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    async watchOrderBook (symbol: string, limit: Int = undefined, params = {}): Promise<OrderBook> {
-        await this.loadMarkets ();
-        symbol = this.symbol (symbol);
-        return await this.watchOrderBookForSymbols ([ symbol ], limit, params);
+    override async watchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const symbolValue: string = this.symbol (symbol);
+        return await this.watchOrderBookForSymbols ([ symbolValue ], limit, params);
     }
 
     /**
@@ -506,42 +528,50 @@ export default class grvt extends grvtRest {
      * @param {string[]} symbols unified array of symbols
      * @param {int} [limit] the maximum amount of order book entries to return.
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure} indexed by market symbols
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    async watchOrderBookForSymbols (symbols: string[], limit: Int = undefined, params = {}): Promise<OrderBook> {
-        await this.loadMarkets ();
-        let channel = undefined;
-        [ channel, params ] = this.handleOptionAndParams (params, 'watchOrderBook', 'channel', 'v1.book.d');
+    override async watchOrderBookForSymbols (symbols: string[], limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const [ channel, paramsChannel ] = this.handleOptionStringAndParams (params, 'watchOrderBook', 'channel', 'v1.book.d');
         const isSnapshot = channel === 'v1.book.s';
         const symbolsLength = symbols.length;
         if (symbolsLength === 0) {
             throw new ArgumentsRequired (this.id + ' watchOrderBookForSymbols() requires a non-empty array of symbols');
         }
-        if (limit === undefined) {
-            [ limit, params ] = this.handleOptionAndParams (params, 'watchOrderBook', 'limit', 100);
+        const [ limitOption, paramsLimitOption ] = this.handleOptionIntegerAndParams (paramsChannel, 'watchOrderBook', 'limit', 100);
+        let limitString: string = limitOption.toString ();
+        let paramsLimit: Dict = paramsLimitOption;
+        if (limit !== undefined) {
+            limitString = limit.toString ();
+            paramsLimit = paramsChannel;
         }
-        let interval = undefined;
-        [ interval, params ] = this.handleOptionAndParams (params, 'watchOrderBook', 'interval', 500);
-        symbols = this.marketSymbols (symbols);
-        const extraPart = isSnapshot ? (interval + '-' + limit) : interval;
-        const rawHashes = [];
-        const messageHashes = [];
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
+        const [ interval, paramsInterval ] = this.handleOptionIntegerAndParams (paramsLimit, 'watchOrderBook', 'interval', 500);
+        const symbolsNormalized: string[] = this.marketSymbols (symbols);
+        let extraPart: Str = undefined;
+        if (isSnapshot) {
+            extraPart = interval.toString () + '-' + limitString;
+        } else {
+            extraPart = interval.toString ();
+        }
+        const rawHashes: string[] = [];
+        const messageHashes: string[] = [];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
             const market = this.market (symbol);
-            const marketId = market['id'];
-            rawHashes.push (marketId + '@' + extraPart);
+            rawHashes.push (this.safeString (market, 'id', '') + '@' + extraPart);
             messageHashes.push ('orderbook::' + market['symbol']);
         }
-        const request = {
+        const request: Dict = {
             'stream': channel,
             'selectors': rawHashes,
         };
-        const orderbook = await this.subscribeMultiple (messageHashes, this.extend (request, params), rawHashes);
+        const orderbook: WsOrderBook = await this.subscribeMultiple (messageHashes, this.extend (request, paramsInterval), rawHashes);
         return orderbook.limit ();
     }
 
-    handleOrderBook (client: Client, message) {
+    handleOrderBook (client: Client, message: Dict) {
         //
         //    {
         //        "stream": "v1.book.s",
@@ -569,17 +599,18 @@ export default class grvt extends grvtRest {
         //    }
         //
         const data = this.safeDict (message, 'feed', {});
-        const selector = this.safeString (message, 'selector');
+        const selector = this.safeString (message, 'selector', '');
         const parts = selector.split ('@');
         const marketId = this.safeString (parts, 0);
-        const market = this.safeMarket (marketId, undefined);
-        const symbol = market['symbol'];
+        const market = this.safeMarket (marketId);
+        const symbol = this.safeString (market, 'symbol', '');
         const timestamp = this.safeIntegerProduct (data, 'event_time', 0.000001);
+        const messageHash = 'orderbook::' + symbol;
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook ();
         }
         const orderbook = this.orderbooks[symbol];
-        const sequenceNumber = this.safeInteger (message, 'sequence_number');
+        const sequenceNumber = this.safeInteger (message, 'sequence_number', 0);
         const stream = this.safeString (message, 'stream');
         const isSnapshotChannel = stream === 'v1.book.s';
         const isSnapshotMessage = sequenceNumber <= 0;
@@ -594,16 +625,23 @@ export default class grvt extends grvtRest {
             orderbook['timestamp'] = timestamp;
             orderbook['datetime'] = this.iso8601 (timestamp);
         }
+        // grvt defaults to the delta channel (v1.book.d); if the very first
+        // message is a delta, the freshly-created orderbook has symbol=null
+        // because no snapshot has reset it yet. Set it unconditionally — we
+        // know the symbol from the selector regardless of channel. Java's
+        // typed WsOrderBook surfaces this as `"symbol":null` in the output;
+        // Python/JS dict-backed orderbooks happen to mask it but the
+        // unconditional assignment is correct for every language.
+        orderbook['symbol'] = symbol;
         orderbook['nonce'] = sequenceNumber;
-        const messageHash = 'orderbook::' + symbol;
         this.orderbooks[symbol] = orderbook;
         client.resolve (orderbook, messageHash);
     }
 
-    async authenticate (params = {}) {
+    async authenticate (params: Dict = {}) {
         this.checkRequiredCredentials ();
         await this.signIn ();
-        const wsOptions: Dict = this.safeDict (this.options, 'ws', {});
+        const wsOptions = this.safeDict (this.options, 'ws', {});
         const authenticated = this.safeString (wsOptions, 'token');
         if (authenticated === undefined) {
             const accountId = this.safeString (this.options, 'AuthAccountId');
@@ -622,7 +660,7 @@ export default class grvt extends grvtRest {
                 },
             };
             this.extendExchangeOptions (defaultOptions);
-            this.client (this.urls['api']['ws']['privateTrading']);
+            this.client (this.safeString (this.urls['api']['ws'], 'privateTrading'));
         }
     }
 
@@ -638,32 +676,35 @@ export default class grvt extends grvtRest {
      * @param {boolean} [params.unifiedMargin] use unified margin account
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    async watchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
-        const subAccountId = this.getSubAccountId (params);
-        await this.loadMarkets ();
+    override async watchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
         await this.authenticate ();
-        const messageHashes = [];
-        const rawHashes = [];
+        const subAccountId: string = this.getSubAccountId (params);
+        const messageHashes: string[] = [];
+        const rawHashes: string[] = [];
         if (symbol !== undefined) {
             const market = this.market (symbol);
-            rawHashes.push (subAccountId + '-' + market['id']);
+            rawHashes.push (subAccountId + '-' + this.safeString (market, 'id', ''));
             messageHashes.push ('myTrades::' + market['symbol']);
         } else {
             messageHashes.push ('myTrades');
             rawHashes.push (subAccountId);
         }
-        const request = {
+        const request: Dict = {
             'stream': 'v1.fill',
             'selectors': rawHashes,
         };
         const trades = await this.subscribeMultiple (messageHashes, this.extend (request, params), messageHashes, false);
+        let limitResolved: Int = limit;
         if (this.newUpdates) {
-            limit = trades.getLimit (symbol, limit);
+            limitResolved = trades.getLimit (symbol, limit);
         }
-        return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
+        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
-    handleMyTrade (client: Client, message) {
+    handleMyTrade (client: Client, message: Dict) {
         //
         //    {
         //        "stream": "v1.fill",
@@ -706,11 +747,11 @@ export default class grvt extends grvtRest {
         }
         const trade = this.parseWsMyTrade (data);
         this.myTrades.append (trade);
-        client.resolve (this.myTrades, 'myTrades::' + trade['symbol']);
+        client.resolve (this.myTrades, 'myTrades::' + this.safeString (trade, 'symbol', ''));
         client.resolve (this.myTrades, 'myTrades');
     }
 
-    parseWsMyTrade (trade, market = undefined) {
+    parseWsMyTrade (trade: Dict, market: Market = undefined): Trade {
         return this.parseTrade (trade, market);
     }
 
@@ -725,25 +766,27 @@ export default class grvt extends grvtRest {
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
-    async watchPositions (symbols: Strings = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Position[]> {
-        const subAccountId = this.getSubAccountId (params);
+    override async watchPositions (symbols: Strings = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Position[]> {
         await this.authenticate ();
-        await this.loadMarkets ();
-        symbols = this.marketSymbols (symbols);
-        const rawHashes = [];
-        const messageHashes = [];
-        if (symbols !== undefined) {
-            for (let i = 0; i < symbols.length; i++) {
-                const symbol = symbols[i];
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const subAccountId: string = this.getSubAccountId (params);
+        const symbolsNormalized: Strings = this.marketSymbols (symbols);
+        const rawHashes: string[] = [];
+        const messageHashes: string[] = [];
+        if (symbolsNormalized !== undefined) {
+            for (let i = 0; i < symbolsNormalized.length; i++) {
+                const symbol = symbolsNormalized[i];
                 const market = this.market (symbol);
-                rawHashes.push (subAccountId + '-' + market['id']);
+                rawHashes.push (subAccountId + '-' + this.safeString (market, 'id', ''));
                 messageHashes.push ('positions::' + market['symbol']);
             }
         } else {
             messageHashes.push ('positions');
             rawHashes.push (subAccountId);
         }
-        const request = {
+        const request: Dict = {
             'stream': 'v1.position',
             'selectors': rawHashes,
         };
@@ -751,10 +794,10 @@ export default class grvt extends grvtRest {
         if (this.newUpdates) {
             return newPositions;
         }
-        return this.filterBySymbolsSinceLimit (this.positions, symbols, since, limit, true);
+        return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }
 
-    handlePosition (client, message) {
+    handlePosition (client: Client, message: Dict) {
         //
         //    {
         //        "stream": "v1.position",
@@ -786,19 +829,13 @@ export default class grvt extends grvtRest {
         if (this.positions === undefined) {
             this.positions = new ArrayCacheBySymbolBySide ();
         }
-        const data = this.safeDict (message, 'feed');
-        const position = this.parseWsPosition (data);
-        const symbol = this.safeString (position, 'symbol');
+        const data = this.safeDict (message, 'feed', {});
+        const position = this.parsePosition (data);
         this.positions.append (position);
-        const newPositions = [];
+        const newPositions: List = [];
         newPositions.push (position);
-        client.resolve (newPositions, 'positions::' + symbol);
+        client.resolve (newPositions, 'positions::' + this.safeString (position, 'symbol', ''));
         client.resolve (newPositions, 'positions');
-    }
-
-    parseWsPosition (position, market = undefined) {
-        // same as REST api
-        return this.parsePosition (position, market);
     }
 
     /**
@@ -812,32 +849,35 @@ export default class grvt extends grvtRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    async watchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Order[]> {
-        const subAccountId = this.getSubAccountId (params);
-        await this.loadMarkets ();
+    override async watchOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
         await this.authenticate ();
-        const messageHashes = [];
-        const rawHashes = [];
+        const subAccountId: string = this.getSubAccountId (params);
+        const messageHashes: string[] = [];
+        const rawHashes: string[] = [];
         if (symbol === undefined) {
             messageHashes.push ('orders');
             rawHashes.push (subAccountId);
         } else {
             const market = this.market (symbol);
             messageHashes.push ('order::' + market['symbol']);
-            rawHashes.push (subAccountId + '-' + market['id']);
+            rawHashes.push (subAccountId + '-' + this.safeString (market, 'id', ''));
         }
-        const request = {
+        const request: Dict = {
             'stream': 'v1.order',
             'selectors': rawHashes,
         };
         const orders = await this.subscribeMultiple (messageHashes, this.extend (request, params), rawHashes, false);
+        let limitResolved: Int = limit;
         if (this.newUpdates) {
-            limit = orders.getLimit (symbol, limit);
+            limitResolved = orders.getLimit (symbol, limit);
         }
-        return this.filterBySymbolSinceLimit (orders, symbol, since, limit, true);
+        return this.filterBySymbolSinceLimit (orders, symbol, since, limitResolved, true);
     }
 
-    handleOrder (client: Client, message) {
+    handleOrder (client: Client, message: Dict) {
         //
         //    {
         //        "stream": "v1.order",
@@ -902,7 +942,7 @@ export default class grvt extends grvtRest {
         //        "prev_sequence_number": "16"
         //    }
         //
-        const data = this.safeDict (message, 'feed');
+        const data = this.safeDict (message, 'feed', {});
         if (this.orders === undefined) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
             this.orders = new ArrayCacheBySymbolById (limit);
@@ -910,16 +950,15 @@ export default class grvt extends grvtRest {
         const order = this.parseWsOrder (data);
         this.orders.append (order);
         client.resolve (this.orders, 'orders');
-        const ordersForSymbol = this.filterBySymbolSinceLimit (this.orders, order['symbol'], undefined, undefined, true);
-        client.resolve (ordersForSymbol, 'orders::' + order['symbol']);
+        client.resolve (this.orders, 'order::' + this.safeString (order, 'symbol', ''));
     }
 
-    parseWsOrder (order, market = undefined): Order {
+    override parseWsOrder (order: Dict, market: Market = undefined): Order {
         // same as REST api
-        return this.parseOrder (order, market);
+        return this.parseOrder (this.extend ({}, order), market);
     }
 
-    handleErrorMessage (client: Client, response): Bool {
+    handleErrorMessage (client: Client, response: Dict): boolean {
         //
         //    {
         //        "jsonrpc": "2.0",

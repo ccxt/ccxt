@@ -9,21 +9,23 @@ import (
 )
 
 type PreciseStruct struct {
-	Decimals   interface{}
+	Decimals   int
 	integer    *big.Int
 	baseNumber int64
 }
 
 var Precise = &PreciseStruct{}
 
-func NewPrecise(number2 interface{}, dec2 ...interface{}) *PreciseStruct {
+func NewPrecise(number2 any, dec2 ...int) *PreciseStruct {
 	var dec int
 	if len(dec2) > 0 {
-		dec = int(ParseInt(dec2[0]))
+		dec = dec2[0]
 	} else {
 		dec = math.MinInt32
 	}
 
+	// a maybe-undefined operand may arrive as a pointer; format the pointed-at value
+	number2 = derefScalar(number2)
 	number := fmt.Sprintf("%v", number2)
 	p := &PreciseStruct{
 		baseNumber: 10,
@@ -60,73 +62,74 @@ func NewPrecise(number2 interface{}, dec2 ...interface{}) *PreciseStruct {
 
 func (p *PreciseStruct) Mul(other *PreciseStruct) *PreciseStruct {
 	integer := new(big.Int).Mul(p.integer, other.integer)
-	decimals := p.Decimals.(int) + other.Decimals.(int)
+	decimals := p.Decimals + other.Decimals
 	return NewPrecise(integer.String(), decimals)
 }
 
-func (p *PreciseStruct) Div(other *PreciseStruct, precision2 ...interface{}) *PreciseStruct {
-	precision := int64(18)
+func (p *PreciseStruct) Div(other *PreciseStruct, precision2 ...int) *PreciseStruct {
+	precision := 18
 	if len(precision2) > 0 {
-		precision = ParseInt(precision2[0])
+		precision = precision2[0]
 	}
-	distance := precision - ParseInt(p.Decimals) + ParseInt(other.Decimals)
+	distance := precision - p.Decimals + other.Decimals
 	var numerator *big.Int
 
 	if distance == 0 {
 		numerator = p.integer
 	} else if distance < 0 {
 		exponent := new(big.Int).Exp(big.NewInt(p.baseNumber), big.NewInt(int64(-distance)), nil)
-		numerator = new(big.Int).Div(p.integer, exponent)
+		// Quo truncates toward zero, matching JS BigInt division (big.Int.Div is Euclidean and rounds toward -inf for negatives)
+		numerator = new(big.Int).Quo(p.integer, exponent)
 	} else {
 		exponent := new(big.Int).Exp(big.NewInt(p.baseNumber), big.NewInt(int64(distance)), nil)
 		numerator = new(big.Int).Mul(p.integer, exponent)
 	}
-	result := new(big.Int).Div(numerator, other.integer)
+	result := new(big.Int).Quo(numerator, other.integer)
 	return NewPrecise(result.String(), precision)
 }
 
 func (p *PreciseStruct) Add(other *PreciseStruct) *PreciseStruct {
 	if p.Decimals == other.Decimals {
 		integerResult := new(big.Int).Add(p.integer, other.integer)
-		return NewPrecise(integerResult.String(), p.Decimals.(int))
+		return NewPrecise(integerResult.String(), p.Decimals)
 	} else {
 		var smaller, bigger *PreciseStruct
-		if p.Decimals.(int) < other.Decimals.(int) {
+		if p.Decimals < other.Decimals {
 			smaller = p
 			bigger = other
 		} else {
 			smaller = other
 			bigger = p
 		}
-		exponent := bigger.Decimals.(int) - smaller.Decimals.(int)
+		exponent := bigger.Decimals - smaller.Decimals
 		normalized := new(big.Int).Mul(smaller.integer, new(big.Int).Exp(big.NewInt(p.baseNumber), big.NewInt(int64(exponent)), nil))
 		result := new(big.Int).Add(normalized, bigger.integer)
-		return NewPrecise(result.String(), bigger.Decimals.(int))
+		return NewPrecise(result.String(), bigger.Decimals)
 	}
 }
 
 func (p *PreciseStruct) Mod(other *PreciseStruct) *PreciseStruct {
-	rationizerNumerator := int(math.Max(float64(-p.Decimals.(int)+other.Decimals.(int)), 0))
+	rationizerNumerator := int(math.Max(float64(-p.Decimals+other.Decimals), 0))
 	numerator := new(big.Int).Mul(p.integer, new(big.Int).Exp(big.NewInt(p.baseNumber), big.NewInt(int64(rationizerNumerator)), nil))
-	rationizerDenominator := int(math.Max(float64(-other.Decimals.(int)+p.Decimals.(int)), 0))
+	rationizerDenominator := int(math.Max(float64(-other.Decimals+p.Decimals), 0))
 	denominator := new(big.Int).Mul(other.integer, new(big.Int).Exp(big.NewInt(p.baseNumber), big.NewInt(int64(rationizerDenominator)), nil))
 	result := new(big.Int).Mod(numerator, denominator)
-	return NewPrecise(result.String(), rationizerDenominator+other.Decimals.(int))
+	return NewPrecise(result.String(), rationizerDenominator+other.Decimals)
 }
 
 func (p *PreciseStruct) Sub(other *PreciseStruct) *PreciseStruct {
-	negative := NewPrecise(new(big.Int).Neg(other.integer).String(), other.Decimals.(int))
+	negative := NewPrecise(new(big.Int).Neg(other.integer).String(), other.Decimals)
 	return p.Add(negative)
 }
 
 func (p *PreciseStruct) Or(other *PreciseStruct) *PreciseStruct {
 	integer := new(big.Int).Or(p.integer, other.integer)
-	decimals := p.Decimals.(int) + other.Decimals.(int)
+	decimals := p.Decimals + other.Decimals
 	return NewPrecise(integer.String(), decimals)
 }
 
 func (p *PreciseStruct) Neg() *PreciseStruct {
-	return NewPrecise(new(big.Int).Neg(p.integer).String(), p.Decimals.(int))
+	return NewPrecise(new(big.Int).Neg(p.integer).String(), p.Decimals)
 }
 
 func (p *PreciseStruct) Min(other *PreciseStruct) *PreciseStruct {
@@ -168,7 +171,7 @@ func (p *PreciseStruct) Abs() *PreciseStruct {
 	} else {
 		result = p.integer
 	}
-	return NewPrecise(result.String(), p.Decimals.(int))
+	return NewPrecise(result.String(), p.Decimals)
 }
 
 func (p *PreciseStruct) Reduce() *PreciseStruct {
@@ -190,7 +193,7 @@ func (p *PreciseStruct) Reduce() *PreciseStruct {
 	if difference == 0 {
 		return p
 	}
-	p.Decimals = int(ParseInt(p.Decimals) - difference) // TODO: loss of precision by converting to int, should be int64
+	p.Decimals -= int(difference)
 	p.integer = new(big.Int)
 	p.integer.SetString(str[:i+1], 10)
 	return p
@@ -199,7 +202,7 @@ func (p *PreciseStruct) Reduce() *PreciseStruct {
 func (p *PreciseStruct) Equals(other *PreciseStruct) bool {
 	p.Reduce()
 	other.Reduce()
-	return p.integer.Cmp(other.integer) == 0 && p.Decimals.(int) == other.Decimals.(int)
+	return p.integer.Cmp(other.integer) == 0 && p.Decimals == other.Decimals
 }
 
 func (p *PreciseStruct) String() string {
@@ -213,13 +216,7 @@ func (p *PreciseStruct) String() string {
 		abs = p.integer
 	}
 	absParsed := abs.String()
-	var intDecimals int
-	switch v := p.Decimals.(type) {
-	case int:
-		intDecimals = v
-	case int64:
-		intDecimals = int(v) // TODO: loss of precsion by converting to int, should be int64
-	}
+	intDecimals := p.Decimals
 	padSize := intDecimals
 	if padSize < 0 {
 		padSize = 0
@@ -244,247 +241,245 @@ func (p *PreciseStruct) String() string {
 	return sign + strings.Join(integerArray, "")
 }
 
-func StringMul(string1, string2 interface{}) string {
-	if string1 == nil || string2 == nil {
-		return ""
+func preciseSingle(a any) *PreciseStruct {
+	if a = derefScalar(a); a == nil {
+		return nil
 	}
-	return NewPrecise(string1.(string)).Mul(NewPrecise(string2.(string))).String()
+	return NewPrecise(a.(string))
 }
 
-func StringDiv(string1, string2 interface{}, precision ...interface{}) string {
-	if string1 == nil || string2 == nil {
-		return ""
+func precisePair(a, b any) (*PreciseStruct, *PreciseStruct) {
+	a, b = derefScalar(a), derefScalar(b)
+	if a == nil || b == nil {
+		return nil, nil
 	}
-	string2Precise := NewPrecise(string2.(string))
-	if string2Precise.integer.Cmp(big.NewInt(0)) == 0 {
-		return ""
-	}
-	stringDiv := NewPrecise(string1.(string)).Div(string2Precise, precision...)
-	return stringDiv.String()
+	return NewPrecise(a.(string)), NewPrecise(b.(string))
 }
 
-func StringSub(string1, string2 interface{}) string {
-	if string1 == nil || string2 == nil {
-		return ""
+func StringMul(string1, string2 any) *string {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
+		return nil
 	}
-	return NewPrecise(string1.(string)).Sub(NewPrecise(string2.(string))).String()
+	res := pa.Mul(pb).String()
+	return &res
 }
 
-// func (this *PreciseStruct) stringSub(string1, string2 interface{}) string {
+func StringDiv(string1, string2 any, precision ...int) *string {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil || pb.integer.Cmp(big.NewInt(0)) == 0 {
+		return nil
+	}
+	res := pa.Div(pb, precision...).String()
+	return &res
+}
+
+func StringSub(string1, string2 any) *string {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
+		return nil
+	}
+	res := pa.Sub(pb).String()
+	return &res
+}
+
+// func (this *PreciseStruct) stringSub(string1, string2 any) string {
 // 	return StringSub(string1, string2)
 // }
 
-func StringAdd(string1, string2 interface{}) string {
-	if string1 == nil && string2 == nil {
-		return ""
+func StringAdd(string1, string2 any) *string {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
+		return nil
 	}
-	if string1 == nil {
-		return string2.(string)
-	}
-	if string2 == nil {
-		return string1.(string)
-	}
-	return NewPrecise(string1.(string)).Add(NewPrecise(string2.(string))).String()
+	res := pa.Add(pb).String()
+	return &res
 }
 
-func StringOr(string1, string2 interface{}) string {
-	if string1 == nil || string2 == nil {
-		return ""
+func StringOr(string1, string2 any) *string {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
+		return nil
 	}
-	return NewPrecise(string1.(string)).Or(NewPrecise(string2.(string))).String()
+	res := pa.Or(pb).String()
+	return &res
 }
 
-func StringGt(a, b interface{}) bool {
-	if a == nil || b == nil {
+func StringGt(a, b any) bool {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(a.(string)).Gt(NewPrecise(b.(string)))
+	return pa.Gt(pb)
 }
 
-func StringEq(a, b interface{}) bool {
-	if a == nil || b == nil {
+func StringEq(a, b any) bool {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(a.(string)).Equals(NewPrecise(b.(string)))
+	return pa.Equals(pb)
 }
 
-func StringMax(a, b interface{}) string {
-	if a == nil || b == nil {
-		return ""
+func StringMax(a, b any) *string {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
+		return nil
 	}
-	return NewPrecise(a.(string)).Max(NewPrecise(b.(string))).String()
+	res := pa.Max(pb).String()
+	return &res
 }
 
-func StringEquals(a, b interface{}) bool {
-	if a == nil || b == nil {
+func StringEquals(a, b any) bool {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(a.(string)).Equals(NewPrecise(b.(string)))
+	return pa.Equals(pb)
 }
 
-func StringMin(string1, string2 interface{}) string {
-	if string1 == nil || string2 == nil {
-		return ""
+func StringMin(string1, string2 any) *string {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
+		return nil
 	}
-	return NewPrecise(string1.(string)).Min(NewPrecise(string2.(string))).String()
+	res := pa.Min(pb).String()
+	return &res
 }
 
-func StringLt(a, b interface{}) bool {
-	if a == nil || b == nil {
+func StringLt(a, b any) bool {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(a.(string)).Lt(NewPrecise(b.(string)))
+	return pa.Lt(pb)
 }
 
-func StringAbs(a interface{}) string {
-	if a == nil {
-		return "" // this might be a problem because in other langs this returns undefined/null and not "" todo: fix this behavior
+func StringAbs(a any) *string {
+	pa := preciseSingle(a)
+	if pa == nil {
+		return nil
 	}
-	return NewPrecise(a.(string)).Abs().String()
+	res := pa.Abs().String()
+	return &res
 }
 
-func StringNeg(a interface{}) string {
-	if a == nil {
-		return ""
+func StringNeg(a any) *string {
+	pa := preciseSingle(a)
+	if pa == nil {
+		return nil
 	}
-	return NewPrecise(a.(string)).Neg().String()
+	res := pa.Neg().String()
+	return &res
 }
 
-func StringLe(a, b interface{}) bool {
-	if a == nil || b == nil {
+func StringLe(a, b any) bool {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(a.(string)).Le(NewPrecise(b.(string)))
+	return pa.Le(pb)
 }
 
-func StringGe(a, b interface{}) bool {
-	if a == nil || b == nil {
+func StringGe(a, b any) bool {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(a.(string)).Ge(NewPrecise(b.(string)))
+	return pa.Ge(pb)
 }
 
-func StringMod(a, b interface{}) string {
-	if a == nil || b == nil {
-		return ""
+func StringMod(a, b any) *string {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
+		return nil
 	}
-	return NewPrecise(a.(string)).Mod(NewPrecise(b.(string))).String()
+	res := pa.Mod(pb).String()
+	return &res
 }
 
 func (p *PreciseStruct) ToString() string {
-	p.Reduce() // Call the reduce method if any
-
-	// Determine the sign and absolute value
-	var sign string
-	abs := new(big.Int)
-	if p.integer.Sign() < 0 {
+	p.Reduce()
+	// mirrors ts/src/base/Precise.ts toString: pad with zeros only when every digit is fractional
+	digits := p.integer.String()
+	sign := ""
+	if strings.HasPrefix(digits, "-") {
 		sign = "-"
-		abs.Neg(p.integer) // Negate the integer to get the absolute value
-	} else {
-		sign = ""
-		abs.Set(p.integer) // Copy the positive value of the integer
+		digits = digits[1:]
 	}
-
-	intPDecimals := ParseInt(p.Decimals)
-
-	// Convert the absolute value to a string
-	// integerStr := fmt.Sprintf("%0*d", intPDecimals+ParseInt(len(abs.String())), abs)
-	// integerArray := strings.Split(integerStr, "")
-	// // Calculate the index to insert the decimal point
-	var item string
-
-	absParsed := abs.String()
-	padSize := 0
-	if intPDecimals > 0 {
-		padSize = int(intPDecimals)
+	decimals := p.Decimals
+	if decimals <= 0 {
+		return sign + digits + strings.Repeat("0", -decimals)
 	}
-	absParsed = fmt.Sprintf("%0*s", len(absParsed)+padSize, absParsed)
-	integerArray := strings.Split(absParsed, "")
-	// index := len(integerArray) - intPDecimals
-	index := ParseInt(len(integerArray)) - intPDecimals
-
-	// Handle cases based on the value of decimals
-	if index == 0 {
-		item = "0."
-	} else if intPDecimals < 0 {
-		item = strings.Repeat("0", -int(intPDecimals))
-	} else if intPDecimals == 0 {
-		item = ""
-	} else {
-		item = "."
+	if len(digits) <= decimals {
+		return sign + "0." + strings.Repeat("0", decimals-len(digits)) + digits
 	}
-
-	arrayIndex := index
-	arrayLength := ParseInt(len(integerArray))
-	if index > arrayLength {
-		arrayIndex = arrayLength
-	}
-	integerArray = append(integerArray[:arrayIndex], append([]string{item}, integerArray[arrayIndex:]...)...)
-	return sign + strings.Join(integerArray, "")
+	index := len(digits) - decimals
+	return sign + digits[:index] + "." + digits[index:]
 }
 
 // wrappers
 
-func (e *PreciseStruct) StringMul(string1, string2 interface{}) string {
+func (e *PreciseStruct) StringMul(string1, string2 any) *string {
 	return StringMul(string1, string2)
 }
 
-func (e *PreciseStruct) StringDiv(string1, string2 interface{}, precision ...interface{}) string {
+func (e *PreciseStruct) StringDiv(string1, string2 any, precision ...int) *string {
 	return StringDiv(string1, string2, precision...)
 }
 
-func (e *PreciseStruct) StringSub(string1, string2 interface{}) string {
+func (e *PreciseStruct) StringSub(string1, string2 any) *string {
 	return StringSub(string1, string2)
 }
 
-func (e *PreciseStruct) StringAdd(string1, string2 interface{}) string {
+func (e *PreciseStruct) StringAdd(string1, string2 any) *string {
 	return StringAdd(string1, string2)
 }
 
-func (e *PreciseStruct) StringOr(string1, string2 interface{}) string {
+func (e *PreciseStruct) StringOr(string1, string2 any) *string {
 	return StringOr(string1, string2)
 }
 
-func (e *PreciseStruct) StringGt(a, b interface{}) bool {
+func (e *PreciseStruct) StringGt(a, b any) bool {
 	return StringGt(a, b)
 }
 
-func (e *PreciseStruct) StringEq(a, b interface{}) bool {
+func (e *PreciseStruct) StringEq(a, b any) bool {
 	return StringEq(a, b)
 }
 
-func (e *PreciseStruct) StringMax(a, b interface{}) string {
+func (e *PreciseStruct) StringMax(a, b any) *string {
 	return StringMax(a, b)
 }
 
-func (e *PreciseStruct) StringEquals(a, b interface{}) bool {
+func (e *PreciseStruct) StringEquals(a, b any) bool {
 	return StringEquals(a, b)
 }
 
-func (e *PreciseStruct) StringMin(string1, string2 interface{}) string {
+func (e *PreciseStruct) StringMin(string1, string2 any) *string {
 	return StringMin(string1, string2)
 }
 
-func (e *PreciseStruct) StringLt(a, b interface{}) bool {
+func (e *PreciseStruct) StringLt(a, b any) bool {
 	return StringLt(a, b)
 }
 
-func (e *PreciseStruct) StringAbs(a interface{}) string {
+func (e *PreciseStruct) StringAbs(a any) *string {
 	return StringAbs(a)
 }
 
-func (e *PreciseStruct) StringNeg(a interface{}) string {
+func (e *PreciseStruct) StringNeg(a any) *string {
 	return StringNeg(a)
 }
 
-func (e *PreciseStruct) StringLe(a, b interface{}) bool {
+func (e *PreciseStruct) StringLe(a, b any) bool {
 	return StringLe(a, b)
 }
 
-func (e *PreciseStruct) StringGe(a, b interface{}) bool {
+func (e *PreciseStruct) StringGe(a, b any) bool {
 	return StringGe(a, b)
 }
 
-func (e *PreciseStruct) StringMod(a, b interface{}) string {
+func (e *PreciseStruct) StringMod(a, b any) *string {
 	return StringMod(a, b)
 }

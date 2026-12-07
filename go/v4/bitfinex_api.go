@@ -7,546 +7,722 @@
 
 package ccxt
 
-func (this *BitfinexCore) PublicGetConfConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfConfig", args...)
+// PublicGetConfConfig returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfConfig(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfConfig", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubActionObject(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubActionObject", args...)
+// PublicGetConfPubActionObject returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubActionObject(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubActionObject", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubActionObjectDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubActionObjectDetail", args...)
+// PublicGetConfPubActionObjectDetail returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubActionObjectDetail(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubActionObjectDetail", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubMapObject(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubMapObject", args...)
+// PublicGetConfPubMapObject returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubMapObject(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubMapObject", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubMapObjectDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubMapObjectDetail", args...)
+// PublicGetConfPubMapObjectDetail returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubMapObjectDetail(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubMapObjectDetail", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubMapCurrencyDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubMapCurrencyDetail", args...)
+// PublicGetConfPubMapCurrencyDetail returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubMapCurrencyDetail(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubMapCurrencyDetail", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubMapCurrencySym(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubMapCurrencySym", args...)
+// PublicGetConfPubMapCurrencySym returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubMapCurrencySym(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubMapCurrencySym", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubMapCurrencyLabel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubMapCurrencyLabel", args...)
+// PublicGetConfPubMapCurrencyLabel returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubMapCurrencyLabel(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubMapCurrencyLabel", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubMapCurrencyUnit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubMapCurrencyUnit", args...)
+// PublicGetConfPubMapCurrencyUnit returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubMapCurrencyUnit(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubMapCurrencyUnit", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubMapCurrencyUndl(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubMapCurrencyUndl", args...)
+// PublicGetConfPubMapCurrencyUndl returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubMapCurrencyUndl(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubMapCurrencyUndl", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubMapCurrencyPool(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubMapCurrencyPool", args...)
+// PublicGetConfPubMapCurrencyPool returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubMapCurrencyPool(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubMapCurrencyPool", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubMapCurrencyExplorer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubMapCurrencyExplorer", args...)
+// PublicGetConfPubMapCurrencyExplorer returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubMapCurrencyExplorer(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubMapCurrencyExplorer", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubMapCurrencyTxFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubMapCurrencyTxFee", args...)
+// PublicGetConfPubMapCurrencyTxFee returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubMapCurrencyTxFee(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubMapCurrencyTxFee", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubMapTxMethod(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubMapTxMethod", args...)
+// PublicGetConfPubMapTxMethod returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubMapTxMethod(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubMapTxMethod", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubListObject(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubListObject", args...)
+// PublicGetConfPubListObject returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubListObject(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubListObject", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubListObjectDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubListObjectDetail", args...)
+// PublicGetConfPubListObjectDetail returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubListObjectDetail(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubListObjectDetail", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubListCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubListCurrency", args...)
+// PublicGetConfPubListCurrency returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubListCurrency(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubListCurrency", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubListPairExchange(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubListPairExchange", args...)
+// PublicGetConfPubListPairExchange returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubListPairExchange(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubListPairExchange", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubListPairMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubListPairMargin", args...)
+// PublicGetConfPubListPairMargin returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubListPairMargin(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubListPairMargin", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubListPairFutures(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubListPairFutures", args...)
+// PublicGetConfPubListPairFutures returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubListPairFutures(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubListPairFutures", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubListCompetitions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubListCompetitions", args...)
+// PublicGetConfPubListCompetitions returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubListCompetitions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubListCompetitions", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubInfoObject(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubInfoObject", args...)
+// PublicGetConfPubInfoObject returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubInfoObject(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubInfoObject", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubInfoObjectDetail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubInfoObjectDetail", args...)
+// PublicGetConfPubInfoObjectDetail returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubInfoObjectDetail(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubInfoObjectDetail", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubInfoPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubInfoPair", args...)
+// PublicGetConfPubInfoPair returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubInfoPair(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubInfoPair", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubInfoPairFutures(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubInfoPairFutures", args...)
+// PublicGetConfPubInfoPairFutures returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubInfoPairFutures(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubInfoPairFutures", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubInfoTxStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubInfoTxStatus", args...)
+// PublicGetConfPubInfoTxStatus returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubInfoTxStatus(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubInfoTxStatus", args...))
 }
 
-func (this *BitfinexCore) PublicGetConfPubFees(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetConfPubFees", args...)
+// PublicGetConfPubFees returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetConfPubFees(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetConfPubFees", args...))
 }
 
-func (this *BitfinexCore) PublicGetPlatformStatus(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPlatformStatus", args...)
+// PublicGetPlatformStatus returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetPlatformStatus(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("platform/status", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(8)}))
 }
 
-func (this *BitfinexCore) PublicGetTickers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTickers", args...)
+// PublicGetTickers returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetTickers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetTickers", args...))
 }
 
-func (this *BitfinexCore) PublicGetTickerSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTickerSymbol", args...)
+// PublicGetTickerSymbol returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetTickerSymbol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetTickerSymbol", args...))
 }
 
-func (this *BitfinexCore) PublicGetTickersHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTickersHist", args...)
+// PublicGetTickersHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetTickersHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetTickersHist", args...))
 }
 
-func (this *BitfinexCore) PublicGetTradesSymbolHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradesSymbolHist", args...)
+// PublicGetTradesSymbolHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetTradesSymbolHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetTradesSymbolHist", args...))
 }
 
-func (this *BitfinexCore) PublicGetBookSymbolPrecision(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetBookSymbolPrecision", args...)
+// PublicGetBookSymbolPrecision returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetBookSymbolPrecision(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("book/{symbol}/{precision}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitfinexCore) PublicGetBookSymbolP0(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetBookSymbolP0", args...)
+// PublicGetBookSymbolP0 returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetBookSymbolP0(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("book/{symbol}/P0", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitfinexCore) PublicGetBookSymbolP1(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetBookSymbolP1", args...)
+// PublicGetBookSymbolP1 returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetBookSymbolP1(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("book/{symbol}/P1", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitfinexCore) PublicGetBookSymbolP2(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetBookSymbolP2", args...)
+// PublicGetBookSymbolP2 returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetBookSymbolP2(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("book/{symbol}/P2", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitfinexCore) PublicGetBookSymbolP3(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetBookSymbolP3", args...)
+// PublicGetBookSymbolP3 returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetBookSymbolP3(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("book/{symbol}/P3", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitfinexCore) PublicGetBookSymbolR0(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetBookSymbolR0", args...)
+// PublicGetBookSymbolR0 returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetBookSymbolR0(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("book/{symbol}/R0", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitfinexCore) PublicGetStats1KeySizeSymbolSideSection(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetStats1KeySizeSymbolSideSection", args...)
+// PublicGetStats1KeySizeSymbolSideSection returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetStats1KeySizeSymbolSideSection(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetStats1KeySizeSymbolSideSection", args...))
 }
 
-func (this *BitfinexCore) PublicGetStats1KeySizeSymbolSideLast(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetStats1KeySizeSymbolSideLast", args...)
+// PublicGetStats1KeySizeSymbolSideLast returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetStats1KeySizeSymbolSideLast(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetStats1KeySizeSymbolSideLast", args...))
 }
 
-func (this *BitfinexCore) PublicGetStats1KeySizeSymbolSideHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetStats1KeySizeSymbolSideHist", args...)
+// PublicGetStats1KeySizeSymbolSideHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetStats1KeySizeSymbolSideHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetStats1KeySizeSymbolSideHist", args...))
 }
 
-func (this *BitfinexCore) PublicGetStats1KeySizeSymbolSection(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetStats1KeySizeSymbolSection", args...)
+// PublicGetStats1KeySizeSymbolSection returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetStats1KeySizeSymbolSection(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetStats1KeySizeSymbolSection", args...))
 }
 
-func (this *BitfinexCore) PublicGetStats1KeySizeSymbolLast(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetStats1KeySizeSymbolLast", args...)
+// PublicGetStats1KeySizeSymbolLast returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetStats1KeySizeSymbolLast(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetStats1KeySizeSymbolLast", args...))
 }
 
-func (this *BitfinexCore) PublicGetStats1KeySizeSymbolHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetStats1KeySizeSymbolHist", args...)
+// PublicGetStats1KeySizeSymbolHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetStats1KeySizeSymbolHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetStats1KeySizeSymbolHist", args...))
 }
 
-func (this *BitfinexCore) PublicGetStats1KeySizeSymbolLongLast(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetStats1KeySizeSymbolLongLast", args...)
+// PublicGetStats1KeySizeSymbolLongLast returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetStats1KeySizeSymbolLongLast(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetStats1KeySizeSymbolLongLast", args...))
 }
 
-func (this *BitfinexCore) PublicGetStats1KeySizeSymbolLongHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetStats1KeySizeSymbolLongHist", args...)
+// PublicGetStats1KeySizeSymbolLongHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetStats1KeySizeSymbolLongHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetStats1KeySizeSymbolLongHist", args...))
 }
 
-func (this *BitfinexCore) PublicGetStats1KeySizeSymbolShortLast(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetStats1KeySizeSymbolShortLast", args...)
+// PublicGetStats1KeySizeSymbolShortLast returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetStats1KeySizeSymbolShortLast(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetStats1KeySizeSymbolShortLast", args...))
 }
 
-func (this *BitfinexCore) PublicGetStats1KeySizeSymbolShortHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetStats1KeySizeSymbolShortHist", args...)
+// PublicGetStats1KeySizeSymbolShortHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetStats1KeySizeSymbolShortHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetStats1KeySizeSymbolShortHist", args...))
 }
 
-func (this *BitfinexCore) PublicGetCandlesTradeTimeframeSymbolPeriodSection(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCandlesTradeTimeframeSymbolPeriodSection", args...)
+// PublicGetCandlesTradeTimeframeSymbolPeriodSection returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetCandlesTradeTimeframeSymbolPeriodSection(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetCandlesTradeTimeframeSymbolPeriodSection", args...))
 }
 
-func (this *BitfinexCore) PublicGetCandlesTradeTimeframeSymbolSection(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCandlesTradeTimeframeSymbolSection", args...)
+// PublicGetCandlesTradeTimeframeSymbolSection returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetCandlesTradeTimeframeSymbolSection(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetCandlesTradeTimeframeSymbolSection", args...))
 }
 
-func (this *BitfinexCore) PublicGetCandlesTradeTimeframeSymbolLast(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCandlesTradeTimeframeSymbolLast", args...)
+// PublicGetCandlesTradeTimeframeSymbolLast returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetCandlesTradeTimeframeSymbolLast(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetCandlesTradeTimeframeSymbolLast", args...))
 }
 
-func (this *BitfinexCore) PublicGetCandlesTradeTimeframeSymbolHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetCandlesTradeTimeframeSymbolHist", args...)
+// PublicGetCandlesTradeTimeframeSymbolHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetCandlesTradeTimeframeSymbolHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetCandlesTradeTimeframeSymbolHist", args...))
 }
 
-func (this *BitfinexCore) PublicGetStatusType(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetStatusType", args...)
+// PublicGetStatusType returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetStatusType(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetStatusType", args...))
 }
 
-func (this *BitfinexCore) PublicGetStatusDeriv(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetStatusDeriv", args...)
+// PublicGetStatusDeriv returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetStatusDeriv(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetStatusDeriv", args...))
 }
 
-func (this *BitfinexCore) PublicGetStatusDerivSymbolHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetStatusDerivSymbolHist", args...)
+// PublicGetStatusDerivSymbolHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetStatusDerivSymbolHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetStatusDerivSymbolHist", args...))
 }
 
-func (this *BitfinexCore) PublicGetLiquidationsHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetLiquidationsHist", args...)
+// PublicGetLiquidationsHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetLiquidationsHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("liquidations/hist", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(80)}))
 }
 
-func (this *BitfinexCore) PublicGetRankingsKeyTimeframeSymbolSection(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetRankingsKeyTimeframeSymbolSection", args...)
+// PublicGetRankingsKeyTimeframeSymbolSection returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetRankingsKeyTimeframeSymbolSection(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetRankingsKeyTimeframeSymbolSection", args...))
 }
 
-func (this *BitfinexCore) PublicGetRankingsKeyTimeframeSymbolHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetRankingsKeyTimeframeSymbolHist", args...)
+// PublicGetRankingsKeyTimeframeSymbolHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetRankingsKeyTimeframeSymbolHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetRankingsKeyTimeframeSymbolHist", args...))
 }
 
-func (this *BitfinexCore) PublicGetPulseHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPulseHist", args...)
+// PublicGetPulseHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetPulseHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetPulseHist", args...))
 }
 
-func (this *BitfinexCore) PublicGetPulseProfileNickname(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPulseProfileNickname", args...)
+// PublicGetPulseProfileNickname returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetPulseProfileNickname(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicGetPulseProfileNickname", args...))
 }
 
-func (this *BitfinexCore) PublicGetFundingStatsSymbolHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetFundingStatsSymbolHist", args...)
+// PublicGetFundingStatsSymbolHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetFundingStatsSymbolHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("funding/stats/{symbol}/hist", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(10)}))
 }
 
-func (this *BitfinexCore) PublicGetExtVasps(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetExtVasps", args...)
+// PublicGetExtVasps returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicGetExtVasps(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("ext/vasps", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BitfinexCore) PublicPostCalcTradeAvg(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostCalcTradeAvg", args...)
+// PublicPostCalcTradeAvg returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicPostCalcTradeAvg(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicPostCalcTradeAvg", args...))
 }
 
-func (this *BitfinexCore) PublicPostCalcFx(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostCalcFx", args...)
+// PublicPostCalcFx returns a channel that yields a JSON array.
+func (this *Bitfinex) PublicPostCalcFx(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("publicPostCalcFx", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRWallets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRWallets", args...)
+// PrivatePostAuthRWallets returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRWallets(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRWallets", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRWalletsHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRWalletsHist", args...)
+// PrivatePostAuthRWalletsHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRWalletsHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRWalletsHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthROrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthROrders", args...)
+// PrivatePostAuthROrders returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthROrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthROrders", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthROrdersSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthROrdersSymbol", args...)
+// PrivatePostAuthROrdersSymbol returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthROrdersSymbol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthROrdersSymbol", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWOrderSubmit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWOrderSubmit", args...)
+// PrivatePostAuthWOrderSubmit returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWOrderSubmit(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWOrderSubmit", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWOrderUpdate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWOrderUpdate", args...)
+// PrivatePostAuthWOrderUpdate returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWOrderUpdate(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWOrderUpdate", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWOrderCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWOrderCancel", args...)
+// PrivatePostAuthWOrderCancel returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWOrderCancel(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWOrderCancel", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWOrderMulti(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWOrderMulti", args...)
+// PrivatePostAuthWOrderMulti returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWOrderMulti(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWOrderMulti", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWOrderCancelMulti(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWOrderCancelMulti", args...)
+// PrivatePostAuthWOrderCancelMulti returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWOrderCancelMulti(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWOrderCancelMulti", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthROrdersSymbolHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthROrdersSymbolHist", args...)
+// PrivatePostAuthROrdersSymbolHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthROrdersSymbolHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthROrdersSymbolHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthROrdersHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthROrdersHist", args...)
+// PrivatePostAuthROrdersHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthROrdersHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthROrdersHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthROrderSymbolIdTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthROrderSymbolIdTrades", args...)
+// PrivatePostAuthROrdersOtcSymbolHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthROrdersOtcSymbolHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthROrdersOtcSymbolHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRTradesSymbolHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRTradesSymbolHist", args...)
+// PrivatePostAuthROrderSymbolIdTrades returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthROrderSymbolIdTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthROrderSymbolIdTrades", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRTradesHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRTradesHist", args...)
+// PrivatePostAuthRTradesSymbolHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRTradesSymbolHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRTradesSymbolHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRLedgersCurrencyHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRLedgersCurrencyHist", args...)
+// PrivatePostAuthRTradesHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRTradesHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRTradesHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRLedgersHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRLedgersHist", args...)
+// PrivatePostAuthRLedgersCurrencyHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRLedgersCurrencyHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRLedgersCurrencyHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRInfoMarginKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRInfoMarginKey", args...)
+// PrivatePostAuthRLedgersHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRLedgersHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRLedgersHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRInfoMarginBase(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRInfoMarginBase", args...)
+// PrivatePostAuthRInfoMarginKey returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRInfoMarginKey(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRInfoMarginKey", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRInfoMarginSymAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRInfoMarginSymAll", args...)
+// PrivatePostAuthRInfoMarginBase returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRInfoMarginBase(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRInfoMarginBase", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRPositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRPositions", args...)
+// PrivatePostAuthRInfoMarginSymAll returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRInfoMarginSymAll(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRInfoMarginSymAll", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWPositionClaim(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWPositionClaim", args...)
+// PrivatePostAuthRPositions returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRPositions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRPositions", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWPositionIncrease(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWPositionIncrease", args...)
+// PrivatePostAuthWPositionClaim returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWPositionClaim(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWPositionClaim", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRPositionIncreaseInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRPositionIncreaseInfo", args...)
+// PrivatePostAuthWPositionIncrease returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWPositionIncrease(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWPositionIncrease", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRPositionsHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRPositionsHist", args...)
+// PrivatePostAuthRPositionIncreaseInfo returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRPositionIncreaseInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRPositionIncreaseInfo", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRPositionsAudit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRPositionsAudit", args...)
+// PrivatePostAuthRPositionsHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRPositionsHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRPositionsHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRPositionsSnap(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRPositionsSnap", args...)
+// PrivatePostAuthRPositionsAudit returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRPositionsAudit(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRPositionsAudit", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWDerivCollateralSet(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWDerivCollateralSet", args...)
+// PrivatePostAuthRPositionsSnap returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRPositionsSnap(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRPositionsSnap", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWDerivCollateralLimits(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWDerivCollateralLimits", args...)
+// PrivatePostAuthWPositionUpdateFundingType returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWPositionUpdateFundingType(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWPositionUpdateFundingType", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRFundingOffers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRFundingOffers", args...)
+// PrivatePostAuthWDerivCollateralSet returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWDerivCollateralSet(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWDerivCollateralSet", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRFundingOffersSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRFundingOffersSymbol", args...)
+// PrivatePostAuthWDerivCollateralLimits returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWDerivCollateralLimits(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWDerivCollateralLimits", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWFundingOfferSubmit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWFundingOfferSubmit", args...)
+// PrivatePostAuthRFundingOffers returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRFundingOffers(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRFundingOffers", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWFundingOfferCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWFundingOfferCancel", args...)
+// PrivatePostAuthRFundingOffersSymbol returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRFundingOffersSymbol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRFundingOffersSymbol", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWFundingOfferCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWFundingOfferCancelAll", args...)
+// PrivatePostAuthWFundingOfferSubmit returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWFundingOfferSubmit(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWFundingOfferSubmit", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWFundingClose(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWFundingClose", args...)
+// PrivatePostAuthWFundingOfferCancel returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWFundingOfferCancel(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWFundingOfferCancel", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWFundingAuto(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWFundingAuto", args...)
+// PrivatePostAuthWFundingOfferCancelAll returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWFundingOfferCancelAll(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWFundingOfferCancelAll", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWFundingKeep(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWFundingKeep", args...)
+// PrivatePostAuthWFundingClose returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWFundingClose(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWFundingClose", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRFundingOffersSymbolHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRFundingOffersSymbolHist", args...)
+// PrivatePostAuthWFundingAuto returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWFundingAuto(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWFundingAuto", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRFundingOffersHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRFundingOffersHist", args...)
+// PrivatePostAuthWFundingKeep returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWFundingKeep(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWFundingKeep", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRFundingLoans(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRFundingLoans", args...)
+// PrivatePostAuthRFundingOffersSymbolHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRFundingOffersSymbolHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRFundingOffersSymbolHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRFundingLoansHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRFundingLoansHist", args...)
+// PrivatePostAuthRFundingOffersHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRFundingOffersHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRFundingOffersHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRFundingLoansSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRFundingLoansSymbol", args...)
+// PrivatePostAuthRFundingLoans returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRFundingLoans(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRFundingLoans", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRFundingLoansSymbolHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRFundingLoansSymbolHist", args...)
+// PrivatePostAuthRFundingLoansHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRFundingLoansHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRFundingLoansHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRFundingCredits(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRFundingCredits", args...)
+// PrivatePostAuthRFundingLoansSymbol returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRFundingLoansSymbol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRFundingLoansSymbol", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRFundingCreditsHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRFundingCreditsHist", args...)
+// PrivatePostAuthRFundingLoansSymbolHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRFundingLoansSymbolHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRFundingLoansSymbolHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRFundingCreditsSymbol(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRFundingCreditsSymbol", args...)
+// PrivatePostAuthRFundingCredits returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRFundingCredits(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRFundingCredits", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRFundingCreditsSymbolHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRFundingCreditsSymbolHist", args...)
+// PrivatePostAuthRFundingCreditsHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRFundingCreditsHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRFundingCreditsHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRFundingTradesSymbolHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRFundingTradesSymbolHist", args...)
+// PrivatePostAuthRFundingCreditsSymbol returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRFundingCreditsSymbol(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRFundingCreditsSymbol", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRFundingTradesHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRFundingTradesHist", args...)
+// PrivatePostAuthRFundingCreditsSymbolHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRFundingCreditsSymbolHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRFundingCreditsSymbolHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRInfoFundingKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRInfoFundingKey", args...)
+// PrivatePostAuthRFundingTradesSymbolHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRFundingTradesSymbolHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRFundingTradesSymbolHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRInfoUser(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRInfoUser", args...)
+// PrivatePostAuthRFundingTradesHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRFundingTradesHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRFundingTradesHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRSummary(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRSummary", args...)
+// PrivatePostAuthRInfoFundingKey returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRInfoFundingKey(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRInfoFundingKey", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRLoginsHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRLoginsHist", args...)
+// PrivatePostAuthRInfoUser returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRInfoUser(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRInfoUser", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRPermissions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRPermissions", args...)
+// PrivatePostAuthRSummary returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRSummary(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRSummary", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWToken(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWToken", args...)
+// PrivatePostAuthRLoginsHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRLoginsHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRLoginsHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRAuditHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRAuditHist", args...)
+// PrivatePostAuthRPermissions returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRPermissions(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRPermissions", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWTransfer", args...)
+// PrivatePostAuthWToken returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWToken(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWToken", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWDepositAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWDepositAddress", args...)
+// PrivatePostAuthRAuditHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRAuditHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRAuditHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWDepositInvoice(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWDepositInvoice", args...)
+// PrivatePostAuthWTransfer returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWTransfer(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWTransfer", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWWithdraw(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWWithdraw", args...)
+// PrivatePostAuthWDepositAddress returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWDepositAddress(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("auth/w/deposit/address", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(24)}))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRMovementsCurrencyHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRMovementsCurrencyHist", args...)
+// PrivatePostAuthRDepositAddressAll returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRDepositAddressAll(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("auth/r/deposit/address/all", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(24)}))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRMovementsHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRMovementsHist", args...)
+// PrivatePostAuthWDepositInvoice returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWDepositInvoice(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("auth/w/deposit/invoice", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(24)}))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRAlerts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRAlerts", args...)
+// PrivatePostAuthRExtInvoicePayments returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRExtInvoicePayments(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRExtInvoicePayments", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWAlertSet(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWAlertSet", args...)
+// PrivatePostAuthWWithdraw returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWWithdraw(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("auth/w/withdraw", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(24)}))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWAlertPriceSymbolPriceDel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWAlertPriceSymbolPriceDel", args...)
+// PrivatePostAuthRMovementsCurrencyHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRMovementsCurrencyHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRMovementsCurrencyHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWAlertTypeSymbolPriceDel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWAlertTypeSymbolPriceDel", args...)
+// PrivatePostAuthRMovementsHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRMovementsHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRMovementsHist", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthCalcOrderAvail(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthCalcOrderAvail", args...)
+// PrivatePostAuthRMovementsInfo returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRMovementsInfo(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRMovementsInfo", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWSettingsSet(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWSettingsSet", args...)
+// PrivatePostAuthRAlerts returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRAlerts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRAlerts", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRSettings(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRSettings", args...)
+// PrivatePostAuthWAlertSet returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWAlertSet(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWAlertSet", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWSettingsDel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWSettingsDel", args...)
+// PrivatePostAuthWAlertPriceSymbolPriceDel returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWAlertPriceSymbolPriceDel(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWAlertPriceSymbolPriceDel", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthRPulseHist(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthRPulseHist", args...)
+// PrivatePostAuthWAlertTypeSymbolPriceDel returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWAlertTypeSymbolPriceDel(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWAlertTypeSymbolPriceDel", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWPulseAdd(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWPulseAdd", args...)
+// PrivatePostAuthCalcOrderAvail returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthCalcOrderAvail(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthCalcOrderAvail", args...))
 }
 
-func (this *BitfinexCore) PrivatePostAuthWPulseDel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAuthWPulseDel", args...)
+// PrivatePostAuthWSettingsSet returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWSettingsSet(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWSettingsSet", args...))
+}
+
+// PrivatePostAuthRSettings returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRSettings(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRSettings", args...))
+}
+
+// PrivatePostAuthWSettingsDel returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWSettingsDel(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWSettingsDel", args...))
+}
+
+// PrivatePostAuthRPulseHist returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRPulseHist(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRPulseHist", args...))
+}
+
+// PrivatePostAuthWPulseAdd returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWPulseAdd(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("auth/w/pulse/add", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(16)}))
+}
+
+// PrivatePostAuthWPulseDel returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWPulseDel(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWPulseDel", args...))
+}
+
+// PrivatePostAuthWExtWalletsDepositsRequest returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWExtWalletsDepositsRequest(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWExtWalletsDepositsRequest", args...))
+}
+
+// PrivatePostAuthWExtWalletsWithdrawalsRequest returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthWExtWalletsWithdrawalsRequest(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthWExtWalletsWithdrawalsRequest", args...))
+}
+
+// PrivatePostAuthRExtWalletsTransfersFreeCount returns a channel that yields a JSON array.
+func (this *Bitfinex) PrivatePostAuthRExtWalletsTransfersFreeCount(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.callEndpointAsync("privatePostAuthRExtWalletsTransfersFreeCount", args...))
 }

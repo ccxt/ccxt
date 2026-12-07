@@ -7,254 +7,327 @@
 
 package ccxt
 
-func (this *CoinoneCore) PublicGetOrderbook(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetOrderbook", args...)
+// PublicGetOrderbook returns a channel that yields a JSON object.
+func (this *Coinone) PublicGetOrderbook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orderbook", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PublicGetTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTicker", args...)
+// PublicGetTicker returns a channel that yields a JSON object.
+func (this *Coinone) PublicGetTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PublicGetTickerUtc(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTickerUtc", args...)
+// PublicGetTickerUtc returns a channel that yields a JSON object.
+func (this *Coinone) PublicGetTickerUtc(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker_utc", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PublicGetTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTrades", args...)
+// PublicGetTrades returns a channel that yields a JSON object.
+func (this *Coinone) PublicGetTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PublicGetRangeUnits(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PublicGetRangeUnits", args...)
+// V2PublicGetRangeUnits returns a channel that yields a JSON object.
+func (this *Coinone) V2PublicGetRangeUnits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("range_units", []string{"v2Public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PublicGetMarketsQuoteCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PublicGetMarketsQuoteCurrency", args...)
+// V2PublicGetMarketsQuoteCurrency returns a channel that yields a JSON object.
+func (this *Coinone) V2PublicGetMarketsQuoteCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("markets/{quote_currency}", []string{"v2Public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PublicGetMarketsQuoteCurrencyTargetCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PublicGetMarketsQuoteCurrencyTargetCurrency", args...)
+// V2PublicGetMarketsQuoteCurrencyTargetCurrency returns a channel that yields a JSON object.
+func (this *Coinone) V2PublicGetMarketsQuoteCurrencyTargetCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("markets/{quote_currency}/{target_currency}", []string{"v2Public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PublicGetOrderbookQuoteCurrencyTargetCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PublicGetOrderbookQuoteCurrencyTargetCurrency", args...)
+// V2PublicGetOrderbookQuoteCurrencyTargetCurrency returns a channel that yields a JSON object.
+func (this *Coinone) V2PublicGetOrderbookQuoteCurrencyTargetCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orderbook/{quote_currency}/{target_currency}", []string{"v2Public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PublicGetTradesQuoteCurrencyTargetCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PublicGetTradesQuoteCurrencyTargetCurrency", args...)
+// V2PublicGetTradesQuoteCurrencyTargetCurrency returns a channel that yields a JSON object.
+func (this *Coinone) V2PublicGetTradesQuoteCurrencyTargetCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trades/{quote_currency}/{target_currency}", []string{"v2Public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PublicGetTickerNewQuoteCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PublicGetTickerNewQuoteCurrency", args...)
+// V2PublicGetTickerNewQuoteCurrency returns a channel that yields a JSON object.
+func (this *Coinone) V2PublicGetTickerNewQuoteCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker_new/{quote_currency}", []string{"v2Public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PublicGetTickerNewQuoteCurrencyTargetCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PublicGetTickerNewQuoteCurrencyTargetCurrency", args...)
+// V2PublicGetTickerNewQuoteCurrencyTargetCurrency returns a channel that yields a JSON object.
+func (this *Coinone) V2PublicGetTickerNewQuoteCurrencyTargetCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker_new/{quote_currency}/{target_currency}", []string{"v2Public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PublicGetTickerUtcNewQuoteCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PublicGetTickerUtcNewQuoteCurrency", args...)
+// V2PublicGetTickerUtcNewQuoteCurrency returns a channel that yields a JSON object.
+func (this *Coinone) V2PublicGetTickerUtcNewQuoteCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker_utc_new/{quote_currency}", []string{"v2Public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PublicGetTickerUtcNewQuoteCurrencyTargetCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PublicGetTickerUtcNewQuoteCurrencyTargetCurrency", args...)
+// V2PublicGetTickerUtcNewQuoteCurrencyTargetCurrency returns a channel that yields a JSON object.
+func (this *Coinone) V2PublicGetTickerUtcNewQuoteCurrencyTargetCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker_utc_new/{quote_currency}/{target_currency}", []string{"v2Public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PublicGetCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PublicGetCurrencies", args...)
+// V2PublicGetCurrencies returns a channel that yields a JSON object.
+func (this *Coinone) V2PublicGetCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("currencies", []string{"v2Public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PublicGetCurrenciesCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PublicGetCurrenciesCurrency", args...)
+// V2PublicGetCurrenciesCurrency returns a channel that yields a JSON object.
+func (this *Coinone) V2PublicGetCurrenciesCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("currencies/{currency}", []string{"v2Public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PublicGetChartQuoteCurrencyTargetCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PublicGetChartQuoteCurrencyTargetCurrency", args...)
+// V2PublicGetChartQuoteCurrencyTargetCurrency returns a channel that yields a JSON object.
+func (this *Coinone) V2PublicGetChartQuoteCurrencyTargetCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("chart/{quote_currency}/{target_currency}", []string{"v2Public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostAccountDepositAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountDepositAddress", args...)
+// PrivatePostAccountDepositAddress returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostAccountDepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/deposit_address", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostAccountBtcDepositAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountBtcDepositAddress", args...)
+// PrivatePostAccountBtcDepositAddress returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostAccountBtcDepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/btc_deposit_address", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostAccountBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountBalance", args...)
+// PrivatePostAccountBalance returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostAccountBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/balance", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostAccountDailyBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountDailyBalance", args...)
+// PrivatePostAccountDailyBalance returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostAccountDailyBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/daily_balance", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostAccountUserInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountUserInfo", args...)
+// PrivatePostAccountUserInfo returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostAccountUserInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/user_info", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostAccountVirtualAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostAccountVirtualAccount", args...)
+// PrivatePostAccountVirtualAccount returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostAccountVirtualAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/virtual_account", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostOrderCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderCancelAll", args...)
+// PrivatePostOrderCancelAll returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostOrderCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/cancel_all", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostOrderCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderCancel", args...)
+// PrivatePostOrderCancel returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostOrderCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/cancel", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostOrderLimitBuy(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderLimitBuy", args...)
+// PrivatePostOrderLimitBuy returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostOrderLimitBuy(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/limit_buy", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostOrderLimitSell(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderLimitSell", args...)
+// PrivatePostOrderLimitSell returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostOrderLimitSell(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/limit_sell", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostOrderCompleteOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderCompleteOrders", args...)
+// PrivatePostOrderCompleteOrders returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostOrderCompleteOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/complete_orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostOrderLimitOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderLimitOrders", args...)
+// PrivatePostOrderLimitOrders returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostOrderLimitOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/limit_orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostOrderOrderInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderOrderInfo", args...)
+// PrivatePostOrderOrderInfo returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostOrderOrderInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/order_info", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostTransactionAuthNumber(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransactionAuthNumber", args...)
+// PrivatePostTransactionAuthNumber returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostTransactionAuthNumber(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transaction/auth_number", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostTransactionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransactionHistory", args...)
+// PrivatePostTransactionHistory returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostTransactionHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transaction/history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostTransactionKrwHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransactionKrwHistory", args...)
+// PrivatePostTransactionKrwHistory returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostTransactionKrwHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transaction/krw/history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostTransactionBtc(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransactionBtc", args...)
+// PrivatePostTransactionBtc returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostTransactionBtc(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transaction/btc", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) PrivatePostTransactionCoin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransactionCoin", args...)
+// PrivatePostTransactionCoin returns a channel that yields a JSON object.
+func (this *Coinone) PrivatePostTransactionCoin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transaction/coin", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PrivatePostAccountBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostAccountBalance", args...)
+// V2PrivatePostAccountBalance returns a channel that yields a JSON object.
+func (this *Coinone) V2PrivatePostAccountBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/balance", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PrivatePostAccountDepositAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostAccountDepositAddress", args...)
+// V2PrivatePostAccountDepositAddress returns a channel that yields a JSON object.
+func (this *Coinone) V2PrivatePostAccountDepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/deposit_address", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PrivatePostAccountUserInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostAccountUserInfo", args...)
+// V2PrivatePostAccountUserInfo returns a channel that yields a JSON object.
+func (this *Coinone) V2PrivatePostAccountUserInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/user_info", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PrivatePostAccountVirtualAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostAccountVirtualAccount", args...)
+// V2PrivatePostAccountVirtualAccount returns a channel that yields a JSON object.
+func (this *Coinone) V2PrivatePostAccountVirtualAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/virtual_account", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PrivatePostOrderCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostOrderCancel", args...)
+// V2PrivatePostOrderCancel returns a channel that yields a JSON object.
+func (this *Coinone) V2PrivatePostOrderCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/cancel", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PrivatePostOrderLimitBuy(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostOrderLimitBuy", args...)
+// V2PrivatePostOrderLimitBuy returns a channel that yields a JSON object.
+func (this *Coinone) V2PrivatePostOrderLimitBuy(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/limit_buy", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PrivatePostOrderLimitSell(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostOrderLimitSell", args...)
+// V2PrivatePostOrderLimitSell returns a channel that yields a JSON object.
+func (this *Coinone) V2PrivatePostOrderLimitSell(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/limit_sell", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PrivatePostOrderLimitOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostOrderLimitOrders", args...)
+// V2PrivatePostOrderLimitOrders returns a channel that yields a JSON object.
+func (this *Coinone) V2PrivatePostOrderLimitOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/limit_orders", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PrivatePostOrderCompleteOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostOrderCompleteOrders", args...)
+// V2PrivatePostOrderCompleteOrders returns a channel that yields a JSON object.
+func (this *Coinone) V2PrivatePostOrderCompleteOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/complete_orders", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PrivatePostOrderQueryOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostOrderQueryOrder", args...)
+// V2PrivatePostOrderQueryOrder returns a channel that yields a JSON object.
+func (this *Coinone) V2PrivatePostOrderQueryOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/query_order", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PrivatePostTransactionAuthNumber(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostTransactionAuthNumber", args...)
+// V2PrivatePostTransactionAuthNumber returns a channel that yields a JSON object.
+func (this *Coinone) V2PrivatePostTransactionAuthNumber(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transaction/auth_number", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PrivatePostTransactionBtc(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostTransactionBtc", args...)
+// V2PrivatePostTransactionBtc returns a channel that yields a JSON object.
+func (this *Coinone) V2PrivatePostTransactionBtc(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transaction/btc", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PrivatePostTransactionHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostTransactionHistory", args...)
+// V2PrivatePostTransactionHistory returns a channel that yields a JSON object.
+func (this *Coinone) V2PrivatePostTransactionHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transaction/history", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2PrivatePostTransactionKrwHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2PrivatePostTransactionKrwHistory", args...)
+// V2PrivatePostTransactionKrwHistory returns a channel that yields a JSON object.
+func (this *Coinone) V2PrivatePostTransactionKrwHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transaction/krw/history", []string{"v2Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostAccountBalanceAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostAccountBalanceAll", args...)
+// V2_1PrivatePostAccountBalanceAll returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostAccountBalanceAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/balance/all", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostAccountBalance(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostAccountBalance", args...)
+// V2_1PrivatePostAccountBalance returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostAccountBalance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/balance", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostAccountTradeFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostAccountTradeFee", args...)
+// V2_1PrivatePostAccountTradeFee returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostAccountTradeFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/trade_fee", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostAccountTradeFeeQuoteCurrencyTargetCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostAccountTradeFeeQuoteCurrencyTargetCurrency", args...)
+// V2_1PrivatePostAccountTradeFeeQuoteCurrencyTargetCurrency returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostAccountTradeFeeQuoteCurrencyTargetCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("account/trade_fee/{quote_currency}/{target_currency}", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostOrderLimit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostOrderLimit", args...)
+// V2_1PrivatePostOrderLimit returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostOrderLimit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/limit", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostOrderCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostOrderCancel", args...)
+// V2_1PrivatePostOrderCancel returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostOrderCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/cancel", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostOrderCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostOrderCancelAll", args...)
+// V2_1PrivatePostOrderCancelAll returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostOrderCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/cancel/all", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostOrderOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostOrderOpenOrders", args...)
+// V2_1PrivatePostOrderOpenOrders returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostOrderOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/open_orders", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostOrderOpenOrdersAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostOrderOpenOrdersAll", args...)
+// V2_1PrivatePostOrderOpenOrdersAll returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostOrderOpenOrdersAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/open_orders/all", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostOrderCompleteOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostOrderCompleteOrders", args...)
+// V2_1PrivatePostOrderCompleteOrders returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostOrderCompleteOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/complete_orders", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostOrderCompleteOrdersAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostOrderCompleteOrdersAll", args...)
+// V2_1PrivatePostOrderCompleteOrdersAll returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostOrderCompleteOrdersAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/complete_orders/all", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostOrderInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostOrderInfo", args...)
+// V2_1PrivatePostOrderInfo returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostOrderInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order/info", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostTransactionKrwHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostTransactionKrwHistory", args...)
+// V2_1PrivatePostTransactionKrwHistory returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostTransactionKrwHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transaction/krw/history", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostTransactionCoinHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostTransactionCoinHistory", args...)
+// V2_1PrivatePostTransactionCoinHistory returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostTransactionCoinHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transaction/coin/history", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *CoinoneCore) V2_1PrivatePostTransactionCoinWithdrawalLimit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("v2_1PrivatePostTransactionCoinWithdrawalLimit", args...)
+// V2_1PrivatePostTransactionCoinWithdrawalLimit returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostTransactionCoinWithdrawalLimit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transaction/coin/withdrawal/limit", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// V2_1PrivatePostEventOrderRewardPrograms returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostEventOrderRewardPrograms(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("event/order-reward/programs", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// V2_1PrivatePostEventOrderRewardHistory returns a channel that yields a JSON object.
+func (this *Coinone) V2_1PrivatePostEventOrderRewardHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("event/order-reward/history", []string{"v2_1Private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

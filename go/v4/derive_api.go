@@ -7,454 +7,597 @@
 
 package ccxt
 
-func (this *DeriveCore) PublicGetGetAllCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetGetAllCurrencies", args...)
+// PublicGetGetAllCurrencies returns a channel that yields a JSON object.
+func (this *Derive) PublicGetGetAllCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_all_currencies", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostBuildRegisterSessionKeyTx(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostBuildRegisterSessionKeyTx", args...)
+// PublicPostDecodeAction returns a channel that yields a JSON object.
+func (this *Derive) PublicPostDecodeAction(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("decode_action", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostRegisterSessionKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostRegisterSessionKey", args...)
+// PublicPostGetWalletsFromSessionKey returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetWalletsFromSessionKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_wallets_from_session_key", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostDeregisterSessionKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostDeregisterSessionKey", args...)
+// PublicPostGetAllCurrencies returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetAllCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_all_currencies", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostLogin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostLogin", args...)
+// PublicPostGetCurrency returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_currency", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostStatistics(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostStatistics", args...)
+// PublicPostGetRiskUniverses returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetRiskUniverses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_risk_universes", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetAllCurrencies(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetAllCurrencies", args...)
+// PublicPostGetInstrument returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetInstrument(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_instrument", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetCurrency(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetCurrency", args...)
+// PublicPostGetAllInstruments returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetAllInstruments(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_all_instruments", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetInstrument(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetInstrument", args...)
+// PublicPostGetAllLiveInstruments returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetAllLiveInstruments(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_all_live_instruments", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetAllInstruments(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetAllInstruments", args...)
+// PublicPostGetTicker returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_ticker", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetInstruments(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetInstruments", args...)
+// PublicPostGetTickers returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetTickers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_tickers", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetTicker", args...)
+// PublicPostGetLatestSignedFeeds returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetLatestSignedFeeds(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_latest_signed_feeds", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetLatestSignedFeeds(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetLatestSignedFeeds", args...)
+// PublicPostGetOptionSettlementPrices returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetOptionSettlementPrices(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_option_settlement_prices", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetOptionSettlementPrices(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetOptionSettlementPrices", args...)
+// PublicPostGetIndexChartData returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetIndexChartData(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_index_chart_data", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetSpotFeedHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetSpotFeedHistory", args...)
+// PublicPostGetTradingviewChartData returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetTradingviewChartData(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_tradingview_chart_data", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetSpotFeedHistoryCandles(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetSpotFeedHistoryCandles", args...)
+// PublicPostGetFundingRateHistory returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetFundingRateHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_funding_rate_history", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetFundingRateHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetFundingRateHistory", args...)
+// PublicPostGetTradeHistory returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetTradeHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_trade_history", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetTradeHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetTradeHistory", args...)
+// PublicPostGetLiquidationHistory returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetLiquidationHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_liquidation_history", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetOptionSettlementHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetOptionSettlementHistory", args...)
+// PublicPostGetInterestRateHistory returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetInterestRateHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_interest_rate_history", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetLiquidationHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetLiquidationHistory", args...)
+// PublicPostGetTransaction returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetTransaction(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_transaction", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetInterestRateHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetInterestRateHistory", args...)
+// PublicPostGetOnchainActionHistory returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetOnchainActionHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_onchain_action_history", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetTransaction(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetTransaction", args...)
+// PublicPostGetPendingDeposits returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetPendingDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_pending_deposits", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetMargin", args...)
+// PublicPostRegisterDepositAddress returns a channel that yields a JSON object.
+func (this *Derive) PublicPostRegisterDepositAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("register_deposit_address", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostMarginWatch(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostMarginWatch", args...)
+// PublicPostGetMargin returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_margin", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostValidateInviteCode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostValidateInviteCode", args...)
+// PublicPostMarginWatch returns a channel that yields a JSON object.
+func (this *Derive) PublicPostMarginWatch(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("margin_watch", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetPoints(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetPoints", args...)
+// PublicPostOrderQuote returns a channel that yields a JSON object.
+func (this *Derive) PublicPostOrderQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order_quote", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetAllPoints(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetAllPoints", args...)
+// PublicPostGetLiveAuctions returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetLiveAuctions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_live_auctions", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetPointsLeaderboard(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetPointsLeaderboard", args...)
+// PublicPostStartAuction returns a channel that yields a JSON object.
+func (this *Derive) PublicPostStartAuction(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("start_auction", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetDescendantTree(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetDescendantTree", args...)
+// PublicPostGetVault returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetVault(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_vault", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetTreeRoots(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetTreeRoots", args...)
+// PublicPostGetVaults returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetVaults(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_vaults", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetSwellPercentPoints(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetSwellPercentPoints", args...)
+// PublicPostGetVaultActionHistory returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetVaultActionHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_vault_action_history", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetVaultAssets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetVaultAssets", args...)
+// PublicPostGetVaultPerformanceHistory returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetVaultPerformanceHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_vault_performance_history", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetEtherfiEffectiveBalances(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetEtherfiEffectiveBalances", args...)
+// PublicPostSetSocializationFeedData returns a channel that yields a JSON object.
+func (this *Derive) PublicPostSetSocializationFeedData(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("set_socialization_feed_data", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetKelpEffectiveBalances(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetKelpEffectiveBalances", args...)
+// PublicPostWithdrawDebug returns a channel that yields a JSON object.
+func (this *Derive) PublicPostWithdrawDebug(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdraw_debug", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetBridgeBalances(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetBridgeBalances", args...)
+// PublicPostSendQuoteDebug returns a channel that yields a JSON object.
+func (this *Derive) PublicPostSendQuoteDebug(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("send_quote_debug", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetEthenaParticipants(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetEthenaParticipants", args...)
+// PublicPostExecuteQuoteDebug returns a channel that yields a JSON object.
+func (this *Derive) PublicPostExecuteQuoteDebug(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("execute_quote_debug", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetVaultShare(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetVaultShare", args...)
+// PublicPostGetAllReferralCodes returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetAllReferralCodes(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_all_referral_codes", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetVaultStatistics(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetVaultStatistics", args...)
+// PublicPostGetReferralPerformance returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetReferralPerformance(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_referral_performance", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetVaultBalances(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetVaultBalances", args...)
+// PublicPostGetTime returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetTime(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_time", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostEstimateIntegratorPoints(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostEstimateIntegratorPoints", args...)
+// PublicPostGetLiveIncidents returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetLiveIncidents(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_live_incidents", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostCreateSubaccountDebug(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostCreateSubaccountDebug", args...)
+// PublicPostGetMakerPrograms returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetMakerPrograms(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_maker_programs", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostDepositDebug(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostDepositDebug", args...)
+// PublicPostGetMakerProgramScores returns a channel that yields a JSON object.
+func (this *Derive) PublicPostGetMakerProgramScores(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_maker_program_scores", []string{"public"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostWithdrawDebug(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostWithdrawDebug", args...)
+// PrivatePostGetAccount returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetAccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_account", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostSendQuoteDebug(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostSendQuoteDebug", args...)
+// PrivatePostGetSubaccount returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetSubaccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_subaccount", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostExecuteQuoteDebug(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostExecuteQuoteDebug", args...)
+// PrivatePostGetSubaccounts returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetSubaccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_subaccounts", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetInviteCode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetInviteCode", args...)
+// PrivatePostDeleteSubaccount returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostDeleteSubaccount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("delete_subaccount", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostRegisterInvite(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostRegisterInvite", args...)
+// PrivatePostGetAllPortfolios returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetAllPortfolios(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_all_portfolios", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetTime(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetTime", args...)
+// PrivatePostChangeSubaccountLabel returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostChangeSubaccountLabel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("change_subaccount_label", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetLiveIncidents(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetLiveIncidents", args...)
+// PrivatePostWithdraw returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostWithdraw(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdraw", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetMakerPrograms(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetMakerPrograms", args...)
+// PrivatePostTransferSpot returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostTransferSpot(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer_spot", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PublicPostGetMakerProgramScores(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicPostGetMakerProgramScores", args...)
+// PrivatePostTransferSpotExternal returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostTransferSpotExternal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer_spot_external", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetAccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetAccount", args...)
+// PrivatePostTransferPositions returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostTransferPositions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer_positions", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostCreateSubaccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCreateSubaccount", args...)
+// PrivatePostRejectDepositRequest returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostRejectDepositRequest(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("reject_deposit_request", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetSubaccount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetSubaccount", args...)
+// PrivatePostUpdateWhitelistedRecipients returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostUpdateWhitelistedRecipients(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("update_whitelisted_recipients", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetSubaccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetSubaccounts", args...)
+// PrivatePostOrder returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetAllPortfolios(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetAllPortfolios", args...)
+// PrivatePostReplace returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostReplace(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("replace", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostChangeSubaccountLabel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostChangeSubaccountLabel", args...)
+// PrivatePostOrderDebug returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostOrderDebug(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order_debug", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetNotificationsv(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetNotificationsv", args...)
+// PrivatePostGetOrder returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostUpdateNotifications(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostUpdateNotifications", args...)
+// PrivatePostGetOpenOrders returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_open_orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostDeposit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostDeposit", args...)
+// PrivatePostGetTriggerOrders returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetTriggerOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_trigger_orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostWithdraw(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdraw", args...)
+// PrivatePostGetAlgoOrders returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetAlgoOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_algo_orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostTransferErc20(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransferErc20", args...)
+// PrivatePostCancel returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostTransferPosition(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransferPosition", args...)
+// PrivatePostCancelByLabel returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCancelByLabel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_by_label", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostTransferPositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransferPositions", args...)
+// PrivatePostCancelByNonce returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCancelByNonce(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_by_nonce", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrder", args...)
+// PrivatePostCancelByInstrument returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCancelByInstrument(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_by_instrument", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostReplace(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostReplace", args...)
+// PrivatePostCancelAll returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCancelAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_all", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostOrderDebug(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderDebug", args...)
+// PrivatePostCancelTriggerOrder returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCancelTriggerOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_trigger_order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetOrder", args...)
+// PrivatePostCancelAlgoOrder returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCancelAlgoOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_algo_order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetOrders", args...)
+// PrivatePostCancelAllAlgoOrders returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCancelAllAlgoOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_all_algo_orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetOpenOrders", args...)
+// PrivatePostCancelAllTriggerOrders returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCancelAllTriggerOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_all_trigger_orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancel", args...)
+// PrivatePostGetOrderHistory returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetOrderHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_order_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostCancelByLabel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelByLabel", args...)
+// PrivatePostGetTradeHistory returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetTradeHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_trade_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostCancelByNonce(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelByNonce", args...)
+// PrivatePostGetDepositHistory returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetDepositHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_deposit_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostCancelByInstrument(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelByInstrument", args...)
+// PrivatePostGetWithdrawalHistory returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetWithdrawalHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_withdrawal_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostCancelAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelAll", args...)
+// PrivatePostSendRfq returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostSendRfq(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("send_rfq", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostCancelTriggerOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelTriggerOrder", args...)
+// PrivatePostCancelRfq returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCancelRfq(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_rfq", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetOrderHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetOrderHistory", args...)
+// PrivatePostCancelBatchRfqs returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCancelBatchRfqs(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_batch_rfqs", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetTradeHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetTradeHistory", args...)
+// PrivatePostGetRfqs returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetRfqs(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_rfqs", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetDepositHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetDepositHistory", args...)
+// PrivatePostPollRfqs returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostPollRfqs(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("poll_rfqs", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetWithdrawalHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetWithdrawalHistory", args...)
+// PrivatePostSendQuote returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostSendQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("send_quote", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostSendRfq(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSendRfq", args...)
+// PrivatePostCancelQuote returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCancelQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_quote", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostCancelRfq(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelRfq", args...)
+// PrivatePostCancelBatchQuotes returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCancelBatchQuotes(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_batch_quotes", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostCancelBatchRfqs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelBatchRfqs", args...)
+// PrivatePostGetQuotes returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetQuotes(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_quotes", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetRfqs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetRfqs", args...)
+// PrivatePostPollQuotes returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostPollQuotes(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("poll_quotes", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostPollRfqs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPollRfqs", args...)
+// PrivatePostExecuteQuote returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostExecuteQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("execute_quote", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostSendQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSendQuote", args...)
+// PrivatePostOrderQuote returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostOrderQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order_quote", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostCancelQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelQuote", args...)
+// PrivatePostReplaceQuote returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostReplaceQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("replace_quote", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostCancelBatchQuotes(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelBatchQuotes", args...)
+// PrivatePostRfqGetBestQuote returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostRfqGetBestQuote(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rfq_get_best_quote", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetQuotes(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetQuotes", args...)
+// PrivatePostGetMargin returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_margin", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostPollQuotes(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostPollQuotes", args...)
+// PrivatePostGetCollaterals returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetCollaterals(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_collaterals", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostExecuteQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostExecuteQuote", args...)
+// PrivatePostGetPositions returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetPositions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_positions", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostRfqGetBestQuote(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRfqGetBestQuote", args...)
+// PrivatePostGetOptionSettlementHistory returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetOptionSettlementHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_option_settlement_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetMargin", args...)
+// PrivatePostGetSubaccountValueHistory returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetSubaccountValueHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_subaccount_value_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetCollaterals(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetCollaterals", args...)
+// PrivatePostGetFundingHistory returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetFundingHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_funding_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetPositions(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetPositions", args...)
+// PrivatePostGetInterestHistory returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetInterestHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_interest_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetOptionSettlementHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetOptionSettlementHistory", args...)
+// PrivatePostGetErc20TransferHistory returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetErc20TransferHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_erc20_transfer_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetSubaccountValueHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetSubaccountValueHistory", args...)
+// PrivatePostGetLiquidationHistory returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetLiquidationHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_liquidation_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostExpiredAndCancelledHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostExpiredAndCancelledHistory", args...)
+// PrivatePostLiquidate returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostLiquidate(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("liquidate", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetFundingHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetFundingHistory", args...)
+// PrivatePostSessionKeys returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostSessionKeys(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("session_keys", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetInterestHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetInterestHistory", args...)
+// PrivatePostSetSessionKey returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostSetSessionKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("set_session_key", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetErc20TransferHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetErc20TransferHistory", args...)
+// PrivatePostEditSessionKey returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostEditSessionKey(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("edit_session_key", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetLiquidationHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetLiquidationHistory", args...)
+// PrivatePostGetMmpConfig returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetMmpConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_mmp_config", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostLiquidate(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostLiquidate", args...)
+// PrivatePostSetMmpConfig returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostSetMmpConfig(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("set_mmp_config", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetLiquidatorHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetLiquidatorHistory", args...)
+// PrivatePostResetMmp returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostResetMmp(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("reset_mmp", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostSessionKeys(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSessionKeys", args...)
+// PrivatePostCreateVault returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCreateVault(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("create_vault", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostEditSessionKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostEditSessionKey", args...)
+// PrivatePostUpdateVaultInfo returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostUpdateVaultInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("update_vault_info", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostRegisterScopedSessionKey(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRegisterScopedSessionKey", args...)
+// PrivatePostMintVaultShares returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostMintVaultShares(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("mint_vault_shares", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetMmpConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetMmpConfig", args...)
+// PrivatePostBurnVaultShares returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostBurnVaultShares(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("burn_vault_shares", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostSetMmpConfig(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSetMmpConfig", args...)
+// PrivatePostForceBurn returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostForceBurn(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("force_burn", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostResetMmp(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostResetMmp", args...)
+// PrivatePostRequestVaultDeposit returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostRequestVaultDeposit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("request_vault_deposit", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostSetCancelOnDisconnect(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostSetCancelOnDisconnect", args...)
+// PrivatePostRequestVaultWithdraw returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostRequestVaultWithdraw(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("request_vault_withdraw", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostGetInviteCode(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetInviteCode", args...)
+// PrivatePostCancelAllVaultRequests returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostCancelAllVaultRequests(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancel_all_vault_requests", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *DeriveCore) PrivatePostRegisterInvite(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostRegisterInvite", args...)
+// PrivatePostGetVaultShares returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetVaultShares(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_vault_shares", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostGetCuratedVaults returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetCuratedVaults(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_curated_vaults", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostGetShareholderVaults returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetShareholderVaults(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_shareholder_vaults", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostGetLiveMintRequests returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetLiveMintRequests(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_live_mint_requests", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostGetLiveBurnRequests returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetLiveBurnRequests(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_live_burn_requests", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostGetLiveVaultRequests returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetLiveVaultRequests(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_live_vault_requests", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
+}
+
+// PrivatePostGetVaultRequestHistory returns a channel that yields a JSON object.
+func (this *Derive) PrivatePostGetVaultRequestHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("get_vault_request_history", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

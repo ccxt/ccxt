@@ -7,6 +7,10 @@
 import testSharedMethods from './test.sharedMethods.js';
 import testTrade from './test.trade.js';
 function testOrder(exchange, skippedProperties, method, entry, symbol, now) {
+    // prediction-market orders are keyed by an outcome handle, not a `symbol`
+    if (exchange.safeBool(exchange.has, 'prediction', false)) {
+        skippedProperties = exchange.extend({ 'symbol': true }, skippedProperties);
+    }
     const format = {
         'info': {},
         'id': '123',
@@ -50,9 +54,10 @@ function testOrder(exchange, skippedProperties, method, entry, symbol, now) {
     testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, entry, 'amount', exchange.safeString(entry, 'filled'));
     if (!('trades' in skippedProperties)) {
         const skippedNew = exchange.deepExtend(skippedProperties, { 'timestamp': true, 'datetime': true, 'side': true });
-        if (entry['trades'] !== undefined) {
-            for (let i = 0; i < entry['trades'].length; i++) {
-                testTrade(exchange, skippedNew, method, entry['trades'][i], symbol, now);
+        const trades = exchange.safeList(entry, 'trades');
+        if (trades !== undefined) {
+            for (let i = 0; i < trades.length; i++) {
+                testTrade(exchange, skippedNew, method, trades[i], symbol, now, false);
             }
         }
     }

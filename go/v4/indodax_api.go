@@ -7,90 +7,122 @@
 
 package ccxt
 
-func (this *IndodaxCore) PublicGetApiServerTime(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetApiServerTime", args...)
+// PublicGetApiServerTime returns a channel that yields a JSON object.
+func (this *Indodax) PublicGetApiServerTime(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("api/server_time", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *IndodaxCore) PublicGetApiPairs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetApiPairs", args...)
+// PublicGetApiPairs returns a channel that yields a JSON array.
+func (this *Indodax) PublicGetApiPairs(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("api/pairs", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *IndodaxCore) PublicGetApiPriceIncrements(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetApiPriceIncrements", args...)
+// PublicGetApiPriceIncrements returns a channel that yields a JSON object.
+func (this *Indodax) PublicGetApiPriceIncrements(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("api/price_increments", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *IndodaxCore) PublicGetApiSummaries(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetApiSummaries", args...)
+// PublicGetApiSummaries returns a channel that yields a JSON object.
+func (this *Indodax) PublicGetApiSummaries(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("api/summaries", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *IndodaxCore) PublicGetApiTickerPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetApiTickerPair", args...)
+// PublicGetApiTickerPair returns a channel that yields a JSON object.
+func (this *Indodax) PublicGetApiTickerPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("api/ticker/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *IndodaxCore) PublicGetApiTickerAll(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetApiTickerAll", args...)
+// PublicGetApiTickerAll returns a channel that yields a JSON object.
+func (this *Indodax) PublicGetApiTickerAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("api/ticker_all", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *IndodaxCore) PublicGetApiTradesPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetApiTradesPair", args...)
+// PublicGetApiTradesPair returns a channel that yields a JSON array.
+func (this *Indodax) PublicGetApiTradesPair(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("api/trades/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *IndodaxCore) PublicGetApiDepthPair(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetApiDepthPair", args...)
+// PublicGetApiDepthPair returns a channel that yields a JSON object.
+func (this *Indodax) PublicGetApiDepthPair(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("api/depth/{pair}", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *IndodaxCore) PublicGetTradingviewHistoryV2(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetTradingviewHistoryV2", args...)
+// PublicGetTradingviewHistoryV2 returns a channel that yields a JSON array.
+func (this *Indodax) PublicGetTradingviewHistoryV2(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("tradingview/history_v2", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(5)}))
 }
 
-func (this *IndodaxCore) PrivatePostGetInfo(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetInfo", args...)
+// PrivatePostGetInfo returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostGetInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("getInfo", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *IndodaxCore) PrivatePostTransHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransHistory", args...)
+// PrivatePostTransHistory returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostTransHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transHistory", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *IndodaxCore) PrivatePostTrade(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTrade", args...)
+// PrivatePostTrade returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostTrade(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trade", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *IndodaxCore) PrivatePostTradeHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTradeHistory", args...)
+// PrivatePostTradeHistory returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostTradeHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tradeHistory", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *IndodaxCore) PrivatePostOpenOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOpenOrders", args...)
+// PrivatePostOpenOrders returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("openOrders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *IndodaxCore) PrivatePostOrderHistory(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrderHistory", args...)
+// PrivatePostOrderHistory returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostOrderHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orderHistory", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *IndodaxCore) PrivatePostGetOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostGetOrder", args...)
+// PrivatePostGetOrder returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostGetOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("getOrder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *IndodaxCore) PrivatePostCancelOrder(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCancelOrder", args...)
+// PrivatePostGetOrderByClientOrderId returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostGetOrderByClientOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("getOrderByClientOrderId", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *IndodaxCore) PrivatePostWithdrawFee(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdrawFee", args...)
+// PrivatePostCancelOrder returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostCancelOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancelOrder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *IndodaxCore) PrivatePostWithdrawCoin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdrawCoin", args...)
+// PrivatePostCancelByClientOrderId returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostCancelByClientOrderId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancelByClientOrderId", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *IndodaxCore) PrivatePostListDownline(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostListDownline", args...)
+// PrivatePostWithdrawFee returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostWithdrawFee(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawFee", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *IndodaxCore) PrivatePostCheckDownline(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCheckDownline", args...)
+// PrivatePostWithdrawCoin returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostWithdrawCoin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawCoin", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }
 
-func (this *IndodaxCore) PrivatePostCreateVoucher(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostCreateVoucher", args...)
+// PrivatePostListDownline returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostListDownline(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("listDownline", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivatePostCheckDownline returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostCheckDownline(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("checkDownline", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
+}
+
+// PrivatePostCreateVoucher returns a channel that yields a JSON object.
+func (this *Indodax) PrivatePostCreateVoucher(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("createVoucher", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(4)}))
 }

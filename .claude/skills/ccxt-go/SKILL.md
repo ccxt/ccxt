@@ -9,15 +9,12 @@ A comprehensive guide to using CCXT in Go projects for cryptocurrency exchange i
 
 ## Installation
 
-### REST API
 ```bash
-go get github.com/ccxt/ccxt/go/v4
+go get github.com/ccxt/ccxt/go/v4          # REST (package ccxt)
+go get github.com/ccxt/ccxt/go/v4/pro      # WebSocket (package ccxtpro) — same module
 ```
 
-### WebSocket API (ccxt.pro)
-```bash
-go get github.com/ccxt/ccxt/go/v4/pro
-```
+Every exchange lives in **one package**: there is no per-exchange import path. Construct with `ccxt.New<Exchange>(config)` (e.g. `ccxt.NewBinance`, `ccxt.NewOkx`, `ccxt.NewKraken`) or dynamically with `ccxt.CreateExchange("binance", config)`.
 
 ## Quick Start
 
@@ -27,22 +24,18 @@ package main
 
 import (
     "fmt"
-    "github.com/ccxt/ccxt/go/v4/binance"
+
+    ccxt "github.com/ccxt/ccxt/go/v4"
 )
 
 func main() {
-    exchange := binance.New()
-    markets, err := exchange.LoadMarkets()
-    if err != nil {
-        panic(err)
-    }
+    exchange := ccxt.NewBinance(nil)
 
     ticker, err := exchange.FetchTicker("BTC/USDT")
     if err != nil {
         panic(err)
     }
-
-    fmt.Println(ticker)
+    fmt.Println(*ticker.Last)
 }
 ```
 
@@ -52,11 +45,12 @@ package main
 
 import (
     "fmt"
-    "github.com/ccxt/ccxt/go/v4/pro/binance"
+
+    ccxtpro "github.com/ccxt/ccxt/go/v4/pro"
 )
 
 func main() {
-    exchange := binance.New()
+    exchange := ccxtpro.NewBinance(nil)
     defer exchange.Close()
 
     for {
@@ -64,7 +58,7 @@ func main() {
         if err != nil {
             panic(err)
         }
-        fmt.Println(ticker.Last)  // Live updates!
+        fmt.Println(*ticker.Last) // live updates
     }
 }
 ```
@@ -74,120 +68,114 @@ func main() {
 | Feature | REST API | WebSocket API |
 |---------|----------|---------------|
 | **Use for** | One-time queries, placing orders | Real-time monitoring, live price feeds |
-| **Import** | `github.com/ccxt/ccxt/go/v4/{exchange}` | `github.com/ccxt/ccxt/go/v4/pro/{exchange}` |
+| **Import** | `ccxt "github.com/ccxt/ccxt/go/v4"` | `ccxtpro "github.com/ccxt/ccxt/go/v4/pro"` |
+| **Constructor** | `ccxt.NewBinance(cfg)` | `ccxtpro.NewBinance(cfg)` |
 | **Methods** | `Fetch*` (FetchTicker, FetchOrderBook) | `Watch*` (WatchTicker, WatchOrderBook) |
-| **Speed** | Slower (HTTP request/response) | Faster (persistent connection) |
-| **Rate limits** | Strict (1-2 req/sec) | More lenient (continuous stream) |
 | **Best for** | Trading, account management | Price monitoring, arbitrage detection |
 
-**Important:** All methods return `(result, error)` - always check errors!
+## How Go calls work (read this first)
+
+- **Required arguments are positional; every optional argument is a functional option** named `ccxt.With<Method><Arg>(...)`: `exchange.FetchOHLCV("BTC/USDT", ccxt.WithFetchOHLCVTimeframe("1h"), ccxt.WithFetchOHLCVLimit(100))`. Do **not** pass `nil` placeholders.
+- Methods whose first unified argument is optional (e.g. `FetchOpenOrders`, `FetchMyTrades`, `WatchOrders`, `CancelAllOrders`) take *only* options: `exchange.FetchOpenOrders(ccxt.WithFetchOpenOrdersSymbol("BTC/USDT"))`.
+- Exchange-specific extras go in `ccxt.With<Method>Params(map[string]any{...})`.
+- Every method returns `(value, error)`. Values are structs (`ccxt.Ticker`, `ccxt.Order`, `[]ccxt.Trade`), and most numeric/string fields are **pointers** (`*float64`, `*string`) because exchanges may omit them — nil-check before dereferencing.
+- The pro package re-uses the REST types, so `WatchOrderBook` options are still `ccxt.WithWatchOrderBookLimit(...)`.
 
 ## Creating Exchange Instance
 
-### REST API
 ```go
-import "github.com/ccxt/ccxt/go/v4/binance"
+import (
+    "os"
+
+    ccxt "github.com/ccxt/ccxt/go/v4"
+    ccxtpro "github.com/ccxt/ccxt/go/v4/pro"
+)
 
 // Public API (no authentication)
-exchange := binance.New()
-exchange.EnableRateLimit = true  // Recommended!
+public := ccxt.NewBinance(nil)
 
-// Private API (with authentication)
-exchange := binance.New()
-exchange.ApiKey = "YOUR_API_KEY"
-exchange.Secret = "YOUR_SECRET"
-exchange.EnableRateLimit = true
-```
+// Private API — pass credentials in the config map
+exchange := ccxt.NewBinance(map[string]any{
+    "apiKey":          os.Getenv("BINANCE_APIKEY"),
+    "secret":          os.Getenv("BINANCE_SECRET"),
+    "enableRateLimit": true, // default: true
+    "options":         map[string]any{"defaultType": "swap"}, // optional
+})
 
-### WebSocket API
-```go
-import "github.com/ccxt/ccxt/go/v4/pro/binance"
+// Testnet / sandbox — call right after construction
+exchange.SetSandboxMode(true)
 
-// Public WebSocket
-exchange := binance.New()
-defer exchange.Close()
-
-// Private WebSocket (with authentication)
-exchange := binance.New()
-exchange.ApiKey = "YOUR_API_KEY"
-exchange.Secret = "YOUR_SECRET"
-defer exchange.Close()
+// WebSocket (same config shape)
+ws := ccxtpro.NewBinance(map[string]any{"apiKey": "...", "secret": "..."})
+defer ws.Close()
 ```
 
 ## Common REST Operations
 
 ### Loading Markets
 ```go
-// Load all available trading pairs
-markets, err := exchange.LoadMarkets()
-if err != nil {
+if _, err := exchange.LoadMarkets(); err != nil {
     panic(err)
 }
 
-// Access market information
-btcMarket := exchange.Market("BTC/USDT")
-fmt.Println(btcMarket.Limits.Amount.Min)  // Minimum order amount
+market := exchange.GetMarket("BTC/USDT") // typed ccxt.MarketInterface
+if market.Limits.Amount.Min != nil {
+    fmt.Println("min amount:", *market.Limits.Amount.Min)
+}
+fmt.Println(exchange.AmountToPrecision("BTC/USDT", 0.0012345)) // round to the market's step
 ```
 
 ### Fetching Ticker
 ```go
-// Single ticker
 ticker, err := exchange.FetchTicker("BTC/USDT")
 if err != nil {
     panic(err)
 }
-fmt.Println(ticker.Last)      // Last price
-fmt.Println(ticker.Bid)       // Best bid
-fmt.Println(ticker.Ask)       // Best ask
-fmt.Println(ticker.Volume)    // 24h volume
+fmt.Println(*ticker.Last, *ticker.Bid, *ticker.Ask)
 
-// Multiple tickers (if supported)
-tickers, err := exchange.FetchTickers([]string{"BTC/USDT", "ETH/USDT"})
+tickers, err := exchange.FetchTickers(ccxt.WithFetchTickersSymbols([]string{"BTC/USDT", "ETH/USDT"}))
+fmt.Println(tickers.Tickers["ETH/USDT"])
 ```
 
 ### Fetching Order Book
 ```go
-// Full orderbook
-orderbook, err := exchange.FetchOrderBook("BTC/USDT", nil)
+orderbook, err := exchange.FetchOrderBook("BTC/USDT", ccxt.WithFetchOrderBookLimit(5))
 if err != nil {
     panic(err)
 }
-fmt.Println(orderbook.Bids[0])  // [price, amount]
-fmt.Println(orderbook.Asks[0])  // [price, amount]
+fmt.Println(orderbook.Bids[0]) // [price, amount]
+fmt.Println(orderbook.Asks[0])
+```
 
-// Limited depth
-limit := 5
-orderbook, err := exchange.FetchOrderBook("BTC/USDT", &limit)
+### Fetching OHLCV
+```go
+candles, err := exchange.FetchOHLCV("BTC/USDT",
+    ccxt.WithFetchOHLCVTimeframe("1h"),
+    ccxt.WithFetchOHLCVLimit(100),
+)
+fmt.Println(candles[0].Timestamp, candles[0].Close)
 ```
 
 ### Creating Orders
-
-#### Limit Order
 ```go
-// Buy limit order
-order, err := exchange.CreateLimitBuyOrder("BTC/USDT", 0.01, 50000, nil)
+// Limit
+order, err := exchange.CreateLimitBuyOrder("BTC/USDT", 0.001, 50000)
+order, err = exchange.CreateLimitSellOrder("BTC/USDT", 0.001, 70000)
+order, err = exchange.CreateOrder("BTC/USDT", "limit", "buy", 0.001, ccxt.WithCreateOrderPrice(50000))
+
+// Market
+order, err = exchange.CreateMarketBuyOrder("BTC/USDT", 0.001)
+order, err = exchange.CreateOrder("BTC/USDT", "market", "sell", 0.001)
+
+// Extra unified/exchange params (stop loss, post-only, client id, ...)
+order, err = exchange.CreateOrder("BTC/USDT", "limit", "buy", 0.001,
+    ccxt.WithCreateOrderPrice(50000),
+    ccxt.WithCreateOrderParams(map[string]any{"postOnly": true, "clientOrderId": "my-id-1"}),
+)
 if err != nil {
     panic(err)
 }
-fmt.Println(order.Id)
-
-// Sell limit order
-order, err := exchange.CreateLimitSellOrder("BTC/USDT", 0.01, 60000, nil)
-
-// Generic limit order
-order, err := exchange.CreateOrder("BTC/USDT", "limit", "buy", 0.01, 50000, nil)
-```
-
-#### Market Order
-```go
-// Buy market order
-order, err := exchange.CreateMarketBuyOrder("BTC/USDT", 0.01, nil)
-
-// Sell market order
-order, err := exchange.CreateMarketSellOrder("BTC/USDT", 0.01, nil)
-
-// Generic market order
-order, err := exchange.CreateOrder("BTC/USDT", "market", "sell", 0.01, nil, nil)
+fmt.Println(*order.Id)
 ```
 
 ### Fetching Balance
@@ -196,52 +184,52 @@ balance, err := exchange.FetchBalance()
 if err != nil {
     panic(err)
 }
-fmt.Println(balance["BTC"].Free)   // Available balance
-fmt.Println(balance["BTC"].Used)   // Balance in orders
-fmt.Println(balance["BTC"].Total)  // Total balance
+fmt.Println(*balance.Free["USDT"])             // available
+fmt.Println(*balance.Balances["BTC"].Total)    // per-currency struct: Free / Used / Total
 ```
 
 ### Fetching Orders
 ```go
-// Open orders
-openOrders, err := exchange.FetchOpenOrders("BTC/USDT", nil, nil, nil)
-
-// Closed orders
-closedOrders, err := exchange.FetchClosedOrders("BTC/USDT", nil, nil, nil)
-
-// All orders (open + closed)
-allOrders, err := exchange.FetchOrders("BTC/USDT", nil, nil, nil)
-
-// Single order by ID
-order, err := exchange.FetchOrder(orderId, "BTC/USDT", nil)
+openOrders, err := exchange.FetchOpenOrders(ccxt.WithFetchOpenOrdersSymbol("BTC/USDT"))
+closedOrders, err := exchange.FetchClosedOrders(ccxt.WithFetchClosedOrdersSymbol("BTC/USDT"))
+order, err := exchange.FetchOrder(orderId, ccxt.WithFetchOrderSymbol("BTC/USDT"))
 ```
 
 ### Fetching Trades
 ```go
-// Recent public trades
-limit := 10
-trades, err := exchange.FetchTrades("BTC/USDT", nil, &limit, nil)
-
-// Your trades (requires authentication)
-myTrades, err := exchange.FetchMyTrades("BTC/USDT", nil, nil, nil)
+trades, err := exchange.FetchTrades("BTC/USDT", ccxt.WithFetchTradesLimit(10))
+myTrades, err := exchange.FetchMyTrades(ccxt.WithFetchMyTradesSymbol("BTC/USDT")) // auth required
 ```
 
 ### Canceling Orders
 ```go
-// Cancel single order
-err := exchange.CancelOrder(orderId, "BTC/USDT", nil)
+canceled, err := exchange.CancelOrder(orderId, ccxt.WithCancelOrderSymbol("BTC/USDT"))
+all, err := exchange.CancelAllOrders(ccxt.WithCancelAllOrdersSymbol("BTC/USDT"))
+```
 
-// Cancel all orders for a symbol
-err := exchange.CancelAllOrders("BTC/USDT", nil)
+### Capabilities, Pagination and Testnet
+```go
+if exchange.GetHas()["fetchOHLCV"] == true {
+    // supported
+}
+features := exchange.GetFeatures() // per market type: which createOrder params, fetch limits, daysBack, ...
+fmt.Println(features["spot"])
+
+// Let ccxt page through history for you (respects rate limits)
+history, err := exchange.FetchOHLCV("BTC/USDT",
+    ccxt.WithFetchOHLCVTimeframe("1d"),
+    ccxt.WithFetchOHLCVSince(1704067200000),
+    ccxt.WithFetchOHLCVParams(map[string]any{"paginate": true}),
+)
 ```
 
 ## WebSocket Operations (Real-time)
 
-### Watching Ticker (Live Price Updates)
-```go
-import "github.com/ccxt/ccxt/go/v4/pro/binance"
+`Watch*` calls block until the next update; call them in a loop. Construct with `ccxtpro.New<Exchange>` and always `defer exchange.Close()`.
 
-exchange := binance.New()
+### Watching Ticker
+```go
+exchange := ccxtpro.NewBinance(nil)
 defer exchange.Close()
 
 for {
@@ -249,77 +237,53 @@ for {
     if err != nil {
         panic(err)
     }
-    fmt.Println(ticker.Last, ticker.Timestamp)
+    fmt.Println(*ticker.Last, *ticker.Timestamp)
 }
 ```
 
-### Watching Order Book (Live Depth Updates)
+### Watching Order Book
 ```go
-exchange := binance.New()
-defer exchange.Close()
-
 for {
-    orderbook, err := exchange.WatchOrderBook("BTC/USDT", nil)
+    orderbook, err := exchange.WatchOrderBook("BTC/USDT", ccxt.WithWatchOrderBookLimit(10))
     if err != nil {
         panic(err)
     }
-    fmt.Println("Best bid:", orderbook.Bids[0])
-    fmt.Println("Best ask:", orderbook.Asks[0])
+    fmt.Println("best bid:", orderbook.Bids[0], "best ask:", orderbook.Asks[0])
 }
 ```
 
-### Watching Trades (Live Trade Stream)
+### Watching Trades
 ```go
-exchange := binance.New()
-defer exchange.Close()
-
 for {
-    trades, err := exchange.WatchTrades("BTC/USDT", nil, nil, nil)
+    trades, err := exchange.WatchTrades("BTC/USDT")
     if err != nil {
         panic(err)
     }
-    for _, trade := range trades {
-        fmt.Println(trade.Price, trade.Amount, trade.Side)
+    for _, t := range trades {
+        fmt.Println(*t.Price, *t.Amount, *t.Side)
     }
 }
 ```
 
-### Watching Your Orders (Live Order Updates)
+### Watching Your Orders and Balance (auth required)
 ```go
-exchange := binance.New()
-exchange.ApiKey = "YOUR_API_KEY"
-exchange.Secret = "YOUR_SECRET"
+exchange := ccxtpro.NewBinance(map[string]any{"apiKey": "...", "secret": "..."})
 defer exchange.Close()
 
-for {
-    orders, err := exchange.WatchOrders("BTC/USDT", nil, nil, nil)
-    if err != nil {
-        panic(err)
-    }
-    for _, order := range orders {
-        fmt.Println(order.Id, order.Status, order.Filled)
-    }
-}
+orders, err := exchange.WatchOrders(ccxt.WithWatchOrdersSymbol("BTC/USDT"))
+balance, err := exchange.WatchBalance()
 ```
 
-### Watching Balance (Live Balance Updates)
+### Unsubscribing
 ```go
-exchange := binance.New()
-exchange.ApiKey = "YOUR_API_KEY"
-exchange.Secret = "YOUR_SECRET"
-defer exchange.Close()
-
-for {
-    balance, err := exchange.WatchBalance()
-    if err != nil {
-        panic(err)
-    }
-    fmt.Println("BTC:", balance["BTC"])
-    fmt.Println("USDT:", balance["USDT"])
+if exchange.GetHas()["unWatchTicker"] == true {
+    _, err := exchange.UnWatchTicker("BTC/USDT") // stop one stream, keep the connection
 }
 ```
 
 ## Complete Method Reference
+
+Names below are the canonical camelCase unified names; use your language's casing (`fetch_ohlcv` in Python/PHP, `FetchOHLCV` in C#/Go). Arguments are **positional in this order** — trailing ones are optional and `params` (exchange-specific extras) is always last and omitted here. Signatures mirror `ts/src/base/Exchange.ts`. Support varies per exchange: check `exchange.has['<method>']` (and `exchange.features` for finer options) before calling.
 
 ### Market Data Methods
 
@@ -328,24 +292,25 @@ for {
 - `fetchTickers([symbols])` - Fetch multiple tickers at once
 - `fetchBidsAsks([symbols])` - Fetch best bid/ask for multiple symbols
 - `fetchLastPrices([symbols])` - Fetch last prices
+- `fetchMarkPrice(symbol)` - Fetch mark price (derivatives)
 - `fetchMarkPrices([symbols])` - Fetch mark prices (derivatives)
 
 #### Order Books
 - `fetchOrderBook(symbol, limit)` - Fetch order book
-- `fetchOrderBooks([symbols])` - Fetch multiple order books
-- `fetchL2OrderBook(symbol)` - Fetch level 2 order book
-- `fetchL3OrderBook(symbol)` - Fetch level 3 order book (if supported)
+- `fetchOrderBooks([symbols], limit)` - Fetch multiple order books
+- `fetchL2OrderBook(symbol, limit)` - Fetch level 2 order book
+- `fetchL3OrderBook(symbol, limit)` - Fetch level 3 order book (if supported)
 
 #### Trades
 - `fetchTrades(symbol, since, limit)` - Fetch public trades
 - `fetchMyTrades(symbol, since, limit)` - Fetch your trades (auth required)
-- `fetchOrderTrades(orderId, symbol)` - Fetch trades for specific order
+- `fetchOrderTrades(id, symbol, since, limit)` - Fetch trades for specific order
 
 #### OHLCV (Candlesticks)
 - `fetchOHLCV(symbol, timeframe, since, limit)` - Fetch candlestick data
-- `fetchIndexOHLCV(symbol, timeframe)` - Fetch index price OHLCV
-- `fetchMarkOHLCV(symbol, timeframe)` - Fetch mark price OHLCV
-- `fetchPremiumIndexOHLCV(symbol, timeframe)` - Fetch premium index OHLCV
+- `fetchIndexOHLCV(symbol, timeframe, since, limit)` - Fetch index price OHLCV
+- `fetchMarkOHLCV(symbol, timeframe, since, limit)` - Fetch mark price OHLCV
+- `fetchPremiumIndexOHLCV(symbol, timeframe, since, limit)` - Fetch premium index OHLCV
 
 ### Account & Balance
 
@@ -353,71 +318,83 @@ for {
 - `fetchAccounts()` - Fetch sub-accounts
 - `fetchLedger(code, since, limit)` - Fetch ledger history
 - `fetchLedgerEntry(id, code)` - Fetch specific ledger entry
-- `fetchTransactions(code, since, limit)` - Fetch transactions
 - `fetchDeposits(code, since, limit)` - Fetch deposit history
 - `fetchWithdrawals(code, since, limit)` - Fetch withdrawal history
-- `fetchDepositsWithdrawals(code, since, limit)` - Fetch both deposits and withdrawals
+- `fetchDepositsWithdrawals(code, since, limit)` - Fetch both deposits and withdrawals (replaces the older `fetchTransactions`)
 
 ### Trading Methods
 
 #### Creating Orders
-- `createOrder(symbol, type, side, amount, price, params)` - Create order (generic)
+- `createOrder(symbol, type, side, amount, price)` - Create order (generic; `price` is `undefined`/`None`/`null` for market orders)
 - `createLimitOrder(symbol, side, amount, price)` - Create limit order
 - `createMarketOrder(symbol, side, amount)` - Create market order
 - `createLimitBuyOrder(symbol, amount, price)` - Buy limit order
 - `createLimitSellOrder(symbol, amount, price)` - Sell limit order
 - `createMarketBuyOrder(symbol, amount)` - Buy market order
 - `createMarketSellOrder(symbol, amount)` - Sell market order
-- `createMarketBuyOrderWithCost(symbol, cost)` - Buy with specific cost
-- `createStopLimitOrder(symbol, side, amount, price, stopPrice)` - Stop-limit order
-- `createStopMarketOrder(symbol, side, amount, stopPrice)` - Stop-market order
-- `createStopLossOrder(symbol, side, amount, stopPrice)` - Stop-loss order
-- `createTakeProfitOrder(symbol, side, amount, takeProfitPrice)` - Take-profit order
-- `createTrailingAmountOrder(symbol, side, amount, trailingAmount)` - Trailing stop
-- `createTrailingPercentOrder(symbol, side, amount, trailingPercent)` - Trailing stop %
-- `createTriggerOrder(symbol, side, amount, triggerPrice)` - Trigger order
-- `createPostOnlyOrder(symbol, side, amount, price)` - Post-only order
-- `createReduceOnlyOrder(symbol, side, amount, price)` - Reduce-only order
+- `createMarketOrderWithCost(symbol, side, cost)` - Market order sized in quote currency
+- `createMarketBuyOrderWithCost(symbol, cost)` - Buy spending a quote amount (e.g. 100 USDT)
+- `createMarketSellOrderWithCost(symbol, cost)` - Sell for a quote amount
+- `createStopLimitOrder(symbol, side, amount, price, triggerPrice)` - Stop-limit order
+- `createStopMarketOrder(symbol, side, amount, triggerPrice)` - Stop-market order
+- `createStopLossOrder(symbol, type, side, amount, price, stopLossPrice)` - Stop-loss order
+- `createTakeProfitOrder(symbol, type, side, amount, price, takeProfitPrice)` - Take-profit order
+- `createTriggerOrder(symbol, type, side, amount, price, triggerPrice)` - Trigger (conditional) order
+- `createTrailingAmountOrder(symbol, type, side, amount, price, trailingAmount, trailingTriggerPrice)` - Trailing stop (absolute)
+- `createTrailingPercentOrder(symbol, type, side, amount, price, trailingPercent, trailingTriggerPrice)` - Trailing stop (%)
+- `createPostOnlyOrder(symbol, type, side, amount, price)` - Post-only (maker-only) order
+- `createReduceOnlyOrder(symbol, type, side, amount, price)` - Reduce-only order
+- `createOrderWithTakeProfitAndStopLoss(symbol, type, side, amount, price, takeProfit, stopLoss)` - Order with attached TP/SL
 - `createOrders([orders])` - Create multiple orders at once
-- `createOrderWithTakeProfitAndStopLoss(symbol, type, side, amount, price, tpPrice, slPrice)` - OCO order
+
+The unified way to attach conditions to any `createOrder` call is through `params`: `triggerPrice`, `stopLossPrice`, `takeProfitPrice`, `stopLoss: { triggerPrice, price }`, `takeProfit: { triggerPrice, price }`, `reduceOnly`, `postOnly`, `timeInForce`, `clientOrderId`, `marginMode`, `hedged`. Which ones an exchange accepts is declared in `exchange.features[marketType][subType].createOrder`. (`stopPrice` is a legacy alias; prefer `triggerPrice`.)
 
 #### Managing Orders
-- `fetchOrder(orderId, symbol)` - Fetch single order
+- `fetchOrder(id, symbol)` - Fetch single order
 - `fetchOrders(symbol, since, limit)` - Fetch all orders
 - `fetchOpenOrders(symbol, since, limit)` - Fetch open orders
 - `fetchClosedOrders(symbol, since, limit)` - Fetch closed orders
 - `fetchCanceledOrders(symbol, since, limit)` - Fetch canceled orders
-- `fetchOpenOrder(orderId, symbol)` - Fetch specific open order
-- `fetchOrdersByStatus(status, symbol)` - Fetch orders by status
-- `cancelOrder(orderId, symbol)` - Cancel single order
-- `cancelOrders([orderIds], symbol)` - Cancel multiple orders
+- `fetchCanceledAndClosedOrders(symbol, since, limit)` - Fetch canceled + closed orders
+- `fetchOrderWithClientOrderId(clientOrderId, symbol)` - Fetch by your client order id
+- `cancelOrder(id, symbol)` - Cancel single order
+- `cancelOrderWithClientOrderId(clientOrderId, symbol)` - Cancel by your client order id
+- `cancelOrders([ids], symbol)` - Cancel multiple orders
+- `cancelOrdersForSymbols([{ id, symbol }])` - Cancel orders across symbols
 - `cancelAllOrders(symbol)` - Cancel all orders for symbol
-- `editOrder(orderId, symbol, type, side, amount, price)` - Modify order
+- `cancelAllOrdersAfter(timeout)` - Dead-man switch: cancel everything after `timeout` ms (0 disables)
+- `editOrder(id, symbol, type, side, amount, price)` - Modify order
+- `editOrders([orders])` - Modify multiple orders
 
 ### Margin & Leverage
 
-- `fetchBorrowRate(code)` - Fetch borrow rate for margin
-- `fetchBorrowRates([codes])` - Fetch multiple borrow rates
-- `fetchBorrowRateHistory(code, since, limit)` - Historical borrow rates
-- `fetchCrossBorrowRate(code)` - Cross margin borrow rate
-- `fetchIsolatedBorrowRate(symbol, code)` - Isolated margin borrow rate
-- `borrowMargin(code, amount, symbol)` - Borrow margin
-- `repayMargin(code, amount, symbol)` - Repay margin
-- `fetchLeverage(symbol)` - Fetch leverage
+- `fetchCrossBorrowRate(code)` - Cross-margin borrow rate
+- `fetchCrossBorrowRates()` - All cross-margin borrow rates
+- `fetchIsolatedBorrowRate(symbol)` - Isolated-margin borrow rate
+- `fetchIsolatedBorrowRates()` - All isolated-margin borrow rates
+- `fetchBorrowInterest(code, symbol, since, limit)` - Borrow interest paid
+- `borrowCrossMargin(code, amount)` / `repayCrossMargin(code, amount)` - Cross-margin loans
+- `borrowIsolatedMargin(symbol, code, amount)` / `repayIsolatedMargin(symbol, code, amount)` - Isolated-margin loans
+- `fetchLeverage(symbol)` / `fetchLeverages([symbols])` - Current leverage
 - `setLeverage(leverage, symbol)` - Set leverage
-- `fetchLeverageTiers(symbols)` - Fetch leverage tiers
-- `fetchMarketLeverageTiers(symbol)` - Leverage tiers for market
-- `setMarginMode(marginMode, symbol)` - Set margin mode (cross/isolated)
-- `fetchMarginMode(symbol)` - Fetch margin mode
+- `fetchLeverageTiers([symbols])` - Leverage tiers
+- `fetchMarketLeverageTiers(symbol)` - Leverage tiers for one market
+- `fetchMarginMode(symbol)` / `fetchMarginModes([symbols])` - Margin mode (cross/isolated)
+- `setMarginMode(marginMode, symbol)` - Set margin mode
+- `addMargin(symbol, amount)` / `reduceMargin(symbol, amount)` / `setMargin(symbol, amount)` - Adjust isolated position margin
+- `fetchMarginAdjustmentHistory(symbol, type, since, limit)` - Margin adjustment history
+
+Deprecated and always throw `NotSupported`: `fetchBorrowRate`, `borrowMargin`, `repayMargin` — use the cross/isolated variants above (there is no `fetchBorrowRates`; use `fetchCrossBorrowRates` / `fetchIsolatedBorrowRates`).
 
 ### Derivatives & Futures
 
 #### Positions
 - `fetchPosition(symbol)` - Fetch single position
 - `fetchPositions([symbols])` - Fetch all positions
-- `fetchPositionsForSymbol(symbol)` - Fetch positions for symbol
-- `fetchPositionHistory(symbol, since, limit)` - Position history
-- `fetchPositionsHistory(symbols, since, limit)` - Multiple position history
+- `fetchPositionsForSymbol(symbol)` - All positions for one symbol (e.g. both hedge sides)
+- `fetchPositionHistory(symbol, since, limit)` - Position history for one symbol
+- `fetchPositionsHistory([symbols], since, limit)` - Position history for many symbols
+- `fetchPositionsRisk([symbols])` - Position risk info
 - `fetchPositionMode(symbol)` - Fetch position mode (one-way/hedge)
 - `setPositionMode(hedged, symbol)` - Set position mode
 - `closePosition(symbol, side)` - Close position
@@ -428,87 +405,97 @@ for {
 - `fetchFundingRates([symbols])` - Multiple funding rates
 - `fetchFundingRateHistory(symbol, since, limit)` - Funding rate history
 - `fetchFundingHistory(symbol, since, limit)` - Your funding payments
-- `fetchFundingInterval(symbol)` - Funding interval
-- `fetchSettlementHistory(symbol, since, limit)` - Settlement history
-- `fetchMySettlementHistory(symbol, since, limit)` - Your settlement history
+- `fetchFundingInterval(symbol)` / `fetchFundingIntervals([symbols])` - Funding interval
 
-#### Open Interest & Liquidations
+#### Open Interest, Liquidations & Sentiment
 - `fetchOpenInterest(symbol)` - Open interest for symbol
 - `fetchOpenInterests([symbols])` - Multiple open interests
 - `fetchOpenInterestHistory(symbol, timeframe, since, limit)` - OI history
 - `fetchLiquidations(symbol, since, limit)` - Public liquidations
 - `fetchMyLiquidations(symbol, since, limit)` - Your liquidations
+- `fetchLongShortRatioHistory(symbol, timeframe, since, limit)` - Long/short ratio history
 
 #### Options
 - `fetchOption(symbol)` - Fetch option info
 - `fetchOptionChain(code)` - Fetch option chain
 - `fetchGreeks(symbol)` - Fetch option greeks
-- `fetchVolatilityHistory(code, since, limit)` - Volatility history
-- `fetchUnderlyingAssets()` - Fetch underlying assets
+- `fetchAllGreeks([symbols])` - Greeks for many options
 
-### Fees & Limits
+Exchange-specific (implemented by only a few venues, not in the base class): `fetchSettlementHistory`, `fetchMySettlementHistory`, `fetchVolatilityHistory`, `fetchUnderlyingAssets`, `fetchBorrowRateHistory`, `fetchOpenOrder`, `fetchOrdersByStatus`, `fetchDeposit`, `fetchWithdrawal`. Always gate them on `exchange.has`.
+
+### Fees
 
 - `fetchTradingFee(symbol)` - Trading fee for symbol
-- `fetchTradingFees([symbols])` - Trading fees for multiple symbols
-- `fetchTradingLimits([symbols])` - Trading limits
-- `fetchTransactionFee(code)` - Transaction/withdrawal fee
-- `fetchTransactionFees([codes])` - Multiple transaction fees
+- `fetchTradingFees()` - Trading fees for all symbols
 - `fetchDepositWithdrawFee(code)` - Deposit/withdrawal fee
 - `fetchDepositWithdrawFees([codes])` - Multiple deposit/withdraw fees
+- `fetchTransactionFee(code)` / `fetchTransactionFees([codes])` - Older fee API, prefer `fetchDepositWithdrawFees`
 
 ### Deposits & Withdrawals
 
-- `fetchDepositAddress(code, params)` - Get deposit address
+- `fetchDepositAddress(code)` - Get deposit address (pass `{ network: 'TRC20' }` in params to choose a chain)
 - `fetchDepositAddresses([codes])` - Multiple deposit addresses
 - `fetchDepositAddressesByNetwork(code)` - Addresses by network
-- `createDepositAddress(code, params)` - Create new deposit address
-- `fetchDeposit(id, code)` - Fetch single deposit
-- `fetchWithdrawal(id, code)` - Fetch single withdrawal
-- `fetchWithdrawAddresses(code)` - Fetch withdrawal addresses
-- `fetchWithdrawalWhitelist(code)` - Fetch whitelist
-- `withdraw(code, amount, address, tag, params)` - Withdraw funds
-- `deposit(code, amount, params)` - Deposit funds (if supported)
+- `createDepositAddress(code)` - Create new deposit address
+- `withdraw(code, amount, address)` - Withdraw funds; pass the memo/tag and network in params: `{ tag: '...', network: 'ERC20' }`
 
 ### Transfer & Convert
 
-- `transfer(code, amount, fromAccount, toAccount)` - Internal transfer
+- `transfer(code, amount, fromAccount, toAccount)` - Internal transfer between accounts (`'spot'`, `'swap'`, `'funding'`, ...)
 - `fetchTransfer(id, code)` - Fetch transfer info
 - `fetchTransfers(code, since, limit)` - Fetch transfer history
 - `fetchConvertCurrencies()` - Currencies available for convert
-- `fetchConvertQuote(fromCode, toCode, amount)` - Get conversion quote
-- `createConvertTrade(fromCode, toCode, amount)` - Execute conversion
-- `fetchConvertTrade(id)` - Fetch convert trade
+- `fetchConvertQuote(fromCode, toCode, amount)` - Get conversion quote (returns a quote `id`)
+- `createConvertTrade(id, fromCode, toCode, amount)` - Execute a conversion using the quote `id`
+- `fetchConvertTrade(id, code)` - Fetch convert trade
 - `fetchConvertTradeHistory(code, since, limit)` - Convert history
 
 ### Market Info
 
-- `fetchMarkets()` - Fetch all markets
+- `loadMarkets(reload)` - Load and cache markets (call once; most methods do it for you)
+- `fetchMarkets()` - Fetch all markets (raw, uncached)
 - `fetchCurrencies()` - Fetch all currencies
 - `fetchTime()` - Fetch exchange server time
 - `fetchStatus()` - Fetch exchange status
-- `fetchBorrowInterest(code, symbol, since, limit)` - Borrow interest paid
-- `fetchLongShortRatio(symbol, timeframe, since, limit)` - Long/short ratio
-- `fetchLongShortRatioHistory(symbol, timeframe, since, limit)` - L/S ratio history
+
+### Precision & Market Helpers (synchronous, no network)
+
+- `market(symbol)` - Market structure: `precision`, `limits` (`amount.min`, `cost.min`, ...), `contractSize`, `type`, ...
+- `amountToPrecision(symbol, amount)` - Round an amount to the market's step (returns a string)
+- `priceToPrecision(symbol, price)` - Round a price to the market's tick (returns a string)
+- `costToPrecision(symbol, cost)` - Round a cost
+- `currencyToPrecision(code, fee)` - Round a currency amount (e.g. a fee)
+- `milliseconds()` / `iso8601(ts)` / `parse8601(str)` - Time helpers
+- `setSandboxMode(true)` - Switch to the exchange's testnet (call right after construction)
 
 ### WebSocket Methods (ccxt.pro)
 
-All REST methods have WebSocket equivalents with `watch*` prefix:
+Most market-data and account methods have a `watch*` equivalent; each returns the next update when awaited, so call it in a loop. Every `watch*` subscription has a matching `unWatch*` to unsubscribe without closing the whole connection.
 
 #### Real-time Market Data
-- `watchTicker(symbol)` - Watch single ticker
-- `watchTickers([symbols])` - Watch multiple tickers
-- `watchOrderBook(symbol)` - Watch order book updates
-- `watchOrderBookForSymbols([symbols])` - Watch multiple order books
-- `watchTrades(symbol)` - Watch public trades
-- `watchOHLCV(symbol, timeframe)` - Watch candlestick updates
-- `watchBidsAsks([symbols])` - Watch best bid/ask
+- `watchTicker(symbol)` / `watchTickers([symbols])` - Ticker updates
+- `watchOrderBook(symbol, limit)` / `watchOrderBookForSymbols([symbols], limit)` - Order book updates
+- `watchTrades(symbol, since, limit)` / `watchTradesForSymbols([symbols], since, limit)` - Public trades
+- `watchOHLCV(symbol, timeframe, since, limit)` / `watchOHLCVForSymbols([[symbol, timeframe]], since, limit)` - Candles
+- `watchBidsAsks([symbols])` - Best bid/ask
+- `watchMarkPrice(symbol)` / `watchMarkPrices([symbols])` - Mark price (derivatives)
+- `watchFundingRate(symbol)` / `watchFundingRates([symbols])` - Funding rate (derivatives)
+- `watchLiquidations(symbol, since, limit)` / `watchLiquidationsForSymbols([symbols], since, limit)` - Public liquidations
 
 #### Real-time Account Data (Auth Required)
-- `watchBalance()` - Watch balance updates
-- `watchOrders(symbol)` - Watch your order updates
-- `watchMyTrades(symbol)` - Watch your trade updates
-- `watchPositions([symbols])` - Watch position updates
-- `watchPositionsForSymbol(symbol)` - Watch positions for symbol
+- `watchBalance()` - Balance updates
+- `watchOrders(symbol, since, limit)` / `watchOrdersForSymbols([symbols], since, limit)` - Your order updates
+- `watchMyTrades(symbol, since, limit)` / `watchMyTradesForSymbols([symbols], since, limit)` - Your fills
+- `watchPositions([symbols], since, limit)` - Position updates
+- `watchPosition(symbol)` - One position
+- `watchMyLiquidations(symbol, since, limit)` - Your liquidations
+
+#### Unsubscribing
+- `unWatchTicker(symbol)`, `unWatchTickers([symbols])`, `unWatchOrderBook(symbol)`, `unWatchOrderBookForSymbols([symbols])`, `unWatchTrades(symbol)`, `unWatchTradesForSymbols([symbols])`, `unWatchOHLCV(symbol, timeframe)`, `unWatchOHLCVForSymbols([[symbol, timeframe]])`, `unWatchBidsAsks([symbols])`, `unWatchMarkPrice(symbol)`, `unWatchMarkPrices([symbols])`, `unWatchFundingRate(symbol)`, `unWatchFundingRates([symbols])`, `unWatchOrders(symbol)`, `unWatchMyTrades(symbol)`, `unWatchPositions([symbols])`
+- Check support first: `exchange.has['unWatchTicker']`. Use `close()` to drop every subscription and the socket.
+
+#### Trading over WebSocket (lower latency, where supported)
+- `createOrderWs(symbol, type, side, amount, price)`, `editOrderWs(id, symbol, type, side, amount, price)`, `cancelOrderWs(id, symbol)`, `cancelOrdersWs([ids], symbol)`, `cancelAllOrdersWs(symbol)`, `fetchOrderBookWs(symbol, limit)`
 
 ### Authentication Required
 
@@ -519,7 +506,7 @@ Methods marked with 🔒 require API credentials:
 - All `edit*` methods (modifying orders)
 - All `fetchMy*` methods (your trades, orders)
 - `fetchBalance`, `fetchLedger`, `fetchAccounts`
-- `withdraw`, `transfer`, `deposit`
+- `withdraw`, `transfer`
 - Margin/leverage methods
 - Position methods
 - `watchBalance`, `watchOrders`, `watchMyTrades`, `watchPositions`
@@ -528,21 +515,15 @@ Methods marked with 🔒 require API credentials:
 
 Not all exchanges support all methods. Check before using:
 
-```
+```go
 // Check if method is supported
-if (exchange.has['fetchOHLCV']) {
-    const candles = await exchange.fetchOHLCV('BTC/USDT', '1h')
+if exchange.GetHas()["fetchOHLCV"] == true {
+    candles, err := exchange.FetchOHLCV("BTC/USDT", ccxt.WithFetchOHLCVTimeframe("1h"))
+    fmt.Println(len(candles), err)
 }
 
-// Check multiple capabilities
-console.log(exchange.has)
-// {
-//   fetchTicker: true,
-//   fetchOHLCV: true,
-//   fetchMyTrades: true,
-//   fetchPositions: false,
-//   ...
-// }
+// All capabilities: map[string]any{"fetchTicker": true, "fetchPositions": false, ...}
+fmt.Println(exchange.GetHas())
 ```
 
 ### Method Naming Convention
@@ -554,49 +535,6 @@ console.log(exchange.has)
 - `edit*` - Modify existing resources
 - `set*` - Configure settings (leverage, margin mode)
 - `*Ws` suffix - WebSocket variant (some exchanges)
-
-
-
-## Proxy Configuration
-
-CCXT supports HTTP, HTTPS, and SOCKS proxies for both REST and WebSocket connections.
-
-### Setting Proxy
-
-```
-// HTTP Proxy
-exchange.httpProxy = 'http://your-proxy-host:port'
-
-// HTTPS Proxy  
-exchange.httpsProxy = 'https://your-proxy-host:port'
-
-// SOCKS Proxy
-exchange.socksProxy = 'socks://your-proxy-host:port'
-
-// Proxy with authentication
-exchange.httpProxy = 'http://user:pass@proxy-host:port'
-```
-
-### Proxy for WebSocket
-
-WebSocket connections also respect proxy settings:
-
-```
-exchange.httpsProxy = 'https://proxy:8080'
-// WebSocket connections will use this proxy
-```
-
-### Testing Proxy Connection
-
-```
-exchange.httpProxy = 'http://localhost:8080'
-try {
-    await exchange.fetchTicker('BTC/USDT')
-    console.log('Proxy working!')
-} catch (error) {
-    console.error('Proxy connection failed:', error)
-}
-```
 
 ## WebSocket-Specific Methods
 
@@ -656,53 +594,55 @@ Some exchanges provide WebSocket variants of REST methods for faster order place
 ### Example: Order Placement Comparison
 
 **REST API (slower, more reliable):**
-```
-const order = await exchange.createOrder('BTC/USDT', 'limit', 'buy', 0.01, 50000)
+```go
+order, err := exchange.CreateOrder("BTC/USDT", "limit", "buy", 0.01, ccxt.WithCreateOrderPrice(50000))
 ```
 
-**WebSocket API (faster, lower latency):**
-```
-const order = await exchange.createOrderWs('BTC/USDT', 'limit', 'buy', 0.01, 50000)
+**WebSocket API (faster, lower latency) — on a `ccxtpro` instance:**
+```go
+order, err := ws.CreateOrderWs("BTC/USDT", "limit", "buy", 0.01, ccxt.WithCreateOrderWsPrice(50000))
 ```
 
 ### Checking WebSocket Method Availability
 
 Not all exchanges support WebSocket trading methods:
 
-```
-if (exchange.has['createOrderWs']) {
-    // Exchange supports WebSocket order creation
-    const order = await exchange.createOrderWs('BTC/USDT', 'limit', 'buy', 0.01, 50000)
-} else {
-    // Fall back to REST
-    const order = await exchange.createOrder('BTC/USDT', 'limit', 'buy', 0.01, 50000)
-}
-```
+```go
+ws := ccxtpro.NewBinance(map[string]any{"apiKey": "...", "secret": "..."})
+defer ws.Close()
 
+var order ccxt.Order
+var err error
+if ws.GetHas()["createOrderWs"] == true {
+    order, err = ws.CreateOrderWs("BTC/USDT", "limit", "buy", 0.01, ccxt.WithCreateOrderWsPrice(50000))
+} else {
+    order, err = ws.CreateOrder("BTC/USDT", "limit", "buy", 0.01, ccxt.WithCreateOrderPrice(50000)) // REST fallback
+}
+fmt.Println(order, err)
+```
 
 ## Authentication
 
 ### Setting API Keys
 
 ```go
-import "os"
-
-// During instantiation
-exchange := binance.New()
-exchange.ApiKey = os.Getenv("BINANCE_API_KEY")
+exchange := ccxt.NewBinance(map[string]any{
+    "apiKey": os.Getenv("BINANCE_APIKEY"),
+    "secret": os.Getenv("BINANCE_SECRET"),
+    // "password": os.Getenv("OKX_PASSWORD"), // exchanges that need a passphrase (okx, kucoin, ...)
+})
+// or after construction:
+exchange.ApiKey = os.Getenv("BINANCE_APIKEY")
 exchange.Secret = os.Getenv("BINANCE_SECRET")
-exchange.EnableRateLimit = true
 ```
 
 ### Testing Authentication
 ```go
-balance, err := exchange.FetchBalance()
-if err != nil {
-    if _, ok := err.(*ccxt.AuthenticationError); ok {
-        fmt.Println("Invalid API credentials")
-    } else {
-        panic(err)
-    }
+_, err := exchange.FetchBalance()
+if ccxt.IsInstance(err, ccxt.AuthenticationError) {
+    fmt.Println("Invalid API credentials")
+} else if err != nil {
+    panic(err)
 } else {
     fmt.Println("Authentication successful!")
 }
@@ -725,220 +665,409 @@ BaseError
    └─ NotSupported
 ```
 
-### Basic Error Handling
-```go
-import "github.com/ccxt/ccxt/go/v4/ccxt"
+Every failure is returned as a `*ccxt.Error` with a `Type` (e.g. `"InsufficientFunds"`) and a `Message`. There are **no per-error Go types**, so `err.(*ccxt.InsufficientFunds)` never matches. Use `ccxt.IsInstance(err, ccxt.<ErrorName>)`, which also matches subclasses (a `RateLimitExceeded` is a `NetworkError`):
 
-ticker, err := exchange.FetchTicker("BTC/USDT")
-if err != nil {
-    switch e := err.(type) {
-    case *ccxt.NetworkError:
-        fmt.Println("Network error - retry:", e.Message)
-    case *ccxt.ExchangeError:
-        fmt.Println("Exchange error - do not retry:", e.Message)
-    default:
-        fmt.Println("Unknown error:", err)
-    }
-}
-```
-
-### Specific Error Handling
 ```go
-order, err := exchange.CreateOrder("BTC/USDT", "limit", "buy", 0.01, 50000, nil)
+_, err := exchange.CreateOrder("BTC/USDT", "limit", "buy", 0.001, ccxt.WithCreateOrderPrice(50000))
 if err != nil {
-    switch err.(type) {
-    case *ccxt.InsufficientFunds:
+    switch {
+    case ccxt.IsInstance(err, ccxt.InsufficientFunds):
         fmt.Println("Not enough balance")
-    case *ccxt.InvalidOrder:
-        fmt.Println("Invalid order parameters")
-    case *ccxt.RateLimitExceeded:
-        fmt.Println("Rate limit hit - wait before retrying")
-        time.Sleep(1 * time.Second)
-    case *ccxt.AuthenticationError:
+    case ccxt.IsInstance(err, ccxt.InvalidOrder):
+        fmt.Println("Invalid order parameters (check precision / min amount)")
+    case ccxt.IsInstance(err, ccxt.AuthenticationError):
         fmt.Println("Check your API credentials")
+    case ccxt.IsInstance(err, ccxt.NetworkError):
+        fmt.Println("Network problem - safe to retry")
     default:
-        panic(err)
+        if e, ok := err.(*ccxt.Error); ok {
+            fmt.Println(e.Type, e.Message)
+        }
     }
 }
 ```
 
 ### Retry Logic for Network Errors
 ```go
-import "time"
-
-func fetchWithRetry(exchange *binance.Exchange, maxRetries int) (*ccxt.Ticker, error) {
+func fetchWithRetry(exchange *ccxt.Binance, symbol string, maxRetries int) (ccxt.Ticker, error) {
+    var lastErr error
     for i := 0; i < maxRetries; i++ {
-        ticker, err := exchange.FetchTicker("BTC/USDT")
+        ticker, err := exchange.FetchTicker(symbol)
         if err == nil {
             return ticker, nil
         }
-
-        if _, ok := err.(*ccxt.NetworkError); ok && i < maxRetries-1 {
-            fmt.Printf("Retry %d/%d\n", i+1, maxRetries)
-            time.Sleep(time.Duration(i+1) * time.Second)  // Exponential backoff
-        } else {
-            return nil, err
+        lastErr = err
+        if !ccxt.IsInstance(err, ccxt.NetworkError) {
+            return ticker, err // exchange errors are not retryable
         }
+        time.Sleep(time.Duration(i+1) * time.Second)
     }
-    return nil, fmt.Errorf("all retries failed")
+    return ccxt.Ticker{}, lastErr
 }
 ```
 
 ## Rate Limiting
 
-### Built-in Rate Limiter (Recommended)
+The built-in rate limiter is **on by default** (`enableRateLimit: true`) and throttles requests per instance, so share one instance per exchange/account instead of creating many.
+
 ```go
-exchange := binance.New()
-exchange.EnableRateLimit = true  // Automatically throttles requests
+fmt.Println(exchange.RateLimit) // milliseconds between requests
+exchange.EnableRateLimit = true  // leave this on
 ```
 
-### Manual Delays
-```go
-import "time"
+## Proxy Configuration
 
-exchange.FetchTicker("BTC/USDT")
-time.Sleep(time.Duration(exchange.RateLimit) * time.Millisecond)
-exchange.FetchTicker("ETH/USDT")
+```go
+exchange.HttpsProxy = "http://user:pass@proxy-host:8080" // REST over an HTTP(S) proxy
+exchange.SocksProxy = "socks5://proxy-host:1080"         // or a SOCKS proxy
+exchange.WsProxy = "http://proxy-host:8080"              // WebSocket connections
 ```
 
-### Checking Rate Limit
-```go
-fmt.Println(exchange.RateLimit)  // Milliseconds between requests
-```
+Set only one of `HttpProxy` / `HttpsProxy` / `SocksProxy` at a time.
 
 ## Common Pitfalls
 
-### Not Checking Error Returns
+### Old-style API from other CCXT ports
 ```go
-// Wrong - ignores errors
-ticker, _ := exchange.FetchTicker("BTC/USDT")
-fmt.Println(ticker.Last)  // May panic if ticker is nil!
+// Wrong - these packages and call shapes do not exist
+// import "github.com/ccxt/ccxt/go/v4/binance";  binance.New()
+// exchange.FetchOrderBook("BTC/USDT", nil)
+// exchange.CreateOrder("BTC/USDT", "limit", "buy", 0.01, 50000, nil)
 
-// Correct - check errors
+// Correct
+exchange := ccxt.NewBinance(nil)
+ob, err := exchange.FetchOrderBook("BTC/USDT", ccxt.WithFetchOrderBookLimit(20))
+order, err := exchange.CreateOrder("BTC/USDT", "limit", "buy", 0.01, ccxt.WithCreateOrderPrice(50000))
+```
+
+### Dereferencing nil fields
+```go
 ticker, err := exchange.FetchTicker("BTC/USDT")
 if err != nil {
     panic(err)
 }
-fmt.Println(ticker.Last)
-```
-
-### Wrong Import Path
-```go
-// Wrong - missing /v4
-import "github.com/ccxt/ccxt/go/binance"  // ERROR!
-
-// Correct - must include /v4
-import "github.com/ccxt/ccxt/go/v4/binance"
-
-// Correct - WebSocket with /v4/pro
-import "github.com/ccxt/ccxt/go/v4/pro/binance"
-```
-
-### Using REST for Real-time Monitoring
-```go
-// Wrong - wastes rate limits
-for {
-    ticker, _ := exchange.FetchTicker("BTC/USDT")  // REST
-    fmt.Println(ticker.Last)
-    time.Sleep(1 * time.Second)
-}
-
-// Correct - use WebSocket
-import "github.com/ccxt/ccxt/go/v4/pro/binance"
-
-exchange := binance.New()
-defer exchange.Close()
-
-for {
-    ticker, err := exchange.WatchTicker("BTC/USDT")  // WebSocket
-    if err != nil {
-        panic(err)
-    }
-    fmt.Println(ticker.Last)
+if ticker.Last != nil { // fields are pointers; exchanges may omit them
+    fmt.Println(*ticker.Last)
 }
 ```
 
-### Not Closing WebSocket Connections
+### Using REST polling for real-time data
 ```go
-// Wrong - memory leak
-exchange := binance.New()
-ticker, _ := exchange.WatchTicker("BTC/USDT")
-// Forgot to close!
-
-// Correct - always defer Close()
-exchange := binance.New()
-defer exchange.Close()
-
+// Wrong - burns rate limit
 for {
-    ticker, err := exchange.WatchTicker("BTC/USDT")
+    t, _ := exchange.FetchTicker("BTC/USDT")
+    fmt.Println(t.Last)
+    time.Sleep(time.Second)
+}
+```
+```go
+// Correct - stream it
+ws := ccxtpro.NewBinance(nil)
+defer ws.Close()
+for {
+    t, err := ws.WatchTicker("BTC/USDT")
     if err != nil {
         break
     }
-    fmt.Println(ticker.Last)
+    fmt.Println(*t.Last)
 }
 ```
 
 ### Incorrect Symbol Format
-```go
-// Wrong symbol formats
-"BTCUSDT"    // Wrong - no separator
-"BTC-USDT"   // Wrong - dash separator
-"btc/usdt"   // Wrong - lowercase
-
-// Correct symbol format
-"BTC/USDT"   // Unified CCXT format
+```
+"BTCUSDT" / "BTC-USDT" / "btc/usdt"   // Wrong
+"BTC/USDT"                            // spot
+"BTC/USDT:USDT"                       // linear perpetual swap
 ```
 
 ## Troubleshooting
 
-### Common Issues
+**1. `no required module provides package github.com/ccxt/ccxt/go/v4/binance`**
+- There are no per-exchange packages. Import `ccxt "github.com/ccxt/ccxt/go/v4"` and call `ccxt.NewBinance(nil)`.
 
-**1. "package github.com/ccxt/ccxt/go/v4/binance: cannot find package"**
-- Solution: Run `go get github.com/ccxt/ccxt/go/v4`
+**2. `RateLimitExceeded`** - Keep `EnableRateLimit` on and reuse one instance.
 
-**2. "RateLimitExceeded"**
-- Solution: Set `exchange.EnableRateLimit = true`
+**3. `AuthenticationError`** - Check key/secret/password, key permissions, IP allowlist, and that the system clock is synced.
 
-**3. "AuthenticationError"**
-- Solution: Check API key and secret
-- Verify API key permissions on exchange
-- Check system clock is synced
+**4. `InvalidNonce`** - Sync the clock; use one instance per API key.
 
-**4. "InvalidNonce"**
-- Solution: Sync system clock
-- Use only one exchange instance per API key
+**5. `InsufficientFunds`** - Check `*balance.Free["USDT"]` and account for fees.
 
-**5. "InsufficientFunds"**
-- Solution: Check available balance (`balance["BTC"].Free`)
-- Account for trading fees
-
-**6. "ExchangeNotAvailable"**
-- Solution: Check exchange status/maintenance
-- Retry after a delay
+**6. `InvalidOrder`** - Round with `exchange.AmountToPrecision` / `PriceToPrecision` and respect `GetMarket(symbol).Limits`.
 
 ### Debugging
 
 ```go
-// Enable verbose logging
-exchange.Verbose = true
-
-// Check exchange capabilities
-fmt.Println(exchange.Has)
-// map[string]bool{
-//   "fetchTicker": true,
-//   "fetchOrderBook": true,
-//   "createOrder": true,
-//   ...
-// }
-
-// Check market information
-market := exchange.Markets["BTC/USDT"]
-fmt.Println(market)
-
-// Check last request/response
-fmt.Println(exchange.LastHttpResponse)
-fmt.Println(exchange.LastJsonResponse)
+exchange.Verbose = true                    // print every request and response
+fmt.Println(exchange.GetHas()["fetchOHLCV"]) // capability flags
+fmt.Println(exchange.Markets["BTC/USDT"])    // raw market (after LoadMarkets)
+fmt.Println(exchange.LastRequestUrl, exchange.LastRequestBody)
 ```
+
+## Prediction Markets
+
+CCXT supports prediction-market exchanges (Polymarket, Kalshi, Limitless, Myriad, Hyperliquid) in a dedicated `go/v4/prediction` package. They use the same unified API, but prices are quoted **0–1** (USDC per outcome share) and the tradeable unit is an **outcome** (e.g. a market's YES/NO token), not a regular market symbol.
+
+```go
+import (
+    ccxt "github.com/ccxt/ccxt/go/v4"
+    ccxtprediction "github.com/ccxt/ccxt/go/v4/prediction"
+)
+
+ex := ccxtprediction.NewPolymarket(map[string]interface{}{})
+ex.LoadMarkets() // outcomes load automatically (outcome handle, outcomeId, market, label)
+// an outcome handle looks like 'TRUMP_OUT_PRESIDENT_2027:YES'
+handle := "TRUMP_OUT_PRESIDENT_2027:YES"
+ticker, _ := ex.FetchTicker(handle)
+book, _ := ex.FetchOrderBook(handle)
+// limit buy 5 YES shares @ 0.40 USDC (price is 0..1 per share)
+order, err := ex.CreateOrder(handle, "limit", "buy", 5, ccxt.WithCreateOrderPrice(0.40))
+if err == nil {
+    ex.CancelOrder(*order.Id, ccxtprediction.WithCancelOrderOutcome(handle))
+}
+```
+
+- Price/trade methods (`FetchTicker`, `FetchOrderBook`, `FetchOHLCV`, `FetchTrades`, `CreateOrder`, `CancelOrder`, …) take an **outcome handle or outcomeId** — passed positionally or via the `With…Outcome` / `With…Outcomes` option, not a market symbol.
+- Discover markets via `FetchEvents` / `FetchEvent` (or `LoadMarkets`).
+
+## Order Router
+
+Two things, either usable without the other. **A client** for the CCXT order-router service — a
+separate process holding live books across many venues, which answers "what is the cheapest way to
+turn asset A into asset B right now?", including bridges (`SOL -> USDT -> BTC` when no `SOL/BTC`
+market exists). And **an execution engine for plans you build yourself**, which needs no router
+service and no API key. It is **not** an exchange: it does not embed `Exchange`, has no unified
+methods, and is constructed directly.
+
+```go
+router, err := ccxt.NewOrderRouter(nil)
+if err != nil {
+    log.Fatal(err)
+}
+
+// exactly one of amountIn / amountOut
+route, err := router.FetchRoute("USDT", "BTC", map[string]any{"amountIn": 1000.0})
+
+// Execute takes the route directly: it builds the plan, loads each venue's markets and
+// runs the safety check itself, refusing to place anything on a blocking violation
+venues := map[string]ccxt.IExchange{"binance": binance, "kraken": kraken}
+report, err := router.Execute(route, venues, map[string]any{
+    "strategy":  "sequential",
+    "usdRates":  map[string]any{"USDT": 1.0},
+})
+// want to see or change the plan first? the steps in between are public and PURE (no I/O):
+// BuildExecutionPlan(route, nil) then CheckExecutionPlanSafety(plan, markets, nil)
+```
+
+Go note: the typed `Order` carries a single `Fee` and no `Fees` list, so on a venue that reports
+only per-trade fees this port under-counts the fee netted out of what is carried forward — the
+conservative direction, never an over-count.
+
+`execute` defaults to `dry_run`, and **anything other than an explicit live flag forces `dry_run`
+regardless of the strategy requested** — a call that looks live but forgot the flag places nothing.
+
+### The service, and what it costs
+
+`https://docs.ccxt.com/router/api`. **Every endpoint is public**: there is no API key, no signup
+and no login. The service rate-limits by client IP address instead.
+
+The client still accepts an `apiKey` and still sends it as `x-api-key` when you pass one, so a
+deployment that fronts the service with its own authentication keeps working. With no key the
+header is omitted entirely rather than sent empty.
+
+**The full contract is published as OpenAPI 3.1 at `https://docs.ccxt.com/router/openapi.yaml`.**
+`curl -O https://docs.ccxt.com/router/openapi.yaml` and point codegen at it, import it into
+Postman/Insomnia, or diff it between deploys. It is the authority on every field this client
+reads; where the two disagree, the spec is right. Rendered prose version:
+[/router/docs](https://docs.ccxt.com/router/docs) and
+[/router/docs/api](https://docs.ccxt.com/router/docs/api).
+
+**Free to use for now, up to the published rate limit** — not a permanent commitment, so expect a
+paid tier eventually. Your existing key is how that would be billed; nothing in the client changes.
+Read the limit off the response headers (`x-ratelimit-limit`, `x-ratelimit-remaining`,
+`x-ratelimit-reset`) rather than hardcoding a number. A `429` raises `RateLimitExceeded` with the
+retry interval folded into the message.
+
+A router that has restarted is alive long before it can price anything. Asked to route in that
+window it refuses with `503 cache_cold`, and the client raises **`ExchangeNotAvailable`** — a
+retry, distinct from the `ExchangeError` that means something is actually wrong.
+
+**Holdings are POSTed, never put in a URL.** `FetchRoute` normally sends a `GET`, but when you pass
+`balances` the client switches to `POST /route` and puts every parameter in the body: the service
+scrubs holdings from its own logs, but a reverse proxy, an ALB, a CDN, browser history and a
+`Referer` all see the full request line, and no in-process redaction reaches them.
+`FetchRouteWithBalances` does this for you.
+
+
+**Two flags the client verifies for you**, because one silently lost in transit looks identical to
+one never sent. `balances`: the service ignores them entirely if it predates the feature and
+answers byte-identically, so `FetchRoute` throws unless the router echoes `balancesApplied` (or
+`balanceEntryCount`, which is how an *empty* wallet is confirmed) — pass `requireBalancesApplied:
+false` to opt out. `requireFullFill`: the one flag that fails *open*, so the client stamps what you
+asked for and the safety check makes `partial_fill` **blocking** when you asked for a full fill and
+did not get one.
+
+**An empty value is not an omitted one.** Omit `bridges` and you get the default bridge set; send
+`bridges=` and you have asked for no bridging at all. Same for `exchanges=` (no venues) and
+`balances=` (you hold nothing). The client forwards an empty value rather than dropping it.
+
+**`requestId`** is sent as the `x-request-id` header, so your log and the router's decision log can
+be joined; the service mints one when absent.
+
+### Asking the service about itself
+
+| Method | Endpoint | Key? | Answers |
+|---|---|---|---|
+| `FetchHealth()` | `/health` | no | is the process alive — `200` from the first millisecond of boot |
+| `FetchReadiness()` | `/ready` | no | can it route yet: book counts, and how many are fresh |
+| `FetchVersion()` | `/version` | yes | which commit is deployed |
+| `FetchSymbols()` | `/symbols` | yes | the symbols it holds a book for |
+| `FetchExchangesStatus()` | `/exchanges/status` | yes | per-venue connection health |
+| `FetchCachedOrderBook(exchangeId, symbol)` | `/orderbook/{exchange}/{symbol}` | yes | the exact book a route was ranked on |
+
+Gate deploys on readiness, not health — `/health` is `200` before a single websocket has connected.
+`FetchReadiness()` does **not** raise when the answer is no: the service replies `503` carrying the same
+body it returns on `200`, and you need those counts to know why.
+
+```go
+readiness, err := router.FetchReadiness()
+if err == nil && readiness["status"] != "ready" {
+    fmt.Println(readiness["freshCount"], "of", readiness["bookCount"], "books are fresh")
+}
+```
+
+`/metrics` (Prometheus) has no client method — it answers `text/plain` and this class parses every
+response as JSON.
+
+**Watching a route.** `WatchRoute` holds a WebSocket open and calls your hook with each RouteResult as
+the books move; return `'stop'` to close cleanly and get the last route back. Every frame is
+stamped exactly as `FetchRoute` stamps its answer, so it can go straight into the plan builder. Three
+endpoint rules differ from `FetchRoute`: `balances` and `balanceMode` are **refused** (a socket outlives
+the holdings it was opened with — refused client-side, before anything opens), `includeQuotes`
+defaults to **false**, and refusals arrive as close codes rather than statuses — `1008` raises
+`BadRequest` and `1013` raises `ExchangeNotAvailable`, the same classes the REST path uses. A hook
+that throws stops the stream and reaches you, unlike execute's step hook.
+
+### Watching a run, and stopping it
+
+`execute` is not opaque. `options.onStep` is called after each step completes AND after its
+reconciliation — never mid-order — and its return value decides whether the route continues.
+
+```go
+report, err := router.Execute(plan, venues, map[string]any{
+    "strategy": "sequential",
+    "retryFailedSteps": 2, // only a DEFINITIVELY REJECTED step is retried
+    "onStep": func(event map[string]any) string {
+        if event["status"] == "partial" { return "halt" } // "halt" stops the route
+        return ""
+    },
+})
+```
+
+The event is a plain dictionary: `planId`, `stepIndex`, `hopIndex`, `legIndex`, `exchangeId`,
+`symbol`, `side`, `status`, `requestedAmount`, `filledAmount`, `outAsset`, `outAmount`, `orderId`,
+`clientOrderId`, `errorCode`, `attempt`, `reconciliation`, `ordersPlaced`, `halted`, `haltReason`,
+`stepsTotal`, `stepsRemaining`.
+
+- **It can only narrow.** `'halt'` stops the route and sets `haltReason` to `halted_by_on_step`;
+  nothing it returns resumes a route the reconciliation already halted.
+- It is called on the halt paths too, with an empty `reconciliation`, so it always learns how the
+  route ended.
+- **Do no network I/O in it** — it sits between orders on the money path.
+- A hook that throws is recorded in `report['errors']` as `on_step_hook_failed` and the run
+  continues; losing the report would destroy the only account of orders already live.
+
+For decisions that need I/O, slice the plan and call `execute` per hop with its own
+`idempotencyKey` instead.
+
+`options.retryFailedSteps` (default 0, `retryDelayMs` default 1000) re-places a step the venue
+**definitively rejected**. An `outcome_unknown` step is never retried at any setting: it may
+already be a live position, and re-placing it is the double-fill this class exists to prevent. The
+winning attempt is reported as `attempt`. The router sets no client order id of its own — venues
+disagree on length and charset, so whatever you pass in `orderParams` travels untouched.
+
+### Executing your own plans
+
+`execute` takes a **plan**, not a route, and never checks where the plan came from — so your own
+strategy can supply its own trades and still get the notional cap, halt-and-reconcile between hops,
+resting-order cleanup and the unwind plan. A plan that has been through JSON or a database, or a
+hand-rebuilt tail of a halted route, is equally valid.
+
+A step is one order on one venue. Required: `exchangeId`, `symbol`, `side`, `amount`, `base`,
+`quote`. Optional: `stepIndex` (defaults to position), `hopIndex`/`legIndex` (steps sharing a
+`hopIndex` are one hop — what `parallel_within_hop` parallelises), `expectedPrice`, `limitPrice`,
+`notionalQuote`.
+
+```go
+plan := map[string]any{
+    "requestId":    "my-strategy-0001", // identity; a live run refuses without one
+    "calculatedAt": exchange.Milliseconds(),
+    "steps": []any{
+        map[string]any{
+            "exchangeId": "binance", "symbol": "BTC/USDT", "side": "buy",
+            "amount": 0.01, "base": "BTC", "quote": "USDT",
+            "hopIndex": 0, "expectedPrice": 64000,
+        },
+    },
+}
+report, err := router.Execute(plan, venues, map[string]any{
+    "strategy": "sequential", "maxNotionalUsd": 25,
+})
+```
+
+A live `execute` requires an identity and refuses without one: the identity is remembered in-process
+so a second `execute` of the same plan is refused before any venue is contacted. Supply it as the
+plan's `requestId` or as the options' `idempotencyKey`. `execute` never sets a `clientOrderId` of its
+own: each exchange's `CreateOrder` keeps sending whatever identifier it generates internally, and a
+`clientOrderId` you put in the options' `orderParams` travels untouched (to every step alike).
+
+Make it stable and tied to the intent (a strategy name plus the signal's timestamp). A fresh value
+per call — a wall-clock timestamp and friends — turns the guard off while looking like it is on. To
+re-run deliberately, pass `allowReexecution`. The guard does not survive a restart.
+
+`checkExecutionPlanSafety` is worth running on a hand-written plan first: it checks every step
+against that venue's real market rules — minimum amount, minimum cost, precision — which is where a
+hand-picked amount usually goes wrong.
+
+
+Strategies: `dry_run` (default), `sequential`, `parallel_within_hop` (concurrent across venues,
+serialised within a venue), `limit_protected` (rests a limit order and cancels it at
+`orderTimeoutMs`, polling every `pollIntervalMs`), `atomic_ish` (requires the route pre-funded),
+`best_effort` (single-hop, never halts).
+
+Every report carries `planAgeMs` — how old the plan's prices were when `execute` was called (`-1`
+when the route carried no `calculatedAt`, which means unknown, not fresh). Pass
+`options.maxPlanAgeMs` to refuse a live execution of a plan older than that; there is no default
+limit, and under an active limit a plan whose age cannot be determined is refused too.
+
+There is **no notional cap by default** — trade cents or trade thousands. `maxNotionalUsd` is an
+opt-in guardrail: pass it to the constructor, or per call in the options, and it is honoured
+exactly at whatever value you choose, in either direction; omit it (or pass 0) and no notional
+check runs. Only a negative value is refused.
+
+A market order cannot be placed under a cap: the cap is checked against the plan's limit price and
+a market order carries no price at all, so asking for `allowMarketOrders` together with a cap is
+refused rather than silently unbounded.
+
+When a cap IS set it is enforced immediately before **every** order — not just at plan time,
+because a reconciliation may have resized the plan since — and a step that cannot be valued in USD
+**blocks**, so supply a USD rate for every quote asset in the plan. With no cap set there is
+nothing to evaluate and USD rates are not required either.
+
+In the report, `status: 'outcome_unknown'` means the request may or may not have reached the venue
+— execution halts rather than reconciling, because reconciling would read the fill as 0 and report
+"nothing filled", asserting the one thing nobody knows. Check the open orders and the venue before
+retrying. `placementAttempted` is false until an order was actually dispatched.
+
+`buildExecutionPlan` refuses a route that does not run from the asset you offered to the asset you
+wanted, or whose hops do not connect — the answer is checked against the client's own record of
+the question, so a compromised or buggy router response cannot steer orders into another market.
+
+Full reference: [Order Router in the CCXT Manual](https://docs.ccxt.com/#/?id=order-router).
+
+## Bitget Stock Routing
+
+Default discovery cross-references classic spot symbols against public UTA spot instruments to identify stocks; loading UTA markets is not required. `symbolType: 'stock'` sets the unified market's `stock` flag; `isReality: 'yes'` is a fallback only when `symbolType` is absent. Stock-underlying derivatives retain their derivative type and do not use Reality spot REST endpoints. Stock spot WebSocket subscriptions automatically use UTA; derivatives retain classic derivative WebSockets unless `uta: true` is selected explicitly. Symbol-required methods infer stock routing from market metadata and discard legacy `params.stock` overrides. The stock selector remains available for symbol-less discovery, tickers and balances. This does not add Stock+ securities-account support or imply share ownership.
 
 ## Learn More
 

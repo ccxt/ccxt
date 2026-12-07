@@ -7,37 +7,62 @@ namespace Tests;
 
 public partial class BaseTest
 {
-        async public Task baseTestsInit()
+        async public Task<object> baseTestsInit()
         {
             await testLanguageSpecific();
-            testConstants();
             testAfterConstructor();
+            testAggregate();
             testExtend();
             testDeepExtend();
             testCryptography();
+            testBinaryToBase16();
+            testBase16ToBinary();
             testBinaryToBase64();
+            testBase64ToBinary();
             testDatetime();
+            testNumberToBE();
             testDecimalToPrecision();
             testCapitalize();
+            testIncrementingNonce();
+            testArraySlice();
+            testIsDictionary();
             testNumberToString();
             testPrecise();
             testSafeMethods();
             testSafeTicker();
+            testSafePosition();
+            testMergeBalanceAccount();
+            testBase58ToBinary();
+            testToArray();
+            testBinaryToBase58();
             testJson();
             testSortBy();
             testSum();
             testUrlencodeBase64();
+            testStringToBase64();
+            testUrlencode();
             testOmit();
             testGroupBy();
+            testClone();
             testIndexBy();
             testInArray();
             testFilterBy();
             testHandleMethods();
+            testHandleHttpStatusCode();
+            testCheckAddress();
+            testNetworkMethods();
             testRemoveRepeatedElementsFromArray();
+            testIsEmpty();
+            testBinaryConcat();
+            testUrlencodeWithArrayRepeat();
             testParsePrecision();
             testPrecisionFromString();
+            testTimeframes();
             testStrip();
+            testRawencode();
+            testStringToBase16();
             testExtractParams();
+            testArrayConcat();
             testArraysConcat();
             testUuid();
             await testSetMarketsFromExchange();
@@ -45,8 +70,13 @@ public partial class BaseTest
             testKeysort();
             testImplodeParams();
             testUnique();
-            await testSleep();
+            testUrlencodeNested();
+            await testFetchHistory();
             testIo();
             testIsJsonEncodedObject();
+            testEncodeDecode();
+            testModPow();
+            // testParseMarkets ();
+            return true;
         }
 }

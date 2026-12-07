@@ -7,166 +7,207 @@
 
 package ccxt
 
-func (this *BigoneCore) PublicGetPing(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetPing", args...)
+// PublicGetPing returns a channel that yields a JSON object.
+func (this *Bigone) PublicGetPing(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ping", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PublicGetAssetPairs(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAssetPairs", args...)
+// PublicGetAssetPairs returns a channel that yields a JSON object.
+func (this *Bigone) PublicGetAssetPairs(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset_pairs", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PublicGetAssetPairsAssetPairNameDepth(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAssetPairsAssetPairNameDepth", args...)
+// PublicGetAssetPairsAssetPairNameDepth returns a channel that yields a JSON object.
+func (this *Bigone) PublicGetAssetPairsAssetPairNameDepth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset_pairs/{asset_pair_name}/depth", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PublicGetAssetPairsAssetPairNameTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAssetPairsAssetPairNameTrades", args...)
+// PublicGetAssetPairsAssetPairNameTrades returns a channel that yields a JSON object.
+func (this *Bigone) PublicGetAssetPairsAssetPairNameTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset_pairs/{asset_pair_name}/trades", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PublicGetAssetPairsAssetPairNameTicker(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAssetPairsAssetPairNameTicker", args...)
+// PublicGetAssetPairsAssetPairNameTicker returns a channel that yields a JSON object.
+func (this *Bigone) PublicGetAssetPairsAssetPairNameTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset_pairs/{asset_pair_name}/ticker", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PublicGetAssetPairsAssetPairNameCandles(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAssetPairsAssetPairNameCandles", args...)
+// PublicGetAssetPairsAssetPairNameCandles returns a channel that yields a JSON object.
+func (this *Bigone) PublicGetAssetPairsAssetPairNameCandles(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset_pairs/{asset_pair_name}/candles", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PublicGetAssetPairsTickers(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("publicGetAssetPairsTickers", args...)
+// PublicGetAssetPairsTickers returns a channel that yields a JSON object.
+func (this *Bigone) PublicGetAssetPairsTickers(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("asset_pairs/tickers", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PrivateGetAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAccounts", args...)
+// PrivateGetAccounts returns a channel that yields a JSON object.
+func (this *Bigone) PrivateGetAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("accounts", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PrivateGetFundAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetFundAccounts", args...)
+// PrivateGetFundAccounts returns a channel that yields a JSON object.
+func (this *Bigone) PrivateGetFundAccounts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("fund/accounts", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PrivateGetAssetsAssetSymbolAddress(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetAssetsAssetSymbolAddress", args...)
+// PrivateGetAssetsAssetSymbolAddress returns a channel that yields a JSON object.
+func (this *Bigone) PrivateGetAssetsAssetSymbolAddress(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("assets/{asset_symbol}/address", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PrivateGetOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrders", args...)
+// PrivateGetOrders returns a channel that yields a JSON object.
+func (this *Bigone) PrivateGetOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PrivateGetOrdersId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrdersId", args...)
+// PrivateGetOrdersId returns a channel that yields a JSON object.
+func (this *Bigone) PrivateGetOrdersId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{id}", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PrivateGetOrdersMulti(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetOrdersMulti", args...)
+// PrivateGetOrdersMulti returns a channel that yields a JSON object.
+func (this *Bigone) PrivateGetOrdersMulti(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/multi", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PrivateGetTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetTrades", args...)
+// PrivateGetTrades returns a channel that yields a JSON object.
+func (this *Bigone) PrivateGetTrades(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trades", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PrivateGetWithdrawals(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetWithdrawals", args...)
+// PrivateGetWithdrawals returns a channel that yields a JSON object.
+func (this *Bigone) PrivateGetWithdrawals(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawals", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PrivateGetDeposits(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privateGetDeposits", args...)
+// PrivateGetDeposits returns a channel that yields a JSON object.
+func (this *Bigone) PrivateGetDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("deposits", []string{"private"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PrivatePostOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrders", args...)
+// PrivatePostOrders returns a channel that yields a JSON object.
+func (this *Bigone) PrivatePostOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PrivatePostOrdersIdCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrdersIdCancel", args...)
+// PrivatePostOrdersIdCancel returns a channel that yields a JSON object.
+func (this *Bigone) PrivatePostOrdersIdCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{id}/cancel", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PrivatePostOrdersCancel(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostOrdersCancel", args...)
+// PrivatePostOrdersCancel returns a channel that yields a JSON object.
+func (this *Bigone) PrivatePostOrdersCancel(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/cancel", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PrivatePostWithdrawals(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostWithdrawals", args...)
+// PrivatePostWithdrawals returns a channel that yields a JSON object.
+func (this *Bigone) PrivatePostWithdrawals(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawals", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) PrivatePostTransfer(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("privatePostTransfer", args...)
+// PrivatePostTransfer returns a channel that yields a JSON object.
+func (this *Bigone) PrivatePostTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPublicGetSymbols(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPublicGetSymbols", args...)
+// ContractPublicGetSymbols returns a channel that yields a JSON array.
+func (this *Bigone) ContractPublicGetSymbols(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("symbols", []string{"contractPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPublicGetInstruments(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPublicGetInstruments", args...)
+// ContractPublicGetInstruments returns a channel that yields a JSON array.
+func (this *Bigone) ContractPublicGetInstruments(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("instruments", []string{"contractPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPublicGetDepthSymbolSnapshot(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPublicGetDepthSymbolSnapshot", args...)
+// ContractPublicGetDepthSymbolSnapshot returns a channel that yields a JSON object.
+func (this *Bigone) ContractPublicGetDepthSymbolSnapshot(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("depth@{symbol}/snapshot", []string{"contractPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPublicGetInstrumentsDifference(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPublicGetInstrumentsDifference", args...)
+// ContractPublicGetInstrumentsDifference returns a channel that yields a JSON object.
+func (this *Bigone) ContractPublicGetInstrumentsDifference(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("instruments/difference", []string{"contractPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPublicGetInstrumentsPrices(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPublicGetInstrumentsPrices", args...)
+// ContractPublicGetInstrumentsPrices returns a channel that yields a JSON object.
+func (this *Bigone) ContractPublicGetInstrumentsPrices(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("instruments/prices", []string{"contractPublic"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPrivateGetAccounts(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPrivateGetAccounts", args...)
+// ContractPrivateGetAccounts returns a channel that yields a JSON array.
+func (this *Bigone) ContractPrivateGetAccounts(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("accounts", []string{"contractPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPrivateGetOrdersId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPrivateGetOrdersId", args...)
+// ContractPrivateGetOrdersId returns a channel that yields a JSON object.
+func (this *Bigone) ContractPrivateGetOrdersId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{id}", []string{"contractPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPrivateGetOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPrivateGetOrders", args...)
+// ContractPrivateGetOrders returns a channel that yields a JSON array.
+func (this *Bigone) ContractPrivateGetOrders(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("orders", []string{"contractPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPrivateGetOrdersOpening(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPrivateGetOrdersOpening", args...)
+// ContractPrivateGetOrdersOpening returns a channel that yields a JSON array.
+func (this *Bigone) ContractPrivateGetOrdersOpening(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("orders/opening", []string{"contractPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPrivateGetOrdersCount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPrivateGetOrdersCount", args...)
+// ContractPrivateGetOrdersCount returns a channel that yields a JSON object.
+func (this *Bigone) ContractPrivateGetOrdersCount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/count", []string{"contractPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPrivateGetOrdersOpeningCount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPrivateGetOrdersOpeningCount", args...)
+// ContractPrivateGetOrdersOpeningCount returns a channel that yields a JSON object.
+func (this *Bigone) ContractPrivateGetOrdersOpeningCount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/opening/count", []string{"contractPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPrivateGetTrades(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPrivateGetTrades", args...)
+// ContractPrivateGetTrades returns a channel that yields a JSON array.
+func (this *Bigone) ContractPrivateGetTrades(args ...any) <-chan EndpointResult[[]any] {
+	return EndpointTyped[[]any](this.RequestAsync("trades", []string{"contractPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPrivateGetTradesCount(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPrivateGetTradesCount", args...)
+// ContractPrivateGetTradesCount returns a channel that yields a JSON object.
+func (this *Bigone) ContractPrivateGetTradesCount(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("trades/count", []string{"contractPrivate"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPrivatePostOrders(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPrivatePostOrders", args...)
+// ContractPrivatePostOrders returns a channel that yields a JSON object.
+func (this *Bigone) ContractPrivatePostOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders", []string{"contractPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPrivatePostOrdersBatch(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPrivatePostOrdersBatch", args...)
+// ContractPrivatePostOrdersBatch returns a channel that yields a JSON object.
+func (this *Bigone) ContractPrivatePostOrdersBatch(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/batch", []string{"contractPrivate"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPrivatePutPositionsSymbolMargin(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPrivatePutPositionsSymbolMargin", args...)
+// ContractPrivatePutPositionsSymbolMargin returns a channel that yields a JSON object.
+func (this *Bigone) ContractPrivatePutPositionsSymbolMargin(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positions/{symbol}/margin", []string{"contractPrivate"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPrivatePutPositionsSymbolRiskLimit(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPrivatePutPositionsSymbolRiskLimit", args...)
+// ContractPrivatePutPositionsSymbolRiskLimit returns a channel that yields a JSON object.
+func (this *Bigone) ContractPrivatePutPositionsSymbolRiskLimit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("positions/{symbol}/risk-limit", []string{"contractPrivate"}, "PUT", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPrivateDeleteOrdersId(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPrivateDeleteOrdersId", args...)
+// ContractPrivateDeleteOrdersId returns a channel that yields a JSON object.
+func (this *Bigone) ContractPrivateDeleteOrdersId(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/{id}", []string{"contractPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) ContractPrivateDeleteOrdersBatch(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("contractPrivateDeleteOrdersBatch", args...)
+// ContractPrivateDeleteOrdersBatch returns a channel that yields a JSON object.
+func (this *Bigone) ContractPrivateDeleteOrdersBatch(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orders/batch", []string{"contractPrivate"}, "DELETE", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
-func (this *BigoneCore) WebExchangeGetV3Assets(args ...interface{}) <-chan interface{} {
-	return this.callEndpointAsync("webExchangeGetV3Assets", args...)
+// WebExchangeGetV3Assets returns a channel that yields a JSON object.
+func (this *Bigone) WebExchangeGetV3Assets(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("v3/assets", []string{"webExchange"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

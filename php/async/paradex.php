@@ -8,38 +8,45 @@ namespace ccxt\async;
 use Exception; // a common import
 use ccxt\async\abstract\paradex as Exchange;
 use ccxt\ExchangeError;
+use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
 use ccxt\BadRequest;
+use ccxt\BadSymbol;
+use ccxt\InvalidOrder;
+use ccxt\NotSupported;
 use ccxt\Precise;
-use \React\Async;
-use \React\Promise\PromiseInterface;
+use React\Async;
+use React\Promise\PromiseInterface;
+
+use const ccxt\TICK_SIZE;
 
 class paradex extends Exchange {
-
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'paradex',
             'name' => 'Paradex',
             'countries' => array(),
             'version' => 'v1',
-            'rateLimit' => 50,
+            // public calls are limited to 1500 per minute per ip, which also caps every private call from the
+            // same ip, so 25 per second is the base rate, see https://docs.paradex.trade/api/general-information/rate-limits/api
+            'rateLimit' => 40,
             'certified' => false,
             'pro' => true,
             'dex' => true,
             'has' => array(
                 'CORS' => null,
-                'spot' => false,
+                'spot' => true,
                 'margin' => false,
                 'swap' => true,
                 'future' => false,
-                'option' => false,
+                'option' => true,
                 'addMargin' => false,
                 'borrowCrossMargin' => false,
                 'borrowIsolatedMargin' => false,
                 'cancelAllOrders' => true,
                 'cancelAllOrdersAfter' => false,
-                'cancelOrder' => false,
-                'cancelOrders' => false,
+                'cancelOrder' => true,
+                'cancelOrders' => true,
                 'cancelOrdersForSymbols' => false,
                 'closeAllPositions' => false,
                 'closePosition' => false,
@@ -47,11 +54,11 @@ class paradex extends Exchange {
                 'createMarketOrderWithCost' => false,
                 'createMarketSellOrderWithCost' => false,
                 'createOrder' => true,
-                'createOrders' => false,
+                'createOrders' => true,
                 'createReduceOnlyOrder' => false,
                 'createStopOrder' => true,
                 'createTriggerOrder' => true,
-                'editOrder' => false,
+                'editOrder' => true,
                 'fetchAccounts' => false,
                 'fetchAllGreeks' => true,
                 'fetchBalance' => true,
@@ -69,27 +76,29 @@ class paradex extends Exchange {
                 'fetchDepositWithdrawFee' => false,
                 'fetchDepositWithdrawFees' => false,
                 'fetchFundingHistory' => true,
-                'fetchFundingRate' => false,
+                'fetchFundingRate' => true,
                 'fetchFundingRateHistory' => true,
-                'fetchFundingRates' => false,
+                'fetchFundingRates' => true,
                 'fetchGreeks' => true,
-                'fetchIndexOHLCV' => false,
+                'fetchIndexOHLCV' => true,
                 'fetchIsolatedBorrowRate' => false,
                 'fetchIsolatedBorrowRates' => false,
                 'fetchLedger' => false,
                 'fetchLeverage' => true,
                 'fetchLeverageTiers' => false,
-                'fetchLiquidations' => true,
+                'fetchLiquidations' => false,
                 'fetchMarginMode' => true,
                 'fetchMarketLeverageTiers' => false,
                 'fetchMarkets' => true,
-                'fetchMarkOHLCV' => false,
-                'fetchMyLiquidations' => false,
+                'fetchMarkOHLCV' => true,
+                'fetchMyLiquidations' => true,
                 'fetchMyTrades' => true,
                 'fetchOHLCV' => true,
                 'fetchOpenInterest' => true,
                 'fetchOpenInterestHistory' => false,
                 'fetchOpenOrders' => true,
+                'fetchOption' => true,
+                'fetchOptionChain' => true,
                 'fetchOrder' => true,
                 'fetchOrderBook' => true,
                 'fetchOrders' => true,
@@ -104,10 +113,10 @@ class paradex extends Exchange {
                 'fetchTickers' => true,
                 'fetchTime' => true,
                 'fetchTrades' => true,
-                'fetchTradingFee' => false,
-                'fetchTradingFees' => false,
+                'fetchTradingFee' => true,
+                'fetchTradingFees' => true,
                 'fetchTransfer' => false,
-                'fetchTransfers' => false,
+                'fetchTransfers' => true,
                 'fetchWithdrawal' => false,
                 'fetchWithdrawals' => true,
                 'reduceMargin' => false,
@@ -133,9 +142,11 @@ class paradex extends Exchange {
                 'logo' => 'https://github.com/user-attachments/assets/84628770-784e-4ec4-a759-ec2fbb2244ea',
                 'api' => array(
                     'v1' => 'https://api.prod.{hostname}/v1',
+                    'v2' => 'https://api.prod.{hostname}/v2',
                 ),
                 'test' => array(
                     'v1' => 'https://api.testnet.{hostname}/v1',
+                    'v2' => 'https://api.testnet.{hostname}/v2',
                 ),
                 'www' => 'https://www.paradex.trade/',
                 'doc' => 'https://docs.api.testnet.paradex.trade/',
@@ -145,86 +156,161 @@ class paradex extends Exchange {
             'api' => array(
                 'public' => array(
                     'get' => array(
-                        'bbo/{market}' => 1,
-                        'funding/data' => 1,
-                        'markets' => 1,
-                        'markets/klines' => 1,
-                        'markets/summary' => 1,
-                        'orderbook/{market}' => 1,
-                        'insurance' => 1,
-                        'referrals/config' => 1,
-                        'system/config' => 1,
-                        'system/state' => 1,
-                        'system/time' => 1,
-                        'trades' => 1,
-                        'vaults' => 1,
-                        'vaults/balance' => 1,
-                        'vaults/config' => 1,
-                        'vaults/history' => 1,
-                        'vaults/positions' => 1,
-                        'vaults/summary' => 1,
-                        'vaults/transfers' => 1,
+                        'bbo/{market}' => array( 'cost' => 1 ),
+                        'bbo/{market}/interactive' => array( 'cost' => 1 ),
+                        'funding/data' => array( 'cost' => 1 ),
+                        'markets' => array( 'cost' => 1 ),
+                        'markets/history' => array( 'cost' => 1 ),
+                        'markets/klines' => array( 'cost' => 1 ),
+                        'markets/settlement-price' => array( 'cost' => 1 ),
+                        'markets/summary' => array( 'cost' => 1 ),
+                        'orderbook/{market}' => array( 'cost' => 1 ),
+                        'orderbook/{market}/impact-price' => array( 'cost' => 1 ),
+                        'orderbook/{market}/interactive' => array( 'cost' => 1 ),
+                        'insurance' => array( 'cost' => 1 ),
+                        'jwks.json' => array( 'cost' => 1 ),
+                        'onboarding' => array( 'cost' => 1 ),
+                        'referrals/config' => array( 'cost' => 1 ),
+                        'staking/balance/history/global' => array( 'cost' => 1 ),
+                        'staking/config' => array( 'cost' => 1 ),
+                        'system/announcements' => array( 'cost' => 1 ),
+                        'system/config' => array( 'cost' => 1 ),
+                        'system/portfolio-margin-config' => array( 'cost' => 1 ),
+                        'system/state' => array( 'cost' => 1 ),
+                        'system/time' => array( 'cost' => 1 ),
+                        'system/volume-tiers' => array( 'cost' => 1 ),
+                        'trades' => array( 'cost' => 1 ),
+                        'vaults' => array( 'cost' => 1 ),
+                        'vaults/analytics' => array( 'cost' => 1 ),
+                        'vaults/balance' => array( 'cost' => 1 ),
+                        'vaults/config' => array( 'cost' => 1 ),
+                        'vaults/history' => array( 'cost' => 1 ),
+                        'vaults/positions' => array( 'cost' => 1 ),
+                        'vaults/summary' => array( 'cost' => 1 ),
+                        'vaults/transfers' => array( 'cost' => 1 ),
+                        'xp/fee-config' => array( 'cost' => 1 ),
+                        'xp/public-transfers' => array( 'cost' => 1 ),
+                        'xp/transfer/{transfer_id}' => array( 'cost' => 1 ),
                     ),
                 ),
                 'private' => array(
                     'get' => array(
-                        'account' => 1,
-                        'account/info' => 1,
-                        'account/history' => 1,
-                        'account/margin' => 1,
-                        'account/profile' => 1,
-                        'account/subaccounts' => 1,
-                        'balance' => 1,
-                        'fills' => 1,
-                        'funding/payments' => 1,
-                        'positions' => 1,
-                        'tradebusts' => 1,
-                        'transactions' => 1,
-                        'liquidations' => 1,
-                        'orders' => 1,
-                        'orders-history' => 1,
-                        'orders/by_client_id/{client_id}' => 1,
-                        'orders/{order_id}' => 1,
-                        'points_data/{market}/{program}' => 1,
-                        'referrals/qr-code' => 1,
-                        'referrals/summary' => 1,
-                        'transfers' => 1,
-                        'algo/orders' => 1,
-                        'algo/orders-history' => 1,
-                        'algo/orders/{algo_id}' => 1,
-                        'vaults/account-summary' => 1,
+                        'account' => array( 'cost' => 2.5 ),
+                        'account/compliance' => array( 'cost' => 2.5 ),
+                        'account/history' => array( 'cost' => 2.5 ),
+                        'account/info' => array( 'cost' => 2.5 ),
+                        'account/margin' => array( 'cost' => 2.5 ),
+                        'account/profile' => array( 'cost' => 2.5 ),
+                        'account/settings' => array( 'cost' => 2.5 ),
+                        'account/subaccounts' => array( 'cost' => 2.5 ),
+                        'account/summary' => array( 'cost' => 2.5 ),
+                        'balance' => array( 'cost' => 2.5 ),
+                        'fills' => array( 'cost' => 2.5 ),
+                        'funding/payments' => array( 'cost' => 2.5 ),
+                        'positions' => array( 'cost' => 2.5 ),
+                        'tradebusts' => array( 'cost' => 2.5 ),
+                        'transactions' => array( 'cost' => 2.5 ),
+                        'account/keys/subkeys' => array( 'cost' => 2.5 ),
+                        'account/keys/subkeys/{public_key}' => array( 'cost' => 2.5 ),
+                        'account/tokens' => array( 'cost' => 2.5 ),
+                        'algo/orders' => array( 'cost' => 2.5 ),
+                        'algo/orders-history' => array( 'cost' => 2.5 ),
+                        'algo/orders/{algo_id}' => array( 'cost' => 2.5 ),
+                        'block-trades' => array( 'cost' => 2.5 ),
+                        'block-trades/{block_trade_id}' => array( 'cost' => 2.5 ),
+                        'block-trades/{block_trade_id}/offers' => array( 'cost' => 2.5 ),
+                        'block-trades/{block_trade_id}/offers/{offer_id}' => array( 'cost' => 2.5 ),
+                        'liquidations' => array( 'cost' => 2.5 ),
+                        'orders' => array( 'cost' => 2.5 ),
+                        'orders-history' => array( 'cost' => 2.5 ),
+                        'orders/by_client_id/{client_id}' => array( 'cost' => 2.5 ),
+                        'orders/{order_id}' => array( 'cost' => 2.5 ),
+                        'referrals/qr-code' => array( 'cost' => 2.5 ),
+                        'referrals/summary' => array( 'cost' => 2.5 ),
+                        'rfqs' => array( 'cost' => 2.5 ),
+                        'rfqs/drafts' => array( 'cost' => 2.5 ),
+                        'rfqs/markets' => array( 'cost' => 2.5 ),
+                        'rfqs/{rfq_id}/bbo' => array( 'cost' => 2.5 ),
+                        'staking/balance/history' => array( 'cost' => 2.5 ),
+                        'staking/history' => array( 'cost' => 2.5 ),
+                        'staking/summary' => array( 'cost' => 2.5 ),
+                        'transfers' => array( 'cost' => 2.5 ),
+                        'vaults/account-summary' => array( 'cost' => 2.5 ),
+                        'vaults/mine' => array( 'cost' => 2.5 ),
+                        'xp/account-balance' => array( 'cost' => 2.5 ),
+                        'xp/transfers' => array( 'cost' => 2.5 ),
+                        // 'points_data/{market}/{program}': 1,
                     ),
                     'post' => array(
-                        'account/margin/{market}' => 1,
-                        'account/profile/max_slippage' => 1,
-                        'account/profile/referral_code' => 1,
-                        'account/profile/username' => 1,
-                        'auth' => 1,
-                        'onboarding' => 1,
-                        'orders' => 1,
-                        'orders/batch' => 1,
-                        'algo/orders' => 1,
-                        'vaults' => 1,
+                        'account/compliance' => array( 'cost' => 1 ),
+                        'account/margin/{market}' => array( 'cost' => 1 ),
+                        'account/profile/market_max_slippage/{market}' => array( 'cost' => 1 ),
+                        'account/profile/notifications' => array( 'cost' => 1 ),
+                        'account/profile/notifications/last_seen' => array( 'cost' => 1 ),
+                        'account/profile/referral_code' => array( 'cost' => 1 ),
+                        'account/profile/refresh_inventory' => array( 'cost' => 1 ),
+                        'account/profile/size_currency_display' => array( 'cost' => 1 ),
+                        'account/profile/username' => array( 'cost' => 1 ),
+                        'account/referrer' => array( 'cost' => 1 ),
+                        'account/settings/trading_value_display' => array( 'cost' => 1 ),
+                        'account/paradigm/enable' => array( 'cost' => 1 ),
+                        'account/terminal-token' => array( 'cost' => 1 ),
+                        'account/keys/subkeys/activate' => array( 'cost' => 1 ),
+                        'account/keys/subkeys' => array( 'cost' => 1 ),
+                        'account/tokens' => array( 'cost' => 1 ),
+                        'algo/orders' => array( 'cost' => 1 ),
+                        'auth' => array( 'cost' => 2.5 ),
+                        'block-trades' => array( 'cost' => 1 ),
+                        'block-trades/{block_trade_id}/execute' => array( 'cost' => 1 ),
+                        'block-trades/{block_trade_id}/offers' => array( 'cost' => 1 ),
+                        'block-trades/{block_trade_id}/offers/{offer_id}/execute' => array( 'cost' => 1 ),
+                        'onboarding' => array( 'cost' => 2.5 ),
+                        'orders' => array( 'cost' => 1 ),
+                        'orders/batch' => array( 'cost' => 1 ),
+                        'rfqs' => array( 'cost' => 1 ),
+                        'rfqs/drafts' => array( 'cost' => 1 ),
+                        'rfqs/{rfq_id}/execute' => array( 'cost' => 1 ),
+                        'v2/auth' => array( 'cost' => 2.5 ),
+                        'v2/onboarding' => array( 'cost' => 2.5 ),
+                        'vaults' => array( 'cost' => 1 ),
+                        'xp/transfer' => array( 'cost' => 1 ),
+                        // 'account/profile/max_slippage': 1,
                     ),
                     'put' => array(
-                        'orders/{order_id}' => 1,
+                        'account/profile' => array( 'cost' => 1 ),
+                        'account/keys/subkeys/{public_key}' => array( 'cost' => 1 ),
+                        'account/keys/subkeys/{public_key}/allowed-cidrs' => array( 'cost' => 1 ),
+                        'account/tokens/{lookup_id}/allowed-cidrs' => array( 'cost' => 1 ),
+                        'orders/{order_id}' => array( 'cost' => 1 ),
                     ),
                     'delete' => array(
-                        'orders' => 1,
-                        'orders/by_client_id/{client_id}' => 1,
-                        'orders/{order_id}' => 1,
-                        'algo/orders/{algo_id}' => 1,
+                        'account/keys/subkeys/{public_key}' => array( 'cost' => 1 ),
+                        'account/tokens/{lookup_id}' => array( 'cost' => 1 ),
+                        'algo/orders/{algo_id}' => array( 'cost' => 1 ),
+                        'block-trades/{block_trade_id}' => array( 'cost' => 1 ),
+                        'block-trades/{block_trade_id}/offers/{offer_id}' => array( 'cost' => 1 ),
+                        'orders' => array( 'cost' => 1 ),
+                        'orders/batch' => array( 'cost' => 1 ),
+                        'orders/by_client_id/{client_id}' => array( 'cost' => 1 ),
+                        'orders/{order_id}' => array( 'cost' => 1 ),
+                        'rfqs/drafts/{draft_id}' => array( 'cost' => 1 ),
+                        'rfqs/{rfq_id}' => array( 'cost' => 1 ),
                     ),
                 ),
             ),
+            // the defaults of the api fee schedule, every market carries its own in fee_config
             'fees' => array(
                 'swap' => array(
                     'taker' => $this->parse_number('0.0002'),
-                    'maker' => $this->parse_number('0.0002'),
+                    'maker' => $this->parse_number('0'),
                 ),
                 'spot' => array(
                     'taker' => $this->parse_number('0.0002'),
-                    'maker' => $this->parse_number('0.0002'),
+                    'maker' => $this->parse_number('0'),
+                ),
+                'option' => array(
+                    'taker' => $this->parse_number('0.0001'),
+                    'maker' => $this->parse_number('0.0001'),
                 ),
             ),
             'requiredCredentials' => array(
@@ -235,44 +321,63 @@ class paradex extends Exchange {
             ),
             'exceptions' => array(
                 'exact' => array(
-                    'VALIDATION_ERROR' => '\\ccxt\\AuthenticationError',
-                    'BINDING_ERROR' => '\\ccxt\\OperationRejected',
+                    'VALIDATION_ERROR' => '\\ccxt\\BadRequest',
+                    'BINDING_ERROR' => '\\ccxt\\BadRequest',
                     'INTERNAL_ERROR' => '\\ccxt\\ExchangeError',
                     'NOT_FOUND' => '\\ccxt\\BadRequest',
-                    'SERVICE_UNAVAILABLE' => '\\ccxt\\ExchangeError',
+                    'SERVICE_UNAVAILABLE' => '\\ccxt\\ExchangeNotAvailable',
                     'INVALID_REQUEST_PARAMETER' => '\\ccxt\\BadRequest',
-                    'ORDER_ID_NOT_FOUND' => '\\ccxt\\InvalidOrder',
+                    'ORDER_ID_NOT_FOUND' => '\\ccxt\\OrderNotFound',
                     'ORDER_IS_CLOSED' => '\\ccxt\\InvalidOrder',
-                    'ORDER_IS_NOT_OPEN_YET' => '\\ccxt\\InvalidOrder',
-                    'CLIENT_ORDER_ID_NOT_FOUND' => '\\ccxt\\InvalidOrder',
-                    'DUPLICATED_CLIENT_ID' => '\\ccxt\\InvalidOrder',
-                    'INVALID_PRICE_PRECISION' => '\\ccxt\\OperationRejected',
-                    'INVALID_SYMBOL' => '\\ccxt\\OperationRejected',
-                    'INVALID_TOKEN' => '\\ccxt\\OperationRejected',
+                    'ORDER_IS_NOT_OPEN' => '\\ccxt\\InvalidOrder',
+                    'INVALID_PRICE_PRECISION' => '\\ccxt\\InvalidOrder',
+                    'INVALID_ORDER_SIZE' => '\\ccxt\\InvalidOrder',
+                    'CLIENT_ORDER_ID_NOT_FOUND' => '\\ccxt\\OrderNotFound',
+                    'ALGO_ID_NOT_FOUND' => '\\ccxt\\OrderNotFound',
+                    'DUPLICATED_CLIENT_ID' => '\\ccxt\\DuplicateOrderId',
+                    'INVALID_SYMBOL' => '\\ccxt\\BadSymbol',
+                    'INVALID_TOKEN' => '\\ccxt\\AuthenticationError',
+                    'INVALID_TOKEN_SCOPE' => '\\ccxt\\PermissionDenied',
                     'INVALID_ETHEREUM_ADDRESS' => '\\ccxt\\OperationRejected',
-                    'INVALID_ETHEREUM_SIGNATURE' => '\\ccxt\\OperationRejected',
+                    'INVALID_ETHEREUM_SIGNATURE' => '\\ccxt\\AuthenticationError',
+                    'INVALID_EVM_SIGNATURE' => '\\ccxt\\AuthenticationError',
                     'INVALID_STARKNET_ADDRESS' => '\\ccxt\\OperationRejected',
-                    'INVALID_STARKNET_SIGNATURE' => '\\ccxt\\OperationRejected',
+                    'INVALID_STARKNET_SIGNATURE' => '\\ccxt\\AuthenticationError',
                     'STARKNET_SIGNATURE_VERIFICATION_FAILED' => '\\ccxt\\AuthenticationError',
+                    'EVM_SIGNATURE_VERIFICATION_FAILED' => '\\ccxt\\AuthenticationError',
+                    'INVALID_SUBKEY' => '\\ccxt\\AuthenticationError',
+                    'SUBKEY_REVOKED' => '\\ccxt\\AuthenticationError',
                     'BAD_STARKNET_REQUEST' => '\\ccxt\\BadRequest',
                     'ETHEREUM_SIGNER_MISMATCH' => '\\ccxt\\BadRequest',
                     'ETHEREUM_HASH_MISMATCH' => '\\ccxt\\BadRequest',
-                    'NOT_ONBOARDED' => '\\ccxt\\BadRequest',
+                    'NOT_ONBOARDED' => '\\ccxt\\AccountNotEnabled',
                     'INVALID_TIMESTAMP' => '\\ccxt\\BadRequest',
-                    'INVALID_SIGNATURE_EXPIRATION' => '\\ccxt\\AuthenticationError',
+                    'INVALID_BLOCK_EXPIRATION' => '\\ccxt\\AuthenticationError',
                     'ACCOUNT_NOT_FOUND' => '\\ccxt\\AuthenticationError',
                     'INVALID_ORDER_SIGNATURE' => '\\ccxt\\AuthenticationError',
                     'PUBLIC_KEY_INVALID' => '\\ccxt\\BadRequest',
                     'UNAUTHORIZED_ETHEREUM_ADDRESS' => '\\ccxt\\BadRequest',
+                    'UNAUTHORIZED_ERROR' => '\\ccxt\\PermissionDenied',
+                    'NO_ACCESS_TO_MARKET' => '\\ccxt\\PermissionDenied',
+                    'IP_NOT_ALLOWED' => '\\ccxt\\PermissionDenied',
+                    'RPI_ACCOUNT_NOT_WHITELISTED' => '\\ccxt\\PermissionDenied',
                     'ETHEREUM_ADDRESS_ALREADY_ONBOARDED' => '\\ccxt\\BadRequest',
-                    'MARKET_NOT_FOUND' => '\\ccxt\\BadRequest',
+                    'MARKET_NOT_FOUND' => '\\ccxt\\BadSymbol',
                     'ALLOWLIST_ENTRY_NOT_FOUND' => '\\ccxt\\BadRequest',
                     'USERNAME_IN_USE' => '\\ccxt\\AuthenticationError',
                     'GEO_IP_BLOCK' => '\\ccxt\\PermissionDenied',
-                    'ETHEREUM_ADDRESS_BLOCKED' => '\\ccxt\\PermissionDenied',
+                    'ETHEREUM_ADDRESS_BLOCKED' => '\\ccxt\\AccountSuspended',
                     'PROGRAM_NOT_FOUND' => '\\ccxt\\BadRequest',
                     'INVALID_DASHBOARD' => '\\ccxt\\OperationRejected',
                     'MARKET_NOT_OPEN' => '\\ccxt\\BadRequest',
+                    'SYSTEM_STATUS_CANCEL_ONLY' => '\\ccxt\\OnMaintenance',
+                    'SYSTEM_STATUS_POST_ONLY' => '\\ccxt\\OperationRejected',
+                    'MMP_CONFIG_INVALID' => '\\ccxt\\OperationRejected',
+                    'MMP_NOT_ENABLED' => '\\ccxt\\OperationRejected',
+                    'MMP_NOT_CONFIGURED' => '\\ccxt\\OperationRejected',
+                    'MMP_MIN_FREEZE_NOT_ELAPSED' => '\\ccxt\\OperationRejected',
+                    'ONBOARDING_RATE_LIMITED' => '\\ccxt\\RateLimitExceeded',
+                    'RFQ_CREATE_BUDGET_EXCEEDED' => '\\ccxt\\RateLimitExceeded',
                     'INVALID_REFERRAL_CODE' => '\\ccxt\\OperationRejected',
                     'PARENT_ADDRESS_ALREADY_ONBOARDED' => '\\ccxt\\BadRequest',
                     'INVALID_PARENT_ACCOUNT' => '\\ccxt\\OperationRejected',
@@ -291,8 +396,15 @@ class paradex extends Exchange {
                     '40110' => '\\ccxt\\AuthenticationError', // Malformed Bearer Token
                     '40111' => '\\ccxt\\AuthenticationError', // Invalid Bearer Token
                     '40112' => '\\ccxt\\PermissionDenied', // Geo IP blocked
+                    '40300' => '\\ccxt\\PermissionDenied', // Permission denied
+                    '40301' => '\\ccxt\\NotSupported', // SBE encoding required
+                    '42900' => '\\ccxt\\OperationRejected', // Max subscriptions per connection, a retry does not help until a channel is unsubscribed
+                    '42901' => '\\ccxt\\RateLimitExceeded', // Rate limited
                 ),
                 'broad' => array(
+                    // INVALID_REQUEST_PARAMETER is shared by every validation failure, its message tells them apart
+                    'must be a multiple of' => '\\ccxt\\InvalidOrder',
+                    'market not found' => '\\ccxt\\BadSymbol',
                     'missing or malformed jwt' => '\\ccxt\\AuthenticationError',
                 ),
             ),
@@ -300,20 +412,34 @@ class paradex extends Exchange {
             'commonCurrencies' => array(
             ),
             'options' => array(
-                'paradexAccount' => null, // add array("privateKey" => "copy Paradex Private Key from UI", "publicKey" => "used when onboard (optional)", "address" => "copy Paradex Address from UI")
+                'paradexAccount' => null, // add {"privateKey": "copy Paradex Private Key from UI", "publicKey": "used when onboard (optional)", "address": "copy Paradex Address from UI"}
                 'broker' => 'CCXT',
+                'fetchMarkets' => array(
+                    // the venue lists thousands of dated options, drop 'option' to load perpetuals and spot only
+                    'types' => array( 'swap', 'spot', 'option' ),
+                ),
             ),
             'features' => array(
-                'spot' => null,
+                'spot' => array(
+                    'extends' => 'forSwap',
+                    'createOrder' => array(
+                        // spot takes limit and market orders only, no trigger, stop loss or take profit types
+                        'triggerPrice' => false,
+                        'triggerDirection' => false,
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
+                    ),
+                ),
                 'forSwap' => array(
                     'sandbox' => true,
                     'createOrder' => array(
                         'marginMode' => false,
                         'triggerPrice' => true,
-                        'triggerDirection' => true, // todo
+                        // a stop order fires on the side of the trigger price, there is no direction to choose
+                        'triggerDirection' => false,
                         'triggerPriceType' => null,
-                        'stopLossPrice' => false, // todo
-                        'takeProfitPrice' => false, // todo
+                        'stopLossPrice' => true,
+                        'takeProfitPrice' => true,
                         'attachedStopLossTakeProfit' => null,
                         'timeInForce' => array(
                             'IOC' => true,
@@ -326,15 +452,18 @@ class paradex extends Exchange {
                         'leverage' => false,
                         'marketBuyByCost' => false,
                         'marketBuyRequiresPrice' => false,
-                        'selfTradePrevention' => true, // todo
+                        // the venue takes EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH as the raw stp param, the unified param is not mapped
+                        'selfTradePrevention' => false,
                         'iceberg' => false,
                     ),
-                    'createOrders' => null, // todo
+                    'createOrders' => array(
+                        'max' => 10, // https://docs.paradex.trade/api/prod/orders/batch
+                    ),
                     'fetchMyTrades' => array(
                         'marginMode' => false,
-                        'limit' => 100, // todo
-                        'daysBack' => 100000, // todo
-                        'untilDays' => 100000, // todo
+                        'limit' => 5000,
+                        'daysBack' => null,
+                        'untilDays' => null,
                         'symbolRequired' => false,
                     ),
                     'fetchOrder' => array(
@@ -345,23 +474,23 @@ class paradex extends Exchange {
                     ),
                     'fetchOpenOrders' => array(
                         'marginMode' => false,
-                        'limit' => 100, // todo
+                        'limit' => null,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => false,
                     ),
                     'fetchOrders' => array(
                         'marginMode' => false,
-                        'limit' => 100,
-                        'daysBack' => 100000, // todo
-                        'untilDays' => 100000, // todo
+                        'limit' => 5000,
+                        'daysBack' => null,
+                        'untilDays' => null,
                         'trigger' => false,
                         'trailing' => false,
                         'symbolRequired' => false,
                     ),
-                    'fetchClosedOrders' => null, // todo
+                    'fetchClosedOrders' => null,
                     'fetchOHLCV' => array(
-                        'limit' => null, // todo by from/to
+                        'limit' => 1000,
                     ),
                 ),
                 'swap' => array(
@@ -374,134 +503,184 @@ class paradex extends Exchange {
                     'linear' => null,
                     'inverse' => null,
                 ),
+                'option' => array(
+                    // dated options settle in USDC and take the same order types as perpetuals
+                    'linear' => array(
+                        'extends' => 'forSwap',
+                    ),
+                    'inverse' => null,
+                ),
             ),
         ));
     }
 
-    public function fetch_time($params = array ()): PromiseInterface {
-        return Async\async(function () use ($params) {
-            /**
-             * fetches the current integer timestamp in milliseconds from the exchange server
-             *
-             * @see https://docs.paradex.trade/api/prod/system/get-time-unix-milliseconds
-             *
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {int} the current integer timestamp in milliseconds from the exchange server
-             */
-            $response = Async\await($this->publicGetSystemTime ($params));
-            //
-            //     {
-            //         "server_time" => "1681493415023"
-            //     }
-            //
-            return $this->safe_integer($response, 'server_time');
-        }) ();
+    public function fetch_time($params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_time(...))($params);
     }
 
-    public function fetch_status($params = array ()) {
-        return Async\async(function () use ($params) {
-            /**
-             * the latest known information on the availability of the exchange API
-             *
-             * @see https://docs.paradex.trade/api/prod/system/get-state
-             *
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
-             */
-            $response = Async\await($this->publicGetSystemState ($params));
-            //
-            //     {
-            //         "status" => "ok"
-            //     }
-            //
-            $status = $this->safe_string($response, 'status');
-            return array(
-                'status' => ($status === 'ok') ? 'ok' : 'maintenance',
-                'updated' => null,
-                'eta' => null,
-                'url' => null,
-                'info' => $response,
-            );
-        }) ();
+    private function do_fetch_time($params = array()) {
+        /**
+         * fetches the current integer timestamp in milliseconds from the exchange server
+         *
+         * @see https://docs.paradex.trade/api/prod/system/get-time-unix-milliseconds
+         *
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {int} the current integer timestamp in milliseconds from the exchange server
+         */
+        $response = Async\await($this->publicGetSystemTime($params));
+        //
+        //     {
+        //         "server_time": "1681493415023"
+        //     }
+        //
+        return $this->safe_integer($response, 'server_time');
     }
 
-    public function fetch_markets($params = array ()): PromiseInterface {
-        return Async\async(function () use ($params) {
-            /**
-             * retrieves $data on all markets for bitget
-             *
-             * @see https://docs.paradex.trade/api/prod/markets/get-markets
-             *
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array[]} an array of objects representing market $data
-             */
-            $response = Async\await($this->publicGetMarkets ($params));
-            //
-            //     {
-            //         "results" => array(
-            //             {
-            //                 "symbol" => "BODEN-USD-PERP",
-            //                 "base_currency" => "BODEN",
-            //                 "quote_currency" => "USD",
-            //                 "settlement_currency" => "USDC",
-            //                 "order_size_increment" => "1",
-            //                 "price_tick_size" => "0.00001",
-            //                 "min_notional" => "200",
-            //                 "open_at" => 1717065600000,
-            //                 "expiry_at" => 0,
-            //                 "asset_kind" => "PERP",
-            //                 "position_limit" => "2000000",
-            //                 "price_bands_width" => "0.2",
-            //                 "max_open_orders" => 50,
-            //                 "max_funding_rate" => "0.05",
-            //                 "delta1_cross_margin_params" => array(
-            //                     "imf_base" => "0.2",
-            //                     "imf_shift" => "180000",
-            //                     "imf_factor" => "0.00071",
-            //                     "mmf_factor" => "0.5"
-            //                 ),
-            //                 "price_feed_id" => "9LScEHse1ioZt2rUuhwiN6bmYnqpMqvZkQJDNUpxVHN5",
-            //                 "oracle_ewma_factor" => "0.14999987905913592",
-            //                 "max_order_size" => "520000",
-            //                 "max_funding_rate_change" => "0.0005",
-            //                 "max_tob_spread" => "0.2"
-            //             }
-            //         )
-            //     }
-            //
-            $data = $this->safe_list($response, 'results');
-            return $this->parse_markets($data);
-        }) ();
+    public function fetch_status($params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_status(...))($params);
+    }
+
+    private function do_fetch_status($params = array()) {
+        /**
+         * the latest known information on the availability of the exchange API
+         *
+         * @see https://docs.paradex.trade/api/prod/system/get-state
+         *
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
+         */
+        $response = Async\await($this->publicGetSystemState($params));
+        //
+        //     {
+        //         "status": "ok"
+        //     }
+        //
+        $status = $this->safe_string($response, 'status');
+        return array(
+            'status' => ($status === 'ok') ? 'ok' : 'maintenance',
+            'updated' => null,
+            'eta' => null,
+            'url' => null,
+            'info' => $response,
+        );
+    }
+
+    public function fetch_markets($params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_markets(...))($params);
+    }
+
+    private function do_fetch_markets($params = array()) {
+        /**
+         * retrieves $data on all markets for paradex
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/get-markets
+         *
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string[]|string} [$params->types] the market $types to load, any of 'swap', 'spot' and 'option' as a list or a comma separated string, default is options.fetchMarkets.types, which loads all of them
+         * @return {array[]} an array of objects representing market $data
+         */
+        $fetchMarketsOptions = $this->safe_dict($this->options, 'fetchMarkets', array());
+        // the types come from params or the option, as a list or a comma separated string such as 'swap,spot'
+        $typesSource = (is_array($params) && array_key_exists('types' ?? '', $params)) ? $params : $fetchMarketsOptions;
+        $types = array( 'swap', 'spot', 'option' );
+        $typesString = $this->safe_string($typesSource, 'types');
+        if ($typesString !== null) {
+            $types = explode(',', $typesString);
+        } else {
+            $typesList = $this->safe_string_list($typesSource, array( 'types' ));
+            if ($typesList !== null) {
+                $types = $typesList;
+            }
+        }
+        $request = $this->omit($params, 'types');
+        $response = Async\await($this->publicGetMarkets($request));
+        //
+        //     {
+        //         "results": [
+        //             {
+        //                 "symbol": "BODEN-USD-PERP",
+        //                 "base_currency": "BODEN",
+        //                 "quote_currency": "USD",
+        //                 "settlement_currency": "USDC",
+        //                 "order_size_increment": "1",
+        //                 "price_tick_size": "0.00001",
+        //                 "min_notional": "200",
+        //                 "open_at": 1717065600000,
+        //                 "expiry_at": 0,
+        //                 "asset_kind": "PERP",
+        //                 "position_limit": "2000000",
+        //                 "price_bands_width": "0.2",
+        //                 "max_open_orders": 50,
+        //                 "max_funding_rate": "0.05",
+        //                 "delta1_cross_margin_params": {
+        //                     "imf_base": "0.2",
+        //                     "imf_shift": "180000",
+        //                     "imf_factor": "0.00071",
+        //                     "mmf_factor": "0.5"
+        //                 },
+        //                 "price_feed_id": "9LScEHse1ioZt2rUuhwiN6bmYnqpMqvZkQJDNUpxVHN5",
+        //                 "oracle_ewma_factor": "0.14999987905913592",
+        //                 "max_order_size": "520000",
+        //                 "max_funding_rate_change": "0.0005",
+        //                 "max_tob_spread": "0.2"
+        //             }
+        //         ]
+        //     }
+        //
+        $data = $this->safe_list($response, 'results', array());
+        // the endpoint has no type filter, so unwanted kinds are dropped before the costly parse
+        $assetKinds = array();
+        for ($i = 0; $i < count($types); $i++) {
+            $marketType = $this->safe_string($types, $i, '');
+            if ($marketType === 'swap') {
+                $assetKinds['PERP'] = true;
+            } elseif ($marketType === 'spot') {
+                $assetKinds['SPOT'] = true;
+            } elseif ($marketType === 'option') {
+                $assetKinds['OPTION'] = true;
+                $assetKinds['PERP_OPTION'] = true;
+            } else {
+                throw new BadRequest($this->id . ' fetchMarkets() types must be any of swap, spot and option, got ' . $marketType);
+            }
+        }
+        $wanted = array();
+        for ($i = 0; $i < count($data); $i++) {
+            $assetKind = $this->safe_string($data[$i], 'asset_kind');
+            if ($this->safe_bool($assetKinds, $assetKind, false)) {
+                $wanted[] = $data[$i];
+            }
+        }
+        return $this->parse_markets($wanted);
     }
 
     public function parse_market(array $market): array {
         //
         //     {
-        //         "symbol" => "BODEN-USD-PERP",
-        //         "base_currency" => "BODEN",
-        //         "quote_currency" => "USD",
-        //         "settlement_currency" => "USDC",
-        //         "order_size_increment" => "1",
-        //         "price_tick_size" => "0.00001",
-        //         "min_notional" => "200",
-        //         "open_at" => 1717065600000,
-        //         "expiry_at" => 0,
-        //         "asset_kind" => "PERP",
-        //         "position_limit" => "2000000",
-        //         "price_bands_width" => "0.2",
-        //         "max_open_orders" => 50,
-        //         "max_funding_rate" => "0.05",
-        //         "delta1_cross_margin_params" => array(
-        //             "imf_base" => "0.2",
-        //             "imf_shift" => "180000",
-        //             "imf_factor" => "0.00071",
-        //             "mmf_factor" => "0.5"
-        //         ),
-        //         "price_feed_id" => "9LScEHse1ioZt2rUuhwiN6bmYnqpMqvZkQJDNUpxVHN5",
-        //         "oracle_ewma_factor" => "0.14999987905913592",
-        //         "max_order_size" => "520000",
-        //         "max_funding_rate_change" => "0.0005",
-        //         "max_tob_spread" => "0.2"
+        //         "symbol": "BODEN-USD-PERP",
+        //         "base_currency": "BODEN",
+        //         "quote_currency": "USD",
+        //         "settlement_currency": "USDC",
+        //         "order_size_increment": "1",
+        //         "price_tick_size": "0.00001",
+        //         "min_notional": "200",
+        //         "open_at": 1717065600000,
+        //         "expiry_at": 0,
+        //         "asset_kind": "PERP",
+        //         "position_limit": "2000000",
+        //         "price_bands_width": "0.2",
+        //         "max_open_orders": 50,
+        //         "max_funding_rate": "0.05",
+        //         "delta1_cross_margin_params": {
+        //             "imf_base": "0.2",
+        //             "imf_shift": "180000",
+        //             "imf_factor": "0.00071",
+        //             "mmf_factor": "0.5"
+        //         },
+        //         "price_feed_id": "9LScEHse1ioZt2rUuhwiN6bmYnqpMqvZkQJDNUpxVHN5",
+        //         "oracle_ewma_factor": "0.14999987905913592",
+        //         "max_order_size": "520000",
+        //         "max_funding_rate_change": "0.0005",
+        //         "max_tob_spread": "0.2"
         //     }
         //
         // {
@@ -522,21 +701,21 @@ class paradex extends Exchange {
         //     "max_open_orders":"100",
         //     "max_funding_rate":"0.02",
         //     "option_cross_margin_params":{
-        //        "imf":array(
+        //        "imf":{
         //           "long_itm":"0.2",
         //           "short_itm":"0.15",
         //           "short_otm":"0.1",
         //           "short_put_cap":"0.5",
         //           "premium_multiplier":"1"
-        //        ),
-        //        "mmf":array(
+        //        },
+        //        "mmf":{
         //           "long_itm":"0.1",
         //           "short_itm":"0.075",
         //           "short_otm":"0.05",
         //           "short_put_cap":"0.5",
         //           "premium_multiplier":"0.5"
         //        }
-        //     ),
+        //     },
         //     "price_feed_id":"GVXRSBjFk6e6J3NbVPXohDJetcTjaeeuykUpbQF8UoMU",
         //     "oracle_ewma_factor":"0.20000046249626113",
         //     "max_order_size":"2",
@@ -547,33 +726,87 @@ class paradex extends Exchange {
         //     "option_type":"CALL",
         //     "strike_price":"96000",
         //     "funding_period_hours":"24",
-        //     "tags":array(
-        //     )
+        //     "tags":[
+        //     ]
         //  }
         //
+        // spot
+        //
+        //     {
+        //         "symbol": "ETH-USD",
+        //         "base_currency": "ETH",
+        //         "quote_currency": "USD",
+        //         "settlement_currency": "USDC",
+        //         "order_size_increment": "0.0001",
+        //         "price_tick_size": "0.01",
+        //         "min_notional": "10",
+        //         "asset_kind": "SPOT",
+        //         "market_kind": "cross",
+        //         ...
+        //     }
+        //
         $assetKind = $this->safe_string($market, 'asset_kind');
-        $isOption = ($assetKind === 'PERP_OPTION');
-        $type = ($isOption) ? 'option' : 'swap';
+        $isSpot = ($assetKind === 'SPOT');
+        $isOptionPerpetual = ($assetKind === 'PERP_OPTION');
+        $isOptionDelivery = ($assetKind === 'OPTION');
+        $isOption = $isOptionPerpetual || $isOptionDelivery;
+        $type = 'swap';
+        if ($isSpot) {
+            $type = 'spot';
+        } elseif ($isOption) {
+            $type = 'option';
+        }
         $isSwap = ($type === 'swap');
         $marketId = $this->safe_string($market, 'symbol');
         $quoteId = $this->safe_string($market, 'quote_currency');
         $baseId = $this->safe_string($market, 'base_currency');
+        $settleId = $this->safe_string($market, 'settlement_currency');
+        if ($isSpot) {
+            // spot is quoted in "USD" but paid and received in the settlement token (USDC),
+            // a spot market has no settle, so the token it trades against is the quote
+            $quoteId = $settleId;
+            $settleId = null;
+        }
         $quote = $this->safe_currency_code($quoteId);
         $base = $this->safe_currency_code($baseId);
-        $settleId = $this->safe_string($market, 'settlement_currency');
+        if (($base === null) || ($quote === null)) {
+            return null;
+        }
         $settle = $this->safe_currency_code($settleId);
-        $symbol = $base . '/' . $quote . ':' . $settle;
+        $symbol = $base . '/' . $quote;
+        if (!$isSpot && ($settle !== null)) {
+            $symbol = $symbol . ':' . $settle;
+        }
         $expiry = $this->safe_integer($market, 'expiry_at');
         $optionType = $this->safe_string($market, 'option_type');
         $strikePrice = $this->safe_string($market, 'strike_price');
-        $takerFee = $this->parse_number('0.0003');
-        $makerFee = $this->parse_number('-0.00005');
         if ($isOption) {
             $optionTypeSuffix = ($optionType === 'CALL') ? 'C' : 'P';
-            $symbol = $symbol . '-' . $strikePrice . '-' . $optionTypeSuffix;
-            $makerFee = $this->parse_number('0.0003');
+            $deliveryValue = '';
+            if ($expiry !== 0) {
+                $deliveryValue = $this->yymmdd($expiry) . '-';
+            }
+            if ($strikePrice !== null) {
+                $symbol = $symbol . '-' . $deliveryValue . $strikePrice . '-' . $optionTypeSuffix;
+            }
         } else {
             $expiry = null;
+        }
+        $expireDatetime = ($expiry === 0) ? null : $this->iso8601($expiry);
+        // the fee an api order pays, the market falls back to the default schedule of its type
+        $apiFee = $this->safe_dict($this->safe_dict($market, 'fee_config', array()), 'api_fee', array());
+        $defaultFees = $this->safe_dict($this->fees, $type, array());
+        $makerFee = $this->safe_number($this->safe_dict($apiFee, 'maker_fee', array()), 'fee', $this->safe_number($defaultFees, 'maker'));
+        $takerFee = $this->safe_number($this->safe_dict($apiFee, 'taker_fee', array()), 'fee', $this->safe_number($defaultFees, 'taker'));
+        // an rfq only market takes block trades and rejects orders on the book
+        $openAt = $this->safe_integer($market, 'open_at');
+        $tradingMode = $this->safe_string($market, 'trading_mode');
+        $active = null;
+        if (($tradingMode !== null) || ($openAt !== null)) {
+            $now = $this->milliseconds();
+            $isOpen = ($openAt === null) || ($openAt <= $now);
+            $isLive = ($expiry === null) || ($expiry === 0) || ($expiry > $now);
+            $active = ($tradingMode !== 'RFQ_ONLY') && $isOpen && $isLive;
         }
         return $this->safe_market_structure(array(
             'id' => $marketId,
@@ -585,20 +818,20 @@ class paradex extends Exchange {
             'quoteId' => $quoteId,
             'settleId' => $settleId,
             'type' => $type,
-            'spot' => false,
+            'spot' => $isSpot,
             'margin' => null,
             'swap' => $isSwap,
             'future' => false,
             'option' => $isOption,
-            'active' => $this->safe_bool($market, 'enableTrading'),
-            'contract' => true,
-            'linear' => true,
-            'inverse' => false,
+            'active' => $active,
+            'contract' => !$isSpot,
+            'linear' => ($isSpot) ? null : true,
+            'inverse' => ($isSpot) ? null : false,
             'taker' => $takerFee,
             'maker' => $makerFee,
-            'contractSize' => $this->parse_number('1'),
+            'contractSize' => ($isSpot) ? null : $this->parse_number('1'),
             'expiry' => $expiry,
-            'expiryDatetime' => ($expiry === 0) ? null : $this->iso8601($expiry),
+            'expiryDatetime' => $expireDatetime,
             'strike' => $this->parse_number($strikePrice),
             'optionType' => $this->safe_string_lower($market, 'option_type'),
             'precision' => array(
@@ -623,86 +856,354 @@ class paradex extends Exchange {
                     'max' => null,
                 ),
             ),
-            'created' => null,
+            'created' => $openAt,
             'info' => $market,
         ));
     }
 
-    public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbol, $timeframe, $since, $limit, $params) {
-            /**
-             * fetches historical candlestick $data containing the open, high, low, and close $price, and the volume of a $market
-             *
-             * @see https://docs.paradex.trade/api/prod/markets/klines
-             *
-             * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
-             * @param {string} $timeframe the length of time each candle represents
-             * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-             * @param {int} [$limit] the maximum amount of candles to fetch
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
-             * @param {string} [$params->price] "last", "mark", "index", default is "last"
-             * @return {int[][]} A list of candles ordered, open, high, low, close, volume
-             */
-            Async\await($this->load_markets());
-            $market = $this->market($symbol);
-            $request = array(
-                'resolution' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
-                'symbol' => $market['id'],
-            );
-            $now = $this->milliseconds();
-            $duration = $this->parse_timeframe($timeframe);
-            $until = $this->safe_integer_2($params, 'until', 'till', $now);
-            $price = $this->safe_string($params, 'price');
-            if ($price !== null) {
-                $request['price_kind'] = $price;
+    public function create_expired_option_market(string $symbol): array {
+        //
+        // an option leaves the market list once it expires, while fills, orders and positions still name it
+        //
+        //     id      NEAR-USD-30OCT26-5_6-C
+        //     symbol  NEAR/USD:USDC-261030-5.6-C
+        //
+        $parts = explode('-', $symbol);
+        $partsLength = count($parts);
+        $base = '';
+        $quote = '';
+        $settle = null;
+        $expiryDate = null;
+        $strike = '';
+        $optionType = '';
+        if (mb_strpos($symbol, '/') > -1) {
+            if ($partsLength !== 4) {
+                throw new BadSymbol($this->id . ' does not have market symbol ' . $symbol);
             }
-            $params = $this->omit($params, array( 'until', 'till', 'price' ));
-            if ($since !== null) {
-                $request['start_at'] = $since;
-                if ($limit !== null) {
-                    $request['end_at'] = $this->sum($since, $duration * ($limit + 1) * 1000) - 1;
-                } else {
-                    $request['end_at'] = $until;
-                }
-            } else {
-                $request['end_at'] = $until;
-                if ($limit !== null) {
-                    $request['start_at'] = $until - $duration * ($limit + 1) * 1000 + 1;
-                } else {
-                    $request['start_at'] = $until - $duration * 101 * 1000 + 1;
-                }
+            $pair = $parts[0];
+            $pairParts = explode('/', $pair);
+            $base = $this->safe_string($pairParts, 0, '');
+            $quoteAndSettle = $this->safe_string($pairParts, 1, '');
+            $quoteParts = explode(':', $quoteAndSettle);
+            $quote = $this->safe_string($quoteParts, 0, '');
+            $settle = $this->safe_string($quoteParts, 1, $quote);
+            $expiryDate = $this->safe_string($parts, 1);
+            $strike = $this->safe_string($parts, 2, '');
+            $optionType = $this->safe_string($parts, 3, '');
+        } else {
+            if ($partsLength !== 5) {
+                throw new BadSymbol($this->id . ' does not have market symbol ' . $symbol);
             }
-            $response = Async\await($this->publicGetMarketsKlines ($this->extend($request, $params)));
-            //
-            //     {
-            //         "results" => array(
-            //             array(
-            //                 1720071900000,
-            //                 58961.3,
-            //                 58961.3,
-            //                 58961.3,
-            //                 58961.3,
-            //                 1591
-            //             )
-            //         )
-            //     }
-            //
-            $data = $this->safe_list($response, 'results', array());
-            return $this->parse_ohlcvs($data, $market, $timeframe, $since, $limit);
-        }) ();
+            $base = $this->safe_string($parts, 0, '');
+            $quote = $this->safe_string($parts, 1, '');
+            $settle = 'USDC'; // every option on the venue settles in USDC
+            $expiryDate = $this->convert_market_id_expire_date($this->safe_string($parts, 2));
+            $strikeId = $parts[3];
+            $strike = str_replace('_', '.', $strikeId);
+            $optionType = $this->safe_string($parts, 4, '');
+        }
+        if ($expiryDate === null) {
+            throw new BadSymbol($this->id . ' does not have market symbol ' . $symbol);
+        }
+        // the id carries the day without a leading zero, 6NOV26
+        $idDate = $this->convert_expire_date_to_market_id_date($expiryDate);
+        if (str_starts_with($idDate, '0')) {
+            $idDate = mb_substr($idDate, 1);
+        }
+        // the id names the expiry day only, the hour depends on the underlying
+        $datetime = $this->convert_expire_date($expiryDate);
+        $timestamp = $this->parse8601($datetime);
+        $active = null;
+        if (($timestamp !== null) && ($this->sum($timestamp, 86400000) <= $this->milliseconds())) {
+            $active = false;
+        }
+        $strikeInId = str_replace('.', '_', $strike);
+        $idTail = '-' . $strikeInId . '-' . $optionType;
+        $symbolTail = '-' . $strike . '-' . $optionType;
+        return array(
+            'id' => $base . '-' . $quote . '-' . $idDate . $idTail,
+            'symbol' => $base . '/' . $quote . ':' . $settle . '-' . $expiryDate . $symbolTail,
+            'base' => $base,
+            'quote' => $quote,
+            'settle' => $settle,
+            'baseId' => $base,
+            'quoteId' => $quote,
+            'settleId' => $settle,
+            'active' => $active,
+            'type' => 'option',
+            'subType' => 'linear',
+            'linear' => true,
+            'inverse' => false,
+            'spot' => false,
+            'swap' => false,
+            'future' => false,
+            'option' => true,
+            'margin' => false,
+            'contract' => true,
+            'contractSize' => $this->parse_number('1'),
+            'expiry' => $timestamp,
+            'expiryDatetime' => $datetime,
+            'optionType' => ($optionType === 'C') ? 'call' : 'put',
+            'strike' => $this->parse_number($strike),
+            'precision' => array(
+                'amount' => null,
+                'price' => null,
+            ),
+            'limits' => array(
+                'amount' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'price' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+                'cost' => array(
+                    'min' => null,
+                    'max' => null,
+                ),
+            ),
+            'info' => null,
+        );
     }
 
-    public function parse_ohlcv($ohlcv, ?array $market = null): array {
+    public function safe_market(?string $marketId = null, ?array $market = null, ?string $delimiter = null, ?string $marketType = null): array {
+        // a dated option id has five parts, BTC-USD-29MAY26-80000-C
+        if (($marketId !== null) && (mb_strpos($marketId, '/') === false) && (str_ends_with($marketId, '-C') || str_ends_with($marketId, '-P'))) {
+            $isKnown = ($this->markets_by_id !== null) && (is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id));
+            if (!$isKnown) {
+                $marketIdParts = explode('-', $marketId);
+                $marketIdPartsLength = count($marketIdParts);
+                if ($marketIdPartsLength === 5) {
+                    return $this->create_expired_option_market($marketId);
+                }
+            }
+        }
+        return parent::safe_market($marketId, $market, $delimiter, $marketType);
+    }
+
+    public function parse_trading_fee(array $fee, ?array $market = null): array {
         //
-        //     array(
+        //     {
+        //         "symbol": "BTC-USD-PERP",
+        //         "fee_config": {
+        //             "api_fee": {
+        //                 "maker_fee": {
+        //                     "fee": "0.000075",
+        //                     "fee_cap": "0.125",
+        //                     "fee_floor": "-0.125"
+        //                 },
+        //                 "taker_fee": {
+        //                     "fee": "0.000125",
+        //                     "fee_cap": "0.125",
+        //                     "fee_floor": "-0.125"
+        //                 }
+        //             }
+        //         }
+        //     }
+        //
+        $marketId = $this->safe_string($fee, 'symbol');
+        $marketResolved = $this->safe_market($marketId, $market);
+        $feeConfig = $this->safe_dict($fee, 'fee_config', array());
+        $apiFee = $this->safe_dict($feeConfig, 'api_fee', array());
+        $makerFee = $this->safe_dict($apiFee, 'maker_fee', array());
+        $takerFee = $this->safe_dict($apiFee, 'taker_fee', array());
+        return array(
+            'info' => $fee,
+            'symbol' => $marketResolved['symbol'],
+            'maker' => $this->safe_number($makerFee, 'fee', $this->safe_number($marketResolved, 'maker')),
+            'taker' => $this->safe_number($takerFee, 'fee', $this->safe_number($marketResolved, 'taker')),
+            'percentage' => true,
+            'tierBased' => false,
+        );
+    }
+
+    public function fetch_trading_fee(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_trading_fee(...))($symbol, $params);
+    }
+
+    private function do_fetch_trading_fee(string $symbol, $params = array()) {
+        /**
+         * fetch the trading fees for a $market
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/get-markets
+         *
+         * @param {string} $symbol unified $market $symbol
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=fee-structure fee structure~
+         */
+        if ($symbol === null) {
+            throw new ArgumentsRequired($this->id . ' fetchTradingFee() requires a symbol argument');
+        }
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $request = array(
+            'market' => $market['id'],
+        );
+        $response = Async\await($this->publicGetMarkets($this->extend($request, $params)));
+        //
+        //     {
+        //         "results": [
+        //             {
+        //                 "symbol": "BTC-USD-PERP",
+        //                 "fee_config": {
+        //                     "api_fee": {
+        //                         "maker_fee": {
+        //                             "fee": "0.000075"
+        //                         },
+        //                         "taker_fee": {
+        //                             "fee": "0.000125"
+        //                         }
+        //                     }
+        //                 }
+        //             }
+        //         ]
+        //     }
+        //
+        $data = $this->safe_list($response, 'results', array());
+        $first = $this->safe_dict($data, 0, array());
+        return $this->parse_trading_fee($first, $market);
+    }
+
+    public function fetch_trading_fees($params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_trading_fees(...))($params);
+    }
+
+    private function do_fetch_trading_fees($params = array()) {
+        /**
+         * fetch the trading $fees for multiple markets
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/get-markets
+         *
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$fee-structure $fee structures~ indexed by market symbols
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $response = Async\await($this->publicGetMarkets($params));
+        //
+        //     {
+        //         "results": [
+        //             {
+        //                 "symbol": "BTC-USD-PERP",
+        //                 "fee_config": {
+        //                     "api_fee": {
+        //                         "maker_fee": {
+        //                             "fee": "0.000075"
+        //                         },
+        //                         "taker_fee": {
+        //                             "fee": "0.000125"
+        //                         }
+        //                     }
+        //                 }
+        //             }
+        //         ]
+        //     }
+        //
+        $fees = $this->safe_list($response, 'results', array());
+        // markets left out by options.fetchMarkets.types are skipped
+        $loadedFees = $this->filter_loaded_summaries($fees);
+        $result = array();
+        for ($i = 0; $i < count($loadedFees); $i++) {
+            $fee = $this->parse_trading_fee($this->extend(array(), $loadedFees[$i]));
+            $symbol = $this->safe_string($fee, 'symbol');
+            $result[$symbol] = $fee;
+        }
+        return $result;
+    }
+
+    public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_ohlcv(...))($symbol, $timeframe, $since, $limit, $params);
+    }
+
+    private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * fetches historical candlestick $data containing the open, high, low, and close $price, and the volume of a $market
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/klines
+         *
+         * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
+         * @param {string} $timeframe the length of time each candle represents
+         * @param {int} [$since] timestamp in ms of the earliest candle to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
+         * @param {string} [$params->price] "last", "mark", "index" (sent as "underlying"), default is "last"
+         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $maxLimit = 1000; // exchange has undocumented limit slightly above, but this is reliable limit
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
+        if ($paginate) {
+            return Async\await($this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, $maxLimit));
+        }
+        $market = $this->market($symbol);
+        $request = array(
+            'resolution' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
+            'symbol' => $market['id'],
+        );
+        $duration = $this->parse_timeframe($timeframe);
+        $price = $this->safe_string($paramsPaginate, 'price');
+        if ($price !== null) {
+            // the exchange names the index price "underlying" and rejects "index"
+            $request['price_kind'] = ($price === 'index') ? 'underlying' : $price;
+        }
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end_at', $request, $paramsPaginate);
+        $hasEnd = ($this->safe_integer($requestUntil, 'end_at') !== null);
+        $paramsOmitted = $this->omit($paramsUntil, array( 'price' ));
+        // exchange has undocumented limit slightly above, but 1000 is reliable limit
+        $limitResolved = (($limit === null) || ($limit > 1000)) ? 1000 : $limit;
+        $windowLength = $this->parse_to_int($duration * ($this->parse_to_int($limitResolved) + 1) * 1000);
+        if ($since !== null) {
+            $requestUntil['start_at'] = $since;
+            // the venue rejects a range wider than its bar cap, so an until past the window is clamped to it
+            $barWindowEnd = $this->sum($this->parse_to_int($since), $windowLength - 1);
+            $clampedEndAt = $this->safe_integer($requestUntil, 'end_at', $barWindowEnd);
+            if (!$hasEnd || ($clampedEndAt > $barWindowEnd)) {
+                $requestUntil['end_at'] = $barWindowEnd;
+            }
+        } else {
+            $endAtRaw = $this->safe_integer($requestUntil, 'end_at', $this->milliseconds());
+            $endAt = $this->parse_to_int($endAtRaw);
+            $startAt = $endAt - ($windowLength - 1);
+            $requestUntil['end_at'] = $endAt;
+            $requestUntil['start_at'] = $startAt;
+        }
+        $response = Async\await($this->publicGetMarketsKlines($this->extend($requestUntil, $paramsOmitted)));
+        //
+        //     {
+        //         "results": [
+        //             [
+        //                 1720071900000,
+        //                 58961.3,
+        //                 58961.3,
+        //                 58961.3,
+        //                 58961.3,
+        //                 1591
+        //             ]
+        //         ]
+        //     }
+        //
+        $data = $this->safe_list($response, 'results', array());
+        return $this->parse_ohlcvs($data, $market, $timeframe, $since, $limit);
+    }
+
+    public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
+        //
+        //     [
         //         1720071900000,
         //         58961.3,
         //         58961.3,
         //         58961.3,
         //         58961.3,
         //         1591
-        //     )
+        //     ]
         //
         return array(
             $this->safe_integer($ohlcv, 0),
@@ -714,109 +1215,166 @@ class paradex extends Exchange {
         );
     }
 
-    public function fetch_tickers(?array $symbols = null, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbols, $params) {
-            /**
-             * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
-             *
-             * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
-             *
-             * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
-             */
-            Async\await($this->load_markets());
-            $symbols = $this->market_symbols($symbols);
-            $request = array(
-                'market' => 'ALL',
-            );
-            $response = Async\await($this->publicGetMarketsSummary ($this->extend($request, $params)));
-            //
-            //     {
-            //         "results" => array(
-            //             {
-            //                 "symbol" => "BTC-USD-PERP",
-            //                 "oracle_price" => "68465.17449906",
-            //                 "mark_price" => "68465.17449906",
-            //                 "last_traded_price" => "68495.1",
-            //                 "bid" => "68477.6",
-            //                 "ask" => "69578.2",
-            //                 "volume_24h" => "5815541.397939004",
-            //                 "total_volume" => "584031465.525259686",
-            //                 "created_at" => 1718170156580,
-            //                 "underlying_price" => "67367.37268422",
-            //                 "open_interest" => "162.272",
-            //                 "funding_rate" => "0.01629574927887",
-            //                 "price_change_rate_24h" => "0.009032"
-            //             }
-            //         )
-            //     }
-            //
-            $data = $this->safe_list($response, 'results', array());
-            return $this->parse_tickers($data, $symbols);
-        }) ();
+    public function fetch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_tickers(...))($symbols, $params);
     }
 
-    public function fetch_ticker(string $symbol, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbol, $params) {
-            /**
-             * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
-             *
-             * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
-             *
-             * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
-             */
+    private function do_fetch_tickers(?array $symbols = null, $params = array()) {
+        /**
+         * fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+         *
+         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all market tickers are returned if not assigned
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
+         */
+        if ($this->markets === null) {
             Async\await($this->load_markets());
-            $market = $this->market($symbol);
-            $request = array(
-                'market' => $market['id'],
-            );
-            $response = Async\await($this->publicGetMarketsSummary ($this->extend($request, $params)));
-            //
-            //     {
-            //         "results" => array(
-            //             {
-            //                 "symbol" => "BTC-USD-PERP",
-            //                 "oracle_price" => "68465.17449906",
-            //                 "mark_price" => "68465.17449906",
-            //                 "last_traded_price" => "68495.1",
-            //                 "bid" => "68477.6",
-            //                 "ask" => "69578.2",
-            //                 "volume_24h" => "5815541.397939004",
-            //                 "total_volume" => "584031465.525259686",
-            //                 "created_at" => 1718170156580,
-            //                 "underlying_price" => "67367.37268422",
-            //                 "open_interest" => "162.272",
-            //                 "funding_rate" => "0.01629574927887",
-            //                 "price_change_rate_24h" => "0.009032"
-            //             }
-            //         )
-            //     }
-            //
-            $data = $this->safe_list($response, 'results', array());
-            $ticker = $this->safe_dict($data, 0, array());
-            return $this->parse_ticker($ticker, $market);
-        }) ();
+        }
+        $symbolsNormalized = $this->market_symbols($symbols);
+        $request = array(
+            'market' => $this->summary_market_id($symbolsNormalized),
+        );
+        $response = Async\await($this->publicGetMarketsSummary($this->extend($request, $params)));
+        //
+        //     {
+        //         "results": [
+        //             {
+        //                 "symbol": "BTC-USD-PERP",
+        //                 "oracle_price": "68465.17449906",
+        //                 "mark_price": "68465.17449906",
+        //                 "last_traded_price": "68495.1",
+        //                 "bid": "68477.6",
+        //                 "ask": "69578.2",
+        //                 "volume_24h": "5815541.397939004",
+        //                 "total_volume": "584031465.525259686",
+        //                 "created_at": 1718170156580,
+        //                 "underlying_price": "67367.37268422",
+        //                 "open_interest": "162.272",
+        //                 "funding_rate": "0.01629574927887",
+        //                 "price_change_rate_24h": "0.009032"
+        //             }
+        //         ]
+        //     }
+        //
+        $data = $this->safe_list($response, 'results', array());
+        if ($this->safe_string($request, 'market') === 'ALL') {
+            return $this->parse_tickers($this->filter_loaded_summaries($data), $symbolsNormalized);
+        }
+        return $this->parse_tickers($data, $symbolsNormalized);
+    }
+
+    public function summary_market_id(?array $symbols = null): string {
+        /**
+         * @ignore
+         * the market a markets/summary request asks for, the endpoint takes one market id or ALL, which answers for every market on the venue in megabytes, so a single symbol is asked for by name
+         * @param {string[]|null} $symbols unified market $symbols
+         * @return {string} the market id, or ALL
+         */
+        if ($symbols !== null) {
+            $symbolsLength = count($symbols);
+            if ($symbolsLength === 1) {
+                return $this->safe_string($this->market($symbols[0]), 'id', '');
+            }
+        }
+        return 'ALL';
+    }
+
+    public function filter_loaded_summaries(array $summaries, ?string $marketType = null): array {
+        /**
+         * @ignore
+         * keeps the markets or markets/summary rows of loaded markets, the endpoints also answer for the USDC collateral and for $market types left out by options.fetchMarkets.types
+         * @param {array[]} $summaries the results of markets or markets/summary
+         * @param {string} [$marketType] keep this $market type only
+         * @return {array[]} the rows of loaded markets
+         */
+        $result = array();
+        $marketsById = $this->markets_by_id;
+        if ($marketsById === null) {
+            return $result;
+        }
+        for ($i = 0; $i < count($summaries); $i++) {
+            $summary = $summaries[$i];
+            $marketId = $this->safe_string($summary, 'symbol');
+            if (($marketId !== null) && (is_array($marketsById) && array_key_exists($marketId ?? '', $marketsById))) {
+                if ($marketType === null) {
+                    $result[] = $summary;
+                } else {
+                    $market = $this->safe_market($marketId);
+                    if ($this->safe_string($market, 'type') === $marketType) {
+                        $result[] = $summary;
+                    }
+                }
+            }
+        }
+        return $result;
+    }
+
+    public function fetch_ticker(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_ticker(...))($symbol, $params);
+    }
+
+    private function do_fetch_ticker(string $symbol, $params = array()) {
+        /**
+         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+         *
+         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $request = array(
+            'market' => $market['id'],
+        );
+        $response = Async\await($this->publicGetMarketsSummary($this->extend($request, $params)));
+        //
+        //     {
+        //         "results": [
+        //             {
+        //                 "symbol": "BTC-USD-PERP",
+        //                 "oracle_price": "68465.17449906",
+        //                 "mark_price": "68465.17449906",
+        //                 "last_traded_price": "68495.1",
+        //                 "bid": "68477.6",
+        //                 "ask": "69578.2",
+        //                 "volume_24h": "5815541.397939004",
+        //                 "total_volume": "584031465.525259686",
+        //                 "created_at": 1718170156580,
+        //                 "underlying_price": "67367.37268422",
+        //                 "open_interest": "162.272",
+        //                 "funding_rate": "0.01629574927887",
+        //                 "price_change_rate_24h": "0.009032"
+        //             }
+        //         ]
+        //     }
+        //
+        $data = $this->safe_list($response, 'results', array());
+        $ticker = $this->safe_dict($data, 0, array());
+        return $this->parse_ticker($ticker, $market);
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
         //
         //     {
-        //         "symbol" => "BTC-USD-PERP",
-        //         "oracle_price" => "68465.17449906",
-        //         "mark_price" => "68465.17449906",
-        //         "last_traded_price" => "68495.1",
-        //         "bid" => "68477.6",
-        //         "ask" => "69578.2",
-        //         "volume_24h" => "5815541.397939004",
-        //         "total_volume" => "584031465.525259686",
-        //         "created_at" => 1718170156581,
-        //         "underlying_price" => "67367.37268422",
-        //         "open_interest" => "162.272",
-        //         "funding_rate" => "0.01629574927887",
-        //         "price_change_rate_24h" => "0.009032"
+        //         "symbol": "BTC-USD-PERP",
+        //         "oracle_price": "68465.17449906",
+        //         "mark_price": "68465.17449906",
+        //         "last_traded_price": "68495.1",
+        //         "bid": "68477.6",
+        //         "ask": "69578.2",
+        //         "volume_24h": "5815541.397939004",
+        //         "total_volume": "584031465.525259686",
+        //         "created_at": 1718170156581,
+        //         "underlying_price": "67367.37268422",
+        //         "open_interest": "162.272",
+        //         "funding_rate": "0.01629574927887",
+        //         "price_change_rate_24h": "0.009032"
         //     }
         //
         $percentage = $this->safe_string($ticker, 'price_change_rate_24h');
@@ -825,8 +1383,8 @@ class paradex extends Exchange {
         }
         $last = $this->safe_string($ticker, 'last_traded_price');
         $marketId = $this->safe_string($ticker, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($ticker, 'created_at');
         return $this->safe_ticker(array(
             'symbol' => $symbol,
@@ -835,9 +1393,9 @@ class paradex extends Exchange {
             'high' => null,
             'low' => null,
             'bid' => $this->safe_string($ticker, 'bid'),
-            'bidVolume' => null,
+            'bidVolume' => $this->safe_string($ticker, 'bid_size'),
             'ask' => $this->safe_string($ticker, 'ask'),
-            'askVolume' => null,
+            'askVolume' => $this->safe_string($ticker, 'ask_size'),
             'vwap' => null,
             'open' => null,
             'close' => $last,
@@ -849,111 +1407,235 @@ class paradex extends Exchange {
             'baseVolume' => null,
             'quoteVolume' => $this->safe_string($ticker, 'volume_24h'),
             'markPrice' => $this->safe_string($ticker, 'mark_price'),
+            'indexPrice' => $this->safe_string($ticker, 'underlying_price'),
             'info' => $ticker,
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function fetch_order_book(string $symbol, ?int $limit = null, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbol, $limit, $params) {
-            /**
-             * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-             *
-             * @see https://docs.paradex.trade/api/prod/markets/get-$orderbook
-             *
-             * @param {string} $symbol unified $symbol of the $market to fetch the order book for
-             * @param {int} [$limit] the maximum amount of order book entries to return
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~ indexed by $market symbols
-             */
-            Async\await($this->load_markets());
-            $market = $this->market($symbol);
-            $request = array( 'market' => $market['id'] );
-            $response = Async\await($this->publicGetOrderbookMarket ($this->extend($request, $params)));
-            //
-            //     {
-            //         "market" => "BTC-USD-PERP",
-            //         "seq_no" => 14115975,
-            //         "last_updated_at" => 1718172538340,
-            //         "asks" => array(
-            //             array(
-            //                 "69578.2",
-            //                 "3.019"
-            //             )
-            //         ),
-            //         "bids" => array(
-            //             array(
-            //                 "68477.6",
-            //                 "0.1"
-            //             )
-            //         )
-            //     }
-            //
-            if ($limit !== null) {
-                $request['depth'] = $limit;
-            }
-            $timestamp = $this->safe_integer($response, 'last_updated_at');
-            $orderbook = $this->parse_order_book($response, $market['symbol'], $timestamp);
-            $orderbook['nonce'] = $this->safe_integer($response, 'seq_no');
-            return $orderbook;
-        }) ();
+    public function fetch_funding_rates(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_funding_rates(...))($symbols, $params);
     }
 
-    public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbol, $since, $limit, $params) {
-            /**
-             * get the list of most recent $trades for a particular $symbol
-             *
-             * @see https://docs.paradex.trade/api/prod/trades/trades
-             *
-             * @param {string} $symbol unified $symbol of the $market to fetch $trades for
-             * @param {int} [$since] timestamp in ms of the earliest trade to fetch
-             * @param {int} [$limit] the maximum amount of $trades to fetch
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @param {int} [$params->until] the latest time in ms to fetch $trades for
-             * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times
-             * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
-             */
+    private function do_fetch_funding_rates(?array $symbols = null, $params = array()) {
+        /**
+         * fetches the current funding rate for multiple markets
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+         *
+         * @param {string[]} [$symbols] unified market $symbols
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structures~
+         */
+        if ($this->markets === null) {
             Async\await($this->load_markets());
-            $paginate = false;
-            list($paginate, $params) = $this->handle_option_and_params($params, 'fetchTrades', 'paginate');
-            if ($paginate) {
-                return Async\await($this->fetch_paginated_call_cursor('fetchTrades', $symbol, $since, $limit, $params, 'next', 'cursor', null, 100));
-            }
-            $market = $this->market($symbol);
-            $request = array(
-                'market' => $market['id'],
-            );
-            if ($limit !== null) {
-                $request['page_size'] = $limit;
-            }
-            if ($since !== null) {
-                $request['start_at'] = $since;
-            }
-            list($request, $params) = $this->handle_until_option('end_at', $request, $params);
-            $response = Async\await($this->publicGetTrades ($this->extend($request, $params)));
-            //
-            //     {
-            //         "next" => "...",
-            //         "prev" => "...",
-            //         "results" => array(
-            //             {
-            //                 "id" => "1718154353750201703989430001",
-            //                 "market" => "BTC-USD-PERP",
-            //                 "side" => "BUY",
-            //                 "size" => "0.026",
-            //                 "price" => "69578.2",
-            //                 "created_at" => 1718154353750,
-            //                 "trade_type" => "FILL"
-            //             }
-            //         )
-            //     }
-            //
-            $trades = $this->safe_list($response, 'results', array());
-            for ($i = 0; $i < count($trades); $i++) {
-                $trades[$i]['next'] = $this->safe_string($response, 'next');
-            }
-            return $this->parse_trades($trades, $market, $since, $limit);
-        }) ();
+        }
+        $symbolsNormalized = $this->market_symbols($symbols);
+        $request = array(
+            'market' => $this->summary_market_id($symbolsNormalized),
+        );
+        $response = Async\await($this->publicGetMarketsSummary($this->extend($request, $params)));
+        $data = $this->safe_list($response, 'results', array());
+        // only a perpetual funds, the other rows are dropped before they are parsed
+        if ($this->safe_string($request, 'market') === 'ALL') {
+            return $this->parse_funding_rates($this->filter_loaded_summaries($data, 'swap'), $symbolsNormalized);
+        }
+        return $this->parse_funding_rates($data, $symbolsNormalized);
+    }
+
+    public function fetch_funding_rate(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_funding_rate(...))($symbol, $params);
+    }
+
+    private function do_fetch_funding_rate(string $symbol, $params = array()) {
+        /**
+         * fetches the current funding $rate
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+         *
+         * @param {string} $symbol unified $market $symbol
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=funding-$rate-structure funding $rate structure~
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $marketSymbol = $this->safe_string($market, 'symbol', '');
+        $rates = Async\await($this->fetch_funding_rates(array( $marketSymbol ), $params));
+        $rate = $this->safe_dict($rates, $marketSymbol);
+        if ($rate === null) {
+            throw new BadSymbol($this->id . ' fetchFundingRate() could not find a funding rate for ' . $symbol);
+        }
+        return $rate;
+    }
+
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
+        //
+        //     {
+        //         "symbol": "BTC-USD-PERP",
+        //         "oracle_price": "68465.17449906",
+        //         "mark_price": "68465.17449906",
+        //         "last_traded_price": "68495.1",
+        //         "bid": "68477.6",
+        //         "ask": "69578.2",
+        //         "volume_24h": "5815541.397939004",
+        //         "total_volume": "584031465.525259686",
+        //         "created_at": 1718170156580,
+        //         "underlying_price": "67367.37268422",
+        //         "open_interest": "162.272",
+        //         "funding_rate": "0.01629574927887",
+        //         "price_change_rate_24h": "0.009032"
+        //     }
+        //
+        $marketId = $this->safe_string($contract, 'symbol');
+        $marketResolved = $this->safe_market($marketId, $market, null, 'swap');
+        $timestamp = $this->safe_integer($contract, 'created_at');
+        // the summary answers for every product, and only a perpetual funds: an
+        // option row carries an empty funding_rate and a period of zero. left
+        // without a symbol, parseFundingRates drops the row
+        $rate = $this->safe_string($contract, 'funding_rate');
+        $funds = ($marketResolved['swap'] === true) && ($rate !== null) && ($rate !== '');
+        // the funding period belongs to the market and is not always eight hours:
+        // fetchMarkets documents one on twenty four. funding accrues each second
+        // against an index, and this rate is the amount for a whole period
+        $hours = $this->safe_string($this->safe_dict($marketResolved, 'info', array()), 'funding_period_hours');
+        // zero hours is not an interval, and a caller annualising a rate divides by it
+        $interval = null;
+        if (($hours !== null) && Precise::string_gt($hours, '0')) {
+            $interval = $hours . 'h';
+        }
+        return array(
+            'info' => $contract,
+            'symbol' => $funds ? $marketResolved['symbol'] : null,
+            'markPrice' => $this->safe_number($contract, 'mark_price'),
+            'indexPrice' => $this->safe_number($contract, 'underlying_price'),
+            'interestRate' => null,
+            'estimatedSettlePrice' => null,
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
+            'fundingRate' => $this->safe_number($contract, 'funding_rate'),
+            'fundingTimestamp' => null,
+            'fundingDatetime' => null,
+            'nextFundingRate' => null,
+            'nextFundingTimestamp' => null,
+            'nextFundingDatetime' => null,
+            'previousFundingRate' => null,
+            'previousFundingTimestamp' => null,
+            'previousFundingDatetime' => null,
+            'interval' => $interval,
+        );
+    }
+
+    public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_order_book(...))($symbol, $limit, $params);
+    }
+
+    private function do_fetch_order_book(string $symbol, ?int $limit = null, $params = array()) {
+        /**
+         * fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/get-$orderbook
+         *
+         * @param {string} $symbol unified $symbol of the $market to fetch the order book for
+         * @param {int} [$limit] the maximum amount of order book entries to return, up to 100 per side, default is 20
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->price_tick] aggregate the levels to this price increment, one of the values the $market allows
+         * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $request = array( 'market' => $market['id'] );
+        if ($limit !== null) {
+            $request['depth'] = min($limit, 100);
+        }
+        $response = Async\await($this->publicGetOrderbookMarket($this->extend($request, $params)));
+        //
+        //     {
+        //         "market": "BTC-USD-PERP",
+        //         "seq_no": 14115975,
+        //         "last_updated_at": 1718172538340,
+        //         "asks": [
+        //             [
+        //                 "69578.2",
+        //                 "3.019"
+        //             ]
+        //         ],
+        //         "bids": [
+        //             [
+        //                 "68477.6",
+        //                 "0.1"
+        //             ]
+        //         ]
+        //     }
+        //
+        $timestamp = $this->safe_integer($response, 'last_updated_at');
+        $orderbook = $this->parse_order_book($response, $market['symbol'], $timestamp);
+        $orderbook['nonce'] = $this->safe_integer($response, 'seq_no');
+        return $orderbook;
+    }
+
+    public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_trades(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * get the list of most recent $trades for a particular $symbol
+         *
+         * @see https://docs.paradex.trade/api/prod/trades/trades
+         *
+         * @param {string} $symbol unified $symbol of the $market to fetch $trades for
+         * @param {int} [$since] timestamp in ms of the earliest trade to fetch
+         * @param {int} [$limit] the maximum amount of $trades to fetch
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params->until] the latest time in ms to fetch $trades for
+         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times
+         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=public-$trades trade structures~
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchTrades', 'paginate', false);
+        if ($paginate) {
+            return Async\await($this->fetch_paginated_call_cursor('fetchTrades', $symbol, $since, $limit, $paramsPaginate, 'next', 'cursor', null, 100));
+        }
+        $market = $this->market($symbol);
+        $request = array(
+            'market' => $market['id'],
+        );
+        if ($limit !== null) {
+            $request['page_size'] = min($limit, 1000);
+        }
+        if ($since !== null) {
+            $request['start_at'] = $since;
+        }
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end_at', $request, $paramsPaginate);
+        $response = Async\await($this->publicGetTrades($this->extend($requestUntil, $paramsUntil)));
+        //
+        //     {
+        //         "next": "...",
+        //         "prev": "...",
+        //         "results": [
+        //             {
+        //                 "id": "1718154353750201703989430001",
+        //                 "market": "BTC-USD-PERP",
+        //                 "side": "BUY",
+        //                 "size": "0.026",
+        //                 "price": "69578.2",
+        //                 "created_at": 1718154353750,
+        //                 "trade_type": "FILL"
+        //             }
+        //         ]
+        //     }
+        //
+        $trades = $this->safe_list($response, 'results', array());
+        $tagged = array();
+        for ($i = 0; $i < count($trades); $i++) {
+            $tagged[] = $this->extend($trades[$i], array( 'next' => $this->safe_string($response, 'next') ));
+        }
+        return $this->parse_trades($tagged, $market, $since, $limit);
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
@@ -961,35 +1643,35 @@ class paradex extends Exchange {
         // fetchTrades (public)
         //
         //     {
-        //         "id" => "1718154353750201703989430001",
-        //         "market" => "BTC-USD-PERP",
-        //         "side" => "BUY",
-        //         "size" => "0.026",
-        //         "price" => "69578.2",
-        //         "created_at" => 1718154353750,
-        //         "trade_type" => "FILL"
+        //         "id": "1718154353750201703989430001",
+        //         "market": "BTC-USD-PERP",
+        //         "side": "BUY",
+        //         "size": "0.026",
+        //         "price": "69578.2",
+        //         "created_at": 1718154353750,
+        //         "trade_type": "FILL"
         //     }
         //
         // fetchMyTrades (private)
         //
         //     {
-        //         "id" => "1718947571560201703986670001",
-        //         "side" => "BUY",
-        //         "liquidity" => "TAKER",
-        //         "market" => "BTC-USD-PERP",
-        //         "order_id" => "1718947571540201703992340000",
-        //         "price" => "64852.9",
-        //         "size" => "0.01",
-        //         "fee" => "0.1945587",
-        //         "fee_currency" => "USDC",
-        //         "created_at" => 1718947571569,
-        //         "remaining_size" => "0",
-        //         "client_id" => "",
-        //         "fill_type" => "FILL"
+        //         "id": "1718947571560201703986670001",
+        //         "side": "BUY",
+        //         "liquidity": "TAKER",
+        //         "market": "BTC-USD-PERP",
+        //         "order_id": "1718947571540201703992340000",
+        //         "price": "64852.9",
+        //         "size": "0.01",
+        //         "fee": "0.1945587",
+        //         "fee_currency": "USDC",
+        //         "created_at": 1718947571569,
+        //         "remaining_size": "0",
+        //         "client_id": "",
+        //         "fill_type": "FILL"
         //     }
         //
         $marketId = $this->safe_string($trade, 'market');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $id = $this->safe_string($trade, 'id');
         $timestamp = $this->safe_integer($trade, 'created_at');
         $priceString = $this->safe_string($trade, 'price');
@@ -997,7 +1679,10 @@ class paradex extends Exchange {
         $side = $this->safe_string_lower($trade, 'side');
         $liability = $this->safe_string_lower($trade, 'liquidity', 'taker');
         $isTaker = $liability === 'taker';
-        $takerOrMaker = ($isTaker) ? 'taker' : 'maker';
+        $takerOrMaker = 'maker';
+        if ($isTaker) {
+            $takerOrMaker = 'taker';
+        }
         $currencyId = $this->safe_string($trade, 'fee_currency');
         $code = $this->safe_currency_code($currencyId);
         return $this->safe_trade(array(
@@ -1006,7 +1691,7 @@ class paradex extends Exchange {
             'order' => $this->safe_string($trade, 'order_id'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'type' => null,
             'takerOrMaker' => $takerOrMaker,
             'side' => $side,
@@ -1018,78 +1703,82 @@ class paradex extends Exchange {
                 'currency' => $code,
                 'rate' => null,
             ),
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function fetch_open_interest(string $symbol, $params = array ()) {
-        return Async\async(function () use ($symbol, $params) {
-            /**
-             * retrieves the open $interest of a contract trading pair
-             *
-             * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
-             *
-             * @param {string} $symbol unified CCXT $market $symbol
-             * @param {array} [$params] exchange specific parameters
-             * @return {array} an open $interest structurearray(@link https://docs.ccxt.com/?id=open-$interest-structure)
-             */
+    public function fetch_open_interest(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_open_interest(...))($symbol, $params);
+    }
+
+    private function do_fetch_open_interest(string $symbol, $params = array()) {
+        /**
+         * retrieves the open $interest of a contract trading pair
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+         *
+         * @param {string} $symbol unified CCXT $market $symbol
+         * @param {array} [$params] exchange specific parameters
+         * @return {array} an open $interest structurearray(@link https://docs.ccxt.com/?id=open-$interest-structure)
+         */
+        if ($this->markets === null) {
             Async\await($this->load_markets());
-            $market = $this->market($symbol);
-            if (!$market['contract']) {
-                throw new BadRequest($this->id . ' fetchOpenInterest() supports contract markets only');
-            }
-            $request = array(
-                'market' => $market['id'],
-            );
-            $response = Async\await($this->publicGetMarketsSummary ($this->extend($request, $params)));
-            //
-            //     {
-            //         "results" => array(
-            //             {
-            //                 "symbol" => "BTC-USD-PERP",
-            //                 "oracle_price" => "68465.17449906",
-            //                 "mark_price" => "68465.17449906",
-            //                 "last_traded_price" => "68495.1",
-            //                 "bid" => "68477.6",
-            //                 "ask" => "69578.2",
-            //                 "volume_24h" => "5815541.397939004",
-            //                 "total_volume" => "584031465.525259686",
-            //                 "created_at" => 1718170156580,
-            //                 "underlying_price" => "67367.37268422",
-            //                 "open_interest" => "162.272",
-            //                 "funding_rate" => "0.01629574927887",
-            //                 "price_change_rate_24h" => "0.009032"
-            //             }
-            //         )
-            //     }
-            //
-            $data = $this->safe_list($response, 'results', array());
-            $interest = $this->safe_dict($data, 0, array());
-            return $this->parse_open_interest($interest, $market);
-        }) ();
-    }
-
-    public function parse_open_interest($interest, ?array $market = null) {
+        }
+        $market = $this->market($symbol);
+        if (!$this->safe_bool($market, 'contract', false)) {
+            throw new BadRequest($this->id . ' fetchOpenInterest() supports contract markets only');
+        }
+        $request = array(
+            'market' => $market['id'],
+        );
+        $response = Async\await($this->publicGetMarketsSummary($this->extend($request, $params)));
         //
         //     {
-        //         "symbol" => "BTC-USD-PERP",
-        //         "oracle_price" => "68465.17449904",
-        //         "mark_price" => "68465.17449906",
-        //         "last_traded_price" => "68495.1",
-        //         "bid" => "68477.6",
-        //         "ask" => "69578.2",
-        //         "volume_24h" => "5815541.397939004",
-        //         "total_volume" => "584031465.525259686",
-        //         "created_at" => 1718170156580,
-        //         "underlying_price" => "67367.37268422",
-        //         "open_interest" => "162.272",
-        //         "funding_rate" => "0.01629574927887",
-        //         "price_change_rate_24h" => "0.009032"
+        //         "results": [
+        //             {
+        //                 "symbol": "BTC-USD-PERP",
+        //                 "oracle_price": "68465.17449906",
+        //                 "mark_price": "68465.17449906",
+        //                 "last_traded_price": "68495.1",
+        //                 "bid": "68477.6",
+        //                 "ask": "69578.2",
+        //                 "volume_24h": "5815541.397939004",
+        //                 "total_volume": "584031465.525259686",
+        //                 "created_at": 1718170156580,
+        //                 "underlying_price": "67367.37268422",
+        //                 "open_interest": "162.272",
+        //                 "funding_rate": "0.01629574927887",
+        //                 "price_change_rate_24h": "0.009032"
+        //             }
+        //         ]
+        //     }
+        //
+        $data = $this->safe_list($response, 'results', array());
+        $interest = $this->safe_dict($data, 0, array());
+        return $this->parse_open_interest($interest, $market);
+    }
+
+    public function parse_open_interest(?array $interest, ?array $market = null): array {
+        //
+        //     {
+        //         "symbol": "BTC-USD-PERP",
+        //         "oracle_price": "68465.17449904",
+        //         "mark_price": "68465.17449906",
+        //         "last_traded_price": "68495.1",
+        //         "bid": "68477.6",
+        //         "ask": "69578.2",
+        //         "volume_24h": "5815541.397939004",
+        //         "total_volume": "584031465.525259686",
+        //         "created_at": 1718170156580,
+        //         "underlying_price": "67367.37268422",
+        //         "open_interest": "162.272",
+        //         "funding_rate": "0.01629574927887",
+        //         "price_change_rate_24h": "0.009032"
         //     }
         //
         $timestamp = $this->safe_integer($interest, 'created_at');
         $marketId = $this->safe_string($interest, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         return $this->safe_open_interest(array(
             'symbol' => $symbol,
             'openInterestAmount' => $this->safe_string($interest, 'open_interest'),
@@ -1097,91 +1786,66 @@ class paradex extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'info' => $interest,
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function hash_message($message) {
-        return '0x' . $this->hash($message, 'keccak', 'hex');
+    public function hash_message(mixed $message): string {
+        $hashed = $this->hash($message, 'keccak', 'hex');
+        return '0x' . $hashed;
     }
 
-    public function sign_hash($hash, $privateKey) {
+    public function sign_hash(string $hash, string $privateKey): string {
         $signature = $this->ecdsa(mb_substr($hash, -64), mb_substr($privateKey, -64), 'secp256k1', null);
-        $r = $signature['r'];
-        $s = $signature['s'];
+        $r = $this->safe_string($signature, 'r', '');
+        $s = $this->safe_string($signature, 's', '');
         $v = $this->int_to_base16($this->sum(27, $signature['v']));
         return '0x' . str_pad($r, 64, '0', STR_PAD_LEFT) . str_pad($s, 64, '0', STR_PAD_LEFT) . $v;
     }
 
-    public function sign_message($message, $privateKey) {
+    public function sign_message(mixed $message, string $privateKey): string {
         return $this->sign_hash($this->hash_message($message), mb_substr($privateKey, -64));
     }
 
-    public function get_system_config() {
-        return Async\async(function ()  {
-            $cachedConfig = $this->safe_dict($this->options, 'systemConfig');
-            if ($cachedConfig !== null) {
-                return $cachedConfig;
-            }
-            $response = Async\await($this->publicGetSystemConfig ());
-            //
-            // {
-            //     "starknet_gateway_url" => "https://potc-testnet-sepolia.starknet.io",
-            //     "starknet_fullnode_rpc_url" => "https://pathfinder.api.testnet.paradex.trade/rpc/v0_7",
-            //     "starknet_chain_id" => "PRIVATE_SN_POTC_SEPOLIA",
-            //     "block_explorer_url" => "https://voyager.testnet.paradex.trade/",
-            //     "paraclear_address" => "0x286003f7c7bfc3f94e8f0af48b48302e7aee2fb13c23b141479ba00832ef2c6",
-            //     "paraclear_decimals" => 8,
-            //     "paraclear_account_proxy_hash" => "0x3530cc4759d78042f1b543bf797f5f3d647cde0388c33734cf91b7f7b9314a9",
-            //     "paraclear_account_hash" => "0x41cb0280ebadaa75f996d8d92c6f265f6d040bb3ba442e5f86a554f1765244e",
-            //     "oracle_address" => "0x2c6a867917ef858d6b193a0ff9e62b46d0dc760366920d631715d58baeaca1f",
-            //     "bridged_tokens" => array(
-            //         {
-            //             "name" => "TEST USDC",
-            //             "symbol" => "USDC",
-            //             "decimals" => 6,
-            //             "l1_token_address" => "0x29A873159D5e14AcBd63913D4A7E2df04570c666",
-            //             "l1_bridge_address" => "0x8586e05adc0C35aa11609023d4Ae6075Cb813b4C",
-            //             "l2_token_address" => "0x6f373b346561036d98ea10fb3e60d2f459c872b1933b50b21fe6ef4fda3b75e",
-            //             "l2_bridge_address" => "0x46e9237f5408b5f899e72125dd69bd55485a287aaf24663d3ebe00d237fc7ef"
-            //         }
-            //     ),
-            //     "l1_core_contract_address" => "0x582CC5d9b509391232cd544cDF9da036e55833Af",
-            //     "l1_operator_address" => "0x11bACdFbBcd3Febe5e8CEAa75E0Ef6444d9B45FB",
-            //     "l1_chain_id" => "11155111",
-            //     "liquidation_fee" => "0.2"
-            // }
-            //
+    public function get_system_config(): PromiseInterface {
+        return Async\async(self::do_get_system_config(...))();
+    }
+
+    private function do_get_system_config() {
+        if ($this->safe_dict($this->options, 'systemConfig') === null) {
+            $response = Async\await($this->publicGetSystemConfig());
             $this->options['systemConfig'] = $response;
-            return $response;
-        }) ();
+        }
+        return $this->safe_dict($this->options, 'systemConfig', array());
     }
 
-    public function prepare_paradex_domain($l1 = false) {
-        return Async\async(function () use ($l1) {
-            $systemConfig = Async\await($this->get_system_config());
-            if ($l1 === true) {
-                $l1D = array(
-                    'name' => 'Paradex',
-                    'chainId' => $systemConfig['l1_chain_id'],
-                    'version' => '1',
-                );
-                return $l1D;
-            }
-            $domain = array(
+    public function prepare_paradex_domain(bool $l1 = false): PromiseInterface {
+        return Async\async(self::do_prepare_paradex_domain(...))($l1);
+    }
+
+    private function do_prepare_paradex_domain(bool $l1 = false) {
+        $systemConfig = Async\await($this->get_system_config());
+        if ($l1) {
+            $l1D = array(
                 'name' => 'Paradex',
-                'chainId' => $systemConfig['starknet_chain_id'],
-                'version' => 1,
+                'chainId' => $this->safe_string($systemConfig, 'l1_chain_id'),
+                'version' => '1',
             );
-            return $domain;
-        }) ();
+            return $l1D;
+        }
+        $domain = array(
+            'name' => 'Paradex',
+            'chainId' => $this->safe_string($systemConfig, 'starknet_chain_id'),
+            'version' => 1,
+        );
+        return $domain;
     }
 
-    public function retrieve_account() {
-        return Async\async(function ()  {
-            $cachedAccount = $this->safe_dict($this->options, 'paradexAccount');
-            if ($cachedAccount !== null) {
-                return $cachedAccount;
-            }
+    public function retrieve_account(): PromiseInterface {
+        return Async\async(self::do_retrieve_account(...))();
+    }
+
+    private function do_retrieve_account() {
+        if ($this->safe_dict($this->options, 'paradexAccount') === null) {
             $this->check_required_credentials();
             $systemConfig = Async\await($this->get_system_config());
             $domain = Async\await($this->prepare_paradex_domain(true));
@@ -1197,120 +1861,135 @@ class paradex extends Exchange {
             $signature = $this->sign_message($msg, $this->privateKey);
             $account = $this->retrieve_stark_account(
                 $signature,
-                $systemConfig['paraclear_account_hash'],
-                $systemConfig['paraclear_account_proxy_hash']
+                $this->safe_string($systemConfig, 'paraclear_account_hash'),
+                $this->safe_string($systemConfig, 'paraclear_account_proxy_hash')
             );
             $this->options['paradexAccount'] = $account;
-            return $account;
-        }) ();
+        }
+        return $this->safe_dict($this->options, 'paradexAccount', array());
     }
 
-    public function onboarding($params = array ()) {
-        return Async\async(function () use ($params) {
-            $account = Async\await($this->retrieve_account());
-            $req = array(
-                'action' => 'Onboarding',
-            );
-            $domain = Async\await($this->prepare_paradex_domain());
-            $messageTypes = array(
-                'Constant' => array(
-                    array( 'name' => 'action', 'type' => 'felt' ),
-                ),
-            );
-            $msg = $this->starknet_encode_structured_data($domain, $messageTypes, $req, $account['address']);
-            $signature = $this->starknet_sign($msg, $account['privateKey']);
-            $params['signature'] = $signature;
-            $params['account'] = $account['address'];
-            $params['public_key'] = $account['publicKey'];
-            $response = Async\await($this->privatePostOnboarding ($params));
-            return $response;
-        }) ();
+    public function onboarding($params = array()): PromiseInterface {
+        return Async\async(self::do_onboarding(...))($params);
     }
 
-    public function authenticate_rest($params = array ()) {
-        return Async\async(function () use ($params) {
-            $cachedToken = $this->safe_string($this->options, 'authToken');
-            $now = $this->nonce();
-            if ($cachedToken !== null) {
-                $cachedExpires = $this->safe_integer($this->options, 'expires');
-                if ($now < $cachedExpires) {
-                    return $cachedToken;
-                }
+    private function do_onboarding($params = array()) {
+        $account = Async\await($this->retrieve_account());
+        $req = array(
+            'action' => 'Onboarding',
+        );
+        $domain = Async\await($this->prepare_paradex_domain());
+        $messageTypes = array(
+            'Constant' => array(
+                array( 'name' => 'action', 'type' => 'felt' ),
+            ),
+        );
+        $msg = $this->starknet_encode_structured_data($domain, $messageTypes, $req, $this->safe_string($account, 'address'));
+        $signature = $this->starknet_sign($msg, $account['privateKey']);
+        $request = array(
+            'signature' => $signature,
+            'account' => $this->safe_string($account, 'address'),
+            'public_key' => $this->safe_string($account, 'publicKey'),
+        );
+        $response = Async\await($this->privatePostOnboarding($this->extend($params, $request)));
+        return $response;
+    }
+
+    public function authenticate_rest($params = array()): PromiseInterface {
+        return Async\async(self::do_authenticate_rest(...))($params);
+    }
+
+    private function do_authenticate_rest($params = array()) {
+        $cachedToken = $this->safe_string($this->options, 'authToken');
+        $now = $this->parse_to_int($this->nonce());
+        if ($cachedToken !== null) {
+            $cachedExpires = $this->safe_integer($this->options, 'expires');
+            if ($cachedExpires === null) {
+                throw new ExchangeError($this->id . ' authenticateRest() missing cachedExpires');
             }
-            $account = Async\await($this->retrieve_account());
-            // https://docs.paradex.trade/api-reference/general-information/authentication
-            $expires = $now + 180;
-            $req = array(
-                'method' => 'POST',
-                'path' => '/v1/auth',
-                'body' => '',
-                'timestamp' => $now,
-                'expiration' => $expires,
-            );
-            $domain = Async\await($this->prepare_paradex_domain());
-            $messageTypes = array(
-                'Request' => array(
-                    array( 'name' => 'method', 'type' => 'felt' ),
-                    array( 'name' => 'path', 'type' => 'felt' ),
-                    array( 'name' => 'body', 'type' => 'felt' ),
-                    array( 'name' => 'timestamp', 'type' => 'felt' ),
-                    array( 'name' => 'expiration', 'type' => 'felt' ),
-                ),
-            );
-            $msg = $this->starknet_encode_structured_data($domain, $messageTypes, $req, $account['address']);
-            $signature = $this->starknet_sign($msg, $account['privateKey']);
-            $params['signature'] = $signature;
-            $params['account'] = $account['address'];
-            $params['timestamp'] = $req['timestamp'];
-            $params['expiration'] = $req['expiration'];
-            $response = Async\await($this->privatePostAuth ($params));
-            //
-            // {
-            //     jwt_token => "ooooccxtooootoooootheoooomoonooooo"
-            // }
-            //
-            $token = $this->safe_string($response, 'jwt_token');
-            $this->options['authToken'] = $token;
-            $this->options['expires'] = $expires;
-            return $token;
-        }) ();
+            if ($now < $cachedExpires) {
+                return $cachedToken;
+            }
+        }
+        $account = Async\await($this->retrieve_account());
+        // https://docs.paradex.trade/api-reference/general-information/authentication
+        $expires = $now + 180;
+        $req = array(
+            'method' => 'POST',
+            'path' => '/v1/auth',
+            'body' => '',
+            'timestamp' => $now,
+            'expiration' => $expires,
+        );
+        $domain = Async\await($this->prepare_paradex_domain());
+        $messageTypes = array(
+            'Request' => array(
+                array( 'name' => 'method', 'type' => 'felt' ),
+                array( 'name' => 'path', 'type' => 'felt' ),
+                array( 'name' => 'body', 'type' => 'felt' ),
+                array( 'name' => 'timestamp', 'type' => 'felt' ),
+                array( 'name' => 'expiration', 'type' => 'felt' ),
+            ),
+        );
+        $msg = $this->starknet_encode_structured_data($domain, $messageTypes, $req, $this->safe_string($account, 'address'));
+        $signature = $this->starknet_sign($msg, $account['privateKey']);
+        $request = array(
+            'signature' => $signature,
+            'account' => $this->safe_string($account, 'address'),
+            'timestamp' => $now,
+            'expiration' => $expires,
+        );
+        $response = Async\await($this->privatePostAuth($this->extend($params, $request)));
+        //
+        // {
+        //     jwt_token: "ooooccxtooootoooootheoooomoonooooo"
+        // }
+        //
+        $token = $this->safe_string($response, 'jwt_token');
+        $this->options['authToken'] = $token;
+        $this->options['expires'] = $expires;
+        return $token;
     }
 
     public function parse_order(array $order, ?array $market = null): array {
         //
         // {
-        //     "account" => "0x4638e3041366aa71720be63e32e53e1223316c7f0d56f7aa617542ed1e7512x",
-        //     "avg_fill_price" => "26000",
-        //     "client_id" => "x1234",
-        //     "cancel_reason" => "NOT_ENOUGH_MARGIN",
-        //     "created_at" => 1681493746016,
-        //     "flags" => array(
+        //     "account": "0x4638e3041366aa71720be63e32e53e1223316c7f0d56f7aa617542ed1e7512x",
+        //     "avg_fill_price": "26000",
+        //     "client_id": "x1234",
+        //     "cancel_reason": "NOT_ENOUGH_MARGIN",
+        //     "created_at": 1681493746016,
+        //     "flags": [
         //         "REDUCE_ONLY"
-        //     ),
-        //     "id" => "123456",
-        //     "instruction" => "GTC",
-        //     "last_updated_at" => 1681493746016,
-        //     "market" => "BTC-USD-PERP",
-        //     "price" => "26000",
-        //     "published_at" => 1681493746016,
-        //     "received_at" => 1681493746016,
-        //     "remaining_size" => "0",
-        //     "seq_no" => 1681471234972000000,
-        //     "side" => "BUY",
-        //     "size" => "0.05",
-        //     "status" => "NEW",
-        //     "stp" => "EXPIRE_MAKER",
-        //     "timestamp" => 1681493746016,
-        //     "trigger_price" => "26000",
-        //     "type" => "MARKET"
+        //     ],
+        //     "id": "123456",
+        //     "instruction": "GTC",
+        //     "last_updated_at": 1681493746016,
+        //     "market": "BTC-USD-PERP",
+        //     "price": "26000",
+        //     "published_at": 1681493746016,
+        //     "received_at": 1681493746016,
+        //     "remaining_size": "0",
+        //     "seq_no": 1681471234972000000,
+        //     "side": "BUY",
+        //     "size": "0.05",
+        //     "status": "NEW",
+        //     "stp": "EXPIRE_MAKER",
+        //     "timestamp": 1681493746016,
+        //     "trigger_price": "26000",
+        //     "type": "MARKET"
         // }
         //
         $timestamp = $this->safe_integer($order, 'created_at');
         $orderId = $this->safe_string($order, 'id');
-        $clientOrderId = $this->omit_zero($this->safe_string($order, 'client_id'));
+        // a client id is free text, omitZero would drop every non-numeric one in php
+        $clientOrderId = $this->safe_string($order, 'client_id');
+        if ($clientOrderId === '') {
+            $clientOrderId = null;
+        }
         $marketId = $this->safe_string($order, 'market');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $price = $this->safe_string($order, 'price');
         $amount = $this->safe_string($order, 'size');
         $orderType = $this->safe_string($order, 'type');
@@ -1326,11 +2005,26 @@ class paradex extends Exchange {
         $side = $this->safe_string_lower($order, 'side');
         $average = $this->omit_zero($this->safe_string($order, 'avg_fill_price'));
         $remaining = $this->omit_zero($this->safe_string($order, 'remaining_size'));
+        $triggerPrice = $this->omit_zero($this->safe_string($order, 'trigger_price'));
+        $stopLossPrice = null;
+        $takeProfitPrice = null;
+        if ($orderType !== null) {
+            if (mb_strpos($orderType, 'STOP_LOSS') !== false) {
+                $stopLossPrice = $triggerPrice;
+            } elseif (mb_strpos($orderType, 'TAKE_PROFIT') !== false) {
+                $takeProfitPrice = $triggerPrice;
+            }
+        }
+        $timeInForce = $this->parse_time_in_force($this->safe_string($order, 'instruction'));
+        $postOnly = null;
+        if ($timeInForce !== null) {
+            $postOnly = ($timeInForce === 'PO');
+        }
         $lastUpdateTimestamp = $this->safe_integer($order, 'last_updated_at');
-        $flags = $this->safe_list($order, 'flags', array());
+        $flags = $this->safe_list($order, 'flags');
         $reduceOnly = null;
-        if (is_array($flags) && array_key_exists('REDUCE_ONLY', $flags)) {
-            $reduceOnly = true;
+        if ($flags !== null) {
+            $reduceOnly = $this->in_array('REDUCE_ONLY', $flags);
         }
         return $this->safe_order(array(
             'id' => $orderId,
@@ -1342,14 +2036,14 @@ class paradex extends Exchange {
             'status' => $this->parse_order_status($status),
             'symbol' => $symbol,
             'type' => $this->parse_order_type($orderType),
-            'timeInForce' => $this->parse_time_in_force($this->safe_string($order, 'instruction')),
-            'postOnly' => null,
+            'timeInForce' => $timeInForce,
+            'postOnly' => $postOnly,
             'reduceOnly' => $reduceOnly,
             'side' => $side,
             'price' => $price,
-            'triggerPrice' => $this->safe_string($order, 'trigger_price'),
-            'takeProfitPrice' => null,
-            'stopLossPrice' => null,
+            'triggerPrice' => $triggerPrice,
+            'takeProfitPrice' => $takeProfitPrice,
+            'stopLossPrice' => $stopLossPrice,
             'average' => $average,
             'amount' => $amount,
             'filled' => null,
@@ -1361,19 +2055,20 @@ class paradex extends Exchange {
                 'currency' => null,
             ),
             'info' => $order,
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function parse_time_in_force(?string $timeInForce) {
+    public function parse_time_in_force(?string $timeInForce): ?string {
         $timeInForces = array(
             'IOC' => 'IOC',
             'GTC' => 'GTC',
             'POST_ONLY' => 'PO',
+            'RPI' => 'PO', // retail price improvement orders only rest on the book, the raw instruction stays in info
         );
-        return $this->safe_string($timeInForces, $timeInForce, null);
+        return $this->safe_string($timeInForces, $timeInForce);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         if ($status !== null) {
             $statuses = array(
                 'NEW' => 'open',
@@ -1383,480 +2078,803 @@ class paradex extends Exchange {
             );
             return $this->safe_string($statuses, $status, $status);
         }
-        return $status;
+        return null;
     }
 
-    public function parse_order_type(?string $type) {
+    public function parse_order_type(?string $type): ?string {
         $types = array(
             'LIMIT' => 'limit',
             'MARKET' => 'market',
             'STOP_LIMIT' => 'limit',
             'STOP_MARKET' => 'market',
+            'STOP_LOSS_LIMIT' => 'limit',
+            'STOP_LOSS_MARKET' => 'market',
+            'TAKE_PROFIT_LIMIT' => 'limit',
+            'TAKE_PROFIT_MARKET' => 'market',
         );
         return $this->safe_string_lower($types, $type, $type);
     }
 
-    public function convert_short_string(string $str) {
-        // TODO => add stringToBase16 in exchange
-        return '0x' . bin2hex(base64_decode(base64_encode($str)));
-    }
-
-    public function scale_number(string $num) {
+    public function scale_number(?string $num): ?string {
         return Precise::string_mul($num, '100000000');
     }
 
-    public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array ()) {
-        return Async\async(function () use ($symbol, $type, $side, $amount, $price, $params) {
-            /**
-             * create a trade $order
-             *
-             * @see https://docs.paradex.trade/api/prod/orders/new
-             *
-             * @param {string} $symbol unified $symbol of the $market to create an $order in
-             * @param {string} $type 'market' or 'limit'
-             * @param {string} $side 'buy' or 'sell'
-             * @param {float} $amount how much of currency you want to trade in units of base currency
-             * @param {float} [$price] the $price at which the $order is to be fullfilled, in units of the quote currency, ignored in $market orders
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @param {float} [$params->stopPrice] alias for $triggerPrice
-             * @param {float} [$params->triggerPrice] The $price a trigger $order is triggered at
-             * @param {float} [$params->stopLossPrice] the $price that a stop loss $order is triggered at
-             * @param {float} [$params->takeProfitPrice] the $price that a take profit $order is triggered at
-             * @param {string} [$params->timeInForce] "GTC", "IOC", or "POST_ONLY"
-             * @param {bool} [$params->postOnly] true or false
-             * @param {bool} [$params->reduceOnly] Ensures that the executed $order does not flip the opened position.
-             * @param {string} [$params->clientOrderId] a unique id for the $order
-             * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
-             */
-            Async\await($this->authenticate_rest());
-            Async\await($this->load_markets());
-            $market = $this->market($symbol);
-            $reduceOnly = $this->safe_bool_2($params, 'reduceOnly', 'reduce_only');
-            $orderType = strtoupper($type);
-            $orderSide = strtoupper($side);
-            $request = array(
-                'market' => $market['id'],
-                'side' => $orderSide,
-                'type' => $orderType, // LIMIT/MARKET/STOP_LIMIT/STOP_MARKET,STOP_LOSS_MARKET,STOP_LOSS_LIMIT,TAKE_PROFIT_MARKET,TAKE_PROFIT_LIMIT
-            );
-            $triggerPrice = $this->safe_string_2($params, 'triggerPrice', 'stopPrice');
-            $stopLossPrice = $this->safe_string($params, 'stopLossPrice');
-            $takeProfitPrice = $this->safe_string($params, 'takeProfitPrice');
-            $isMarket = $orderType === 'MARKET';
-            $isTakeProfitOrder = ($takeProfitPrice !== null);
-            $isStopLossOrder = ($stopLossPrice !== null);
-            $isStopOrder = ($triggerPrice !== null) || $isTakeProfitOrder || $isStopLossOrder;
-            $timeInForce = $this->safe_string_upper($params, 'timeInForce');
-            $postOnly = $this->is_post_only($isMarket, null, $params);
-            if (!$isMarket) {
-                if ($postOnly) {
-                    $request['instruction'] = 'POST_ONLY';
-                } elseif ($timeInForce === 'ioc') {
-                    $request['instruction'] = 'IOC';
-                }
+    public function encode_time_in_force(?string $timeInForce): ?string {
+        $timeInForces = array(
+            'GTC' => 'GTC',
+            'IOC' => 'IOC',
+            'PO' => 'POST_ONLY',
+            'POST_ONLY' => 'POST_ONLY',
+            'RPI' => 'RPI',
+        );
+        $instruction = $this->safe_string($timeInForces, $timeInForce);
+        if ($instruction === null) {
+            throw new NotSupported($this->id . ' createOrder() does not support timeInForce ' . $timeInForce . ', supported values are GTC, IOC, PO and RPI');
+        }
+        return $instruction;
+    }
+
+    public function create_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
+        if ($type === null) {
+            throw new ArgumentsRequired($this->id . ' requires a type argument');
+        }
+        if ($side === null) {
+            throw new ArgumentsRequired($this->id . ' requires a side argument');
+        }
+        $market = $this->market($symbol);
+        $reduceOnlyParam = $this->safe_bool_2($params, 'reduceOnly', 'reduce_only');
+        $reduceOnly = ($reduceOnlyParam === true);
+        $orderType = strtoupper($type);
+        $orderSide = strtoupper($side);
+        $request = array(
+            'market' => $market['id'],
+            'side' => $orderSide,
+            'type' => $orderType, // LIMIT/MARKET/STOP_LIMIT/STOP_MARKET,STOP_LOSS_MARKET,STOP_LOSS_LIMIT,TAKE_PROFIT_MARKET,TAKE_PROFIT_LIMIT
+        );
+        $triggerPrice = $this->safe_string_2($params, 'triggerPrice', 'stopPrice');
+        $stopLossPrice = $this->safe_string($params, 'stopLossPrice');
+        $takeProfitPrice = $this->safe_string($params, 'takeProfitPrice');
+        $isMarket = $orderType === 'MARKET';
+        $isTakeProfitOrder = ($takeProfitPrice !== null);
+        $isStopLossOrder = ($stopLossPrice !== null);
+        $isStopOrder = ($triggerPrice !== null) || $isTakeProfitOrder || $isStopLossOrder;
+        $timeInForce = $this->safe_string_upper($params, 'timeInForce');
+        $postOnly = $this->is_post_only($isMarket, false, $params);
+        $instruction = 'GTC';
+        if ($timeInForce !== null) {
+            $instruction = $this->encode_time_in_force($timeInForce);
+        }
+        if ($postOnly && ($instruction !== 'RPI')) {
+            $instruction = 'POST_ONLY';
+        }
+        if (($instruction === 'POST_ONLY') || ($instruction === 'RPI')) {
+            // both instructions only rest on the book, the exchange rejects them on market and trigger orders
+            if ($isMarket) {
+                throw new InvalidOrder($this->id . ' createOrder() market orders cannot be post only or RPI');
             }
-            if ($price !== null) {
-                $request['price'] = $this->price_to_precision($symbol, $price);
-            }
-            $clientOrderId = $this->safe_string_n($params, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
-            if ($clientOrderId !== null) {
-                $request['client_id'] = $clientOrderId;
-            }
-            $sizeString = '0';
-            $stopPrice = null;
             if ($isStopOrder) {
-                // flags => Reduce_Only must be provided for TPSL orders.
-                if ($isMarket) {
-                    if ($isStopLossOrder) {
-                        $stopPrice = $this->price_to_precision($symbol, $stopLossPrice);
-                        $reduceOnly = true;
-                        $request['type'] = 'STOP_LOSS_MARKET';
-                    } elseif ($isTakeProfitOrder) {
-                        $stopPrice = $this->price_to_precision($symbol, $takeProfitPrice);
-                        $reduceOnly = true;
-                        $request['type'] = 'TAKE_PROFIT_MARKET';
-                    } else {
-                        $stopPrice = $this->price_to_precision($symbol, $triggerPrice);
-                        $sizeString = $this->amount_to_precision($symbol, $amount);
-                        $request['type'] = 'STOP_MARKET';
-                    }
-                } else {
-                    if ($isStopLossOrder) {
-                        $stopPrice = $this->price_to_precision($symbol, $stopLossPrice);
-                        $reduceOnly = true;
-                        $request['type'] = 'STOP_LOSS_LIMIT';
-                    } elseif ($isTakeProfitOrder) {
-                        $stopPrice = $this->price_to_precision($symbol, $takeProfitPrice);
-                        $reduceOnly = true;
-                        $request['type'] = 'TAKE_PROFIT_LIMIT';
-                    } else {
-                        $stopPrice = $this->price_to_precision($symbol, $triggerPrice);
-                        $sizeString = $this->amount_to_precision($symbol, $amount);
-                        $request['type'] = 'STOP_LIMIT';
-                    }
-                }
+                throw new InvalidOrder($this->id . ' createOrder() trigger, stop loss and take profit orders cannot be post only or RPI');
+            }
+        }
+        $request['instruction'] = $instruction;
+        // the exchange requires the price to be omitted for every market order type
+        if (($price !== null) && !$isMarket) {
+            $request['price'] = $this->price_to_precision($symbol, $price);
+        }
+        $clientOrderId = $this->safe_string_n($params, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
+        if ($clientOrderId !== null) {
+            $request['client_id'] = $clientOrderId;
+        }
+        list($recvWindow, $paramsRecvWindow) = $this->handle_option_and_params_2($params, 'createOrder', 'recvWindow', 'recv_window');
+        if ($recvWindow !== null) {
+            $request['recv_window'] = $this->parse_to_int($recvWindow);
+        }
+        $isTakeProfitOrStopLoss = $isStopLossOrder || $isTakeProfitOrder;
+        $sizeString = '0';
+        // a stop loss or take profit order with a size of 0 closes the whole position when triggered
+        $amountStr = $this->number_to_string($amount);
+        if (!$isTakeProfitOrStopLoss || (($amountStr !== null) && Precise::string_gt($amountStr, '0'))) {
+            $sizeString = $this->amount_to_precision($symbol, $amount);
+        }
+        $stopPrice = null;
+        if ($isStopOrder) {
+            if ($isTakeProfitOrStopLoss) {
+                // flags: Reduce_Only must be provided for TPSL orders.
+                $reduceOnly = true;
+            }
+            if ($isStopLossOrder) {
+                $stopPrice = $this->price_to_precision($symbol, $stopLossPrice);
+                $request['type'] = ($isMarket) ? 'STOP_LOSS_MARKET' : 'STOP_LOSS_LIMIT';
+            } elseif ($isTakeProfitOrder) {
+                $stopPrice = $this->price_to_precision($symbol, $takeProfitPrice);
+                $request['type'] = ($isMarket) ? 'TAKE_PROFIT_MARKET' : 'TAKE_PROFIT_LIMIT';
             } else {
-                $sizeString = $this->amount_to_precision($symbol, $amount);
+                $stopPrice = $this->price_to_precision($symbol, $triggerPrice);
+                $request['type'] = ($isMarket) ? 'STOP_MARKET' : 'STOP_LIMIT';
             }
-            if ($stopPrice !== null) {
-                $request['trigger_price'] = $stopPrice;
-            }
-            $request['size'] = $sizeString;
-            if ($reduceOnly) {
-                $request['flags'] = array(
-                    'REDUCE_ONLY',
-                );
-            }
-            $params = $this->omit($params, array( 'reduceOnly', 'reduce_only', 'clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice' ));
-            $account = Async\await($this->retrieve_account());
-            $now = $this->nonce();
-            $orderReq = array(
-                'timestamp' => $now * 1000,
-                'market' => $this->convert_short_string($request['market']),
-                'side' => ($orderSide === 'BUY') ? '1' : '2',
-                'orderType' => $this->convert_short_string($request['type']),
-                'size' => $this->scale_number($request['size']),
-                'price' => ($isMarket) ? '0' : $this->scale_number($request['price']),
+        }
+        if ($stopPrice !== null) {
+            $request['trigger_price'] = $stopPrice;
+        }
+        $request['size'] = $sizeString;
+        if ($reduceOnly === true) {
+            $request['flags'] = array(
+                'REDUCE_ONLY',
             );
-            $domain = Async\await($this->prepare_paradex_domain());
+        }
+        $paramsOmitted = $this->omit($paramsRecvWindow, array( 'reduceOnly', 'reduce_only', 'clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'post_only', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice' ));
+        return $this->extend($request, $paramsOmitted);
+    }
+
+    public function sign_order_request(array $request, bool $modify = false): PromiseInterface {
+        return Async\async(self::do_sign_order_request(...))($request, $modify);
+    }
+
+    private function do_sign_order_request(array $request, bool $modify = false) {
+        $account = Async\await($this->retrieve_account());
+        $now = $this->milliseconds();
+        $orderType = $this->safe_string($request, 'type');
+        if ($orderType === null) {
+            throw new ExchangeError($this->id . ' signOrderRequest() missing orderType');
+        }
+        $isMarket = (mb_strpos($orderType, 'MARKET') !== false);
+        $orderPrice = '0';
+        if (!$isMarket) {
+            $orderPrice = $this->scale_number($this->safe_string($request, 'price'));
+        }
+        $orderReq = array(
+            'timestamp' => $now,
+            'market' => $this->string_to_base16($this->safe_string($request, 'market')),
+            'side' => ($this->safe_string($request, 'side') === 'BUY') ? '1' : '2',
+            'orderType' => $this->string_to_base16($this->safe_string($request, 'type')),
+            'size' => $this->scale_number($this->safe_string($request, 'size')),
+            'price' => $orderPrice,
+        );
+        $orderFields = array(
+            array( 'name' => 'timestamp', 'type' => 'felt' ),
+            array( 'name' => 'market', 'type' => 'felt' ),
+            array( 'name' => 'side', 'type' => 'felt' ),
+            array( 'name' => 'orderType', 'type' => 'felt' ),
+            array( 'name' => 'size', 'type' => 'felt' ),
+            array( 'name' => 'price', 'type' => 'felt' ),
+        );
+        $messageTypes = array();
+        if ($modify) {
+            $orderReq['id'] = $this->safe_string($request, 'id');
+            $orderFields[] = array( 'name' => 'id', 'type' => 'felt' );
             $messageTypes = array(
-                'Order' => array(
-                    array( 'name' => 'timestamp', 'type' => 'felt' ),
-                    array( 'name' => 'market', 'type' => 'felt' ),
-                    array( 'name' => 'side', 'type' => 'felt' ),
-                    array( 'name' => 'orderType', 'type' => 'felt' ),
-                    array( 'name' => 'size', 'type' => 'felt' ),
-                    array( 'name' => 'price', 'type' => 'felt' ),
-                ),
+                'ModifyOrder' => $orderFields,
             );
-            $msg = $this->starknet_encode_structured_data($domain, $messageTypes, $orderReq, $account['address']);
-            $signature = $this->starknet_sign($msg, $account['privateKey']);
-            $request['signature'] = $signature;
-            $request['signature_timestamp'] = $orderReq['timestamp'];
-            $response = Async\await($this->privatePostOrders ($this->extend($request, $params)));
-            //
-            // {
-            //     "account" => "0x4638e3041366aa71720be63e32e53e1223316c7f0d56f7aa617542ed1e7512x",
-            //     "avg_fill_price" => "26000",
-            //     "cancel_reason" => "NOT_ENOUGH_MARGIN",
-            //     "client_id" => "x1234",
-            //     "created_at" => 1681493746016,
-            //     "flags" => array(
-            //       "REDUCE_ONLY"
-            //     ),
-            //     "id" => "123456",
-            //     "instruction" => "GTC",
-            //     "last_updated_at" => 1681493746016,
-            //     "market" => "BTC-USD-PERP",
-            //     "price" => "26000",
-            //     "published_at" => 1681493746016,
-            //     "received_at" => 1681493746016,
-            //     "remaining_size" => "0",
-            //     "seq_no" => 1681471234972000000,
-            //     "side" => "BUY",
-            //     "size" => "0.05",
-            //     "status" => "NEW",
-            //     "stp" => "EXPIRE_MAKER",
-            //     "timestamp" => 1681493746016,
-            //     "trigger_price" => "26000",
-            //     "type" => "MARKET"
-            // }
-            //
-            $order = $this->parse_order($response, $market);
-            return $order;
-        }) ();
+        } else {
+            $messageTypes = array(
+                'Order' => $orderFields,
+            );
+        }
+        $domain = Async\await($this->prepare_paradex_domain());
+        $msg = $this->starknet_encode_structured_data($domain, $messageTypes, $orderReq, $this->safe_string($account, 'address'));
+        $signature = $this->starknet_sign($msg, $account['privateKey']);
+        $signedRequest = $this->extend($request, array(
+            'signature' => $signature,
+            'signature_timestamp' => $orderReq['timestamp'],
+        ));
+        return $signedRequest;
     }
 
-    public function cancel_order(string $id, ?string $symbol = null, $params = array ()) {
-        return Async\async(function () use ($id, $symbol, $params) {
-            /**
-             * cancels an open order
-             *
-             * @see https://docs.paradex.trade/api/prod/orders/cancel
-             * @see https://docs.paradex.trade/api/prod/orders/cancel-by-client-$id
-             *
-             * @param {string} $id order $id
-             * @param {string} $symbol unified $symbol of the market the order was made in
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @param {string} [$params->clientOrderId] a unique $id for the order
-             * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
-             */
-            Async\await($this->authenticate_rest());
+    public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_create_order(...))($symbol, $type, $side, $amount, $price, $params);
+    }
+
+    private function do_create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
+        /**
+         * create a trade $order
+         *
+         * @see https://docs.paradex.trade/api/prod/orders/new
+         *
+         * @param {string} $symbol unified $symbol of the $market to create an $order in
+         * @param {string} $type 'market' or 'limit'
+         * @param {string} $side 'buy' or 'sell'
+         * @param {float} $amount how much of currency you want to trade in units of base currency
+         * @param {float} [$price] the $price at which the $order is to be fullfilled, in units of the quote currency, ignored in $market orders
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {float} [$params->stopPrice] alias for triggerPrice
+         * @param {float} [$params->triggerPrice] The $price a trigger $order is triggered at
+         * @param {float} [$params->stopLossPrice] the $price that a stop loss $order is triggered at, an $amount of 0 closes the whole position
+         * @param {float} [$params->takeProfitPrice] the $price that a take profit $order is triggered at, an $amount of 0 closes the whole position
+         * @param {string} [$params->timeInForce] "GTC", "IOC", "PO" or "RPI" (retail $price improvement), "FOK" and "GTD" are not supported
+         * @param {bool} [$params->postOnly] true or false
+         * @param {bool} [$params->reduceOnly] Ensures that the executed $order does not flip the opened position.
+         * @param {string} [$params->clientOrderId] a unique id for the $order
+         * @param {int} [$params->recvWindow] the number of milliseconds after the signature timestamp the $order is accepted for, the exchange applies its own default when omitted
+         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
             Async\await($this->load_markets());
-            $request = array();
-            $clientOrderId = $this->safe_string_n($params, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
-            $response = null;
-            if ($clientOrderId !== null) {
-                $request['client_id'] = $clientOrderId;
-                $response = Async\await($this->privateDeleteOrdersByClientIdClientId ($this->extend($request, $params)));
+        }
+        $market = $this->market($symbol);
+        $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
+        $request = Async\await($this->sign_order_request($request));
+        $response = Async\await($this->privatePostOrders($request));
+        //
+        // {
+        //     "account": "0x4638e3041366aa71720be63e32e53e1223316c7f0d56f7aa617542ed1e7512x",
+        //     "avg_fill_price": "26000",
+        //     "cancel_reason": "NOT_ENOUGH_MARGIN",
+        //     "client_id": "x1234",
+        //     "created_at": 1681493746016,
+        //     "flags": [
+        //       "REDUCE_ONLY"
+        //     ],
+        //     "id": "123456",
+        //     "instruction": "GTC",
+        //     "last_updated_at": 1681493746016,
+        //     "market": "BTC-USD-PERP",
+        //     "price": "26000",
+        //     "published_at": 1681493746016,
+        //     "received_at": 1681493746016,
+        //     "remaining_size": "0",
+        //     "seq_no": 1681471234972000000,
+        //     "side": "BUY",
+        //     "size": "0.05",
+        //     "status": "NEW",
+        //     "stp": "EXPIRE_MAKER",
+        //     "timestamp": 1681493746016,
+        //     "trigger_price": "26000",
+        //     "type": "MARKET"
+        // }
+        //
+        $order = $this->parse_order($response, $market);
+        return $order;
+    }
+
+    public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_edit_order(...))($id, $symbol, $type, $side, $amount, $price, $params);
+    }
+
+    private function do_edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
+        /**
+         * edit an open limit order or TPSL order
+         *
+         * @see https://docs.paradex.trade/api/prod/orders/modify
+         *
+         * @param {string} $id order $id
+         * @param {string} $symbol unified $symbol of the $market to edit an order in
+         * @param {string} $type 'limit' or a TPSL order $type
+         * @param {string} $side 'buy' or 'sell'
+         * @param {float} $amount how much of the currency you want to trade in units of the base currency
+         * @param {float} [$price] the $price at which the order is to be fulfilled, in units of the quote currency, required for limit orders and ignored for $market orders
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {float} [$params->stopPrice] alias for triggerPrice
+         * @param {float} [$params->triggerPrice] The $price a trigger order is triggered at
+         * @param {float} [$params->stopLossPrice] the $price a stop loss order is triggered at
+         * @param {float} [$params->takeProfitPrice] the $price a take profit order is triggered at
+         * @return {array} an ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         */
+        if ($amount === null) {
+            throw new ArgumentsRequired($this->id . ' editOrder() requires an amount argument');
+        }
+        $isMarket = ($type !== null) && (strtoupper($type) === 'MARKET');
+        if (($price === null) && !$isMarket) {
+            throw new ArgumentsRequired($this->id . ' editOrder() requires a price argument for limit orders');
+        }
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
+        $request = $this->omit($request, array( 'instruction', 'client_id', 'flags', 'recv_window' ));
+        $editRequest = $this->extend($request, array( 'order_id' => $id, 'id' => $id ));
+        $request = Async\await($this->sign_order_request($editRequest, true));
+        $response = Async\await($this->privatePutOrdersOrderId($request));
+        //
+        //     {
+        //         "account": "0x4638e3041366aa71720be63e32e53e1223316c7f0d56f7aa617542ed1e7512x",
+        //         "avg_fill_price": "26000",
+        //         "cancel_reason": "NOT_ENOUGH_MARGIN",
+        //         "client_id": "x1234",
+        //         "created_at": 1681493746016,
+        //         "flags": [
+        //             "REDUCE_ONLY"
+        //         ],
+        //         "id": "123456",
+        //         "instruction": "GTC",
+        //         "last_updated_at": 1681493746016,
+        //         "market": "BTC-USD-PERP",
+        //         "price": "26000",
+        //         "published_at": 1681493746016,
+        //         "received_at": 1681493746016,
+        //         "remaining_size": "0",
+        //         "request_info": {
+        //             "id": "string",
+        //             "message": "string",
+        //             "request_type": "string",
+        //             "status": "string"
+        //         },
+        //         "seq_no": 1681471234972000000,
+        //         "side": "BUY",
+        //         "size": "0.05",
+        //         "status": "NEW",
+        //         "stp": "EXPIRE_MAKER",
+        //         "timestamp": 1681493746016,
+        //         "trigger_price": "26000",
+        //         "type": "MARKET"
+        //     }
+        //
+        return $this->parse_order($response, $market);
+    }
+
+    public function create_orders(array $orders, $params = array()): PromiseInterface {
+        return Async\async(self::do_create_orders(...))($orders, $params);
+    }
+
+    private function do_create_orders(array $orders, $params = array()) {
+        /**
+         * create a list of trade $orders
+         *
+         * @see https://docs.paradex.trade/api/prod/orders/batch
+         *
+         * @param {Array} $orders list of $orders to create, each object should contain the parameters required by createOrder, namely $symbol, $type, $side, $amount, $price and $params
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $ordersRequests = array();
+        for ($i = 0; $i < count($orders); $i++) {
+            $rawOrder = $this->safe_dict($orders, $i);
+            $symbol = $this->safe_string($rawOrder, 'symbol');
+            $type = $this->safe_string($rawOrder, 'type');
+            $side = $this->safe_string($rawOrder, 'side');
+            $amount = $this->safe_number($rawOrder, 'amount');
+            $price = $this->safe_number($rawOrder, 'price');
+            $orderParams = $this->safe_dict($rawOrder, 'params', array());
+            $extendedParams = $this->extend($params, $orderParams);
+            $orderRequest = $this->create_order_request($symbol, $type, $side, $amount, $price, $extendedParams);
+            $orderRequest = Async\await($this->sign_order_request($orderRequest));
+            $ordersRequests[] = $orderRequest;
+        }
+        $response = Async\await($this->privatePostOrdersBatch($ordersRequests));
+        //
+        // orders and errors are index-aligned with the request, null where the other array has the entry
+        //
+        //     {
+        //         "errors": [
+        //             null,
+        //             {
+        //                 "error": "DUPLICATED_CLIENT_ID",
+        //                 "message": "duplicated client order id"
+        //             }
+        //         ],
+        //         "orders": [
+        //             {
+        //                 "id": "123456",
+        //                 "market": "BTC-USD-PERP",
+        //                 "side": "BUY",
+        //                 "type": "LIMIT",
+        //                 "price": "26000",
+        //                 "size": "0.05",
+        //                 "status": "NEW"
+        //             },
+        //             null
+        //         ]
+        //     }
+        //
+        $responseOrders = $this->safe_list($response, 'orders', array());
+        $errors = $this->safe_list($response, 'errors', array());
+        $result = array();
+        for ($i = 0; $i < count($orders); $i++) {
+            $responseOrder = $this->safe_dict($responseOrders, $i);
+            if ($responseOrder !== null) {
+                $result[] = $this->parse_order($this->extend(array(), $responseOrder));
             } else {
-                $request['order_id'] = $id;
-                $response = Async\await($this->privateDeleteOrdersOrderId ($this->extend($request, $params)));
+                $error = $this->safe_dict($errors, $i);
+                $result[] = $this->safe_order(array(
+                    'info' => $error,
+                    'status' => 'rejected',
+                ));
             }
-            //
-            // if success, no $response->..
-            //
-            return $this->parse_order($response);
-        }) ();
+        }
+        return $result;
     }
 
-    public function cancel_all_orders(?string $symbol = null, $params = array ()) {
-        return Async\async(function () use ($symbol, $params) {
-            /**
-             * cancel all open orders in a $market
-             *
-             * @see https://docs.paradex.trade/api/prod/orders/cancel-all
-             *
-             * @param {string} $symbol unified $market $symbol of the $market to cancel orders in
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
-             */
-            if ($symbol === null) {
-                throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a $symbol argument');
-            }
-            Async\await($this->authenticate_rest());
+    public function cancel_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_cancel_order(...))($id, $symbol, $params);
+    }
+
+    private function do_cancel_order(string $id, ?string $symbol = null, $params = array()) {
+        /**
+         * cancels an open order
+         *
+         * @see https://docs.paradex.trade/api/prod/orders/cancel
+         * @see https://docs.paradex.trade/api/prod/orders/cancel-by-client-$id
+         *
+         * @param {string} $id order $id
+         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->clientOrderId] a unique $id for the order
+         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
             Async\await($this->load_markets());
+        }
+        $request = array();
+        $clientOrderId = $this->safe_string_n($params, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
+        if ($clientOrderId !== null) {
+            $request['client_id'] = $clientOrderId;
+            $response = Async\await($this->privateDeleteOrdersByClientIdClientId($this->extend($request, $params)));
+        } else {
+            $request['order_id'] = $id;
+            $response = Async\await($this->privateDeleteOrdersOrderId($this->extend($request, $params)));
+        }
+        //
+        // if success, no response...
+        //
+        return $this->parse_order($response);
+    }
+
+    public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_cancel_orders(...))($ids, $symbol, $params);
+    }
+
+    private function do_cancel_orders(array $ids, ?string $symbol = null, $params = array()) {
+        /**
+         * cancel multiple $orders
+         *
+         * @see https://docs.paradex.trade/api/prod/orders/cancel-batch
+         *
+         * @param {string[]} $ids order $ids
+         * @param {string} [$symbol] unified $market $symbol, not used by cancelOrders()
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string[]} [$params->clientOrderIds] client order $ids
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $clientOrderIds = $this->safe_list_n($params, array( 'clOrdIDs', 'clientOrderIds', 'client_order_ids' ));
+        $paramsOmitted = $this->omit($params, array( 'clOrdIDs', 'clientOrderIds', 'client_order_ids' ));
+        $hasOrderIds = ($ids !== null);
+        $hasClientOrderIds = ($clientOrderIds !== null);
+        if (!$hasOrderIds && !$hasClientOrderIds) {
+            throw new ArgumentsRequired($this->id . ' cancelOrders() requires a non-empty ids argument or a non-empty clientOrderIds parameter');
+        }
+        $request = array();
+        if ($hasOrderIds) {
+            $request['order_ids'] = $ids;
+        }
+        if ($hasClientOrderIds) {
+            $request['client_order_ids'] = $clientOrderIds;
+        }
+        $response = Async\await($this->privateDeleteOrdersBatch($this->extend($request, $paramsOmitted)));
+        //
+        // {
+        //     "results": [
+        //         {
+        //             "id": "order-id-1",
+        //             "client_id": "client-id-X",
+        //             "account": "account-1",
+        //             "market": "BTC-USD-PERP",
+        //             "status": "QUEUED_FOR_CANCELLATION"
+        //         },
+        //         {
+        //             "id": "order-id-2",
+        //             "client_id": "client-id-Y",
+        //             "account": "account-1",
+        //             "market": "ETH-USD-PERP",
+        //             "status": "ALREADY_CLOSED"
+        //         },
+        //         {
+        //             "client_id": "client-id-2",
+        //             "status": "NOT_FOUND"
+        //         }
+        //     ]
+        // }
+        //
+        $results = $this->safe_list($response, 'results', array());
+        $orders = array();
+        for ($i = 0; $i < count($results); $i++) {
+            $result = $results[$i];
+            $marketId = $this->safe_string($result, 'market');
+            $market = $this->safe_market($marketId);
+            $status = $this->safe_string($result, 'status');
+            $orderStatus = null;
+            if ($status === 'QUEUED_FOR_CANCELLATION') {
+                $orderStatus = 'canceled';
+            } elseif ($status === 'ALREADY_CLOSED') {
+                $orderStatus = 'closed';
+            } elseif ($status === 'NOT_FOUND') {
+                $orderStatus = 'rejected';
+            }
+            $orders[] = $this->safe_order(array(
+                'info' => $result,
+                'id' => $this->safe_string($result, 'id'),
+                'clientOrderId' => $this->safe_string($result, 'client_id'),
+                'status' => $orderStatus,
+                'symbol' => $market['symbol'],
+            ), $market);
+        }
+        return $orders;
+    }
+
+    public function cancel_all_orders(?string $symbol = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_cancel_all_orders(...))($symbol, $params);
+    }
+
+    private function do_cancel_all_orders(?string $symbol = null, $params = array()) {
+        /**
+         * cancel all open orders in a $market
+         *
+         * @see https://docs.paradex.trade/api/prod/orders/cancel-all
+         *
+         * @param {string} $symbol unified $market $symbol of the $market to cancel orders in
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         */
+        if ($symbol === null) {
+            throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument');
+        }
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $request = array(
+            'market' => $market['id'],
+        );
+        $response = Async\await($this->privateDeleteOrders($this->extend($request, $params)));
+        //
+        // if success, no response...
+        //
+        return array( $this->safe_order(array( 'info' => $response )) );
+    }
+
+    public function fetch_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_order(...))($id, $symbol, $params);
+    }
+
+    private function do_fetch_order(string $id, ?string $symbol = null, $params = array()) {
+        /**
+         * fetches information on an order made by the user
+         *
+         * @see https://docs.paradex.trade/api/prod/orders/get
+         * @see https://docs.paradex.trade/api/prod/orders/get-by-client-$id
+         *
+         * @param {string} $id the order $id
+         * @param {string} $symbol unified $symbol of the market the order was made in
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->clientOrderId] a unique $id for the order
+         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $request = array();
+        $clientOrderId = $this->safe_string_n($params, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
+        $paramsOmitted = $this->omit($params, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
+        if ($clientOrderId !== null) {
+            $request['client_id'] = $clientOrderId;
+            $response = Async\await($this->privateGetOrdersByClientIdClientId($this->extend($request, $paramsOmitted)));
+        } else {
+            $request['order_id'] = $id;
+            $response = Async\await($this->privateGetOrdersOrderId($this->extend($request, $paramsOmitted)));
+        }
+        //
+        //     {
+        //         "id": "1718941725080201704028870000",
+        //         "account": "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3",
+        //         "market": "BTC-USD-PERP",
+        //         "side": "SELL",
+        //         "type": "LIMIT",
+        //         "size": "10.153",
+        //         "remaining_size": "10.153",
+        //         "price": "70784.5",
+        //         "status": "CLOSED",
+        //         "created_at": 1718941725082,
+        //         "last_updated_at": 1718958002991,
+        //         "timestamp": 1718941724678,
+        //         "cancel_reason": "USER_CANCELED",
+        //         "client_id": "",
+        //         "seq_no": 1718958002991595738,
+        //         "instruction": "GTC",
+        //         "avg_fill_price": "",
+        //         "stp": "EXPIRE_TAKER",
+        //         "received_at": 1718958510959,
+        //         "published_at": 1718958510960,
+        //         "flags": [],
+        //         "trigger_price": "0"
+        //     }
+        //
+        return $this->parse_order($response);
+    }
+
+    public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_orders(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * fetches information on multiple $orders made by the user
+         *
+         * @see https://docs.paradex.trade/api/prod/orders/get-$orders
+         *
+         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {int} [$limit] the maximum number of order structures to retrieve
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->side] 'buy' or 'sell'
+         * @param {boolean} [$params->paginate] set to true if you want to fetch $orders with pagination
+         * @param {int} $params->until timestamp in ms of the latest order to fetch
+         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOrders', 'paginate', false);
+        if ($paginate) {
+            return Async\await($this->fetch_paginated_call_cursor('fetchOrders', $symbol, $since, $limit, $paramsPaginate, 'next', 'cursor', null, 50));
+        }
+        $request = array();
+        $market = null;
+        if ($symbol !== null) {
             $market = $this->market($symbol);
-            $request = array(
-                'market' => $market['id'],
-            );
-            $response = Async\await($this->privateDeleteOrders ($this->extend($request, $params)));
-            //
-            // if success, no $response->..
-            //
-            return array( $this->safe_order(array( 'info' => $response )) );
-        }) ();
+            $request['market'] = $market['id'];
+        }
+        if ($since !== null) {
+            $request['start_at'] = $since;
+        }
+        if ($limit !== null) {
+            $request['page_size'] = $limit;
+        }
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end_at', $request, $paramsPaginate);
+        $response = Async\await($this->privateGetOrdersHistory($this->extend($requestUntil, $paramsUntil)));
+        //
+        // {
+        //     "next": "eyJmaWx0ZXIiMsIm1hcmtlciI6eyJtYXJrZXIiOiIxNjc1NjUwMDE3NDMxMTAxNjk5N=",
+        //     "prev": "eyJmaWx0ZXIiOnsiTGltaXQiOjkwfSwidGltZSI6MTY4MTY3OTgzNzk3MTMwOTk1MywibWFya2VyIjp7Im1zMjExMD==",
+        //     "results": [
+        //       {
+        //         "account": "0x4638e3041366aa71720be63e32e53e1223316c7f0d56f7aa617542ed1e7512x",
+        //         "avg_fill_price": "26000",
+        //         "cancel_reason": "NOT_ENOUGH_MARGIN",
+        //         "client_id": "x1234",
+        //         "created_at": 1681493746016,
+        //         "flags": [
+        //           "REDUCE_ONLY"
+        //         ],
+        //         "id": "123456",
+        //         "instruction": "GTC",
+        //         "last_updated_at": 1681493746016,
+        //         "market": "BTC-USD-PERP",
+        //         "price": "26000",
+        //         "published_at": 1681493746016,
+        //         "received_at": 1681493746016,
+        //         "remaining_size": "0",
+        //         "seq_no": 1681471234972000000,
+        //         "side": "BUY",
+        //         "size": "0.05",
+        //         "status": "NEW",
+        //         "stp": "EXPIRE_MAKER",
+        //         "timestamp": 1681493746016,
+        //         "trigger_price": "26000",
+        //         "type": "MARKET"
+        //       }
+        //     ]
+        //   }
+        //
+        $orders = $this->safe_list($response, 'results', array());
+        $paginationCursor = $this->safe_string($response, 'next');
+        $ordersLength = count($orders);
+        if (($paginationCursor !== null) && ($ordersLength > 0)) {
+            $first = $this->extend($orders[0], array( 'next' => $paginationCursor ));
+            $orders[0] = $first;
+        }
+        return $this->parse_orders($orders, $market, $since, $limit);
     }
 
-    public function fetch_order(string $id, ?string $symbol = null, $params = array ()) {
-        return Async\async(function () use ($id, $symbol, $params) {
-            /**
-             * fetches information on an order made by the user
-             *
-             * @see https://docs.paradex.trade/api/prod/orders/get
-             * @see https://docs.paradex.trade/api/prod/orders/get-by-client-$id
-             *
-             * @param {string} $id the order $id
-             * @param {string} $symbol unified $symbol of the market the order was made in
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @param {string} [$params->clientOrderId] a unique $id for the order
-             * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
-             */
-            Async\await($this->authenticate_rest());
+    public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_open_orders(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * fetches information on multiple $orders made by the user
+         *
+         * @see https://docs.paradex.trade/api/prod/orders/get-open-$orders
+         *
+         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {int} [$limit] the maximum number of order structures to retrieve
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
             Async\await($this->load_markets());
-            $request = array();
-            $clientOrderId = $this->safe_string_n($params, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
-            $params = $this->omit($params, array( 'clOrdID', 'clientOrderId', 'client_order_id' ));
-            $response = null;
-            if ($clientOrderId !== null) {
-                $request['client_id'] = $clientOrderId;
-                $response = Async\await($this->privateGetOrdersByClientIdClientId ($this->extend($request, $params)));
-            } else {
-                $request['order_id'] = $id;
-                $response = Async\await($this->privateGetOrdersOrderId ($this->extend($request, $params)));
-            }
-            //
-            //     {
-            //         "id" => "1718941725080201704028870000",
-            //         "account" => "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3",
-            //         "market" => "BTC-USD-PERP",
-            //         "side" => "SELL",
-            //         "type" => "LIMIT",
-            //         "size" => "10.153",
-            //         "remaining_size" => "10.153",
-            //         "price" => "70784.5",
-            //         "status" => "CLOSED",
-            //         "created_at" => 1718941725082,
-            //         "last_updated_at" => 1718958002991,
-            //         "timestamp" => 1718941724678,
-            //         "cancel_reason" => "USER_CANCELED",
-            //         "client_id" => "",
-            //         "seq_no" => 1718958002991595738,
-            //         "instruction" => "GTC",
-            //         "avg_fill_price" => "",
-            //         "stp" => "EXPIRE_TAKER",
-            //         "received_at" => 1718958510959,
-            //         "published_at" => 1718958510960,
-            //         "flags" => array(),
-            //         "trigger_price" => "0"
-            //     }
-            //
-            return $this->parse_order($response);
-        }) ();
+        }
+        $request = array();
+        $market = null;
+        if ($symbol !== null) {
+            $market = $this->market($symbol);
+            $request['market'] = $market['id'];
+        }
+        $response = Async\await($this->privateGetOrders($this->extend($request, $params)));
+        //
+        //  {
+        //     "results": [
+        //       {
+        //         "account": "0x4638e3041366aa71720be63e32e53e1223316c7f0d56f7aa617542ed1e7512x",
+        //         "avg_fill_price": "26000",
+        //         "client_id": "x1234",
+        //         "cancel_reason": "NOT_ENOUGH_MARGIN",
+        //         "created_at": 1681493746016,
+        //         "flags": [
+        //           "REDUCE_ONLY"
+        //         ],
+        //         "id": "123456",
+        //         "instruction": "GTC",
+        //         "last_updated_at": 1681493746016,
+        //         "market": "BTC-USD-PERP",
+        //         "price": "26000",
+        //         "published_at": 1681493746016,
+        //         "received_at": 1681493746016,
+        //         "remaining_size": "0",
+        //         "seq_no": 1681471234972000000,
+        //         "side": "BUY",
+        //         "size": "0.05",
+        //         "status": "NEW",
+        //         "stp": "EXPIRE_MAKER",
+        //         "timestamp": 1681493746016,
+        //         "trigger_price": "26000",
+        //         "type": "MARKET"
+        //       }
+        //     ]
+        //   }
+        //
+        $orders = $this->safe_list($response, 'results', array());
+        return $this->parse_orders($orders, $market, $since, $limit);
     }
 
-    public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbol, $since, $limit, $params) {
-            /**
-             * fetches information on multiple $orders made by the user
-             *
-             * @see https://docs.paradex.trade/api/prod/orders/get-$orders
-             *
-             * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-             * @param {int} [$since] the earliest time in ms to fetch $orders for
-             * @param {int} [$limit] the maximum number of order structures to retrieve
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @param {string} [$params->side] 'buy' or 'sell'
-             * @param {boolean} [$params->paginate] set to true if you want to fetch $orders with pagination
-             * @param {int} $params->until timestamp in ms of the latest order to fetch
-             * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
-             */
-            Async\await($this->authenticate_rest());
+    public function fetch_balance($params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_balance(...))($params);
+    }
+
+    private function do_fetch_balance($params = array()) {
+        /**
+         * query for balance and get the amount of funds available for trading or funds locked in orders
+         *
+         * @see https://docs.paradex.trade/api/prod/account/get-balance
+         *
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
             Async\await($this->load_markets());
-            $paginate = false;
-            list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOrders', 'paginate');
-            if ($paginate) {
-                return Async\await($this->fetch_paginated_call_cursor('fetchOrders', $symbol, $since, $limit, $params, 'next', 'cursor', null, 50));
-            }
-            $request = array();
-            $market = null;
-            if ($symbol !== null) {
-                $market = $this->market($symbol);
-                $request['market'] = $market['id'];
-            }
-            if ($since !== null) {
-                $request['start_at'] = $since;
-            }
-            if ($limit !== null) {
-                $request['page_size'] = $limit;
-            }
-            list($request, $params) = $this->handle_until_option('end_at', $request, $params);
-            $response = Async\await($this->privateGetOrdersHistory ($this->extend($request, $params)));
-            //
-            // {
-            //     "next" => "eyJmaWx0ZXIiMsIm1hcmtlciI6eyJtYXJrZXIiOiIxNjc1NjUwMDE3NDMxMTAxNjk5N=",
-            //     "prev" => "eyJmaWx0ZXIiOnsiTGltaXQiOjkwfSwidGltZSI6MTY4MTY3OTgzNzk3MTMwOTk1MywibWFya2VyIjp7Im1zMjExMD==",
-            //     "results" => array(
-            //       {
-            //         "account" => "0x4638e3041366aa71720be63e32e53e1223316c7f0d56f7aa617542ed1e7512x",
-            //         "avg_fill_price" => "26000",
-            //         "cancel_reason" => "NOT_ENOUGH_MARGIN",
-            //         "client_id" => "x1234",
-            //         "created_at" => 1681493746016,
-            //         "flags" => array(
-            //           "REDUCE_ONLY"
-            //         ),
-            //         "id" => "123456",
-            //         "instruction" => "GTC",
-            //         "last_updated_at" => 1681493746016,
-            //         "market" => "BTC-USD-PERP",
-            //         "price" => "26000",
-            //         "published_at" => 1681493746016,
-            //         "received_at" => 1681493746016,
-            //         "remaining_size" => "0",
-            //         "seq_no" => 1681471234972000000,
-            //         "side" => "BUY",
-            //         "size" => "0.05",
-            //         "status" => "NEW",
-            //         "stp" => "EXPIRE_MAKER",
-            //         "timestamp" => 1681493746016,
-            //         "trigger_price" => "26000",
-            //         "type" => "MARKET"
-            //       }
-            //     )
-            //   }
-            //
-            $orders = $this->safe_list($response, 'results', array());
-            $paginationCursor = $this->safe_string($response, 'next');
-            $ordersLength = count($orders);
-            if (($paginationCursor !== null) && ($ordersLength > 0)) {
-                $first = $orders[0];
-                $first['next'] = $paginationCursor;
-                $orders[0] = $first;
-            }
-            return $this->parse_orders($orders, $market, $since, $limit);
-        }) ();
+        }
+        $response = Async\await($this->privateGetBalance());
+        //
+        //     {
+        //         "results": [
+        //             {
+        //                 "token": "USDC",
+        //                 "size": "99980.2382266290601",
+        //                 "last_updated_at": 1718529757240
+        //             }
+        //         ]
+        //     }
+        //
+        $data = $this->safe_list($response, 'results', array());
+        return $this->parse_balance_list($data);
     }
 
-    public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbol, $since, $limit, $params) {
-            /**
-             * fetches information on multiple $orders made by the user
-             *
-             * @see https://docs.paradex.trade/api/prod/orders/get-open-$orders
-             *
-             * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-             * @param {int} [$since] the earliest time in ms to fetch $orders for
-             * @param {int} [$limit] the maximum number of order structures to retrieve
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
-             */
-            Async\await($this->authenticate_rest());
-            Async\await($this->load_markets());
-            $request = array();
-            $market = null;
-            if ($symbol !== null) {
-                $market = $this->market($symbol);
-                $request['market'] = $market['id'];
-            }
-            $response = Async\await($this->privateGetOrders ($this->extend($request, $params)));
-            //
-            //  {
-            //     "results" => array(
-            //       {
-            //         "account" => "0x4638e3041366aa71720be63e32e53e1223316c7f0d56f7aa617542ed1e7512x",
-            //         "avg_fill_price" => "26000",
-            //         "client_id" => "x1234",
-            //         "cancel_reason" => "NOT_ENOUGH_MARGIN",
-            //         "created_at" => 1681493746016,
-            //         "flags" => array(
-            //           "REDUCE_ONLY"
-            //         ),
-            //         "id" => "123456",
-            //         "instruction" => "GTC",
-            //         "last_updated_at" => 1681493746016,
-            //         "market" => "BTC-USD-PERP",
-            //         "price" => "26000",
-            //         "published_at" => 1681493746016,
-            //         "received_at" => 1681493746016,
-            //         "remaining_size" => "0",
-            //         "seq_no" => 1681471234972000000,
-            //         "side" => "BUY",
-            //         "size" => "0.05",
-            //         "status" => "NEW",
-            //         "stp" => "EXPIRE_MAKER",
-            //         "timestamp" => 1681493746016,
-            //         "trigger_price" => "26000",
-            //         "type" => "MARKET"
-            //       }
-            //     )
-            //   }
-            //
-            $orders = $this->safe_list($response, 'results', array());
-            return $this->parse_orders($orders, $market, $since, $limit);
-        }) ();
-    }
-
-    public function fetch_balance($params = array ()): PromiseInterface {
-        return Async\async(function () use ($params) {
-            /**
-             * query for balance and get the amount of funds available for trading or funds locked in orders
-             *
-             * @see https://docs.paradex.trade/api/prod/account/get-balance
-             *
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
-             */
-            Async\await($this->authenticate_rest());
-            Async\await($this->load_markets());
-            $response = Async\await($this->privateGetBalance ());
-            //
-            //     {
-            //         "results" => array(
-            //             {
-            //                 "token" => "USDC",
-            //                 "size" => "99980.2382266290601",
-            //                 "last_updated_at" => 1718529757240
-            //             }
-            //         )
-            //     }
-            //
-            $data = $this->safe_list($response, 'results', array());
-            return $this->parse_balance($data);
-        }) ();
-    }
-
-    public function parse_balance($response): array {
+    public function parse_balance_list(array $response): array {
         $result = array( 'info' => $response );
         for ($i = 0; $i < count($response); $i++) {
             $balance = $this->safe_dict($response, $i, array());
@@ -1864,250 +2882,300 @@ class paradex extends Exchange {
             $code = $this->safe_currency_code($currencyId);
             $account = $this->account();
             $account['total'] = $this->safe_string($balance, 'size');
-            $result[$code] = $account;
+            if ($code !== null) {
+                $result[$code] = $account;
+            }
         }
         return $this->safe_balance($result);
     }
 
-    public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array ()) {
-        return Async\async(function () use ($symbol, $since, $limit, $params) {
-            /**
-             * fetch all $trades made by the user
-             *
-             * @see https://docs.paradex.trade/api/prod/account/list-fills
-             *
-             * @param {string} $symbol unified $market $symbol
-             * @param {int} [$since] the earliest time in ms to fetch $trades for
-             * @param {int} [$limit] the maximum number of $trades structures to retrieve
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-             * @param {int} [$params->until] the latest time in ms to fetch entries for
-             * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
-             */
-            Async\await($this->authenticate_rest());
-            Async\await($this->load_markets());
-            $paginate = false;
-            list($paginate, $params) = $this->handle_option_and_params($params, 'fetchMyTrades', 'paginate');
-            if ($paginate) {
-                return Async\await($this->fetch_paginated_call_cursor('fetchMyTrades', $symbol, $since, $limit, $params, 'next', 'cursor', null, 100));
-            }
-            $request = array();
-            $market = null;
-            if ($symbol !== null) {
-                $market = $this->market($symbol);
-                $request['market'] = $market['id'];
-            }
-            if ($limit !== null) {
-                $request['page_size'] = $limit;
-            }
-            if ($since !== null) {
-                $request['start_at'] = $since;
-            }
-            list($request, $params) = $this->handle_until_option('end_at', $request, $params);
-            $response = Async\await($this->privateGetFills ($this->extend($request, $params)));
-            //
-            //     {
-            //         "next" => null,
-            //         "prev" => null,
-            //         "results" => array(
-            //             {
-            //                 "id" => "1718947571560201703986670002",
-            //                 "side" => "BUY",
-            //                 "liquidity" => "TAKER",
-            //                 "market" => "BTC-USD-PERP",
-            //                 "order_id" => "1718947571540201703992340000",
-            //                 "price" => "64852.9",
-            //                 "size" => "0.01",
-            //                 "fee" => "0.1945587",
-            //                 "fee_currency" => "USDC",
-            //                 "created_at" => 1718947571569,
-            //                 "remaining_size" => "0",
-            //                 "client_id" => "",
-            //                 "fill_type" => "FILL"
-            //             }
-            //         )
-            //     }
-            //
-            $trades = $this->safe_list($response, 'results', array());
-            for ($i = 0; $i < count($trades); $i++) {
-                $trades[$i]['next'] = $this->safe_string($response, 'next');
-            }
-            return $this->parse_trades($trades, $market, $since, $limit);
-        }) ();
+    public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_my_trades(...))($symbol, $since, $limit, $params);
     }
 
-    public function fetch_position(string $symbol, $params = array ()) {
-        return Async\async(function () use ($symbol, $params) {
-            /**
-             * fetch data on an open position
-             *
-             * @see https://docs.paradex.trade/api/prod/account/get-$positions
-             *
-             * @param {string} $symbol unified $market $symbol of the $market the position is held in
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
-             */
-            Async\await($this->authenticate_rest());
+    private function do_fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * fetch all $trades made by the user
+         *
+         * @see https://docs.paradex.trade/api/prod/account/list-fills
+         *
+         * @param {string} $symbol unified $market $symbol
+         * @param {int} [$since] the earliest time in ms to fetch $trades for
+         * @param {int} [$limit] the maximum number of $trades structures to retrieve
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @param {int} [$params->until] the latest time in ms to fetch entries for
+         * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
             Async\await($this->load_markets());
+        }
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchMyTrades', 'paginate', false);
+        if ($paginate) {
+            return Async\await($this->fetch_paginated_call_cursor('fetchMyTrades', $symbol, $since, $limit, $paramsPaginate, 'next', 'cursor', null, 100));
+        }
+        $request = array();
+        $market = null;
+        if ($symbol !== null) {
             $market = $this->market($symbol);
-            $positions = Async\await($this->fetch_positions([ $market['symbol'] ], $params));
-            return $this->safe_dict($positions, 0, array());
-        }) ();
-    }
-
-    public function fetch_positions(?array $symbols = null, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbols, $params) {
-            /**
-             * fetch all open positions
-             *
-             * @see https://docs.paradex.trade/api/prod/account/get-positions
-             *
-             * @param {string[]} [$symbols] list of unified market $symbols
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
-             */
-            Async\await($this->authenticate_rest());
-            Async\await($this->load_markets());
-            $symbols = $this->market_symbols($symbols);
-            $response = Async\await($this->privateGetPositions ());
-            //
-            //     {
-            //         "results" => array(
-            //             {
-            //                 "id" => "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3-BTC-USD-PERP",
-            //                 "market" => "BTC-USD-PERP",
-            //                 "status" => "OPEN",
-            //                 "side" => "LONG",
-            //                 "size" => "0.01",
-            //                 "average_entry_price" => "64839.96053748",
-            //                 "average_entry_price_usd" => "64852.9",
-            //                 "realized_pnl" => "0",
-            //                 "unrealized_pnl" => "-2.39677214",
-            //                 "unrealized_funding_pnl" => "-0.11214013",
-            //                 "cost" => "648.39960537",
-            //                 "cost_usd" => "648.529",
-            //                 "cached_funding_index" => "35202.1002351",
-            //                 "last_updated_at" => 1718950074249,
-            //                 "last_fill_id" => "1718947571560201703986670001",
-            //                 "seq_no" => 1718950074249176253,
-            //                 "liquidation_price" => ""
-            //             }
-            //         )
-            //     }
-            //
-            $data = $this->safe_list($response, 'results', array());
-            return $this->parse_positions($data, $symbols);
-        }) ();
-    }
-
-    public function parse_position(array $position, ?array $market = null) {
+            $request['market'] = $market['id'];
+        }
+        if ($limit !== null) {
+            $request['page_size'] = $limit;
+        }
+        if ($since !== null) {
+            $request['start_at'] = $since;
+        }
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end_at', $request, $paramsPaginate);
+        $response = Async\await($this->privateGetFills($this->extend($requestUntil, $paramsUntil)));
         //
         //     {
-        //         "id" => "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3-BTC-USD-PERP",
-        //         "market" => "BTC-USD-PERP",
-        //         "status" => "OPEN",
-        //         "side" => "LONG",
-        //         "size" => "0.01",
-        //         "average_entry_price" => "64839.96053748",
-        //         "average_entry_price_usd" => "64852.9",
-        //         "realized_pnl" => "0",
-        //         "unrealized_pnl" => "-2.39677214",
-        //         "unrealized_funding_pnl" => "-0.11214013",
-        //         "cost" => "648.39960537",
-        //         "cost_usd" => "648.529",
-        //         "cached_funding_index" => "35202.1002351",
-        //         "last_updated_at" => 1718950074249,
-        //         "last_fill_id" => "1718947571560201703986670001",
-        //         "seq_no" => 1718950074249176253,
-        //         "liquidation_price" => ""
+        //         "next": null,
+        //         "prev": null,
+        //         "results": [
+        //             {
+        //                 "id": "1718947571560201703986670002",
+        //                 "side": "BUY",
+        //                 "liquidity": "TAKER",
+        //                 "market": "BTC-USD-PERP",
+        //                 "order_id": "1718947571540201703992340000",
+        //                 "price": "64852.9",
+        //                 "size": "0.01",
+        //                 "fee": "0.1945587",
+        //                 "fee_currency": "USDC",
+        //                 "created_at": 1718947571569,
+        //                 "remaining_size": "0",
+        //                 "client_id": "",
+        //                 "fill_type": "FILL"
+        //             }
+        //         ]
+        //     }
+        //
+        $trades = $this->safe_list($response, 'results', array());
+        $tagged = array();
+        for ($i = 0; $i < count($trades); $i++) {
+            $tagged[] = $this->extend($trades[$i], array( 'next' => $this->safe_string($response, 'next') ));
+        }
+        return $this->parse_trades($tagged, $market, $since, $limit);
+    }
+
+    public function fetch_position(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_position(...))($symbol, $params);
+    }
+
+    private function do_fetch_position(string $symbol, $params = array()) {
+        /**
+         * fetch $data on a single position, a closed one included
+         *
+         * @see https://docs.paradex.trade/api/prod/account/get-$positions
+         *
+         * @param {string} $symbol unified $market $symbol of the $market the position is held in
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $response = Async\await($this->privateGetPositions($params));
+        $data = $this->safe_list($response, 'results', array());
+        // unlike fetchPositions, a closed or flat position is kept so the market still gets a structured position
+        $matching = array();
+        $marketId = $this->safe_string($market, 'id', '');
+        for ($i = 0; $i < count($data); $i++) {
+            $rowMarketId = $this->safe_string($data[$i], 'market', '');
+            if ($rowMarketId === $marketId) {
+                $matching[] = $data[$i];
+            }
+        }
+        $positions = $this->parse_positions($matching, array( $this->safe_string($market, 'symbol', '') ));
+        return $this->safe_dict($positions, 0, array());
+    }
+
+    public function fetch_positions(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_positions(...))($symbols, $params);
+    }
+
+    private function do_fetch_positions(?array $symbols = null, $params = array()) {
+        /**
+         * fetch all open positions
+         *
+         * @see https://docs.paradex.trade/api/prod/account/get-positions
+         *
+         * @param {string[]} [$symbols] list of unified market $symbols
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$position-structure $position structure~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $symbolsNormalized = $this->market_symbols($symbols);
+        $response = Async\await($this->privateGetPositions($params));
+        //
+        //     {
+        //         "results": [
+        //             {
+        //                 "id": "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3-BTC-USD-PERP",
+        //                 "market": "BTC-USD-PERP",
+        //                 "status": "OPEN",
+        //                 "side": "LONG",
+        //                 "size": "0.01",
+        //                 "average_entry_price": "64839.96053748",
+        //                 "average_entry_price_usd": "64852.9",
+        //                 "realized_pnl": "0",
+        //                 "unrealized_pnl": "-2.39677214",
+        //                 "unrealized_funding_pnl": "-0.11214013",
+        //                 "leverage": "5",
+        //                 "cost": "648.39960537",
+        //                 "cost_usd": "648.529",
+        //                 "cached_funding_index": "35202.1002351",
+        //                 "created_at": 1718947571560,
+        //                 "last_updated_at": 1718950074249,
+        //                 "last_fill_id": "1718947571560201703986670001",
+        //                 "seq_no": 1718950074249176253,
+        //                 "liquidation_price": ""
+        //             }
+        //         ]
+        //     }
+        //
+        $data = $this->safe_list($response, 'results', array());
+        // the endpoint keeps returning a market's position after it is closed, with a size of 0
+        $openPositions = array();
+        for ($i = 0; $i < count($data); $i++) {
+            $position = $data[$i];
+            $status = $this->safe_string($position, 'status');
+            $size = $this->safe_string($position, 'size');
+            if (($status !== 'CLOSED') && !Precise::string_eq($size, '0')) {
+                $openPositions[] = $position;
+            }
+        }
+        return $this->parse_positions($openPositions, $symbolsNormalized);
+    }
+
+    public function parse_position(array $position, ?array $market = null): array {
+        //
+        //     {
+        //         "id": "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3-BTC-USD-PERP",
+        //         "market": "BTC-USD-PERP",
+        //         "status": "OPEN",
+        //         "side": "LONG",
+        //         "size": "0.01",
+        //         "average_entry_price": "64839.96053748",
+        //         "average_entry_price_usd": "64852.9",
+        //         "realized_pnl": "0",
+        //         "unrealized_pnl": "-2.39677214",
+        //         "unrealized_funding_pnl": "-0.11214013",
+        //         "leverage": "5",
+        //         "cost": "648.39960537",
+        //         "cost_usd": "648.529",
+        //         "cached_funding_index": "35202.1002351",
+        //         "created_at": 1718947571560,
+        //         "last_updated_at": 1718950074249,
+        //         "last_fill_id": "1718947571560201703986670001",
+        //         "seq_no": 1718950074249176253,
+        //         "liquidation_price": ""
         //     }
         //
         $marketId = $this->safe_string($position, 'market');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $side = $this->safe_string_lower($position, 'side');
-        $quantity = $this->safe_string($position, 'size');
-        if ($side !== 'long') {
-            $quantity = Precise::string_mul('-1', $quantity);
-        }
-        $timestamp = $this->safe_integer($position, 'time');
+        // side carries the direction, the unified contracts is a magnitude whether or not size is signed
+        $quantity = Precise::string_abs($this->safe_string($position, 'size'));
+        $timestamp = $this->safe_integer($position, 'created_at');
+        $liquidationPrice = $this->parse_number($this->omit_zero($this->safe_string($position, 'liquidation_price')));
+        // cost_usd is signed by side, the unified notional is a magnitude
+        $notionalString = Precise::string_abs($this->safe_string($position, 'cost_usd'));
         return $this->safe_position(array(
             'info' => $position,
             'id' => $this->safe_string($position, 'id'),
             'symbol' => $symbol,
-            'entryPrice' => $this->safe_string($position, 'average_entry_price'),
+            'entryPrice' => $this->safe_number($position, 'average_entry_price'),
             'markPrice' => null,
-            'notional' => null,
-            'collateral' => $this->safe_string($position, 'cost'),
-            'unrealizedPnl' => $this->safe_string($position, 'unrealized_pnl'),
+            'notional' => $this->parse_number($notionalString),
+            'collateral' => null, // cross margin is held at the account level, the position payload only carries its cost
+            'unrealizedPnl' => $this->safe_number($position, 'unrealized_pnl'),
+            'realizedPnl' => $this->safe_number($position, 'realized_pnl'),
             'side' => $side,
             'contracts' => $this->parse_number($quantity),
             'contractSize' => null,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
+            'lastUpdateTimestamp' => $this->safe_integer($position, 'last_updated_at'),
             'hedged' => null,
             'maintenanceMargin' => null,
             'maintenanceMarginPercentage' => null,
             'initialMargin' => null,
             'initialMarginPercentage' => null,
-            'leverage' => null,
-            'liquidationPrice' => null,
+            'leverage' => $this->safe_number($position, 'leverage'),
+            'liquidationPrice' => $liquidationPrice,
             'marginRatio' => null,
-            'marginMode' => null,
+            'marginMode' => 'cross', // isolated margin positions live on their own sub-account
             'percentage' => null,
         ));
     }
 
-    public function fetch_liquidations(string $symbol, ?int $since = null, ?int $limit = null, $params = array ()) {
-        return Async\async(function () use ($symbol, $since, $limit, $params) {
-            /**
-             * retrieves the public liquidations of a trading pair
-             *
-             * @see https://docs.paradex.trade/api/prod/liquidations/get-liquidations
-             *
-             * @param {string} $symbol unified CCXT $market $symbol
-             * @param {int} [$since] the earliest time in ms to fetch liquidations for
-             * @param {int} [$limit] the maximum number of liquidation structures to retrieve
-             * @param {array} [$params] exchange specific parameters for the huobi api endpoint
-             * @param {int} [$params->until] timestamp in ms of the latest liquidation
-             * @return {array} an array of ~@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures~
-             */
-            Async\await($this->authenticate_rest());
-            $request = array();
-            if ($since !== null) {
-                $request['from'] = $since;
-            } else {
-                $request['from'] = 1;
-            }
-            $market = $this->market($symbol);
-            list($request, $params) = $this->handle_until_option('to', $request, $params);
-            $response = Async\await($this->privateGetLiquidations ($this->extend($request, $params)));
-            //
-            //     {
-            //         "results" => array(
-            //             {
-            //                 "created_at" => 1697213130097,
-            //                 "id" => "0x123456789"
-            //             }
-            //         )
-            //     }
-            //
-            $data = $this->safe_list($response, 'results', array());
-            return $this->parse_liquidations($data, $market, $since, $limit);
-        }) ();
+    public function fetch_my_liquidations(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_my_liquidations(...))($symbol, $since, $limit, $params);
     }
 
-    public function parse_liquidation($liquidation, ?array $market = null) {
+    private function do_fetch_my_liquidations(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * retrieves the users liquidated positions
+         *
+         * @see https://docs.paradex.trade/api/prod/liquidations/get-liquidations
+         *
+         * @param {string} [$symbol] unified CCXT $market $symbol
+         * @param {int} [$since] the earliest time in ms to fetch liquidations for
+         * @param {int} [$limit] the maximum number of liquidation structures to retrieve
+         * @param {array} [$params] exchange specific parameters
+         * @param {int} [$params->until] timestamp in ms of the latest liquidation
+         * @return {array} an array of ~@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $request = array();
+        if ($since !== null) {
+            $request['from'] = $since;
+        } else {
+            $request['from'] = 1;
+        }
+        $market = null;
+        if ($symbol !== null) {
+            $market = $this->market($symbol);
+        }
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('to', $request, $params);
+        $response = Async\await($this->privateGetLiquidations($this->extend($requestUntil, $paramsUntil)));
         //
         //     {
-        //         "created_at" => 1697213130097,
-        //         "id" => "0x123456789"
+        //         "results": [
+        //             {
+        //                 "created_at": 1697213130097,
+        //                 "id": "0x123456789"
+        //             }
+        //         ]
+        //     }
+        //
+        $data = $this->safe_list($response, 'results', array());
+        return $this->parse_liquidations($data, $market, $since, $limit);
+    }
+
+    public function parse_liquidation(mixed $liquidation, ?array $market = null): array {
+        //
+        //     {
+        //         "created_at": 1697213130097,
+        //         "id": "0x123456789"
         //     }
         //
         $timestamp = $this->safe_integer($liquidation, 'created_at');
         return $this->safe_liquidation(array(
             'info' => $liquidation,
-            'symbol' => null,
+            'symbol' => $this->safe_string($market, 'symbol'),
             'contracts' => null,
             'contractSize' => null,
             'price' => null,
@@ -2119,132 +3187,264 @@ class paradex extends Exchange {
         ));
     }
 
-    public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($code, $since, $limit, $params) {
-            /**
-             * fetch all $deposits made to an account
-             *
-             * @see https://docs.paradex.trade/api/prod/transfers/get
-             *
-             * @param {string} $code unified currency $code
-             * @param {int} [$since] the earliest time in ms to fetch $deposits for
-             * @param {int} [$limit] the maximum number of $deposits structures to retrieve
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @param {int} [$params->until] the latest time in ms to fetch entries for
-             * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-             * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
-             */
-            Async\await($this->authenticate_rest());
-            Async\await($this->load_markets());
-            $paginate = false;
-            list($paginate, $params) = $this->handle_option_and_params($params, 'fetchDeposits', 'paginate');
-            if ($paginate) {
-                return Async\await($this->fetch_paginated_call_cursor('fetchDeposits', $code, $since, $limit, $params, 'next', 'cursor', null, 100));
-            }
-            $request = array();
-            if ($limit !== null) {
-                $request['page_size'] = $limit;
-            }
-            if ($since !== null) {
-                $request['start_at'] = $since;
-            }
-            list($request, $params) = $this->handle_until_option('end_at', $request, $params);
-            $response = Async\await($this->privateGetTransfers ($this->extend($request, $params)));
-            //
-            //     {
-            //         "next" => null,
-            //         "prev" => null,
-            //         "results" => array(
-            //             {
-            //                 "id" => "1718940471200201703989430000",
-            //                 "account" => "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3",
-            //                 "kind" => "DEPOSIT",
-            //                 "status" => "COMPLETED",
-            //                 "amount" => "100000",
-            //                 "token" => "USDC",
-            //                 "created_at" => 1718940471208,
-            //                 "last_updated_at" => 1718941455546,
-            //                 "txn_hash" => "0x73a415ca558a97bbdcd1c43e52b45f1e0486a0a84b3bb4958035ad6c59cb866",
-            //                 "external_txn_hash" => "",
-            //                 "socialized_loss_factor" => ""
-            //             }
-            //         )
-            //     }
-            //
-            $rows = $this->safe_list($response, 'results', array());
-            $deposits = array();
-            for ($i = 0; $i < count($rows); $i++) {
-                $row = $rows[$i];
-                if ($row['kind'] === 'DEPOSIT') {
-                    $deposits[] = $row;
-                }
-            }
-            return $this->parse_transactions($deposits, null, $since, $limit);
-        }) ();
+    public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_deposits(...))($code, $since, $limit, $params);
     }
 
-    public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($code, $since, $limit, $params) {
-            /**
-             * fetch all withdrawals made from an account
-             *
-             * @see https://docs.paradex.trade/api/prod/transfers/get
-             *
-             * @param {string} $code unified currency $code
-             * @param {int} [$since] the earliest time in ms to fetch withdrawals for
-             * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @param {int} [$params->until] the latest time in ms to fetch withdrawals for
-             * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
-             * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
-             */
-            Async\await($this->authenticate_rest());
+    private function do_fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * fetch all $deposits made to an account
+         *
+         * @see https://docs.paradex.trade/api/prod/transfers/get
+         *
+         * @param {string} $code unified currency $code
+         * @param {int} [$since] the earliest time in ms to fetch $deposits for
+         * @param {int} [$limit] the maximum number of $deposits structures to retrieve
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params->until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
             Async\await($this->load_markets());
-            $paginate = false;
-            list($paginate, $params) = $this->handle_option_and_params($params, 'fetchWithdrawals', 'paginate');
-            if ($paginate) {
-                return Async\await($this->fetch_paginated_call_cursor('fetchWithdrawals', $code, $since, $limit, $params, 'next', 'cursor', null, 100));
+        }
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchDeposits', 'paginate', false);
+        if ($paginate) {
+            // a page can hold no deposit at all, which would end the pagination early, so every row is paginated and filtered afterwards
+            $transactions = Async\await($this->fetch_paginated_call_cursor('fetchDeposits', $code, $since, null, $this->extend($paramsPaginate, array( 'allKinds' => true )), 'next', 'cursor', null, 100));
+            $transactionsOfKind = $this->filter_transactions_by_kind($transactions, 'DEPOSIT');
+            return $this->filter_by_since_limit($transactionsOfKind, $since, $limit);
+        }
+        $allKinds = $this->safe_bool($paramsPaginate, 'allKinds', false);
+        $paramsKinds = $this->omit($paramsPaginate, 'allKinds');
+        $request = array();
+        if ($limit !== null) {
+            $request['page_size'] = $limit;
+        }
+        if ($since !== null) {
+            $request['start_at'] = $since;
+        }
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end_at', $request, $paramsKinds);
+        $response = Async\await($this->privateGetTransfers($this->extend($requestUntil, $paramsUntil)));
+        //
+        //     {
+        //         "next": null,
+        //         "prev": null,
+        //         "results": [
+        //             {
+        //                 "id": "1718940471200201703989430000",
+        //                 "account": "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3",
+        //                 "kind": "DEPOSIT",
+        //                 "status": "COMPLETED",
+        //                 "amount": "100000",
+        //                 "token": "USDC",
+        //                 "created_at": 1718940471208,
+        //                 "last_updated_at": 1718941455546,
+        //                 "txn_hash": "0x73a415ca558a97bbdcd1c43e52b45f1e0486a0a84b3bb4958035ad6c59cb866",
+        //                 "external_txn_hash": "",
+        //                 "socialized_loss_factor": ""
+        //             }
+        //         ]
+        //     }
+        //
+        $rows = $this->safe_list($response, 'results', array());
+        // the cursor pagination reads the next page cursor from the parsed entries
+        $next = $this->safe_string($response, 'next');
+        $deposits = array();
+        for ($i = 0; $i < count($rows); $i++) {
+            if ($allKinds || ($this->safe_string($rows[$i], 'kind') === 'DEPOSIT')) {
+                $withCursor = $this->extend($rows[$i], array( 'next' => $next ));
+                $deposits[] = $withCursor;
             }
-            $request = array();
-            if ($limit !== null) {
-                $request['page_size'] = $limit;
+        }
+        return $this->parse_transactions($deposits, null, $since, $limit);
+    }
+
+    public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_withdrawals(...))($code, $since, $limit, $params);
+    }
+
+    private function do_fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * fetch all withdrawals made from an account
+         *
+         * @see https://docs.paradex.trade/api/prod/transfers/get
+         *
+         * @param {string} $code unified currency $code
+         * @param {int} [$since] the earliest time in ms to fetch withdrawals for
+         * @param {int} [$limit] the maximum number of withdrawals structures to retrieve
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params->until] the latest time in ms to fetch withdrawals for
+         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchWithdrawals', 'paginate', false);
+        if ($paginate) {
+            // a page can hold no withdrawal at all, which would end the pagination early, so every row is paginated and filtered afterwards
+            $transactions = Async\await($this->fetch_paginated_call_cursor('fetchWithdrawals', $code, $since, null, $this->extend($paramsPaginate, array( 'allKinds' => true )), 'next', 'cursor', null, 100));
+            $transactionsOfKind = $this->filter_transactions_by_kind($transactions, 'WITHDRAWAL');
+            return $this->filter_by_since_limit($transactionsOfKind, $since, $limit);
+        }
+        $allKinds = $this->safe_bool($paramsPaginate, 'allKinds', false);
+        $paramsKinds = $this->omit($paramsPaginate, 'allKinds');
+        $request = array();
+        if ($limit !== null) {
+            $request['page_size'] = $limit;
+        }
+        if ($since !== null) {
+            $request['start_at'] = $since;
+        }
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end_at', $request, $paramsKinds);
+        $response = Async\await($this->privateGetTransfers($this->extend($requestUntil, $paramsUntil)));
+        //
+        //     {
+        //         "next": null,
+        //         "prev": null,
+        //         "results": [
+        //             {
+        //                 "id": "1718940471200201703989430000",
+        //                 "account": "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3",
+        //                 "kind": "DEPOSIT",
+        //                 "status": "COMPLETED",
+        //                 "amount": "100000",
+        //                 "token": "USDC",
+        //                 "created_at": 1718940471208,
+        //                 "last_updated_at": 1718941455546,
+        //                 "txn_hash": "0x73a415ca558a97bbdcd1c43e52b45f1e0486a0a84b3bb4958035ad6c59cb866",
+        //                 "external_txn_hash": "",
+        //                 "socialized_loss_factor": ""
+        //             }
+        //         ]
+        //     }
+        //
+        $rows = $this->safe_list($response, 'results', array());
+        // the cursor pagination reads the next page cursor from the parsed entries
+        $next = $this->safe_string($response, 'next');
+        $deposits = array();
+        for ($i = 0; $i < count($rows); $i++) {
+            if ($allKinds || ($this->safe_string($rows[$i], 'kind') === 'WITHDRAWAL')) {
+                $withCursor = $this->extend($rows[$i], array( 'next' => $next ));
+                $deposits[] = $withCursor;
             }
-            if ($since !== null) {
-                $request['start_at'] = $since;
-            }
-            list($request, $params) = $this->handle_until_option('end_at', $request, $params);
-            $response = Async\await($this->privateGetTransfers ($this->extend($request, $params)));
-            //
-            //     {
-            //         "next" => null,
-            //         "prev" => null,
-            //         "results" => array(
-            //             {
-            //                 "id" => "1718940471200201703989430000",
-            //                 "account" => "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3",
-            //                 "kind" => "DEPOSIT",
-            //                 "status" => "COMPLETED",
-            //                 "amount" => "100000",
-            //                 "token" => "USDC",
-            //                 "created_at" => 1718940471208,
-            //                 "last_updated_at" => 1718941455546,
-            //                 "txn_hash" => "0x73a415ca558a97bbdcd1c43e52b45f1e0486a0a84b3bb4958035ad6c59cb866",
-            //                 "external_txn_hash" => "",
-            //                 "socialized_loss_factor" => ""
-            //             }
-            //         )
-            //     }
-            //
-            $rows = $this->safe_list($response, 'results', array());
-            $deposits = array();
-            for ($i = 0; $i < count($rows); $i++) {
-                $row = $rows[$i];
-                if ($row['kind'] === 'WITHDRAWAL') {
-                    $deposits[] = $row;
-                }
-            }
-            return $this->parse_transactions($deposits, null, $since, $limit);
-        }) ();
+        }
+        return $this->parse_transactions($deposits, null, $since, $limit);
+    }
+
+    public function fetch_transfers(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_transfers(...))($code, $since, $limit, $params);
+    }
+
+    private function do_fetch_transfers(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * fetch a history of transfers made on an account
+         *
+         * @see https://docs.paradex.trade/api/prod/transfers/get
+         *
+         * @param {string} $code unified $currency $code
+         * @param {int} [$since] the earliest time in ms to fetch transfers for
+         * @param {int} [$limit] the maximum number of transfer structures to retrieve
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params->until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchTransfers', 'paginate', false);
+        if ($paginate) {
+            return Async\await($this->fetch_paginated_call_cursor('fetchTransfers', $code, $since, $limit, $paramsPaginate, 'next', 'cursor', null, 100));
+        }
+        $request = array();
+        $currency = null;
+        if ($code !== null) {
+            $currency = $this->safe_currency($code);
+        }
+        if ($limit !== null) {
+            $request['page_size'] = $limit;
+        }
+        if ($since !== null) {
+            $request['start_at'] = $since;
+        }
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end_at', $request, $paramsPaginate);
+        $response = Async\await($this->privateGetTransfers($this->extend($requestUntil, $paramsUntil)));
+        //
+        //     {
+        //         "next": null,
+        //         "prev": null,
+        //         "results": [
+        //             {
+        //                 "id": "1718940471200201703989430000",
+        //                 "account": "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3",
+        //                 "kind": "DEPOSIT",
+        //                 "status": "COMPLETED",
+        //                 "amount": "100000",
+        //                 "token": "USDC",
+        //                 "created_at": 1718940471208,
+        //                 "last_updated_at": 1718941455546,
+        //                 "txn_hash": "0x73a415ca558a97bbdcd1c43e52b45f1e0486a0a84b3bb4958035ad6c59cb866",
+        //                 "external_txn_hash": "",
+        //                 "socialized_loss_factor": ""
+        //             }
+        //         ]
+        //     }
+        //
+        $rows = $this->safe_list($response, 'results', array());
+        // the cursor pagination reads the next page cursor from the parsed entries
+        $next = $this->safe_string($response, 'next');
+        $tagged = array();
+        for ($i = 0; $i < count($rows); $i++) {
+            $tagged[] = $this->extend($rows[$i], array( 'next' => $next ));
+        }
+        return $this->parse_transfers($tagged, $currency, $since, $limit);
+    }
+
+    public function parse_transfer(array $transfer, ?array $currency = null): array {
+        //
+        //     {
+        //         "id": "1718940471200201703989430000",
+        //         "account": "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3",
+        //         "kind": "DEPOSIT",
+        //         "status": "COMPLETED",
+        //         "amount": "100000",
+        //         "token": "USDC",
+        //         "created_at": 1718940471208,
+        //         "last_updated_at": 1718941455546,
+        //         "txn_hash": "0x73a415ca558a97bbdcd1c43e52b45f1e0486a0a84b3bb4958035ad6c59cb866",
+        //         "external_txn_hash": "",
+        //         "socialized_loss_factor": ""
+        //     }
+        //
+        $currencyId = $this->safe_string($transfer, 'token');
+        $code = $this->safe_currency_code($currencyId, $currency);
+        $timestamp = $this->safe_integer($transfer, 'created_at');
+        $kind = $this->safe_string($transfer, 'kind');
+        $fromAccount = null;
+        $toAccount = null;
+        if ($kind === 'DEPOSIT') {
+            $fromAccount = 'external';
+            $toAccount = 'account';
+        } elseif ($kind === 'WITHDRAWAL') {
+            $fromAccount = 'account';
+            $toAccount = 'external';
+        }
+        return array(
+            'info' => $transfer,
+            'id' => $this->safe_string($transfer, 'id'),
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
+            'currency' => $code,
+            'amount' => $this->safe_number($transfer, 'amount'),
+            'fromAccount' => $fromAccount,
+            'toAccount' => $toAccount,
+            'status' => $this->parse_transaction_status($this->safe_string($transfer, 'status')),
+        );
     }
 
     public function parse_transaction(array $transaction, ?array $currency = null): array {
@@ -2252,17 +3452,17 @@ class paradex extends Exchange {
         // fetchDeposits & fetchWithdrawals
         //
         //     {
-        //         "id" => "1718940471200201703989430000",
-        //         "account" => "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3",
-        //         "kind" => "DEPOSIT",
-        //         "status" => "COMPLETED",
-        //         "amount" => "100000",
-        //         "token" => "USDC",
-        //         "created_at" => 1718940471208,
-        //         "last_updated_at" => 1718941455546,
-        //         "txn_hash" => "0x73a415ca558a97bbdcd1c43e52b45f1e0486a0a84b3bb4958035ad6c59cb866",
-        //         "external_txn_hash" => "",
-        //         "socialized_loss_factor" => ""
+        //         "id": "1718940471200201703989430000",
+        //         "account": "0x49ddd7a564c978f6e4089ff8355b56a42b7e2d48ba282cb5aad60f04bea0ec3",
+        //         "kind": "DEPOSIT",
+        //         "status": "COMPLETED",
+        //         "amount": "100000",
+        //         "token": "USDC",
+        //         "created_at": 1718940471208,
+        //         "last_updated_at": 1718941455546,
+        //         "txn_hash": "0x73a415ca558a97bbdcd1c43e52b45f1e0486a0a84b3bb4958035ad6c59cb866",
+        //         "external_txn_hash": "",
+        //         "socialized_loss_factor": ""
         //     }
         //
         $id = $this->safe_string($transaction, 'id');
@@ -2300,7 +3500,18 @@ class paradex extends Exchange {
         );
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function filter_transactions_by_kind(array $transactions, string $kind): array {
+        $result = array();
+        for ($i = 0; $i < count($transactions); $i++) {
+            $info = $this->safe_dict($transactions[$i], 'info');
+            if ($this->safe_string($info, 'kind') === $kind) {
+                $result[] = $transactions[$i];
+            }
+        }
+        return $result;
+    }
+
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             'PENDING' => 'pending',
             'AVAILABLE' => 'pending',
@@ -2310,129 +3521,150 @@ class paradex extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function fetch_margin_mode(string $symbol, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbol, $params) {
-            /**
-             * fetches the margin mode of a specific $symbol
-             *
-             * @see https://docs.paradex.trade/api/prod/account/get-account-margin
-             *
-             * @param {string} $symbol unified $symbol of the $market the order was made in
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array} a ~@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure~
-             */
-            Async\await($this->authenticate_rest());
-            Async\await($this->load_markets());
-            $market = $this->market($symbol);
-            $request = array(
-                'market' => $market['id'],
-            );
-            $response = Async\await($this->privateGetAccountMargin ($this->extend($request, $params)));
-            //
-            // {
-            //     "account" => "0x6343248026a845b39a8a73fbe9c7ef0a841db31ed5c61ec1446aa9d25e54dbc",
-            //     "configs" => array(
-            //         {
-            //             "market" => "SOL-USD-PERP",
-            //             "leverage" => 50,
-            //             "margin_type" => "CROSS"
-            //         }
-            //     )
-            // }
-            //
-            $configs = $this->safe_list($response, 'configs');
-            return $this->parse_margin_mode($this->safe_dict($configs, 0), $market);
-        }) ();
+    public function fetch_margin_mode(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_margin_mode(...))($symbol, $params);
     }
 
-    public function parse_margin_mode(array $rawMarginMode, $market = null): array {
+    private function do_fetch_margin_mode(string $symbol, $params = array()) {
+        /**
+         * fetches the margin mode of a specific $symbol
+         *
+         * @see https://docs.paradex.trade/api/prod/account/get-account-margin
+         *
+         * @param {string} $symbol unified $symbol of the $market the order was made in
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=margin-mode-structure margin mode structure~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $request = array(
+            'market' => $market['id'],
+        );
+        $response = Async\await($this->privateGetAccountMargin($this->extend($request, $params)));
+        //
+        // {
+        //     "account": "0x6343248026a845b39a8a73fbe9c7ef0a841db31ed5c61ec1446aa9d25e54dbc",
+        //     "configs": [
+        //         {
+        //             "market": "SOL-USD-PERP",
+        //             "leverage": 50,
+        //             "margin_type": "CROSS"
+        //         }
+        //     ]
+        // }
+        //
+        $configs = $this->safe_list($response, 'configs');
+        return $this->parse_margin_mode($this->safe_dict($configs, 0, array()), $market);
+    }
+
+    public function parse_margin_mode(array $rawMarginMode, ?array $market = null): array {
         $marketId = $this->safe_string($rawMarginMode, 'market');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $marginMode = $this->safe_string_lower($rawMarginMode, 'margin_type');
         return array(
             'info' => $rawMarginMode,
-            'symbol' => $market['symbol'],
+            'symbol' => $this->safe_string($marketResolved, 'symbol'),
             'marginMode' => $marginMode,
         );
     }
 
-    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array ()) {
-        return Async\async(function () use ($marginMode, $symbol, $params) {
-            /**
-             * set margin mode to 'cross' or 'isolated'
-             *
-             * @see https://docs.paradex.trade/api/prod/account/upsert-account-margin
-             *
-             * @param {string} $marginMode 'cross' or 'isolated'
-             * @param {string} $symbol unified $market $symbol
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @param {float} [$params->leverage] the rate of $leverage
-             * @return {array} response from the exchange
-             */
-            $this->check_required_argument('setMarginMode', $symbol, 'symbol');
-            Async\await($this->authenticate_rest());
-            Async\await($this->load_markets());
-            $market = $this->market($symbol);
-            $leverage = null;
-            list($leverage, $params) = $this->handle_option_and_params($params, 'setMarginMode', 'leverage', 1);
-            $request = array(
-                'market' => $market['id'],
-                'leverage' => $leverage,
-                'margin_type' => $this->encode_margin_mode($marginMode),
-            );
-            return Async\await($this->privatePostAccountMarginMarket ($this->extend($request, $params)));
-        }) ();
+    public function set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
+        return Async\async(self::do_set_margin_mode(...))($marginMode, $symbol, $params);
     }
 
-    public function fetch_leverage(string $symbol, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbol, $params) {
-            /**
-             * fetch the set leverage for a $market
-             *
-             * @see https://docs.paradex.trade/api/prod/account/get-account-margin
-             *
-             * @param {string} $symbol unified $market $symbol
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
-             */
-            Async\await($this->authenticate_rest());
+    private function do_set_margin_mode(string $marginMode, ?string $symbol = null, $params = array()) {
+        /**
+         * set margin mode to 'cross' or 'isolated'
+         *
+         * @see https://docs.paradex.trade/api/prod/account/upsert-account-margin
+         *
+         * @param {string} $marginMode 'cross' or 'isolated'
+         * @param {string} $symbol unified $market $symbol
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {float} [$params->leverage] the rate of $leverage, the current $leverage of the $market is kept when omitted
+         * @return {array} response from the exchange
+         */
+        $this->check_required_argument('setMarginMode', $symbol, 'symbol');
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
             Async\await($this->load_markets());
-            $market = $this->market($symbol);
-            $request = array(
-                'market' => $market['id'],
-            );
-            $response = Async\await($this->privateGetAccountMargin ($this->extend($request, $params)));
-            //
-            // {
-            //     "account" => "0x6343248026a845b39a8a73fbe9c7ef0a841db31ed5c61ec1446aa9d25e54dbc",
-            //     "configs" => array(
-            //         {
-            //             "market" => "SOL-USD-PERP",
-            //             "leverage" => 50,
-            //             "margin_type" => "CROSS"
-            //         }
-            //     )
-            // }
-            //
-            $configs = $this->safe_list($response, 'configs');
-            return $this->parse_leverage($this->safe_dict($configs, 0), $market);
-        }) ();
+        }
+        $market = $this->market($symbol);
+        list($leverageOption, $paramsLeverage) = $this->handle_option_and_params($params, 'setMarginMode', 'leverage');
+        $leverage = $leverageOption;
+        if ($leverage === null) {
+            // the endpoint always sets the leverage too, keep the current one instead of resetting it
+            $leverageSymbol = $this->safe_string($market, 'symbol', '');
+            $currentLeverage = Async\await($this->fetch_leverage($leverageSymbol));
+            $leverage = $this->safe_integer($currentLeverage, 'longLeverage');
+            if ($leverage === null) {
+                throw new ArgumentsRequired($this->id . ' setMarginMode() requires a params.leverage argument, the current leverage of ' . $market['symbol'] . ' could not be fetched');
+            }
+        }
+        $request = array(
+            'market' => $market['id'],
+            'leverage' => $leverage,
+            'margin_type' => $this->encode_margin_mode($marginMode),
+        );
+        return Async\await($this->privatePostAccountMarginMarket($this->extend($request, $paramsLeverage)));
+    }
+
+    public function fetch_leverage(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_leverage(...))($symbol, $params);
+    }
+
+    private function do_fetch_leverage(string $symbol, $params = array()) {
+        /**
+         * fetch the set leverage for a $market
+         *
+         * @see https://docs.paradex.trade/api/prod/account/get-account-margin
+         *
+         * @param {string} $symbol unified $market $symbol
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
+         */
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        $request = array(
+            'market' => $market['id'],
+        );
+        $response = Async\await($this->privateGetAccountMargin($this->extend($request, $params)));
+        //
+        // {
+        //     "account": "0x6343248026a845b39a8a73fbe9c7ef0a841db31ed5c61ec1446aa9d25e54dbc",
+        //     "configs": [
+        //         {
+        //             "market": "SOL-USD-PERP",
+        //             "leverage": 50,
+        //             "margin_type": "CROSS"
+        //         }
+        //     ]
+        // }
+        //
+        $configs = $this->safe_list($response, 'configs');
+        return $this->parse_leverage($this->safe_dict($configs, 0, array()), $market);
     }
 
     public function parse_leverage(array $leverage, ?array $market = null): array {
         $marketId = $this->safe_string($leverage, 'market');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $marginMode = $this->safe_string_lower($leverage, 'margin_type');
         return array(
             'info' => $leverage,
-            'symbol' => $this->safe_symbol($marketId, $market),
+            'symbol' => $this->safe_symbol($marketId, $marketResolved),
             'marginMode' => $marginMode,
             'longLeverage' => $this->safe_integer($leverage, 'leverage'),
             'shortLeverage' => $this->safe_integer($leverage, 'leverage'),
         );
     }
 
-    public function encode_margin_mode($mode) {
+    public function encode_margin_mode(?string $mode): ?string {
         $modes = array(
             'cross' => 'CROSS',
             'isolated' => 'ISOLATED',
@@ -2440,181 +3672,196 @@ class paradex extends Exchange {
         return $this->safe_string($modes, $mode, $mode);
     }
 
-    public function set_leverage(int $leverage, ?string $symbol = null, $params = array ()) {
-        return Async\async(function () use ($leverage, $symbol, $params) {
-            /**
-             * set the level of $leverage for a $market
-             *
-             * @see https://docs.paradex.trade/api/prod/account/upsert-account-margin
-             *
-             * @param {float} $leverage the rate of $leverage
-             * @param {string} [$symbol] unified $market $symbol (is mandatory for swap markets)
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @param {string} [$params->marginMode] 'cross' or 'isolated'
-             * @return {array} response from the exchange
-             */
-            $this->check_required_argument('setLeverage', $symbol, 'symbol');
-            Async\await($this->authenticate_rest());
-            Async\await($this->load_markets());
-            $market = $this->market($symbol);
-            $marginMode = null;
-            list($marginMode, $params) = $this->handle_margin_mode_and_params('setLeverage', $params, 'cross');
-            $request = array(
-                'market' => $market['id'],
-                'leverage' => $leverage,
-                'margin_type' => $this->encode_margin_mode($marginMode),
-            );
-            return Async\await($this->privatePostAccountMarginMarket ($this->extend($request, $params)));
-        }) ();
+    public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+        return Async\async(self::do_set_leverage(...))($leverage, $symbol, $params);
     }
 
-    public function fetch_greeks(string $symbol, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbol, $params) {
-            /**
-             * fetches an option contracts $greeks, financial metrics used to measure the factors that affect the price of an options contract
-             *
-             * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
-             *
-             * @param {string} $symbol unified $symbol of the $market to fetch $greeks for
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array} a ~@link https://docs.ccxt.com/?id=$greeks-structure $greeks structure~
-             */
+    private function do_set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
+        /**
+         * set the level of $leverage for a $market
+         *
+         * @see https://docs.paradex.trade/api/prod/account/upsert-account-margin
+         *
+         * @param {float} $leverage the rate of $leverage
+         * @param {string} [$symbol] unified $market $symbol (is mandatory for swap markets)
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->marginMode] 'cross' or 'isolated'
+         * @return {array} response from the exchange
+         */
+        $this->check_required_argument('setLeverage', $symbol, 'symbol');
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
             Async\await($this->load_markets());
-            $market = $this->market($symbol);
-            $request = array(
-                'market' => $market['id'],
-            );
-            $response = Async\await($this->publicGetMarketsSummary ($this->extend($request, $params)));
-            //
-            //     {
-            //         "results" => array(
-            //             {
-            //                 "symbol" => "BTC-USD-114000-P",
-            //                 "mark_price" => "10835.66892602",
-            //                 "mark_iv" => "0.71781855",
-            //                 "delta" => "-0.98726024",
-            //                 "greeks" => array(
-            //                     "delta" => "-0.9872602390817709",
-            //                     "gamma" => "0.000004560958862297231",
-            //                     "vega" => "227.11344863639806",
-            //                     "rho" => "-302.0617972461581",
-            //                     "vanna" => "0.06609830491614832",
-            //                     "volga" => "925.9501532805552"
-            //                 ),
-            //                 "last_traded_price" => "10551.5",
-            //                 "bid" => "10794.9",
-            //                 "bid_iv" => "0.05",
-            //                 "ask" => "10887.3",
-            //                 "ask_iv" => "0.8783283",
-            //                 "last_iv" => "0.05",
-            //                 "volume_24h" => "0",
-            //                 "total_volume" => "195240.72672261014",
-            //                 "created_at" => 1747644009995,
-            //                 "underlying_price" => "103164.79162649",
-            //                 "open_interest" => "0",
-            //                 "funding_rate" => "0.000004464241170536191",
-            //                 "price_change_rate_24h" => "0.074915",
-            //                 "future_funding_rate" => "0.0001"
-            //             }
-            //         )
-            //     }
-            //
-            $data = $this->safe_list($response, 'results', array());
-            $greeks = $this->safe_dict($data, 0, array());
-            return $this->parse_greeks($greeks, $market);
-        }) ();
+        }
+        $market = $this->market($symbol);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('setLeverage', $params, 'cross');
+        $request = array(
+            'market' => $market['id'],
+            'leverage' => $leverage,
+            'margin_type' => $this->encode_margin_mode($marginMode),
+        );
+        return Async\await($this->privatePostAccountMarginMarket($this->extend($request, $paramsMarginMode)));
     }
 
-    public function fetch_all_greeks(?array $symbols = null, $params = array ()): PromiseInterface {
-        return Async\async(function () use ($symbols, $params) {
-            /**
-             * fetches all option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
-             *
-             * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
-             *
-             * @param {string[]} [$symbols] unified $symbols of the markets to fetch greeks for, all markets are returned if not assigned
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @return {array} a ~@link https://docs.ccxt.com/?id=greeks-structure greeks structure~
-             */
+    public function fetch_greeks(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_greeks(...))($symbol, $params);
+    }
+
+    private function do_fetch_greeks(string $symbol, $params = array()) {
+        /**
+         * fetches an option contracts $greeks, financial metrics used to measure the factors that affect the price of an options contract
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+         *
+         * @param {string} $symbol unified $symbol of the $market to fetch $greeks for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a ~@link https://docs.ccxt.com/?id=$greeks-structure $greeks structure~
+         */
+        if ($this->markets === null) {
             Async\await($this->load_markets());
-            $symbols = $this->market_symbols($symbols, null, true, true, true);
-            $request = array(
-                'market' => 'ALL',
-            );
-            $response = Async\await($this->publicGetMarketsSummary ($this->extend($request, $params)));
-            //
-            //     {
-            //         "results" => array(
-            //             {
-            //                 "symbol" => "BTC-USD-114000-P",
-            //                 "mark_price" => "10835.66892602",
-            //                 "mark_iv" => "0.71781855",
-            //                 "delta" => "-0.98726024",
-            //                 "greeks" => array(
-            //                     "delta" => "-0.9872602390817709",
-            //                     "gamma" => "0.000004560958862297231",
-            //                     "vega" => "227.11344863639806",
-            //                     "rho" => "-302.0617972461581",
-            //                     "vanna" => "0.06609830491614832",
-            //                     "volga" => "925.9501532805552"
-            //                 ),
-            //                 "last_traded_price" => "10551.5",
-            //                 "bid" => "10794.9",
-            //                 "bid_iv" => "0.05",
-            //                 "ask" => "10887.3",
-            //                 "ask_iv" => "0.8783283",
-            //                 "last_iv" => "0.05",
-            //                 "volume_24h" => "0",
-            //                 "total_volume" => "195240.72672261014",
-            //                 "created_at" => 1747644009995,
-            //                 "underlying_price" => "103164.79162649",
-            //                 "open_interest" => "0",
-            //                 "funding_rate" => "0.000004464241170536191",
-            //                 "price_change_rate_24h" => "0.074915",
-            //                 "future_funding_rate" => "0.0001"
-            //             }
-            //         )
-            //     }
-            //
-            $results = $this->safe_list($response, 'results', array());
-            return $this->parse_all_greeks($results, $symbols);
-        }) ();
+        }
+        $market = $this->market($symbol);
+        $request = array(
+            'market' => $market['id'],
+        );
+        $response = Async\await($this->publicGetMarketsSummary($this->extend($request, $params)));
+        //
+        //     {
+        //         "results": [
+        //             {
+        //                 "symbol": "BTC-USD-114000-P",
+        //                 "mark_price": "10835.66892602",
+        //                 "mark_iv": "0.71781855",
+        //                 "delta": "-0.98726024",
+        //                 "greeks": {
+        //                     "delta": "-0.9872602390817709",
+        //                     "gamma": "0.000004560958862297231",
+        //                     "vega": "227.11344863639806",
+        //                     "rho": "-302.0617972461581",
+        //                     "vanna": "0.06609830491614832",
+        //                     "volga": "925.9501532805552"
+        //                 },
+        //                 "last_traded_price": "10551.5",
+        //                 "bid": "10794.9",
+        //                 "bid_iv": "0.05",
+        //                 "ask": "10887.3",
+        //                 "ask_iv": "0.8783283",
+        //                 "last_iv": "0.05",
+        //                 "volume_24h": "0",
+        //                 "total_volume": "195240.72672261014",
+        //                 "created_at": 1747644009995,
+        //                 "underlying_price": "103164.79162649",
+        //                 "open_interest": "0",
+        //                 "funding_rate": "0.000004464241170536191",
+        //                 "price_change_rate_24h": "0.074915",
+        //                 "future_funding_rate": "0.0001"
+        //             }
+        //         ]
+        //     }
+        //
+        $data = $this->safe_list($response, 'results', array());
+        $greeks = $this->safe_dict($data, 0, array());
+        return $this->parse_greeks($greeks, $market);
+    }
+
+    public function fetch_all_greeks(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_all_greeks(...))($symbols, $params);
+    }
+
+    private function do_fetch_all_greeks(?array $symbols = null, $params = array()) {
+        /**
+         * fetches all option contracts greeks, financial metrics used to measure the factors that affect the price of an options contract
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+         *
+         * @param {string[]} [$symbols] unified $symbols of the option markets to fetch greeks for, all options are returned if not assigned
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=greeks-structure greeks structures~ indexed by market symbol
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
+        $request = array(
+            'market' => $this->summary_market_id($symbolsNormalized),
+        );
+        $response = Async\await($this->publicGetMarketsSummary($this->extend($request, $params)));
+        //
+        //     {
+        //         "results": [
+        //             {
+        //                 "symbol": "BTC-USD-114000-P",
+        //                 "mark_price": "10835.66892602",
+        //                 "mark_iv": "0.71781855",
+        //                 "delta": "-0.98726024",
+        //                 "greeks": {
+        //                     "delta": "-0.9872602390817709",
+        //                     "gamma": "0.000004560958862297231",
+        //                     "vega": "227.11344863639806",
+        //                     "rho": "-302.0617972461581",
+        //                     "vanna": "0.06609830491614832",
+        //                     "volga": "925.9501532805552"
+        //                 },
+        //                 "last_traded_price": "10551.5",
+        //                 "bid": "10794.9",
+        //                 "bid_iv": "0.05",
+        //                 "ask": "10887.3",
+        //                 "ask_iv": "0.8783283",
+        //                 "last_iv": "0.05",
+        //                 "volume_24h": "0",
+        //                 "total_volume": "195240.72672261014",
+        //                 "created_at": 1747644009995,
+        //                 "underlying_price": "103164.79162649",
+        //                 "open_interest": "0",
+        //                 "funding_rate": "0.000004464241170536191",
+        //                 "price_change_rate_24h": "0.074915",
+        //                 "future_funding_rate": "0.0001"
+        //             }
+        //         ]
+        //     }
+        //
+        $results = $this->safe_list($response, 'results', array());
+        // the summary also answers for perpetuals, spot and the USDC collateral, which carry no option greeks
+        if ($this->safe_string($request, 'market') === 'ALL') {
+            return $this->parse_all_greeks($this->filter_loaded_summaries($results, 'option'), $symbolsNormalized);
+        }
+        return $this->parse_all_greeks($results, $symbolsNormalized);
     }
 
     public function parse_greeks(array $greeks, ?array $market = null): array {
         //
         //     {
-        //         "symbol" => "BTC-USD-114000-P",
-        //         "mark_price" => "10835.66892602",
-        //         "mark_iv" => "0.71781855",
-        //         "delta" => "-0.98726024",
-        //         "greeks" => array(
-        //             "delta" => "-0.9872602390817709",
-        //             "gamma" => "0.000004560958862297231",
-        //             "vega" => "227.11344863639806",
-        //             "rho" => "-302.0617972461581",
-        //             "vanna" => "0.06609830491614832",
-        //             "volga" => "925.9501532805552"
-        //         ),
-        //         "last_traded_price" => "10551.5",
-        //         "bid" => "10794.9",
-        //         "bid_iv" => "0.05",
-        //         "ask" => "10887.3",
-        //         "ask_iv" => "0.8783283",
-        //         "last_iv" => "0.05",
-        //         "volume_24h" => "0",
-        //         "total_volume" => "195240.72672261014",
-        //         "created_at" => 1747644009995,
-        //         "underlying_price" => "103164.79162649",
-        //         "open_interest" => "0",
-        //         "funding_rate" => "0.000004464241170536191",
-        //         "price_change_rate_24h" => "0.074915",
-        //         "future_funding_rate" => "0.0001"
+        //         "symbol": "BTC-USD-114000-P",
+        //         "mark_price": "10835.66892602",
+        //         "mark_iv": "0.71781855",
+        //         "delta": "-0.98726024",
+        //         "greeks": {
+        //             "delta": "-0.9872602390817709",
+        //             "gamma": "0.000004560958862297231",
+        //             "vega": "227.11344863639806",
+        //             "rho": "-302.0617972461581",
+        //             "vanna": "0.06609830491614832",
+        //             "volga": "925.9501532805552"
+        //         },
+        //         "last_traded_price": "10551.5",
+        //         "bid": "10794.9",
+        //         "bid_iv": "0.05",
+        //         "ask": "10887.3",
+        //         "ask_iv": "0.8783283",
+        //         "last_iv": "0.05",
+        //         "volume_24h": "0",
+        //         "total_volume": "195240.72672261014",
+        //         "created_at": 1747644009995,
+        //         "underlying_price": "103164.79162649",
+        //         "open_interest": "0",
+        //         "funding_rate": "0.000004464241170536191",
+        //         "price_change_rate_24h": "0.074915",
+        //         "future_funding_rate": "0.0001"
         //     }
         //
         $marketId = $this->safe_string($greeks, 'symbol');
-        $market = $this->safe_market($marketId, $market, null, 'option');
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market, null, 'option');
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($greeks, 'created_at');
         $greeksData = $this->safe_dict($greeks, 'greeks', array());
         return array(
@@ -2623,13 +3870,13 @@ class paradex extends Exchange {
             'datetime' => $this->iso8601($timestamp),
             'delta' => $this->safe_number($greeksData, 'delta'),
             'gamma' => $this->safe_number($greeksData, 'gamma'),
-            'theta' => null,
+            'theta' => $this->safe_number($greeksData, 'theta'),
             'vega' => $this->safe_number($greeksData, 'vega'),
             'rho' => $this->safe_number($greeksData, 'rho'),
             'vanna' => $this->safe_number($greeksData, 'vanna'),
             'volga' => $this->safe_number($greeksData, 'volga'),
-            'bidSize' => null,
-            'askSize' => null,
+            'bidSize' => $this->safe_number($greeks, 'bid_size'),
+            'askSize' => $this->safe_number($greeks, 'ask_size'),
             'bidImpliedVolatility' => $this->safe_number($greeks, 'bid_iv'),
             'askImpliedVolatility' => $this->safe_number($greeks, 'ask_iv'),
             'markImpliedVolatility' => $this->safe_number($greeks, 'mark_iv'),
@@ -2642,149 +3889,499 @@ class paradex extends Exchange {
         );
     }
 
-    public function fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array ()) {
-        return Async\async(function () use ($symbol, $since, $limit, $params) {
-            /**
-             * fetches historical funding $rate prices
-             *
-             * @see https://docs.paradex.trade/api/prod/markets/get-funding-data
-             *
-             * @param {string} $symbol unified $symbol of the $market to fetch the funding $rate history for
-             * @param {int} [$since] $timestamp in ms of the earliest funding $rate to fetch
-             * @param {int} [$limit] the maximum amount of funding $rate structures
-             * @param {array} [$params] extra parameters specific to the exchange API endpoint
-             * @param {int} [$params->until] $timestamp in ms of the latest funding $rate to fetch
-             * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-$rate-history-structure funding $rate structures~
-             */
-            if ($symbol === null) {
-                throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a $symbol argument');
-            }
-            Async\await($this->load_markets());
-            $market = $this->market($symbol);
-            $request = array(
-                'market' => $market['id'],
-            );
-            if ($limit !== null) {
-                $request['page_size'] = min ($limit, 5000); // api maximum 5000
-            } else {
-                $request['page_size'] = 1000; // max is 5000
-            }
-            if ($since !== null) {
-                $request['start_at'] = $since;
-            }
-            $until = $this->safe_integer($params, 'until');
-            if ($until !== null) {
-                $params = $this->omit($params, 'until');
-                $request['end_at'] = $until;
-            }
-            $response = Async\await($this->publicGetFundingData ($this->extend($request, $params)));
-            //
-            // {
-            //     "next" => "eyJmaWx0ZXIiMsIm1hcmtlciI6eyJtYXJrZXIiOiIxNjc1NjUwMDE3NDMxMTAxNjk5N=",
-            //     "prev" => "eyJmaWx0ZXIiOnsiTGltaXQiOjkwfSwidGltZSI6MTY4MTY3OTgzNzk3MTMwOTk1MywibWFya2VyIjp7Im1zMjExMD==",
-            //     "results" => array(
-            //          {
-            //              "market":"BTC-USD-PERP",
-            //              "funding_index":"20511.93608234044552",
-            //              "funding_premium":"-6.04646651485986656",
-            //              "funding_rate":"-0.00006992598926",
-            //              "funding_rate_8h":"",
-            //              "funding_period_hours":0,
-            //              "created_at":1764160327843
-            //          }
-            //     )
-            // }
-            //
-            $results = $this->safe_list($response, 'results', array());
-            $rates = array();
-            for ($i = 0; $i < count($results); $i++) {
-                $rate = $results[$i];
-                $timestamp = $this->safe_integer($rate, 'created_at');
-                $datetime = $this->iso8601($timestamp);
-                $rates[] = array(
-                    'info' => $rate,
-                    'symbol' => $market['symbol'],
-                    'fundingRate' => $this->safe_number($rate, 'funding_rate'),
-                    'timestamp' => $timestamp,
-                    'datetime' => $datetime,
-                );
-            }
-            $sorted = $this->sort_by($rates, 'timestamp');
-            return $this->filter_by_symbol_since_limit($sorted, $market['symbol'], $since, $limit);
-        }) ();
+    public function fetch_option(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_option(...))($symbol, $params);
     }
 
-    public function sign($path, $api = 'public', $method = 'GET', $params = array (), $headers = null, $body = null) {
-        $url = $this->implode_hostname($this->urls['api'][$this->version]) . '/' . $this->implode_params($path, $params);
-        $query = $this->omit($params, $this->extract_params($path));
-        if ($api === 'public') {
-            if ($query) {
+    private function do_fetch_option(string $symbol, $params = array()) {
+        /**
+         * fetches option $data that is commonly found in an option $chain
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+         *
+         * @param {string} $symbol unified $market $symbol
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} an ~@link https://docs.ccxt.com/?id=option-$chain-structure option $chain structure~
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $market = $this->market($symbol);
+        if ($market['option'] !== true) {
+            throw new BadSymbol($this->id . ' fetchOption() supports option markets only');
+        }
+        $request = array(
+            'market' => $market['id'],
+        );
+        $response = Async\await($this->publicGetMarketsSummary($this->extend($request, $params)));
+        //
+        //     {
+        //         "results": [
+        //             {
+        //                 "symbol": "BTC-USD-25JUN27-86000-C",
+        //                 "mark_price": "10200.41688775",
+        //                 "mark_iv": "0.38613775",
+        //                 "delta": "0.56444713",
+        //                 "greeks": { "delta": "0.5644471336358705", "gamma": "0.000015727298531837943", "vega": "278.58404031445025", "theta": "-28.10779287090323", "rho": "-70.27668935000763", "vanna": "-0.0018540944752723594", "volga": "-0.1676414184328563" },
+        //                 "last_traded_price": "",
+        //                 "bid": "9724.82",
+        //                 "bid_size": "1",
+        //                 "bid_iv": "0.36986",
+        //                 "ask": "10717.12",
+        //                 "ask_size": "1",
+        //                 "ask_iv": "0.4054928",
+        //                 "volume_24h": "0",
+        //                 "total_volume": "0",
+        //                 "created_at": 1792183389215,
+        //                 "underlying_price": "81598.69900987",
+        //                 "open_interest": "0",
+        //                 "funding_rate": "",
+        //                 "price_change_rate_24h": "-0.047715",
+        //                 "future_funding_rate": "0.00009503",
+        //                 "forward_rate": "0.05324806",
+        //                 "risk_free_rate": "0"
+        //             }
+        //         ]
+        //     }
+        //
+        $data = $this->safe_list($response, 'results', array());
+        $chain = $this->safe_dict($data, 0, array());
+        return $this->parse_option($chain, null, $market);
+    }
+
+    public function fetch_option_chain(string $code, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_option_chain(...))($code, $params);
+    }
+
+    private function do_fetch_option_chain(string $code, $params = array()) {
+        /**
+         * fetches $data for an underlying asset that is commonly found in an option chain
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/get-markets-summary
+         *
+         * @param {string} $code base currency to fetch an option chain for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a list of ~@link https://docs.ccxt.com/?id=option-chain-structure option chain structures~
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        // the summary takes one market or all of them, so the chain is cut from the whole venue
+        $request = array(
+            'market' => 'ALL',
+        );
+        $response = Async\await($this->publicGetMarketsSummary($this->extend($request, $params)));
+        $data = $this->safe_list($response, 'results', array());
+        $result = array();
+        $prefix = $code . '-';
+        for ($i = 0; $i < count($data); $i++) {
+            $marketId = $this->safe_string($data[$i], 'symbol', '');
+            // the id starts with the base, so the other underlyings are skipped before the market is resolved
+            if (str_starts_with($marketId, $prefix)) {
+                // options left out by options.fetchMarkets.types are rebuilt from their id
+                $market = $this->safe_market($marketId);
+                if ($market['option'] === true) {
+                    $optionSymbol = $this->safe_string($market, 'symbol', '');
+                    $result[$optionSymbol] = $this->parse_option($this->safe_dict($data, $i, array()), null, $market);
+                }
+            }
+        }
+        return $result;
+    }
+
+    public function parse_option(array $chain, ?array $currency = null, ?array $market = null): array {
+        //
+        //     {
+        //         "symbol": "BTC-USD-25JUN27-86000-C",
+        //         "mark_price": "10200.41688775",
+        //         "mark_iv": "0.38613775",
+        //         "last_traded_price": "",
+        //         "bid": "9724.82",
+        //         "bid_size": "1",
+        //         "bid_iv": "0.36986",
+        //         "ask": "10717.12",
+        //         "ask_size": "1",
+        //         "ask_iv": "0.4054928",
+        //         "volume_24h": "0",
+        //         "created_at": 1792183389215,
+        //         "underlying_price": "81598.69900987",
+        //         "open_interest": "0",
+        //         "price_change_rate_24h": "-0.047715"
+        //     }
+        //
+        $marketId = $this->safe_string($chain, 'symbol');
+        $marketResolved = $this->safe_market($marketId, $market, null, 'option');
+        $timestamp = $this->safe_integer($chain, 'created_at');
+        $bid = $this->safe_string($chain, 'bid');
+        $ask = $this->safe_string($chain, 'ask');
+        $mid = null;
+        if (($bid !== null) && ($ask !== null)) {
+            $mid = Precise::string_div(Precise::string_add($bid, $ask), '2');
+        }
+        $percentage = $this->safe_string($chain, 'price_change_rate_24h');
+        if ($percentage !== null) {
+            $percentage = Precise::string_mul($percentage, '100');
+        }
+        return array(
+            'info' => $chain,
+            'currency' => $marketResolved['base'],
+            'symbol' => $marketResolved['symbol'],
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
+            'impliedVolatility' => $this->safe_number($chain, 'mark_iv'),
+            'openInterest' => $this->safe_number($chain, 'open_interest'),
+            'bidPrice' => $this->parse_number($bid),
+            'askPrice' => $this->parse_number($ask),
+            'midPrice' => $this->parse_number($mid),
+            'markPrice' => $this->safe_number($chain, 'mark_price'),
+            'lastPrice' => $this->safe_number($chain, 'last_traded_price'),
+            'underlyingPrice' => $this->safe_number($chain, 'underlying_price'),
+            'change' => null,
+            'percentage' => $this->parse_number($percentage),
+            'baseVolume' => null,
+            'quoteVolume' => $this->safe_number($chain, 'volume_24h'),
+        );
+    }
+
+    public function fetch_funding_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_funding_history(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_fetch_funding_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * fetch the history of funding payments paid and received on this account
+         *
+         * @see https://docs.paradex.trade/api/prod/account/get-funding
+         *
+         * @param {string} $symbol unified $market $symbol
+         * @param {int} [$since] the earliest time in ms to fetch funding history for
+         * @param {int} [$limit] the maximum number of funding history structures to retrieve
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->cursor] returns the $next paginated page
+         * @param {int} [$params->until] the latest time in ms to fetch entries for
+         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structures~
+         */
+        if ($symbol === null) {
+            throw new ArgumentsRequired($this->id . ' fetchFundingHistory() requires a symbol argument');
+        }
+        Async\await($this->authenticate_rest());
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingHistory', 'paginate', false);
+        if ($paginate) {
+            return Async\await($this->fetch_paginated_call_cursor('fetchFundingHistory', $symbol, $since, $limit, $paramsPaginate, 'next', 'cursor', null, 100));
+        }
+        $market = $this->market($symbol);
+        $request = array(
+            'market' => $market['id'],
+        );
+        if ($limit !== null) {
+            $request['page_size'] = min($limit, 5000);
+        } else {
+            $request['page_size'] = 100;
+        }
+        if ($since !== null) {
+            $request['start_at'] = $since;
+        }
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end_at', $request, $paramsPaginate);
+        $response = Async\await($this->privateGetFundingPayments($this->extend($requestUntil, $paramsUntil)));
+        //
+        // {
+        //     "next": "eyJmaWx0ZXIiMsIm1hcmtlciI6eyJtYXJrZXIiOiIxNjc1NjUwMDE3NDMxMTAxNjk5N=",
+        //     "prev": "eyJmaWx0ZXIiOnsiTGltaXQiOjkwfSwidGltZSI6MTY4MTY3OTgzNzk3MTMwOTk1MywibWFya2VyIjp7Im1zMjExMD==",
+        //     "results": [
+        //         {
+        //             "account": "string",
+        //             "created_at": 1681375481000,
+        //             "fill_id": "8615262148007718462",
+        //             "id": "1681375578221101699352320000",
+        //             "index": "-2819.53434361",
+        //             "market": "BTC-USD-PERP",
+        //             "payment": "34.4490622"
+        //         }
+        //     ]
+        // }
+        //
+        $results = $this->safe_list($response, 'results', array());
+        // the cursor pagination reads the next page cursor from the parsed entries
+        $next = $this->safe_string($response, 'next');
+        $tagged = array();
+        for ($i = 0; $i < count($results); $i++) {
+            $tagged[] = $this->extend($results[$i], array( 'next' => $next ));
+        }
+        return $this->parse_incomes($tagged, $market, $since, $limit);
+    }
+
+    public function parse_income(array $income, ?array $market = null): array {
+        //
+        //     {
+        //         "account": "string",
+        //         "created_at": 1681375481000,
+        //         "fill_id": "8615262148007718462",
+        //         "id": "1681375578221101699352320000",
+        //         "index": "-2819.53434361",
+        //         "market": "BTC-USD-PERP",
+        //         "payment": "34.4490622"
+        //     }
+        //
+        $marketId = $this->safe_string($income, 'market');
+        $marketResolved = $this->safe_market($marketId, $market);
+        $timestamp = $this->safe_integer($income, 'created_at');
+        return array(
+            'info' => $income,
+            'symbol' => $marketResolved['symbol'],
+            'code' => $marketResolved['settle'],
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
+            'id' => $this->safe_string($income, 'id'),
+            'amount' => $this->safe_number($income, 'payment'),
+        );
+    }
+
+    public function fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_funding_rate_history(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * fetches historical funding $rate prices
+         *
+         * @see https://docs.paradex.trade/api/prod/markets/get-funding-data
+         *
+         * @param {string} $symbol unified $symbol of the $market to fetch the funding $rate history for
+         * @param {int} [$since] $timestamp in ms of the earliest funding $rate to fetch
+         * @param {int} [$limit] the maximum amount of funding $rate structures
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params->until] $timestamp in ms of the latest funding $rate to fetch
+         * @param {boolean} [$params->paginate] default false, when true will automatically $paginate by calling this endpoint multiple times, back from $until (default now) to $since, which is required. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-$params)
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-$rate-history-structure funding $rate structures~
+         */
+        if ($symbol === null) {
+            throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
+        }
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
+        $rowSpacing = 5000; // the venue records a funding rate observation every five seconds
+        if ($paginate) {
+            if ($since === null) {
+                throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a since argument when paginate is true');
+            }
+            // the pages run newest first from end_at and the cursor keeps the start_at filter, so they stop at since,
+            // end_at is set to as many full pages from since as the calls allow, so the rows begin at since
+            list($paginationCalls, $paramsCalls) = $this->handle_option_integer_and_params($paramsPaginate, 'fetchFundingRateHistory', 'paginationCalls', 10);
+            $until = $this->safe_integer($paramsCalls, 'until');
+            $pageSpan = $this->parse_to_int($paginationCalls * 25000000); // 5000 rows per page * 5000ms rowSpacing
+            $sinceEnd = $this->sum($since, $pageSpan);
+            $endAt = $this->milliseconds();
+            if ($sinceEnd < $endAt) {
+                $endAt = $sinceEnd;
+            }
+            if ($until !== null) {
+                $endAt = $until;
+            }
+            $paramsEndAt = $this->extend($this->omit($paramsPaginate, 'until'), array( 'end_at' => $endAt ));
+            // the cursor helper returns the newest rows first, the limit is applied once they are oldest first
+            $pages = Async\await($this->fetch_paginated_call_cursor('fetchFundingRateHistory', $symbol, $since, null, $paramsEndAt, 'next', 'cursor', null, 5000));
+            $sortedPages = $this->sort_by($pages, 'timestamp');
+            return $this->filter_by_since_limit($sortedPages, $since, $limit);
+        }
+        $market = $this->market($symbol);
+        $request = array(
+            'market' => $market['id'],
+        );
+        $pageSize = 1000;
+        if ($limit !== null) {
+            $pageSize = min($limit, 5000); // api maximum 5000
+        }
+        $request['page_size'] = $pageSize;
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end_at', $request, $paramsPaginate);
+        if ($since !== null) {
+            $requestUntil['start_at'] = $since;
+            // a page holds the newest rows of its range, so a range wider than one page would return the latest
+            // rows and skip since, the range is cut to one page of rows from since
+            $pageWindowEnd = $this->sum($this->parse_to_int($since), $pageSize * $rowSpacing);
+            $pageEndAt = $this->safe_integer($requestUntil, 'end_at', $pageWindowEnd);
+            if (($this->safe_integer($requestUntil, 'end_at') === null) || ($pageEndAt > $pageWindowEnd)) {
+                $requestUntil['end_at'] = $pageWindowEnd;
+            }
+        }
+        $response = Async\await($this->publicGetFundingData($this->extend($requestUntil, $paramsUntil)));
+        //
+        // {
+        //     "next": "eyJmaWx0ZXIiMsIm1hcmtlciI6eyJtYXJrZXIiOiIxNjc1NjUwMDE3NDMxMTAxNjk5N=",
+        //     "prev": "eyJmaWx0ZXIiOnsiTGltaXQiOjkwfSwidGltZSI6MTY4MTY3OTgzNzk3MTMwOTk1MywibWFya2VyIjp7Im1zMjExMD==",
+        //     "results": [
+        //          {
+        //              "market":"BTC-USD-PERP",
+        //              "funding_index":"20511.93608234044552",
+        //              "funding_premium":"-6.04646651485986656",
+        //              "funding_rate":"-0.00006992598926",
+        //              "funding_rate_8h":"",
+        //              "funding_period_hours":0,
+        //              "created_at":1764160327843
+        //          }
+        //     ]
+        // }
+        //
+        // every row is one observation of a rate quoted for a whole funding period,
+        // not a settled payment: paradex accrues it into funding_index each second
+        // and records an observation every five seconds, so the series cannot be summed
+        $results = $this->safe_list($response, 'results', array());
+        $next = $this->safe_string($response, 'next');
+        $rates = array();
+        for ($i = 0; $i < count($results); $i++) {
+            $rate = $this->extend(array(), $results[$i]);
+            if ($next !== null) {
+                $rate['next'] = $next; // the cursor helper reads it from info, the last page has none
+            }
+            $timestamp = $this->safe_integer($rate, 'created_at');
+            $datetime = $this->iso8601($timestamp);
+            $rates[] = array(
+                'info' => $rate,
+                'symbol' => $market['symbol'],
+                'fundingRate' => $this->safe_number($rate, 'funding_rate'),
+                'timestamp' => $timestamp,
+                'datetime' => $datetime,
+            );
+        }
+        $sorted = $this->sort_by($rates, 'timestamp');
+        return $this->filter_by_symbol_since_limit($sorted, $this->safe_string($market, 'symbol'), $since, $limit);
+    }
+
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
+        $version = $this->version;
+        $pathValue = $path;
+        if (mb_strpos($path, 'v2/') === 0) {
+            $pathValue = str_replace('v2/', '', $path);
+        }
+        if (mb_strpos($path, 'v2/') === 0) {
+            $version = 'v2';
+        }
+        $baseApiUrl = $this->safe_string($this->urls['api'], $version);
+        if ($baseApiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $this->implode_hostname($baseApiUrl) . '/' . $this->implode_params($pathValue, $params);
+        $query = $this->omit($params, $this->extract_params($pathValue));
+        if ($apiName === 'public') {
+            if (count($query) > 0) {
                 $url .= '?' . $this->urlencode($query);
             }
-        } elseif ($api === 'private') {
-            $headers = array(
+        } elseif ($apiName === 'private') {
+            $privateHeaders = array(
                 'Accept' => 'application/json',
                 'PARADEX-PARTNER' => $this->safe_string($this->options, 'broker', 'CCXT'),
             );
-            // TODO => optimize
-            if ($path === 'auth') {
-                $headers['PARADEX-STARKNET-ACCOUNT'] = $query['account'];
-                $headers['PARADEX-STARKNET-SIGNATURE'] = $query['signature'];
-                $headers['PARADEX-TIMESTAMP'] = (string) $query['timestamp'];
-                $headers['PARADEX-SIGNATURE-EXPIRATION'] = (string) $query['expiration'];
-            } elseif ($path === 'onboarding') {
-                $headers['PARADEX-ETHEREUM-ACCOUNT'] = $this->walletAddress;
-                $headers['PARADEX-STARKNET-ACCOUNT'] = $query['account'];
-                $headers['PARADEX-STARKNET-SIGNATURE'] = $query['signature'];
-                $headers['PARADEX-TIMESTAMP'] = (string) $this->nonce();
-                $headers['Content-Type'] = 'application/json';
-                $body = $this->json(array(
-                    'public_key' => $query['public_key'],
+            $privateBody = null;
+            // TODO: optimize
+            if ($pathValue === 'auth') {
+                $privateHeaders['PARADEX-STARKNET-ACCOUNT'] = $this->safe_string($query, 'account');
+                $privateHeaders['PARADEX-STARKNET-SIGNATURE'] = $this->safe_string($query, 'signature');
+                $privateHeaders['PARADEX-TIMESTAMP'] = $this->safe_string($query, 'timestamp');
+                $privateHeaders['PARADEX-SIGNATURE-EXPIRATION'] = $this->safe_string($query, 'expiration');
+            } elseif ($pathValue === 'onboarding') {
+                $privateHeaders['PARADEX-ETHEREUM-ACCOUNT'] = $this->walletAddress;
+                $privateHeaders['PARADEX-STARKNET-ACCOUNT'] = $this->safe_string($query, 'account');
+                $privateHeaders['PARADEX-STARKNET-SIGNATURE'] = $this->safe_string($query, 'signature');
+                $privateHeaders['PARADEX-TIMESTAMP'] = $this->number_to_string($this->nonce());
+                $privateHeaders['Content-Type'] = 'application/json';
+                $privateBody = $this->json(array(
+                    'public_key' => $this->safe_string($query, 'public_key'),
                 ));
             } else {
-                $token = $this->options['authToken'];
-                $headers['Authorization'] = 'Bearer ' . $token;
-                if ($method === 'POST') {
-                    $headers['Content-Type'] = 'application/json';
-                    $body = $this->json($query);
+                $token = $this->safe_string($this->options, 'authToken');
+                if ($token === null) {
+                    throw new AuthenticationError($this->id . ' sign() requires an authToken, call authenticateRest() first');
+                }
+                $privateHeaders['Authorization'] = 'Bearer ' . $token;
+                if (($method === 'POST') || ($method === 'PUT') || (($method === 'DELETE') && ($pathValue === 'orders/batch'))) {
+                    $privateHeaders['Content-Type'] = 'application/json';
+                    $privateBody = $this->json($query);
                 } else {
                     $url = $url . '?' . $this->urlencode($query);
                 }
             }
-            // $headers = array(
-            //     'Accept' => 'application/json',
-            //     'Authorization' => 'Bearer ' . $this->apiKey,
-            // );
-            // if ($method === 'POST') {
-            //     $body = $this->json($query);
-            //     $headers['Content-Type'] = 'application/json';
+            // headers = {
+            //     'Accept': 'application/json',
+            //     'Authorization': 'Bearer ' + this.apiKey,
+            // };
+            // if (method === 'POST') {
+            //     body = this.json (query);
+            //     headers['Content-Type'] = 'application/json';
             // } else {
-            //     if ($query) {
-            //         $url .= '?' . $this->urlencode($query);
+            //     if (Object.keys (query).length) {
+            //         url += '?' + this.urlencode (query);
             //     }
             // }
+            $bodyResolved = $privateBody;
+            return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $privateHeaders );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, $response, $requestHeaders, $requestBody) {
-        if (!$response) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
+        if ($response === null) {
             return null; // fallback to default error handler
         }
         //
         //     {
-        //         "data" => null,
-        //         "error" => "NOT_ONBOARDED",
-        //         "message" => "User has never called /onboarding endpoint"
+        //         "data": null,
+        //         "error": "NOT_ONBOARDED",
+        //         "message": "User has never called /onboarding endpoint"
+        //     }
+        //
+        //     {
+        //         "error": "INVALID_REQUEST_PARAMETER",
+        //         "message": "market: FOO-USD-PERP does not exist.",
+        //         "data": { "market": "FOO-USD-PERP does not exist." }
+        //     }
+        //
+        //     {
+        //         "message": "missing or malformed jwt"
         //     }
         //
         $errorCode = $this->safe_string($response, 'error');
-        if ($errorCode !== null) {
-            $feedback = $this->id . ' ' . $body;
-            $this->throw_broadly_matched_exception($this->exceptions['broad'], $body, $feedback);
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);
-            throw new ExchangeError($feedback); // unknown message
+        $message = $this->safe_string($response, 'message');
+        if (($errorCode === null) && ($code === 400)) {
+            //
+            // a batch where every order was rejected, errors are index-aligned with the request
+            //
+            //     {
+            //         "errors": [ { "error": "DUPLICATED_CLIENT_ID", "message": "..." } ],
+            //         "orders": [ null ]
+            //     }
+            //
+            $batchErrors = $this->safe_list($response, 'errors', array());
+            for ($i = 0; $i < count($batchErrors); $i++) {
+                $batchErrorCode = $this->safe_string($batchErrors[$i], 'error');
+                if ($batchErrorCode !== null) {
+                    $errorCode = $batchErrorCode;
+                    $message = $this->safe_string($batchErrors[$i], 'message');
+                    break;
+                }
+            }
         }
-        return null;
+        $feedback = $this->id . ' ' . $body;
+        if ($errorCode === null) {
+            if (($code >= 400) && ($message !== null)) {
+                $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
+            }
+            return null; // fallback to default error handler
+        }
+        // the broad patterns read the message of a validation failure only, other codes carry free text that could match them by accident
+        if (($errorCode === 'INVALID_REQUEST_PARAMETER') && ($message !== null)) {
+            // an unknown market fails the validation of the market field, "market: FOO-USD-PERP does not exist."
+            if ((mb_strpos($message, 'market') === 0) && (mb_strpos($message, 'does not exist') !== false)) {
+                throw new BadSymbol($feedback);
+            }
+            $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
+        }
+        $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);
+        throw new ExchangeError($feedback); // unknown message
     }
 }
