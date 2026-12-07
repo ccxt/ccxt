@@ -99,7 +99,9 @@ so build it without a token.
   answer.
   - Error tracking: `onRequestError` in `src/instrumentation.ts` (Server Components, route
     handlers, Server Actions; only the method and route path go with it), uncaught
-    exceptions and unhandled rejections, and failed health-monitor sweeps.
+    exceptions and unhandled rejections, and failed health-monitor sweeps. Each goes with its
+    class and stack frames only: a `beforeSend` hook replaces the error message with the class
+    name, since a message can quote paths or upstream text.
   - Logs: warn/error records in PostHog Logs with `service.name` `ccxt-docs` (native
     `posthog-node` logs, no OpenTelemetry packages).
   - LLM analytics: one `$ai_generation` per Ask-AI request (`src/app/api/chat/route.ts`):

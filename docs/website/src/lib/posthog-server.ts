@@ -5,7 +5,7 @@
 // Privacy, the same bar as the hosted MCP server: no IP addresses, no API keys or other
 // secrets, no question or answer text. Every event is personless ($process_person_profile:
 // false, no distinct id), and GeoIP is off (posthog-node default).
-import type { PostHog } from 'posthog-node';
+import type { EventMessage, PostHog } from 'posthog-node';
 
 const TOKEN = process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN ?? '';
 const HOST = (process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://eu.i.posthog.com').replace(/\/+$/, '');
@@ -13,6 +13,23 @@ const HOST = (process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://eu.i.posthog.com'
 export const serverAnalyticsEnabled = TOKEN.length > 0 && process.env.NEXT_RUNTIME !== 'edge';
 
 type Properties = Record<string, string | number | boolean | null | undefined>;
+
+// Exceptions leave with their class and stack frames only. posthog-node sends `error.message`
+// as $exception_list[].value, and a message can quote file paths, upstream response text or
+// request input, so it is replaced by the class name here, for explicit captures and for
+// autocaptured uncaught exceptions alike.
+function stripExceptionMessages(event: EventMessage): EventMessage {
+  if (event.event !== '$exception' || !event.properties) return event;
+  const properties: Record<string, unknown> = { ...event.properties };
+  if (Array.isArray(properties.$exception_list)) {
+    properties.$exception_list = properties.$exception_list.map((entry: Record<string, unknown>) => ({
+      ...entry,
+      value: typeof entry?.type === 'string' ? entry.type : 'Error',
+    }));
+  }
+  delete properties.$exception_message;
+  return { ...event, properties };
+}
 
 // one client per process, also across dev hot reloads
 declare global {
@@ -31,6 +48,7 @@ function client(): Promise<PostHog | null> {
           flushInterval: 5000,
           // uncaught exceptions and unhandled rejections in the server process
           enableExceptionAutocapture: true,
+          beforeSend: stripExceptionMessages,
           // PostHog Logs (OTLP records, no OpenTelemetry packages)
           logs: { serviceName: 'ccxt-docs', environment: process.env.NODE_ENV ?? 'production' },
         }),

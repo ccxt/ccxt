@@ -175,7 +175,8 @@ docs site (`docs/website`, README "Analytics"). Everything is off unless the bui
   direct request would (PostHog needs it for GeoIP and the cookieless visitor hash; the
   project setting above drops it).
 - **Server** (`lib/posthog-server.ts`, `posthog-node`): exceptions from route handlers and
-  `onRequestError` (`instrumentation.ts`) plus uncaught ones, warn/error records in PostHog
+  `onRequestError` (`instrumentation.ts`) plus uncaught ones (class and stack frames only:
+  a `beforeSend` hook replaces the error message with the class name), warn/error records in PostHog
   Logs (`service.name` `ccxt-playground`, native `posthog-node` logs, no OpenTelemetry
   packages), and these events:
 

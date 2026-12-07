@@ -8,13 +8,30 @@
 // ($process_person_profile: false, no distinct id), and GeoIP is off (posthog-node default).
 // Requests leave through the egress proxy like every other outbound call; the deploy adds
 // the PostHog host to its allowlist only when analytics is on.
-import type { PostHog } from "posthog-node";
+import type { EventMessage, PostHog } from "posthog-node";
 import { analyticsEnabled, POSTHOG_HOST, POSTHOG_TOKEN } from "./analytics";
 
 export const serverAnalyticsEnabled =
   analyticsEnabled && process.env.POSTHOG_DISABLED !== "1" && process.env.NEXT_RUNTIME !== "edge";
 
 type Properties = Record<string, string | number | boolean | null | string[] | undefined>;
+
+// Exceptions leave with their class and stack frames only. posthog-node sends `error.message`
+// as $exception_list[].value, and a message can quote file paths, upstream response text or
+// request input, so it is replaced by the class name here, for explicit captures and for
+// autocaptured uncaught exceptions alike.
+function stripExceptionMessages(event: EventMessage): EventMessage {
+  if (event.event !== "$exception" || !event.properties) return event;
+  const properties: Record<string, unknown> = { ...event.properties };
+  if (Array.isArray(properties.$exception_list)) {
+    properties.$exception_list = properties.$exception_list.map((entry: Record<string, unknown>) => ({
+      ...entry,
+      value: typeof entry?.type === "string" ? entry.type : "Error",
+    }));
+  }
+  delete properties.$exception_message;
+  return { ...event, properties };
+}
 
 // one client per process, also across dev hot reloads
 declare global {
@@ -33,6 +50,7 @@ function client(): Promise<PostHog | null> {
           flushInterval: 5000,
           // uncaught exceptions and unhandled rejections in the server process
           enableExceptionAutocapture: true,
+          beforeSend: stripExceptionMessages,
           // PostHog Logs (OTLP records, no OpenTelemetry packages): service.name for the Logs UI
           logs: { serviceName: "ccxt-playground", environment: process.env.NODE_ENV ?? "production" },
         }),

@@ -102,19 +102,40 @@ export function posthogLog(level, message, attributes = {}) {
 
 // Pulls token usage out of an OpenAI-compatible response: the `usage` object of a JSON body
 // or of the last SSE `data:` chunk that carries one (OpenRouter sends it at the end of a
-// stream). Only the numbers are kept.
+// stream). Only the numbers are kept. The object is found by brace depth, not a regex:
+// OpenRouter's usage nests prompt_tokens_details, completion_tokens_details and cost_details.
+// Braces inside JSON strings are skipped. An object cut off at the end of `text` is left for
+// the next chunk, which the caller's tail buffer re-scans.
 function usageFrom(text, usage) {
-  const pattern = /"usage"\s*:\s*\{[^{}]*\}/g;
+  const pattern = /"usage"\s*:\s*\{/g;
   let match;
   while ((match = pattern.exec(text)) !== null) {
+    const start = match.index + match[0].length - 1;
+    let depth = 0;
+    let inString = false;
+    let end = -1;
+    for (let i = start; i < text.length; i++) {
+      const ch = text[i];
+      if (inString) {
+        if (ch === '\\') i++;
+        else if (ch === '"') inString = false;
+      } else if (ch === '"') inString = true;
+      else if (ch === '{') depth++;
+      else if (ch === '}' && --depth === 0) {
+        end = i;
+        break;
+      }
+    }
+    if (end === -1) return;
     try {
-      const parsed = JSON.parse(`{${match[0]}}`).usage;
+      const parsed = JSON.parse(text.slice(start, end + 1));
       if (typeof parsed.prompt_tokens === 'number') usage.input = parsed.prompt_tokens;
       if (typeof parsed.completion_tokens === 'number') usage.output = parsed.completion_tokens;
       if (typeof parsed.cost === 'number') usage.cost = parsed.cost;
     } catch {
-      // a usage object split across chunks: the tail buffer catches it on the next chunk
+      // not JSON after all (a "usage" key inside a string): skip it
     }
+    pattern.lastIndex = end + 1;
   }
 }
 
