@@ -1925,7 +1925,7 @@ export default class polymarket extends Exchange {
      * @param {boolean} [params.negRisk] whether params.conditionIds are negative-risk markets, default false
      * @param {string} [params.version] the protocol of params.conditionIds, 'v1' (default) or 'v2'
      * @param {boolean} [params.approve] also approve the redeeming contract for the wallet's outcome tokens in the same transaction, default false
-     * @param {int} [params.maxConditions] the most markets to redeem in this transaction, defaults to options.redeemBatchSize (20); the rest is counted in the result's remaining
+     * @param {int} [params.maxConditions] the most markets to redeem in this transaction, defaults to options.redeemBatchSize (20); skipped markets do not count towards it, and the markets not yet looked at are counted in the result's remaining
      * @param {int} [params.signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
      * @param {string} [params.funder] the wallet that holds the positions; defaults to options.funder or walletAddress
      * @param {string} [params.metadata] a note stored with the relayer transaction
@@ -1974,10 +1974,15 @@ export default class polymarket extends Exchange {
         const targetsLength = targets.length;
         const calls: List = [];
         const submitted: string[] = [];
+        // the cap counts markets that are actually redeemed: a skipped market does not use up a slot.
+        // examined is how many targets were looked at, so the rest is what a later call still has to do
+        let examined = 0;
         for (let i = 0; i < targetsLength; i++) {
-            if (i >= maxConditions) {
+            const submittedCount = submitted.length;
+            if (submittedCount >= maxConditions) {
                 break;
             }
+            examined = this.sum (examined, 1);
             const target = targets[i];
             const targetId: string = this.safeString (target, 'conditionId', '');
             if (this.safeString (target, 'version') === 'v2') {
@@ -2014,6 +2019,7 @@ export default class polymarket extends Exchange {
             submitted.push (targetId);
         }
         const submittedLength = submitted.length;
+        const remaining = targetsLength - examined;
         if (submittedLength === 0) {
             return {
                 'info': undefined,
@@ -2021,7 +2027,7 @@ export default class polymarket extends Exchange {
                 'status': undefined,
                 'conditionIds': submitted,
                 'skipped': skipped,
-                'remaining': 0,
+                'remaining': remaining,
             };
         }
         const response = await this.submitRelayerCalls (calls, walletAddr, sigType, 'Redeem positions', params);
@@ -2034,7 +2040,7 @@ export default class polymarket extends Exchange {
             'status': this.safeString (response, 'state'),
             'conditionIds': submitted,
             'skipped': skipped,
-            'remaining': targetsLength - submittedLength,
+            'remaining': remaining,
         };
     }
 
