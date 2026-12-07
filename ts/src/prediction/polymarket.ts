@@ -1907,12 +1907,7 @@ export default class polymarket extends Exchange {
         }
         const result = await this.redeemPositions ([ outcome ], params);
         if (this.safeString (result, 'id') === undefined) {
-            const skipped = this.safeList (result, 'skipped', []);
-            const skippedLength = skipped.length;
-            if (skippedLength > 0) {
-                throw new NotSupported (this.id + ' redeemPosition() cannot redeem ' + outcome + ': ' + this.json (skipped));
-            }
-            throw new BadRequest (this.id + ' redeemPosition() found nothing to claim for ' + outcome + ' (the market is unresolved, the position lost, or it was already redeemed)');
+            throw new BadRequest (this.id + ' redeemPosition() found nothing to claim for this outcome (the market is unresolved, the position lost, it was already redeemed, or it was skipped): ' + this.json (result));
         }
         return result;
     }
@@ -1954,42 +1949,67 @@ export default class polymarket extends Exchange {
         }
         const approve = this.safeBool (params, 'approve', false);
         const maxConditions = this.safeInteger (params, 'maxConditions', this.safeInteger (this.options, 'redeemBatchSize', 20));
-        const directIds = this.safeList (params, 'conditionIds');
-        let targets: Dict[] = [];
-        let skipped: any[] = [];
-        if (directIds !== undefined) {
+        // typed lists filled by push: the typed transpilers lose the element type on a reassignment
+        const directIds: string[] = this.safeList (params, 'conditionIds', []);
+        const directIdsLength = directIds.length;
+        const targets: Dict[] = [];
+        const skipped: Dict[] = [];
+        if (directIdsLength > 0) {
             const directNegRisk = this.safeBool (params, 'negRisk', false);
             const directVersion = this.safeString (params, 'version', 'v1');
-            for (let i = 0; i < directIds.length; i++) {
+            for (let i = 0; i < directIdsLength; i++) {
                 targets.push ({ 'conditionId': directIds[i], 'negRisk': directNegRisk, 'version': directVersion });
             }
         } else {
             const found = await this.fetchRedeemableConditions (holder, outcomes);
-            targets = this.safeList (found, 'targets', []) as Dict[];
-            skipped = this.safeList (found, 'skipped', []) as any[];
+            const foundTargets: Dict[] = this.safeList (found, 'targets', []);
+            for (let i = 0; i < foundTargets.length; i++) {
+                targets.push (foundTargets[i]);
+            }
+            const foundSkipped: Dict[] = this.safeList (found, 'skipped', []);
+            for (let i = 0; i < foundSkipped.length; i++) {
+                skipped.push (foundSkipped[i]);
+            }
         }
         const targetsLength = targets.length;
-        let calls: Dict[] = [];
+        const calls: List = [];
         const submitted: string[] = [];
         for (let i = 0; i < targetsLength; i++) {
             if (i >= maxConditions) {
                 break;
             }
             const target = targets[i];
-            const targetId = this.safeString (target, 'conditionId') as string;
+            const targetId: string = this.safeString (target, 'conditionId', '');
             if (this.safeString (target, 'version') === 'v2') {
                 // a protocol v2 redemption names the exact token amount, read from the chain
-                const v2Calls = await this.buildRedeemCallsV2 (targetId, walletAddr, approve);
-                // an empty result means the wallet holds nothing: compare the typed list's length
-                const callsBefore = calls.length;
-                calls = this.arrayConcat (calls, v2Calls);
-                const callsAfter = calls.length;
-                if (callsAfter === callsBefore) {
+                const v2Calls: List = await this.buildRedeemCallsV2 (targetId, walletAddr);
+                const v2CallsLength = v2Calls.length;
+                if (v2CallsLength === 0) {
                     skipped.push ({ 'conditionId': targetId, 'reason': 'the wallet holds no tokens of this market' });
                     continue;
                 }
+                if (approve) {
+                    // the router moves the wallet's positions out of the position manager
+                    const v2Approval = this.buildApprovalCall (this.safeString (this.options, 'positionManager', ''), this.safeString (this.options, 'protocolV2Router', ''));
+                    calls.push (v2Approval);
+                }
+                for (let j = 0; j < v2CallsLength; j++) {
+                    const v2Call = this.safeDict (v2Calls, j, {});
+                    calls.push (v2Call);
+                }
             } else {
-                calls = this.arrayConcat (calls, this.buildRedeemCalls (targetId, this.safeBool (target, 'negRisk', false), approve));
+                let adapterKey = 'ctfCollateralAdapter';
+                if (this.safeBool (target, 'negRisk', false)) {
+                    adapterKey = 'negRiskCtfCollateralAdapter';
+                }
+                const adapterAddr: string = this.safeString (this.options, adapterKey, '');
+                if (approve) {
+                    // the adapter moves the wallet's outcome tokens out of the conditional tokens contract
+                    const v1Approval = this.buildApprovalCall (this.safeString (this.options, 'conditionalTokensAddress', ''), adapterAddr);
+                    calls.push (v1Approval);
+                }
+                const v1Call = this.buildRedeemCall (targetId, adapterAddr);
+                calls.push (v1Call);
             }
             submitted.push (targetId);
         }
@@ -2031,7 +2051,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters: nonce, deadline, metadata
      * @returns {object} the raw relayer response
      */
-    async submitRelayerCalls (calls: Dict[], walletAddr: string, sigType: Int, defaultMetadata: string, params: Dict = {}): Promise<Dict> {
+    async submitRelayerCalls (calls: List, walletAddr: string, sigType: Int, defaultMetadata: string, params: Dict = {}): Promise<Dict> {
         const signerAddr = this.ethChecksumAddress (this.ethGetAddressFromPrivateKey (this.privateKey));
         const relayerType = (sigType === 3) ? 'WALLET' : 'SAFE';
         let nonceValue = this.safeInteger (params, 'nonce');
@@ -2063,8 +2083,9 @@ export default class polymarket extends Exchange {
         } else {
             // a safe runs one call directly, several through a MultiSend delegatecall
             const callsLength = calls.length;
-            let safeTo = this.safeString (calls[0], 'target') as string;
-            let safeData = this.safeString (calls[0], 'data') as string;
+            const firstCall = this.safeDict (calls, 0, {});
+            let safeTo = this.safeString (firstCall, 'target') as string;
+            let safeData = this.safeString (firstCall, 'data') as string;
             let safeOperation = 0;
             if (callsLength > 1) {
                 safeTo = this.safeString (this.options, 'safeMultiSend') as string;
@@ -2134,7 +2155,7 @@ export default class polymarket extends Exchange {
         const signerAddr = this.ethChecksumAddress (this.ethGetAddressFromPrivateKey (this.privateKey));
         const tokenAddr = this.safeString (this.options, 'collateralAddress') as string;
         const depositContract = this.safeString (this.options, 'perpsDepositContract') as string;
-        const calls: Dict[] = [];
+        const calls: List = [];
         if (this.safeBool (params, 'approve', false)) {
             // approve(address spender, uint256 amount) on the collateral token
             calls.push ({
@@ -2350,23 +2371,25 @@ export default class polymarket extends Exchange {
         // the position rows do not say which protocol a market lives on, gamma does
         const versions: Dict = {};
         const conditionIdsLength = conditionIds.length;
-        const chunkSize = 20;
+        const chunkSize = this.safeInteger (this.options, 'redeemLookupBatchSize', 20);
         let startIndex = 0;
         while (startIndex < conditionIdsLength) {
             let endIndex = this.sum (startIndex, chunkSize);
             if (endIndex > conditionIdsLength) {
                 endIndex = conditionIdsLength;
             }
-            const chunk: any[] = [];
+            const chunk: string[] = [];
             for (let i = startIndex; i < endIndex; i++) {
-                chunk.push (conditionIds[i]);
+                const chunkId: string = this.safeString (conditionIds, i, '');
+                chunk.push (chunkId);
             }
             // 'true' as a string: the repeat encoder capitalizes booleans under the C# base
             const rawMarkets = await this.gammaPublicGetMarkets ({ 'condition_ids': chunk, 'closed': 'true', 'limit': chunkSize });
-            const marketsList: Dict[] = (rawMarkets !== undefined) ? rawMarkets : [];
+            const marketsWrap: Dict = { 'markets': rawMarkets };
+            const marketsList: Dict[] = this.safeList (marketsWrap, 'markets', []);
             for (let i = 0; i < marketsList.length; i++) {
-                const rawMarket = this.safeDict (marketsList, i, {});
-                const rawConditionId = this.safeString (rawMarket, 'conditionId', '') as string;
+                const rawMarket = marketsList[i];
+                const rawConditionId: string = this.safeString (rawMarket, 'conditionId', '');
                 versions[rawConditionId] = this.safeString (rawMarket, 'version');
             }
             startIndex = this.sum (startIndex, chunkSize);
@@ -2391,41 +2414,42 @@ export default class polymarket extends Exchange {
     /**
      * @ignore
      * @method
-     * @name polymarket#buildRedeemCalls
-     * @description builds the contract calls that redeem one resolved CTF market through its collateral adapter
+     * @name polymarket#buildApprovalCall
+     * @description builds the setApprovalForAll(address operator, bool approved) call that lets a polymarket contract move the wallet's tokens
+     * @param {string} tokenContract the ERC-1155 contract that holds the tokens
+     * @param {string} operatorAddr the contract to approve
+     * @returns {object} a { target, value, data } call
+     */
+    buildApprovalCall (tokenContract: string, operatorAddr: string): Dict {
+        return {
+            'target': tokenContract,
+            'value': '0',
+            'data': '0xa22cb465' + this.hexToAbiWord (operatorAddr) + this.intToAbiWord (1),
+        };
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#buildRedeemCall
+     * @description builds the contract call that redeems one resolved CTF market through its collateral adapter
      * @see https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
      * @param {string} conditionId the market condition id (bytes32 hex)
-     * @param {boolean} negRisk whether the market is a negative-risk market
-     * @param {boolean} approve whether to approve the adapter for the wallet's outcome tokens first
-     * @returns {object[]} a list of { target, value, data } calls
+     * @param {string} adapterAddr the collateral adapter of the market, the negative-risk one for a negative-risk market
+     * @returns {object} a { target, value, data } call
      */
-    buildRedeemCalls (conditionId: string, negRisk: boolean, approve: boolean): Dict[] {
+    buildRedeemCall (conditionId: string, adapterAddr: string): Dict {
         const conditionWord: string = this.remove0xPrefix (conditionId).toLowerCase ();
         if ((conditionId.indexOf ('0x') !== 0) || (conditionWord.length !== 64)) {
             throw new BadRequest (this.id + ' redeemPositions() expects a bytes32 hex condition id, got ' + conditionId);
         }
-        let adapterKey = 'ctfCollateralAdapter';
-        if (negRisk === true) {
-            adapterKey = 'negRiskCtfCollateralAdapter';
-        }
-        const adapterAddr = this.safeString (this.options, adapterKey) as string;
-        const calls: Dict[] = [];
-        if (approve) {
-            // setApprovalForAll(address operator, bool approved) on the conditional tokens contract
-            calls.push ({
-                'target': this.safeString (this.options, 'conditionalTokensAddress'),
-                'value': '0',
-                'data': '0xa22cb465' + this.hexToAbiWord (adapterAddr) + this.intToAbiWord (1),
-            });
-        }
         // redeemPositions(address collateralToken, bytes32 parentCollectionId, bytes32 conditionId, uint256[] indexSets)
         // with indexSets [1, 2]; the adapter redeems the wallet's whole balance and pays pUSD
-        calls.push ({
+        return {
             'target': adapterAddr,
             'value': '0',
-            'data': '0x01b7037c' + this.hexToAbiWord (this.safeString (this.options, 'collateralAddress') as string) + this.intToAbiWord (0) + conditionWord + this.intToAbiWord (128) + this.intToAbiWord (2) + this.intToAbiWord (1) + this.intToAbiWord (2),
-        });
-        return calls;
+            'data': '0x01b7037c' + this.hexToAbiWord (this.safeString (this.options, 'collateralAddress', '')) + this.intToAbiWord (0) + conditionWord + this.intToAbiWord (128) + this.intToAbiWord (2) + this.intToAbiWord (1) + this.intToAbiWord (2),
+        };
     }
 
     /**
@@ -2436,10 +2460,9 @@ export default class polymarket extends Exchange {
      * @see https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
      * @param {string} conditionId the market condition id as gamma and the data api give it (a bytes31 id in a bytes32 hex word)
      * @param {string} holder the wallet that holds the positions
-     * @param {boolean} approve whether to approve the router for the wallet's positions first
      * @returns {object[]} a list of { target, value, data } calls, empty when the wallet holds nothing
      */
-    async buildRedeemCallsV2 (conditionId: string, holder: string, approve: boolean): Promise<Dict[]> {
+    async buildRedeemCallsV2 (conditionId: string, holder: string): Promise<List> {
         const conditionWord: string = this.remove0xPrefix (conditionId).toLowerCase ();
         if ((conditionId.indexOf ('0x') !== 0) || (conditionWord.length !== 64) || (conditionWord.slice (62) !== '00')) {
             throw new BadRequest (this.id + ' redeemPositions() expects a protocol v2 condition id (a bytes32 hex word ending in 00), got ' + conditionId);
@@ -2468,31 +2491,25 @@ export default class polymarket extends Exchange {
         // the last two words are the balances; slices start at 0 or run to the end, the only
         // forms that mean the same in every target language
         const balancesHex = resultHex.slice (128);
-        const balanceWords = [ balancesHex.slice (0, 64), balancesHex.slice (64) ];
-        const calls: Dict[] = [];
-        for (let i = 0; i < 2; i++) {
-            const balanceWord = balanceWords[i];
-            if (balanceWord === zeroWord) {
-                continue;
-            }
-            // redeem(bytes31 conditionId, uint256 outcomeIndex, uint256 amount)
-            calls.push ({
+        const yesBalanceWord: string = balancesHex.slice (0, 64);
+        const noBalanceWord: string = balancesHex.slice (64);
+        const redeemCalls: List = [];
+        // redeem(bytes31 conditionId, uint256 outcomeIndex, uint256 amount), one call per outcome held
+        if (yesBalanceWord !== zeroWord) {
+            redeemCalls.push ({
                 'target': router,
                 'value': '0',
-                'data': '0xd217a3cc' + conditionWord + this.intToAbiWord (i) + balanceWord,
+                'data': '0xd217a3cc' + conditionWord + this.intToAbiWord (0) + yesBalanceWord,
             });
         }
-        const callsLength = calls.length;
-        if (approve && (callsLength > 0)) {
-            // setApprovalForAll(address operator, bool approved) on the position manager
-            const approval: Dict = {
-                'target': manager,
+        if (noBalanceWord !== zeroWord) {
+            redeemCalls.push ({
+                'target': router,
                 'value': '0',
-                'data': '0xa22cb465' + this.hexToAbiWord (router) + this.intToAbiWord (1),
-            };
-            return this.arrayConcat ([ approval ], calls);
+                'data': '0xd217a3cc' + conditionWord + this.intToAbiWord (1) + noBalanceWord,
+            });
         }
-        return calls;
+        return redeemCalls;
     }
 
     hexToAbiWord (hexValue: string): string {
@@ -2502,7 +2519,8 @@ export default class polymarket extends Exchange {
     }
 
     intToAbiWord (value: Int): string {
-        return this.hexToAbiWord (this.intToBase16 (value));
+        const hexValue: string = this.intToBase16 (value);
+        return this.hexToAbiWord (hexValue);
     }
 
     keccakHex (hexData: string): string {
@@ -2515,7 +2533,7 @@ export default class polymarket extends Exchange {
         return signature.toLowerCase ();
     }
 
-    signDepositWalletBatch (walletAddr: string, calls: Dict[], nonceValue: Int, deadlineValue: Int): string {
+    signDepositWalletBatch (walletAddr: string, calls: List, nonceValue: Int, deadlineValue: Int): string {
         // EIP-712 signature of the deposit wallet owner over a batch of calls. the struct is hashed
         // by hand from hex words, a nested struct array is not portable across the language codecs.
         // the type hashes are keccak256 of these type strings, precomputed:
@@ -2530,7 +2548,7 @@ export default class polymarket extends Exchange {
         const versionHash = 'c89efdaa54c0f20c7adf612882df0950f5a951637e0307cdcb4c672f298b8bc6';
         let callHashes = '';
         for (let i = 0; i < calls.length; i++) {
-            const call = calls[i];
+            const call = this.safeDict (calls, i, {});
             const callDataHash = this.keccakHex (this.remove0xPrefix (this.safeString (call, 'data') as string));
             callHashes = callHashes + this.keccakHex (callTypeHash + this.hexToAbiWord (this.safeString (call, 'target') as string) + this.intToAbiWord (0) + callDataHash);
         }
@@ -2559,24 +2577,22 @@ export default class polymarket extends Exchange {
         return this.signDigest (this.keccakHex (messagePrefix + digest), 4);
     }
 
-    encodeSafeMultiSend (calls: Dict[]): string {
+    encodeSafeMultiSend (calls: List): string {
         // multiSend(bytes transactions): each transaction is packed as
         // uint8 operation (0 = call) | address to | uint256 value | uint256 dataLength | data
         let packed: string = '';
         for (let i = 0; i < calls.length; i++) {
-            const call = calls[i];
+            const call = this.safeDict (calls, i, {});
             const callData: string = this.remove0xPrefix (this.safeString (call, 'data') as string);
             const callTarget = this.remove0xPrefix (this.safeString (call, 'target') as string).toLowerCase ();
             const callDataBytes = this.parseToInt (callData.length / 2);
             packed = packed + '00' + callTarget + this.intToAbiWord (0) + this.intToAbiWord (callDataBytes) + callData;
         }
         const packedBytes = this.parseToInt (packed.length / 2);
-        // the bytes argument is right-padded to a whole number of 32-byte words
-        const remainder = packedBytes % 32;
-        if (remainder > 0) {
-            const paddedLength = (packedBytes + 32 - remainder) * 2;
-            packed = packed.padEnd (paddedLength, '0');
-        }
+        // the bytes argument is right-padded to a whole number of 32-byte words (64 hex characters each)
+        const wordCount = this.parseToInt ((packedBytes + 31) / 32);
+        const paddedLength = wordCount * 64;
+        packed = packed.padEnd (paddedLength, '0');
         return '0x8d80ff0a' + this.intToAbiWord (32) + this.intToAbiWord (packedBytes) + packed;
     }
 
@@ -3484,10 +3500,12 @@ export default class polymarket extends Exchange {
         const access = api[1];
         const baseUrls = this.urls['api'] as Dict;
         const baseUrl = this.safeString (baseUrls, apiGroup, baseUrls['gamma']);
-        let url = baseUrl + '/' + this.implodeParams (path, params);
+        // a JSON-RPC node has a single url, without a path
+        let pathPart = '/' + this.implodeParams (path, params);
         if (apiGroup === 'rpc') {
-            url = baseUrl;
+            pathPart = '';
         }
+        let url = baseUrl + pathPart;
         // an empty params container must not become a body: in PHP an empty array is
         // indistinguishable from an empty dict, so a bare Array.isArray check would json it to "[]"
         let isArrayBody = false;
