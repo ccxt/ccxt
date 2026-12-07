@@ -1979,7 +1979,7 @@ export default class polymarket extends Exchange {
             const targetId = this.safeString (target, 'conditionId') as string;
             if (this.safeString (target, 'version') === 'v2') {
                 // a protocol v2 redemption names the exact token amount, read from the chain
-                const v2Calls = await this.buildRedeemCallsV2 (targetId, walletAddr, approve);
+                const v2Calls: Dict[] = await this.buildRedeemCallsV2 (targetId, walletAddr, approve);
                 const v2CallsLength = v2Calls.length;
                 if (v2CallsLength === 0) {
                     skipped.push ({ 'conditionId': targetId, 'reason': 'the wallet holds no tokens of this market' });
@@ -2287,7 +2287,8 @@ export default class polymarket extends Exchange {
                     wantedIds[wanted] = true;
                 } else {
                     const outcomeObj = await this.loadOutcome (wanted);
-                    wantedIds[outcomeObj['outcomeId']] = true;
+                    const wantedId = this.safeString (outcomeObj, 'outcomeId', '') as string;
+                    wantedIds[wantedId] = true;
                 }
             }
         }
@@ -2360,7 +2361,7 @@ export default class polymarket extends Exchange {
             }
             // 'true' as a string: the repeat encoder capitalizes booleans under the C# base
             const rawMarkets = await this.gammaPublicGetMarkets ({ 'condition_ids': chunk, 'closed': 'true', 'limit': chunkSize });
-            const marketsList = (rawMarkets !== undefined) ? rawMarkets : [];
+            const marketsList: Dict[] = (rawMarkets !== undefined) ? rawMarkets : [];
             for (let i = 0; i < marketsList.length; i++) {
                 const rawMarket = this.safeDict (marketsList, i, {});
                 const rawConditionId = this.safeString (rawMarket, 'conditionId', '') as string;
@@ -2397,7 +2398,7 @@ export default class polymarket extends Exchange {
      * @returns {object[]} a list of { target, value, data } calls
      */
     buildRedeemCalls (conditionId: string, negRisk: boolean, approve: boolean): Dict[] {
-        const conditionWord = this.remove0xPrefix (conditionId).toLowerCase ();
+        const conditionWord: string = this.remove0xPrefix (conditionId).toLowerCase ();
         if ((conditionId.indexOf ('0x') !== 0) || (conditionWord.length !== 64)) {
             throw new BadRequest (this.id + ' redeemPositions() expects a bytes32 hex condition id, got ' + conditionId);
         }
@@ -2434,7 +2435,7 @@ export default class polymarket extends Exchange {
      * @returns {object[]} a list of { target, value, data } calls, empty when the wallet holds nothing
      */
     async buildRedeemCallsV2 (conditionId: string, holder: string, approve: boolean): Promise<Dict[]> {
-        const conditionWord = this.remove0xPrefix (conditionId).toLowerCase ();
+        const conditionWord: string = this.remove0xPrefix (conditionId).toLowerCase ();
         if ((conditionId.indexOf ('0x') !== 0) || (conditionWord.length !== 64) || (conditionWord.slice (62) !== '00')) {
             throw new BadRequest (this.id + ' redeemPositions() expects a protocol v2 condition id (a bytes32 hex word ending in 00), got ' + conditionId);
         }
@@ -2454,7 +2455,7 @@ export default class polymarket extends Exchange {
         //
         //     { "id": 1, "jsonrpc": "2.0", "result": "0x" + offset word + length word + balance of yes + balance of no }
         //
-        const resultHex = this.remove0xPrefix (this.safeString (response, 'result', '') as string);
+        const resultHex: string = this.remove0xPrefix (this.safeString (response, 'result', '') as string);
         if (resultHex.length !== 256) {
             throw new ExchangeError (this.id + ' redeemPositions() could not read the position balances from the Polygon node: ' + this.json (response));
         }
@@ -2556,10 +2557,10 @@ export default class polymarket extends Exchange {
     encodeSafeMultiSend (calls: Dict[]): string {
         // multiSend(bytes transactions): each transaction is packed as
         // uint8 operation (0 = call) | address to | uint256 value | uint256 dataLength | data
-        let packed = '';
+        let packed: string = '';
         for (let i = 0; i < calls.length; i++) {
             const call = calls[i];
-            const callData = this.remove0xPrefix (this.safeString (call, 'data') as string);
+            const callData: string = this.remove0xPrefix (this.safeString (call, 'data') as string);
             const callTarget = this.remove0xPrefix (this.safeString (call, 'target') as string).toLowerCase ();
             const callDataBytes = this.parseToInt (callData.length / 2);
             packed = packed + '00' + callTarget + this.intToAbiWord (0) + this.intToAbiWord (callDataBytes) + callData;
