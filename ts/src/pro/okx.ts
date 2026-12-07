@@ -1985,10 +1985,20 @@ export default class okx extends okxRest {
         } else {
             newPositions = await this.subscribeMultiple ('private', channel, symbolsNormalized, this.extend (request, params));
         }
-        if (this.newUpdates) {
-            return newPositions;
+        // one socket read can carry several position pushes, and only the first one
+        // resolves the pending future, so read every row cached since the last call
+        // (as watchOrders does) rather than the rows of the resolving push alone
+        const positionsCache = this.positions;
+        let limitResolved: Int = limit;
+        if (this.newUpdates && (positionsCache !== undefined)) {
+            if (this.isEmpty (newPositions)) {
+                // a push without position rows appended nothing, while the cache's
+                // update count still holds the last call's rows
+                return newPositions;
+            }
+            limitResolved = positionsCache.getLimit (undefined, limit);
         }
-        return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
+        return this.filterBySymbolsSinceLimit (positionsCache, symbolsNormalized, since, limitResolved, true);
     }
 
     handlePositions (client: Client, message: Dict) {
