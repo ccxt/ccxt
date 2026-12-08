@@ -110,7 +110,7 @@ function exprEnd (s: string, mask: Uint8Array, pos: number): number {
 }
 
 const DECL_RE = /^func \(this \*\w+\) (\w+)\(/gm;
-const CALL_RE = /(?<![\w])((?:this|exchange|this\.base|this\.DerivedExchange|this\.Exchange|this\.BaseExchange)\.)(\w+)\(/g;
+const CALL_RE = /(?<![\w])((?:this|exchange|this\.base|this\.DerivedExchange(?:\.\(IParseLongShortRatio\))?|this\.Exchange|this\.BaseExchange)\.)(\w+)\(/g;
 
 function goStructReturnsPass (content: string): string {
     const names = [ ...NAME_TO_STRUCT.keys () ];
@@ -11533,7 +11533,6 @@ ${constStatements.join('\n')}
                 'WatchMyTrades', 'WatchOHLCV', 'WatchOrders', 'WatchPositions', 'WatchTrades', 'FetchOrderBook', 'FetchStatus' ].join ('|')})${GO_ASYNC_SUFFIX}\\(`, 'g'), `this.DerivedExchange.(I$1).$1${GO_ASYNC_SUFFIX}(`],
             // parseMarketLeverageTiers is trimmed from IDerivedExchange so list-only overrides take []any
             [/this\.DerivedExchange\.ParseMarketLeverageTiers\(/g, 'this.DerivedExchange.(IParseMarketLeverageTiers).ParseMarketLeverageTiers('],
-            [/this\.DerivedExchange\.ParseLongShortRatio\(/g, 'this.DerivedExchange.(IParseLongShortRatio).ParseLongShortRatio('],
             // hand-written in go/v4 (exchange_safe.go *float64 SafeNumber*, exchange_market_type.go
             // Handle*AndParams pairs, MarketSymbols and MarketCodes, exchange_misc.go ImplodeHostname): drop the copies
             [new RegExp(`func\\s+\\(this \\*BaseExchange\\)\\s+(?:${[ 'SafeNumber(?:2|N|OmitZero)?', 'SafeList(?:2|N)?', 'Handle(?:MarketType|SubType|OptionString|MarginMode)AndParams', 'HandleOptionAndParams2?', 'HandleOption(?:Bool|Integer)AndParams2?',
@@ -11563,7 +11562,9 @@ ${constStatements.join('\n')}
                 'GetSupportedMapping': [ 'return *this.SafeString(mapping, key, key)' ],
                 // never nil: both SafeString defaults are the string account parameter
                 'ConvertTypeToAccount': [ 'return *this.SafeString(accountsByType, lowercaseAccount, account)', 'return *this.SafeString(market, "id", account)', 'return account' ] };
-            this.writeGeneratedOnce (BASE_METHODS_FILE, goRetypeStringReturns (this.declareBaseFileStdlibImports (goBaseNativePasses (file), baseFile.stdlibImports), 'BaseExchange', baseStringReturns));
+            const native = goBaseNativePasses (file)
+                .replace (/this\.DerivedExchange\.ParseLongShortRatio\(/g, 'this.DerivedExchange.(IParseLongShortRatio).ParseLongShortRatio(');
+            this.writeGeneratedOnce (BASE_METHODS_FILE, goRetypeStringReturns (this.declareBaseFileStdlibImports (native, baseFile.stdlibImports), 'BaseExchange', baseStringReturns));
         }
     }
 
