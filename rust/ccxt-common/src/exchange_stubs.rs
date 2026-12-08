@@ -296,7 +296,11 @@ fn decimal_to_precision_impl(
             let x_scaled = (x_num * scale).round();
             let tick_scaled = (num_precision_digits * scale).round();
             let ticks = (x_scaled / tick_scaled).trunc();
-            let x_new = (ticks * tick_scaled) / scale;
+            let mut x_new = (ticks * tick_scaled) / scale;
+            if x_new == 0.0 {
+                // a negative value that truncates to zero gives -0.0, which prints as "-0"
+                x_new = 0.0;
+            }
             if padding_mode == NO_PADDING {
                 let fixed = format!("{:.*}", new_npd.max(0) as usize, x_new);
                 let renum: f64 = fixed.parse().unwrap_or(0.0);

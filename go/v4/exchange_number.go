@@ -304,6 +304,9 @@ func (this *BaseExchange) _decimalToPrecision(x any, roundingMode int64, numPrec
 			tickScaled := math.Round(numPrecisionDigits * scale)
 			ticks := math.Trunc(xScaled / tickScaled)
 			parsedX = (ticks * tickScaled) / scale
+			if parsedX == 0 {
+				parsedX = 0 // a negative value that truncates to zero gives -0.0, which prints as "-0"
+			}
 
 			if paddingMode == NO_PADDING {
 				// Format with fixed precision
