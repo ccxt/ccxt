@@ -524929,7 +524929,7 @@ class polymarket extends _abstract_prediction_polymarket_js__rspack_import_0/* [
             const chunkSize = this.safeInteger(this.options, 'fetchOutcomesBatchSize', 50);
             let startIndex = 0;
             while(startIndex < tokenIdsLength){
-                let endIndex = this.sum(startIndex, chunkSize);
+                let endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
                 if (endIndex > tokenIdsLength) {
                     endIndex = tokenIdsLength;
                 }
@@ -525063,7 +525063,7 @@ class polymarket extends _abstract_prediction_polymarket_js__rspack_import_0/* [
         const tokenIdsLength = tokenIds.length;
         let startIndex = 0;
         while(startIndex < tokenIdsLength){
-            let endIndex = this.sum(startIndex, chunkSize);
+            let endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
             if (endIndex > tokenIdsLength) {
                 endIndex = tokenIdsLength;
             }
@@ -526364,7 +526364,7 @@ class polymarket extends _abstract_prediction_polymarket_js__rspack_import_0/* [
         const chunkSize = this.safeInteger(this.options, 'redeemLookupBatchSize', 20);
         let startIndex = 0;
         while(startIndex < conditionIdsLength){
-            let endIndex = this.sum(startIndex, chunkSize);
+            let endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
             if (endIndex > conditionIdsLength) {
                 endIndex = conditionIdsLength;
             }
@@ -547401,6 +547401,28 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
             delete client.subscriptions[accountType];
             const error = new _base_errors_js__rspack_import_1.ExchangeError(this.id + ' user data event stream terminated ' + this.json(message));
             client.reject(error, accountType);
+        }
+    }
+    handleListMessage(client, message) {
+        // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
+        const wrapper = {
+            'frames': message
+        };
+        const frames = this.safeValue(wrapper, 'frames');
+        const first = this.safeDict(message, 0, {});
+        const event = this.safeString(first, 'e');
+        const tickerEvents = [
+            '1hTicker',
+            '4hTicker',
+            '1dTicker',
+            '24hrTicker',
+            '24hrMiniTicker'
+        ];
+        if (event === 'markPriceUpdate') {
+            this.handleMarkPrices(client, frames);
+        } else if (this.inArray(event, tickerEvents)) {
+            this.handleTickers(client, frames);
         }
     }
     handleMessage(client, message) {

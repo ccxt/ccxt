@@ -989,7 +989,7 @@ class polymarket extends polymarket$1["default"] {
             const chunkSize = this.safeInteger(this.options, 'fetchOutcomesBatchSize', 50);
             let startIndex = 0;
             while (startIndex < tokenIdsLength) {
-                let endIndex = this.sum(startIndex, chunkSize);
+                let endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
                 if (endIndex > tokenIdsLength) {
                     endIndex = tokenIdsLength;
                 }
@@ -1110,7 +1110,7 @@ class polymarket extends polymarket$1["default"] {
         const tokenIdsLength = tokenIds.length;
         let startIndex = 0;
         while (startIndex < tokenIdsLength) {
-            let endIndex = this.sum(startIndex, chunkSize);
+            let endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
             if (endIndex > tokenIdsLength) {
                 endIndex = tokenIdsLength;
             }
@@ -2359,7 +2359,7 @@ class polymarket extends polymarket$1["default"] {
         const chunkSize = this.safeInteger(this.options, 'redeemLookupBatchSize', 20);
         let startIndex = 0;
         while (startIndex < conditionIdsLength) {
-            let endIndex = this.sum(startIndex, chunkSize);
+            let endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
             if (endIndex > conditionIdsLength) {
                 endIndex = conditionIdsLength;
             }

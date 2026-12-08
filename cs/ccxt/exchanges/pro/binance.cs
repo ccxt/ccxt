@@ -3232,9 +3232,9 @@ public partial class binance : ccxt.binance
         List<object> resolvedMessageHashes = new List<object>() {};
         IList<object> rawTickers = new List<object>() {};
         Dictionary<string, object> newTickers = new Dictionary<string, object>() {};
-        if ((message is IList<object> hxList158869))
+        if ((message is IList<object> hxList158875))
         {
-            rawTickers = hxList158869;
+            rawTickers = hxList158875;
         } else
         {
             rawTickers.Add(message);
@@ -6803,6 +6803,26 @@ public partial class binance : ccxt.binance
             ((IDictionary<string,object>)client.subscriptions).Remove(accountType);
             var error = new ExchangeError(((this.id + " user data event stream terminated ") + this.json(message)));
             client.reject(error, accountType);
+        }
+    }
+
+    public override void handleListMessage(WebSocketClient client, IList<object> message)
+    {
+        // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
+        Dictionary<string, object> wrapper = new Dictionary<string, object>() {
+            { "frames", message },
+        };
+        object frames = this.safeValue(wrapper, "frames");
+        IDictionary<string, object> first = this.safeDict(message, 0, new Dictionary<string, object>() {});
+        string? eventVar = this.safeString(first, "e");
+        List<object> tickerEvents = new List<object>() {"1hTicker", "4hTicker", "1dTicker", "24hrTicker", "24hrMiniTicker"};
+        if (eventVar == "markPriceUpdate")
+        {
+            this.handleMarkPrices(client, frames);
+        } else if (this.inArray(eventVar, tickerEvents))
+        {
+            this.handleTickers(client, frames);
         }
     }
 

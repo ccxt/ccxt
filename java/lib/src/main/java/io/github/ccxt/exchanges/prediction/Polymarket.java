@@ -1392,7 +1392,7 @@ public class Polymarket extends PolymarketApi
             Long startIndex = 0L;
             while ((tokenIdsLength != null && (startIndex == null || startIndex < tokenIdsLength)))
             {
-                Long endIndex = (startIndex + chunkSize);
+                Long endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
                 if ((endIndex != null && (tokenIdsLength == null || endIndex > tokenIdsLength)))
                 {
                     endIndex = Long.valueOf(tokenIdsLength);
@@ -1555,7 +1555,7 @@ public class Polymarket extends PolymarketApi
         Long startIndex = 0L;
         while ((tokenIdsLength != null && (startIndex == null || startIndex < tokenIdsLength)))
         {
-            Long endIndex = (startIndex + chunkSize);
+            Long endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
             if ((endIndex != null && (tokenIdsLength == null || endIndex > tokenIdsLength)))
             {
                 endIndex = Long.valueOf(tokenIdsLength);
@@ -3096,7 +3096,7 @@ public class Polymarket extends PolymarketApi
         Long startIndex = 0L;
         while ((conditionIdsLength != null && (startIndex == null || startIndex < conditionIdsLength)))
         {
-            Long endIndex = (startIndex + chunkSize);
+            Long endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
             if ((endIndex != null && (conditionIdsLength == null || endIndex > conditionIdsLength)))
             {
                 endIndex = Long.valueOf(conditionIdsLength);
