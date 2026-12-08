@@ -13,6 +13,7 @@ function test_after_construct($exchange, $skipped_properties) {
     if (!(is_array($skipped_properties) && array_key_exists('networks', $skipped_properties))) {
         test_options_networks($exchange, $skipped_properties);
     }
+    assert($exchange->precisionMode === SIGNIFICANT_DIGITS || $exchange->precisionMode === \ccxt\TICK_SIZE, 'exchange.precisionMode should be either SIGNIFICANT_DIGITS or \ccxt\TICK_SIZE');
     return true;
 }
 
