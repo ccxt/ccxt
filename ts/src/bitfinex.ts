@@ -1161,8 +1161,8 @@ export default class bitfinex extends Exchange {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     override async fetchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
-        const [ precision, paramsWithoutPrecision ] = this.handleOptionAndParams (params, 'fetchOrderBook', 'precision', 'P0');
-        const orderbook = await this.fetchOrderBookHelper (precision as string, symbol, limit, paramsWithoutPrecision);
+        const [ precision, paramsWithoutPrecision ] = this.handleOptionStringAndParams (params, 'fetchOrderBook', 'precision', 'P0');
+        const orderbook = await this.fetchOrderBookHelper (precision, symbol, limit, paramsWithoutPrecision);
         return orderbook as OrderBook;
     }
 
@@ -1175,7 +1175,7 @@ export default class bitfinex extends Exchange {
             'symbol': market['id'],
             'precision': precision,
         };
-        const isL3 = (precision === 'R0');
+        const isL3 = (this.safeString (request, 'precision') === 'R0'); // go transpiler fix
         if (limit !== undefined) {
             request['len'] = limit;
         }
