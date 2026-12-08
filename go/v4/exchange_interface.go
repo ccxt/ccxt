@@ -518,6 +518,10 @@ type Describer interface {
 	Describe() map[string]any
 }
 
+type IParseLongShortRatio interface {
+	ParseLongShortRatio(info map[string]any, optionalArgs ...any) LongShortRatio
+}
+
 type IParseMarketLeverageTiers interface {
 	ParseMarketLeverageTiers(info any, optionalArgs ...any) []any
 }

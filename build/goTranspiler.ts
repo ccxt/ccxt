@@ -10508,7 +10508,7 @@ const VIRTUAL_BASE_METHODS: { [key: string]: boolean } = goGroupedTable ([
         + ' watchTrades watchTradesForSymbols withdrawWs fetchPositionsADLRank' ],
     [ false, 'createExpiredOptionMarket signEvmTransaction parseAccount parseBalance parseOrderBookBidsAsks parseBorrowInterest parseBorrowRate'
         + ' parseCurrency parseDeposit parseDepositAddress parseDepositStatus parseDepositWithdrawFee parseFundingRate parseFundingRateHistory'
-        + ' parseIncome parseLedgerEntry parseLiquidation parseMarginMode parseMarginModification parseMarket parseMarketLeverageTiers'
+        + ' parseIncome parseLedgerEntry parseLiquidation parseLongShortRatio parseMarginMode parseMarginModification parseMarket parseMarketLeverageTiers'
         + ' parseOHLCV parseOpenInterest parseOption parseOrder parseOrderSide parseOrderStatus parseOrderType parsePosition parseTicker'
         + ' parseTrade parseWsTrade parseGreeks parseTransaction parseTransfer parseWithdrawal parseLeverage parseWithdrawalStatus safeMarket'
         + ' market setSandboxMode safeCurrencyCode parseConversion sign nonce handleDelta parseLastPrice parseADLRank' ],
@@ -11533,6 +11533,7 @@ ${constStatements.join('\n')}
                 'WatchMyTrades', 'WatchOHLCV', 'WatchOrders', 'WatchPositions', 'WatchTrades', 'FetchOrderBook', 'FetchStatus' ].join ('|')})${GO_ASYNC_SUFFIX}\\(`, 'g'), `this.DerivedExchange.(I$1).$1${GO_ASYNC_SUFFIX}(`],
             // parseMarketLeverageTiers is trimmed from IDerivedExchange so list-only overrides take []any
             [/this\.DerivedExchange\.ParseMarketLeverageTiers\(/g, 'this.DerivedExchange.(IParseMarketLeverageTiers).ParseMarketLeverageTiers('],
+            [/this\.DerivedExchange\.ParseLongShortRatio\(/g, 'this.DerivedExchange.(IParseLongShortRatio).ParseLongShortRatio('],
             // hand-written in go/v4 (exchange_safe.go *float64 SafeNumber*, exchange_market_type.go
             // Handle*AndParams pairs, MarketSymbols and MarketCodes, exchange_misc.go ImplodeHostname): drop the copies
             [new RegExp(`func\\s+\\(this \\*BaseExchange\\)\\s+(?:${[ 'SafeNumber(?:2|N|OmitZero)?', 'SafeList(?:2|N)?', 'Handle(?:MarketType|SubType|OptionString|MarginMode)AndParams', 'HandleOptionAndParams2?', 'HandleOption(?:Bool|Integer)AndParams2?',
