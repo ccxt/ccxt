@@ -7859,7 +7859,7 @@ export default class okx extends Exchange {
             'info': data,
             'symbol': responseMarket['symbol'],
             // unified values are 'add'|'reduce'|'set'; ledger '6' is mapped above; pass through otherwise
-            'type': type as MarginModification['type'],
+            'type': type as any,
             'marginMode': 'isolated',
             'amount': this.parseNumber (amount),
             'code': code,
