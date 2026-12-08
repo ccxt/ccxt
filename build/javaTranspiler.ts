@@ -4424,6 +4424,8 @@ export function nativeJavaCoreArgIdentities (content: string): string {
 }
 // Test printer: Map-locals retype + core-arg passes over generated test classes (members sit one level deeper than in exchanges).
 export function nativeJavaTestCoreArgs (content: string): string {
+    // `exchange.precisionMode === TICK_SIZE` (BaseExchange.precisionMode is a primitive int, the precision-mode constants are static final ints): no Helpers class in tests, compare natively
+    content = content.replace (/Helpers\.isEqual\(((?:exchange|this)\.precisionMode), (DECIMAL_PLACES|SIGNIFICANT_DIGITS|TICK_SIZE|-?\d+)\)/g, '($1 == $2)');
     content = nativeJavaNestedNewMaps (nativeJavaReassignedNewMap (nativeJavaTopLevelNewMap (content)));
     if (!/Helpers\.(?:toMapArg|toStringListArg)\(/.test (content)) return content;
     const lines = content.split ('\n');
