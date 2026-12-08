@@ -28,12 +28,12 @@ func TestArrayCacheGetLimitTypedCount(t *testing.T) {
 
 func TestOptionAndParamsNilFallbacks(t *testing.T) {
 	ex := &BaseExchange{}
-	ex.Options = map[string]any{"m": map[string]any{}, "opt": "fromOptions"}
+	ex.Options.Replace(map[string]any{"m": map[string]any{}, "opt": "fromOptions"})
 	value, _ := ex.optionAndParams(map[string]any{}, "m", "opt", "dflt")
 	if value != "fromOptions" {
 		t.Fatalf("option fallback = %v", value)
 	}
-	ex.Options = map[string]any{}
+	ex.Options.Replace(map[string]any{})
 	value, _ = ex.optionAndParams(map[string]any{}, "m", "opt", "dflt")
 	if value != "dflt" {
 		t.Fatalf("default fallback = %v", value)
@@ -47,7 +47,7 @@ func TestOptionAndParamsNilFallbacks(t *testing.T) {
 
 func TestHandleMarketTypeMethodOptions(t *testing.T) {
 	ex := &BaseExchange{}
-	ex.Options = map[string]any{"fetchX": "swap", "fetchY": map[string]any{"type": "future"}}
+	ex.Options.Replace(map[string]any{"fetchX": "swap", "fetchY": map[string]any{"type": "future"}})
 	// a string method option is not a dictionary: SafeDict skips it, the default type answers
 	if got, _ := ex.HandleMarketTypeAndParams("fetchX"); got == nil || *got != "spot" {
 		t.Fatalf("string method option: got %v, want spot", got)
@@ -121,8 +121,8 @@ func TestTypedCurrencyViewsAndSafeCurrency(t *testing.T) {
 	ex := &BaseExchange{Id: "x"}
 	btcId := "btc"
 	btcCode := "BTC"
-	ex.Currencies = map[string]any{"BTC": map[string]any{"id": &btcId, "code": &btcCode}}
-	ex.Currencies_by_id = map[string]any{"btc": map[string]any{"id": &btcId, "code": &btcCode}}
+	ex.Currencies.Replace(map[string]any{"BTC": map[string]any{"id": &btcId, "code": &btcCode}})
+	ex.Currencies_by_id.Replace(map[string]any{"btc": map[string]any{"id": &btcId, "code": &btcCode}})
 	ex.RefreshCurrenciesViews()
 	row := ex.Currency(&btcCode)
 	if row["id"] != "btc" || row["code"] != "BTC" {

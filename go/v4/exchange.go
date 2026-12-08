@@ -43,15 +43,14 @@ type BaseExchange struct {
 	Version           string
 	Id                string
 	Name              string
-	Options           map[string]any
-	// the market and currency tables are plain maps. A published map is never written in place:
-	// SetMarkets / SetCurrencies / the Add*Entry copies build a whole new map and assign the field
-	// (see exchange_markets_book.go). Values stay map[string]any rows / []any lists, as the TS
+	Options           SafeMap // thread-safe: exchange_safe_map.go
+	// the market and currency tables are thread-safe dictionaries (exchange_safe_map.go,
+	// exchange_markets_book.go). Their values are map[string]any rows / []any lists, as the TS
 	// types declare them (markets: Dictionary<any>, markets_by_id: Dictionary<any>).
-	Markets              map[string]any
-	Markets_by_id        map[string]any
-	Currencies           map[string]any
-	Currencies_by_id     map[string]any
+	Markets              SafeMap
+	Markets_by_id        SafeMap
+	Currencies           SafeMap
+	Currencies_by_id     SafeMap
 	Has                  map[string]any
 	Api                  map[string]any
 	TransformedApi       map[string]any
@@ -60,7 +59,6 @@ type BaseExchange struct {
 	lastNonceSet         bool
 	requestBook          requestBookMu
 	optionsBook          optionsBookMu
-	marketsBook          marketsBookMu
 	RequiredCredentials  map[string]any
 	HttpExceptions       map[string]any
 	Timeframes           map[string]any
@@ -92,9 +90,9 @@ type BaseExchange struct {
 	Events_by_slug       any
 	ReloadingEvents      bool
 	EventsLoading        any
-	Symbols              []string
-	Codes                []string
-	Ids                  []string
+	Symbols              SafeBox[[]string]
+	Codes                SafeBox[[]string]
+	Ids                  SafeBox[[]string]
 	CommonCurrencies     map[string]any
 	PrecisionMode        int
 	Limits               map[string]interface{}
@@ -242,8 +240,8 @@ type BaseExchange struct {
 	ExceptionsBySection map[string]map[string]map[string]func(...any) error
 
 	// typed currency row views re-derived after every Currencies / Currencies_by_id write
-	CurrenciesMap     map[string]map[string]any
-	CurrenciesByIdMap map[string]map[string]any
+	CurrenciesMap     SafeBox[map[string]map[string]any]
+	CurrenciesByIdMap SafeBox[map[string]map[string]any]
 }
 
 // Exchange is the thin, public REST exchange type. All shared infrastructure lives in the
@@ -273,9 +271,6 @@ func (this *BaseExchange) InitParent(userConfig map[string]any, exchangeConfig m
 	// this = &Exchange{}
 	this.startOwners()
 	this.FetchHistoryCache = NewConcurrentListForRequests()
-	if this.Options == nil {
-		this.Options = map[string]any{}
-	}
 	describeValues := this.Describe()
 	if userConfig == nil {
 		userConfig = map[string]any{}
@@ -312,7 +307,7 @@ func (this *BaseExchange) InitParent(userConfig map[string]any, exchangeConfig m
 	// afterNs := time.Now().UnixNano()
 	// fmt.Println("Warmup cache took: ", afterNs-beforeNs)
 
-	this.Currencies = map[string]any{}
+	this.Currencies.Replace(map[string]any{})
 	this.FundingRates = map[string]any{}
 	this.Bidsasks = map[string]Ticker{}
 	this.ProxyDictionaries = make(map[string]any)
@@ -371,9 +366,6 @@ func (this *BaseExchange) startOwners() {
 func (this *BaseExchange) Init(userConfig map[string]any) {
 	if this.FetchHistoryCache == nil {
 		this.FetchHistoryCache = NewConcurrentListForRequests()
-	}
-	if this.Options == nil {
-		this.Options = map[string]any{}
 	}
 	this.startOwners()
 
@@ -480,7 +472,7 @@ func (this *BaseExchange) ownMarketsLoad(requests <-chan marketsLoadRequest) {
 	loaded := false
 	for request := range requests {
 		if loaded && !request.reload {
-			request.reply <- AsyncResult[map[string]any]{Value: this.GetMarkets()}
+			request.reply <- AsyncResult[map[string]any]{Value: this.Markets.Snapshot()}
 			continue
 		}
 		result := this.loadMarketsOwned(request.params)
@@ -517,13 +509,13 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 		reload := GetArg(params, 0, false).(bool)
 		params := GetArg(params, 1, map[string]any{})
 		if !reload {
-			if this.GetMarkets() != nil {
-				if this.GetMarketsById() == nil {
-					this.SetMarkets(this.GetMarkets(), nil) // returns this.GetMarkets()
-					ch <- AsyncResult[map[string]any]{Value: this.GetMarkets()}
+			if !this.Markets.IsNil() {
+				if this.Markets_by_id.IsNil() {
+					this.SetMarkets(this.Markets.Snapshot(), nil) // returns this.Markets.Snapshot()
+					ch <- AsyncResult[map[string]any]{Value: this.Markets.Snapshot()}
 					return
 				}
-				ch <- AsyncResult[map[string]any]{Value: this.GetMarkets()}
+				ch <- AsyncResult[map[string]any]{Value: this.Markets.Snapshot()}
 				return
 			}
 		}
@@ -546,7 +538,7 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 
 		this.DeleteOption("cachedCurrencies")
 
-		this.SetMarkets(markets, currencies) // returns this.GetMarkets() (panics when unset)
+		this.SetMarkets(markets, currencies) // returns this.Markets.Snapshot() (panics when unset)
 		// prediction exchanges build an outcome lookup from the loaded markets via the
 		// PredictionExchange.SetMarkets override. Go has no virtual dispatch, so the base
 		// SetMarkets above bypasses it — invoke setOutcomesFromMarkets on the concrete
@@ -556,7 +548,7 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 			pred.SetOutcomesFromMarkets()
 		}
 
-		ch <- AsyncResult[map[string]any]{Value: this.GetMarkets()}
+		ch <- AsyncResult[map[string]any]{Value: this.Markets.Snapshot()}
 	}()
 	return ch
 }
@@ -578,11 +570,11 @@ func (this *BaseExchange) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncRes
 	go func() {
 		defer close(ch)
 		defer ReturnPanicError(ch)
-		if this.GetMarkets() == nil {
+		if this.Markets.IsNil() {
 			ch <- AsyncResult[[]MarketInterface]{Value: []MarketInterface{}}
 			return
 		}
-		ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ToArray(this.GetMarkets()))}
+		ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ToArray(this.Markets.Snapshot()))}
 	}()
 	return ch
 }
@@ -1652,7 +1644,7 @@ func (this *BaseExchange) StringToCharsArray(value any) []string {
 }
 
 func (this *BaseExchange) GetMarket(symbol string) MarketInterface {
-	markets := this.GetMarkets()
+	markets := this.Markets.Snapshot()
 	if markets == nil {
 		panic("Markets not loaded, please call LoadMarkets() first")
 	}
@@ -1665,15 +1657,15 @@ func (this *BaseExchange) GetMarket(symbol string) MarketInterface {
 
 func (this *BaseExchange) GetMarketsList() []MarketInterface {
 	var markets []MarketInterface
-	for key := range this.GetMarkets() {
-		marketMap, _ := this.GetMarkets()[key].(map[string]any)
+	for key := range this.Markets.Snapshot() {
+		marketMap, _ := this.Markets.Get(key).(map[string]any)
 		markets = append(markets, NewMarketInterface(marketMap))
 	}
 	return markets
 }
 
 func (this *BaseExchange) GetCurrency(currencyId string) Currency {
-	currency, ok := this.GetCurrencies()[currencyId]
+	currency, ok := this.Currencies.Load(currencyId)
 	if !ok {
 		return NewCurrency(nil)
 	}
@@ -1683,7 +1675,7 @@ func (this *BaseExchange) GetCurrency(currencyId string) Currency {
 
 func (this *BaseExchange) GetCurrenciesList() []Currency {
 	var currencies []Currency
-	for _, currency := range this.GetCurrencies() {
+	for _, currency := range this.Currencies.Snapshot() {
 		row, _ := currency.(map[string]any)
 		currencies = append(currencies, NewCurrency(row))
 	}
@@ -1957,7 +1949,7 @@ func (this *BaseExchange) EncodeDydxTxRaw(signDoc any, signature any) any {
 
 func (this *BaseExchange) ExtendExchangeOptions(options2 any) {
 	options := options2.(map[string]any)
-	this.SetOptions(this.Extend(this.GetOptions(), options))
+	this.Options.Replace(this.Extend(this.Options.ToMap(), options))
 }
 
 // func (this *BaseExchange) Init(userConfig map[string]any) {
@@ -2151,7 +2143,7 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 				future.Reject(err)
 				return
 			}
-			options := SafeValue(this.GetOptions(), "ws", make(map[string]any))
+			options := SafeValue(&this.Options, "ws", make(map[string]any))
 			cost := SafeValue(options, "cost", 1)
 			if message != nil {
 				if this.EnableRateLimit && client.Throttle != nil {
@@ -2306,7 +2298,7 @@ func (this *BaseExchange) Client(url any) *WSClient {
 func (this *BaseExchange) newWsClient(url any) *WSClient {
 	// TODO: what to do with errors
 	// TODO: add options to NewWSClient
-	wsOptions := SafeValue(this.GetOptions(), "ws", map[string]any{})
+	wsOptions := SafeValue(&this.Options, "ws", map[string]any{})
 	// proxy agents
 	proxies := this.CheckWsProxySettings()
 	var httpProxy, httpsProxy, socksProxy string
@@ -2342,7 +2334,7 @@ func (this *BaseExchange) newWsClient(url any) *WSClient {
 				"Agent":             finalAgent,
 				"ValidateServerSsl": this.ValidateServerSsl,
 			},
-			"DecompressBinary": *this.SafeBool(this.GetOptions(), "decompressBinary", true),
+			"DecompressBinary": *this.SafeBool(&this.Options, "decompressBinary", true),
 		},
 		wsOptions,
 	)
@@ -2451,7 +2443,7 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 				future.Reject(err)
 				return
 			}
-			options := SafeValue(this.GetOptions(), "ws", make(map[string]any))
+			options := SafeValue(&this.Options, "ws", make(map[string]any))
 			cost := SafeValue(options, "cost", 1)
 			if message != nil {
 				if this.EnableRateLimit && client.Throttle != nil {
@@ -2882,7 +2874,7 @@ func (this *BaseExchange) CalculateWsBackoffDelay(url string) int {
 	if this.wsBackoffState == nil {
 		this.wsBackoffState = map[string][]int64{}
 	}
-	wsOptions := SafeValue(this.GetOptions(), "ws", map[string]interface{}{})
+	wsOptions := SafeValue(&this.Options, "ws", map[string]interface{}{})
 	backoff := SafeValue(wsOptions, "backoff", map[string]interface{}{})
 	base := *this.SafeInteger(backoff, "base", 1000)
 	factor := *this.SafeInteger(backoff, "factor", 2)

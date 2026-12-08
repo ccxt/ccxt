@@ -110,6 +110,22 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 		return defVal
 	}
 
+	// a thread-safe dictionary (the options, the market tables) reads like a map
+	if safe, ok := obj.(*SafeMap); ok {
+		for _, key := range keys {
+			if key == nil {
+				continue
+			}
+			if value, found := safe.Load(fmt.Sprintf("%v", key)); found {
+				value = derefScalar(value)
+				if value != nil && value != "" {
+					return value
+				}
+			}
+		}
+		return defVal
+	}
+
 	// Handle maps
 	if dict, ok := obj.(map[string]any); ok {
 		for _, key := range keys {

@@ -9942,15 +9942,10 @@ function overwriteFileAndFolder (path: string, content: string) {
     overwriteFile (path, content);
 }
 
-// ---- thread-safe options ----
-// One exchange instance is used from many goroutines, and `this.options` is both read by every method and written at run time (counters, stream
-// bookkeeping, cached lookups). A Go map that is written while another goroutine reads it is a fatal runtime error, so no generated code touches
-// the Options field: it goes through the options book of the base (go/v4/exchange_options_book.go), which publishes a copy on every write.
-//   this.Options[k] = v                         -> this.SetOption(k, v)
-//   AddElementToObject(this.Options, k, v)      -> this.SetOption(k, v)
-//   this.Options = m                            -> this.SetOptions(m)
-//   delete(this.Options, k)                     -> this.DeleteOption(k)
-//   this.Options (any other use, i.e. a read)   -> this.GetOptions()
+// ---- thread-safe options and market tables ----
+// One exchange instance is used from many goroutines, and `this.options` and the market tables are both read by every method and written at run
+// time (counters, stream bookkeeping, cached lookups, a markets reload). A Go map that is written while another goroutine reads it is a fatal
+// runtime error, so those fields are not maps in Go: they are thread-safe types (go/v4/exchange_safe_map.go), see goThreadSafeOptions below.
 
 // the index just past the bracket that closes the one opened at `open`, skipping strings, runes and comments; -1 when it never closes
 function goClosingBracket (text: string, open: number): number {
@@ -9993,38 +9988,47 @@ function goStatementEnd (text: string, from: number): [ number, number ] {
     return [ text.length, text.length ];
 }
 
-// the fields of BaseExchange that are published through a book (go/v4/exchange_options_book.go, go/v4/exchange_markets_book.go):
-// `get` reads the field, `set` replaces it as a whole, `put` stores one entry of a map field (a copy is published)
-const GO_BOOK_FIELDS: { [field: string]: { get: string, set?: string, put?: string } } = {
-    'Options': { 'get': 'GetOptions', 'set': 'SetOptions', 'put': 'SetOption' },
-    'Markets_by_id': { 'get': 'GetMarketsById', 'set': 'SetMarketsByIdTable', 'put': 'AddMarketsByIdEntry' },
-    'Markets': { 'get': 'GetMarkets', 'set': 'SetMarketsTable', 'put': 'AddMarketsEntry' },
-    'Currencies_by_id': { 'get': 'GetCurrenciesById', 'set': 'SetCurrenciesByIdTable', 'put': 'AddCurrenciesByIdEntry' },
-    'CurrenciesByIdMap': { 'get': 'GetCurrenciesByIdMap' },
-    'CurrenciesMap': { 'get': 'GetCurrenciesMap' },
-    'Currencies': { 'get': 'GetCurrencies', 'set': 'SetCurrenciesTable', 'put': 'AddCurrenciesEntry' },
-    'Symbols': { 'get': 'GetSymbols', 'set': 'SetSymbolsList' },
-    'Codes': { 'get': 'GetCodes', 'set': 'SetCodesList' },
-    'Ids': { 'get': 'GetIds', 'set': 'SetIdsList' },
+// the fields of BaseExchange whose Go type is thread-safe by itself (go/v4/exchange_safe_map.go):
+// 'map' is a SafeMap (a sync.Map with the dictionary operations), 'box' is a SafeBox (one value replaced as a whole)
+const GO_SAFE_FIELDS: { [field: string]: 'map' | 'box' } = {
+    'Options': 'map',
+    'Markets_by_id': 'map',
+    'Markets': 'map',
+    'Currencies_by_id': 'map',
+    'CurrenciesByIdMap': 'box',
+    'CurrenciesMap': 'box',
+    'Currencies': 'map',
+    'Symbols': 'box',
+    'Codes': 'box',
+    'Ids': 'box',
 };
-const GO_BOOK_FIELD_NAMES = Object.keys (GO_BOOK_FIELDS).join ('|');
+const GO_SAFE_FIELD_NAMES = Object.keys (GO_SAFE_FIELDS).join ('|');
+// the receivers that hold an exchange: the instance, another instance (setMarketsFromExchange) and the locals of the base tests
+const GO_SAFE_RECEIVERS = 'this|sourceExchange|exchange\\d?';
+const GO_SAFE_METHODS = /^\.(?:Get|Load|Store|Delete|IsNil|Len|Range|ToMap|Snapshot|Replace|Set)\(/;
 
-// `this.Options`, the market / currency tables and their lists are read by every method and replaced at run time (option writes, a markets reload)
-// from any number of goroutines, so no generated code touches those fields: reads and writes go through the books of the base, see GO_BOOK_FIELDS.
-//   this.<Field> = v                            -> this.<set>(v)
-//   this.<Field>[k] = v                         -> this.<put>(k, v)
-//   AddElementToObject(this.Options, k, v)      -> this.SetOption(k, v)
-//   delete(this.Options, k)                     -> this.DeleteOption(k)
-//   this.<Field> (any other use, i.e. a read)   -> this.<get>()
+// `this.Options`, the market / currency tables and their lists are read by every method and written at run time (option writes, a markets
+// reload) from any number of goroutines. Their Go fields are not maps but SafeMap / SafeBox values, so the map syntax the transpiler printed is
+// turned into the methods of those types:
+//   this.<Map>[k] = v                           -> this.<Map>.Store(k, v)
+//   AddElementToObject(this.<Map>, k, v)        -> this.<Map>.Store(k, v)
+//   this.<Map> = m                              -> this.<Map>.Replace(m)
+//   delete(this.<Map>, k)                       -> this.<Map>.Delete(k)
+//   v, ok := this.<Map>[k]                      -> v, ok := this.<Map>.Load(k)
+//   this.<Map>[k]                               -> this.<Map>.Get(k)
+//   this.<Map> == nil, len(this.<Map>)          -> this.<Map>.IsNil(), this.<Map>.Len()
+//   this.SafeX(this.<Map>, ...)                 -> this.SafeX(&this.<Map>, ...)   (the safe readers take a *SafeMap, no copy)
+//   this.<Map> (any other use)                  -> this.<Map>.Snapshot()          (a read-only plain map, rebuilt after a write)
+//   this.<Box> = v, this.<Box>                  -> this.<Box>.Set(v), this.<Box>.Get()
 function goThreadSafeOptions (content: string): string {
-    if (!new RegExp ('\\.(?:' + GO_BOOK_FIELD_NAMES + ')\\b').test (content)) { return content; }
+    if (!new RegExp ('\\.(?:(?:' + GO_SAFE_FIELD_NAMES + ')\\b|GetOptions\\(\\)\\[)').test (content)) { return content; }
     // 1. the statements that write: `this.F[k] = v` and `this.F = v`, at the start of a line
-    const statement = new RegExp ('^([ \\t]*)this\\.(' + GO_BOOK_FIELD_NAMES + ')(?=\\[| = )', 'gm');
+    const statement = new RegExp ('^([ \\t]*)((?:' + GO_SAFE_RECEIVERS + ')\\.(' + GO_SAFE_FIELD_NAMES + '))(?=\\[| = )', 'gm');
     let out = '';
     let last = 0;
     let match: RegExpExecArray | null;
     while ((match = statement.exec (content)) !== null) {
-        const field = GO_BOOK_FIELDS[match[2]];
+        const kind = GO_SAFE_FIELDS[match[3]];
         let at = match.index + match[0].length;
         let key: string | undefined;
         if (content[at] === '[') {
@@ -10034,21 +10038,79 @@ function goThreadSafeOptions (content: string): string {
             at = close;
         }
         if (!content.startsWith (' = ', at)) { continue; }  // an indexed read that opens a statement
-        const method = (key === undefined) ? field.set : field.put;
-        if (method === undefined) { continue; }
+        if ((key !== undefined) && (kind !== 'map')) { continue; }
         const [ codeEnd, lineEnd ] = goStatementEnd (content, at + 3);
         const value = content.slice (at + 3, codeEnd);
-        const call = 'this.' + method + '(' + ((key === undefined) ? '' : (key + ', ')) + value + ')';
-        out += content.slice (last, match.index) + match[1] + call + content.slice (codeEnd, lineEnd);
+        let call = '';
+        if (key !== undefined) { call = '.Store(' + key + ', ' + value + ')'; } else { call = ((kind === 'map') ? '.Replace(' : '.Set(') + value + ')'; }
+        out += content.slice (last, match.index) + match[1] + match[2] + call + content.slice (codeEnd, lineEnd);
         last = lineEnd;
         statement.lastIndex = lineEnd;
     }
     out += content.slice (last);
-    // 2. the helper spellings of an options write, then every remaining use is a read
-    out = out.replace (/\b(?:ccxt\.)?AddElementToObject\(this\.Options, /g, 'this.SetOption(');
-    out = out.replace (/\bdelete\(this\.Options, /g, 'this.DeleteOption(');
-    // another exchange instance (setMarketsFromExchange) is read through its books as well
-    return out.replace (new RegExp ('\\b(this|sourceExchange)\\.(' + GO_BOOK_FIELD_NAMES + ')\\b(?!\\()', 'g'), (m: string, receiver: string, name: string) => receiver + '.' + GO_BOOK_FIELDS[name].get + '()');
+    // an option written through the interface view (the test harness holds an ICoreExchange): GetOptions () answers a copy
+    const viewWrite = /^([ \t]*\w+)\.GetOptions\(\)(?=\[)/gm;
+    let written = '';
+    last = 0;
+    while ((match = viewWrite.exec (out)) !== null) {
+        const open = match.index + match[0].length;
+        const close = goClosingBracket (out, open);
+        if ((close === -1) || !out.startsWith (' = ', close)) { continue; }
+        const [ codeEnd, lineEnd ] = goStatementEnd (out, close + 3);
+        written += out.slice (last, match.index) + match[1] + '.SetOption(' + out.slice (open + 1, close - 1) + ', ' + out.slice (close + 3, codeEnd) + ')' + out.slice (codeEnd, lineEnd);
+        last = lineEnd;
+        viewWrite.lastIndex = lineEnd;
+    }
+    out = written + out.slice (last);
+    // 2. the helper spellings of a write
+    const mapNames = Object.keys (GO_SAFE_FIELDS).filter ((name) => GO_SAFE_FIELDS[name] === 'map').join ('|');
+    out = out.replace (new RegExp ('\\b(?:ccxt\\.)?AddElementToObject\\(((?:' + GO_SAFE_RECEIVERS + ')\\.(?:' + mapNames + ')), ', 'g'), '$1.Store(');
+    out = out.replace (new RegExp ('\\bdelete\\(((?:' + GO_SAFE_RECEIVERS + ')\\.(?:' + mapNames + ')), ', 'g'), '$1.Delete(');
+    // 3. every remaining use is a read: collect the edits, then apply them in one go (a key may hold another read)
+    const edits: [ number, number, string ][] = [];  // [ from, to, replacement ]
+    const use = new RegExp ('\\b(?:' + GO_SAFE_RECEIVERS + ')\\.(' + GO_SAFE_FIELD_NAMES + ')\\b', 'g');
+    while ((match = use.exec (out)) !== null) {
+        const start = match.index;
+        const end = start + match[0].length;
+        const before = out[start - 1];
+        if ((before === '&') || (before === '.') || (before === '"')) { continue; }
+        const rest = out.slice (end, end + 12);
+        if (GO_SAFE_METHODS.test (rest) || (out[end] === '(')) { continue; }
+        if (GO_SAFE_FIELDS[match[1]] === 'box') {
+            edits.push ([ end, end, '.Get()' ]);
+            continue;
+        }
+        if (out[end] === '[') {
+            const close = goClosingBracket (out, end);
+            if (close === -1) { continue; }
+            const lineStart = out.lastIndexOf ('\n', start) + 1;
+            const twoValues = /(?:^|[\s;{(])[\w.*]+, [\w.*]+ :?= $/.test (out.slice (lineStart, start)) && !out.startsWith ('.(', close);
+            edits.push ([ end, end + 1, twoValues ? '.Load(' : '.Get(' ]);
+            edits.push ([ close - 1, close, ')' ]);
+        } else if (rest.startsWith (' == nil')) {
+            edits.push ([ end, end + 7, '.IsNil()' ]);
+        } else if (rest.startsWith (' != nil')) {
+            edits.push ([ start, start, '!' ]);
+            edits.push ([ end, end + 7, '.IsNil()' ]);
+        } else if ((out[end] === ')') && (start >= 4) && (out.slice (start - 4, start) === 'len(') && !(/\w/).test (out[start - 5] || '')) {
+            edits.push ([ start - 4, start, '' ]);
+            edits.push ([ end, end + 1, '.Len()' ]);
+        } else if (/\bSafe\w*\($/.test (out.slice (Math.max (0, start - 40), start))) {
+            edits.push ([ start, start, '&' ]);
+        } else {
+            edits.push ([ end, end, '.Snapshot()' ]);
+        }
+    }
+    if (edits.length === 0) { return out; }
+    edits.sort ((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+    const parts: string[] = [];
+    last = 0;
+    for (const [ from, to, replacement ] of edits) {
+        parts.push (out.slice (last, from), replacement);
+        last = to;
+    }
+    parts.push (out.slice (last));
+    return parts.join ('');
 }
 
 function goThreadSafeOptionsSelfTest (): string[] {
@@ -10058,18 +10120,23 @@ function goThreadSafeOptionsSelfTest (): string[] {
         if (got !== expected) { problems.push ('go thread-safe options: ' + JSON.stringify (src) + ' -> ' + JSON.stringify (got) + ', expected ' + JSON.stringify (expected)); }
         if (goThreadSafeOptions (got) !== got) { problems.push ('go thread-safe options: not idempotent on ' + JSON.stringify (src)); }
     };
-    check ('\tthis.Options["a"] = 1\n', '\tthis.SetOption("a", 1)\n');
-    check ('\tthis.Options["a"] = this.Options["b"] // c\n\tx()\n', '\tthis.SetOption("a", this.GetOptions()["b"]) // c\n\tx()\n');
-    check ('\tthis.Options[m["k]"].(string)] = map[string]any{\n\t\t"a": "// x",\n\t}\n\ty()\n', '\tthis.SetOption(m["k]"].(string), map[string]any{\n\t\t"a": "// x",\n\t})\n\ty()\n');
-    check ('\tthis.Options = this.Extend(this.Options, o)\n', '\tthis.SetOptions(this.Extend(this.GetOptions(), o))\n');
-    check ('\tccxt.AddElementToObject(this.Options, "a", 1)\n\tdelete(this.Options, k)\n', '\tthis.SetOption("a", 1)\n\tthis.DeleteOption(k)\n');
-    check ('\tif this.Options["a"] == nil {\n\t\tv, _ = this.Options["a"].(map[string]any)\n\t}\n', '\tif this.GetOptions()["a"] == nil {\n\t\tv, _ = this.GetOptions()["a"].(map[string]any)\n\t}\n');
-    check ('\tx := this.SafeInteger(this.Options, "a", 0) + this.OptionsX + other.Options["a"]\n', '\tx := this.SafeInteger(this.GetOptions(), "a", 0) + this.OptionsX + other.Options["a"]\n');
-    check ('\tif sourceExchange.Options[h] != nil {\n\t}\n', '\tif sourceExchange.GetOptions()[h] != nil {\n\t}\n');
-    check ('\tthis.Markets = this.IndexBy(v, "symbol")\n\tthis.Markets_by_id = nil\n', '\tthis.SetMarketsTable(this.IndexBy(v, "symbol"))\n\tthis.SetMarketsByIdTable(nil)\n');
-    check ('\tm, _ := this.Markets[s].(map[string]any)\n\tx := this.Markets_by_id[id]\n', '\tm, _ := this.GetMarkets()[s].(map[string]any)\n\tx := this.GetMarketsById()[id]\n');
-    check ('\tthis.Symbols = append(this.Symbols, k)\n\tthis.Codes = sourceExchange.Codes\n', '\tthis.SetSymbolsList(append(this.GetSymbols(), k))\n\tthis.SetCodesList(sourceExchange.GetCodes())\n');
-    check ('\tthis.Currencies[c] = v\n\tr := this.CurrenciesMap[c]\n\tthis.MarketsLoading = true\n', '\tthis.AddCurrenciesEntry(c, v)\n\tr := this.GetCurrenciesMap()[c]\n\tthis.MarketsLoading = true\n');
+    check ('\tthis.Options["a"] = 1\n', '\tthis.Options.Store("a", 1)\n');
+    check ('\tthis.Options["a"] = this.Options["b"] // c\n\tx()\n', '\tthis.Options.Store("a", this.Options.Get("b")) // c\n\tx()\n');
+    check ('\tthis.Options[m["k]"].(string)] = map[string]any{\n\t\t"a": "// x",\n\t}\n\ty()\n', '\tthis.Options.Store(m["k]"].(string), map[string]any{\n\t\t"a": "// x",\n\t})\n\ty()\n');
+    check ('\tthis.Options = this.Extend(this.Options, o)\n', '\tthis.Options.Replace(this.Extend(this.Options.Snapshot(), o))\n');
+    check ('\tccxt.AddElementToObject(this.Options, "a", 1)\n\tdelete(this.Options, k)\n', '\tthis.Options.Store("a", 1)\n\tthis.Options.Delete(k)\n');
+    check ('\tif this.Options["a"] == nil {\n\t\tv, _ = this.Options["a"].(map[string]any)\n\t}\n', '\tif this.Options.Get("a") == nil {\n\t\tv, _ = this.Options.Get("a").(map[string]any)\n\t}\n');
+    check ('\tx := this.SafeInteger(this.Options, "a", 0) + this.OptionsX + other.Options["a"]\n', '\tx := this.SafeInteger(&this.Options, "a", 0) + this.OptionsX + other.Options["a"]\n');
+    check ('\tif sourceExchange.Options[h] != nil {\n\t}\n', '\tif sourceExchange.Options.Get(h) != nil {\n\t}\n');
+    check ('\tthis.Markets = this.IndexBy(v, "symbol")\n\tthis.Markets_by_id = nil\n', '\tthis.Markets.Replace(this.IndexBy(v, "symbol"))\n\tthis.Markets_by_id.Replace(nil)\n');
+    check ('\tm, _ := this.Markets[s].(map[string]any)\n\tx := this.Markets_by_id[this.Options["k"].(string)]\n', '\tm, _ := this.Markets.Get(s).(map[string]any)\n\tx := this.Markets_by_id.Get(this.Options.Get("k").(string))\n');
+    check ('\tif _, ok := this.Markets_by_id[id]; ok {\n\t}\n\t_, known = this.Markets_by_id[*marketId]\n', '\tif _, ok := this.Markets_by_id.Load(id); ok {\n\t}\n\t_, known = this.Markets_by_id.Load(*marketId)\n');
+    check ('\tif this.Markets == nil || this.Markets_by_id != nil && len(this.Currencies) > 0 {\n\t}\n', '\tif this.Markets.IsNil() || !this.Markets_by_id.IsNil() && this.Currencies.Len() > 0 {\n\t}\n');
+    check ('\tfor k := range this.Markets {\n\t}\n\tx := this.Keysort(this.Currencies)\n', '\tfor k := range this.Markets.Snapshot() {\n\t}\n\tx := this.Keysort(this.Currencies.Snapshot())\n');
+    check ('\tthis.Symbols = append(this.Symbols, k)\n\tthis.Codes = sourceExchange.Codes\n\tif this.Ids == nil {\n\t}\n', '\tthis.Symbols.Set(append(this.Symbols.Get(), k))\n\tthis.Codes.Set(sourceExchange.Codes.Get())\n\tif this.Ids.Get() == nil {\n\t}\n');
+    check ('\tthis.Currencies[c] = v\n\tr := this.CurrenciesMap[c]\n\tthis.MarketsLoading = true\n', '\tthis.Currencies.Store(c, v)\n\tr := this.CurrenciesMap.Get()[c]\n\tthis.MarketsLoading = true\n');
+    check ('\texchange.GetOptions()["uta"] = false // c\n\tx := exchange.GetOptions()["uta"]\n', '\texchange.SetOption("uta", false) // c\n\tx := exchange.GetOptions()["uta"]\n');
+    check ('\texchange.Options["lastNonce"] = seed\n\tAssert(!IsEqual(exchange2.Markets, nil))\n', '\texchange.Options.Store("lastNonce", seed)\n\tAssert(!IsEqual(exchange2.Markets.Snapshot(), nil))\n');
     return problems;
 }
 

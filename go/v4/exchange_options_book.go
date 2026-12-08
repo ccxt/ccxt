@@ -2,85 +2,44 @@ package ccxt
 
 import "sync"
 
-// Options book: the exchange options are read by every unified method and written at run
-// time (request counters, stream bookkeeping, cached lookups, ...), from as many goroutines
-// as the user starts on one exchange instance.
-//
-// The Options field stays a plain map, but a published map is never written in place:
-//
-//   - GetOptions () answers the current map. It is a snapshot: later writes do not show in it,
-//     and it must not be written
-//   - SetOption () / DeleteOption () copy the map, change the copy and publish it
-//   - SetOptions () publishes a whole new map
-//
-// optionsBookMu.mu guards the field itself, so that publishing and reading are synchronized.
-// The transpiler emits these calls for every `this.options` access (build/goTranspiler.ts,
-// goThreadSafeOptions), so no generated code touches the field.
-//
-// A copy keeps reads lock-free once they hold the snapshot, which is what matters: options are
-// read on every call and seldom written. A value stored in the options (a nested dictionary)
-// follows the same rule: replace it through SetOption (), never write into it.
+// The exchange options are a SafeMap (exchange_safe_map.go): reading and writing them is safe
+// from any goroutine. The methods below are the map-shaped view the interfaces expose.
 //
 // A read-modify-write of an option (read a counter, add one, store it) is not atomic by
-// itself: the source wraps such a sequence in lockId () / unlockId ().
+// itself: the source wraps such a sequence in lockId () / unlockId (). And a dictionary stored
+// as an option is shared with every reader: replace it through Store, never write into it.
 
 // optionsBookMu is embedded in BaseExchange.
 type optionsBookMu struct {
-	mu sync.RWMutex // guards the Options field
-	id sync.Mutex   // LockId / UnlockId
+	id sync.Mutex // LockId / UnlockId
 }
 
-// GetOptions returns the current options. The map is a snapshot and must not be written:
-// use SetOption.
+// GetOptions returns a copy of the options as a plain map. Writing the copy changes nothing:
+// use SetOption, or exchange.Options.Store.
 func (this *BaseExchange) GetOptions() map[string]any {
-	this.optionsBook.mu.RLock()
-	options := this.Options
-	this.optionsBook.mu.RUnlock()
+	options := this.Options.ToMap()
+	if options == nil {
+		options = map[string]any{}
+	}
 	return options
 }
 
 // SetOptions replaces the options as a whole.
 func (this *BaseExchange) SetOptions(options map[string]any) {
-	this.optionsBook.mu.Lock()
-	this.Options = options
-	this.optionsBook.mu.Unlock()
+	if options == nil {
+		options = map[string]any{}
+	}
+	this.Options.Replace(options)
 }
 
-// SetOption stores one option: the published map is copied, never written in place, so a
-// goroutine that is reading the previous map is not disturbed.
+// SetOption stores one option.
 func (this *BaseExchange) SetOption(key any, value any) {
-	text, ok := derefScalar(key).(string)
-	if !ok {
-		return // options have string keys only
-	}
-	this.optionsBook.mu.Lock()
-	defer this.optionsBook.mu.Unlock()
-	copied := make(map[string]any, len(this.Options)+1)
-	for k, v := range this.Options {
-		copied[k] = v
-	}
-	copied[text] = derefScalar(value)
-	this.Options = copied
+	this.Options.Store(key, value)
 }
 
-// DeleteOption removes one option, the same way SetOption stores one.
+// DeleteOption removes one option.
 func (this *BaseExchange) DeleteOption(key any) {
-	text, ok := derefScalar(key).(string)
-	if !ok {
-		return
-	}
-	this.optionsBook.mu.Lock()
-	defer this.optionsBook.mu.Unlock()
-	if _, present := this.Options[text]; !present {
-		return
-	}
-	copied := make(map[string]any, len(this.Options))
-	for k, v := range this.Options {
-		if k != text {
-			copied[k] = v
-		}
-	}
-	this.Options = copied
+	this.Options.Delete(key)
 }
 
 // LockId and UnlockId bracket a read-modify-write of the options (`this.lockId ()` /

@@ -73,10 +73,10 @@ func (this *BaseExchange) initializeProperties(extendedProperties map[string]any
 	this.Hostname = SafeString(extendedProperties, "hostname", "").(string)
 	this.Urls = SafeValue(extendedProperties, "urls", map[string]any{}).(map[string]any)
 
-	this.Options = this.GetDefaultOptions().(map[string]any)
+	this.Options.Replace(this.GetDefaultOptions().(map[string]any))
 	extendedOptions := SafeValue(extendedProperties, "options", map[string]any{}).(map[string]any)
 	for k, v := range extendedOptions {
-		this.Options[k] = v
+		this.Options.Store(k, v)
 	}
 
 	this.Verbose = SafeValue(extendedProperties, "verbose", false).(bool)
@@ -95,11 +95,11 @@ func (this *BaseExchange) initializeProperties(extendedProperties map[string]any
 	this.ExceptionsBySection = exceptionSectionsMap(this.Exceptions)
 	propertiesMarkets := SafeValue(extendedProperties, "markets", nil)
 	if propertiesMarkets != nil {
-		this.Markets = this.Extend(propertiesMarkets)
+		this.Markets.Replace(this.Extend(propertiesMarkets))
 	}
 	propCurrencies := SafeValue(extendedProperties, "currencies", map[string]any{}).(map[string]any)
 	if len(propCurrencies) > 0 {
-		this.Currencies = this.Extend(propCurrencies)
+		this.Currencies.Replace(this.Extend(propCurrencies))
 	}
 	this.EnableRateLimit = SafeValue(extendedProperties, "enableRateLimit", true).(bool)
 	this.ValidateServerSsl = SafeBool(extendedProperties, "validateServerSsl", true).(bool)

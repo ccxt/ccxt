@@ -110,7 +110,7 @@ func (this *BaseExchange) SetCurrencies(currencies any) {
 	if currencies == nil {
 		return
 	}
-	this.SetCurrenciesTable(this.Extend(currencies))
+	this.Currencies.Replace(this.Extend(currencies))
 	this.RefreshCurrenciesViews()
 }
 
