@@ -30,6 +30,9 @@ import (
 )
 
 type BaseExchange struct {
+	// wsBackoffMu guards wsBackoffState. Concurrent first dials on the same
+	// exchange reach CalculateWsBackoffDelay from independent goroutines.
+	wsBackoffMu    sync.Mutex
 	wsBackoffState map[string][]int64 // per-url reconnect attempts + lastAttempt, see CalculateWsBackoffDelay
 	// markets loading is one owner goroutine: callers hand a request over the channel
 	// and receive the loaded book back on their own reply channel
@@ -43,11 +46,20 @@ type BaseExchange struct {
 	Version           string
 	Id                string
 	Name              string
-	Options           map[string]any
+	// Options is the exchange-wide option dictionary. Concurrent writers (negotiation
+	// caches, request ids, order-book limits, ...) and readers on request paths must use
+	// the accessors in exchange_options.go: a bare map read racing a bare map write is a
+	// fatal "concurrent map read and map write", which -race reports as a data race.
+	optionsMu sync.RWMutex
+	Options   map[string]any
 	// the market and currency tables are plain maps. A published map is never written in place:
 	// SetMarkets / SetCurrencies / the Add*Entry copies build a whole new map and assign the field
 	// (see exchange_markets_book.go). Values stay map[string]any rows / []any lists, as the TS
 	// types declare them (markets: Dictionary<any>, markets_by_id: Dictionary<any>).
+	// marketsMu guards publication of the COW market/currency tables. Writers
+	// assign a whole new map under the write lock; readers load the current map
+	// under the read lock and then index the immutable table.
+	marketsMu            sync.RWMutex
 	Markets              map[string]any
 	Markets_by_id        map[string]any
 	Currencies           map[string]any
@@ -133,6 +145,12 @@ type BaseExchange struct {
 	WalletAddress string
 	Twofa         string
 
+	// httpMu guards the published httpClient pointer and the proxy rebuild
+	// bookkeeping. UpdateProxySettings runs on every FetchAsync goroutine, so
+	// it must not mutate a transport a concurrent request is using: it builds
+	// a new client and swaps the pointer, while request goroutines read the
+	// pointer under the read lock and then use that immutable client.
+	httpMu       sync.RWMutex
 	httpClient   *http.Client
 	lastProxyURL string
 	// ValidateServerSsl value the current httpClient transport was built for
@@ -174,6 +192,11 @@ type BaseExchange struct {
 
 	// WS - plain string-keyed caches, one per exchange instance (cache objects stay boxed).
 	// Ohlcvs holds one book per symbol, and a book is the plain map of its timeframes.
+	// wsCacheMu guards the outer maps below: WS handlers write entries while user
+	// Watch* goroutines read the same map. The cache objects inside the maps own
+	// their contents; the map headers do not. Accessors live in
+	// exchange_ws_cache_ownership.go.
+	wsCacheMu      sync.RWMutex
 	Ohlcvs         map[string]map[string]any
 	Trades         map[string]WsArrayCache
 	Tickers        map[string]Ticker
@@ -206,16 +229,20 @@ type BaseExchange struct {
 
 	// ws
 	WsClients map[string]*WSClient // one websocket client per URL
-	// the venue frame handler, resolved on the first frame
-	wsHandler func(client any, message any)
+	// the venue frame handler, resolved on the first frame. sync.Once publishes
+	// the resolved function to every goroutine that dispatches a frame; a plain
+	// nil check would race when the first two frames arrive together.
+	wsHandlerOnce sync.Once
+	wsHandler     func(client any, message any)
 	// ownersStarted guards startOwners (markets load and aux tables only); it is set in the
 	// constructing goroutine, before the exchange is handed to any other
 	ownersStarted bool
 	// a plain map; entries stay boxed because TS `balance` is a Dict of Dicts
 	Balance         map[string]any
 	Positions       WsArrayCache            // one cache object, nil until a handler creates it
-	PositionsByType map[string]WsArrayCache // one cache per account type / subaccount
-	// the ws client registry, a plain map keyed by url
+	PositionsByType map[string]WsArrayCache // one cache per account type / subaccount, guarded by wsCacheMu
+	// the ws client registry, keyed by url; wsClientsMu guards every read and
+	// write of Clients in the wsClient* helpers.
 	Clients     map[string]*WSClient
 	wsClientsMu sync.Mutex
 	newUpdates  bool
@@ -271,9 +298,11 @@ func (this *BaseExchange) InitParent(userConfig map[string]any, exchangeConfig m
 	// this = &Exchange{}
 	this.startOwners()
 	this.FetchHistoryCache = NewConcurrentListForRequests()
+	this.optionsMu.Lock()
 	if this.Options == nil {
 		this.Options = map[string]any{}
 	}
+	this.optionsMu.Unlock()
 	describeValues := this.Describe()
 	if userConfig == nil {
 		userConfig = map[string]any{}
@@ -310,7 +339,7 @@ func (this *BaseExchange) InitParent(userConfig map[string]any, exchangeConfig m
 	// afterNs := time.Now().UnixNano()
 	// fmt.Println("Warmup cache took: ", afterNs-beforeNs)
 
-	this.Currencies = map[string]any{}
+	this.SetCurrenciesValue(map[string]any{})
 	this.FundingRates = map[string]any{}
 	this.Bidsasks = map[string]Ticker{}
 	this.ProxyDictionaries = make(map[string]any)
@@ -370,9 +399,11 @@ func (this *BaseExchange) Init(userConfig map[string]any) {
 	if this.FetchHistoryCache == nil {
 		this.FetchHistoryCache = NewConcurrentListForRequests()
 	}
+	this.optionsMu.Lock()
 	if this.Options == nil {
 		this.Options = map[string]any{}
 	}
+	this.optionsMu.Unlock()
 	this.startOwners()
 
 	// to do
@@ -478,7 +509,7 @@ func (this *BaseExchange) ownMarketsLoad(requests <-chan marketsLoadRequest) {
 	loaded := false
 	for request := range requests {
 		if loaded && !request.reload {
-			request.reply <- AsyncResult[map[string]any]{Value: this.Markets}
+			request.reply <- AsyncResult[map[string]any]{Value: this.GetMarketsTable()}
 			continue
 		}
 		result := this.loadMarketsOwned(request.params)
@@ -515,13 +546,13 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 		reload := GetArg(params, 0, false).(bool)
 		params := GetArg(params, 1, map[string]any{})
 		if !reload {
-			if this.Markets != nil {
-				if this.Markets_by_id == nil {
-					this.SetMarkets(this.Markets, nil) // returns this.Markets
-					ch <- AsyncResult[map[string]any]{Value: this.Markets}
+			if markets := this.GetMarketsTable(); markets != nil {
+				if this.GetMarketsByIdTable() == nil {
+					this.SetMarkets(markets, nil) // returns this.Markets
+					ch <- AsyncResult[map[string]any]{Value: this.GetMarketsTable()}
 					return
 				}
-				ch <- AsyncResult[map[string]any]{Value: this.Markets}
+				ch <- AsyncResult[map[string]any]{Value: markets}
 				return
 			}
 		}
@@ -533,9 +564,7 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 			if fetchedCurrencies := (<-this.DerivedExchange.FetchCurrenciesAsync(params)).Value; fetchedCurrencies != nil {
 				currencies = fetchedCurrencies
 			}
-			// this.cachedCurrenciesMutex.Lock()
-			this.Options["cachedCurrencies"] = currencies
-			// this.cachedCurrenciesMutex.Unlock()
+			this.SetOption("cachedCurrencies", currencies)
 		}
 
 		fetched := <-this.DerivedExchange.FetchMarketsAsync(params)
@@ -544,9 +573,7 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 		}
 		markets := MarketInterfacesToList(fetched.Value)
 
-		// this.cachedCurrenciesMutex.Lock()
-		delete(this.Options, "cachedCurrencies")
-		// this.cachedCurrenciesMutex.Unlock()
+		this.DeleteOption("cachedCurrencies")
 
 		this.SetMarkets(markets, currencies) // returns this.Markets (panics when unset)
 		// prediction exchanges build an outcome lookup from the loaded markets via the
@@ -558,7 +585,7 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 			pred.SetOutcomesFromMarkets()
 		}
 
-		ch <- AsyncResult[map[string]any]{Value: this.Markets}
+		ch <- AsyncResult[map[string]any]{Value: this.GetMarketsTable()}
 	}()
 	return ch
 }
@@ -580,11 +607,12 @@ func (this *BaseExchange) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncRes
 	go func() {
 		defer close(ch)
 		defer ReturnPanicError(ch)
-		if this.Markets == nil {
+		if markets := this.GetMarketsTable(); markets == nil {
 			ch <- AsyncResult[[]MarketInterface]{Value: []MarketInterface{}}
 			return
+		} else {
+			ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ToArray(markets))}
 		}
-		ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ToArray(this.Markets))}
 	}()
 	return ch
 }
@@ -1019,6 +1047,13 @@ func currencyTableView(raw map[string]any) map[string]map[string]any {
 
 // RefreshCurrenciesViews re-derives the typed currency views after every write of Currencies or Currencies_by_id.
 func (this *BaseExchange) RefreshCurrenciesViews() {
+	this.marketsMu.Lock()
+	defer this.marketsMu.Unlock()
+	this.refreshCurrenciesViewsLocked()
+}
+
+// refreshCurrenciesViewsLocked re-derives the typed currency views; the caller holds marketsMu.
+func (this *BaseExchange) refreshCurrenciesViewsLocked() {
 	this.CurrenciesMap = currencyTableView(this.Currencies)
 	this.CurrenciesByIdMap = currencyTableView(this.Currencies_by_id)
 }
@@ -1660,7 +1695,7 @@ func (this *BaseExchange) StringToCharsArray(value any) []string {
 }
 
 func (this *BaseExchange) GetMarket(symbol string) MarketInterface {
-	markets := this.Markets
+	markets := this.GetMarketsTable()
 	if markets == nil {
 		panic("Markets not loaded, please call LoadMarkets() first")
 	}
@@ -1672,16 +1707,17 @@ func (this *BaseExchange) GetMarket(symbol string) MarketInterface {
 }
 
 func (this *BaseExchange) GetMarketsList() []MarketInterface {
-	var markets []MarketInterface
-	for key := range this.Markets {
-		marketMap, _ := this.Markets[key].(map[string]any)
-		markets = append(markets, NewMarketInterface(marketMap))
+	markets := this.GetMarketsTable()
+	var result []MarketInterface
+	for _, market := range markets {
+		marketMap, _ := market.(map[string]any)
+		result = append(result, NewMarketInterface(marketMap))
 	}
-	return markets
+	return result
 }
 
 func (this *BaseExchange) GetCurrency(currencyId string) Currency {
-	currency, ok := this.Currencies[currencyId]
+	currency, ok := this.GetCurrenciesTable()[currencyId]
 	if !ok {
 		return NewCurrency(nil)
 	}
@@ -1690,8 +1726,9 @@ func (this *BaseExchange) GetCurrency(currencyId string) Currency {
 }
 
 func (this *BaseExchange) GetCurrenciesList() []Currency {
+	table := this.GetCurrenciesTable()
 	var currencies []Currency
-	for _, currency := range this.Currencies {
+	for _, currency := range table {
 		row, _ := currency.(map[string]any)
 		currencies = append(currencies, NewCurrency(row))
 	}
@@ -1965,7 +2002,9 @@ func (this *BaseExchange) EncodeDydxTxRaw(signDoc any, signature any) any {
 
 func (this *BaseExchange) ExtendExchangeOptions(options2 any) {
 	options := options2.(map[string]any)
+	this.optionsMu.Lock()
 	this.Options = this.Extend(this.Options, options)
+	this.optionsMu.Unlock()
 }
 
 // func (this *BaseExchange) Init(userConfig map[string]any) {
@@ -2020,28 +2059,50 @@ func (this *BaseExchange) UpdateProxySettings() {
 		} else if httpsProxy != nil {
 			proxyUrlStr = *httpsProxy
 		}
+		this.httpMu.Lock()
+		current := this.httpClient
+		var currentTransport http.RoundTripper
+		if current != nil {
+			currentTransport = current.Transport
+		}
 		// rebuild the transport only when the proxy URL changes, otherwise a
 		// fresh transport (and connection pool) is created on every request
-		if proxyUrlStr != this.lastProxyURL || this.httpClient.Transport == nil || this.transportValidatesServerSsl != this.ValidateServerSsl {
+		if proxyUrlStr != this.lastProxyURL || currentTransport == nil || this.transportValidatesServerSsl != this.ValidateServerSsl {
 			proxyURLParsed, _ := url.Parse(proxyUrlStr)
-			this.httpClient.Transport = &http.Transport{
-				Proxy:               http.ProxyURL(proxyURLParsed),
-				DialContext:         newDualStackDialer().DialContext, // dual-stack dial to the proxy
-				MaxConnsPerHost:     8,                                // hard ceiling per target host
-				MaxIdleConnsPerHost: 4,                                // reuse pool
-				IdleConnTimeout:     90 * time.Second,
-				TLSClientConfig:     this.tlsClientConfig(),
+			next := &http.Client{
+				Timeout: 30 * time.Second,
+				Transport: &http.Transport{
+					Proxy:               http.ProxyURL(proxyURLParsed),
+					DialContext:         newDualStackDialer().DialContext, // dual-stack dial to the proxy
+					MaxConnsPerHost:     8,                                // hard ceiling per target host
+					MaxIdleConnsPerHost: 4,                                // reuse pool
+					IdleConnTimeout:     90 * time.Second,
+					TLSClientConfig:     this.tlsClientConfig(),
+				},
 			}
+			if current != nil {
+				next.Timeout = current.Timeout
+			}
+			this.httpClient = next
 			this.lastProxyURL = proxyUrlStr
 			this.transportValidatesServerSsl = this.ValidateServerSsl
 		}
-	} else if this.transportValidatesServerSsl != this.ValidateServerSsl {
-		// no proxy: ValidateServerSsl was flipped after construction, rebuild the direct transport
-		transport := newDualStackTransport()
-		transport.TLSClientConfig = this.tlsClientConfig()
-		this.httpClient.Transport = transport
-		this.lastProxyURL = ""
-		this.transportValidatesServerSsl = this.ValidateServerSsl
+		this.httpMu.Unlock()
+	} else {
+		this.httpMu.Lock()
+		if this.transportValidatesServerSsl != this.ValidateServerSsl {
+			// no proxy: ValidateServerSsl was flipped after construction, rebuild the direct transport
+			transport := newDualStackTransport()
+			transport.TLSClientConfig = this.tlsClientConfig()
+			next := &http.Client{Timeout: 30 * time.Second, Transport: transport}
+			if this.httpClient != nil {
+				next.Timeout = this.httpClient.Timeout
+			}
+			this.httpClient = next
+			this.lastProxyURL = ""
+			this.transportValidatesServerSsl = this.ValidateServerSsl
+		}
+		this.httpMu.Unlock()
 	}
 }
 
@@ -2159,7 +2220,7 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 				future.Reject(err)
 				return
 			}
-			options := SafeValue(this.Options, "ws", make(map[string]any))
+			options := this.GetOptionDict("ws", map[string]any{})
 			cost := SafeValue(options, "cost", 1)
 			if message != nil {
 				if this.EnableRateLimit && client.Throttle != nil {
@@ -2314,7 +2375,7 @@ func (this *BaseExchange) Client(url any) *WSClient {
 func (this *BaseExchange) newWsClient(url any) *WSClient {
 	// TODO: what to do with errors
 	// TODO: add options to NewWSClient
-	wsOptions := SafeValue(this.Options, "ws", map[string]any{})
+	wsOptions := this.GetOptionDict("ws", map[string]any{})
 	// proxy agents
 	proxies := this.CheckWsProxySettings()
 	var httpProxy, httpsProxy, socksProxy string
@@ -2350,7 +2411,7 @@ func (this *BaseExchange) newWsClient(url any) *WSClient {
 				"Agent":             finalAgent,
 				"ValidateServerSsl": this.ValidateServerSsl,
 			},
-			"DecompressBinary": *this.SafeBool(this.Options, "decompressBinary", true),
+			"DecompressBinary": this.GetOption("decompressBinary", true),
 		},
 		wsOptions,
 	)
@@ -2459,7 +2520,7 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 				future.Reject(err)
 				return
 			}
-			options := SafeValue(this.Options, "ws", make(map[string]any))
+			options := this.GetOptionDict("ws", map[string]any{})
 			cost := SafeValue(options, "cost", 1)
 			if message != nil {
 				if this.EnableRateLimit && client.Throttle != nil {
@@ -2647,7 +2708,7 @@ func (this *Exchange) LoadOrderBookAsync(client ClientInterface, messageHash str
 	maxRetries := this.HandleOption("watchOrderBook", "snapshotMaxRetries", 3)
 	tries := 0
 	symbolKey, _ := symbol.(string)
-	if stored, exists := this.Orderbooks[symbolKey]; exists {
+	if stored := this.GetOrderbook(symbolKey); stored != nil {
 		for tries < maxRetries.(int) {
 			fetched := <-this.FetchRestOrderBookSafeAsync(symbolKey, limit, params)
 			if fetched.Err != nil {
@@ -2672,7 +2733,7 @@ func (this *Exchange) LoadOrderBookAsync(client ClientInterface, messageHash str
 		}
 		this.wsClientDeleteIfSame(client.GetUrl(), client)
 		// clear the orderbook and its cache - issue https://github.com/ccxt/ccxt/issues/26753 (parity with the other ports, see #29399)
-		this.Orderbooks[symbolKey] = this.OrderBook()
+		this.SetOrderbook(symbolKey, this.OrderBook())
 	} else {
 		client.Reject(ExchangeError(this.Id+" loadOrderBook() orderbook is not initiated"), messageHash)
 		return nil
@@ -2887,10 +2948,12 @@ func (e *BaseExchange) GetFetchCache() []map[string]any {
 // CalculateWsBackoffDelay implements exponential reconnect backoff with rng-free jitter,
 // mirroring ts/src/base/Exchange.ts calculateWsBackoffDelay, see https://github.com/ccxt/ccxt/issues/23525
 func (this *BaseExchange) CalculateWsBackoffDelay(url string) int {
+	this.wsBackoffMu.Lock()
+	defer this.wsBackoffMu.Unlock()
 	if this.wsBackoffState == nil {
 		this.wsBackoffState = map[string][]int64{}
 	}
-	wsOptions := SafeValue(this.Options, "ws", map[string]interface{}{})
+	wsOptions := this.GetOptionDict("ws", map[string]any{})
 	backoff := SafeValue(wsOptions, "backoff", map[string]interface{}{})
 	base := *this.SafeInteger(backoff, "base", 1000)
 	factor := *this.SafeInteger(backoff, "factor", 2)

@@ -111,18 +111,13 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 			panic("headers must be a map[string]any")
 		}
 
-		headersOptions, ok := this.Options["headers"]
-		if ok {
-			if headersOptions != nil {
-				for key, value := range headersOptions.(map[string]any) {
-					if _, exists := headersStrMap[key]; !exists {
-						headersStrMap[key] = fmt.Sprintf("%v", value)
-					}
+		headersOptions := this.GetOption("headers")
+		if headersOptions != nil {
+			for key, value := range headersOptions.(map[string]any) {
+				if _, exists := headersStrMap[key]; !exists {
+					headersStrMap[key] = fmt.Sprintf("%v", value)
 				}
-			} else {
-				panic("headersOptions should be a map[string]any")
 			}
-
 		}
 
 		// check content type for multipart/form-data, used in lighter
@@ -221,7 +216,13 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 
 		// strings.NewReader()
 		// Send the request
-		resp, err := this.httpClient.Do(req)
+		// UpdateProxySettings runs on every FetchAsync goroutine and swaps the
+		// published client instead of mutating a transport in place; take the
+		// pointer under the read lock, then use that immutable client.
+		this.httpMu.RLock()
+		httpClient := this.httpClient
+		this.httpMu.RUnlock()
+		resp, err := httpClient.Do(req)
 
 		// Read the response body
 		// respBody, err := ioutil.ReadAll(resp.Body)

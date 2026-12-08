@@ -19,6 +19,9 @@ import os from 'os';
 import { isMainEntry } from "./transpile.js";
 import { filterDirtyExchangeFiles, skipUpToDateStage, testStageInputs } from "./transpile.js";
 import { fileURLToPath } from 'url';
+import { goOptionsOwnershipPass, goOptionsOwnershipCheck, goOptionsOwnershipSelfTest } from './go-options-ownership.js';
+import { goWsCacheOwnershipPass, goWsCacheOwnershipCheck, goWsCacheOwnershipSelfTest } from './go-ws-cache-ownership.js';
+import { goMarketPublicationPass, goMarketPublicationCheck, goMarketPublicationSelfTest } from './go-market-publication.js';
 
 // ===== struct returns for Go row builders =====
 // Struct returns for the Go row builders (parseTicker / safeTicker / ...), a post-print pass over every
@@ -9931,6 +9934,17 @@ function overwriteFileAndFolder (path: string, content: string) {
     content = path.endsWith ('.go') ? h145g05TypedGoChanLocals (content) : content;
     content = path.endsWith ('.go') ? h145g06TypedGoLocals (path, content) : content;
     content = path.endsWith ('.go') ? h145g02WrapLongLines (content) : content;
+    // Generated Go must never index the plain Options map. The pass rewrites
+    // every generated this.Options read/write onto the hand-written copy-on-write
+    // accessors; the guard makes a missed/printer-drifted form a build error
+    // instead of a silent data race.
+    content = goOptionsOwnershipPass (content);
+    content = goWsCacheOwnershipPass (content);
+    content = goMarketPublicationPass (content);
+    const ownershipProblems = goOptionsOwnershipCheck (content, path).concat (goWsCacheOwnershipCheck (content, path)).concat (goMarketPublicationCheck (content, path));
+    if (ownershipProblems.length) {
+        throw new Error ('[go] ownership guard failed for ' + path + ':\n  - ' + ownershipProblems.join ('\n  - '));
+    }
     // gofmt's block/blank/table layout, once, on the text every pass above has finished
     content = path.endsWith ('.go') ? goGofmtLayout (content, goCompositeKeyAligner ()) : content;
     if (path.endsWith ('.go')) {
@@ -11537,6 +11551,12 @@ ${constStatements.join('\n')}
             // Handle*AndParams pairs, MarketSymbols and MarketCodes, exchange_misc.go ImplodeHostname): drop the copies
             [new RegExp(`func\\s+\\(this \\*BaseExchange\\)\\s+(?:${[ 'SafeNumber(?:2|N|OmitZero)?', 'SafeList(?:2|N)?', 'Handle(?:MarketType|SubType|OptionString|MarginMode)AndParams', 'HandleOptionAndParams2?', 'HandleOption(?:Bool|Integer)AndParams2?',
                 'HandleOptionStringAndParams2', 'HandleUntilOption', 'HandleMaxEntriesPerRequestAndParams', 'HandleTriggerPricesAndParams', 'FilterByArray', 'FilterOutByArray', 'MarketSymbols', 'MarketCodes', 'ImplodeHostname', 'MarketIds', 'CurrencyIds', 'CreateOHLCVObject' ].join ('|')})\\([^{]*\\{[\\s\\S]*?\\n\\}\\n`, 'g'), ''],
+            // getOption/setOption/deleteOption/getOptionDict/getOptionsSnapshot are hand-written in
+            // go/v4/exchange_options.go on top of BaseExchange.optionsMu, so option reads and writes
+            // share one lock across generated and hand-written code. Drop the transpiled copies to
+            // avoid a redeclaration; a rename in Exchange.ts makes this regex miss and the duplicate
+            // method fails the Go build loudly instead of silently bypassing the lock.
+            [new RegExp(`func\\s+\\(this \\*BaseExchange\\)\\s+(?:GetOption|SetOption|DeleteOption|GetOptionDict|GetOptionsSnapshot)\\([^{]*\\)[^{]*\\{[\\s\\S]*?\\n\\}\\n`, 'g'), ''],
             // forceString is hand-written in exchange_number.go with its *string answer: drop the copy
             [/func\s+\(this \*BaseExchange\)\s+ForceString\([^{]*\{[\s\S]*?\n\}\n/g, ''],
             // safeStringList is hand-written in exchange_safe.go with its []string answer: drop the copy
@@ -11653,8 +11673,19 @@ ${constStatements.join('\n')}
             // `shims` ends with the single trailing newline gofmt wants at EOF (the caller-fed `any` parameters keep the helper here too — see goParamNativeNilCompares)
             const file = this.baseFileNilCompares (fileHeader + '\n' + structDef + methods + shims);
             // this is the one generated .go write that does not go through
+            // overwriteFileAndFolder()/formatGoSource(), so guard its async cores here
+            // (and add the element-access assertions formatGoSource would have added)
             const stringReturns = { 'PadHexAddress': [ 'return ""', 'return "000000000000000000000000" + stripped' ], 'PadHexToEven': [ 'return ""', 'return "0" + hex', 'return hex' ], 'HexToRlpBytes': [ 'return ""', 'return this.PadHexToEven(h[i:])', 'return ""' ], 'RlpEncodeBytes': [ 'return "80"', 'return hex', 'return this.IntToBase16(128+byteLength) + hex', 'return this.IntToBase16(183+lengthOfLength) + lengthHex + hex' ], 'ShortenSlug': [ 'return strings.ToUpper(joined)' ], 'NormalizeTagKey': [ 'return s' ], 'SlugToMarketSymbol': [ 'return marketPart', 'return eventPart + "_" + marketPart' ], 'SlugToOutcomeSymbol': [ 'return this.SlugToMarketSymbol(eventSlug, marketSlug) + ":" + label' ], 'RlpEncodeList': [ 'return this.IntToBase16(192+byteLength) + concatenated', 'return this.IntToBase16(247+lengthOfLength) + lengthHex + concatenated' ], 'IntToRlpHex': [ 'return ""', 'return hex' ] };
-            fs.writeFileSync (goPredictionBase, goRetypeStringReturns (goGofmtLayout (goLateNativeSafeMapTypedReads (goPredictionBase, goLateNativeSafeListTypedReads (goPredictionBase, goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goSettledAnyLocalNilCompares (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file)))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports))))), 'PredictionExchange', stringReturns));
+            let predictionBaseContent = goRetypeStringReturns (goGofmtLayout (goLateNativeSafeMapTypedReads (goPredictionBase, goLateNativeSafeListTypedReads (goPredictionBase, goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goSettledAnyLocalNilCompares (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file)))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports))))), 'PredictionExchange', stringReturns);
+            predictionBaseContent = goOptionsOwnershipPass (predictionBaseContent);
+            predictionBaseContent = goWsCacheOwnershipPass (predictionBaseContent);
+            predictionBaseContent = goMarketPublicationPass (predictionBaseContent);
+            const predictionOwnershipProblems = goOptionsOwnershipCheck (predictionBaseContent, goPredictionBase).concat (goWsCacheOwnershipCheck (predictionBaseContent, goPredictionBase)).concat (goMarketPublicationCheck (predictionBaseContent, goPredictionBase));
+            if (predictionOwnershipProblems.length) {
+                throw new Error ('[go] options ownership guard failed for ' + goPredictionBase + ':\n  - ' + predictionOwnershipProblems.join ('\n  - '));
+            }
+            fs.writeFileSync (goPredictionBase, goGofmtLayout (predictionBaseContent, goCompositeKeyAligner ()));
+
             log.green ('Transpiled prediction base methods to', (goPredictionBase as any).yellow)
         }
     }
@@ -13025,7 +13056,7 @@ async function runMain () {
             [ 'gofmt layout ', goGofmtLayoutSelfTest ], [ 'w8-', w8ClientFuturesSelfTest ], goIsEqualBoolMethodCheck, goSafeStringPtrHoistCheck, [ 'promiseAll slots: ', goPromiseAllSlotSelfTest ],
             [ 'promiseAll loop slots: ', goPromiseAllLoopSelfTest ], [ '', goOrderBookSetterCheck ], [ 'addElem retype: ', goTypedAddElemRetypeCheck ], [ 'join locals: ', goJoinStringLocalsCheck ], [ 'join native: ', goJoinNativeCheck ],
             goAsyncInt64ValueCheck, goAsyncStringValueCheck, goStringSliceIndexPtrCheck, [ 'string any locals: ', goStringAnyLocalsCheck ], [ 'typed recv locals: ', goTypedRecvLocalsCheck ], [ 'late bool ptr default args: ', goLateBoolPtrDefaultArgsCheck ], [ 'typed nil-fold locals: ', goTypedNilFoldLocalsCheck ], [ 'late native inop: ', goLateNativeInOpCheck ],
-            [ 'typed endpoint nil locals: ', goTypedEndpointNilLocalsCheck ], goPredictionEndpointBodySelfTest, goTernaryIifeStatementsCheck, goTernaryIifeOperandsCheck, goGuardIifeOperandsCheck,
+            [ 'typed endpoint nil locals: ', goTypedEndpointNilLocalsCheck ], goPredictionEndpointBodySelfTest, goOptionsOwnershipSelfTest, goWsCacheOwnershipSelfTest, goMarketPublicationSelfTest, goTernaryIifeStatementsCheck, goTernaryIifeOperandsCheck, goGuardIifeOperandsCheck,
             goTernaryAnyTypedCheck, goTernaryAnyAssignCheck, [ 'go safe list slice: ', goSafeListSliceSelfTest ], [ 'go list typed literal: ', goListTypedOfLiteralSelfTest ], [ 'go map typed of map local: ', goMapTypedOfMapLocalSelfTest ], [ 'go omit chain map locals: ', goOmitChainMapLocalsSelfTest ], [ 'go hashmap row reads: ', goHashmapRowReadsSelfTest ], [ 'go typed GetValue reads: ', goTypedGetValueReadsSelfTest, true ], [ 'go reverse loop list reads: ', goReverseLoopListReadsSelfTest, true ],
             [ 'h105-g04 safe dict map native: ', h105g04SelfTest, true ],
             [ 'late typed list row reads: ', goLateTypedListRowReadsCheck ],

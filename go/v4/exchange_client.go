@@ -82,7 +82,11 @@ type Client struct {
 
 	ReadLoopClosed chan struct{}
 
-	Error error // last error, nil if connection considered healthy
+	// stateMu guards the connection status fields below. They are written by
+	// the read/close/timeout goroutines and read by the user and the ping
+	// loop, so they cannot be plain fields.
+	stateMu sync.RWMutex
+	Error   error // last error, nil if connection considered healthy
 
 	Connected             any   // *Future             		// signal channel for connection established
 	Disconnected          any   // *Future             	// future for disconnection
@@ -178,7 +182,7 @@ func (this *Client) Close() error {
 	if !closed {
 		return nil
 	}
-	this.IsConnected = false
+	this.SetIsConnected(false)
 
 	// Signal disconnection
 	this.Disconnected.(*Future).Resolve(true)
@@ -293,7 +297,7 @@ func (this *Client) Log(args ...any) {
 }
 
 func (this *Client) OnConnectionTimeout() {
-	if !this.IsConnected {
+	if !this.GetIsConnected() {
 		err := RequestTimeout("Connection to " + this.Url + " failed due to a connection timeout")
 		this.OnError(err)
 		// the conn owner drops the handle; a client without one is a no-op
@@ -327,10 +331,11 @@ func (this *Client) OnError(err any) {
 	if errStr, ok := err.(string); ok {
 		err = NetworkError(errStr)
 	}
-	this.Error = err.(error)
-	this.Reset(this.Error)
+	this.SetError(err.(error))
+	current := this.GetError()
+	this.Reset(current)
 	if this.OnErrorCallback != nil {
-		this.OnErrorCallback(this, this.Error)
+		this.OnErrorCallback(this, current)
 	}
 }
 
@@ -338,7 +343,7 @@ func (this *Client) OnClose(event any) {
 	if this.Verbose {
 		this.Log(time.Now(), "onClose", event)
 	}
-	if this.Error == nil {
+	if this.GetError() == nil {
 		// todo: exception types for server-side disconnects
 		// this.Reset(NetworkError("connection closed by remote server, closing code " + event.code)) // TODO: what type is event?
 		eventStr := fmt.Sprintf("%v", event)
@@ -519,11 +524,31 @@ func (this *Client) IsJsonEncodedObject(str string) bool {
 }
 
 func (this *Client) GetError() error {
+	this.stateMu.RLock()
+	defer this.stateMu.RUnlock()
 	return this.Error
 }
 
 func (this *Client) SetError(err error) {
+	this.stateMu.Lock()
+	defer this.stateMu.Unlock()
 	this.Error = err
+}
+
+// GetIsConnected reports whether the transport is currently connected.
+func (this *Client) GetIsConnected() bool {
+	this.stateMu.RLock()
+	defer this.stateMu.RUnlock()
+	connected, _ := derefScalar(this.IsConnected).(bool)
+	return connected
+}
+
+// SetIsConnected publishes the transport connected flag. The field stays
+// exported for compatibility, but hand-written code must use these accessors.
+func (this *Client) SetIsConnected(connected bool) {
+	this.stateMu.Lock()
+	defer this.stateMu.Unlock()
+	this.IsConnected = connected
 }
 
 func (this *Client) GetUrl() string {
