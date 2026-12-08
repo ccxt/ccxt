@@ -7487,6 +7487,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
 
     pub fn handle_list_message(&mut self, mut client: Value, message: crate::value::List) {
         // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
         // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
         let wrapper: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
@@ -7497,7 +7498,7 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
         let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = message.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
         let event: Option<String> = self.safe_string_k_opt(&first, "e", &[]);
         let tickerEvents: crate::value::List = std::sync::Arc::new(vec![Value::Str("1hTicker".into()), Value::Str("4hTicker".into()), Value::Str("1dTicker".into()), Value::Str("24hrTicker".into()), Value::Str("24hrMiniTicker".into())]);
-        if (event.as_deref() == Some("markPriceUpdate")) {
+        if (event.as_deref() == Some("markPriceUpdate")) || (event.as_deref() == Some("markPrice")) {
             self.handle_mark_prices(&client, frames);
         }  else if self.in_array(&event, &tickerEvents) {
             self.handle_tickers(&client, frames);
