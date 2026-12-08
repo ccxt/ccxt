@@ -1636,16 +1636,19 @@ export default class gate extends gateRest {
         // resolves the pending future, so read every row cached since the last call
         // (as watchOrders does) rather than the rows of the resolving push alone
         const positionsCache: ArrayCacheBySymbolBySide = this.safeValue (this.positionsByType, type);
-        let limitResolved: Int = limit;
         if (this.newUpdates) {
             if (this.isEmpty (newPositions)) {
                 // a push without position rows appended nothing, while the cache's
                 // update count still holds the last call's rows
                 return newPositions;
             }
-            limitResolved = positionsCache.getLimit (undefined, limit);
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            const newRowsCount = positionsCache.getLimit (undefined, undefined);
+            const newRows = this.filterBySinceLimit (positionsCache, undefined, newRowsCount, 'timestamp', true);
+            const symbolRows = this.filterByArray (newRows, 'symbol', symbolsNormalized, false);
+            return this.filterBySinceLimit (symbolRows, since, limit, 'timestamp', true);
         }
-        return this.filterBySymbolsSinceLimit (positionsCache, symbolsNormalized, since, limitResolved, true);
+        return this.filterBySymbolsSinceLimit (positionsCache, symbolsNormalized, since, limit, true);
     }
 
     setPositionsCache (client: Client, type: string, symbols: Strings = undefined) {
