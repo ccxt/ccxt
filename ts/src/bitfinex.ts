@@ -1166,7 +1166,7 @@ export default class bitfinex extends Exchange {
         return orderbook as OrderBook;
     }
 
-    async fetchOrderBookHelper (precision: Str, symbol: string, limit: Int = undefined, params: Dict = {}): Promise<Dict> {
+    async fetchOrderBookHelper (precision: string, symbol: string, limit: Int = undefined, params: Dict = {}): Promise<Dict> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
