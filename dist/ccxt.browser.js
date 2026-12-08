@@ -547405,6 +547405,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
     }
     handleListMessage(client, message) {
         // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
         // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
         const wrapper = {
             'frames': message
@@ -547419,7 +547420,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
             '24hrTicker',
             '24hrMiniTicker'
         ];
-        if (event === 'markPriceUpdate') {
+        if (event === 'markPriceUpdate' || event === 'markPrice') {
             this.handleMarkPrices(client, frames);
         } else if (this.inArray(event, tickerEvents)) {
             this.handleTickers(client, frames);
