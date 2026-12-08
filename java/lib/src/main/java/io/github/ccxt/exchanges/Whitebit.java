@@ -1551,8 +1551,8 @@ public class Whitebit extends WhitebitApi
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         // Fetch both currencies and fees data for comprehensive funding limits
-        List<CompletableFuture<?>> responsesFutures = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchCurrencies(new HashMap<String, Object>() {{}}), this.v4PublicGetFee(parameters)));
-        List<Object> responses = (CompletableFuture.allOf(responsesFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(responsesFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchCurrencies(new HashMap<String, Object>() {{}}), this.v4PublicGetFee(parameters)));
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
         Map<String, Object> currenciesData = this.safeDict(responses, 0, new HashMap<String, Object>() {{}});
         Map<String, Object> feesData = this.safeDict(responses, 1, new HashMap<String, Object>() {{}});
         //
@@ -2989,8 +2989,8 @@ public class Whitebit extends WhitebitApi
             (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
         }
         // Fetch both open and closed orders in parallel
-        List<CompletableFuture<?>> openOrdersclosedOrdersFutures = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchOpenOrders(symbol, since, limit, parameters), this.fetchClosedOrders(symbol, since, limit, parameters)));
-        var openOrdersclosedOrdersVariable = (CompletableFuture.allOf(openOrdersclosedOrdersFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(openOrdersclosedOrdersFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchOpenOrders(symbol, since, limit, parameters), this.fetchClosedOrders(symbol, since, limit, parameters)));
+        var openOrdersclosedOrdersVariable = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
         var openOrders = ((List<Object>) openOrdersclosedOrdersVariable).get(0);
         var closedOrders = ((List<Object>) openOrdersclosedOrdersVariable).get(1);
         List<Object> allOrders = this.arrayConcat(openOrders, closedOrders);

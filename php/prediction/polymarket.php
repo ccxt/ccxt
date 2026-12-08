@@ -1011,7 +1011,7 @@ class polymarket extends Exchange {
             $chunkSize = $this->safe_integer($this->options, 'fetchOutcomesBatchSize', 50);
             $startIndex = 0;
             while ($startIndex < $tokenIdsLength) {
-                $endIndex = $this->sum($startIndex, $chunkSize);
+                $endIndex = $this->parse_to_int($this->sum($startIndex, $chunkSize));
                 if ($endIndex > $tokenIdsLength) {
                     $endIndex = $tokenIdsLength;
                 }
@@ -1145,7 +1145,7 @@ class polymarket extends Exchange {
         $tokenIdsLength = count($tokenIds);
         $startIndex = 0;
         while ($startIndex < $tokenIdsLength) {
-            $endIndex = $this->sum($startIndex, $chunkSize);
+            $endIndex = $this->parse_to_int($this->sum($startIndex, $chunkSize));
             if ($endIndex > $tokenIdsLength) {
                 $endIndex = $tokenIdsLength;
             }
@@ -2472,7 +2472,7 @@ class polymarket extends Exchange {
         $chunkSize = $this->safe_integer($this->options, 'redeemLookupBatchSize', 20);
         $startIndex = 0;
         while ($startIndex < $conditionIdsLength) {
-            $endIndex = $this->sum($startIndex, $chunkSize);
+            $endIndex = $this->parse_to_int($this->sum($startIndex, $chunkSize));
             if ($endIndex > $conditionIdsLength) {
                 $endIndex = $conditionIdsLength;
             }
