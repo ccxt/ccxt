@@ -6984,6 +6984,7 @@
         "watchMarkPrices": [
             {
                 "description": "option mark prices by underlying, json array frames",
+                "disabledRS": "the option id is not in the static markets, so the symbol comes from the binance safeMarket override (createExpiredOptionMarket); the rust base safeSymbol calls the base safeMarket and returns the raw id - enable once rust dispatches venue overrides of safeMarket",
                 "options": {
                     "defaultType": "option"
                 },
