@@ -409,6 +409,9 @@ class bybit extends Exchange {
                         'v5/fiat/trade-query' => array( 'cost' => 5 ),
                         'v5/fiat/query-trade-history' => array( 'cost' => 5 ),
                         'v5/fiat/balance-query' => array( 'cost' => 5 ),
+                        // compliance (tm-onchain appeal)
+                        'v5/compliance/appeal/list' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
+                        'v5/compliance/appeal/detail' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
                         // user
                         'v5/user/query-sub-members' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
                         'v5/user/query-api' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
@@ -616,6 +619,11 @@ class bybit extends Exchange {
                         'v5/asset/covert/small-balance-execute' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
                         'v5/fiat/quote-apply' => array( 'cost' => 10 ),
                         'v5/fiat/trade-execute' => array( 'cost' => 10 ),
+                        // compliance (tm-onchain appeal)
+                        'v5/compliance/appeal/commit' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
+                        // file upload
+                        'v5/file/get-file-upload-sign' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
+                        'v5/file/report-file-upload' => array( 'cost' => 5 ), // 10/s => cost = 50 / 10 = 5
                         // user
                         'v5/user/create-sub-member' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10
                         'v5/user/create-sub-api' => array( 'cost' => 10 ), // 5/s => cost = 50 / 5 = 10

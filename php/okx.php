@@ -515,6 +515,7 @@ class okx extends Exchange {
                         'affiliate/invitee/detail' => array( 'cost' => 1 ),
                         'affiliate/performance/summary' => array( 'cost' => 10 / 3 ),
                         'affiliate/invitee/list' => array( 'cost' => 10 / 3 ),
+                        'affiliate/invitee/relation' => array( 'cost' => 10 / 3 ),
                         'affiliate/link/list' => array( 'cost' => 10 / 3 ),
                         'affiliate/co-inviter/list' => array( 'cost' => 10 / 3 ),
                         'affiliate/sub-affiliate/list' => array( 'cost' => 10 / 3 ),
