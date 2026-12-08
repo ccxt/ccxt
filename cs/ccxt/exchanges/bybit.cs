@@ -773,6 +773,12 @@ public partial class bybit : Exchange
                         { "v5/fiat/balance-query", new Dictionary<string, object>() {
                             { "cost", 5 },
                         } },
+                        { "v5/compliance/appeal/list", new Dictionary<string, object>() {
+                            { "cost", 5 },
+                        } },
+                        { "v5/compliance/appeal/detail", new Dictionary<string, object>() {
+                            { "cost", 5 },
+                        } },
                         { "v5/user/query-sub-members", new Dictionary<string, object>() {
                             { "cost", 5 },
                         } },
@@ -1317,6 +1323,15 @@ public partial class bybit : Exchange
                         } },
                         { "v5/fiat/trade-execute", new Dictionary<string, object>() {
                             { "cost", 10 },
+                        } },
+                        { "v5/compliance/appeal/commit", new Dictionary<string, object>() {
+                            { "cost", 5 },
+                        } },
+                        { "v5/file/get-file-upload-sign", new Dictionary<string, object>() {
+                            { "cost", 5 },
+                        } },
+                        { "v5/file/report-file-upload", new Dictionary<string, object>() {
+                            { "cost", 5 },
                         } },
                         { "v5/user/create-sub-member", new Dictionary<string, object>() {
                             { "cost", 10 },
@@ -7497,7 +7512,7 @@ public partial class bybit : Exchange
         IDictionary<string, object> paramsOmited = (networkCodeparamsOmitedVariable.Item2);
         ccxt.DepositAddresses indexedAddresses = await this.FetchDepositAddressesByNetwork(code, paramsOmited);
         string? selectedNetworkCode = this.selectNetworkKeyFromNetworks(this.safeString(currency, "code", ""), networkCode, indexedAddresses.depositAddresses, true);
-        return ((selectedNetworkCode) is string _dk7494 && indexedAddresses.depositAddresses != null && indexedAddresses.depositAddresses.TryGetValue(_dk7494, out var _dv7494) ? _dv7494 : default(ccxt.DepositAddress));
+        return ((selectedNetworkCode) is string _dk7509 && indexedAddresses.depositAddresses != null && indexedAddresses.depositAddresses.TryGetValue(_dk7509, out var _dv7509) ? _dv7509 : default(ccxt.DepositAddress));
     }
 
     /**

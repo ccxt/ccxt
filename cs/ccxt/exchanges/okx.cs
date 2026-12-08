@@ -1077,6 +1077,9 @@ public partial class okx : Exchange
                         { "affiliate/invitee/list", new Dictionary<string, object>() {
                             { "cost", ((double)10 / 3) },
                         } },
+                        { "affiliate/invitee/relation", new Dictionary<string, object>() {
+                            { "cost", ((double)10 / 3) },
+                        } },
                         { "affiliate/link/list", new Dictionary<string, object>() {
                             { "cost", ((double)10 / 3) },
                         } },
@@ -6984,7 +6987,7 @@ public partial class okx : Exchange
         ccxt.DepositAddresses response = responseRaw;
         if ((network != null))
         {
-            ccxt.DepositAddress? result = ((network) is string _dk6978 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6978, out var _dv6978) ? _dv6978 : default(ccxt.DepositAddress?));
+            ccxt.DepositAddress? result = ((network) is string _dk6981 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6981, out var _dv6981) ? _dv6981 : default(ccxt.DepositAddress?));
             if ((result == null))
             {
                 throw new InvalidAddress (((((this.id + " fetchDepositAddress() cannot find ") + network) + " deposit address for ") + codeValue)) ;
@@ -6994,13 +6997,13 @@ public partial class okx : Exchange
         string? codeNetwork = this.networkIdToCode(codeValue, codeValue);
         if (((codeNetwork != null)) && (((codeNetwork != null) && (response.depositAddresses?.ContainsKey(codeNetwork) == true))))
         {
-            return ((codeNetwork) is string _dk6988 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6988, out var _dv6988) ? _dv6988 : default(ccxt.DepositAddress));
+            return ((codeNetwork) is string _dk6991 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6991, out var _dv6991) ? _dv6991 : default(ccxt.DepositAddress));
         }
         // if the network is not specified, return the first address
         Dictionary<string, ccxt.DepositAddress> responseDict = response.depositAddresses ?? new Dictionary<string, ccxt.DepositAddress>();
         List<object> keys = new List<object>(responseDict.Keys);
         string? first = this.safeString(keys, 0, "");
-        return ((first) is string _dk6994 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6994, out var _dv6994) ? _dv6994 : default(ccxt.DepositAddress));
+        return ((first) is string _dk6997 && response.depositAddresses != null && response.depositAddresses.TryGetValue(_dk6997, out var _dv6997) ? _dv6997 : default(ccxt.DepositAddress));
     }
 
     /**
@@ -8311,10 +8314,10 @@ public partial class okx : Exchange
             if ((method == "POST") && ((path == "trade/batch-orders") || (path == "trade/order-algo") || (path == "trade/order")))
             {
                 string brokerId = this.safeString(this.options, "brokerId", "6b9ad766b55dBCDE");
-                if ((parameters is System.Collections.IList hxList374305 && ((parameters is IList<object>) || (parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+                if ((parameters is System.Collections.IList hxList374397 && ((parameters is IList<object>) || (parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
                 {
                     List<object> taggedOrders = new List<object>() {};
-                    for (int i = 0; i < hxList374305.Count; i++)
+                    for (int i = 0; i < hxList374397.Count; i++)
                     {
                         IDictionary<string, object> entry = this.safeDict(parameters, i);
                         string? clientOrderId = this.safeString(entry, "clOrdId");
@@ -10140,9 +10143,9 @@ public partial class okx : Exchange
         //
         Dictionary<string, object> depositWithdrawFees = new Dictionary<string, object>() {};
         IList<object> codesValue = this.marketCodes(codes);
-        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen451356))
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen451448))
         {
-            for (int i = 0; i < hxLen451356.Count; i++)
+            for (int i = 0; i < hxLen451448.Count; i++)
             {
                 Dictionary<string, object> feeInfo = this.extend(new Dictionary<string, object>() {}, this.safeDict(response, i));
                 string? currencyId = this.safeString(feeInfo, "ccy");
