@@ -1476,11 +1476,14 @@ export default class bitget extends bitgetRest {
         // (as watchOrders does) rather than the rows of the resolving push alone;
         // the cache is read after the wake because a snapshot push replaces it
         const positionsCache: ArrayCacheBySymbolBySide = this.safeValue (this.positionsByType, instType);
-        let limitResolved: Int = limit;
         if (this.newUpdates) {
-            limitResolved = positionsCache.getLimit (undefined, limit);
+            // the update count spans every symbol, so take the new rows before the symbol filter
+            const newRowsCount = positionsCache.getLimit (undefined, undefined);
+            const newRows = this.filterBySinceLimit (positionsCache, undefined, newRowsCount, 'timestamp', true);
+            const symbolRows = this.filterByArray (newRows, 'symbol', symbolsNormalized, false);
+            return this.filterBySinceLimit (symbolRows, since, limit, 'timestamp', true);
         }
-        return this.filterBySymbolsSinceLimit (positionsCache, symbolsNormalized, since, limitResolved, true);
+        return this.filterBySymbolsSinceLimit (positionsCache, symbolsNormalized, since, limit, true);
     }
 
     handlePositions (client: Client, message: Dict) {
