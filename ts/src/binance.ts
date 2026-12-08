@@ -14418,7 +14418,7 @@ export default class binance extends Exchange {
     /**
      * @method
      * @name binance#fetchOpenInterestHistory
-     * @description Retrieves the open interest history of a currency
+     * @description retrieves open interest history, returning the earliest records when since is provided
      * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Open-Interest-Statistics
      * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/market-data/rest-api/Open-Interest-Statistics
      * @param {string} symbol Unified CCXT market symbol
@@ -14430,7 +14430,7 @@ export default class binance extends Exchange {
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {object} an array of [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
-    override async fetchOpenInterestHistory (symbol: string, timeframe: string = '5m', since: Int = undefined, limit: Int = undefined, params: Dict = {}) {
+    override async fetchOpenInterestHistory (symbol: string, timeframe: string = '5m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OpenInterest[]> {
         if (timeframe === '1m') {
             throw new BadRequest (this.id + ' fetchOpenInterestHistory cannot use the 1m timeframe');
         }
@@ -14438,7 +14438,13 @@ export default class binance extends Exchange {
             await this.loadMarkets ();
         }
         const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOpenInterestHistory', 'paginate', false);
+        const until = this.safeInteger2 (paramsPaginate, 'until', 'till');
+        const endTime = this.safeInteger (paramsPaginate, 'endTime', until);
+        const paramsOmitted: Dict = this.omit (paramsPaginate, [ 'endTime', 'until', 'till' ]);
         if (paginate) {
+            if ((since !== undefined) && (endTime !== undefined) && (endTime !== 0)) {
+                return await this.getBoundedOpenInterestHistory (symbol, timeframe, since, endTime, limit, paramsOmitted);
+            }
             return await this.fetchPaginatedCallDeterministic ('fetchOpenInterestHistory', symbol, since, limit, timeframe, paramsPaginate, 500) as OpenInterest[];
         }
         const market = this.market (symbol);
@@ -14460,13 +14466,12 @@ export default class binance extends Exchange {
         if (since !== undefined) {
             request['startTime'] = since;
         }
-        const until = this.safeInteger (paramsPaginate, 'until'); // unified in milliseconds
-        const endTime = this.safeInteger (paramsPaginate, 'endTime', until); // exchange-specific in milliseconds
-        const paramsOmitted: Dict = this.omit (paramsPaginate, [ 'endTime', 'until' ]);
         if ((endTime !== undefined) && (endTime !== 0)) {
-            request['endTime'] = endTime;
+            if ((since !== undefined) && (since > endTime)) {
+                return [];
+            }
+            request['endTime'] = (since === undefined) ? endTime : this.getFuturesHistoryWindowEnd (timeframe, since, endTime, limit);
         } else if ((since !== undefined) && (since !== 0)) {
-            // exchange default
             const limitDefault: Int = (limit === undefined) ? 30 : limit;
             const duration = this.parseTimeframe (timeframe);
             request['endTime'] = this.sum (since, duration * limitDefault * 1000);
@@ -14502,6 +14507,51 @@ export default class binance extends Exchange {
         //  ]
         //
         return this.parseOpenInterestsHistory (response, market, since, limit);
+    }
+
+    /**
+     * @ignore
+     * @description caps an inclusive futures statistics window to the number of periods the endpoint can return
+     */
+    getFuturesHistoryWindowEnd (timeframe: string, since: Int, until: Int, limit: Int): Int {
+        const pageSize = (limit === undefined) ? 30 : limit;
+        const duration = this.parseTimeframe (timeframe) * 1000;
+        const pageEnd = this.sum (since, duration * pageSize) - 1;
+        const endTime = this.requireValue (until, this.id + ' requires an upper time bound');
+        return Math.min (endTime, pageEnd);
+    }
+
+    /**
+     * @ignore
+     * @description fetches open interest using disjoint Binance request windows within a bounded range
+     */
+    async getBoundedOpenInterestHistory (symbol: string, timeframe: string, since: Int, until: Int, limit: Int, params: Dict): Promise<OpenInterest[]> {
+        const method = 'fetchOpenInterestHistory';
+        const [ maxCalls, paramsCalls ] = this.handleOptionIntegerAndParams (params, method, 'paginationCalls', 10);
+        const [ entriesPerRequest, paramsEntries ] = this.handleMaxEntriesPerRequestAndParams (method, 500, paramsCalls);
+        const pageSize = Math.min (500, this.requireValue (entriesPerRequest, method + ' requires maxEntriesPerRequest'));
+        const step = this.parseTimeframe (timeframe) * 1000 * pageSize;
+        if ((maxCalls < 1) || (step <= 0)) {
+            throw new BadRequest (this.id + ' ' + method + ' requires positive paginationCalls and maxEntriesPerRequest');
+        }
+        const startTime = this.requireValue (since, method + ' requires since');
+        const endTime = this.requireValue (until, method + ' requires an upper time bound');
+        const rangeLength = this.sum (endTime - startTime, 1);
+        const requiredCalls = Math.ceil (rangeLength / step);
+        if (requiredCalls > maxCalls) {
+            throw new BadRequest (this.id + ' ' + method + ' requires more paginationCalls for this range');
+        }
+        const requestParams = this.omit (paramsEntries, 'paginationDirection');
+        let pageSince = startTime;
+        let result: OpenInterest[] = [];
+        for (let i = 0; i < requiredCalls; i++) {
+            const pageEnd = this.getFuturesHistoryWindowEnd (timeframe, pageSince, until, pageSize);
+            const pageParams = this.extend (requestParams, { 'endTime': pageEnd, 'paginate': false });
+            const page = await this.fetchOpenInterestHistory (symbol, timeframe, pageSince, pageSize, pageParams);
+            result = this.arrayConcat (result, page);
+            pageSince = this.sum (pageEnd, 1);
+        }
+        return this.filterBySinceLimit (result, since, limit);
     }
 
     /**
@@ -15832,7 +15882,7 @@ export default class binance extends Exchange {
     /**
      * @method
      * @name binance#fetchLongShortRatioHistory
-     * @description fetches the long short ratio history for a unified market symbol
+     * @description fetches the long short ratio history, returning the earliest records in a bounded window
      * @see https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api/Long-Short-Ratio
      * @see https://developers.binance.com/docs/derivatives/coin-margined-futures/market-data/rest-api/Long-Short-Ratio
      * @param {string} symbol unified symbol of the market to fetch the long short ratio for
@@ -15853,13 +15903,24 @@ export default class binance extends Exchange {
             'period': period,
         };
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
+        const endTime = this.safeInteger (paramsUntil, 'endTime', this.safeInteger (requestUntil, 'endTime'));
         if (since !== undefined) {
             requestUntil['startTime'] = since;
+            if (endTime !== undefined) {
+                if (since > endTime) {
+                    return [];
+                }
+                requestUntil['endTime'] = this.getFuturesHistoryWindowEnd (period, since, endTime, limit);
+            }
+        }
+        const paramsOmitted = this.omit (paramsUntil, 'endTime');
+        if ((since === undefined) && (endTime !== undefined)) {
+            requestUntil['endTime'] = endTime;
         }
         if (limit !== undefined) {
             requestUntil['limit'] = limit;
         }
-        const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchLongShortRatioHistory', market, paramsUntil);
+        const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchLongShortRatioHistory', market, paramsOmitted);
         let response: NullableList = undefined;
         if (subType === 'linear') {
             requestUntil['symbol'] = market['id'];
@@ -15892,7 +15953,7 @@ export default class binance extends Exchange {
         } else {
             throw new BadRequest (this.id + ' fetchLongShortRatioHistory() supports linear and inverse subTypes only');
         }
-        return this.parseLongShortRatioHistory (response, market);
+        return this.parseLongShortRatioHistory (response, market, since, limit);
     }
 
     override parseLongShortRatio (info: Dict, market: Market = undefined): LongShortRatio {
