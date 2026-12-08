@@ -5,6 +5,7 @@ import (
 	"math"
 	"reflect"
 	"strings"
+	"sync"
 )
 
 // type CustomOrderBookProp interface {
@@ -29,10 +30,17 @@ type OrderBookInterface interface {
 	SetNonce(nonce *int64)
 	SetSymbol(symbol *string)
 	SetMaxTimestamp(maxTimestamp *string)
+	ClearNonce()
+	ClearTimestamp()
+	ClearDatetime()
 	Fields() *WsOrderBook
 }
 
+// WsOrderBook is safe for concurrent use through its methods: the frame handler, the snapshot
+// fetch and the caller's goroutines all hold the same book. mu guards the fields below; the two
+// sides synchronize themselves. Reading or writing a field directly (Fields ()) is not guarded.
 type WsOrderBook struct {
+	mu           sync.RWMutex
 	Cache        any            `json:"-"`
 	Asks         IOrderBookSide `json:"asks"`
 	Bids         IOrderBookSide `json:"bids"`
@@ -63,6 +71,8 @@ func int64OrNil(v *int64) any {
 }
 
 func (this *WsOrderBook) ToMap() map[string]any {
+	this.mu.RLock()
+	defer this.mu.RUnlock()
 	result := map[string]any{
 		"asks":      this.Asks.GetDataCopy(),
 		"bids":      this.Bids.GetDataCopy(),
@@ -81,6 +91,8 @@ func (this *WsOrderBook) ToMap() map[string]any {
 }
 
 func (this *WsOrderBook) GetValue(key string, defaultValue any) any {
+	this.mu.RLock()
+	defer this.mu.RUnlock()
 	switch key {
 	case "nonce":
 		return int64OrNil(this.Nonce)
@@ -158,15 +170,23 @@ func (this *WsOrderBook) Update(snapshot any) any {
 	// the snapshot nonce may arrive as float64 / json.Number / string: read it as int64;
 	// a non-numeric value reads nil and never masquerades as an older nonce
 	snapshotNonce := SafeInt64Typed(snapshotMap, "nonce")
+	this.mu.Lock()
+	defer this.mu.Unlock()
 	if snapshotNonce != nil && this.Nonce != nil && *snapshotNonce <= *this.Nonce {
 		return this
 	}
 
-	return this.Reset(snapshot)
+	return this.reset(snapshot)
 }
 
 func (this *WsOrderBook) Reset(optionalArgs ...any) any {
-	snapshot := GetArg(optionalArgs, 0, nil)
+	this.mu.Lock()
+	defer this.mu.Unlock()
+	return this.reset(GetArg(optionalArgs, 0, nil))
+}
+
+// reset is Reset with mu held
+func (this *WsOrderBook) reset(snapshot any) any {
 
 	if snapshot == nil {
 		snapshot = make(map[string]any)
@@ -211,6 +231,8 @@ func (this *WsOrderBook) Reset(optionalArgs ...any) any {
 
 // GetCache returns the buffered deltas; a cache that is not a list reads as an empty (nil) list.
 func (this *WsOrderBook) GetCache() []any {
+	this.mu.RLock()
+	defer this.mu.RUnlock()
 	cache, _ := this.Cache.([]any)
 	return cache
 }
@@ -218,15 +240,25 @@ func (this *WsOrderBook) GetCache() []any {
 // AppendCache buffers a delta like AppendToArray did; a scalar pointer is stored as its value
 // (every reader derefs it), so the cached elements never hold a Go pointer.
 func (this *WsOrderBook) AppendCache(message map[string]any) {
-	this.Cache = append(this.GetCache(), message)
+	this.mu.Lock()
+	defer this.mu.Unlock()
+	// a new list every time: a reader that holds the previous one never sees it change
+	previous, _ := this.Cache.([]any)
+	cache := make([]any, len(previous), len(previous)+1)
+	copy(cache, previous)
+	this.Cache = append(cache, message)
 }
 
 func (this *WsOrderBook) SetCache(cache any) {
+	this.mu.Lock()
+	defer this.mu.Unlock()
 	this.Cache = cache
 }
 
 // String returns a formatted string representation of the WsOrderBook struct
 func (this *WsOrderBook) String() string {
+	this.mu.RLock()
+	defer this.mu.RUnlock()
 	var result strings.Builder
 	result.WriteString("WsOrderBook{")
 
@@ -414,6 +446,8 @@ func NewCountedOrderBook(snapshot any, depth any) *CountedOrderBook {
 }
 
 func (this *CountedOrderBook) ToMap() map[string]any {
+	this.mu.RLock()
+	defer this.mu.RUnlock()
 	return map[string]any{
 		"asks":      this.Asks.GetDataCopy(),
 		"bids":      this.Bids.GetDataCopy(),
@@ -460,6 +494,8 @@ func NewIndexedOrderBook(snapshot any, depth any) *IndexedOrderBook {
 }
 
 func (this *IndexedOrderBook) ToMap() map[string]any {
+	this.mu.RLock()
+	defer this.mu.RUnlock()
 	return map[string]any{
 		"asks":      this.Asks.GetDataCopy(),
 		"bids":      this.Bids.GetDataCopy(),
@@ -471,6 +507,8 @@ func (this *IndexedOrderBook) ToMap() map[string]any {
 }
 
 func (this *WsOrderBook) Copy() OrderBookInterface {
+	this.mu.RLock()
+	defer this.mu.RUnlock()
 	snapshot := make(map[string]any)
 	if this.Outcome != nil {
 		snapshot["outcome"] = this.Outcome
@@ -517,6 +555,8 @@ func (this *WsOrderBook) Copy() OrderBookInterface {
 
 // field setters: a nil pointer is a no-op, like AddElementToObject on a typed-nil Safe* result
 func (this *WsOrderBook) SetTimestamp(timestamp *int64) {
+	this.mu.Lock()
+	defer this.mu.Unlock()
 	if timestamp != nil {
 		ts := *timestamp
 		this.Timestamp = &ts
@@ -524,12 +564,16 @@ func (this *WsOrderBook) SetTimestamp(timestamp *int64) {
 }
 
 func (this *WsOrderBook) SetDatetime(datetime *string) {
+	this.mu.Lock()
+	defer this.mu.Unlock()
 	if datetime != nil {
 		this.Datetime = *datetime
 	}
 }
 
 func (this *WsOrderBook) SetNonce(nonce *int64) {
+	this.mu.Lock()
+	defer this.mu.Unlock()
 	if nonce != nil {
 		n := *nonce
 		this.Nonce = &n
@@ -537,12 +581,16 @@ func (this *WsOrderBook) SetNonce(nonce *int64) {
 }
 
 func (this *WsOrderBook) SetSymbol(symbol *string) {
+	this.mu.Lock()
+	defer this.mu.Unlock()
 	if symbol != nil {
 		this.Symbol = *symbol
 	}
 }
 
 func (this *WsOrderBook) SetMaxTimestamp(maxTimestamp *string) {
+	this.mu.Lock()
+	defer this.mu.Unlock()
 	if maxTimestamp != nil {
 		v := *maxTimestamp
 		this.MaxTimestamp = &v
@@ -554,7 +602,28 @@ func (this *WsOrderBook) Fields() *WsOrderBook {
 	return this
 }
 
+// ClearNonce, ClearTimestamp and ClearDatetime are `book['nonce'] = undefined` and its twins
+func (this *WsOrderBook) ClearNonce() {
+	this.mu.Lock()
+	defer this.mu.Unlock()
+	this.Nonce = nil
+}
+
+func (this *WsOrderBook) ClearTimestamp() {
+	this.mu.Lock()
+	defer this.mu.Unlock()
+	this.Timestamp = nil
+}
+
+func (this *WsOrderBook) ClearDatetime() {
+	this.mu.Lock()
+	defer this.mu.Unlock()
+	this.Datetime = nil
+}
+
 func (this *WsOrderBook) GetNonce() any {
+	this.mu.RLock()
+	defer this.mu.RUnlock()
 	return int64OrNil(this.Nonce)
 }
 

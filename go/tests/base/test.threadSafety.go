@@ -44,6 +44,9 @@ func TestThreadSafety() {
 	testBinanceStreamConcurrent()
 	testBinanceOptionsReadWhileWritten()
 	testMarketsReloadWhileRead()
+	testWsCachesConcurrent()
+	testOrderBookConcurrent()
+	testWsClientStateConcurrent()
 }
 
 // ---- options -------------------------------------------------------------------------------
@@ -278,4 +281,103 @@ func testMarketsReloadWhileRead() {
 		}
 	})
 	Assert(ex.Markets.Len() >= 16 && len(ex.GetMarkets()) >= 16, "the markets must be there after the reloads")
+}
+
+// ---- websocket state -----------------------------------------------------------------------
+
+// every connection runs its frame handler on its own goroutine: handlers of two connections
+// write the same caches while the caller's goroutines read them
+func testWsCachesConcurrent() {
+	ex := ccxtpro.NewBinance(nil)
+	const iterations = 1000
+	symbols := []string{"BTC/USDT", "ETH/USDT", "SOL/USDT", "XRP/USDT"}
+	runConcurrently(threadSafetyGoroutines, func(g int) {
+		for i := 0; i < iterations; i++ {
+			symbol := symbols[(g+i)%len(symbols)]
+			switch g % 4 {
+			case 0:
+				ex.Tickers.Store(symbol, ccxt.Ticker{})
+				ex.Bidsasks.Store(symbol, ccxt.Ticker{})
+				ex.Balance.Store(symbol, map[string]any{"free": i})
+			case 1:
+				ex.Orderbooks.Store(symbol, ex.OrderBook())
+				ex.Ohlcvs.Store(symbol, map[string]any{"1m": i})
+				ex.Tickers.Delete(symbol)
+			case 2:
+				_ = ex.Tickers.Get(symbol)
+				_, _ = ex.Orderbooks.Load(symbol)
+				_ = ex.SafeDict(&ex.Balance, symbol)
+				_ = ex.SafeValue(&ex.Ohlcvs, symbol)
+			default:
+				for range ex.Tickers.ToMap() {
+				}
+				_ = ex.Orderbooks.Len()
+				_ = ex.Balance.ToMap()
+			}
+		}
+	})
+	Assert(ex.Orderbooks.Len() == len(symbols) && ex.Orderbooks.Get("BTC/USDT") != nil, "every stored order book must be kept")
+	Assert(ex.Ohlcvs.Get("BTC/USDT")["1m"] != nil && ex.Ohlcvs.Get("missing") == nil, "a typed cache reads its values back")
+	var unset ccxt.SafeTable[int]
+	Assert(unset.IsNil() && unset.ToMap() == nil && unset.Get("a") == 0, "the zero SafeTable is an unassigned dictionary")
+	unset.Replace(map[string]int{"a": 1, "b": 2})
+	unset.Replace(map[string]int{"b": 3})
+	_, stale := unset.Load("a")
+	Assert(!unset.IsNil() && unset.Len() == 1 && unset.Get("b") == 3 && !stale, "Replace must leave the entries of its argument only")
+}
+
+// one book is written by the frame handler (deltas, cache) and by the snapshot fetch (reset)
+// while the caller reads it
+func testOrderBookConcurrent() {
+	book := ccxt.NewWsOrderBook(map[string]any{"symbol": "BTC/USDT"}, nil)
+	const iterations = 1000
+	runConcurrently(threadSafetyGoroutines, func(g int) {
+		for i := 0; i < iterations; i++ {
+			nonce := int64(i)
+			switch g % 4 {
+			case 0:
+				book.AppendCache(map[string]any{"u": i})
+				book.SetNonce(&nonce)
+			case 1:
+				book.Reset(map[string]any{"symbol": "BTC/USDT", "nonce": nonce, "timestamp": nonce, "bids": []any{[]any{1.0, 2.0}}, "asks": []any{[]any{3.0, 4.0}}})
+				book.ClearNonce()
+			case 2:
+				_ = book.GetCache()
+				_ = book.GetNonce()
+				_ = book.GetValue("timestamp", nil)
+			default:
+				_ = book.ToMap()
+				_ = book.Copy()
+			}
+		}
+	})
+	Assert(len(book.GetCache()) == threadSafetyGoroutines/4*iterations, "every appended delta must be kept")
+	Assert(book.GetValue("symbol", nil) == "BTC/USDT", "the book keeps its symbol")
+}
+
+// the reconnect backoff of a url and the last error of a client are written by the
+// connection goroutines and read by callers
+func testWsClientStateConcurrent() {
+	ex := ccxtpro.NewBinance(nil)
+	client := &ccxt.Client{}
+	failure := fmt.Errorf("connection lost")
+	const iterations = 500
+	runConcurrently(threadSafetyGoroutines, func(g int) {
+		for i := 0; i < iterations; i++ {
+			switch g % 4 {
+			case 0:
+				ex.CalculateWsBackoffDelay("wss://a")
+			case 1:
+				ex.CalculateWsBackoffDelay(fmt.Sprintf("wss://%d", i%3))
+			case 2:
+				client.SetError(failure)
+			default:
+				err := client.GetError()
+				Assert(err == nil || err == failure, "the client error is read whole")
+			}
+		}
+	})
+	Assert(client.GetError() == failure, "the last error must be kept")
+	Assert(ex.CalculateWsBackoffDelay("wss://fresh") == 0, "the first attempt of a url connects immediately")
+	Assert(ex.CalculateWsBackoffDelay("wss://fresh") > 0, "the next attempt of that url backs off")
 }

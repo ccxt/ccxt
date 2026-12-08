@@ -9989,8 +9989,17 @@ function goStatementEnd (text: string, from: number): [ number, number ] {
 }
 
 // the fields of BaseExchange whose Go type is thread-safe by itself (go/v4/exchange_safe_map.go):
-// 'map' is a SafeMap (a sync.Map with the dictionary operations), 'box' is a SafeBox (one value replaced as a whole)
-const GO_SAFE_FIELDS: { [field: string]: 'map' | 'box' } = {
+// 'map' is a SafeMap (a sync.Map with the dictionary operations), 'box' is a SafeBox (one value replaced as a whole),
+// 'cache' is a websocket cache written by the frame handlers: a SafeMap or a typed SafeTable, read as a whole through a copy
+const GO_SAFE_FIELDS: { [field: string]: 'map' | 'box' | 'cache' } = {
+    'Tickers': 'cache',
+    'Bidsasks': 'cache',
+    'Orderbooks': 'cache',
+    'Trades': 'cache',
+    'Ohlcvs': 'cache',
+    'FundingRates': 'cache',
+    'Balance': 'cache',
+    'PositionsByType': 'cache',
     'Options': 'map',
     'Markets_by_id': 'map',
     'Markets': 'map',
@@ -10021,9 +10030,11 @@ const GO_SAFE_METHODS = /^\.(?:Get|Load|Store|Delete|IsNil|Len|Range|ToMap|Snaps
 //   this.<Map> (any other use)                  -> this.<Map>.Snapshot()          (a read-only plain map, rebuilt after a write)
 //   this.<Box> = v, this.<Box>                  -> this.<Box>.Set(v), this.<Box>.Get()
 function goThreadSafeOptions (content: string): string {
+    // an order book guards its own fields: `book['nonce'] = undefined` goes through its method
+    content = content.replace (/^([ \t]*\w+)\.Fields\(\)\.(Nonce|Timestamp|Datetime) = nil$/gm, '$1.Clear$2()');
     if (!new RegExp ('\\.(?:(?:' + GO_SAFE_FIELD_NAMES + ')\\b|GetOptions\\(\\)\\[)').test (content)) { return content; }
     // 1. the statements that write: `this.F[k] = v` and `this.F = v`, at the start of a line
-    const statement = new RegExp ('^([ \\t]*)((?:' + GO_SAFE_RECEIVERS + ')\\.(' + GO_SAFE_FIELD_NAMES + '))(?=\\[| = )', 'gm');
+    const statement = new RegExp ('^([ \\t]*)((?:' + GO_SAFE_RECEIVERS + ')\\.(' + GO_SAFE_FIELD_NAMES + '))(?=\\[| = |, _ = )', 'gm');
     let out = '';
     let last = 0;
     let match: RegExpExecArray | null;
@@ -10037,12 +10048,19 @@ function goThreadSafeOptions (content: string): string {
             key = content.slice (at + 1, close - 1);
             at = close;
         }
+        // `this.F, _ = v.(map[string]any)`: the whole dictionary assigned from a boxed one
+        const asserted = (key === undefined) && content.startsWith (', _ = ', at);
+        if (asserted) { at += 3; }
         if (!content.startsWith (' = ', at)) { continue; }  // an indexed read that opens a statement
-        if ((key !== undefined) && (kind !== 'map')) { continue; }
+        if ((key !== undefined) && (kind === 'box')) { continue; }
         const [ codeEnd, lineEnd ] = goStatementEnd (content, at + 3);
-        const value = content.slice (at + 3, codeEnd);
+        let value = content.slice (at + 3, codeEnd);
+        if (asserted) {
+            if (!value.endsWith ('.(map[string]any)')) { continue; }
+            value = value.slice (0, -('.(map[string]any)').length);
+        }
         let call = '';
-        if (key !== undefined) { call = '.Store(' + key + ', ' + value + ')'; } else { call = ((kind === 'map') ? '.Replace(' : '.Set(') + value + ')'; }
+        if (key !== undefined) { call = '.Store(' + key + ', ' + value + ')'; } else { call = ((kind === 'box') ? '.Set(' : '.Replace(') + value + ')'; }
         out += content.slice (last, match.index) + match[1] + match[2] + call + content.slice (codeEnd, lineEnd);
         last = lineEnd;
         statement.lastIndex = lineEnd;
@@ -10063,7 +10081,7 @@ function goThreadSafeOptions (content: string): string {
     }
     out = written + out.slice (last);
     // 2. the helper spellings of a write
-    const mapNames = Object.keys (GO_SAFE_FIELDS).filter ((name) => GO_SAFE_FIELDS[name] === 'map').join ('|');
+    const mapNames = Object.keys (GO_SAFE_FIELDS).filter ((name) => GO_SAFE_FIELDS[name] !== 'box').join ('|');
     out = out.replace (new RegExp ('\\b(?:ccxt\\.)?AddElementToObject\\(((?:' + GO_SAFE_RECEIVERS + ')\\.(?:' + mapNames + ')), ', 'g'), '$1.Store(');
     out = out.replace (new RegExp ('\\bdelete\\(((?:' + GO_SAFE_RECEIVERS + ')\\.(?:' + mapNames + ')), ', 'g'), '$1.Delete(');
     // 3. every remaining use is a read: collect the edits, then apply them in one go (a key may hold another read)
@@ -10084,7 +10102,7 @@ function goThreadSafeOptions (content: string): string {
             const close = goClosingBracket (out, end);
             if (close === -1) { continue; }
             const lineStart = out.lastIndexOf ('\n', start) + 1;
-            const twoValues = /(?:^|[\s;{(])[\w.*]+, [\w.*]+ :?= $/.test (out.slice (lineStart, start)) && !out.startsWith ('.(', close);
+            const twoValues = /(?:^|[\s;{(])[\w.*]+, [\w.*]+ :?= $/.test (out.slice (lineStart, start)) && (out[close] !== '.') && (out[close] !== '[');
             edits.push ([ end, end + 1, twoValues ? '.Load(' : '.Get(' ]);
             edits.push ([ close - 1, close, ')' ]);
         } else if (rest.startsWith (' == nil')) {
@@ -10095,10 +10113,10 @@ function goThreadSafeOptions (content: string): string {
         } else if ((out[end] === ')') && (start >= 4) && (out.slice (start - 4, start) === 'len(') && !(/\w/).test (out[start - 5] || '')) {
             edits.push ([ start - 4, start, '' ]);
             edits.push ([ end, end + 1, '.Len()' ]);
-        } else if (/\bSafe\w*\($/.test (out.slice (Math.max (0, start - 40), start))) {
+        } else if (/\bSafe(?:Value|String|Integer|Int64|Number|Float|Bool|Dict|List|Timestamp)\w*\($/.test (out.slice (Math.max (0, start - 40), start))) {
             edits.push ([ start, start, '&' ]);
         } else {
-            edits.push ([ end, end, '.Snapshot()' ]);
+            edits.push ([ end, end, (GO_SAFE_FIELDS[match[1]] === 'cache') ? '.ToMap()' : '.Snapshot()' ]);
         }
     }
     if (edits.length === 0) { return out; }
@@ -10135,6 +10153,9 @@ function goThreadSafeOptionsSelfTest (): string[] {
     check ('\tfor k := range this.Markets {\n\t}\n\tx := this.Keysort(this.Currencies)\n', '\tfor k := range this.Markets.Snapshot() {\n\t}\n\tx := this.Keysort(this.Currencies.Snapshot())\n');
     check ('\tthis.Symbols = append(this.Symbols, k)\n\tthis.Codes = sourceExchange.Codes\n\tif this.Ids == nil {\n\t}\n', '\tthis.Symbols.Set(append(this.Symbols.Get(), k))\n\tthis.Codes.Set(sourceExchange.Codes.Get())\n\tif this.Ids.Get() == nil {\n\t}\n');
     check ('\tthis.Currencies[c] = v\n\tr := this.CurrenciesMap[c]\n\tthis.MarketsLoading = true\n', '\tthis.Currencies.Store(c, v)\n\tr := this.CurrenciesMap.Get()[c]\n\tthis.MarketsLoading = true\n');
+    check ('\tthis.Tickers[*symbol] = t\n\tvar c ccxt.WsArrayCache = this.Trades[symbol]\n\tif !(this.Orderbooks[symbol.(string)] != nil) {\n\t}\n\tdelete(this.Tickers, s)\n', '\tthis.Tickers.Store(*symbol, t)\n\tvar c ccxt.WsArrayCache = this.Trades.Get(symbol)\n\tif !(this.Orderbooks.Get(symbol.(string)) != nil) {\n\t}\n\tthis.Tickers.Delete(s)\n');
+    check ('\tthis.Balance, _ = this.SafeBalance(this.Balance).(map[string]any)\n\tclient.Resolve(this.Balance, h)\n\tthis.Ohlcvs[s][tf] = x\n', '\tthis.Balance.Replace(this.SafeBalance(this.Balance.ToMap()))\n\tclient.Resolve(this.Balance.ToMap(), h)\n\tthis.Ohlcvs.Get(s)[tf] = x\n');
+    check ('\torderbook.Fields().Nonce = nil\n\tx := orderbook.Fields().Nonce\n', '\torderbook.ClearNonce()\n\tx := orderbook.Fields().Nonce\n');
     check ('\texchange.GetOptions()["uta"] = false // c\n\tx := exchange.GetOptions()["uta"]\n', '\texchange.SetOption("uta", false) // c\n\tx := exchange.GetOptions()["uta"]\n');
     check ('\texchange.Options["lastNonce"] = seed\n\tAssert(!IsEqual(exchange2.Markets, nil))\n', '\texchange.Options.Store("lastNonce", seed)\n\tAssert(!IsEqual(exchange2.Markets.Snapshot(), nil))\n');
     return problems;

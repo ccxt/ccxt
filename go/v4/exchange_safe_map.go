@@ -176,3 +176,116 @@ func (this *SafeBox[T]) Get() T {
 func (this *SafeBox[T]) Set(value T) {
 	this.current.Store(&value)
 }
+
+// SafeTable is SafeMap for a dictionary whose values have one Go type (the websocket caches:
+// tickers, order books, trade caches): a sync.Map with typed dictionary operations. The zero
+// value is ready to use.
+//
+// A value stored in it is shared with every reader. An order book or a cache object
+// synchronizes itself; a stored plain map must be replaced through Store, never written in
+// place.
+type SafeTable[V any] struct {
+	entries sync.Map    // string -> V
+	set     atomic.Bool // false until the first write
+}
+
+// Get returns the value stored under key, the zero value of V when there is none: `m[key]`.
+func (this *SafeTable[V]) Get(key any) V {
+	value, _ := this.Load(key)
+	return value
+}
+
+// Load returns the value stored under key and whether there is one: `v, ok := m[key]`.
+func (this *SafeTable[V]) Load(key any) (V, bool) {
+	var zero V
+	text, ok := derefScalar(key).(string)
+	if !ok {
+		return zero, false
+	}
+	value, found := this.entries.Load(text)
+	if !found {
+		return zero, false
+	}
+	return value.(V), true
+}
+
+// Store sets the value of key: `m[key] = value`. A key that is not a string is ignored.
+func (this *SafeTable[V]) Store(key any, value V) {
+	text, ok := derefScalar(key).(string)
+	if !ok {
+		return
+	}
+	this.entries.Store(text, value)
+	this.set.Store(true)
+}
+
+// Delete removes key: `delete(m, key)`.
+func (this *SafeTable[V]) Delete(key any) {
+	if text, ok := derefScalar(key).(string); ok {
+		this.entries.Delete(text)
+	}
+}
+
+// IsNil reports whether the dictionary was never assigned, or was assigned nil: `m == nil`.
+func (this *SafeTable[V]) IsNil() bool {
+	return !this.set.Load()
+}
+
+// Len returns the number of entries: `len(m)`.
+func (this *SafeTable[V]) Len() int {
+	count := 0
+	this.entries.Range(func(_, _ any) bool {
+		count++
+		return true
+	})
+	return count
+}
+
+// Range calls visit for every entry until it returns false.
+func (this *SafeTable[V]) Range(visit func(key string, value V) bool) {
+	this.entries.Range(func(key, value any) bool {
+		return visit(key.(string), value.(V))
+	})
+}
+
+// ToMap returns a copy of the entries as a plain map, nil when IsNil. The copy belongs to the
+// caller; changing it does not change the SafeTable.
+func (this *SafeTable[V]) ToMap() map[string]V {
+	if this.IsNil() {
+		return nil
+	}
+	result := map[string]V{}
+	this.entries.Range(func(key, value any) bool {
+		result[key.(string)] = value.(V)
+		return true
+	})
+	return result
+}
+
+// Replace makes the entries those of source: `m = source`; nil makes it IsNil again.
+func (this *SafeTable[V]) Replace(source map[string]V) {
+	for key, value := range source {
+		this.entries.Store(key, value)
+	}
+	this.entries.Range(func(key, _ any) bool {
+		if _, kept := source[key.(string)]; !kept {
+			this.entries.Delete(key)
+		}
+		return true
+	})
+	this.set.Store(source != nil)
+}
+
+// safeDictionary is what the safe readers (SafeValueN and everything built on it) need from a
+// thread-safe dictionary.
+type safeDictionary interface {
+	loadAny(key string) (any, bool)
+}
+
+func (this *SafeMap) loadAny(key string) (any, bool) {
+	return this.entries.Load(key)
+}
+
+func (this *SafeTable[V]) loadAny(key string) (any, bool) {
+	return this.entries.Load(key)
+}

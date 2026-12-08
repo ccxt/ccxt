@@ -30,7 +30,7 @@ import (
 )
 
 type BaseExchange struct {
-	wsBackoffState map[string][]int64 // per-url reconnect attempts + lastAttempt, see CalculateWsBackoffDelay
+	wsBackoffState wsBackoffBook // per-url reconnect attempts + lastAttempt, see CalculateWsBackoffDelay
 	// markets loading is one owner goroutine: callers hand a request over the channel
 	// and receive the loaded book back on their own reply channel
 	marketsLoadRequests chan marketsLoadRequest
@@ -172,17 +172,18 @@ type BaseExchange struct {
 
 	SubstituteCommonCurrencyCodes bool
 
-	// WS - plain string-keyed caches, one per exchange instance (cache objects stay boxed).
+	// WS - thread-safe string-keyed caches (exchange_safe_map.go), one per exchange instance: the
+	// frame handlers of every connection write them while the caller's goroutines read them.
 	// Ohlcvs holds one book per symbol, and a book is the plain map of its timeframes.
-	Ohlcvs         map[string]map[string]any
-	Trades         map[string]WsArrayCache
-	Tickers        map[string]Ticker
+	Ohlcvs         SafeTable[map[string]any]
+	Trades         SafeTable[WsArrayCache]
+	Tickers        SafeTable[Ticker]
 	Orders         WsArrayCache // cache object, not a map
 	MyTrades       WsArrayCache // cache object, not a map
-	Orderbooks     map[string]OrderBookInterface
+	Orderbooks     SafeTable[OrderBookInterface]
 	Liquidations   WsArrayCache // *ArrayCache, nil until first use
-	FundingRates   map[string]any
-	Bidsasks       map[string]Ticker
+	FundingRates   SafeMap
+	Bidsasks       SafeTable[Ticker]
 	TriggerOrders  WsArrayCache // *ArrayCache
 	MyLiquidations WsArrayCache // *ArrayCache, nil until first use
 
@@ -207,14 +208,14 @@ type BaseExchange struct {
 	// ws
 	WsClients map[string]*WSClient // one websocket client per URL
 	// the venue frame handler, resolved on the first frame
-	wsHandler func(client any, message any)
+	wsHandler SafeBox[func(client any, message any)]
 	// ownersStarted guards startOwners (markets load and aux tables only); it is set in the
 	// constructing goroutine, before the exchange is handed to any other
 	ownersStarted bool
-	// a plain map; entries stay boxed because TS `balance` is a Dict of Dicts
-	Balance         map[string]any
+	// thread-safe; entries stay boxed because TS `balance` is a Dict of Dicts
+	Balance         SafeMap
 	Positions       WsArrayCache            // one cache object, nil until a handler creates it
-	PositionsByType map[string]WsArrayCache // one cache per account type / subaccount
+	PositionsByType SafeTable[WsArrayCache] // one cache per account type / subaccount
 	// the ws client registry, a plain map keyed by url
 	Clients     map[string]*WSClient
 	wsClientsMu sync.Mutex
@@ -287,11 +288,11 @@ func (this *BaseExchange) InitParent(userConfig map[string]any, exchangeConfig m
 
 	limit := 10000
 	// Initialize WebSocket data structures: plain maps, mutated by the exchange's own ws loop
-	this.Trades = map[string]WsArrayCache{}
-	this.PositionsByType = map[string]WsArrayCache{}
-	this.Tickers = map[string]Ticker{}
-	this.Orderbooks = map[string]OrderBookInterface{}
-	this.Ohlcvs = map[string]map[string]any{}
+	this.Trades.Replace(map[string]WsArrayCache{})
+	this.PositionsByType.Replace(map[string]WsArrayCache{})
+	this.Tickers.Replace(map[string]Ticker{})
+	this.Orderbooks.Replace(map[string]OrderBookInterface{})
+	this.Ohlcvs.Replace(map[string]map[string]any{})
 	this.Orders = NewArrayCache(limit)
 	this.TriggerOrders = NewArrayCache(limit)
 	this.MyTrades = NewArrayCache(limit)
@@ -300,7 +301,7 @@ func (this *BaseExchange) InitParent(userConfig map[string]any, exchangeConfig m
 	this.Liquidations = nil
 	this.MyLiquidations = nil
 	this.Clients = make(map[string]*WSClient)
-	this.Balance = map[string]any{}
+	this.Balance.Replace(map[string]any{})
 
 	// beforeNs := time.Now().UnixNano()
 	// this.WarmUpCache(this.Itf)
@@ -308,8 +309,8 @@ func (this *BaseExchange) InitParent(userConfig map[string]any, exchangeConfig m
 	// fmt.Println("Warmup cache took: ", afterNs-beforeNs)
 
 	this.Currencies.Replace(map[string]any{})
-	this.FundingRates = map[string]any{}
-	this.Bidsasks = map[string]Ticker{}
+	this.FundingRates.Replace(map[string]any{})
+	this.Bidsasks.Replace(map[string]Ticker{})
 	this.ProxyDictionaries = make(map[string]any)
 	this.AccountsById = make(map[string]any)
 	this.Accounts = make([]any, 0)
@@ -2631,7 +2632,7 @@ func (this *Exchange) LoadOrderBookAsync(client ClientInterface, messageHash str
 	maxRetries := this.HandleOption("watchOrderBook", "snapshotMaxRetries", 3)
 	tries := 0
 	symbolKey, _ := symbol.(string)
-	if stored, exists := this.Orderbooks[symbolKey]; exists {
+	if stored, exists := this.Orderbooks.Load(symbolKey); exists {
 		for tries < maxRetries.(int) {
 			fetched := <-this.FetchRestOrderBookSafeAsync(symbolKey, limit, params)
 			if fetched.Err != nil {
@@ -2656,7 +2657,7 @@ func (this *Exchange) LoadOrderBookAsync(client ClientInterface, messageHash str
 		}
 		this.wsClientDeleteIfSame(client.GetUrl(), client)
 		// clear the orderbook and its cache - issue https://github.com/ccxt/ccxt/issues/26753 (parity with the other ports, see #29399)
-		this.Orderbooks[symbolKey] = this.OrderBook()
+		this.Orderbooks.Store(symbolKey, this.OrderBook())
 	} else {
 		client.Reject(ExchangeError(this.Id+" loadOrderBook() orderbook is not initiated"), messageHash)
 		return nil
@@ -2868,12 +2869,32 @@ func (e *BaseExchange) GetFetchCache() []map[string]any {
 
 // #########################################
 
+// wsBackoffBook counts the reconnect attempts of every url. Connections of different urls
+// reconnect from their own goroutines, so the count is read and advanced under one lock.
+type wsBackoffBook struct {
+	mu    sync.Mutex
+	state map[string][2]int64 // url -> attempts, lastAttempt
+}
+
+// nextAttempt answers how many attempts were made before this one and records this one
+func (this *wsBackoffBook) nextAttempt(url string, now int64, stableAfter int64) int64 {
+	this.mu.Lock()
+	defer this.mu.Unlock()
+	if this.state == nil {
+		this.state = map[string][2]int64{}
+	}
+	state := this.state[url]
+	attempts, lastAttempt := state[0], state[1]
+	if lastAttempt > 0 && (now-lastAttempt) > stableAfter {
+		attempts = 0 // the previous connection was healthy long enough, start fresh
+	}
+	this.state[url] = [2]int64{attempts + 1, now}
+	return attempts
+}
+
 // CalculateWsBackoffDelay implements exponential reconnect backoff with rng-free jitter,
 // mirroring ts/src/base/Exchange.ts calculateWsBackoffDelay, see https://github.com/ccxt/ccxt/issues/23525
 func (this *BaseExchange) CalculateWsBackoffDelay(url string) int {
-	if this.wsBackoffState == nil {
-		this.wsBackoffState = map[string][]int64{}
-	}
 	wsOptions := SafeValue(&this.Options, "ws", map[string]interface{}{})
 	backoff := SafeValue(wsOptions, "backoff", map[string]interface{}{})
 	base := *this.SafeInteger(backoff, "base", 1000)
@@ -2881,16 +2902,7 @@ func (this *BaseExchange) CalculateWsBackoffDelay(url string) int {
 	maxDelay := *this.SafeInteger(backoff, "max", 60000)
 	stableAfter := *this.SafeInteger(backoff, "stableAfter", 30000)
 	now := this.Milliseconds()
-	state, ok := this.wsBackoffState[url]
-	if !ok {
-		state = []int64{0, 0} // attempts, lastAttempt
-	}
-	attempts := state[0]
-	lastAttempt := state[1]
-	if lastAttempt > 0 && (now-lastAttempt) > stableAfter {
-		attempts = 0 // the previous connection was healthy long enough, start fresh
-	}
-	this.wsBackoffState[url] = []int64{attempts + 1, now}
+	attempts := this.wsBackoffState.nextAttempt(url, now, stableAfter)
 	if attempts == 0 {
 		return 0 // first dial or recovered, connect immediately
 	}
