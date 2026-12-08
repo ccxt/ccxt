@@ -4130,17 +4130,39 @@ export default class binance extends Exchange {
             }
         } else {
             const balances: Dict[] = response;
+            const linearSettles: string[] = [];
+            if (type !== 'inverse') {
+                const marketsList: Dict[] = this.toArray (this.markets);
+                const marketsLength = marketsList.length;
+                for (let j = 0; j < marketsLength; j++) {
+                    const market = marketsList[j];
+                    const marketType = this.safeString (market, 'type');
+                    const isLinear = this.safeBool (market, 'linear');
+                    const isActive = this.safeBool (market, 'active');
+                    if ((isLinear === true) && (isActive === true) && ((marketType === 'swap') || (marketType === 'future'))) {
+                        const settle = this.safeString (market, 'settle');
+                        if ((settle !== undefined) && !this.inArray (settle, linearSettles)) {
+                            linearSettles.push (settle);
+                        }
+                    }
+                }
+            }
             for (let i = 0; i < balances.length; i++) {
                 const balance = this.safeDict (balances, i);
-                // skip stale/uninitialized assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
-                const updateTime = this.safeInteger (balance, 'updateTime');
-                if (updateTime === 0) {
-                    continue;
-                }
                 const currencyId = this.safeString (balance, 'asset');
                 const code = this.safeCurrencyCode (currencyId);
+                const availableBalance = this.safeString (balance, 'availableBalance');
+                // skip never-moved assets, whose updateTime is 0, their balances are not valid (see https://github.com/ccxt/ccxt/issues/27997)
+                // the exception is the settle currencies of active linear markets with a non-zero availableBalance,
+                // in Multi-Assets mode those rows carry the live shared margin pool, single-asset accounts list them with 0
+                const updateTime = this.safeInteger (balance, 'updateTime');
+                if (updateTime === 0) {
+                    if (!this.inArray (code, linearSettles) || (availableBalance === undefined) || Precise.stringEq (availableBalance, '0')) {
+                        continue;
+                    }
+                }
                 const accountFutures = this.account ();
-                accountFutures['free'] = this.safeString (balance, 'availableBalance');
+                accountFutures['free'] = availableBalance;
                 accountFutures['used'] = this.safeString (balance, 'initialMargin');
                 accountFutures['total'] = this.safeString2 (balance, 'marginBalance', 'balance');
                 if (code !== undefined) {
