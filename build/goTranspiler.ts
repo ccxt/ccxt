@@ -9937,8 +9937,140 @@ function overwriteFileAndFolder (path: string, content: string) {
         // a `future` local holding client.reusableFuture () is a *Future, but its await is printed as a
         // channel receive when the awaited value is returned as is (e.g. a balance or an order book)
         content = content.replace (/(\br\d+) := <-future\.\(<-chan ccxt\.AsyncResult\[any\]\)/g, '$1 := <-future.(*ccxt.Future).Await()');
+        content = goThreadSafeOptions (content);  // very last: every pass above matches the plain `this.Options` spelling
     }
     overwriteFile (path, content);
+}
+
+// ---- thread-safe options ----
+// One exchange instance is used from many goroutines, and `this.options` is both read by every method and written at run time (counters, stream
+// bookkeeping, cached lookups). A Go map that is written while another goroutine reads it is a fatal runtime error, so no generated code touches
+// the Options field: it goes through the options book of the base (go/v4/exchange_options_book.go), which publishes a copy on every write.
+//   this.Options[k] = v                         -> this.SetOption(k, v)
+//   AddElementToObject(this.Options, k, v)      -> this.SetOption(k, v)
+//   this.Options = m                            -> this.SetOptions(m)
+//   delete(this.Options, k)                     -> this.DeleteOption(k)
+//   this.Options (any other use, i.e. a read)   -> this.GetOptions()
+
+// the index just past the bracket that closes the one opened at `open`, skipping strings, runes and comments; -1 when it never closes
+function goClosingBracket (text: string, open: number): number {
+    let depth = 0;
+    for (let i = open; i < text.length; i++) {
+        const c = text[i];
+        if ((c === '"') || (c === "'") || (c === '`')) {
+            i++;
+            while ((i < text.length) && (text[i] !== c)) { i += ((c !== '`') && (text[i] === '\\')) ? 2 : 1; }
+        } else if ((c === '/') && (text[i + 1] === '/')) {
+            while ((i < text.length) && (text[i] !== '\n')) { i++; }
+        } else if ((c === '(') || (c === '[') || (c === '{')) { depth++; } else if ((c === ')') || (c === ']') || (c === '}')) {
+            depth--;
+            if (depth === 0) { return i + 1; }
+        }
+    }
+    return -1;
+}
+
+// the end of the statement that starts at `from`: the first newline outside every bracket, string and comment
+// answers [ end of the code, end of the line ]: they differ by a trailing `// comment`
+function goStatementEnd (text: string, from: number): [ number, number ] {
+    for (let i = from; i < text.length; i++) {
+        const c = text[i];
+        if ((c === '"') || (c === "'") || (c === '`')) {
+            i++;
+            while ((i < text.length) && (text[i] !== c)) { i += ((c !== '`') && (text[i] === '\\')) ? 2 : 1; }
+        } else if ((c === '(') || (c === '[') || (c === '{')) {
+            const close = goClosingBracket (text, i);
+            if (close === -1) { return [ text.length, text.length ]; }
+            i = close - 1;
+        } else if ((c === '/') && (text[i + 1] === '/')) {
+            let lineEnd = text.indexOf ('\n', i);
+            if (lineEnd === -1) { lineEnd = text.length; }
+            let codeEnd = i;
+            while ((codeEnd > from) && ((text[codeEnd - 1] === ' ') || (text[codeEnd - 1] === '\t'))) { codeEnd--; }
+            return [ codeEnd, lineEnd ];
+        } else if (c === '\n') { return [ i, i ]; }
+    }
+    return [ text.length, text.length ];
+}
+
+// the fields of BaseExchange that are published through a book (go/v4/exchange_options_book.go, go/v4/exchange_markets_book.go):
+// `get` reads the field, `set` replaces it as a whole, `put` stores one entry of a map field (a copy is published)
+const GO_BOOK_FIELDS: { [field: string]: { get: string, set?: string, put?: string } } = {
+    'Options': { 'get': 'GetOptions', 'set': 'SetOptions', 'put': 'SetOption' },
+    'Markets_by_id': { 'get': 'GetMarketsById', 'set': 'SetMarketsByIdTable', 'put': 'AddMarketsByIdEntry' },
+    'Markets': { 'get': 'GetMarkets', 'set': 'SetMarketsTable', 'put': 'AddMarketsEntry' },
+    'Currencies_by_id': { 'get': 'GetCurrenciesById', 'set': 'SetCurrenciesByIdTable', 'put': 'AddCurrenciesByIdEntry' },
+    'CurrenciesByIdMap': { 'get': 'GetCurrenciesByIdMap' },
+    'CurrenciesMap': { 'get': 'GetCurrenciesMap' },
+    'Currencies': { 'get': 'GetCurrencies', 'set': 'SetCurrenciesTable', 'put': 'AddCurrenciesEntry' },
+    'Symbols': { 'get': 'GetSymbols', 'set': 'SetSymbolsList' },
+    'Codes': { 'get': 'GetCodes', 'set': 'SetCodesList' },
+    'Ids': { 'get': 'GetIds', 'set': 'SetIdsList' },
+};
+const GO_BOOK_FIELD_NAMES = Object.keys (GO_BOOK_FIELDS).join ('|');
+
+// `this.Options`, the market / currency tables and their lists are read by every method and replaced at run time (option writes, a markets reload)
+// from any number of goroutines, so no generated code touches those fields: reads and writes go through the books of the base, see GO_BOOK_FIELDS.
+//   this.<Field> = v                            -> this.<set>(v)
+//   this.<Field>[k] = v                         -> this.<put>(k, v)
+//   AddElementToObject(this.Options, k, v)      -> this.SetOption(k, v)
+//   delete(this.Options, k)                     -> this.DeleteOption(k)
+//   this.<Field> (any other use, i.e. a read)   -> this.<get>()
+function goThreadSafeOptions (content: string): string {
+    if (!new RegExp ('\\.(?:' + GO_BOOK_FIELD_NAMES + ')\\b').test (content)) { return content; }
+    // 1. the statements that write: `this.F[k] = v` and `this.F = v`, at the start of a line
+    const statement = new RegExp ('^([ \\t]*)this\\.(' + GO_BOOK_FIELD_NAMES + ')(?=\\[| = )', 'gm');
+    let out = '';
+    let last = 0;
+    let match: RegExpExecArray | null;
+    while ((match = statement.exec (content)) !== null) {
+        const field = GO_BOOK_FIELDS[match[2]];
+        let at = match.index + match[0].length;
+        let key: string | undefined;
+        if (content[at] === '[') {
+            const close = goClosingBracket (content, at);
+            if (close === -1) { continue; }
+            key = content.slice (at + 1, close - 1);
+            at = close;
+        }
+        if (!content.startsWith (' = ', at)) { continue; }  // an indexed read that opens a statement
+        const method = (key === undefined) ? field.set : field.put;
+        if (method === undefined) { continue; }
+        const [ codeEnd, lineEnd ] = goStatementEnd (content, at + 3);
+        const value = content.slice (at + 3, codeEnd);
+        const call = 'this.' + method + '(' + ((key === undefined) ? '' : (key + ', ')) + value + ')';
+        out += content.slice (last, match.index) + match[1] + call + content.slice (codeEnd, lineEnd);
+        last = lineEnd;
+        statement.lastIndex = lineEnd;
+    }
+    out += content.slice (last);
+    // 2. the helper spellings of an options write, then every remaining use is a read
+    out = out.replace (/\b(?:ccxt\.)?AddElementToObject\(this\.Options, /g, 'this.SetOption(');
+    out = out.replace (/\bdelete\(this\.Options, /g, 'this.DeleteOption(');
+    // another exchange instance (setMarketsFromExchange) is read through its books as well
+    return out.replace (new RegExp ('\\b(this|sourceExchange)\\.(' + GO_BOOK_FIELD_NAMES + ')\\b(?!\\()', 'g'), (m: string, receiver: string, name: string) => receiver + '.' + GO_BOOK_FIELDS[name].get + '()');
+}
+
+function goThreadSafeOptionsSelfTest (): string[] {
+    const problems: string[] = [];
+    const check = (src: string, expected: string) => {
+        const got = goThreadSafeOptions (src);
+        if (got !== expected) { problems.push ('go thread-safe options: ' + JSON.stringify (src) + ' -> ' + JSON.stringify (got) + ', expected ' + JSON.stringify (expected)); }
+        if (goThreadSafeOptions (got) !== got) { problems.push ('go thread-safe options: not idempotent on ' + JSON.stringify (src)); }
+    };
+    check ('\tthis.Options["a"] = 1\n', '\tthis.SetOption("a", 1)\n');
+    check ('\tthis.Options["a"] = this.Options["b"] // c\n\tx()\n', '\tthis.SetOption("a", this.GetOptions()["b"]) // c\n\tx()\n');
+    check ('\tthis.Options[m["k]"].(string)] = map[string]any{\n\t\t"a": "// x",\n\t}\n\ty()\n', '\tthis.SetOption(m["k]"].(string), map[string]any{\n\t\t"a": "// x",\n\t})\n\ty()\n');
+    check ('\tthis.Options = this.Extend(this.Options, o)\n', '\tthis.SetOptions(this.Extend(this.GetOptions(), o))\n');
+    check ('\tccxt.AddElementToObject(this.Options, "a", 1)\n\tdelete(this.Options, k)\n', '\tthis.SetOption("a", 1)\n\tthis.DeleteOption(k)\n');
+    check ('\tif this.Options["a"] == nil {\n\t\tv, _ = this.Options["a"].(map[string]any)\n\t}\n', '\tif this.GetOptions()["a"] == nil {\n\t\tv, _ = this.GetOptions()["a"].(map[string]any)\n\t}\n');
+    check ('\tx := this.SafeInteger(this.Options, "a", 0) + this.OptionsX + other.Options["a"]\n', '\tx := this.SafeInteger(this.GetOptions(), "a", 0) + this.OptionsX + other.Options["a"]\n');
+    check ('\tif sourceExchange.Options[h] != nil {\n\t}\n', '\tif sourceExchange.GetOptions()[h] != nil {\n\t}\n');
+    check ('\tthis.Markets = this.IndexBy(v, "symbol")\n\tthis.Markets_by_id = nil\n', '\tthis.SetMarketsTable(this.IndexBy(v, "symbol"))\n\tthis.SetMarketsByIdTable(nil)\n');
+    check ('\tm, _ := this.Markets[s].(map[string]any)\n\tx := this.Markets_by_id[id]\n', '\tm, _ := this.GetMarkets()[s].(map[string]any)\n\tx := this.GetMarketsById()[id]\n');
+    check ('\tthis.Symbols = append(this.Symbols, k)\n\tthis.Codes = sourceExchange.Codes\n', '\tthis.SetSymbolsList(append(this.GetSymbols(), k))\n\tthis.SetCodesList(sourceExchange.GetCodes())\n');
+    check ('\tthis.Currencies[c] = v\n\tr := this.CurrenciesMap[c]\n\tthis.MarketsLoading = true\n', '\tthis.AddCurrenciesEntry(c, v)\n\tr := this.GetCurrenciesMap()[c]\n\tthis.MarketsLoading = true\n');
+    return problems;
 }
 
 // `x := rN.Value` of a receive whose element type the go-chan3 table or a typed endpoint stub fixes:
@@ -11654,7 +11786,7 @@ ${constStatements.join('\n')}
             const file = this.baseFileNilCompares (fileHeader + '\n' + structDef + methods + shims);
             // this is the one generated .go write that does not go through
             const stringReturns = { 'PadHexAddress': [ 'return ""', 'return "000000000000000000000000" + stripped' ], 'PadHexToEven': [ 'return ""', 'return "0" + hex', 'return hex' ], 'HexToRlpBytes': [ 'return ""', 'return this.PadHexToEven(h[i:])', 'return ""' ], 'RlpEncodeBytes': [ 'return "80"', 'return hex', 'return this.IntToBase16(128+byteLength) + hex', 'return this.IntToBase16(183+lengthOfLength) + lengthHex + hex' ], 'ShortenSlug': [ 'return strings.ToUpper(joined)' ], 'NormalizeTagKey': [ 'return s' ], 'SlugToMarketSymbol': [ 'return marketPart', 'return eventPart + "_" + marketPart' ], 'SlugToOutcomeSymbol': [ 'return this.SlugToMarketSymbol(eventSlug, marketSlug) + ":" + label' ], 'RlpEncodeList': [ 'return this.IntToBase16(192+byteLength) + concatenated', 'return this.IntToBase16(247+lengthOfLength) + lengthHex + concatenated' ], 'IntToRlpHex': [ 'return ""', 'return hex' ] };
-            fs.writeFileSync (goPredictionBase, goRetypeStringReturns (goGofmtLayout (goLateNativeSafeMapTypedReads (goPredictionBase, goLateNativeSafeListTypedReads (goPredictionBase, goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goSettledAnyLocalNilCompares (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file)))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports))))), 'PredictionExchange', stringReturns));
+            fs.writeFileSync (goPredictionBase, goThreadSafeOptions (goRetypeStringReturns (goGofmtLayout (goLateNativeSafeMapTypedReads (goPredictionBase, goLateNativeSafeListTypedReads (goPredictionBase, goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goSettledAnyLocalNilCompares (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file)))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports))))), 'PredictionExchange', stringReturns)));
             log.green ('Transpiled prediction base methods to', (goPredictionBase as any).yellow)
         }
     }
@@ -12991,6 +13123,7 @@ async function runMain () {
     if (process.argv.includes ('--self-test')) {
         const problems = [
             [ 'late typed map row reads: ', goLateTypedMapRowReadsCheck ],
+            goThreadSafeOptionsSelfTest,
             goTypedArithSelfTest, goIntegralArithmeticSelfTest, [ '', goDerefWrapSelfTest ], [ '', goParamNilSelfTest ],
             [ '', goBoxedPointerSelfTest ], [ '', goTypedNilSelfTest ], [ '', goProvenParamNilSelfTest ], [ '', goAnyLocalNilSelfTest ], [ '', goStrPtrLocalSelfTest ],
             [ '', goStringLiteralSelfTest ], [ '', goSafeBoolLiteralSelfTest ], [ '', goSliceIndexSelfTest ],

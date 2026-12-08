@@ -20,14 +20,14 @@ func (this *BaseExchange) HandleMarketTypeAndParams(methodName any, optionalArgs
 	if defaultValue != nil {
 		return defaultValue, params
 	}
-	methodOptions := this.SafeDict(this.Options, methodName)
+	methodOptions := this.SafeDict(this.GetOptions(), methodName)
 	if methodOptions != nil {
 		// SafeDict answers a dictionary or nil, so the TS string branch cannot fire here
 		if typeFromMethod := this.SafeString2(methodOptions, "defaultType", "type"); typeFromMethod != nil {
 			return typeFromMethod, params
 		}
 	}
-	return this.SafeString2(this.Options, "defaultType", "type", "spot"), params
+	return this.SafeString2(this.GetOptions(), "defaultType", "type", "spot"), params
 }
 
 // HandleSubTypeAndParams is ts/src/base/Exchange.ts handleSubTypeAndParams with its
@@ -103,9 +103,9 @@ func (this *BaseExchange) optionAndParamsMap(params any, methodName any, optionN
 	if callerMethodName != nil {
 		paramsCallerMethodName = this.OmitDict(paramsMap, "callerMethodName")
 	}
-	value := this.SafeValue2(this.SafeValue(this.Options, callerMethodName), optionName, defaultOptionName)
+	value := this.SafeValue2(this.SafeValue(this.GetOptions(), callerMethodName), optionName, defaultOptionName)
 	if value == nil {
-		value = this.SafeValue2(this.Options, optionName, defaultOptionName)
+		value = this.SafeValue2(this.GetOptions(), optionName, defaultOptionName)
 	}
 	if value == nil {
 		value = defaultValue
@@ -124,9 +124,9 @@ func (this *BaseExchange) optionAndParams(params any, methodName any, optionName
 	if callerMethodName != nil {
 		paramsCallerMethodName = this.Omit(params, "callerMethodName")
 	}
-	value := this.SafeValue2(this.SafeValue(this.Options, callerMethodName), optionName, defaultOptionName)
+	value := this.SafeValue2(this.SafeValue(this.GetOptions(), callerMethodName), optionName, defaultOptionName)
 	if value == nil {
-		value = this.SafeValue2(this.Options, optionName, defaultOptionName)
+		value = this.SafeValue2(this.GetOptions(), optionName, defaultOptionName)
 	}
 	if value == nil {
 		value = defaultValue

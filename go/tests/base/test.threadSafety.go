@@ -1,0 +1,262 @@
+package base
+
+import (
+	"fmt"
+	"sync"
+
+	ccxt "github.com/ccxt/ccxt/go/v4"
+	ccxtpro "github.com/ccxt/ccxt/go/v4/pro"
+)
+
+// One exchange instance is shared by many goroutines: every call of a user runs on its own
+// goroutine. These tests use one instance from many goroutines at once, without any network.
+//
+// Writing a Go map from two goroutines, or reading it while it is written, is a runtime
+// *fatal* ("concurrent map writes"), not a recoverable panic: a regression aborts the whole
+// run even without the race detector. Run with it to also catch unsynchronized accesses that
+// happen not to crash:
+//
+//	go run -C go -race ./tests/main.go --baseTests
+
+const threadSafetyGoroutines = 16
+
+func runConcurrently(goroutines int, body func(goroutine int)) {
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	for g := 0; g < goroutines; g++ {
+		wg.Add(1)
+		go func(goroutine int) {
+			defer wg.Done()
+			<-start // release everyone at once
+			body(goroutine)
+		}(g)
+	}
+	close(start)
+	wg.Wait()
+}
+
+func TestThreadSafety() {
+	testOptionsSnapshot()
+	testOptionsConcurrentReadWrite()
+	testOptionsLockedCounter()
+	testBinanceRequestIdConcurrent()
+	testBinanceStreamConcurrent()
+	testBinanceOptionsReadWhileWritten()
+	testMarketsReloadWhileRead()
+}
+
+// ---- options -------------------------------------------------------------------------------
+
+// GetOptions answers a snapshot: later writes publish a new map and leave it alone
+func testOptionsSnapshot() {
+	ex := ccxt.NewBinance(nil)
+	ex.SetOptions(map[string]any{"a": 1})
+	before := ex.GetOptions()
+	ex.SetOption("b", 2)
+	ex.SetOption("a", 3)
+	Assert(len(before) == 1 && before["a"] == 1, "a snapshot taken before the writes must not change")
+	after := ex.GetOptions()
+	Assert(after["a"] == 3 && after["b"] == 2, "the writes must show in the current options")
+	ex.DeleteOption("a")
+	_, present := ex.GetOptions()["a"]
+	Assert(!present, "DeleteOption must remove the key")
+	Assert(after["a"] == 3, "a snapshot taken before the delete must not change")
+	ex.DeleteOption("missing") // a no-op, not a panic
+	key := "k"
+	value := "v"
+	ex.SetOption(&key, &value) // pointers are stored as their values
+	Assert(ex.GetOptions()["k"] == "v", "SetOption must store the dereferenced value")
+}
+
+func testOptionsConcurrentReadWrite() {
+	ex := ccxt.NewBinance(nil)
+	const iterations = 2000
+	runConcurrently(threadSafetyGoroutines, func(g int) {
+		for i := 0; i < iterations; i++ {
+			switch g % 4 {
+			case 0:
+				ex.SetOption(fmt.Sprintf("key%d", g), i)
+			case 1:
+				ex.SetOption("shared", i)
+				ex.DeleteOption("shared")
+			case 2:
+				got := ex.SafeString(ex.GetOptions(), "defaultType")
+				Assert(got != nil && *got == "spot", "defaultType must not disappear from the options")
+			default:
+				for range ex.GetOptions() { // ranging over a snapshot is safe while others write
+				}
+			}
+		}
+	})
+	options := ex.GetOptions()
+	for g := 0; g < threadSafetyGoroutines; g += 4 {
+		Assert(options[fmt.Sprintf("key%d", g)] == iterations-1, "the last write of every goroutine must be kept")
+	}
+}
+
+// a counter kept in the options needs LockId / UnlockId around its read-modify-write
+func testOptionsLockedCounter() {
+	ex := ccxt.NewBinance(nil)
+	const iterations = 1000
+	runConcurrently(threadSafetyGoroutines, func(g int) {
+		for i := 0; i < iterations; i++ {
+			ex.LockId()
+			ex.SetOption("counter", *ex.SafeInteger(ex.GetOptions(), "counter", 0)+1)
+			ex.UnlockId()
+		}
+	})
+	got := *ex.SafeInteger(ex.GetOptions(), "counter", 0)
+	Assert(got == threadSafetyGoroutines*iterations, "every locked increment must be counted")
+}
+
+// every call must get an id of its own: a duplicated id makes the exchange's answer to one
+// subscription resolve another one
+func testBinanceRequestIdConcurrent() {
+	ex := ccxtpro.NewBinance(nil)
+	urls := []string{"wss://stream.binance.com:9443/ws/0", "wss://fstream.binance.com/ws/1"}
+	const perGoroutine = 2000
+	ids := make([][]int64, threadSafetyGoroutines)
+	runConcurrently(threadSafetyGoroutines, func(g int) {
+		url := urls[g%len(urls)]
+		for i := 0; i < perGoroutine; i++ {
+			ids[g] = append(ids[g], ex.RequestId(url))
+		}
+	})
+	for u := range urls {
+		seen := map[int64]bool{}
+		for g := u; g < threadSafetyGoroutines; g += len(urls) {
+			for _, id := range ids[g] {
+				Assert(!seen[id], "a request id must not be handed out twice")
+				seen[id] = true
+			}
+		}
+		expected := perGoroutine * threadSafetyGoroutines / len(urls)
+		Assert(len(seen) == expected, "every call must get a request id")
+		for id := int64(1); id <= int64(expected); id++ {
+			Assert(seen[id], "request ids must be consecutive, none skipped")
+		}
+	}
+}
+
+// a subscription hash is assigned a stream once, and the per-stream subscription counters
+// must add up to the subscriptions that were assigned
+func testBinanceStreamConcurrent() {
+	ex := ccxtpro.NewBinance(nil)
+	const hashesPerGoroutine = 100
+	const subscriptionsPerHash = 2
+	streams := make([]map[string]string, threadSafetyGoroutines)
+	runConcurrently(threadSafetyGoroutines, func(g int) {
+		streams[g] = map[string]string{}
+		for i := 0; i < hashesPerGoroutine; i++ {
+			// half of the hashes are private to the goroutine, half are shared by all of them
+			hash := fmt.Sprintf("shared:%d", i)
+			if i%2 == 0 {
+				hash = fmt.Sprintf("goroutine%d:%d", g, i)
+			}
+			streams[g][hash] = ex.Stream("spot", hash, subscriptionsPerHash)
+			Assert(ex.Stream("spot", hash, subscriptionsPerHash) == streams[g][hash], "asking again must answer the same stream")
+		}
+	})
+	assigned := map[string]string{}
+	for g := range streams {
+		for hash, stream := range streams[g] {
+			previous, ok := assigned[hash]
+			Assert(!ok || previous == stream, "a hash must be assigned to one stream only")
+			assigned[hash] = stream
+		}
+	}
+	distinctHashes := threadSafetyGoroutines*hashesPerGoroutine/2 + hashesPerGoroutine/2
+	Assert(len(assigned) == distinctHashes, "every hash must be assigned")
+	options := ex.GetOptions()
+	stored, _ := options["streamBySubscriptionsHash"].(map[string]any)
+	Assert(len(stored) == distinctHashes, "the options must hold every assigned hash")
+	counters, _ := options["numSubscriptionsByStream"].(map[string]any)
+	var total int64
+	for _, counter := range counters {
+		total += counter.(int64)
+	}
+	Assert(total == int64(distinctHashes*subscriptionsPerHash), "the per-stream counters must add up to the assigned subscriptions")
+	Assert(*ex.SafeInteger(options, "streamIndex", int64(-1)) == int64(distinctHashes-1), "streamIndex must advance once per assignment")
+}
+
+// what a real program does: some goroutines subscribe (writing options) while others run
+// unified methods, all of which read options
+func testBinanceOptionsReadWhileWritten() {
+	ex := ccxtpro.NewBinance(nil)
+	url := "wss://stream.binance.com:9443/ws/0"
+	const iterations = 2000
+	runConcurrently(threadSafetyGoroutines, func(g int) {
+		for i := 0; i < iterations; i++ {
+			switch g % 4 {
+			case 0:
+				ex.RequestId(url)
+			case 1:
+				ex.Stream("spot", fmt.Sprintf("goroutine%d:%d", g, i), 1)
+			case 2:
+				// HandleOption is how a method reads its settings
+				Assert(ex.HandleOption("watchOrderBook", "limit", 5) != nil, "HandleOption must keep its default")
+				ex.HandleMarketTypeAndParams("watchOrderBook", nil, map[string]any{})
+			default:
+				options := ex.GetOptions()
+				Assert(*ex.SafeString(options, "defaultType", "") != "", "defaultType must not disappear from the options")
+				_ = ex.SafeDict(options, "streamLimits")
+			}
+		}
+	})
+}
+
+// ---- markets -------------------------------------------------------------------------------
+
+func threadSafetyMarkets(count int) []any {
+	bases := []string{"BTC", "ETH", "SOL", "XRP", "ADA", "DOGE", "LTC", "BNB"}
+	markets := []any{}
+	for i := 0; i < count; i++ {
+		base := bases[i%len(bases)]
+		quote := "USDT"
+		if i >= len(bases) {
+			quote = fmt.Sprintf("Q%d", i/len(bases))
+		}
+		markets = append(markets, map[string]any{
+			"id": base + quote, "symbol": base + "/" + quote, "base": base, "quote": quote, "baseId": base, "quoteId": quote,
+			"type": "spot", "spot": true, "active": true,
+			"precision": map[string]any{"amount": 0.001, "price": 0.01},
+			"limits":    map[string]any{"amount": map[string]any{"min": 0.001}},
+		})
+	}
+	return markets
+}
+
+// LoadMarkets (true) replaces the market and currency tables while other goroutines are in the
+// middle of calls that read them: SetMarkets is what publishes them
+func testMarketsReloadWhileRead() {
+	ex := ccxt.NewBinance(nil)
+	ex.SetMarkets(threadSafetyMarkets(16))
+	const iterations = 300
+	btcUsdt, ethUsdtId, btc := "BTC/USDT", "ETHUSDT", "BTC"
+	runConcurrently(threadSafetyGoroutines, func(g int) {
+		for i := 0; i < iterations; i++ {
+			switch g % 4 {
+			case 0:
+				// a reload: the same first 16 markets every time, sometimes more
+				ex.SetMarkets(threadSafetyMarkets(16 + (i%3)*8))
+			case 1:
+				market := ex.Market(&btcUsdt)
+				Assert(market["id"] == "BTCUSDT", "Market () must find a market during a reload")
+				Assert(ex.SafeMarket(&ethUsdtId)["symbol"] == "ETH/USDT", "SafeMarket () must resolve an id during a reload")
+			case 2:
+				_, known := ex.GetMarkets()["SOL/USDT"]
+				Assert(known, "the markets table must hold a market during a reload")
+				for _, symbol := range ex.GetSymbols() {
+					_ = symbol
+				}
+			default:
+				currency := ex.Currency(&btc)
+				Assert(currency["code"] == "BTC", "Currency () must find a currency during a reload")
+				for code := range ex.GetCurrencies() {
+					_ = code
+				}
+			}
+		}
+	})
+	Assert(len(ex.GetMarkets()) >= 16, "the markets must be there after the reloads")
+}

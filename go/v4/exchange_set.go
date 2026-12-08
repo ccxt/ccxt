@@ -4,10 +4,6 @@ func (this *BaseExchange) SetEnableRateLimit(rateLimit bool) {
 	this.EnableRateLimit = rateLimit
 }
 
-func (this *BaseExchange) GetSymbols() []string {
-	return this.Symbols
-}
-
 func (this *BaseExchange) GetAlias() bool {
 	return this.Alias
 }
@@ -81,10 +77,6 @@ func (this *BaseExchange) GetHas() map[string]any {
 	return this.Has
 }
 
-func (this *BaseExchange) GetOptions() map[string]any {
-	return this.Options
-}
-
 func (this *BaseExchange) GetHostname() string {
 	return this.Hostname
 }
@@ -95,14 +87,6 @@ func (this *BaseExchange) GetUrls() any {
 
 func (this *BaseExchange) GetApi() map[string]any {
 	return this.Api
-}
-
-func (this *BaseExchange) GetCurrencies() map[string]any {
-	return this.Currencies
-}
-
-func (this *BaseExchange) GetMarkets() map[string]any {
-	return this.Markets
 }
 
 func (this *BaseExchange) GetNetworkAliases() map[string]any {
@@ -126,7 +110,7 @@ func (this *BaseExchange) SetCurrencies(currencies any) {
 	if currencies == nil {
 		return
 	}
-	this.Currencies = this.Extend(currencies)
+	this.SetCurrenciesTable(this.Extend(currencies))
 	this.RefreshCurrenciesViews()
 }
 
@@ -166,10 +150,6 @@ func (this *BaseExchange) SetApiKey(apiKey string) {
 
 func (this *BaseExchange) SetAccounts(accounts any) {
 	this.Accounts, _ = accounts.([]any) // a non-list (or absent) value leaves no accounts
-}
-
-func (this *BaseExchange) SetOptions(options map[string]any) {
-	this.Options = options
 }
 
 func (this *BaseExchange) SetWssProxy(wssProxy *string) {
