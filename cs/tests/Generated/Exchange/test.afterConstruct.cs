@@ -13,7 +13,10 @@ public partial class testMainClass : BaseTest
         {
             testOptionsNetworks(exchange, skippedProperties);
         }
-        assert(object.Equals(exchange.precisionMode, SIGNIFICANT_DIGITS) || object.Equals(exchange.precisionMode, TICK_SIZE), "exchange.precisionMode should be either SIGNIFICANT_DIGITS or TICK_SIZE");
+        // inArray instead of ===: precisionMode is a nullable int, and comparing it leaves an equality helper
+        // call in java that the test package cannot resolve
+        List<object> allowedModes = new List<object>() {SIGNIFICANT_DIGITS, TICK_SIZE};
+        assert(exchange.inArray(exchange.precisionMode, allowedModes), "exchange.precisionMode should be either SIGNIFICANT_DIGITS or TICK_SIZE");
         return true;
     }
     public static void testOptionsNetworks(BaseExchange exchange, IDictionary<string, object> skippedProperties)
