@@ -1162,7 +1162,7 @@ export default class bitfinex extends Exchange {
      */
     override async fetchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
         const [ precision, paramsWithoutPrecision ] = this.handleOptionAndParams (params, 'fetchOrderBook', 'precision', 'P0');
-        const orderbook = await this.fetchOrderBookHelper (precision, symbol, limit, paramsWithoutPrecision);
+        const orderbook = await this.fetchOrderBookHelper (precision as string, symbol, limit, paramsWithoutPrecision);
         return orderbook as OrderBook;
     }
 
