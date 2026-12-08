@@ -416,6 +416,9 @@ export default class bybit extends Exchange {
                         'v5/fiat/trade-query': { 'cost': 5 } as Endpoint<Dict>,
                         'v5/fiat/query-trade-history': { 'cost': 5 } as Endpoint<Dict>,
                         'v5/fiat/balance-query': { 'cost': 5 } as Endpoint<Dict>,
+                        // compliance (tm-onchain appeal)
+                        'v5/compliance/appeal/list': { 'cost': 5 } as Endpoint<Dict>, // 10/s => cost = 50 / 10 = 5
+                        'v5/compliance/appeal/detail': { 'cost': 5 } as Endpoint<Dict>, // 10/s => cost = 50 / 10 = 5
                         // user
                         'v5/user/query-sub-members': { 'cost': 5 } as Endpoint<Dict>, // 10/s => cost = 50 / 10 = 5
                         'v5/user/query-api': { 'cost': 5 } as Endpoint<Dict>, // 10/s => cost = 50 / 10 = 5
@@ -623,6 +626,11 @@ export default class bybit extends Exchange {
                         'v5/asset/covert/small-balance-execute': { 'cost': 10 } as Endpoint<Dict>, // 5/s => cost = 50 / 5 = 10
                         'v5/fiat/quote-apply': { 'cost': 10 } as Endpoint<Dict>,
                         'v5/fiat/trade-execute': { 'cost': 10 } as Endpoint<Dict>,
+                        // compliance (tm-onchain appeal)
+                        'v5/compliance/appeal/commit': { 'cost': 5 } as Endpoint<Dict>, // 10/s => cost = 50 / 10 = 5
+                        // file upload
+                        'v5/file/get-file-upload-sign': { 'cost': 5 } as Endpoint<Dict>, // 10/s => cost = 50 / 10 = 5
+                        'v5/file/report-file-upload': { 'cost': 5 } as Endpoint<Dict>, // 10/s => cost = 50 / 10 = 5
                         // user
                         'v5/user/create-sub-member': { 'cost': 10 } as Endpoint<Dict>, // 5/s => cost = 50 / 5 = 10
                         'v5/user/create-sub-api': { 'cost': 10 } as Endpoint<Dict>, // 5/s => cost = 50 / 5 = 10
