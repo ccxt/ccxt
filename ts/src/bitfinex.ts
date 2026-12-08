@@ -1,4 +1,4 @@
-// ---------------------------------------------------------------------------
+﻿// ---------------------------------------------------------------------------
 import { sha384 } from '@noble/hashes/sha2.js';
 import { ExchangeError, ArgumentsRequired, InsufficientFunds, AuthenticationError, OrderNotFound, InvalidOrder, BadRequest, InvalidNonce, BadSymbol, OnMaintenance, NotSupported, PermissionDenied, ExchangeNotAvailable, RateLimitExceeded } from './base/errors.js';
 import { Precise } from './base/Precise.js';
@@ -1162,7 +1162,7 @@ export default class bitfinex extends Exchange {
      */
     override async fetchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
         const [ precision, paramsWithoutPrecision ] = this.handleOptionAndParams (params, 'fetchOrderBook', 'precision', 'P0');
-        const orderbook = await this.fetchOrderBookHelper (precision, symbol, limit, paramsWithoutPrecision);
+        const orderbook = await this.fetchOrderBookHelper (precision as string, symbol, limit, paramsWithoutPrecision);
         return orderbook as OrderBook;
     }
 
@@ -1170,12 +1170,12 @@ export default class bitfinex extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const isL3 = precision === 'R0';
         const market = this.market (symbol);
         const request: Dict = {
             'symbol': market['id'],
             'precision': precision,
         };
+        const isL3 = (precision === 'R0');
         if (limit !== undefined) {
             request['len'] = limit;
         }
