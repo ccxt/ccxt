@@ -7174,6 +7174,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
     public void handleListMessage(Client client, List<Object> message)
     {
         // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
         // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
         Map<String, Object> wrapper = new HashMap<String, Object>() {{
             put( "frames", message );
@@ -7182,7 +7183,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         Map<String, Object> first = this.safeDict(message, 0, new HashMap<String, Object>() {{}});
         String eventVar = this.safeString(first, "e");
         List<String> tickerEvents = new ArrayList<String>(Arrays.asList("1hTicker", "4hTicker", "1dTicker", "24hrTicker", "24hrMiniTicker"));
-        if (java.util.Objects.equals(eventVar, "markPriceUpdate"))
+        if ((java.util.Objects.equals(eventVar, "markPriceUpdate")) || (java.util.Objects.equals(eventVar, "markPrice")))
         {
             this.handleMarkPrices(client, frames);
         } else if (this.inArray(eventVar, tickerEvents))
