@@ -6185,6 +6185,21 @@ class binance extends \ccxt\async\binance {
         }
     }
 
+    public function handle_list_message(Client $client, array $message) {
+        // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
+        $wrapper = array( 'frames' => $message );
+        $frames = $this->safe_value($wrapper, 'frames');
+        $first = $this->safe_dict($message, 0, array());
+        $event = $this->safe_string($first, 'e');
+        $tickerEvents = array( '1hTicker', '4hTicker', '1dTicker', '24hrTicker', '24hrMiniTicker' );
+        if ($event === 'markPriceUpdate') {
+            $this->handle_mark_prices($client, $frames);
+        } elseif ($this->in_array($event, $tickerEvents)) {
+            $this->handle_tickers($client, $frames);
+        }
+    }
+
     public function handle_message(Client $client, array $message) {
         // eOptions combined stream endpoints (/public/stream, /market/stream) wrap events as:
         //   { "stream": "<streamName>", "data": { "e": "...", ... } }
