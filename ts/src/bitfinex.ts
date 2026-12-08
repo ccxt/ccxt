@@ -1,4 +1,4 @@
-﻿// ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
 import { sha384 } from '@noble/hashes/sha2.js';
 import { ExchangeError, ArgumentsRequired, InsufficientFunds, AuthenticationError, OrderNotFound, InvalidOrder, BadRequest, InvalidNonce, BadSymbol, OnMaintenance, NotSupported, PermissionDenied, ExchangeNotAvailable, RateLimitExceeded } from './base/errors.js';
 import { Precise } from './base/Precise.js';
@@ -1152,6 +1152,21 @@ export default class bitfinex extends Exchange {
 
     /**
      * @method
+     * @name bitfinex#fetchL3OrderBook
+     * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @see https://docs.bitfinex.com/reference/rest-public-book
+     * @param {string} symbol unified market symbol
+     * @param {int} [limit] max number of orders to return, default is undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+     */
+    override async fetchL3OrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBookL3> {
+        const orderbook = await this.fetchOrderBookHelper ('R0', symbol, limit, params);
+        return orderbook as OrderBookL3;
+    }
+
+    /**
+     * @method
      * @name bitfinex#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.bitfinex.com/reference/rest-public-book
@@ -1161,7 +1176,7 @@ export default class bitfinex extends Exchange {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     override async fetchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
-        const [ precision, paramsWithoutPrecision ] = this.handleOptionStringAndParams (params, 'fetchOrderBook', 'precision', 'P0');
+        const [ precision, paramsWithoutPrecision ] = this.handleOptionAndParams (params, 'fetchOrderBook', 'precision', 'P0');
         const orderbook = await this.fetchOrderBookHelper (precision, symbol, limit, paramsWithoutPrecision);
         return orderbook as OrderBook;
     }
@@ -1207,21 +1222,6 @@ export default class bitfinex extends Exchange {
         result['bids'] = this.sortBy (bids, 0, true);
         result['asks'] = this.sortBy (asks, 0);
         return result;
-    }
-
-    /**
-     * @method
-     * @name bitfinex#fetchL3OrderBook
-     * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
-     * @see https://docs.bitfinex.com/reference/rest-public-book
-     * @param {string} symbol unified market symbol
-     * @param {int} [limit] max number of orders to return, default is undefined
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
-     */
-    override async fetchL3OrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBookL3> {
-        const orderbook = await this.fetchOrderBookHelper ('R0', symbol, limit, params);
-        return orderbook as OrderBookL3;
     }
 
     parseTickerList (ticker: List, market: Market = undefined): Ticker {
