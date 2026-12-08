@@ -1212,7 +1212,7 @@ export default class bitfinex extends Exchange {
             const price = this.safeNumber (order, priceIndex);
             const signedAmount = this.safeString (order, 2);
             const amount = Precise.stringAbs (signedAmount);
-            const line = isL3 ? [ price, this.parseNumber (amount), this.safeNumber (order, 0) ] : [ price, this.parseNumber (amount) ];
+            const line = isL3 ? [ price, this.parseNumber (amount), this.safeString (order, 0) ] : [ price, this.parseNumber (amount) ];
             if (Precise.stringGt (signedAmount, '0')) {
                 bids.push (line);
             } else {
