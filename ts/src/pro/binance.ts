@@ -5967,13 +5967,14 @@ export default class binance extends binanceRest {
 
     override handleListMessage (client: Client, message: List) {
         // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
         // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
         const wrapper: Dict = { 'frames': message };
         const frames = this.safeValue (wrapper, 'frames');
         const first = this.safeDict (message, 0, {});
         const event = this.safeString (first, 'e');
         const tickerEvents = [ '1hTicker', '4hTicker', '1dTicker', '24hrTicker', '24hrMiniTicker' ];
-        if (event === 'markPriceUpdate') {
+        if ((event === 'markPriceUpdate') || (event === 'markPrice')) {
             this.handleMarkPrices (client, frames);
         } else if (this.inArray (event, tickerEvents)) {
             this.handleTickers (client, frames);
