@@ -5406,6 +5406,19 @@ class binance(ccxt.async_support.binance):
             error = ExchangeError(self.id + ' user data event stream terminated ' + self.json(message))
             client.reject(error, accountType)
 
+    def handle_list_message(self, client: Client, message: list):
+        # all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        # read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
+        wrapper = {'frames': message}
+        frames = self.safe_value(wrapper, 'frames')
+        first = self.safe_dict(message, 0, {})
+        event = self.safe_string(first, 'e')
+        tickerEvents = ['1hTicker', '4hTicker', '1dTicker', '24hrTicker', '24hrMiniTicker']
+        if event == 'markPriceUpdate':
+            self.handle_mark_prices(client, frames)
+        elif self.in_array(event, tickerEvents):
+            self.handle_tickers(client, frames)
+
     def handle_message(self, client: Client, message: dict):
         # eOptions combined stream endpoints (/public/stream, /market/stream) wrap events as:
         #   { "stream": "<streamName>", "data": { "e": "...", ... } }
