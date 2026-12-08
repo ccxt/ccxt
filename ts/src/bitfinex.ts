@@ -1162,7 +1162,7 @@ export default class bitfinex extends Exchange {
      */
     override async fetchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
         const [ precision, paramsWithoutPrecision ] = this.handleOptionAndParams (params, 'fetchOrderBook', 'precision', 'P0');
-        const orderbook = await this.fetchOrderBookHelper (precision as string, symbol, limit, paramsWithoutPrecision);
+        const orderbook = await this.fetchOrderBookHelper (precision, symbol, limit, paramsWithoutPrecision);
         return orderbook as OrderBook;
     }
 
@@ -1170,7 +1170,7 @@ export default class bitfinex extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const isL3 = (precision === 'R0');
+        const isL3 = precision === 'R0';
         const market = this.market (symbol);
         const request: Dict = {
             'symbol': market['id'],
@@ -1190,7 +1190,7 @@ export default class bitfinex extends Exchange {
             'datetime': this.iso8601 (timestamp),
             'nonce': undefined,
         };
-        const priceIndex = isL3 ? 1 : 0; // 1 : L3, 0 : L2
+        const priceIndex = isL3 ? 1 : 0;
         const orders: any[][] = this.toArray (orderbook);
         for (let i = 0; i < orders.length; i++) {
             const order = orders[i];
