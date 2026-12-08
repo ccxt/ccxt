@@ -578,7 +578,7 @@ export default class kucoin extends Exchange {
                         'market/orderbook': { 'cost': 6 } as Endpoint<Dict>,
                         'account/balance': { 'cost': 10 } as Endpoint<Dict>,
                         'account/transfer-quota': { 'cost': 40 } as Endpoint<Dict>,
-                        'account/mode': { 'cost': 60 } as Endpoint<Dict>,
+                        'account/mode': { 'cost': 30 } as Endpoint<Dict>,
                         'account/ledger': { 'cost': 4 } as Endpoint<Dict>,
                         'account/interest-history': { 'cost': 30 } as Endpoint<Dict>,
                         'asset/deposit/address': { 'cost': 10 } as Endpoint<Dict>,
@@ -11835,7 +11835,7 @@ export default class kucoin extends Exchange {
     /**
      * @method
      * @name kucoin#isUTAEnabled
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-account-mode
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-mode
      * @description returns true or false so the user can check if unified account is enabled
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true if unified account is enabled, false otherwise
@@ -11891,7 +11891,8 @@ export default class kucoin extends Exchange {
         }
         let isUtaPrivate = false;
         if ((apiName === 'uta') || (apiName === 'utaPrivate')) {
-            endpoint = '/api/ua/v1/' + this.implodeParams (path, paramsOmitted);
+            const utaVersion = ((apiName === 'utaPrivate') && (path === 'account/mode')) ? 'v2' : 'v1';
+            endpoint = '/api/ua/' + utaVersion + '/' + this.implodeParams (path, paramsOmitted);
             if (apiName === 'utaPrivate') {
                 isUtaPrivate = true;
             }
