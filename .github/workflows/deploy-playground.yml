@@ -285,6 +285,14 @@ jobs:
             echo "::error::smoke test failed — NOT promoting; live site left on previous image"
             docker logs "$CANARY" 2>&1 | tail -40 || true
             docker rm -f "$CANARY" || true
+            # Drop the image that was not promoted. It is as large as the live one, and
+            # leaving it means the box holds two until the next deploy's pre-pull cleanup,
+            # which is how a failed deploy filled /var/lib/docker. Skip it if the live
+            # container runs this same image (a re-deploy of the live commit).
+            if [ "$(docker inspect --format '{{.Image}}' "$CONTAINER" 2>/dev/null)" != "$(docker image inspect --format '{{.Id}}' "$IMAGE:$SHA" 2>/dev/null)" ]; then
+              docker rmi "$IMAGE:$SHA" >/dev/null 2>&1 || true
+              docker image prune -f >/dev/null 2>&1 || true
+            fi
             docker logout ghcr.io || true
             exit 1
           fi
