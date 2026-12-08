@@ -1131,10 +1131,8 @@ class whitebit(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         # Fetch both currencies and fees data for comprehensive funding limits
-        responses = await asyncio.gather(*[
-            self.fetch_currencies(),
-            self.v4PublicGetFee(params),
-        ])
+        promises = [self.fetch_currencies(), self.v4PublicGetFee(params)]
+        responses = await asyncio.gather(*promises)
         currenciesData = self.safe_dict(responses, 0, {})
         feesData = self.safe_dict(responses, 1, {})
         #
@@ -2221,10 +2219,8 @@ class whitebit(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         # Fetch both open and closed orders in parallel
-        openOrders, closedOrders = await asyncio.gather(*[
-            self.fetch_open_orders(symbol, since, limit, params),
-            self.fetch_closed_orders(symbol, since, limit, params),
-        ])
+        promises = [self.fetch_open_orders(symbol, since, limit, params), self.fetch_closed_orders(symbol, since, limit, params)]
+        openOrders, closedOrders = await asyncio.gather(*promises)
         allOrders = self.array_concat(openOrders, closedOrders)
         # Sort by timestamp (most recent first)
         sortedOrders = self.sort_by(allOrders, 'timestamp', True)

@@ -12,6 +12,7 @@ pub async fn testAfterConstruct(mut exchange: Value, mut skippedProperties: Valu
     if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("networks"))) {
         testOptionsNetworks(exchange.clone(), skippedProperties);
     }
+    assert!((exchange.as_map().and_then(|__m| __m.get("precisionMode")).cloned().unwrap_or(Value::Null).as_f64() == Value::Int(ccxt::runtime::SIGNIFICANT_DIGITS).as_f64()) || (exchange.as_map().and_then(|__m| __m.get("precisionMode")).cloned().unwrap_or(Value::Null).as_f64() == Value::Int(ccxt::runtime::TICK_SIZE).as_f64()));
     return Value::Bool(true);
 
     Value::Null

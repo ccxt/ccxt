@@ -1158,10 +1158,8 @@ export default class whitebit extends Exchange {
             await this.loadMarkets ();
         }
         // Fetch both currencies and fees data for comprehensive funding limits
-        const responses = await Promise.all ([
-            this.fetchCurrencies (),
-            this.v4PublicGetFee (params),
-        ]);
+        const promises = [ this.fetchCurrencies (), this.v4PublicGetFee (params) ];
+        const responses = await Promise.all (promises);
         const currenciesData = this.safeDict (responses, 0, {});
         const feesData = this.safeDict (responses, 1, {});
         //
@@ -2355,10 +2353,8 @@ export default class whitebit extends Exchange {
             await this.loadMarkets ();
         }
         // Fetch both open and closed orders in parallel
-        const [ openOrders, closedOrders ] = await Promise.all ([
-            this.fetchOpenOrders (symbol, since, limit, params),
-            this.fetchClosedOrders (symbol, since, limit, params),
-        ]);
+        const promises = [ this.fetchOpenOrders (symbol, since, limit, params), this.fetchClosedOrders (symbol, since, limit, params) ];
+        const [ openOrders, closedOrders ] = await Promise.all (promises);
         const allOrders = this.arrayConcat (openOrders, closedOrders);
         // Sort by timestamp (most recent first)
         const sortedOrders = this.sortBy (allOrders, 'timestamp', true);
