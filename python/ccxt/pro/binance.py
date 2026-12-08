@@ -5408,13 +5408,14 @@ class binance(ccxt.async_support.binance):
 
     def handle_list_message(self, client: Client, message: list):
         # all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        # so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
         # read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
         wrapper = {'frames': message}
         frames = self.safe_value(wrapper, 'frames')
         first = self.safe_dict(message, 0, {})
         event = self.safe_string(first, 'e')
         tickerEvents = ['1hTicker', '4hTicker', '1dTicker', '24hrTicker', '24hrMiniTicker']
-        if event == 'markPriceUpdate':
+        if (event == 'markPriceUpdate') or (event == 'markPrice'):
             self.handle_mark_prices(client, frames)
         elif self.in_array(event, tickerEvents):
             self.handle_tickers(client, frames)
