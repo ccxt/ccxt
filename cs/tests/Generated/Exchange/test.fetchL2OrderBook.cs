@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchL2OrderBook(BaseExchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchL2OrderBook(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "fetchL2OrderBook";
         object orderBook = await invokeExchangeDynamically(exchange, "fetchL2OrderBook", symbol);

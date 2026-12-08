@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.DateTimeParseException;
@@ -21,10 +20,6 @@ public final class Time {
         return System.currentTimeMillis() / 1000;
     }
 
-    public static Long nonce() {
-        return System.currentTimeMillis();
-    }
-
     public static long milliseconds() {
         return System.currentTimeMillis();
     }
@@ -33,29 +28,6 @@ public final class Time {
         // epoch micros = seconds * 1_000_000 + nanos/1000
         Instant now = Instant.now();
         return now.getEpochSecond() * 1_000_000L + (now.getNano() / 1_000);
-    }
-
-    // -------- parsing helpers --------
-
-    private static Long parseToMillis(String s) {
-        if (s == null || s.isEmpty()) return null;
-
-        // C# code special-case: if it contains "+0" (e.g., "+0000"), drop offset part
-        if (s.contains("+0")) {
-            int plus = s.indexOf('+');
-            if (plus > 0) s = s.substring(0, plus);
-        }
-
-        // Try a few reasonable ISO-ish formats
-        try { return Instant.parse(s).toEpochMilli(); } catch (Exception ignored) {}
-
-        try { return OffsetDateTime.parse(s).toInstant().toEpochMilli(); } catch (Exception ignored) {}
-
-        try { return ZonedDateTime.parse(s).toInstant().toEpochMilli(); } catch (Exception ignored) {}
-
-        try { return LocalDateTime.parse(s).toInstant(ZoneOffset.UTC).toEpochMilli(); } catch (Exception ignored) {}
-
-        return null;
     }
 
     // -------- parseDate / parse8601 --------
@@ -185,10 +157,6 @@ public final class Time {
         // negative values and anything past 8.64e15 ms are outside the supported range
         if (ms < 0 || ms > 8640000000000000L) return null;
         return ISO_MILLIS_Z.format(Instant.ofEpochMilli(ms));
-    }
-
-    public static String iso8601(Object ts) {
-        return Iso8601(ts);
     }
 
     // -------- ymd/hms utilities --------

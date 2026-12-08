@@ -226,35 +226,7 @@ func benchmarks(exchangeName string) {
 	fmt.Println("|  inOp on a map avg: ", inOpRes/1000, "ns")
 	fmt.Println("|--------------------------------------------|")
 
-	var getValueRes int64 = 0
-	for i := 0; i < 1000; i++ {
-		beforeNs := time.Now().UnixNano()
-		_ = ccxt.GetValue(testMap, getRandomKeyFromList(testMapKeys))
-		afterNs := time.Now().UnixNano()
-		took := afterNs - beforeNs
-		getValueRes += took
-	}
-
-	fmt.Println("|--------------------------------------------|")
-	fmt.Println("|  getValue on a map:     ", getValueRes, "ns")
-	fmt.Println("|  getValue on a map avg: ", getValueRes/1000, "ns")
-	fmt.Println("|--------------------------------------------|")
-
-	var getValueArrRes int64 = 0
-	for i := 0; i < 1000; i++ {
-		beforeNs := time.Now().UnixNano()
-		_ = ccxt.GetValue(testArr, 0)
-		afterNs := time.Now().UnixNano()
-		took := afterNs - beforeNs
-		getValueArrRes += took
-	}
-
-	fmt.Println("|--------------------------------------------|")
-	fmt.Println("|  getValue on an array:     ", getValueArrRes, "ns")
-	fmt.Println("|  getValue on an array avg: ", getValueArrRes/1000, "ns")
-	fmt.Println("|--------------------------------------------|")
-
-	obBids := ccxt.GetValue(ob, "bids")
+	obBids := exchange.SafeValue(ob, "bids")
 	var sortByRes int64 = 0
 	for i := 0; i < 1000; i++ {
 		beforeNs := time.Now().UnixNano()
@@ -287,16 +259,6 @@ func containsStr(arr []string, item string) bool {
 		}
 	}
 	return false
-}
-
-func JsonParse(jsonStr2 any) any {
-	jsonStr := jsonStr2.(string)
-	var result any
-	err := json.Unmarshal([]byte(jsonStr), &result)
-	if err != nil {
-		return nil
-	}
-	return result
 }
 
 func GetRootDir() string {
@@ -332,9 +294,9 @@ func IoFileRead(path any, decode ...any) any {
 			}
 			return result
 		}
-		resStr := string(content)
-		jsonObject := JsonParse(resStr)
-		return jsonObject
+		var result any
+		_ = json.Unmarshal(content, &result)
+		return result
 	default:
 		log.Fatal("ioFileRead expects a string for the path")
 		return nil
@@ -480,10 +442,10 @@ func main() {
 	for _, arg := range args[3:] {
 		if !strings.HasPrefix(arg, "--") {
 			// parameters = append(parameters, arg)
-			if strings.HasPrefix(arg, "{") {
-				parameters = append(parameters, JsonParse(arg))
-			} else if strings.HasPrefix(arg, "[") {
-				parameters = append(parameters, JsonParse(arg))
+			if strings.HasPrefix(arg, "{") || strings.HasPrefix(arg, "[") {
+				var parsed any
+				_ = json.Unmarshal([]byte(arg), &parsed)
+				parameters = append(parameters, parsed)
 			} else if arg == "null" {
 				parameters = append(parameters, nil)
 			} else if arg == "true" {
@@ -536,7 +498,7 @@ func main() {
 		SetCredentials(instance)
 	}
 
-	loaded := <-instance.LoadMarketsAsync()
+	loaded := <-instance.LoadMarketsAsync(false, map[string]any{})
 	if loaded.Err != nil {
 		fmt.Println(Red + loaded.Err.Error() + Reset)
 		os.Exit(1)

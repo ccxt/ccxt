@@ -115,8 +115,9 @@ func packbWith(id string, v any) []byte {
 }
 
 func TestPackbBytes(t *testing.T) {
+	ex := newTestExchange()
 	for _, c := range packbCases {
-		got := hex.EncodeToString(packbWith(c.id, ParseJSON(c.json)))
+		got := hex.EncodeToString(packbWith(c.id, ex.ParseJson(c.json)))
 		if got != c.hex {
 			t.Errorf("%s: got %s want %s", c.name, got, c.hex)
 		}

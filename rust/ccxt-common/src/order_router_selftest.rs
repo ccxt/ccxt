@@ -20,7 +20,7 @@
 // means THIS port is wrong — that is the whole reason for running the same table
 // six times rather than trusting six readings of the same spec.
 
-use std::borrow::Cow;
+
 use crate::order_router::{OrderRouter, MAX_EXECUTED_PLAN_IDS, NO_CAP, TOLERANCE};
 use crate::value::{HashMap, Value};
 
@@ -37,7 +37,7 @@ fn fixture() -> Result<Value, String> {
         .map_err(|e| format!("reading the shared fixture at {path}: {e}"))?;
     let parsed: serde_json::Value =
         serde_json::from_str(&raw).map_err(|e| format!("parsing the shared fixture: {e}"))?;
-    Ok(Value::from_json(&parsed))
+    Ok(Value::from(parsed))
 }
 
 fn router() -> Result<Router, String> {
@@ -158,9 +158,9 @@ fn assert_matches(actual: &Value, expected: &Value, whereat: &str) -> Result<(),
         }
         _ => {
             if let Some(expected_number) = as_number(expected) {
-                let actual_number = as_number(actual).ok_or_else(|| {
-                    format!("{whereat}: expected the number {expected_number}, got {actual:?}")
-                })?;
+                let Some(actual_number) = as_number(actual) else {
+                    return Err(format!("{whereat}: expected the number {expected_number}, got {actual:?}"));
+                };
                 if !numbers_match(actual_number, expected_number) {
                     return Err(format!(
                         "{whereat}: expected {expected_number}, got {actual_number}"
@@ -195,12 +195,12 @@ fn fixture_plan_is_deterministic(r: &Router, f: &Value) -> Result<(), String> {
     for test_case in cases(f, "planCases")? {
         let route = named(f, "routes", &text(&test_case, "route"))?;
         let options = at(&test_case, "options").cloned().unwrap_or(Value::Null);
-        let before = serde_json::to_string(&route.to_json()).map_err(|e| e.to_string())?;
+        let before = serde_json::to_string(&serde_json::Value::from(&route)).map_err(|e| e.to_string())?;
         let first = r.build_execution_plan(&route, &options).map_err(|e| e.to_string())?;
         let second = r.build_execution_plan(&route, &options).map_err(|e| e.to_string())?;
         let id = text(&test_case, "id");
         assert_matches(&second, &first, &format!("planCase {id} repeated"))?;
-        let after = serde_json::to_string(&route.to_json()).map_err(|e| e.to_string())?;
+        let after = serde_json::to_string(&serde_json::Value::from(&route)).map_err(|e| e.to_string())?;
         if before != after {
             return Err(format!("planCase {id}: the route was mutated"));
         }
@@ -218,7 +218,7 @@ fn fixture_check_execution_plan_safety(r: &Router, f: &Value) -> Result<(), Stri
         let violations = r.check_execution_plan_safety(&plan, &markets, &options);
         let expected = at(&test_case, "expected").cloned().unwrap_or(Value::Null);
         assert_matches(
-            &Value::List(violations),
+            &Value::from(violations),
             &expected,
             &format!("safetyCase {}", text(&test_case, "id")),
         )?;
@@ -276,7 +276,7 @@ fn fixture_reconcile_sequence(r: &Router, f: &Value) -> Result<(), String> {
             // once outside this loop would mean six ports running six different
             // tests.
             let mut plan = HashMap::new();
-            plan.insert("steps".to_string(), Value::List(steps.clone()));
+            plan.insert("steps".to_string(), Value::from(steps.clone()));
             plan.insert("reconcileToleranceRatio".to_string(), Value::Float(tolerance));
             let plan = Value::Map(plan);
             let step_index = r.number_at(call, "stepIndex", 0.0) as i64;
@@ -555,7 +555,7 @@ fn one_leg_route(side: &str, base_code: &str, quote: &str, amount: f64, price: f
     hop.insert("side".to_string(), Value::Str(side.to_string().into()));
     hop.insert("base".to_string(), Value::Str(base_code.to_string().into()));
     hop.insert("quote".to_string(), Value::Str(quote.to_string().into()));
-    hop.insert("legs".to_string(), Value::List(vec![Value::Map(leg)]));
+    hop.insert("legs".to_string(), Value::from(vec![Value::Map(leg)]));
     let mut route = HashMap::new();
     route.insert("requestId".to_string(), next_test_request_id());
     route.insert("from".to_string(), Value::Str(quote.to_string().into()));
@@ -564,7 +564,7 @@ fn one_leg_route(side: &str, base_code: &str, quote: &str, amount: f64, price: f
     route.insert("exactSide".to_string(), Value::Str("in".into()));
     route.insert("fullyFillable".to_string(), Value::Bool(true));
     route.insert("fillRatio".to_string(), Value::Float(1.0));
-    route.insert("hops".to_string(), Value::List(vec![Value::Map(hop)]));
+    route.insert("hops".to_string(), Value::from(vec![Value::Map(hop)]));
     Value::Map(route)
 }
 
@@ -583,7 +583,7 @@ fn two_hop_route() -> Value {
         hop.insert("side".to_string(), Value::Str(side.to_string().into()));
         hop.insert("base".to_string(), Value::Str(base_code.to_string().into()));
         hop.insert("quote".to_string(), Value::Str(quote.to_string().into()));
-        hop.insert("legs".to_string(), Value::List(vec![Value::Map(leg)]));
+        hop.insert("legs".to_string(), Value::from(vec![Value::Map(leg)]));
         Value::Map(hop)
     };
     let mut route = HashMap::new();
@@ -595,7 +595,7 @@ fn two_hop_route() -> Value {
     route.insert("fullyFillable".to_string(), Value::Bool(true));
     route.insert("fillRatio".to_string(), Value::Float(1.0));
     // hop 0 spends 20 USDT for 0.2 BTC; hop 1 sells that 0.2 BTC for 2 ETH
-    route.insert("hops".to_string(), Value::List(vec![
+    route.insert("hops".to_string(), Value::from(vec![
         hop("BTC", "USDT", "buy", 0.2, 100.0),
         hop("BTC", "ETH", "sell", 0.2, 10.0),
     ]));
@@ -717,7 +717,7 @@ fn a_hand_built_plan_with_only_the_required_fields_is_executable(r: &Router) -> 
     let plan = config_with(&[
         ("requestId", Value::Str("hand-built-0001".into())),
         ("calculatedAt", Value::Float(1700000000000.0)),
-        ("steps", Value::List(vec![step])),
+        ("steps", Value::from(vec![step])),
     ]);
     let violations = r.check_execution_plan_safety(&plan, &bounded_stub_markets(), &uncapped_options(&[("USDT", 1.0)]));
     let blocking: Vec<String> = violations
@@ -828,7 +828,7 @@ fn empty_plan_is_not_safe(r: &Router) -> Result<(), String> {
     // "Nothing to check" and "checked, all good" are different answers and used
     // to look identical.
     let mut plan = HashMap::new();
-    plan.insert("steps".to_string(), Value::List(vec![]));
+    plan.insert("steps".to_string(), Value::from(Vec::<Value>::new()));
     let violations = r.check_execution_plan_safety(
         &Value::Map(plan),
         &Value::Map(HashMap::new()),
@@ -1091,7 +1091,7 @@ fn route_url_is_deterministic(r: &Router) -> Result<(), String> {
     params.insert("maxVenues".to_string(), Value::Int(3));
     params.insert(
         "exchanges".to_string(),
-        Value::List(vec![Value::Str("binance".into()), Value::Str("kraken".into())]),
+        Value::from(vec![Value::Str("binance".into()), Value::Str("kraken".into())]),
     );
     params.insert("certified".to_string(), Value::Bool(true));
     let url = client
@@ -1162,7 +1162,7 @@ fn stream_url_and_close_codes(r: &Router) -> Result<(), String> {
     params.insert("maxVenues".to_string(), Value::Int(3));
     params.insert(
         "exchanges".to_string(),
-        Value::List(vec![Value::Str("binance".into()), Value::Str("kraken".into())]),
+        Value::from(vec![Value::Str("binance".into()), Value::Str("kraken".into())]),
     );
     params.insert("certified".to_string(), Value::Bool(true));
     let url = streamer
@@ -1383,7 +1383,7 @@ fn route_body_carries_the_holdings_and_the_url_never_does(r: &Router) -> Result<
     // JSON rather than the in-memory Value, because the wire form is what the
     // service actually parses — a number quoted into a string would read the
     // same in a Value and differently to the router.
-    let encoded = body.to_json().to_string();
+    let encoded = serde_json::Value::from(&body).to_string();
     for expected in ["\"amountIn\":10.0", "\"certified\":true", "\"maxVenues\":2"] {
         if !encoded.contains(expected) {
             return Err(format!("{expected} in the encoded body, got {encoded}"));
@@ -1447,7 +1447,7 @@ fn fee_netting_route(side: &str, base_code: &str, quote: &str, amount: f64, pric
     hop.insert("quote".to_string(), Value::Str(quote.to_string().into()));
     hop.insert("amountIn".to_string(), Value::Float(amount_in));
     hop.insert("amountOut".to_string(), Value::Float(amount_out));
-    hop.insert("legs".to_string(), Value::List(vec![Value::Map(leg)]));
+    hop.insert("legs".to_string(), Value::from(vec![Value::Map(leg)]));
     hop.insert("fullyFillable".to_string(), Value::Bool(true));
     let mut route = HashMap::new();
     route.insert("requestId".to_string(), next_test_request_id());
@@ -1459,7 +1459,7 @@ fn fee_netting_route(side: &str, base_code: &str, quote: &str, amount: f64, pric
     route.insert("amountOut".to_string(), Value::Float(amount_out));
     route.insert("fullyFillable".to_string(), Value::Bool(true));
     route.insert("fillRatio".to_string(), Value::Float(1.0));
-    route.insert("hops".to_string(), Value::List(vec![Value::Map(hop)]));
+    route.insert("hops".to_string(), Value::from(vec![Value::Map(hop)]));
     Value::Map(route)
 }
 
@@ -1983,7 +1983,7 @@ impl RouterVenue for StubVenue {
                 trade.insert("fee".to_string(), stub_fee(*cost, currency));
                 trades.push(Value::Map(trade));
             }
-            order.insert("trades".to_string(), Value::List(trades));
+            order.insert("trades".to_string(), Value::from(trades));
         }
         Ok(Value::Map(order))
     }
@@ -2136,7 +2136,7 @@ fn live_option_is_refused(r: &Router) -> Result<(), String> {
         let mut options = execute_options(true, "sequential").as_map().cloned().unwrap_or_default();
         options.shift_remove("dryRun");
         options.insert("live".to_string(), Value::Bool(flag));
-        match block_on(r.execute(&plan, &venues, &Value::map(options))) {
+        match block_on(r.execute(&plan, &venues, &Value::Map(options))) {
             Ok(_) => return Err(format!("options.live = {flag} must be refused, not ignored")),
             Err(error) => {
                 if !error.to_string().contains("options.live is gone") {
@@ -2170,7 +2170,7 @@ fn stream_url_applies_the_venue_filter(_r: &Router) -> Result<(), String> {
         return Err(format!("the held venues are the default filter, got {url}"));
     }
     let mut explicit = params.clone();
-    explicit.insert("exchanges".to_string(), Value::List(vec![Value::Str("kraken".into())]));
+    explicit.insert("exchanges".to_string(), Value::from(vec![Value::Str("kraken".into())]));
     let chosen = held
         .stream_url("USDT", "BTC", &Value::Map(explicit))
         .map_err(|e| e.to_string())?;
@@ -2866,7 +2866,7 @@ fn live_requires_an_identity(r: &Router) -> Result<(), String> {
     let route = options_with(
         &one_leg_route("buy", "BTC", "USDT", 0.2, 100.0),
         "requestId",
-        Value::Str(Cow::Borrowed("")),
+        Value::from(""),
     );
     let plan = r.build_execution_plan(&route, &Value::Map(HashMap::new())).map_err(|e| e.to_string())?;
     let venue = StubVenue::new("stub");

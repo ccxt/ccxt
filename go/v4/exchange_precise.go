@@ -9,17 +9,17 @@ import (
 )
 
 type PreciseStruct struct {
-	Decimals   any
+	Decimals   int
 	integer    *big.Int
 	baseNumber int64
 }
 
 var Precise = &PreciseStruct{}
 
-func NewPrecise(number2 any, dec2 ...any) *PreciseStruct {
+func NewPrecise(number2 any, dec2 ...int) *PreciseStruct {
 	var dec int
 	if len(dec2) > 0 {
-		dec = int(ParseInt(dec2[0]))
+		dec = dec2[0]
 	} else {
 		dec = math.MinInt32
 	}
@@ -62,16 +62,16 @@ func NewPrecise(number2 any, dec2 ...any) *PreciseStruct {
 
 func (p *PreciseStruct) Mul(other *PreciseStruct) *PreciseStruct {
 	integer := new(big.Int).Mul(p.integer, other.integer)
-	decimals := derefScalar(p.Decimals).(int) + derefScalar(other.Decimals).(int)
+	decimals := p.Decimals + other.Decimals
 	return NewPrecise(integer.String(), decimals)
 }
 
-func (p *PreciseStruct) Div(other *PreciseStruct, precision2 ...any) *PreciseStruct {
-	precision := int64(18)
+func (p *PreciseStruct) Div(other *PreciseStruct, precision2 ...int) *PreciseStruct {
+	precision := 18
 	if len(precision2) > 0 {
-		precision = ParseInt(precision2[0])
+		precision = precision2[0]
 	}
-	distance := precision - ParseInt(p.Decimals) + ParseInt(other.Decimals)
+	distance := precision - p.Decimals + other.Decimals
 	var numerator *big.Int
 
 	if distance == 0 {
@@ -91,45 +91,45 @@ func (p *PreciseStruct) Div(other *PreciseStruct, precision2 ...any) *PreciseStr
 func (p *PreciseStruct) Add(other *PreciseStruct) *PreciseStruct {
 	if p.Decimals == other.Decimals {
 		integerResult := new(big.Int).Add(p.integer, other.integer)
-		return NewPrecise(integerResult.String(), derefScalar(p.Decimals).(int))
+		return NewPrecise(integerResult.String(), p.Decimals)
 	} else {
 		var smaller, bigger *PreciseStruct
-		if derefScalar(p.Decimals).(int) < derefScalar(other.Decimals).(int) {
+		if p.Decimals < other.Decimals {
 			smaller = p
 			bigger = other
 		} else {
 			smaller = other
 			bigger = p
 		}
-		exponent := derefScalar(bigger.Decimals).(int) - derefScalar(smaller.Decimals).(int)
+		exponent := bigger.Decimals - smaller.Decimals
 		normalized := new(big.Int).Mul(smaller.integer, new(big.Int).Exp(big.NewInt(p.baseNumber), big.NewInt(int64(exponent)), nil))
 		result := new(big.Int).Add(normalized, bigger.integer)
-		return NewPrecise(result.String(), derefScalar(bigger.Decimals).(int))
+		return NewPrecise(result.String(), bigger.Decimals)
 	}
 }
 
 func (p *PreciseStruct) Mod(other *PreciseStruct) *PreciseStruct {
-	rationizerNumerator := int(math.Max(float64(-derefScalar(p.Decimals).(int)+derefScalar(other.Decimals).(int)), 0))
+	rationizerNumerator := int(math.Max(float64(-p.Decimals+other.Decimals), 0))
 	numerator := new(big.Int).Mul(p.integer, new(big.Int).Exp(big.NewInt(p.baseNumber), big.NewInt(int64(rationizerNumerator)), nil))
-	rationizerDenominator := int(math.Max(float64(-derefScalar(other.Decimals).(int)+derefScalar(p.Decimals).(int)), 0))
+	rationizerDenominator := int(math.Max(float64(-other.Decimals+p.Decimals), 0))
 	denominator := new(big.Int).Mul(other.integer, new(big.Int).Exp(big.NewInt(p.baseNumber), big.NewInt(int64(rationizerDenominator)), nil))
 	result := new(big.Int).Mod(numerator, denominator)
-	return NewPrecise(result.String(), rationizerDenominator+derefScalar(other.Decimals).(int))
+	return NewPrecise(result.String(), rationizerDenominator+other.Decimals)
 }
 
 func (p *PreciseStruct) Sub(other *PreciseStruct) *PreciseStruct {
-	negative := NewPrecise(new(big.Int).Neg(other.integer).String(), derefScalar(other.Decimals).(int))
+	negative := NewPrecise(new(big.Int).Neg(other.integer).String(), other.Decimals)
 	return p.Add(negative)
 }
 
 func (p *PreciseStruct) Or(other *PreciseStruct) *PreciseStruct {
 	integer := new(big.Int).Or(p.integer, other.integer)
-	decimals := derefScalar(p.Decimals).(int) + derefScalar(other.Decimals).(int)
+	decimals := p.Decimals + other.Decimals
 	return NewPrecise(integer.String(), decimals)
 }
 
 func (p *PreciseStruct) Neg() *PreciseStruct {
-	return NewPrecise(new(big.Int).Neg(p.integer).String(), derefScalar(p.Decimals).(int))
+	return NewPrecise(new(big.Int).Neg(p.integer).String(), p.Decimals)
 }
 
 func (p *PreciseStruct) Min(other *PreciseStruct) *PreciseStruct {
@@ -171,7 +171,7 @@ func (p *PreciseStruct) Abs() *PreciseStruct {
 	} else {
 		result = p.integer
 	}
-	return NewPrecise(result.String(), derefScalar(p.Decimals).(int))
+	return NewPrecise(result.String(), p.Decimals)
 }
 
 func (p *PreciseStruct) Reduce() *PreciseStruct {
@@ -193,7 +193,7 @@ func (p *PreciseStruct) Reduce() *PreciseStruct {
 	if difference == 0 {
 		return p
 	}
-	p.Decimals = int(ParseInt(p.Decimals) - difference) // TODO: loss of precision by converting to int, should be int64
+	p.Decimals -= int(difference)
 	p.integer = new(big.Int)
 	p.integer.SetString(str[:i+1], 10)
 	return p
@@ -202,7 +202,7 @@ func (p *PreciseStruct) Reduce() *PreciseStruct {
 func (p *PreciseStruct) Equals(other *PreciseStruct) bool {
 	p.Reduce()
 	other.Reduce()
-	return p.integer.Cmp(other.integer) == 0 && derefScalar(p.Decimals).(int) == derefScalar(other.Decimals).(int)
+	return p.integer.Cmp(other.integer) == 0 && p.Decimals == other.Decimals
 }
 
 func (p *PreciseStruct) String() string {
@@ -216,13 +216,7 @@ func (p *PreciseStruct) String() string {
 		abs = p.integer
 	}
 	absParsed := abs.String()
-	var intDecimals int
-	switch v := p.Decimals.(type) {
-	case int:
-		intDecimals = v
-	case int64:
-		intDecimals = int(v) // TODO: loss of precsion by converting to int, should be int64
-	}
+	intDecimals := p.Decimals
 	padSize := intDecimals
 	if padSize < 0 {
 		padSize = 0
@@ -247,35 +241,45 @@ func (p *PreciseStruct) String() string {
 	return sign + strings.Join(integerArray, "")
 }
 
-func StringMul(string1, string2 any) *string {
-	string1, string2 = derefScalar(string1), derefScalar(string2)
-	if string1 == nil || string2 == nil {
+func preciseSingle(a any) *PreciseStruct {
+	if a = derefScalar(a); a == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(string1).(string)).Mul(NewPrecise(derefScalar(string2).(string))).String()
+	return NewPrecise(a.(string))
+}
+
+func precisePair(a, b any) (*PreciseStruct, *PreciseStruct) {
+	a, b = derefScalar(a), derefScalar(b)
+	if a == nil || b == nil {
+		return nil, nil
+	}
+	return NewPrecise(a.(string)), NewPrecise(b.(string))
+}
+
+func StringMul(string1, string2 any) *string {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
+		return nil
+	}
+	res := pa.Mul(pb).String()
 	return &res
 }
 
-func StringDiv(string1, string2 any, precision ...any) *string {
-	string1, string2 = derefScalar(string1), derefScalar(string2)
-	if string1 == nil || string2 == nil {
+func StringDiv(string1, string2 any, precision ...int) *string {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil || pb.integer.Cmp(big.NewInt(0)) == 0 {
 		return nil
 	}
-	string2Precise := NewPrecise(derefScalar(string2).(string))
-	if string2Precise.integer.Cmp(big.NewInt(0)) == 0 {
-		return nil
-	}
-	stringDiv := NewPrecise(derefScalar(string1).(string)).Div(string2Precise, precision...)
-	res := stringDiv.String()
+	res := pa.Div(pb, precision...).String()
 	return &res
 }
 
 func StringSub(string1, string2 any) *string {
-	string1, string2 = derefScalar(string1), derefScalar(string2)
-	if string1 == nil || string2 == nil {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(string1).(string)).Sub(NewPrecise(derefScalar(string2).(string))).String()
+	res := pa.Sub(pb).String()
 	return &res
 }
 
@@ -284,113 +288,113 @@ func StringSub(string1, string2 any) *string {
 // }
 
 func StringAdd(string1, string2 any) *string {
-	string1, string2 = derefScalar(string1), derefScalar(string2)
-	if string1 == nil || string2 == nil {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(string1).(string)).Add(NewPrecise(derefScalar(string2).(string))).String()
+	res := pa.Add(pb).String()
 	return &res
 }
 
 func StringOr(string1, string2 any) *string {
-	string1, string2 = derefScalar(string1), derefScalar(string2)
-	if string1 == nil || string2 == nil {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(string1).(string)).Or(NewPrecise(derefScalar(string2).(string))).String()
+	res := pa.Or(pb).String()
 	return &res
 }
 
 func StringGt(a, b any) bool {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(derefScalar(a).(string)).Gt(NewPrecise(derefScalar(b).(string)))
+	return pa.Gt(pb)
 }
 
 func StringEq(a, b any) bool {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(derefScalar(a).(string)).Equals(NewPrecise(derefScalar(b).(string)))
+	return pa.Equals(pb)
 }
 
 func StringMax(a, b any) *string {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(a).(string)).Max(NewPrecise(derefScalar(b).(string))).String()
+	res := pa.Max(pb).String()
 	return &res
 }
 
 func StringEquals(a, b any) bool {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(derefScalar(a).(string)).Equals(NewPrecise(derefScalar(b).(string)))
+	return pa.Equals(pb)
 }
 
 func StringMin(string1, string2 any) *string {
-	string1, string2 = derefScalar(string1), derefScalar(string2)
-	if string1 == nil || string2 == nil {
+	pa, pb := precisePair(string1, string2)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(string1).(string)).Min(NewPrecise(derefScalar(string2).(string))).String()
+	res := pa.Min(pb).String()
 	return &res
 }
 
 func StringLt(a, b any) bool {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(derefScalar(a).(string)).Lt(NewPrecise(derefScalar(b).(string)))
+	return pa.Lt(pb)
 }
 
 func StringAbs(a any) *string {
-	a = derefScalar(a)
-	if a == nil {
+	pa := preciseSingle(a)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(a).(string)).Abs().String()
+	res := pa.Abs().String()
 	return &res
 }
 
 func StringNeg(a any) *string {
-	a = derefScalar(a)
-	if a == nil {
+	pa := preciseSingle(a)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(a).(string)).Neg().String()
+	res := pa.Neg().String()
 	return &res
 }
 
 func StringLe(a, b any) bool {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(derefScalar(a).(string)).Le(NewPrecise(derefScalar(b).(string)))
+	return pa.Le(pb)
 }
 
 func StringGe(a, b any) bool {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return false
 	}
-	return NewPrecise(derefScalar(a).(string)).Ge(NewPrecise(derefScalar(b).(string)))
+	return pa.Ge(pb)
 }
 
 func StringMod(a, b any) *string {
-	a, b = derefScalar(a), derefScalar(b)
-	if a == nil || b == nil {
+	pa, pb := precisePair(a, b)
+	if pa == nil {
 		return nil
 	}
-	res := NewPrecise(derefScalar(a).(string)).Mod(NewPrecise(derefScalar(b).(string))).String()
+	res := pa.Mod(pb).String()
 	return &res
 }
 
@@ -403,7 +407,7 @@ func (p *PreciseStruct) ToString() string {
 		sign = "-"
 		digits = digits[1:]
 	}
-	decimals := int(ParseInt(p.Decimals))
+	decimals := p.Decimals
 	if decimals <= 0 {
 		return sign + digits + strings.Repeat("0", -decimals)
 	}
@@ -417,65 +421,65 @@ func (p *PreciseStruct) ToString() string {
 // wrappers
 
 func (e *PreciseStruct) StringMul(string1, string2 any) *string {
-	return StringMul(derefScalar(string1), derefScalar(string2))
+	return StringMul(string1, string2)
 }
 
-func (e *PreciseStruct) StringDiv(string1, string2 any, precision ...any) *string {
-	return StringDiv(derefScalar(string1), derefScalar(string2), precision...)
+func (e *PreciseStruct) StringDiv(string1, string2 any, precision ...int) *string {
+	return StringDiv(string1, string2, precision...)
 }
 
 func (e *PreciseStruct) StringSub(string1, string2 any) *string {
-	return StringSub(derefScalar(string1), derefScalar(string2))
+	return StringSub(string1, string2)
 }
 
 func (e *PreciseStruct) StringAdd(string1, string2 any) *string {
-	return StringAdd(derefScalar(string1), derefScalar(string2))
+	return StringAdd(string1, string2)
 }
 
 func (e *PreciseStruct) StringOr(string1, string2 any) *string {
-	return StringOr(derefScalar(string1), derefScalar(string2))
+	return StringOr(string1, string2)
 }
 
 func (e *PreciseStruct) StringGt(a, b any) bool {
-	return StringGt(derefScalar(a), derefScalar(b))
+	return StringGt(a, b)
 }
 
 func (e *PreciseStruct) StringEq(a, b any) bool {
-	return StringEq(derefScalar(a), derefScalar(b))
+	return StringEq(a, b)
 }
 
 func (e *PreciseStruct) StringMax(a, b any) *string {
-	return StringMax(derefScalar(a), derefScalar(b))
+	return StringMax(a, b)
 }
 
 func (e *PreciseStruct) StringEquals(a, b any) bool {
-	return StringEquals(derefScalar(a), derefScalar(b))
+	return StringEquals(a, b)
 }
 
 func (e *PreciseStruct) StringMin(string1, string2 any) *string {
-	return StringMin(derefScalar(string1), derefScalar(string2))
+	return StringMin(string1, string2)
 }
 
 func (e *PreciseStruct) StringLt(a, b any) bool {
-	return StringLt(derefScalar(a), derefScalar(b))
+	return StringLt(a, b)
 }
 
 func (e *PreciseStruct) StringAbs(a any) *string {
-	return StringAbs(derefScalar(a))
+	return StringAbs(a)
 }
 
 func (e *PreciseStruct) StringNeg(a any) *string {
-	return StringNeg(derefScalar(a))
+	return StringNeg(a)
 }
 
 func (e *PreciseStruct) StringLe(a, b any) bool {
-	return StringLe(derefScalar(a), derefScalar(b))
+	return StringLe(a, b)
 }
 
 func (e *PreciseStruct) StringGe(a, b any) bool {
-	return StringGe(derefScalar(a), derefScalar(b))
+	return StringGe(a, b)
 }
 
 func (e *PreciseStruct) StringMod(a, b any) *string {
-	return StringMod(derefScalar(a), derefScalar(b))
+	return StringMod(a, b)
 }

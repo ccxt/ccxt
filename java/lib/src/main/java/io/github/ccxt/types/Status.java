@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class Status extends TypedMap {
@@ -15,11 +16,15 @@ public final class Status extends TypedMap {
     @SuppressWarnings("unchecked")
     public Status(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.status = TypeHelper.safeString(data, "status");
-        this.updated = TypeHelper.safeInteger(data, "updated");
-        this.eta = TypeHelper.safeInteger(data, "eta");
-        this.url = TypeHelper.safeString(data, "url");
-        this.info = TypeHelper.getInfo(data);
+        this.status = this.raw.get("status") instanceof String s && !s.isEmpty() ? s : null;
+        this.updated = TypeHelper.safeInteger(this.raw, "updated");
+        this.eta = TypeHelper.safeInteger(this.raw, "eta");
+        this.url = this.raw.get("url") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

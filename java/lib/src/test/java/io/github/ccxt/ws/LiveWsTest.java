@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
-import io.github.ccxt.Helpers;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -49,7 +48,7 @@ class LiveWsTest {
     @Timeout(value = 30, unit = TimeUnit.SECONDS)
     @SuppressWarnings("unchecked")
     void testWatchTicker() throws Exception {
-        CompletableFuture<Object> future = (CompletableFuture<Object>) Helpers.callDynamically(exchange,"watchTicker", new Object[]{"BTC/USDT"});
+        CompletableFuture<Object> future = (CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange,"watchTicker", new Object[]{"BTC/USDT"});
         Object result = future.get(20, TimeUnit.SECONDS);
 
         assertNotNull(result, "watchTicker should return data");
@@ -64,7 +63,7 @@ class LiveWsTest {
     @Timeout(value = 30, unit = TimeUnit.SECONDS)
     @SuppressWarnings("unchecked")
     void testWatchTrades() throws Exception {
-        CompletableFuture<Object> future = (CompletableFuture<Object>) Helpers.callDynamically(exchange,"watchTrades", new Object[]{"BTC/USDT"});
+        CompletableFuture<Object> future = (CompletableFuture<Object>) io.github.ccxt.TestReflect.callDynamically(exchange,"watchTrades", new Object[]{"BTC/USDT"});
         Object result = future.get(20, TimeUnit.SECONDS);
 
         assertNotNull(result, "watchTrades should return data");

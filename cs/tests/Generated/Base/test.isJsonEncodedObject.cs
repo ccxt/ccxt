@@ -21,11 +21,11 @@ public partial class BaseTest
             Assert(exchange.isJsonEncodedObject("{"));
             Assert(exchange.isJsonEncodedObject("["));
             // invalid
-            Assert(!isTrue(exchange.isJsonEncodedObject("x")));
-            Assert(!isTrue(exchange.isJsonEncodedObject("")));
-            Assert(!isTrue(exchange.isJsonEncodedObject("}")));
-            Assert(!isTrue(exchange.isJsonEncodedObject("]")));
-            Assert(!isTrue(exchange.isJsonEncodedObject("null")));
-            Assert(!isTrue(exchange.isJsonEncodedObject("undefined")));
+            Assert(!exchange.isJsonEncodedObject("x"));
+            Assert(!exchange.isJsonEncodedObject(""));
+            Assert(!exchange.isJsonEncodedObject("}"));
+            Assert(!exchange.isJsonEncodedObject("]"));
+            Assert(!exchange.isJsonEncodedObject("null"));
+            Assert(!exchange.isJsonEncodedObject("undefined"));
         }
 }
