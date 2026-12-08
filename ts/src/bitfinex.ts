@@ -4,7 +4,7 @@ import { ExchangeError, ArgumentsRequired, InsufficientFunds, AuthenticationErro
 import { Precise } from './base/Precise.js';
 import Exchange from './abstract/bitfinex.js';
 import { SIGNIFICANT_DIGITS, DECIMAL_PLACES, TRUNCATE, ROUND } from './base/functions/number.js';
-import type { TransferEntry, Int, OrderSide, OrderType, Trade, OHLCV, Order, FundingRateHistory, OrderBook, Str, Transaction, Ticker, Balances, Tickers, Strings, Currency, Market, OpenInterest, Liquidation, OrderRequest, Num, MarginModification, Currencies, TradingFees, Dict, LedgerEntry, List, FundingRate, FundingRates, DepositAddress, OpenInterests, Position, IndexType, NullableDict, FeeString, int, Status, Endpoint, OrderBookL3 } from './base/types.js';
+import type { TransferEntry, Int, OrderSide, OrderType, Trade, OHLCV, Order, FundingRateHistory, OrderBook, Str, Transaction, Ticker, Balances, Tickers, Strings, Currency, Market, OpenInterest, Liquidation, OrderRequest, Num, MarginModification, Currencies, TradingFees, Dict, LedgerEntry, List, FundingRate, FundingRates, DepositAddress, OpenInterests, Position, IndexType, NullableDict, FeeString, int, Status, Endpoint, Bool, OrderBookL3 } from './base/types.js';
 
 // ---------------------------------------------------------------------------
 
@@ -1170,6 +1170,7 @@ export default class bitfinex extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
+        const isL3 = (precision === 'R0');
         const market = this.market (symbol);
         const request: Dict = {
             'symbol': market['id'],
@@ -1189,22 +1190,19 @@ export default class bitfinex extends Exchange {
             'datetime': this.iso8601 (timestamp),
             'nonce': undefined,
         };
-        const isL3 = (precision === 'R0');
-        const priceIndex = isL3 ? 1 : 0;
+        const priceIndex = isL3 ? 1 : 0; // 1 : L3, 0 : L2
         const orders: any[][] = this.toArray (orderbook);
         for (let i = 0; i < orders.length; i++) {
             const order = orders[i];
             const price = this.safeNumber (order, priceIndex);
             const signedAmount = this.safeString (order, 2);
             const amount = Precise.stringAbs (signedAmount);
-            if (Precise.stringGt (signedAmount, '0')) {
-                bids.push ([ price, this.parseNumber (amount) ]);
-            } else {
-                asks.push ([ price, this.parseNumber (amount) ]);
-            }
-            result[side].push ([ price, this.parseNumber (amount) ]);
             const line = isL3 ? [ price, this.parseNumber (amount), this.safeNumber (order, 0) ] : [ price, this.parseNumber (amount) ];
-            result[side].push (line);
+            if (Precise.stringGt (signedAmount, '0')) {
+                bids.push (line);
+            } else {
+                asks.push (line);
+            }
         }
         result['bids'] = this.sortBy (bids, 0, true);
         result['asks'] = this.sortBy (asks, 0);
@@ -1226,7 +1224,8 @@ export default class bitfinex extends Exchange {
         return orderbook as OrderBookL3;
     }
 
-    override parseTicker (ticker: List, market: Market = undefined): Ticker {        //
+    parseTickerList (ticker: List, market: Market = undefined): Ticker {
+        //
         // on trading pairs (ex. tBTCUSD)
         //
         //    [
