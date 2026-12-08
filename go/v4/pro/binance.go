@@ -7900,6 +7900,7 @@ func (this *Binance) HandleEventStreamTerminated(client ccxt.ClientInterface, me
 }
 func (this *Binance) HandleListMessage(client ccxt.ClientInterface, message []any) {
 	// all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+	// so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
 	// read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
 	var wrapper map[string]any = map[string]any{
 		"frames": message,
@@ -7911,7 +7912,7 @@ func (this *Binance) HandleListMessage(client ccxt.ClientInterface, message []an
 	}
 	var event *string = this.SafeString(first, "e")
 	var tickerEvents []string = []string{"1hTicker", "4hTicker", "1dTicker", "24hrTicker", "24hrMiniTicker"}
-	if event != nil && *event == "markPriceUpdate" {
+	if (event != nil && *event == "markPriceUpdate") || (event != nil && *event == "markPrice") {
 		this.HandleMarkPrices(client, frames)
 	} else if this.InArray(event, tickerEvents) {
 		this.HandleTickers(client, frames)
