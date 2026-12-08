@@ -2959,6 +2959,7 @@ const (
 	DefaultTypeMargin DefaultType = "margin"
 	DefaultTypeOption DefaultType = "option"
 	DefaultTypeSwap   DefaultType = "swap"
+	DefaultTypeCfd    DefaultType = "cfd"
 	DefaultTypeFuture DefaultType = "future"
 )
 
