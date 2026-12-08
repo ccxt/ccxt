@@ -5,10 +5,12 @@
 // EDIT THE CORRESPONDENT .ts FILE INSTEAD
 
 import assert from 'assert';
+import { SIGNIFICANT_DIGITS, TICK_SIZE } from '../../base/functions/number.js';
 async function testAfterConstruct(exchange, skippedProperties) {
     if (!('networks' in skippedProperties)) {
         testOptionsNetworks(exchange, skippedProperties);
     }
+    assert(exchange.precisionMode === SIGNIFICANT_DIGITS || exchange.precisionMode === TICK_SIZE, 'exchange.precisionMode should be either SIGNIFICANT_DIGITS or TICK_SIZE');
     return true;
 }
 function testOptionsNetworks(exchange, skippedProperties) {
