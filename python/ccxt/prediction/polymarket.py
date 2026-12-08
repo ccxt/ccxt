@@ -932,7 +932,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             chunkSize = self.safe_integer(self.options, 'fetchOutcomesBatchSize', 50)
             startIndex = 0
             while(startIndex < tokenIdsLength):
-                endIndex = self.sum(startIndex, chunkSize)
+                endIndex = self.parse_to_int(self.sum(startIndex, chunkSize))
                 if endIndex > tokenIdsLength:
                     endIndex = tokenIdsLength
                 chunk = []
@@ -1045,7 +1045,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         tokenIdsLength = len(tokenIds)
         startIndex = 0
         while(startIndex < tokenIdsLength):
-            endIndex = self.sum(startIndex, chunkSize)
+            endIndex = self.parse_to_int(self.sum(startIndex, chunkSize))
             if endIndex > tokenIdsLength:
                 endIndex = tokenIdsLength
             bookParams = []
@@ -2189,7 +2189,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         chunkSize = self.safe_integer(self.options, 'redeemLookupBatchSize', 20)
         startIndex = 0
         while(startIndex < conditionIdsLength):
-            endIndex = self.sum(startIndex, chunkSize)
+            endIndex = self.parse_to_int(self.sum(startIndex, chunkSize))
             if endIndex > conditionIdsLength:
                 endIndex = conditionIdsLength
             chunk = []

@@ -522,6 +522,7 @@ export default class okx extends Exchange {
                         'affiliate/invitee/detail': { 'cost': 1 },
                         'affiliate/performance/summary': { 'cost': 10 / 3 },
                         'affiliate/invitee/list': { 'cost': 10 / 3 },
+                        'affiliate/invitee/relation': { 'cost': 10 / 3 },
                         'affiliate/link/list': { 'cost': 10 / 3 },
                         'affiliate/co-inviter/list': { 'cost': 10 / 3 },
                         'affiliate/sub-affiliate/list': { 'cost': 10 / 3 },

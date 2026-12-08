@@ -1332,7 +1332,7 @@ public partial class polymarket : PredictionExchange
             Int64 startIndex = 0;
             while (startIndex < tokenIdsLength)
             {
-                Int64 endIndex = this.sum(startIndex, chunkSize);
+                Int64? endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
                 if (endIndex > tokenIdsLength)
                 {
                     endIndex = tokenIdsLength;
@@ -1483,7 +1483,7 @@ public partial class polymarket : PredictionExchange
         Int64 startIndex = 0;
         while (startIndex < tokenIdsLength)
         {
-            Int64 endIndex = this.sum(startIndex, chunkSize);
+            Int64? endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
             if (endIndex > tokenIdsLength)
             {
                 endIndex = tokenIdsLength;
@@ -1496,11 +1496,11 @@ public partial class polymarket : PredictionExchange
                 });
             }
 
-            var hxauTask62558_0 = this.clobPublicPostBooks(bookParams);
-            var hxauTask62558_1 = this.clobPublicPostMidpoints(bookParams);
-            var hxauTask62558_2 = this.clobPublicPostLastTradesPrices(bookParams);
-            await Task.WhenAll(hxauTask62558_0, hxauTask62558_1, hxauTask62558_2);
-            List<object> responses = new List<object> { hxauTask62558_0.Result, hxauTask62558_1.Result, hxauTask62558_2.Result };
+            var hxauTask62594_0 = this.clobPublicPostBooks(bookParams);
+            var hxauTask62594_1 = this.clobPublicPostMidpoints(bookParams);
+            var hxauTask62594_2 = this.clobPublicPostLastTradesPrices(bookParams);
+            await Task.WhenAll(hxauTask62594_0, hxauTask62594_1, hxauTask62594_2);
+            List<object> responses = new List<object> { hxauTask62594_0.Result, hxauTask62594_1.Result, hxauTask62594_2.Result };
             IDictionary<string, object> midpoints = this.safeDict(responses, 1);
             List<object> books = this.safeList(responses, 0, new List<object>() {});
             Dictionary<string, object> lastTradesByTokenId = this.indexBy(this.safeList(responses, 2, new List<object>() {}), "token_id");
@@ -2038,7 +2038,7 @@ public partial class polymarket : PredictionExchange
             request["asset_id"] = this.safeString(outcomeObj, "outcomeId");
         }
         Dictionary<string, object> response = await this.clobPrivateGetDataTrades(this.extend(request, parameters));
-        IList<object> rawTrades = (response is IList<object> hxList86617) ? hxList86617 : this.safeList(response, "data", new List<object>() {});
+        IList<object> rawTrades = (response is IList<object> hxList86653) ? hxList86653 : this.safeList(response, "data", new List<object>() {});
         return this.parsePredictionTrades(rawTrades, outcomeObj, since, limit);
     }
 
@@ -2911,7 +2911,7 @@ public partial class polymarket : PredictionExchange
         Int64 startIndex = 0;
         while (startIndex < conditionIdsLength)
         {
-            Int64 endIndex = this.sum(startIndex, chunkSize);
+            Int64? endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
             if (endIndex > conditionIdsLength)
             {
                 endIndex = conditionIdsLength;
@@ -4306,7 +4306,7 @@ public partial class polymarket : PredictionExchange
             List<object> queryKeys = new List<object>(query.Keys);
             for (int i = 0; i < queryKeys.Count; i++)
             {
-                if ((((query != null && queryKeys[i] != null && query.ContainsKey((string)queryKeys[i]) ? query[(string)queryKeys[i]] : null)) is var hxArr197022 && ((hxArr197022 is IList<object>) || (hxArr197022 is not null && hxArr197022.GetType().IsGenericType && hxArr197022.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+                if ((((query != null && queryKeys[i] != null && query.ContainsKey((string)queryKeys[i]) ? query[(string)queryKeys[i]] : null)) is var hxArr197076 && ((hxArr197076 is IList<object>) || (hxArr197076 is not null && hxArr197076.GetType().IsGenericType && hxArr197076.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
                 {
                     hasArrayParam = true;
                 }

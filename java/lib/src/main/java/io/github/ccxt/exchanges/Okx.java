@@ -1134,6 +1134,9 @@ public class Okx extends OkxApi
                         put( "affiliate/invitee/list", new HashMap<String, Object>() {{
                             put( "cost", (((double) 10) / ((double) 3)) );
                         }} );
+                        put( "affiliate/invitee/relation", new HashMap<String, Object>() {{
+                            put( "cost", (((double) 10) / ((double) 3)) );
+                        }} );
                         put( "affiliate/link/list", new HashMap<String, Object>() {{
                             put( "cost", (((double) 10) / ((double) 3)) );
                         }} );
@@ -9691,7 +9694,7 @@ public class Okx extends OkxApi
             HashMap<String, Object> h2kMap6 = new HashMap<String, Object>();
             h2kMap6.put("info", data);
             h2kMap6.put("symbol", responseMarket.get("symbol"));
-            h2kMap6.put("type", type);
+            h2kMap6.put("type", ((Object)type));
             h2kMap6.put("marginMode", "isolated");
             h2kMap6.put("amount", this.parseNumber(amount));
             h2kMap6.put("code", code);

@@ -991,7 +991,7 @@ export default class polymarket extends Exchange {
             const chunkSize = this.safeInteger (this.options, 'fetchOutcomesBatchSize', 50);
             let startIndex = 0;
             while (startIndex < tokenIdsLength) {
-                let endIndex: number = this.sum (startIndex, chunkSize);
+                let endIndex = this.parseToInt (this.sum (startIndex, chunkSize));
                 if (endIndex > tokenIdsLength) {
                     endIndex = tokenIdsLength;
                 }
@@ -1117,7 +1117,7 @@ export default class polymarket extends Exchange {
         const tokenIdsLength = tokenIds.length;
         let startIndex = 0;
         while (startIndex < tokenIdsLength) {
-            let endIndex: number = this.sum (startIndex, chunkSize);
+            let endIndex = this.parseToInt (this.sum (startIndex, chunkSize));
             if (endIndex > tokenIdsLength) {
                 endIndex = tokenIdsLength;
             }
@@ -2380,7 +2380,7 @@ export default class polymarket extends Exchange {
         const chunkSize = this.safeInteger (this.options, 'redeemLookupBatchSize', 20);
         let startIndex = 0;
         while (startIndex < conditionIdsLength) {
-            let endIndex: number = this.sum (startIndex, chunkSize);
+            let endIndex = this.parseToInt (this.sum (startIndex, chunkSize));
             if (endIndex > conditionIdsLength) {
                 endIndex = conditionIdsLength;
             }

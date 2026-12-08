@@ -2189,6 +2189,28 @@ public class BybitApi extends Exchange
     }
 
     /**
+     * Calls the privateGetV5ComplianceAppealList endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privateGetV5ComplianceAppealList (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetV5ComplianceAppealList", optionalArgs);
+    }
+
+    /**
+     * Calls the privateGetV5ComplianceAppealDetail endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privateGetV5ComplianceAppealDetail (Object... optionalArgs)
+    {
+        return this.callAsync ("privateGetV5ComplianceAppealDetail", optionalArgs);
+    }
+
+    /**
      * Calls the privateGetV5UserQuerySubMembers endpoint.
      *
      * @param optionalArgs the request parameters
@@ -4177,6 +4199,39 @@ public class BybitApi extends Exchange
     public CompletableFuture<Map<String, Object>>  privatePostV5FiatTradeExecute (Object... optionalArgs)
     {
         return this.callAsync ("privatePostV5FiatTradeExecute", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostV5ComplianceAppealCommit endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostV5ComplianceAppealCommit (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostV5ComplianceAppealCommit", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostV5FileGetFileUploadSign endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostV5FileGetFileUploadSign (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostV5FileGetFileUploadSign", optionalArgs);
+    }
+
+    /**
+     * Calls the privatePostV5FileReportFileUpload endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  privatePostV5FileReportFileUpload (Object... optionalArgs)
+    {
+        return this.callAsync ("privatePostV5FileReportFileUpload", optionalArgs);
     }
 
     /**

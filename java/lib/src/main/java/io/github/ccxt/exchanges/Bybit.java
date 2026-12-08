@@ -829,6 +829,12 @@ public class Bybit extends BybitApi
                         put( "v5/fiat/balance-query", new HashMap<String, Object>() {{
                             put( "cost", 5 );
                         }} );
+                        put( "v5/compliance/appeal/list", new HashMap<String, Object>() {{
+                            put( "cost", 5 );
+                        }} );
+                        put( "v5/compliance/appeal/detail", new HashMap<String, Object>() {{
+                            put( "cost", 5 );
+                        }} );
                         put( "v5/user/query-sub-members", new HashMap<String, Object>() {{
                             put( "cost", 5 );
                         }} );
@@ -1373,6 +1379,15 @@ public class Bybit extends BybitApi
                         }} );
                         put( "v5/fiat/trade-execute", new HashMap<String, Object>() {{
                             put( "cost", 10 );
+                        }} );
+                        put( "v5/compliance/appeal/commit", new HashMap<String, Object>() {{
+                            put( "cost", 5 );
+                        }} );
+                        put( "v5/file/get-file-upload-sign", new HashMap<String, Object>() {{
+                            put( "cost", 5 );
+                        }} );
+                        put( "v5/file/report-file-upload", new HashMap<String, Object>() {{
+                            put( "cost", 5 );
                         }} );
                         put( "v5/user/create-sub-member", new HashMap<String, Object>() {{
                             put( "cost", 10 );

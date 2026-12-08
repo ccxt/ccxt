@@ -2362,15 +2362,15 @@ impl Polymarket {
             let chunkSize: i64 = self.safe_integer_k(&self.options, "fetchOutcomesBatchSize", &[Value::Int(50)]).as_i64().unwrap_or(50);
             let mut startIndex: i64 = 0;
             while startIndex < tokenIdsLength {
-                let mut endIndex: i64 = (startIndex + chunkSize);
-                if endIndex > tokenIdsLength {
-                    endIndex = tokenIdsLength;
+                let mut endIndex: Option<i64> = self.parse_to_int(Value::Int((startIndex + chunkSize)));
+                if endIndex.map_or(f64::NAN, |__n| __n as f64) > (tokenIdsLength as f64) {
+                    endIndex = Some(tokenIdsLength);
                 }
                 let mut chunk: Vec<Value> = Vec::new();
                 {
                                         let mut i: i64 = startIndex;
                     let mut __for_first_21: bool = true;
-                    while { if !__for_first_21 { i += 1; } __for_first_21 = false; i < endIndex } {
+                    while { if !__for_first_21 { i += 1; } __for_first_21 = false; (i as f64) < endIndex.map_or(f64::NAN, |__n| __n as f64) } {
                     let chunkId: String = self.safe_string(&tokenIds, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                     chunk.push(Value::from(chunkId));
                 }
@@ -2524,15 +2524,15 @@ impl Polymarket {
         let tokenIdsLength: i64 = tokenIds.len() as i64;
         let mut startIndex: i64 = 0;
         while startIndex < tokenIdsLength {
-            let mut endIndex: i64 = (startIndex + chunkSize);
-            if endIndex > tokenIdsLength {
-                endIndex = tokenIdsLength;
+            let mut endIndex: Option<i64> = self.parse_to_int(Value::Int((startIndex + chunkSize)));
+            if endIndex.map_or(f64::NAN, |__n| __n as f64) > (tokenIdsLength as f64) {
+                endIndex = Some(tokenIdsLength);
             }
             let mut bookParams: Vec<Value> = Vec::new();
             {
                                 let mut i: i64 = startIndex;
                 let mut __for_first_25: bool = true;
-                while { if !__for_first_25 { i += 1; } __for_first_25 = false; i < endIndex } {
+                while { if !__for_first_25 { i += 1; } __for_first_25 = false; (i as f64) < endIndex.map_or(f64::NAN, |__n| __n as f64) } {
                 bookParams.push(Value::Map({
                     let mut m = indexmap::IndexMap::new();
                         m.insert("token_id".to_string(), self.safe_string(&tokenIds, Value::Int(i), &[]));
@@ -3914,15 +3914,15 @@ impl Polymarket {
         let chunkSize: i64 = self.safe_integer_k(&self.options, "redeemLookupBatchSize", &[Value::Int(20)]).as_i64().unwrap_or(20);
         let mut startIndex: i64 = 0;
         while startIndex < conditionIdsLength {
-            let mut endIndex: i64 = (startIndex + chunkSize);
-            if endIndex > conditionIdsLength {
-                endIndex = conditionIdsLength;
+            let mut endIndex: Option<i64> = self.parse_to_int(Value::Int((startIndex + chunkSize)));
+            if endIndex.map_or(f64::NAN, |__n| __n as f64) > (conditionIdsLength as f64) {
+                endIndex = Some(conditionIdsLength);
             }
             let mut chunk: Vec<Value> = Vec::new();
             {
                                 let mut i: i64 = startIndex;
                 let mut __for_first_42: bool = true;
-                while { if !__for_first_42 { i += 1; } __for_first_42 = false; i < endIndex } {
+                while { if !__for_first_42 { i += 1; } __for_first_42 = false; (i as f64) < endIndex.map_or(f64::NAN, |__n| __n as f64) } {
                 let chunkId: String = self.safe_string(&conditionIds, Value::Int(i), &[Value::Str("".into())]).as_str().unwrap_or("").to_string();
                 chunk.push(Value::from(chunkId));
             }
