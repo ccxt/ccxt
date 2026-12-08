@@ -12,11 +12,13 @@ sys.path.append(root)
 # ----------------------------------------------------------------------------
 # -*- coding: utf-8 -*-
 
-
+from ccxt.base.decimal_to_precision import TICK_SIZE  # noqa E402
+from ccxt.base.decimal_to_precision import SIGNIFICANT_DIGITS  # noqa E402
 
 async def test_after_construct(exchange, skipped_properties):
     if not ('networks' in skipped_properties):
         test_options_networks(exchange, skipped_properties)
+    assert exchange.precisionMode == SIGNIFICANT_DIGITS or exchange.precisionMode == TICK_SIZE, 'exchange.precisionMode should be either SIGNIFICANT_DIGITS or TICK_SIZE'
     return True
 
 

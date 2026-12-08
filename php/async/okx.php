@@ -528,6 +528,7 @@ class okx extends Exchange {
                         'affiliate/invitee/detail' => array( 'cost' => 1 ),
                         'affiliate/performance/summary' => array( 'cost' => 10 / 3 ),
                         'affiliate/invitee/list' => array( 'cost' => 10 / 3 ),
+                        'affiliate/invitee/relation' => array( 'cost' => 10 / 3 ),
                         'affiliate/link/list' => array( 'cost' => 10 / 3 ),
                         'affiliate/co-inviter/list' => array( 'cost' => 10 / 3 ),
                         'affiliate/sub-affiliate/list' => array( 'cost' => 10 / 3 ),
@@ -782,8 +783,10 @@ class okx extends Exchange {
                     '50026' => '\\ccxt\\ExchangeNotAvailable', // System error, please try again later.
                     '50027' => '\\ccxt\\PermissionDenied', // The account is restricted from trading
                     '50028' => '\\ccxt\\ExchangeError', // Unable to take the order, please reach out to support center for details
+                    '50030' => '\\ccxt\\PermissionDenied', // You don't have permission to use this API endpoint
+                    '50040' => '\\ccxt\\RateLimitExceeded', // Too frequent operations, please try again later
                     '50044' => '\\ccxt\\BadRequest', // Must select one broker type
-                    '50061' => '\\ccxt\\ExchangeError', // You've reached the maximum order rate limit for this account.
+                    '50061' => '\\ccxt\\RateLimitExceeded', // You've reached the maximum order rate limit for this account.
                     '50062' => '\\ccxt\\ExchangeError', // This feature is currently unavailable.
                     // API Class
                     '50100' => '\\ccxt\\ExchangeError', // API frozen, please contact customer service
@@ -802,6 +805,8 @@ class okx extends Exchange {
                     '50113' => '\\ccxt\\AuthenticationError', // Invalid signature
                     '50114' => '\\ccxt\\AuthenticationError', // Invalid authorization
                     '50115' => '\\ccxt\\BadRequest', // Invalid request method
+                    '50120' => '\\ccxt\\PermissionDenied', // This API key doesn't have permission to use this function
+                    '50123' => '\\ccxt\\PermissionDenied', // This API Key does not have trading permission for the Crypto.
                     // Trade Class
                     '51000' => '\\ccxt\\BadRequest', // Parameter {0} error
                     '51001' => '\\ccxt\\BadSymbol', // Instrument ID does not exist
@@ -893,6 +898,8 @@ class okx extends Exchange {
                     '51162' => '\\ccxt\\InvalidOrder', // You have {instrument} open orders. Cancel these orders and try again
                     '51163' => '\\ccxt\\InvalidOrder', // You hold {instrument} positions. Close these positions and try again
                     '51166' => '\\ccxt\\InvalidOrder', // Currently, we don't support leading trades with this instrument
+                    '51169' => '\\ccxt\\InvalidOrder', // Order failed because you don't have any positions in this direction for this contract to reduce or close.
+                    '51170' => '\\ccxt\\InvalidOrder', // Failed to place order. A reduce-only order can't be the same trading direction as your existing positions.
                     '51174' => '\\ccxt\\InvalidOrder', // The number of {param0} pending orders reached the upper limit of {param1} (orders).
                     '51185' => '\\ccxt\\InvalidOrder', // The maximum value allowed per order is {maxOrderValue} USD
                     '51201' => '\\ccxt\\InvalidOrder', // Value of per market order cannot exceed 100,000 USDT
@@ -8084,7 +8091,7 @@ class okx extends Exchange {
             'info' => $data,
             'symbol' => $responseMarket['symbol'],
             // unified values are 'add'|'reduce'|'set'; ledger '6' is mapped above; pass through otherwise
-            'type' => $type['type'],
+            'type' => $type,
             'marginMode' => 'isolated',
             'amount' => $this->parse_number($amount),
             'code' => $code,

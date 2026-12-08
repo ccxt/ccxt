@@ -9,6 +9,7 @@ runtime
 
 # misc
 pr-screenshots
+ai-proxy
 .git
 .gitignore
 *.log

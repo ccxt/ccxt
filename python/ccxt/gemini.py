@@ -2034,14 +2034,14 @@ class gemini(Exchange, ImplicitAPI):
 
     def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
-        fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+        fetches OHLCV candles from Gemini's latest window; older windows cannot be requested or paginated
 
-        https://docs.gemini.com/rest-api/#candles
+        https://developer.gemini.com/trading/rest-api/market-data/list-candles
 
         :param str symbol: unified symbol of the market to fetch OHLCV data for
         :param str timeframe: the length of time each candle represents
-        :param int [since]: timestamp in ms of the earliest candle to fetch
-        :param int [limit]: the maximum amount of candles to fetch
+        :param int [since]: inclusive timestamp in ms for local filtering; a date before the window does not retrieve older candles
+        :param int [limit]: maximum number of candles to return; the first matching candles if since is set, otherwise the most recent ones
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """

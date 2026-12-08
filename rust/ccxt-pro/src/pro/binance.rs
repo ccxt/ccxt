@@ -6639,7 +6639,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         self.set_positions_cache(client.as_value(), type_var.as_deref().unwrap_or_default(), &[Value::from(&symbolsNormalized), isPortfolioMargin.map_or(Value::Null, Value::Bool)]);
         let fetchPositionsSnapshot: Option<bool> = self.handle_option(Value::Str("watchPositions".into()), Value::Str("fetchPositionsSnapshot".into()), &[Value::Bool(true)]).as_bool();
         let awaitPositionsSnapshot: Option<bool> = self.handle_option(Value::Str("watchPositions".into()), Value::Str("awaitPositionsSnapshot".into()), &[Value::Bool(true)]).as_bool();
-        let cache: Option<crate::pro::cache::Cache> = self.positionsByType.at(&type_var);
+        let cache: Option<crate::pro::cache::Cache> = self.positionsByType.lookup(&type_var);
         if (fetchPositionsSnapshot == Some(true)) && (awaitPositionsSnapshot == Some(true)) && (cache.is_none()) {
             let snapshot: Option<crate::pro::cache::Cache> = crate::exchange_stubs::ws_await_flight(&client.future(Value::Str(format!("{}{}", type_var.as_deref().unwrap_or("null"), ":fetchPositionsSnapshot").into()))).await.into();
             return Value::Arr(self.filter_by_symbols_since_limit(&snapshot, &symbolsNormalized, since, limit, &[Value::Bool(true)]));

@@ -1487,6 +1487,11 @@ impl Okxus {
         self.call_method(Value::Str("private_get_affiliate_invitee_list".into()), optional_args).await
     }
 
+    /// Auto-generated wrapper for the `privateGetAffiliateInviteeRelation` implicit endpoint.
+    pub async fn private_get_affiliate_invitee_relation(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_affiliate_invitee_relation".into()), optional_args).await
+    }
+
     /// Auto-generated wrapper for the `privateGetAffiliateLinkList` implicit endpoint.
     pub async fn private_get_affiliate_link_list(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("private_get_affiliate_link_list".into()), optional_args).await

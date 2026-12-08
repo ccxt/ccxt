@@ -1674,9 +1674,9 @@ func (this *Whitebit) fetchFundingLimitsBody(ch chan AsyncResult[map[string]any]
 		}
 	}
 	// Fetch both currencies and fees data for comprehensive funding limits
-
 	var task <-chan AsyncResult[map[string]any] = this.FetchCurrenciesAsync()
 	var task1 <-chan EndpointResult[map[string]any] = this.V4PublicGetFee(params)
+
 	r1 := <-task
 	r2 := <-task1
 	if r1.Err != nil {
@@ -2107,11 +2107,11 @@ func (this *Whitebit) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 						var marketId *string = this.SafeString(order, "market")
 						var marketNew map[string]any = this.SafeMarket(marketId, nil, "_")
 
-						ordersDict150448, _ := orders[i].(map[string]any)
-						if ordersDict150448 == nil {
-							ordersDict150448 = map[string]any{}
+						ordersDict150248, _ := orders[i].(map[string]any)
+						if ordersDict150248 == nil {
+							ordersDict150248 = map[string]any{}
 						}
-						ch <- AsyncResult[Order]{Value: this.ParseOrder(ordersDict150448, marketNew)}
+						ch <- AsyncResult[Order]{Value: this.ParseOrder(ordersDict150248, marketNew)}
 						chSent = true
 						return nil
 					}
@@ -2169,11 +2169,11 @@ func (this *Whitebit) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 						var orderId *string = this.SafeString(order, "id", "")
 						if orderId != nil && *orderId == id {
 
-							marketOrdersDict152852, _ := marketOrders[j].(map[string]any)
-							if marketOrdersDict152852 == nil {
-								marketOrdersDict152852 = map[string]any{}
+							marketOrdersDict152652, _ := marketOrders[j].(map[string]any)
+							if marketOrdersDict152652 == nil {
+								marketOrdersDict152652 = map[string]any{}
 							}
-							ch <- AsyncResult[Order]{Value: this.ParseOrder(marketOrdersDict152852, marketNew)}
+							ch <- AsyncResult[Order]{Value: this.ParseOrder(marketOrdersDict152652, marketNew)}
 							chSent = true
 							return nil
 						}
@@ -2338,11 +2338,11 @@ func (this *Whitebit) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], o
 	for i := 0; i < len(marketIds); i++ {
 		var marketId string = marketIds[i]
 		var market map[string]any = this.SafeMarket(marketId)
-		responseDict164945, _ := response[marketId].(map[string]any)
-		if responseDict164945 == nil {
-			responseDict164945 = map[string]any{}
+		responseDict164745, _ := response[marketId].(map[string]any)
+		if responseDict164745 == nil {
+			responseDict164745 = map[string]any{}
 		}
-		var ticker map[string]any = TickerToMap(this.ParseTicker(responseDict164945, market))
+		var ticker map[string]any = TickerToMap(this.ParseTicker(responseDict164745, market))
 		var symbol *string = this.SafeString(ticker, "symbol")
 		if symbol != nil {
 			result[*symbol] = ticker
@@ -2833,18 +2833,18 @@ func (this *Whitebit) fetchStatusBody(ch chan AsyncResult[Status], optionalArgs 
 	//
 	var status *string = this.SafeString(response, 0)
 
-	var literal200615 map[string]any = map[string]any{
+	var literal200415 map[string]any = map[string]any{
 		"updated": nil,
 		"eta":     nil,
 		"url":     nil,
 		"info":    responseRecv.Raw,
 	}
 	if status != nil && *status == "pong" {
-		literal200615["status"] = "ok"
+		literal200415["status"] = "ok"
 	} else {
-		literal200615["status"] = status
+		literal200415["status"] = status
 	}
-	ch <- AsyncResult[Status]{Value: StatusFromMap(literal200615)}
+	ch <- AsyncResult[Status]{Value: StatusFromMap(literal200415)}
 	return nil
 }
 
@@ -3389,13 +3389,14 @@ func (this *Whitebit) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *stri
 		}
 	}
 	// Fetch both open and closed orders in parallel
-	r1 := <-PromiseAllTyped[[]Order, AsyncResult[[]Order]](this.FetchOpenOrdersAsync(symbol, since, limit, params), this.FetchClosedOrdersAsync(symbol, since, limit, params))
+	var promises []<-chan AsyncResult[[]Order] = []<-chan AsyncResult[[]Order]{this.FetchOpenOrdersAsync(symbol, since, limit, params), this.FetchClosedOrdersAsync(symbol, since, limit, params)}
+	r1 := <-PromiseAllTyped[[]Order, AsyncResult[[]Order]](promises...)
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
 	var openOrdersclosedOrdersVariable [][]any = StructListsToLists(r1.Value, OrderToMap)
-	var openOrders []any = openOrdersclosedOrdersVariable[0]
-	var closedOrders []any = openOrdersclosedOrdersVariable[1]
+	openOrders := openOrdersclosedOrdersVariable[0]
+	closedOrders := openOrdersclosedOrdersVariable[1]
 	var allOrders []any = this.ArrayConcat(openOrders, closedOrders)
 	// Sort by timestamp (most recent first)
 	var sortedOrders []any = this.SortBy(allOrders, "timestamp", true)
@@ -3743,11 +3744,11 @@ func (this *Whitebit) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol
 		var marketNew map[string]any = this.SafeMarket(marketId, nil, "_")
 		var orders, _ = response[marketId].([]any)
 		for j := 0; j < len(orders); j++ {
-			ordersDict259347, _ := orders[j].(map[string]any)
-			if ordersDict259347 == nil {
-				ordersDict259347 = map[string]any{}
+			ordersDict258947, _ := orders[j].(map[string]any)
+			if ordersDict258947 == nil {
+				ordersDict258947 = map[string]any{}
 			}
-			var order map[string]any = OrderToMap(this.ParseOrder(ordersDict259347, marketNew))
+			var order map[string]any = OrderToMap(this.ParseOrder(ordersDict258947, marketNew))
 			results = append(results, this.Extend(order, map[string]any{
 				"status": "closed",
 			}))
@@ -3855,7 +3856,7 @@ func (this *Whitebit) ParseOrder(order map[string]any, optionalArgs ...any) Orde
 		timeInForceStr2 := "PO"
 		timeInForce = &timeInForceStr2
 	}
-	var literal269531 map[string]any = map[string]any{
+	var literal269131 map[string]any = map[string]any{
 		"info":               order,
 		"id":                 orderId,
 		"symbol":             symbol,
@@ -3879,9 +3880,9 @@ func (this *Whitebit) ParseOrder(order map[string]any, optionalArgs ...any) Orde
 		"trades":             nil,
 	}
 	if timeInForce != nil {
-		literal269531["timeInForce"] = *timeInForce
+		literal269131["timeInForce"] = *timeInForce
 	}
-	return this.SafeOrder(literal269531, marketResolved)
+	return this.SafeOrder(literal269131, marketResolved)
 }
 func (this *Whitebit) ParseOrderStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
@@ -4649,9 +4650,9 @@ func (this *Whitebit) ParseTransaction(transaction map[string]any, optionalArgs 
 	} else if method != nil && *method == "2" {
 		addressTo = address
 	}
-	var ternaryStr326420 string = "withdrawal"
+	var ternaryStr326020 string = "withdrawal"
 	if method != nil && *method == "1" {
-		ternaryStr326420 = "deposit"
+		ternaryStr326020 = "deposit"
 	}
 	return TransactionFromMap(map[string]any{
 		"id":          this.SafeString(transaction, "uniqueId"),
@@ -4663,7 +4664,7 @@ func (this *Whitebit) ParseTransaction(transaction map[string]any, optionalArgs 
 		"address":     address,
 		"addressTo":   addressTo,
 		"amount":      this.SafeNumber(transaction, "amount"),
-		"type":        ternaryStr326420,
+		"type":        ternaryStr326020,
 		"currency":    this.SafeCurrencyCode(currencyId, currencyResolved),
 		"status":      this.ParseTransactionStatus(status),
 		"updated":     nil,
@@ -6046,11 +6047,11 @@ func (this *Whitebit) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingR
 		if r.Err != nil {
 			panic(r.Err)
 		}
-		var retRes426819 []any = r.Value
-		if retRes426819 == nil {
+		var retRes426419 []any = r.Value
+		if retRes426419 == nil {
 			ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes426819)}
+			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes426419)}
 		}
 		return nil
 	}
@@ -6161,17 +6162,17 @@ func (this *Whitebit) Sign(path string, optionalArgs ...any) map[string]any {
 	if isPrivate {
 		requestBody = privateBody
 	}
-	var literal435715 map[string]any = map[string]any{
+	var literal435315 map[string]any = map[string]any{
 		"url":    url,
 		"method": method,
 		"body":   requestBody,
 	}
 	if isPrivate {
-		literal435715["headers"] = privateHeaders
+		literal435315["headers"] = privateHeaders
 	} else {
-		literal435715["headers"] = publicHeaders
+		literal435315["headers"] = publicHeaders
 	}
-	return literal435715
+	return literal435315
 }
 func (this *Whitebit) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if (code == 418) || (code == 429) {

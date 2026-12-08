@@ -7,7 +7,7 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.poloniex import ImplicitAPI
 import hashlib
 import math
-from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Leverage, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, FundingRate, Trade, TradingFees, DepositWithdrawFees, Transaction, TransferEntry
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Leverage, MarginModification, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, TradingFees, DepositWithdrawFees, Transaction, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -87,6 +87,7 @@ class poloniex(Exchange, ImplicitAPI):
                 'fetchMarkets': True,
                 'fetchMyTrades': True,
                 'fetchOHLCV': True,
+                'fetchOpenInterest': True,
                 'fetchOpenInterestHistory': False,
                 'fetchOpenOrder': False,
                 'fetchOpenOrders': True,
@@ -2855,6 +2856,58 @@ class poloniex(Exchange, ImplicitAPI):
             '86400000': '24h',
         }
         return self.safe_string(intervals, interval, interval)
+
+    def fetch_open_interest(self, symbol: str, params: dict = {}) -> OpenInterest:
+        """
+        retrieves the open interest of a contract trading pair
+
+        https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions
+
+        :param str symbol: unified market symbol
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: an `open interest structure <https://docs.ccxt.com/?id=open-interest-structure>`
+        """
+        self.load_markets()
+        market = self.market(symbol)
+        if not self.safe_bool(market, 'swap', False):
+            raise BadSymbol(self.id + ' fetchOpenInterest() supports swap contracts only')
+        request = {
+            'symbol': market['id'],
+        }
+        response = self.swapPublicGetV3MarketOpenInterest(self.extend(request, params))
+        #
+        #    {
+        #        "code": 200,
+        #        "msg": "Success",
+        #        "data": {
+        #            "s": "BTC_USDT_PERP",
+        #            "oInterest": "110148"
+        #        }
+        #    }
+        #
+        data = self.safe_dict(response, 'data', {})
+        return self.parse_open_interest(data, market)
+
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
+        #
+        #    {
+        #        "s": "BTC_USDT_PERP",
+        #        "oInterest": "110148"
+        #    }
+        #
+        marketId = self.safe_string(interest, 's')
+        marketResolved = self.safe_market(marketId, market)
+        # oInterest counts contracts, the unified amount is denominated in the base currency
+        contractSize = self.safe_string(marketResolved, 'contractSize')
+        contracts = self.safe_string(interest, 'oInterest')
+        return self.safe_open_interest({
+            'info': interest,
+            'symbol': marketResolved['symbol'],
+            'openInterestAmount': self.parse_number(Precise.string_mul(contracts, contractSize)),
+            'openInterestValue': None,
+            'timestamp': None,
+            'datetime': None,
+        }, marketResolved)
 
     def create_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """

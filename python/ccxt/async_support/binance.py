@@ -3428,6 +3428,9 @@ class binance(Exchange, ImplicitAPI):
         sandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
         demoMode = self.safe_bool(self.options, 'enableDemoTrading', False)
         isDemoEnv = (demoMode) or (sandboxMode)
+        canFetchStockMarkets = (not isDemoEnv) and (self.apiKey is not None and self.apiKey != '')
+        if canFetchStockMarkets and self.in_array('spot', rawFetchMarkets) and self.in_array('stock', rawFetchMarkets):
+            raise ExchangeError(self.id + ' fetchMarkets() cannot load spot and stock markets together because they share the same symbol namespace')
         fetchMarkets = []
         for i in range(0, len(rawFetchMarkets)):
             type = self.safe_string(rawFetchMarkets, i)
@@ -3451,7 +3454,7 @@ class binance(Exchange, ImplicitAPI):
             elif marketType == 'option':
                 promisesRaw.append(self.eapiPublicGetExchangeInfo(params))
             elif marketType == 'stock':
-                if (not isDemoEnv) and (self.apiKey is not None and self.apiKey != ''):
+                if canFetchStockMarkets:
                     promisesRaw.append(self.sapiGetEquityMarketExchangeInfo(params))
             else:
                 raise ExchangeError(self.id + ' fetchMarkets() self.options fetchMarkets "' + marketType + '" is not a supported market type')

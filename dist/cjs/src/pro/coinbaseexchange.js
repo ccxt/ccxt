@@ -682,8 +682,8 @@ class coinbaseexchange extends coinbaseexchange$1["default"] {
                         let totalAmount = '0';
                         for (let i = 0; i < previousTrades.length; i++) {
                             const tradeEntry = this.safeDict(previousTrades, i);
-                            totalCost = this.safeString(tradeEntry, 'cost', '0');
-                            totalAmount = this.safeString(tradeEntry, 'amount', '0');
+                            totalCost = Precise["default"].stringAdd(totalCost, this.safeString(tradeEntry, 'cost', '0'));
+                            totalAmount = Precise["default"].stringAdd(totalAmount, this.safeString(tradeEntry, 'amount', '0'));
                         }
                         if (!Precise["default"].stringEq(totalAmount, '0')) {
                             previousOrder['average'] = this.parseNumber(Precise["default"].stringDiv(totalCost, totalAmount));

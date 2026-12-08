@@ -1889,7 +1889,7 @@ public partial class phemex : ccxt.phemex
         if ((future == null))
         {
             Int64? expiryDelta = this.safeInteger(this.options, "expires", 120);
-            object expiration = (this.seconds() + expiryDelta);
+            Int64 expiration = this.sum(this.seconds(), expiryDelta);
             string payload = (this.apiKey + expiration.ToString());
             string signature = this.hmac(payload, this.secret, sha256);
             string method = "user.auth";

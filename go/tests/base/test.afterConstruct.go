@@ -19,6 +19,7 @@ func testAfterConstructBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 	if _, ok := skippedProperties["networks"]; !ok {
 		TestOptionsNetworks(exchange, skippedProperties)
 	}
+	Assert(IsEqual(exchange.GetPrecisionMode(), SIGNIFICANT_DIGITS) || IsEqual(exchange.GetPrecisionMode(), TICK_SIZE), "exchange.GetprecisionMode() should be either SIGNIFICANT_DIGITS or TICK_SIZE")
 
 	ch <- ccxt.AsyncResult[any]{Value: true}
 	return nil

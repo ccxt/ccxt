@@ -795,9 +795,8 @@ class krakenfutures extends krakenfutures$1["default"] {
                     previousOrder['average'] = Precise["default"].stringDiv(totalCost, totalAmount);
                 }
                 previousOrder['cost'] = totalCost;
-                const filledString = this.numberToString(trade['amount']);
                 const stringOrderFilled = this.safeString(previousOrder, 'filled', '0');
-                const totalFilled = Precise["default"].stringAdd(stringOrderFilled, filledString);
+                const totalFilled = this.safeString(order, 'filled', stringOrderFilled);
                 previousOrder['filled'] = totalFilled;
                 const prevAmountString = this.safeString(previousOrder, 'amount');
                 const remaining = Precise["default"].stringSub(prevAmountString, totalFilled);

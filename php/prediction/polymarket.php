@@ -13,6 +13,7 @@ use ccxt\ArgumentsRequired;
 use ccxt\BadRequest;
 use ccxt\BadSymbol;
 use ccxt\OrderNotFillable;
+use ccxt\NotSupported;
 use ccxt\Precise;
 use React\Async;
 use React\Promise;
@@ -52,6 +53,7 @@ class polymarket extends Exchange {
                 'createMarketBuyOrderWithCost' => true,
                 'createOrder' => true,
                 'createOrders' => true,
+                'deposit' => true,            // Custom: move collateral from the polymarket wallet into the perps account (gasless relayer)
                 'fetchBalance' => true,
                 'fetchCurrencies' => false,
                 'fetchDeposits' => false,
@@ -76,6 +78,9 @@ class polymarket extends Exchange {
                 'fetchTradingFee' => true,
                 'fetchWithdrawals' => false,
                 'prediction' => true,         // Prediction market support
+                'redeemPosition' => true,     // Custom: claim a resolved position through the gasless relayer
+                'redeemPositions' => true,    // Custom: claim every redeemable position in one batch
+                'transfer' => true,           // collateral transfer between perps accounts
                 'watchMyTrades' => true,
                 'watchOrderBook' => true,
                 'watchOrders' => true,
@@ -95,6 +100,9 @@ class polymarket extends Exchange {
                     'gamma' => 'https://gamma-api.polymarket.com',
                     'clob' => 'https://clob.polymarket.com',
                     'data' => 'https://data-api.polymarket.com',
+                    'relayer' => 'https://relayer-v2.polymarket.com',
+                    'perps' => 'https://api.perpetuals.polymarket.com/v1', // only used by transfer, the perps venue itself is ccxt.polymarket
+                    'rpc' => 'https://polygon.drpc.org', // Polygon JSON-RPC node, read-only balance lookups for protocol v2 redemptions
                     'ws' => 'wss://ws-subscriptions-clob.polymarket.com/ws/market',
                     'wsUser' => 'wss://ws-subscriptions-clob.polymarket.com/ws/user',
                 ),
@@ -253,7 +261,40 @@ class polymarket extends Exchange {
                             'v1/leaderboard' => array( 'cost' => 1 ),
                             'v1/market-positions' => array( 'cost' => 1 ),
                             'v1/positions/combos' => array( 'cost' => 1 ),
+                            'v2/positions' => array( 'cost' => 1 ),
                             'value' => array( 'cost' => 1 ),
+                        ),
+                    ),
+                ),
+                'perps' => array(
+                    'public' => array(
+                        'post' => array(
+                            // authenticated by the signature inside the body, no headers
+                            'account/internal-transfer' => array( 'cost' => 1 ),
+                        ),
+                    ),
+                ),
+                'rpc' => array(
+                    'public' => array(
+                        'post' => array(
+                            // a JSON-RPC node has a single url: the path is a label only (see sign)
+                            'call' => array( 'cost' => 1 ),
+                        ),
+                    ),
+                ),
+                'relayer' => array(
+                    'public' => array(
+                        'get' => array(
+                            'deployed' => array( 'cost' => 1 ),
+                            'v1/account/transactions/params' => array( 'cost' => 1 ),
+                        ),
+                    ),
+                    'private' => array(
+                        'get' => array(
+                            'v1/account/transactions/{id}' => array( 'cost' => 1 ),
+                        ),
+                        'post' => array(
+                            'submit' => array( 'cost' => 1 ),
                         ),
                     ),
                 ),
@@ -277,6 +318,8 @@ class polymarket extends Exchange {
                     'not enough balance / allowance' => '\\ccxt\\InsufficientFunds',
                     'invalid signature' => '\\ccxt\\AuthenticationError',
                     'api key not found' => '\\ccxt\\AuthenticationError',
+                    'invalid authorization' => '\\ccxt\\AuthenticationError',
+                    'quota exceeded' => '\\ccxt\\RateLimitExceeded',
                 ),
                 'broad' => array(
                     'No orderbook exists' => '\\ccxt\\BadSymbol',
@@ -337,6 +380,25 @@ class polymarket extends Exchange {
                 'builder' => '0xea409de8b037bb6ac664b6d12d6831b03cb04a37',
                 'builderFee' => true, // when true, feeRate below is packed into the builder code's upper bytes
                 'feeRate' => 0, // builder fee in bps, applied only when builderFee is true
+                // redemption (claiming resolved positions) goes through the gasless relayer, which
+                // needs its own credentials: either a relayer api key (polymarket.com > Settings >
+                // API Keys > Relayer API Keys) or a builder api key (Settings > Builders)
+                'relayerApiKey' => null,
+                'relayerApiKeyAddress' => null, // the address that owns the relayer api key, defaults to the privateKey's address
+                'builderApiKey' => null,
+                'builderSecret' => null,
+                'builderPassphrase' => null,
+                // contracts used by redeemPosition/redeemPositions (Polygon)
+                'collateralAddress' => '0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB', // pUSD
+                'conditionalTokensAddress' => '0x4D97DCd97eC945f40cF65F87097ACe5EA0476045',
+                'ctfCollateralAdapter' => '0xAdA100Db00Ca00073811820692005400218FcE1f',
+                'negRiskCtfCollateralAdapter' => '0xadA2005600Dec949baf300f4C6120000bDB6eAab',
+                'depositWalletFactory' => '0x00000000000Fb5C9ADea0298D729A0CB3823Cc07',
+                'safeMultiSend' => '0xA238CBeb142c10Ef7Ad8442C6D1f9E89e07e7761',
+                'protocolV2Router' => '0x12121212006e4CD160D18e3f00711DA5c3372600',
+                'positionManager' => '0x006F54F7f9A22e0000CC2AB60031000000ae9fEF',
+                'perpsDepositContract' => '0xDCa4af75705dbB50f62437045afF9921947917d2',
+                'redeemBatchSize' => 20, // the most markets redeemed in one relayer transaction
             ),
         ));
     }
@@ -1886,6 +1948,757 @@ class polymarket extends Exchange {
         ));
     }
 
+    public function redeem_position(?string $outcome = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_redeem_position(...))($outcome, $params);
+    }
+
+    private function do_redeem_position(?string $outcome = null, $params = array()) {
+        /**
+         * claims a resolved position back to collateral (pUSD) through the gasless relayer
+         *
+         * @see https://docs.polymarket.com/trading/positions/manage
+         * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+         *
+         * @param {string} [$outcome] the $outcome token id (or an already-loaded unified $outcome) of the resolved position
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->conditionId] the market condition id (bytes32 hex) to redeem directly, instead of looking the position up
+         * @param {boolean} [$params->negRisk] whether $params->conditionId is a negative-risk market, default false
+         * @param {string} [$params->version] the protocol of $params->conditionId, 'v1' (default) or 'v2'
+         * @param {boolean} [$params->approve] also approve the redeeming contract for the wallet's $outcome tokens in the same transaction, default false
+         * @param {int} [$params->signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+         * @param {string} [$params->funder] the wallet that holds the positions; defaults to options.funder or walletAddress
+         * @return {array} the relayer transaction => array( info, id, status, conditionIds, skipped, remaining )
+         */
+        $conditionId = $this->safe_string_2($params, 'conditionId', 'condition_id');
+        if ($conditionId !== null) {
+            $rest = $this->omit($params, array( 'conditionId', 'condition_id' ));
+            return Async\await($this->redeem_positions(null, $this->extend($rest, array( 'conditionIds' => array( $conditionId ) ))));
+        }
+        if ($outcome === null) {
+            throw new ArgumentsRequired($this->id . ' redeemPosition() requires an outcome or a params.conditionId');
+        }
+        $result = Async\await($this->redeem_positions(array( $outcome ), $params));
+        if ($this->safe_string($result, 'id') === null) {
+            throw new BadRequest($this->id . ' redeemPosition() found nothing to claim for this outcome (the market is unresolved, the position lost, it was already redeemed, or it was skipped) => ' . $this->json($result));
+        }
+        return $result;
+    }
+
+    public function redeem_positions(?array $outcomes = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_redeem_positions(...))($outcomes, $params);
+    }
+
+    private function do_redeem_positions(?array $outcomes = null, $params = array()) {
+        /**
+         * claims every resolved winning position of the wallet back to collateral (pUSD) in one gasless relayer transaction
+         *
+         * @see https://docs.polymarket.com/trading/positions/manage
+         * @see https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+         * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+         *
+         * @param {string[]} [$outcomes] outcome token ids (or already-loaded unified $outcomes) to restrict the redemption to, default is every redeemable position
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string[]} [$params->conditionIds] market condition ids (bytes32 hex) to redeem directly, instead of looking the positions up
+         * @param {boolean} [$params->negRisk] whether $params->conditionIds are negative-risk markets, default false
+         * @param {string} [$params->version] the protocol of $params->conditionIds, 'v1' (default) or 'v2'
+         * @param {boolean} [$params->approve] also $approve the redeeming contract for the wallet's outcome tokens in the same transaction, default false
+         * @param {int} [$params->maxConditions] the most markets to property_exists($this, redeem) transaction, defaults to options.redeemBatchSize (20); $skipped markets do not count towards it, and the markets not yet looked at are counted in the result's $remaining
+         * @param {int} [$params->signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+         * @param {string} [$params->funder] the wallet that holds the positions; defaults to options.funder or walletAddress
+         * @param {string} [$params->metadata] a note stored with the relayer transaction
+         * @return {array} the relayer transaction => array( info, id, status, conditionIds, $skipped, $remaining )
+         */
+        if ($this->privateKey === null) {
+            throw new ArgumentsRequired($this->id . ' redeemPositions() requires a privateKey');
+        }
+        // the wallet that holds the positions: the deposit wallet or safe, not the signing key's address
+        $holder = $this->safe_string_2($params, 'funder', 'maker', $this->safe_string($this->options, 'funder', $this->walletAddress));
+        if ($holder === null) {
+            throw new ArgumentsRequired($this->id . ' redeemPositions() requires a walletAddress');
+        }
+        $walletAddr = $this->eth_checksum_address($holder);
+        $signatureType = $this->safe_integer_2($params, 'signatureType', 'signature_type', $this->safe_integer($this->options, 'signatureType', 3));
+        // parseToInt: php types the value as float, and 3.0 !== 3 is true under strict comparison
+        $sigType = $this->parse_to_int($signatureType);
+        if (($sigType !== 3) && ($sigType !== 2)) {
+            throw new NotSupported($this->id . ' redeemPositions() supports deposit wallets (signatureType 3) and safe wallets (signatureType 2) only, an EOA or a legacy proxy wallet has to redeem on-chain');
+        }
+        $approve = $this->safe_bool($params, 'approve', false);
+        $maxConditions = $this->safe_integer($params, 'maxConditions', $this->safe_integer($this->options, 'redeemBatchSize', 20));
+        // typed lists filled by push: the typed transpilers lose the element type on a reassignment
+        $directIds = $this->safe_list($params, 'conditionIds', array());
+        $directIdsLength = count($directIds);
+        $targets = array();
+        $skipped = array();
+        if ($directIdsLength > 0) {
+            $directNegRisk = $this->safe_bool($params, 'negRisk', false);
+            $directVersion = $this->safe_string($params, 'version', 'v1');
+            for ($i = 0; $i < $directIdsLength; $i++) {
+                $targets[] = array( 'conditionId' => $directIds[$i], 'negRisk' => $directNegRisk, 'version' => $directVersion );
+            }
+        } else {
+            $found = Async\await($this->fetch_redeemable_conditions($holder, $outcomes));
+            $foundTargets = $this->safe_list($found, 'targets', array());
+            for ($i = 0; $i < count($foundTargets); $i++) {
+                $targets[] = $foundTargets[$i];
+            }
+            $foundSkipped = $this->safe_list($found, 'skipped', array());
+            for ($i = 0; $i < count($foundSkipped); $i++) {
+                $skipped[] = $foundSkipped[$i];
+            }
+        }
+        $targetsLength = count($targets);
+        $calls = array();
+        $submitted = array();
+        // the cap counts markets that are actually redeemed: a skipped market does not use up a slot.
+        // examined is how many targets were looked at, so the rest is what a later call still has to do
+        $examined = 0;
+        for ($i = 0; $i < $targetsLength; $i++) {
+            $submittedCount = count($submitted);
+            if ($submittedCount >= $maxConditions) {
+                break;
+            }
+            $examined = $this->sum($examined, 1);
+            $target = $targets[$i];
+            $targetId = $this->safe_string($target, 'conditionId', '');
+            if ($this->safe_string($target, 'version') === 'v2') {
+                // a protocol v2 redemption names the exact token amount, read from the chain
+                $v2Calls = Async\await($this->build_redeem_calls_v2($targetId, $walletAddr));
+                $v2CallsLength = count($v2Calls);
+                if ($v2CallsLength === 0) {
+                    $skipped[] = array( 'conditionId' => $targetId, 'reason' => 'the wallet holds no tokens of this market' );
+                    continue;
+                }
+                if ($approve) {
+                    // the router moves the wallet's positions out of the position manager
+                    $v2Approval = $this->build_approval_call($this->safe_string($this->options, 'positionManager', ''), $this->safe_string($this->options, 'protocolV2Router', ''));
+                    $calls[] = $v2Approval;
+                }
+                for ($j = 0; $j < $v2CallsLength; $j++) {
+                    $v2Call = $this->safe_dict($v2Calls, $j, array());
+                    $calls[] = $v2Call;
+                }
+            } else {
+                $adapterKey = 'ctfCollateralAdapter';
+                if ($this->safe_bool($target, 'negRisk', false)) {
+                    $adapterKey = 'negRiskCtfCollateralAdapter';
+                }
+                $adapterAddr = $this->safe_string($this->options, $adapterKey, '');
+                if ($approve) {
+                    // the adapter moves the wallet's outcome tokens out of the conditional tokens contract
+                    $v1Approval = $this->build_approval_call($this->safe_string($this->options, 'conditionalTokensAddress', ''), $adapterAddr);
+                    $calls[] = $v1Approval;
+                }
+                $v1Call = $this->build_redeem_call($targetId, $adapterAddr);
+                $calls[] = $v1Call;
+            }
+            $submitted[] = $targetId;
+        }
+        $submittedLength = count($submitted);
+        $remaining = $targetsLength - $examined;
+        if ($submittedLength === 0) {
+            return array(
+                'info' => null,
+                'id' => null,
+                'status' => null,
+                'conditionIds' => $submitted,
+                'skipped' => $skipped,
+                'remaining' => $remaining,
+            );
+        }
+        $response = Async\await($this->submit_relayer_calls($calls, $walletAddr, $sigType, 'Redeem positions', $params));
+        //
+        //     { "transactionID": "0190b317-a1d3-7bec-9b91-eeb6dcd3a620", "state": "STATE_NEW" }
+        //
+        return array(
+            'info' => $response,
+            'id' => $this->safe_string($response, 'transactionID'),
+            'status' => $this->safe_string($response, 'state'),
+            'conditionIds' => $submitted,
+            'skipped' => $skipped,
+            'remaining' => $remaining,
+        );
+    }
+
+    public function submit_relayer_calls(array $calls, string $walletAddr, ?int $sigType, string $defaultMetadata, $params = array()): PromiseInterface {
+        return Async\async(self::do_submit_relayer_calls(...))($calls, $walletAddr, $sigType, $defaultMetadata, $params);
+    }
+
+    private function do_submit_relayer_calls(array $calls, string $walletAddr, ?int $sigType, string $defaultMetadata, $params = array()) {
+        /**
+         * @ignore
+         * signs a batch of contract $calls for the wallet and submits it to the gasless relayer
+         *
+         * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+         *
+         * @param {array[]} $calls a list of array( target, value, data ) $calls
+         * @param {string} $walletAddr the wallet (deposit wallet or safe) that executes the $calls
+         * @param {int} $sigType 3 for a deposit wallet, 2 for a safe
+         * @param {string} $defaultMetadata the note stored with the relayer transaction unless $params->metadata is set
+         * @param {array} [$params] extra parameters => nonce, deadline, $metadata
+         * @return {array} the raw relayer $response
+         */
+        $signerAddr = $this->eth_checksum_address($this->eth_get_address_from_private_key($this->privateKey));
+        $relayerType = ($sigType === 3) ? 'WALLET' : 'SAFE';
+        $nonceValue = $this->safe_integer($params, 'nonce');
+        if ($nonceValue === null) {
+            $executeParams = Async\await($this->relayerPublicGetV1AccountTransactionsParams(array( 'address' => $signerAddr, 'type' => $relayerType )));
+            $nonceValue = $this->safe_integer($executeParams, 'nonce');
+        }
+        if ($nonceValue === null) {
+            throw new ExchangeError($this->id . ' could not read the wallet nonce from the relayer');
+        }
+        $metadata = $this->safe_string($params, 'metadata', $defaultMetadata);
+        $zeroAddress = '0x0000000000000000000000000000000000000000';
+        $request = array();
+        if ($sigType === 3) {
+            $deadlineValue = $this->safe_integer($params, 'deadline', $this->sum($this->seconds(), 600));
+            $request = array(
+                'type' => $relayerType,
+                'from' => $signerAddr,
+                'to' => $this->safe_string($this->options, 'depositWalletFactory'),
+                'nonce' => (string) $nonceValue,
+                'signature' => $this->sign_deposit_wallet_batch($walletAddr, $calls, $nonceValue, $deadlineValue),
+                'metadata' => $metadata,
+                'depositWalletParams' => array(
+                    'depositWallet' => $walletAddr,
+                    'deadline' => (string) $deadlineValue,
+                    'calls' => $calls,
+                ),
+            );
+        } else {
+            // a safe runs one call directly, several through a MultiSend delegatecall
+            $callsLength = count($calls);
+            $firstCall = $this->safe_dict($calls, 0, array());
+            $safeTo = $this->safe_string($firstCall, 'target');
+            $safeData = $this->safe_string($firstCall, 'data');
+            $safeOperation = 0;
+            if ($callsLength > 1) {
+                $safeTo = $this->safe_string($this->options, 'safeMultiSend');
+                $safeData = $this->encode_safe_multi_send($calls);
+                $safeOperation = 1;
+            }
+            $request = array(
+                'type' => $relayerType,
+                'from' => $signerAddr,
+                'to' => $safeTo,
+                'proxyWallet' => $walletAddr,
+                'data' => $safeData,
+                'nonce' => (string) $nonceValue,
+                'signature' => $this->sign_safe_transaction($walletAddr, $safeTo, $safeData, $safeOperation, $nonceValue),
+                'signatureParams' => array(
+                    'gasPrice' => '0',
+                    'operation' => (string) $safeOperation,
+                    'safeTxnGas' => '0',
+                    'baseGas' => '0',
+                    'gasToken' => $zeroAddress,
+                    'refundReceiver' => $zeroAddress,
+                ),
+                'metadata' => $metadata,
+            );
+        }
+        $response = Async\await($this->relayerPrivatePostSubmit($request));
+        return $response;
+    }
+
+    public function deposit(string $code, float $amount, $params = array()): PromiseInterface {
+        return Async\async(self::do_deposit(...))($code, $amount, $params);
+    }
+
+    private function do_deposit(string $code, float $amount, $params = array()) {
+        /**
+         * deposits collateral (pUSD) from the polymarket wallet into the perps account of the same key. this is an on-chain call of the perps deposit contract, signed by the privateKey and sent through the gasless relayer
+         *
+         * @see https://docs.polymarket.com/perps/fund-your-account
+         * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+         *
+         * @param {string} $code the collateral currency $code, polymarket only moves pUSD
+         * @param {float} $amount the $amount to deposit
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {boolean} [$params->approve] also approve the deposit contract for exactly this $amount of collateral in the same transaction, default false
+         * @param {int} [$params->signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+         * @param {string} [$params->funder] the wallet that holds the collateral; defaults to options.funder or walletAddress
+         * @param {string} [$params->metadata] a note stored with the relayer transaction
+         * @return {array} a [transaction structure](https://docs.ccxt.com/#/?id=transaction-structure)
+         */
+        if ($this->privateKey === null) {
+            throw new ArgumentsRequired($this->id . ' deposit() requires a privateKey');
+        }
+        $holder = $this->safe_string_2($params, 'funder', 'maker', $this->safe_string($this->options, 'funder', $this->walletAddress));
+        if ($holder === null) {
+            throw new ArgumentsRequired($this->id . ' deposit() requires a walletAddress');
+        }
+        $walletAddr = $this->eth_checksum_address($holder);
+        $signatureType = $this->safe_integer_2($params, 'signatureType', 'signature_type', $this->safe_integer($this->options, 'signatureType', 3));
+        // parseToInt: php types the value as float, and 3.0 !== 3 is true under strict comparison
+        $sigType = $this->parse_to_int($signatureType);
+        if (($sigType !== 3) && ($sigType !== 2)) {
+            throw new NotSupported($this->id . ' deposit() supports deposit wallets (signatureType 3) and safe wallets (signatureType 2) only, an EOA or a legacy proxy wallet has to deposit on-chain');
+        }
+        // the contract takes raw base units of the collateral token (6 decimals)
+        $precised = $this->decimal_to_precision($this->number_to_string($amount), TRUNCATE, 6, DECIMAL_PLACES);
+        $baseUnits = $this->parse_to_int(Precise::string_mul($precised, '1000000'));
+        if ($baseUnits <= 0) {
+            throw new BadRequest($this->id . ' deposit() amount must be greater than zero');
+        }
+        $amountWord = $this->int_to_abi_word($baseUnits);
+        $signerAddr = $this->eth_checksum_address($this->eth_get_address_from_private_key($this->privateKey));
+        $tokenAddr = $this->safe_string($this->options, 'collateralAddress');
+        $depositContract = $this->safe_string($this->options, 'perpsDepositContract');
+        $calls = array();
+        if ($this->safe_bool($params, 'approve', false)) {
+            // approve(address spender, uint256 amount) on the collateral token
+            $calls[] = array(
+                'target' => $tokenAddr,
+                'value' => '0',
+                'data' => '0x095ea7b3' . $this->hex_to_abi_word($depositContract) . $amountWord,
+            );
+        }
+        // deposit(address token, uint256 amount, address to): credits the perps account of the signing key
+        $calls[] = array(
+            'target' => $depositContract,
+            'value' => '0',
+            'data' => '0xf45346dc' . $this->hex_to_abi_word($tokenAddr) . $amountWord . $this->hex_to_abi_word($signerAddr),
+        );
+        $response = Async\await($this->submit_relayer_calls($calls, $walletAddr, $sigType, 'Deposit to perps', $params));
+        //
+        //     { "transactionID": "01a24f34-216d-77a7-b731-4cc03bd9f27a", "transactionHash": "0xf427...", "state": "STATE_EXECUTED" }
+        //
+        $timestamp = $this->milliseconds();
+        return array(
+            'info' => $response,
+            'id' => $this->safe_string($response, 'transactionID'),
+            'txid' => $this->safe_string($response, 'transactionHash'),
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
+            'network' => null,
+            'address' => null,
+            'addressTo' => $signerAddr,
+            'addressFrom' => $walletAddr,
+            'tag' => null,
+            'tagTo' => null,
+            'tagFrom' => null,
+            'type' => 'deposit',
+            'amount' => $this->parse_number($precised),
+            'currency' => $code,
+            'status' => 'pending',
+            'updated' => null,
+            'comment' => null,
+            'internal' => false,
+            'fee' => null,
+        );
+    }
+
+    public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): PromiseInterface {
+        return Async\async(self::do_transfer(...))($code, $amount, $fromAccount, $toAccount, $params);
+    }
+
+    private function do_transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()) {
+        /**
+         * transfers collateral (pUSD) from the perps account of the privateKey to another perps account, the $request is signed by the privateKey
+         *
+         * @see https://docs.polymarket.com/perps/fund-your-account
+         *
+         * @param {string} $code the collateral currency $code, polymarket only moves pUSD
+         * @param {float} $amount the $amount to transfer
+         * @param {string} $fromAccount not used by polymarket.transfer, the collateral always leaves the perps account of the privateKey
+         * @param {string} $toAccount the main address of the receiving perps account
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->label] a reconciliation $label, up to 64 bytes
+         * @return {array} a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
+         */
+        if ($this->privateKey === null) {
+            throw new ArgumentsRequired($this->id . ' transfer() requires a privateKey');
+        }
+        if ($toAccount === null) {
+            throw new ArgumentsRequired($this->id . ' transfer() requires the address of the receiving account as toAccount');
+        }
+        $ownerAddr = $this->eth_get_address_from_private_key($this->privateKey);
+        if (strtolower($toAccount) === strtolower($ownerAddr)) {
+            throw new BadRequest($this->id . ' transfer() cannot send collateral to the account it comes from');
+        }
+        $tokenAddr = $this->safe_string($this->options, 'collateralAddress');
+        // the amount travels decimalized, truncated to the token precision
+        $precised = $this->decimal_to_precision($this->number_to_string($amount), TRUNCATE, 6, DECIMAL_PLACES);
+        // the perps api signs operations as an EIP-712 Op over the keccak hash of the msgpack-encoded
+        // positional operation; the label is not part of the signed operation
+        $signable = array( 'internalTransfer', array( $ownerAddr, $tokenAddr, $precised, $toAccount ) );
+        $dataHash = $this->hash_message($this->packb($signable));
+        $opTimestamp = $this->safe_integer($params, 'ts', $this->milliseconds());
+        $opSalt = $this->safe_integer($params, 'salt', $this->rand_number(9));
+        $opDomain = array(
+            'name' => 'Polymarket',
+            'version' => '1',
+            'chainId' => $this->safe_integer($this->options, 'chainId', 137),
+        );
+        $opTypes = array(
+            'Op' => array(
+                array( 'name' => 'data', 'type' => 'bytes32' ),
+                array( 'name' => 'salt', 'type' => 'uint64' ),
+                array( 'name' => 'ts', 'type' => 'uint64' ),
+            ),
+        );
+        $opMessage = array(
+            'data' => $dataHash,
+            'salt' => $opSalt,
+            'ts' => $opTimestamp,
+        );
+        $encoded = $this->eth_encode_structured_data($opDomain, $opTypes, $opMessage);
+        $sig = $this->sign_message($encoded, $this->privateKey);
+        $opSignature = '0x' . $this->remove0x_prefix($sig['r']) . $this->remove0x_prefix($sig['s']) . $this->int_to_base16($sig['v']);
+        $request = array(
+            'op' => array(
+                'type' => 'internalTransfer',
+                'args' => array(
+                    'account' => $ownerAddr,
+                    'token' => $tokenAddr,
+                    'amount' => $precised,
+                    'to' => $toAccount,
+                ),
+            ),
+            'sig' => strtolower($opSignature),
+            'salt' => $opSalt,
+            'ts' => $opTimestamp,
+        );
+        $label = $this->safe_string($params, 'label');
+        if ($label !== null) {
+            $request['label'] = $label;
+        }
+        $response = Async\await($this->perpsPublicPostAccountInternalTransfer($request));
+        //
+        //     { "status": "ok", "transfer_id": 123 }
+        //
+        return array(
+            'info' => $response,
+            'id' => $this->safe_string($response, 'transfer_id'),
+            'timestamp' => $opTimestamp,
+            'datetime' => $this->iso8601($opTimestamp),
+            'currency' => $code,
+            'amount' => $this->parse_number($precised),
+            'fromAccount' => $ownerAddr,
+            'toAccount' => $toAccount,
+            'status' => 'ok',
+        );
+    }
+
+    public function fetch_redeemable_conditions(string $holder, ?array $outcomes = null): PromiseInterface {
+        return Async\async(self::do_fetch_redeemable_conditions(...))($holder, $outcomes);
+    }
+
+    private function do_fetch_redeemable_conditions(string $holder, ?array $outcomes = null) {
+        /**
+         * @ignore
+         * lists the resolved markets where the wallet holds a position that pays out
+         *
+         * @see https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+         *
+         * @param {string} $holder the wallet that holds the positions
+         * @param {string[]} [$outcomes] outcome token ids (or already-loaded unified $outcomes) to restrict the list to
+         * @return {array} array( $targets => array( array( conditionId, negRisk ) ), $skipped => array( array( conditionId, reason ) ) )
+         */
+        $wantedIds = array();
+        $outcomesLength = 0;
+        if ($outcomes !== null) {
+            $outcomesLength = count($outcomes);
+            for ($i = 0; $i < $outcomesLength; $i++) {
+                $wanted = $outcomes[$i];
+                // gamma only lists closed markets on request, so a resolved outcome that is not in the
+                // cache cannot be loaded by its unified name: a bare token id is taken as it is
+                if (!$this->has_outcome($wanted) && (mb_strpos($wanted, ':') === false)) {
+                    $wantedIds[$wanted] = true;
+                } else {
+                    $outcomeObj = Async\await($this->load_outcome($wanted));
+                    $wantedId = $this->safe_string($outcomeObj, 'outcomeId', '');
+                    $wantedIds[$wantedId] = true;
+                }
+            }
+        }
+        $request = array(
+            'user' => $holder,
+            'status' => 'REDEEMABLE',
+            'limit' => 500,
+        );
+        $negRiskById = array();
+        $conditionIds = array();
+        $maxPages = $this->safe_integer($this->options, 'redeemMaxPages', 10);
+        for ($i = 0; $i < $maxPages; $i++) {
+            $response = Async\await($this->dataPublicGetV2Positions($request));
+            //
+            //     {
+            //         "data": [
+            //             {
+            //                 "proxy_wallet": "0x0346afae2603313d2bbee96b628536c8cbe352a5",
+            //                 "token_id": "82817987717838060565598545003612915467411907641028160465593544124037866683611",
+            //                 "condition_id": "0x76e7094eb23ada51bcd63dda84a344c8729edda41a62f09f289ba1c170434cf8",
+            //                 "current_size": 99.954,
+            //                 "current_price": 0.0,
+            //                 "current_value": 0.0,
+            //                 "status": "REDEEMABLE",
+            //                 "redeemable": true,
+            //                 "negative_risk": true,
+            //                 "outcome": "No",
+            //                 "outcome_index": 1
+            //             }
+            //         ],
+            //         "pagination": { "limit": 500, "offset": 0, "has_more": false, "next_cursor": null }
+            //     }
+            //
+            $rows = $this->safe_list($response, 'data', array());
+            for ($j = 0; $j < count($rows); $j++) {
+                $row = $this->safe_dict($rows, $j, array());
+                $tokenId = $this->safe_string($row, 'token_id', '');
+                if (($outcomesLength > 0) && !(is_array($wantedIds) && array_key_exists($tokenId ?? '', $wantedIds))) {
+                    continue;
+                }
+                // the losing side of a resolved market is listed as redeemable too, but pays nothing
+                $payout = $this->safe_number($row, 'current_value', 0);
+                $rowConditionId = $this->safe_string($row, 'condition_id');
+                if (($payout <= 0) || ($rowConditionId === null) || (is_array($negRiskById) && array_key_exists($rowConditionId ?? '', $negRiskById))) {
+                    continue;
+                }
+                $negRiskById[$rowConditionId] = $this->safe_bool($row, 'negative_risk', false);
+                $conditionIds[] = $rowConditionId;
+            }
+            $pagination = $this->safe_dict($response, 'pagination', array());
+            $nextCursor = $this->safe_string($pagination, 'next_cursor');
+            if (($nextCursor === null) || ($nextCursor === '')) {
+                break;
+            }
+            $request['cursor'] = $nextCursor;
+        }
+        // the position rows do not say which protocol a market lives on, gamma does
+        $versions = array();
+        $conditionIdsLength = count($conditionIds);
+        $chunkSize = $this->safe_integer($this->options, 'redeemLookupBatchSize', 20);
+        $startIndex = 0;
+        while ($startIndex < $conditionIdsLength) {
+            $endIndex = $this->sum($startIndex, $chunkSize);
+            if ($endIndex > $conditionIdsLength) {
+                $endIndex = $conditionIdsLength;
+            }
+            $chunk = array();
+            for ($i = $startIndex; $i < $endIndex; $i++) {
+                $chunkId = $this->safe_string($conditionIds, $i, '');
+                $chunk[] = $chunkId;
+            }
+            // 'true' as a string: the repeat encoder capitalizes booleans under the C# base
+            $rawMarkets = Async\await($this->gammaPublicGetMarkets(array( 'condition_ids' => $chunk, 'closed' => 'true', 'limit' => $chunkSize )));
+            $marketsWrap = array( 'markets' => $rawMarkets );
+            $marketsList = $this->safe_list($marketsWrap, 'markets', array());
+            for ($i = 0; $i < count($marketsList); $i++) {
+                $rawMarket = $marketsList[$i];
+                $rawConditionId = $this->safe_string($rawMarket, 'conditionId', '');
+                $versions[$rawConditionId] = $this->safe_string($rawMarket, 'version');
+            }
+            $startIndex = $this->sum($startIndex, $chunkSize);
+        }
+        $targets = array();
+        $skipped = array();
+        for ($i = 0; $i < $conditionIdsLength; $i++) {
+            $foundId = $conditionIds[$i];
+            $version = $this->safe_string($versions, $foundId);
+            if (($version === 'v1') || ($version === 'v2')) {
+                $targets[] = array( 'conditionId' => $foundId, 'negRisk' => $negRiskById[$foundId], 'version' => $version );
+            } else {
+                $skipped[] = array( 'conditionId' => $foundId, 'reason' => 'unknown market version' );
+            }
+        }
+        return array(
+            'targets' => $targets,
+            'skipped' => $skipped,
+        );
+    }
+
+    public function build_approval_call(string $tokenContract, string $operatorAddr): array {
+        /**
+         * @ignore
+         * builds the setApprovalForAll(address operator, bool approved) call that lets a polymarket contract move the wallet's tokens
+         * @param {string} $tokenContract the ERC-1155 contract that holds the tokens
+         * @param {string} $operatorAddr the contract to approve
+         * @return {array} a array( target, value, data ) call
+         */
+        return array(
+            'target' => $tokenContract,
+            'value' => '0',
+            'data' => '0xa22cb465' . $this->hex_to_abi_word($operatorAddr) . $this->int_to_abi_word(1),
+        );
+    }
+
+    public function build_redeem_call(string $conditionId, string $adapterAddr): array {
+        /**
+         * @ignore
+         * builds the contract call that redeems one resolved CTF market through its collateral adapter
+         *
+         * @see https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
+         *
+         * @param {string} $conditionId the market condition id (bytes32 hex)
+         * @param {string} $adapterAddr the collateral adapter of the market, the negative-risk one for a negative-risk market
+         * @return {array} a array( target, value, data ) call
+         */
+        $conditionWord = strtolower($this->remove0x_prefix($conditionId));
+        if ((mb_strpos($conditionId, '0x') !== 0) || (strlen($conditionWord) !== 64)) {
+            throw new BadRequest($this->id . ' redeemPositions() expects a bytes32 hex condition id, got ' . $conditionId);
+        }
+        // redeemPositions(address collateralToken, bytes32 parentCollectionId, bytes32 conditionId, uint256[] indexSets)
+        // with indexSets [1, 2]; the adapter redeems the wallet's whole balance and pays pUSD
+        return array(
+            'target' => $adapterAddr,
+            'value' => '0',
+            'data' => '0x01b7037c' . $this->hex_to_abi_word($this->safe_string($this->options, 'collateralAddress', '')) . $this->int_to_abi_word(0) . $conditionWord . $this->int_to_abi_word(128) . $this->int_to_abi_word(2) . $this->int_to_abi_word(1) . $this->int_to_abi_word(2),
+        );
+    }
+
+    public function build_redeem_calls_v2(string $conditionId, string $holder): PromiseInterface {
+        return Async\async(self::do_build_redeem_calls_v2(...))($conditionId, $holder);
+    }
+
+    private function do_build_redeem_calls_v2(string $conditionId, string $holder) {
+        /**
+         * @ignore
+         * builds the contract calls that redeem one resolved protocol v2 market through the $router, one call per outcome the wallet holds
+         *
+         * @see https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
+         *
+         * @param {string} $conditionId the market condition id as gamma and the data api give it (a bytes31 id in a bytes32 hex word)
+         * @param {string} $holder the wallet that holds the positions
+         * @return {array[]} a list of array( target, value, data ) calls, empty when the wallet holds nothing
+         */
+        $conditionWord = strtolower($this->remove0x_prefix($conditionId));
+        if ((mb_strpos($conditionId, '0x') !== 0) || (strlen($conditionWord) !== 64) || (mb_substr($conditionWord, 62) !== '00')) {
+            throw new BadRequest($this->id . ' redeemPositions() expects a protocol v2 condition id (a bytes32 hex word ending in 00), got ' . $conditionId);
+        }
+        // a position id is the condition id with the outcome index (0 = yes, 1 = no) in its last byte
+        $idPrefix = mb_substr($conditionWord, 0, 62 - 0);
+        $holderWord = $this->hex_to_abi_word($holder);
+        $manager = $this->safe_string($this->options, 'positionManager');
+        $router = $this->safe_string($this->options, 'protocolV2Router');
+        // balanceOfBatch(address[] accounts, uint256[] ids) for both outcomes of the market
+        $balanceCall = '0x4e1273f4' . $this->int_to_abi_word(64) . $this->int_to_abi_word(160) . $this->int_to_abi_word(2) . $holderWord . $holderWord . $this->int_to_abi_word(2) . $idPrefix . '00' . $idPrefix . '01';
+        $response = Async\await($this->rpcPublicPostCall(array(
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'eth_call',
+            'params' => array( array( 'to' => $manager, 'data' => $balanceCall ), 'latest' ),
+        )));
+        //
+        //     { "id": 1, "jsonrpc": "2.0", "result": "0x" + offset word + length word + balance of yes + balance of no }
+        //
+        $resultHex = $this->remove0x_prefix($this->safe_string($response, 'result', ''));
+        if (strlen($resultHex) !== 256) {
+            throw new ExchangeError($this->id . ' redeemPositions() could not read the position balances from the Polygon node => ' . $this->json($response));
+        }
+        $zeroWord = $this->int_to_abi_word(0);
+        // the last two words are the balances; slices start at 0 or run to the end, the only
+        // forms that mean the same in every target language
+        $balancesHex = mb_substr($resultHex, 128);
+        $yesBalanceWord = mb_substr($balancesHex, 0, 64 - 0);
+        $noBalanceWord = mb_substr($balancesHex, 64);
+        $redeemCalls = array();
+        // redeem(bytes31 conditionId, uint256 outcomeIndex, uint256 amount), one call per outcome held
+        if ($yesBalanceWord !== $zeroWord) {
+            $redeemCalls[] = array(
+                'target' => $router,
+                'value' => '0',
+                'data' => '0xd217a3cc' . $conditionWord . $this->int_to_abi_word(0) . $yesBalanceWord,
+            );
+        }
+        if ($noBalanceWord !== $zeroWord) {
+            $redeemCalls[] = array(
+                'target' => $router,
+                'value' => '0',
+                'data' => '0xd217a3cc' . $conditionWord . $this->int_to_abi_word(1) . $noBalanceWord,
+            );
+        }
+        return $redeemCalls;
+    }
+
+    public function hex_to_abi_word(string $hexValue): string {
+        // left-pads a hex value (an address or a number already in hex) to one 32-byte abi word
+        $cleaned = strtolower($this->remove0x_prefix($hexValue));
+        return str_pad($cleaned, 64, '0', STR_PAD_LEFT);
+    }
+
+    public function int_to_abi_word(?int $value): string {
+        $hexValue = $this->int_to_base16($value);
+        return $this->hex_to_abi_word($hexValue);
+    }
+
+    public function keccak_hex(string $hexData): string {
+        return $this->hash($this->base16_to_binary($hexData), 'keccak', 'hex');
+    }
+
+    public function sign_digest(string $digestHex, ?int $vOffset): string {
+        $sig = $this->sign_hash('0x' . $digestHex, $this->privateKey);
+        $signature = '0x' . $this->remove0x_prefix($sig['r']) . $this->remove0x_prefix($sig['s']) . $this->int_to_base16($this->sum($sig['v'], $vOffset));
+        return strtolower($signature);
+    }
+
+    public function sign_deposit_wallet_batch(string $walletAddr, array $calls, ?int $nonceValue, ?int $deadlineValue): string {
+        // EIP-712 signature of the deposit wallet owner over a batch of calls. the struct is hashed
+        // by hand from hex words, a nested struct array is not portable across the language codecs.
+        // the type hashes are keccak256 of these type strings, precomputed:
+        //   Call(address target,uint256 value,bytes data)
+        //   Batch(address wallet,uint256 nonce,uint256 deadline,Call[] calls)Call(address target,uint256 value,bytes data)
+        //   EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)
+        // and the domain is { name: "DepositWallet", version: "1", chainId, verifyingContract: the wallet }
+        $callTypeHash = '84fa2cf05cd88e992eae77e851af68a4ee278dcff6ef504e487a55b3baadfbe5';
+        $batchTypeHash = '712ef66e8362c387e862cabf0923c209db0fa24cfc97d25eccba7c86f3ee1dd3';
+        $domainTypeHash = '8b73c3c69bb8fe3d512ecc4cf759cc79239f7b179b0ffacaa9a75d522b39400f';
+        $nameHash = 'd682b529a17cda19aa275f3a050608f9e9401fadd1b0d233d81519972295828b';
+        $versionHash = 'c89efdaa54c0f20c7adf612882df0950f5a951637e0307cdcb4c672f298b8bc6';
+        $callHashes = '';
+        for ($i = 0; $i < count($calls); $i++) {
+            $call = $this->safe_dict($calls, $i, array());
+            $callDataHash = $this->keccak_hex($this->remove0x_prefix($this->safe_string($call, 'data')));
+            $callHashes = $callHashes . $this->keccak_hex($callTypeHash . $this->hex_to_abi_word($this->safe_string($call, 'target')) . $this->int_to_abi_word(0) . $callDataHash);
+        }
+        $structHash = $this->keccak_hex($batchTypeHash . $this->hex_to_abi_word($walletAddr) . $this->int_to_abi_word($nonceValue) . $this->int_to_abi_word($deadlineValue) . $this->keccak_hex($callHashes));
+        $chainIdValue = $this->safe_integer($this->options, 'chainId', 137);
+        $domainSeparator = $this->keccak_hex($domainTypeHash . $nameHash . $versionHash . $this->int_to_abi_word($chainIdValue) . $this->hex_to_abi_word($walletAddr));
+        return $this->sign_digest($this->keccak_hex('1901' . $domainSeparator . $structHash), 0);
+    }
+
+    public function sign_safe_transaction(string $safeAddr, string $toAddr, string $callData, ?int $operationValue, ?int $nonceValue): string {
+        // Safe transaction signature of the safe owner: the EIP-712 SafeTx digest is signed as an
+        // eth_sign message (prefixed), which the safe marks by a v of 31/32 instead of 27/28.
+        // the type hashes are keccak256 of these type strings, precomputed:
+        //   EIP712Domain(uint256 chainId,address verifyingContract)
+        //   SafeTx(address to,uint256 value,bytes data,uint8 operation,uint256 safeTxGas,uint256 baseGas,uint256 gasPrice,address gasToken,address refundReceiver,uint256 nonce)
+        $domainTypeHash = '47e79534a245952e8b16893a336b85a3d9ea9fa8c573f3d803afb92a79469218';
+        $safeTxTypeHash = 'bb8310d486368db6bd6f849402fdd73ad53d316b5a4b2644ad6efe0f941286d8';
+        $zeroWord = $this->int_to_abi_word(0);
+        // value, safeTxGas, baseGas, gasPrice, gasToken and refundReceiver are all zero
+        $structHash = $this->keccak_hex($safeTxTypeHash . $this->hex_to_abi_word($toAddr) . $zeroWord . $this->keccak_hex($this->remove0x_prefix($callData)) . $this->int_to_abi_word($operationValue) . $zeroWord . $zeroWord . $zeroWord . $zeroWord . $zeroWord . $this->int_to_abi_word($nonceValue));
+        $chainIdValue = $this->safe_integer($this->options, 'chainId', 137);
+        $domainSeparator = $this->keccak_hex($domainTypeHash . $this->int_to_abi_word($chainIdValue) . $this->hex_to_abi_word($safeAddr));
+        $digest = $this->keccak_hex('1901' . $domainSeparator . $structHash);
+        // 0x19 + "Ethereum Signed Message:\n32" in hex
+        $messagePrefix = '19457468657265756d205369676e6564204d6573736167653a0a3332';
+        return $this->sign_digest($this->keccak_hex($messagePrefix . $digest), 4);
+    }
+
+    public function encode_safe_multi_send(array $calls): string {
+        // multiSend(bytes transactions): each transaction is packed as
+        // uint8 operation (0 = call) | address to | uint256 value | uint256 dataLength | data
+        $packed = '';
+        for ($i = 0; $i < count($calls); $i++) {
+            $call = $this->safe_dict($calls, $i, array());
+            $callData = $this->remove0x_prefix($this->safe_string($call, 'data'));
+            $callTarget = strtolower($this->remove0x_prefix($this->safe_string($call, 'target')));
+            $callDataBytes = $this->parse_to_int(strlen($callData) / 2);
+            $packed = $packed . '00' . $callTarget . $this->int_to_abi_word(0) . $this->int_to_abi_word($callDataBytes) . $callData;
+        }
+        $packedBytes = $this->parse_to_int(strlen($packed) / 2);
+        // the bytes argument is right-padded to a whole number of 32-byte words (64 hex characters each)
+        $wordCount = $this->parse_to_int(($packedBytes + 31) / 32);
+        $missingBytes = ($wordCount * 32) - $packedBytes;
+        // appended one zero byte at a time: padEnd / a computed padStart are not available in every target language
+        for ($i = 0; $i < $missingBytes; $i++) {
+            $packed = $packed . '00';
+        }
+        return '0x8d80ff0a' . $this->int_to_abi_word(32) . $this->int_to_abi_word($packedBytes) . $packed;
+    }
+
     public function fetch_open_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_open_orders(...))($outcome, $since, $limit, $params);
     }
@@ -2820,7 +3633,12 @@ class polymarket extends Exchange {
         $access = $api[1];
         $baseUrls = $this->urls['api'];
         $baseUrl = $this->safe_string($baseUrls, $apiGroup, $baseUrls['gamma']);
-        $url = $baseUrl . '/' . $this->implode_params($path, $params);
+        // a JSON-RPC node has a single url, without a path
+        $pathPart = '/' . $this->implode_params($path, $params);
+        if ($apiGroup === 'rpc') {
+            $pathPart = '';
+        }
+        $url = $baseUrl . $pathPart;
         // an empty params container must not become a body: in PHP an empty array is
         // indistinguishable from an empty dict, so a bare Array.isArray check would json it to "[]"
         $isArrayBody = false;
@@ -2875,7 +3693,48 @@ class polymarket extends Exchange {
             // would corrupt the literal to 'auth/derive-$api-key' and break this check
             $deriveApiKeyPath = 'auth/derive-' . 'api-key';
             $isL1Auth = ($path === 'auth/api-key') || ($path === $deriveApiKeyPath) || ($path === 'auth/api-keys');
-            if ($isL1Auth) {
+            if ($apiGroup === 'relayer') {
+                // the relayer takes a static relayer api key, or a builder api key with an HMAC
+                $relayerKey = $this->safe_string($this->options, 'relayerApiKey');
+                $builderKey = $this->safe_string($this->options, 'builderApiKey');
+                if ($relayerKey !== null) {
+                    $keyOwner = $this->safe_string($this->options, 'relayerApiKeyAddress');
+                    if ($keyOwner === null) {
+                        if ($this->privateKey === null) {
+                            throw new ArgumentsRequired($this->id . ' ' . $path . ' requires a privateKey or options["relayerApiKeyAddress"]');
+                        }
+                        $keyOwner = $this->eth_checksum_address($this->eth_get_address_from_private_key($this->privateKey));
+                    }
+                    $headersValue = $this->extend($headersValue, array(
+                        'RELAYER_API_KEY' => $relayerKey,
+                        'RELAYER_API_KEY_ADDRESS' => $keyOwner,
+                    ));
+                } elseif ($builderKey !== null) {
+                    $builderSecretValue = $this->safe_string($this->options, 'builderSecret');
+                    $builderPassValue = $this->safe_string($this->options, 'builderPassphrase');
+                    if (($builderSecretValue === null) || ($builderPassValue === null)) {
+                        throw new ArgumentsRequired($this->id . ' ' . $path . ' requires options["builderSecret"] and options["builderPassphrase"] next to options["builderApiKey"]');
+                    }
+                    $builderTimestamp = (string) $this->seconds();
+                    $builderAuth = $builderTimestamp . $method . '/' . $this->implode_params($path, $params);
+                    if ($bodyValue !== null) {
+                        $builderAuth = $builderAuth . $bodyValue;
+                    }
+                    $builderPlusSecret = str_replace('-', '+', $builderSecretValue);
+                    $builderNormalizedSecret = str_replace('_', '/', $builderPlusSecret);
+                    $builderSignature = $this->hmac($this->encode($builderAuth), base64_decode($builderNormalizedSecret), 'sha256', 'base64');
+                    $builderSignature = str_replace('+', '-', $builderSignature);
+                    $builderSignature = str_replace('/', '_', $builderSignature);
+                    $headersValue = $this->extend($headersValue, array(
+                        'POLY_BUILDER_API_KEY' => $builderKey,
+                        'POLY_BUILDER_PASSPHRASE' => $builderPassValue,
+                        'POLY_BUILDER_SIGNATURE' => $builderSignature,
+                        'POLY_BUILDER_TIMESTAMP' => $builderTimestamp,
+                    ));
+                } else {
+                    throw new AuthenticationError($this->id . ' redeeming a position is an on-chain contract call that the Polymarket REST API (CLOB) cannot make, so it is sent through the Polymarket relayer, which does not accept the trading credentials (apiKey, secret, password) and needs credentials of its own. Set options["relayerApiKey"] to a Relayer API Key created at polymarket.com > Settings > API Keys > Relayer API Keys by the same account as the privateKey, or set options["builderApiKey"], options["builderSecret"] and options["builderPassphrase"] to a Builder API Key (Settings > Builders)');
+                }
+            } elseif ($isL1Auth) {
                 // L1 (private-key / EIP-712) auth used to create or derive the L2 api credentials
                 if ($this->privateKey === null) {
                     throw new ArgumentsRequired($this->id . ' ' . $path . ' requires a privateKey');

@@ -997,6 +997,16 @@ impl Bybiteu {
         self.call_method(Value::Str("private_get_v5_fiat_balance_query".into()), optional_args).await
     }
 
+    /// Auto-generated wrapper for the `privateGetV5ComplianceAppealList` implicit endpoint.
+    pub async fn private_get_v5_compliance_appeal_list(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_v5_compliance_appeal_list".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privateGetV5ComplianceAppealDetail` implicit endpoint.
+    pub async fn private_get_v5_compliance_appeal_detail(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_v5_compliance_appeal_detail".into()), optional_args).await
+    }
+
     /// Auto-generated wrapper for the `privateGetV5UserQuerySubMembers` implicit endpoint.
     pub async fn private_get_v5_user_query_sub_members(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("private_get_v5_user_query_sub_members".into()), optional_args).await
@@ -1900,6 +1910,21 @@ impl Bybiteu {
     /// Auto-generated wrapper for the `privatePostV5FiatTradeExecute` implicit endpoint.
     pub async fn private_post_v5_fiat_trade_execute(&mut self, optional_args: &[&Value]) -> Value {
         self.call_method(Value::Str("private_post_v5_fiat_trade_execute".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostV5ComplianceAppealCommit` implicit endpoint.
+    pub async fn private_post_v5_compliance_appeal_commit(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_v5_compliance_appeal_commit".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostV5FileGetFileUploadSign` implicit endpoint.
+    pub async fn private_post_v5_file_get_file_upload_sign(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_v5_file_get_file_upload_sign".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `privatePostV5FileReportFileUpload` implicit endpoint.
+    pub async fn private_post_v5_file_report_file_upload(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_v5_file_report_file_upload".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostV5UserCreateSubMember` implicit endpoint.

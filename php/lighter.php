@@ -575,7 +575,7 @@ class lighter extends Exchange {
         if (($cachedDeadline !== null) && ($minimumRemaining !== null) && ($cachedDeadline - $minimumRemaining >= $this->seconds())) {
             return $this->safe_string($cachedAuth, 'token');
         }
-        $deadline = $this->seconds() . $this->safe_integer($this->options, 'authDeadlineExpiry', 28800);
+        $deadline = $this->sum($this->seconds(), $this->safe_integer($this->options, 'authDeadlineExpiry', 28800));
         $request = array(
             'deadline' => $deadline,
             'api_key_index' => $this->parse_to_int($apiKeyIndex),

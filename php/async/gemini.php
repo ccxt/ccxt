@@ -2273,14 +2273,14 @@ class gemini extends Exchange {
 
     private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
-         * fetches historical candlestick data containing the open, high, low, and close price, and the volume of a $market
+         * fetches OHLCV candles from Gemini's latest window; older windows cannot be requested or paginated
          *
-         * @see https://docs.gemini.com/rest-api/#candles
+         * @see https://developer.gemini.com/trading/rest-api/market-data/list-candles
          *
          * @param {string} $symbol unified $symbol of the $market to fetch OHLCV data for
          * @param {string} $timeframe the length of time each candle represents
-         * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of candles to fetch
+         * @param {int} [$since] inclusive timestamp in ms for local filtering; a date before the window does not retrieve older candles
+         * @param {int} [$limit] maximum number of candles to return; the first matching candles if $since is set, otherwise the most recent ones
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */

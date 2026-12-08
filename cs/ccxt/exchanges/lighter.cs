@@ -718,7 +718,7 @@ public partial class lighter : Exchange
         {
             return this.safeString(cachedAuth, "token");
         }
-        object deadline = (this.seconds() + this.safeInteger(this.options, "authDeadlineExpiry", 28800));
+        Int64 deadline = this.sum(this.seconds(), this.safeInteger(this.options, "authDeadlineExpiry", 28800));
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "deadline", deadline },
             { "api_key_index", this.parseToInt(apiKeyIndex) },

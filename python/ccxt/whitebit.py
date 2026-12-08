@@ -5,7 +5,6 @@
 
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.whitebit import ImplicitAPI
-import asyncio
 import hashlib
 from ccxt.base.types import Account, Balances, BorrowInterest, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFees, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
@@ -1131,10 +1130,8 @@ class whitebit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         # Fetch both currencies and fees data for comprehensive funding limits
-        responses = asyncio.gather(*[
-            self.fetch_currencies(),
-            self.v4PublicGetFee(params),
-        ])
+        promises = [self.fetch_currencies(), self.v4PublicGetFee(params)]
+        responses = promises
         currenciesData = self.safe_dict(responses, 0, {})
         feesData = self.safe_dict(responses, 1, {})
         #
@@ -2221,10 +2218,8 @@ class whitebit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         # Fetch both open and closed orders in parallel
-        openOrders, closedOrders = asyncio.gather(*[
-            self.fetch_open_orders(symbol, since, limit, params),
-            self.fetch_closed_orders(symbol, since, limit, params),
-        ])
+        promises = [self.fetch_open_orders(symbol, since, limit, params), self.fetch_closed_orders(symbol, since, limit, params)]
+        openOrders, closedOrders = promises
         allOrders = self.array_concat(openOrders, closedOrders)
         # Sort by timestamp (most recent first)
         sortedOrders = self.sort_by(allOrders, 'timestamp', True)

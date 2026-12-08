@@ -574,7 +574,7 @@ class lighter extends lighter$1["default"] {
         if ((cachedDeadline !== undefined) && (minimumRemaining !== undefined) && (cachedDeadline - minimumRemaining >= this.seconds())) {
             return this.safeString(cachedAuth, 'token');
         }
-        const deadline = this.seconds() + this.safeInteger(this.options, 'authDeadlineExpiry', 28800);
+        const deadline = this.sum(this.seconds(), this.safeInteger(this.options, 'authDeadlineExpiry', 28800));
         const request = {
             'deadline': deadline,
             'api_key_index': this.parseToInt(apiKeyIndex),
