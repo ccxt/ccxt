@@ -6809,6 +6809,7 @@ public partial class binance : ccxt.binance
     public override void handleListMessage(WebSocketClient client, IList<object> message)
     {
         // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
         // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
         Dictionary<string, object> wrapper = new Dictionary<string, object>() {
             { "frames", message },
@@ -6817,7 +6818,7 @@ public partial class binance : ccxt.binance
         IDictionary<string, object> first = this.safeDict(message, 0, new Dictionary<string, object>() {});
         string? eventVar = this.safeString(first, "e");
         List<object> tickerEvents = new List<object>() {"1hTicker", "4hTicker", "1dTicker", "24hrTicker", "24hrMiniTicker"};
-        if (eventVar == "markPriceUpdate")
+        if ((eventVar == "markPriceUpdate") || (eventVar == "markPrice"))
         {
             this.handleMarkPrices(client, frames);
         } else if (this.inArray(eventVar, tickerEvents))
