@@ -9265,7 +9265,7 @@ public partial class okx : Exchange
         return new Dictionary<string, object>() {
             { "info", data },
             { "symbol", (responseMarket != null && responseMarket.ContainsKey("symbol") ? responseMarket["symbol"] : null) },
-            { "type", type },
+            { "type", ((object)type) },
             { "marginMode", "isolated" },
             { "amount", this.parseNumber(amount) },
             { "code", code },
@@ -10140,9 +10140,9 @@ public partial class okx : Exchange
         //
         Dictionary<string, object> depositWithdrawFees = new Dictionary<string, object>() {};
         IList<object> codesValue = this.marketCodes(codes);
-        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen451379))
+        if ((((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && response is System.Collections.IList hxLen451356))
         {
-            for (int i = 0; i < hxLen451379.Count; i++)
+            for (int i = 0; i < hxLen451356.Count; i++)
             {
                 Dictionary<string, object> feeInfo = this.extend(new Dictionary<string, object>() {}, this.safeDict(response, i));
                 string? currencyId = this.safeString(feeInfo, "ccy");
