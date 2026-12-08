@@ -1405,7 +1405,7 @@ func (this *Polymarket) fetchOutcomesBody(ch chan ccxt.AsyncResult[map[string]cc
 		var chunkSize *int64 = this.SafeInteger(this.Options, "fetchOutcomesBatchSize", 50)
 		var startIndex int64 = 0
 		for startIndex < int64(tokenIdsLength) {
-			var endIndex int64 = startIndex + *chunkSize
+			var endIndex int64 = this.ParseToInt(startIndex + *chunkSize)
 			if endIndex > int64(tokenIdsLength) {
 				endIndex = int64(tokenIdsLength)
 			}
@@ -1595,7 +1595,7 @@ func (this *Polymarket) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccx
 	var tokenIdsLength int = len(tokenIds)
 	var startIndex int64 = 0
 	for startIndex < int64(tokenIdsLength) {
-		var endIndex int64 = startIndex + chunkSize
+		var endIndex int64 = this.ParseToInt(startIndex + chunkSize)
 		if endIndex > int64(tokenIdsLength) {
 			endIndex = int64(tokenIdsLength)
 		}
@@ -3406,7 +3406,7 @@ func (this *Polymarket) fetchRedeemableConditionsBody(ch chan ccxt.AsyncResult[m
 	var chunkSize *int64 = this.SafeInteger(this.Options, "redeemLookupBatchSize", 20)
 	var startIndex int64 = 0
 	for startIndex < int64(conditionIdsLength) {
-		var endIndex int64 = startIndex + *chunkSize
+		var endIndex int64 = this.ParseToInt(startIndex + *chunkSize)
 		if endIndex > int64(conditionIdsLength) {
 			endIndex = int64(conditionIdsLength)
 		}
