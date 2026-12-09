@@ -178,8 +178,8 @@ func testBinanceStreamConcurrent() {
 			if i%2 == 0 {
 				hash = fmt.Sprintf("goroutine%d:%d", g, i)
 			}
-			streams[g][hash] = ex.Stream("spot", hash, subscriptionsPerHash)
-			Assert(ex.Stream("spot", hash, subscriptionsPerHash) == streams[g][hash], "asking again must answer the same stream")
+			streams[g][hash] = ex.Stream("spot", &hash, subscriptionsPerHash)
+			Assert(ex.Stream("spot", &hash, subscriptionsPerHash) == streams[g][hash], "asking again must answer the same stream")
 		}
 	})
 	assigned := map[string]string{}
@@ -216,7 +216,8 @@ func testBinanceOptionsReadWhileWritten() {
 			case 0:
 				ex.RequestId(url)
 			case 1:
-				ex.Stream("spot", fmt.Sprintf("goroutine%d:%d", g, i), 1)
+				hash := fmt.Sprintf("goroutine%d:%d", g, i)
+				ex.Stream("spot", &hash, 1)
 			case 2:
 				// HandleOption is how a method reads its settings
 				Assert(ex.HandleOption("watchOrderBook", "limit", 5) != nil, "HandleOption must keep its default")
