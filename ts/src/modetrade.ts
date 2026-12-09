@@ -1825,7 +1825,7 @@ export default class modetrade extends Exchange {
             request['trigger_price'] = this.priceToPrecision (symbol, triggerPrice);
             request['algo_type'] = 'STOP';
         } else if (hasStopLoss || hasTakeProfit) {
-            request['algo_type'] = 'TP_SL';
+            request['algo_type'] = 'BRACKET';
             const outterOrder: Dict = {
                 'symbol': market['id'],
                 'reduce_only': false,
@@ -1838,22 +1838,26 @@ export default class modetrade extends Exchange {
                 closeSide = 'SELL';
             }
             if (hasStopLoss) {
-                const stopLossPrice = this.safeNumber2 (stopLoss, 'triggerPrice', 'price', stopLoss);
+                const stopLossTrigger = this.safeValue2 (stopLoss, 'triggerPrice', 'price', stopLoss);
+                const stopLossLimit = this.safeValue (stopLoss, 'price', stopLossTrigger);
                 const stopLossOrder: Dict = {
                     'side': closeSide,
-                    'algo_type': 'TP_SL',
-                    'trigger_price': this.priceToPrecision (symbol, stopLossPrice),
+                    'algo_type': 'STOP_LOSS',
+                    'trigger_price': this.priceToPrecision (symbol, stopLossTrigger),
+                    'price': this.priceToPrecision (symbol, stopLossLimit),
                     'type': 'LIMIT',
                     'reduce_only': true,
                 };
                 childOrders.push (stopLossOrder);
             }
             if (hasTakeProfit) {
-                const takeProfitPrice = this.safeNumber2 (takeProfit, 'triggerPrice', 'price', takeProfit);
+                const takeProfitTrigger = this.safeValue2 (takeProfit, 'triggerPrice', 'price', takeProfit);
+                const takeProfitLimit = this.safeValue (takeProfit, 'price', takeProfitTrigger);
                 const takeProfitOrder: Dict = {
                     'side': closeSide,
-                    'algo_type': 'TP_SL',
-                    'trigger_price': this.priceToPrecision (symbol, takeProfitPrice),
+                    'algo_type': 'TAKE_PROFIT',
+                    'trigger_price': this.priceToPrecision (symbol, takeProfitTrigger),
+                    'price': this.priceToPrecision (symbol, takeProfitLimit),
                     'type': 'LIMIT',
                     'reduce_only': true,
                 };
@@ -1936,8 +1940,15 @@ export default class modetrade extends Exchange {
             //
         }
         const data = this.safeDict (response, 'data', {});
-        data['timestamp'] = this.safeInteger (response, 'timestamp');
-        const order = this.parseOrder (data, market);
+        const rows = this.safeList (data, 'rows');
+        let orderData: Dict = data;
+        if (rows !== undefined) {
+            // an order with an attached stop loss or take profit answers with
+            // one row per leg, the first one is the entry order being created
+            orderData = this.safeDict (rows, 0, {});
+        }
+        const parsedInput: Dict = this.extend (orderData, { 'timestamp': this.safeInteger (response, 'timestamp') });
+        const order = this.parseOrder (parsedInput, market);
         order['type'] = type;
         return order;
     }
