@@ -11064,7 +11064,7 @@ class kucoin(Exchange, ImplicitAPI):
     def is_uta_enabled(self, params: dict = {}) -> bool:
         """
 
-        https://www.kucoin.com/docs-new/rest/ua/get-account-mode
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-account-mode
 
         returns True or False so the user can check if unified account is enabled
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -11113,7 +11113,8 @@ class kucoin(Exchange, ImplicitAPI):
             endpoint = '/api/v1/' + self.implode_params(path, paramsOmitted)
         isUtaPrivate = False
         if (apiName == 'uta') or (apiName == 'utaPrivate'):
-            endpoint = '/api/ua/v1/' + self.implode_params(path, paramsOmitted)
+            utaVersion = 'v2' if ((apiName == 'utaPrivate') and (path == 'account/mode')) else 'v1'
+            endpoint = '/api/ua/' + utaVersion + '/' + self.implode_params(path, paramsOmitted)
             if apiName == 'utaPrivate':
                 isUtaPrivate = True
         query = self.omit(paramsOmitted, self.extract_params(path))
