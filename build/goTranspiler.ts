@@ -9937,7 +9937,7 @@ function overwriteFileAndFolder (path: string, content: string) {
         // a `future` local holding client.reusableFuture () is a *Future, but its await is printed as a
         // channel receive when the awaited value is returned as is (e.g. a balance or an order book)
         content = content.replace (/(\br\d+) := <-future\.\(<-chan ccxt\.AsyncResult\[any\]\)/g, '$1 := <-future.(*ccxt.Future).Await()');
-        content = goThreadSafeOptions (content);  // very last: every pass above matches the plain `this.Options` spelling
+        content = goThreadSafeOptionsFormatted (content);  // very last: every pass above matches the plain `this.Options` spelling
     }
     overwriteFile (path, content);
 }
@@ -10029,6 +10029,15 @@ const GO_SAFE_METHODS = /^\.(?:Get|Load|Store|Delete|IsNil|Len|Range|ToMap|Snaps
 //   this.SafeX(this.<Map>, ...)                 -> this.SafeX(&this.<Map>, ...)   (the safe readers take a *SafeMap, no copy)
 //   this.<Map> (any other use)                  -> this.<Map>.Snapshot()          (a read-only plain map, rebuilt after a write)
 //   this.<Box> = v, this.<Box>                  -> this.<Box>.Set(v), this.<Box>.Get()
+// goThreadSafeOptions, then gofmt's spacing again on a file it changed: a value that moves from the right of an assignment into the argument list of
+// `.Store(k, v)` sits one level deeper, where gofmt drops the blanks around `+` and `*`, and a line that changes length moves the trailing comments
+// aligned with it. CI rejects emitted Go that is not gofmt-clean (`--check-gofmt`).
+function goThreadSafeOptionsFormatted (content: string): string {
+    const converted = goThreadSafeOptions (content);
+    if (converted === content) { return content; }
+    return alignGoTrailingComments (goGofmtBinarySpacing (converted));
+}
+
 function goThreadSafeOptions (content: string): string {
     // an order book guards its own fields: `book['nonce'] = undefined` goes through its method
     content = content.replace (/^([ \t]*\w+)\.Fields\(\)\.(Nonce|Timestamp|Datetime) = nil$/gm, '$1.Clear$2()');
@@ -10139,6 +10148,10 @@ function goThreadSafeOptionsSelfTest (): string[] {
         if (goThreadSafeOptions (got) !== got) { problems.push ('go thread-safe options: not idempotent on ' + JSON.stringify (src)); }
     };
     check ('\tthis.Options["a"] = 1\n', '\tthis.Options.Store("a", 1)\n');
+    // gofmt spacing of a value that moved into an argument list, and of the trailing comments on the lines around it
+    const formatted = goThreadSafeOptionsFormatted ('package ccxt\n\nfunc (this *X) f(now int64) {\n\tthis.Options["expires"] = now + (1000*60)*60 // an hour\n\tthis.g()                                 // next\n}\n');
+    const formattedExpected = 'package ccxt\n\nfunc (this *X) f(now int64) {\n\tthis.Options.Store("expires", now+(1000*60)*60) // an hour\n\tthis.g()                                        // next\n}\n';
+    if (formatted !== formattedExpected) { problems.push ('go thread-safe options formatted: ' + JSON.stringify (formatted) + ', expected ' + JSON.stringify (formattedExpected)); }
     check ('\tthis.Options["a"] = this.Options["b"] // c\n\tx()\n', '\tthis.Options.Store("a", this.Options.Get("b")) // c\n\tx()\n');
     check ('\tthis.Options[m["k]"].(string)] = map[string]any{\n\t\t"a": "// x",\n\t}\n\ty()\n', '\tthis.Options.Store(m["k]"].(string), map[string]any{\n\t\t"a": "// x",\n\t})\n\ty()\n');
     check ('\tthis.Options = this.Extend(this.Options, o)\n', '\tthis.Options.Replace(this.Extend(this.Options.Snapshot(), o))\n');
@@ -11874,7 +11887,7 @@ ${constStatements.join('\n')}
             const file = this.baseFileNilCompares (fileHeader + '\n' + structDef + methods + shims);
             // this is the one generated .go write that does not go through
             const stringReturns = { 'PadHexAddress': [ 'return ""', 'return "000000000000000000000000" + stripped' ], 'PadHexToEven': [ 'return ""', 'return "0" + hex', 'return hex' ], 'HexToRlpBytes': [ 'return ""', 'return this.PadHexToEven(h[i:])', 'return ""' ], 'RlpEncodeBytes': [ 'return "80"', 'return hex', 'return this.IntToBase16(128+byteLength) + hex', 'return this.IntToBase16(183+lengthOfLength) + lengthHex + hex' ], 'ShortenSlug': [ 'return strings.ToUpper(joined)' ], 'NormalizeTagKey': [ 'return s' ], 'SlugToMarketSymbol': [ 'return marketPart', 'return eventPart + "_" + marketPart' ], 'SlugToOutcomeSymbol': [ 'return this.SlugToMarketSymbol(eventSlug, marketSlug) + ":" + label' ], 'RlpEncodeList': [ 'return this.IntToBase16(192+byteLength) + concatenated', 'return this.IntToBase16(247+lengthOfLength) + lengthHex + concatenated' ], 'IntToRlpHex': [ 'return ""', 'return hex' ] };
-            fs.writeFileSync (goPredictionBase, goThreadSafeOptions (goRetypeStringReturns (goGofmtLayout (goLateNativeSafeMapTypedReads (goPredictionBase, goLateNativeSafeListTypedReads (goPredictionBase, goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goSettledAnyLocalNilCompares (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file)))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports))))), 'PredictionExchange', stringReturns)));
+            fs.writeFileSync (goPredictionBase, goThreadSafeOptionsFormatted (goRetypeStringReturns (goGofmtLayout (goLateNativeSafeMapTypedReads (goPredictionBase, goLateNativeSafeListTypedReads (goPredictionBase, goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goSettledAnyLocalNilCompares (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file)))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports))))), 'PredictionExchange', stringReturns)));
             log.green ('Transpiled prediction base methods to', (goPredictionBase as any).yellow)
         }
     }
