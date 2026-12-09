@@ -9937,8 +9937,291 @@ function overwriteFileAndFolder (path: string, content: string) {
         // a `future` local holding client.reusableFuture () is a *Future, but its await is printed as a
         // channel receive when the awaited value is returned as is (e.g. a balance or an order book)
         content = content.replace (/(\br\d+) := <-future\.\(<-chan ccxt\.AsyncResult\[any\]\)/g, '$1 := <-future.(*ccxt.Future).Await()');
+        content = goThreadSafeOptionsFormatted (content);  // very last: every pass above matches the plain `this.Options` spelling
     }
     overwriteFile (path, content);
+}
+
+// ---- thread-safe options and market tables ----
+// One exchange instance is used from many goroutines, and `this.options` and the market tables are both read by every method and written at run
+// time (counters, stream bookkeeping, cached lookups, a markets reload). A Go map that is written while another goroutine reads it is a fatal
+// runtime error, so those fields are not maps in Go: they are thread-safe types (go/v4/exchange_safe_map.go), see goThreadSafeOptions below.
+
+// the index just past the bracket that closes the one opened at `open`, skipping strings, runes and comments; -1 when it never closes
+function goClosingBracket (text: string, open: number): number {
+    let depth = 0;
+    for (let i = open; i < text.length; i++) {
+        const c = text[i];
+        if ((c === '"') || (c === "'") || (c === '`')) {
+            i++;
+            while ((i < text.length) && (text[i] !== c)) { i += ((c !== '`') && (text[i] === '\\')) ? 2 : 1; }
+        } else if ((c === '/') && (text[i + 1] === '/')) {
+            while ((i < text.length) && (text[i] !== '\n')) { i++; }
+        } else if ((c === '(') || (c === '[') || (c === '{')) { depth++; } else if ((c === ')') || (c === ']') || (c === '}')) {
+            depth--;
+            if (depth === 0) { return i + 1; }
+        }
+    }
+    return -1;
+}
+
+// the end of the statement that starts at `from`: the first newline outside every bracket, string and comment
+// answers [ end of the code, end of the line ]: they differ by a trailing `// comment`
+function goStatementEnd (text: string, from: number): [ number, number ] {
+    for (let i = from; i < text.length; i++) {
+        const c = text[i];
+        if ((c === '"') || (c === "'") || (c === '`')) {
+            i++;
+            while ((i < text.length) && (text[i] !== c)) { i += ((c !== '`') && (text[i] === '\\')) ? 2 : 1; }
+        } else if ((c === '(') || (c === '[') || (c === '{')) {
+            const close = goClosingBracket (text, i);
+            if (close === -1) { return [ text.length, text.length ]; }
+            i = close - 1;
+        } else if ((c === '/') && (text[i + 1] === '/')) {
+            let lineEnd = text.indexOf ('\n', i);
+            if (lineEnd === -1) { lineEnd = text.length; }
+            let codeEnd = i;
+            while ((codeEnd > from) && ((text[codeEnd - 1] === ' ') || (text[codeEnd - 1] === '\t'))) { codeEnd--; }
+            return [ codeEnd, lineEnd ];
+        } else if (c === '\n') { return [ i, i ]; }
+    }
+    return [ text.length, text.length ];
+}
+
+// the fields of BaseExchange whose Go type is thread-safe by itself (go/v4/exchange_sync_map.go):
+// 'map' is a *sync.Map, 'box' is a SafeBox (one value replaced as a whole),
+// 'cache' is a typed websocket cache written by the frame handlers: a SyncMap[V], read as a whole through a copy
+const GO_SAFE_FIELDS: { [field: string]: 'map' | 'box' | 'cache' } = {
+    'Tickers': 'cache',
+    'Bidsasks': 'cache',
+    'Orderbooks': 'cache',
+    'Trades': 'cache',
+    'Ohlcvs': 'cache',
+    'FundingRates': 'map',
+    'Balance': 'map',
+    'PositionsByType': 'cache',
+    'Options': 'map',
+    'Markets_by_id': 'map',
+    'Markets': 'map',
+    'Currencies_by_id': 'map',
+    'CurrenciesByIdMap': 'box',
+    'CurrenciesMap': 'box',
+    'Currencies': 'map',
+    'Symbols': 'box',
+    'Codes': 'box',
+    'Ids': 'box',
+};
+// the *sync.Map tables written only through SafeMapReplace / SafeMapStore (the Add...Entry methods), so they can be read through SafeMapView
+const GO_SAFE_VIEWED_FIELDS = [ 'Markets', 'Markets_by_id', 'Currencies', 'Currencies_by_id' ];
+const GO_SAFE_FIELD_NAMES = Object.keys (GO_SAFE_FIELDS).join ('|');
+// the receivers that hold an exchange: the instance, another instance (setMarketsFromExchange) and the locals of the base tests
+const GO_SAFE_RECEIVERS = 'this|sourceExchange|exchange\\d?';
+const GO_SAFE_METHODS = /^\.(?:Get|Load|Store|Delete|IsNil|Len|Range|ToMap|Snapshot|Replace|Set)\(/;
+
+// `this.Options`, the market / currency tables and their lists are read by every method and written at run time (option writes, a markets
+// reload) from any number of goroutines. Their Go fields are not maps but *sync.Map (and SyncMap / SafeBox) values, so the map syntax the transpiler
+// printed is turned into the sync.Map methods, and into the functions of go/v4/exchange_sync_map.go for what a sync.Map has no method for
+// (`ccxt.` is printed outside package ccxt):
+//   this.<Map>[k] = v                           -> this.<Map>.Store(k, v)
+//   AddElementToObject(this.<Map>, k, v)        -> this.<Map>.Store(k, v)
+//   delete(this.<Map>, k)                       -> this.<Map>.Delete(k)
+//   v, ok := this.<Map>[k]                      -> v, ok := this.<Map>.Load(k)
+//   this.<Map> = m                              -> SafeMapReplace(this.<Map>, m)   (the entries change in place, the field is never reassigned)
+//   this.<Map>[k]                               -> SafeMapGet(this.<Map>, k)
+//   this.<Map> == nil, len(this.<Map>)          -> SafeMapIsNil(this.<Map>), SafeMapLen(this.<Map>)
+//   this.SafeX(this.<Map>, ...)                 -> unchanged                       (the safe readers take a *sync.Map, no copy)
+//   this.<Map> (any other use)                  -> SafeMapToMap(this.<Map>)        (a copy as a plain map; SafeMapView, a shared read-only one, for the market and currency tables)
+//   this.<Cache>[k], == nil, len, = m, whole    -> .Get(k), .IsNil(), .Len(), .Replace(m), .ToMap()   (SyncMap methods)
+//   this.<Box> = v, this.<Box>                  -> this.<Box>.Set(v), this.<Box>.Get()
+// goThreadSafeOptions, then gofmt's spacing again on a file it changed: a value that moves from the right of an assignment into the argument list of
+// `.Store(k, v)` sits one level deeper, where gofmt drops the blanks around `+` and `*`, and a line that changes length moves the trailing comments
+// aligned with it. CI rejects emitted Go that is not gofmt-clean (`--check-gofmt`).
+function goThreadSafeOptionsFormatted (content: string): string {
+    const converted = goThreadSafeOptions (content);
+    if (converted === content) { return content; }
+    return alignGoTrailingComments (goGofmtBinarySpacing (converted));
+}
+
+// a list built in place through its box (`F.Set(nil)`, `F.Set(make(...))`, then `F.Set(append(F.Get(), x))` per element) is two
+// goroutines appending to one backing array when the method runs concurrently, and shows readers a half-built list: the list
+// is built in a local and stored once
+function goSafeBoxListBuild (content: string): string {
+    const pattern = /^(\t+)this\.(\w+)\.Set\(nil\)\n\1if (\w+) != nil \{\n\1\tthis\.\2\.Set\((make\(\[\][^\n]*\))\)\n\1\tfor ([^\n]*) \{\n\1\t\tthis\.\2\.Set\(append\(this\.\2\.Get\(\), (\w+)\)\)\n\1\t\}\n\1\}\n/gm;
+    return content.replace (pattern, (_match, ind, field, source, make, loop, item) => {
+        const local = 'next' + field;
+        const elem = make.slice ('make('.length, make.indexOf (','));
+        return ind + 'var ' + local + ' ' + elem + '\n' + ind + 'if ' + source + ' != nil {\n' + ind + '\t' + local + ' = ' + make + '\n' + ind + '\tfor ' + loop + ' {\n' + ind + '\t\t' + local + ' = append(' + local + ', ' + item + ')\n' + ind + '\t}\n' + ind + '}\n' + ind + 'this.' + field + '.Set(' + local + ')\n';
+    });
+}
+
+function goThreadSafeOptions (content: string): string {
+    return goSafeBoxListBuild (goThreadSafeOptionsCore (content));
+}
+
+function goThreadSafeOptionsCore (content: string): string {
+    // an order book guards its own fields: `book['nonce'] = undefined` goes through its method
+    content = content.replace (/^([ \t]*\w+)\.Fields\(\)\.(Nonce|Timestamp|Datetime) = nil$/gm, '$1.Clear$2()');
+    if (!new RegExp ('\\.(?:(?:' + GO_SAFE_FIELD_NAMES + ')\\b|GetOptions\\(\\)\\[)').test (content)) { return content; }
+    // the sync.Map functions live in package ccxt
+    const pkg = (/^package ccxt$/m).test (content) ? '' : 'ccxt.';
+    // 1. the statements that write: `this.F[k] = v` and `this.F = v`, at the start of a line
+    const statement = new RegExp ('^([ \\t]*)((?:' + GO_SAFE_RECEIVERS + ')\\.(' + GO_SAFE_FIELD_NAMES + '))(?=\\[| = |, _ = )', 'gm');
+    let out = '';
+    let last = 0;
+    let match: RegExpExecArray | null;
+    while ((match = statement.exec (content)) !== null) {
+        const kind = GO_SAFE_FIELDS[match[3]];
+        let at = match.index + match[0].length;
+        let key: string | undefined;
+        if (content[at] === '[') {
+            const close = goClosingBracket (content, at);
+            if (close === -1) { continue; }
+            key = content.slice (at + 1, close - 1);
+            at = close;
+        }
+        // `this.F, _ = v.(map[string]any)`: the whole dictionary assigned from a boxed one
+        const asserted = (key === undefined) && content.startsWith (', _ = ', at);
+        if (asserted) { at += 3; }
+        if (!content.startsWith (' = ', at)) { continue; }  // an indexed read that opens a statement
+        if ((key !== undefined) && (kind === 'box')) { continue; }
+        const [ codeEnd, lineEnd ] = goStatementEnd (content, at + 3);
+        let value = content.slice (at + 3, codeEnd);
+        if (asserted) {
+            if (!value.endsWith ('.(map[string]any)')) { continue; }
+            value = value.slice (0, -('.(map[string]any)').length);
+        }
+        let written = '';
+        if (key !== undefined) { written = match[2] + '.Store(' + key + ', ' + value + ')'; } else if (kind === 'map') { written = pkg + 'SafeMapReplace(' + match[2] + ', ' + value + ')'; } else { written = match[2] + ((kind === 'box') ? '.Set(' : '.Replace(') + value + ')'; }
+        out += content.slice (last, match.index) + match[1] + written + content.slice (codeEnd, lineEnd);
+        last = lineEnd;
+        statement.lastIndex = lineEnd;
+    }
+    out += content.slice (last);
+    // an option written through the interface view (the test harness holds an ICoreExchange): GetOptions () answers a copy
+    const viewWrite = /^([ \t]*\w+)\.GetOptions\(\)(?=\[)/gm;
+    let written = '';
+    last = 0;
+    while ((match = viewWrite.exec (out)) !== null) {
+        const open = match.index + match[0].length;
+        const close = goClosingBracket (out, open);
+        if ((close === -1) || !out.startsWith (' = ', close)) { continue; }
+        const [ codeEnd, lineEnd ] = goStatementEnd (out, close + 3);
+        written += out.slice (last, match.index) + match[1] + '.SetOption(' + out.slice (open + 1, close - 1) + ', ' + out.slice (close + 3, codeEnd) + ')' + out.slice (codeEnd, lineEnd);
+        last = lineEnd;
+        viewWrite.lastIndex = lineEnd;
+    }
+    out = written + out.slice (last);
+    // 2. the helper spellings of a write
+    const mapNames = Object.keys (GO_SAFE_FIELDS).filter ((name) => GO_SAFE_FIELDS[name] !== 'box').join ('|');
+    out = out.replace (new RegExp ('\\b(?:ccxt\\.)?AddElementToObject\\(((?:' + GO_SAFE_RECEIVERS + ')\\.(?:' + mapNames + ')), ', 'g'), '$1.Store(');
+    out = out.replace (new RegExp ('\\bdelete\\(((?:' + GO_SAFE_RECEIVERS + ')\\.(?:' + mapNames + ')), ', 'g'), '$1.Delete(');
+    // 3. every remaining use is a read: collect the edits, then apply them in one go (a key may hold another read)
+    const edits: [ number, number, string ][] = [];  // [ from, to, replacement ]
+    const use = new RegExp ('\\b(?:' + GO_SAFE_RECEIVERS + ')\\.(' + GO_SAFE_FIELD_NAMES + ')\\b', 'g');
+    while ((match = use.exec (out)) !== null) {
+        const start = match.index;
+        const end = start + match[0].length;
+        const before = out[start - 1];
+        if ((before === '&') || (before === '.') || (before === '"')) { continue; }
+        const rest = out.slice (end, end + 12);
+        if (GO_SAFE_METHODS.test (rest) || (out[end] === '(')) { continue; }
+        const isMap = GO_SAFE_FIELDS[match[1]] === 'map';
+        // already the argument of one of the sync.Map functions, or of a safe reader: both take the *sync.Map itself
+        if (isMap && (out[end] !== '[') && /\b(?:SafeMap(?:Get|IsNil|Len|Replace|ToMap|View|Store)|Safe(?:Value|String|Integer|Int64|Number|Float|Bool|Dict|List|Timestamp)\w*)\($/.test (out.slice (Math.max (0, start - 40), start))) { continue; }
+        if (GO_SAFE_FIELDS[match[1]] === 'box') {
+            edits.push ([ end, end, '.Get()' ]);
+            continue;
+        }
+        if (out[end] === '[') {
+            const close = goClosingBracket (out, end);
+            if (close === -1) { continue; }
+            const lineStart = out.lastIndexOf ('\n', start) + 1;
+            const twoValues = /(?:^|[\s;{(])[\w.*]+, [\w.*]+ :?= $/.test (out.slice (lineStart, start)) && (out[close] !== '.') && (out[close] !== '[');
+            if (twoValues) {
+                edits.push ([ end, end + 1, '.Load(' ]);
+            } else if (isMap) {
+                edits.push ([ start, start, pkg + 'SafeMapGet(' ]);
+                edits.push ([ end, end + 1, ', ' ]);
+            } else {
+                edits.push ([ end, end + 1, '.Get(' ]);
+            }
+            edits.push ([ close - 1, close, ')' ]);
+        } else if (rest.startsWith (' == nil')) {
+            if (isMap) {
+                edits.push ([ start, start, pkg + 'SafeMapIsNil(' ]);
+                edits.push ([ end, end + 7, ')' ]);
+            } else { edits.push ([ end, end + 7, '.IsNil()' ]); }
+        } else if (rest.startsWith (' != nil')) {
+            if (isMap) {
+                edits.push ([ start, start, '!' + pkg + 'SafeMapIsNil(' ]);
+                edits.push ([ end, end + 7, ')' ]);
+            } else {
+                edits.push ([ start, start, '!' ]);
+                edits.push ([ end, end + 7, '.IsNil()' ]);
+            }
+        } else if ((out[end] === ')') && (start >= 4) && (out.slice (start - 4, start) === 'len(') && !(/\w/).test (out[start - 5] || '')) {
+            if (isMap) {
+                edits.push ([ start - 4, start, pkg + 'SafeMapLen(' ]);
+            } else {
+                edits.push ([ start - 4, start, '' ]);
+                edits.push ([ end, end + 1, '.Len()' ]);
+            }
+        } else if (isMap) {
+            // the market and currency tables are read as a whole on hot paths: one shared read-only view instead of a copy per read
+            edits.push ([ start, start, pkg + (GO_SAFE_VIEWED_FIELDS.includes (match[1]) ? 'SafeMapView(' : 'SafeMapToMap(') ]);
+            edits.push ([ end, end, ')' ]);
+        } else if (/\bSafe(?:Value|String|Integer|Int64|Number|Float|Bool|Dict|List|Timestamp)\w*\($/.test (out.slice (Math.max (0, start - 40), start))) {
+            edits.push ([ start, start, '&' ]);
+        } else {
+            edits.push ([ end, end, '.ToMap()' ]);
+        }
+    }
+    if (edits.length === 0) { return out; }
+    edits.sort ((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+    const parts: string[] = [];
+    last = 0;
+    for (const [ from, to, replacement ] of edits) {
+        parts.push (out.slice (last, from), replacement);
+        last = to;
+    }
+    parts.push (out.slice (last));
+    return parts.join ('');
+}
+
+function goThreadSafeOptionsSelfTest (): string[] {
+    const problems: string[] = [];
+    const check = (src: string, expected: string) => {
+        const got = goThreadSafeOptions (src);
+        if (got !== expected) { problems.push ('go thread-safe options: ' + JSON.stringify (src) + ' -> ' + JSON.stringify (got) + ', expected ' + JSON.stringify (expected)); }
+        if (goThreadSafeOptions (got) !== got) { problems.push ('go thread-safe options: not idempotent on ' + JSON.stringify (src)); }
+    };
+    check ('\tthis.Options["a"] = 1\n', '\tthis.Options.Store("a", 1)\n');
+    check ('\tthis.Symbols = nil\n\tif m != nil {\n\t\tthis.Symbols = make([]string, 0, len(m))\n\t\tfor k := range m {\n\t\t\tthis.Symbols = append(this.Symbols, k)\n\t\t}\n\t}\n', '\tvar nextSymbols []string\n\tif m != nil {\n\t\tnextSymbols = make([]string, 0, len(m))\n\t\tfor k := range m {\n\t\t\tnextSymbols = append(nextSymbols, k)\n\t\t}\n\t}\n\tthis.Symbols.Set(nextSymbols)\n');
+    // gofmt spacing of a value that moved into an argument list, and of the trailing comments on the lines around it
+    const formatted = goThreadSafeOptionsFormatted ('package ccxt\n\nfunc (this *X) f(now int64) {\n\tthis.Options["expires"] = now + (1000*60)*60 // an hour\n\tthis.g()                                 // next\n}\n');
+    const formattedExpected = 'package ccxt\n\nfunc (this *X) f(now int64) {\n\tthis.Options.Store("expires", now+(1000*60)*60) // an hour\n\tthis.g()                                        // next\n}\n';
+    if (formatted !== formattedExpected) { problems.push ('go thread-safe options formatted: ' + JSON.stringify (formatted) + ', expected ' + JSON.stringify (formattedExpected)); }
+    check ('\tthis.Options["a"] = this.Options["b"] // c\n\tx()\n', '\tthis.Options.Store("a", ccxt.SafeMapGet(this.Options, "b")) // c\n\tx()\n');
+    check ('\tthis.Options[m["k]"].(string)] = map[string]any{\n\t\t"a": "// x",\n\t}\n\ty()\n', '\tthis.Options.Store(m["k]"].(string), map[string]any{\n\t\t"a": "// x",\n\t})\n\ty()\n');
+    check ('\tthis.Options = this.Extend(this.Options, o)\n', '\tccxt.SafeMapReplace(this.Options, this.Extend(ccxt.SafeMapToMap(this.Options), o))\n');
+    check ('\tccxt.AddElementToObject(this.Options, "a", 1)\n\tdelete(this.Options, k)\n', '\tthis.Options.Store("a", 1)\n\tthis.Options.Delete(k)\n');
+    check ('\tif this.Options["a"] == nil {\n\t\tv, _ = this.Options["a"].(map[string]any)\n\t}\n', '\tif ccxt.SafeMapGet(this.Options, "a") == nil {\n\t\tv, _ = ccxt.SafeMapGet(this.Options, "a").(map[string]any)\n\t}\n');
+    check ('\tx := this.SafeInteger(this.Options, "a", 0) + this.OptionsX + other.Options["a"]\n', '\tx := this.SafeInteger(this.Options, "a", 0) + this.OptionsX + other.Options["a"]\n');
+    check ('\tx := this.SafeString(this.Options["a"], k)\n', '\tx := this.SafeString(ccxt.SafeMapGet(this.Options, "a"), k)\n');
+    check ('\tif sourceExchange.Options[h] != nil {\n\t}\n', '\tif ccxt.SafeMapGet(sourceExchange.Options, h) != nil {\n\t}\n');
+    check ('\tthis.Markets = this.IndexBy(v, "symbol")\n\tthis.Markets_by_id = nil\n', '\tccxt.SafeMapReplace(this.Markets, this.IndexBy(v, "symbol"))\n\tccxt.SafeMapReplace(this.Markets_by_id, nil)\n');
+    check ('\tm, _ := this.Markets[s].(map[string]any)\n\tx := this.Markets_by_id[this.Options["k"].(string)]\n', '\tm, _ := ccxt.SafeMapGet(this.Markets, s).(map[string]any)\n\tx := ccxt.SafeMapGet(this.Markets_by_id, ccxt.SafeMapGet(this.Options, "k").(string))\n');
+    check ('\tif _, ok := this.Markets_by_id[id]; ok {\n\t}\n\t_, known = this.Markets_by_id[*marketId]\n', '\tif _, ok := this.Markets_by_id.Load(id); ok {\n\t}\n\t_, known = this.Markets_by_id.Load(*marketId)\n');
+    check ('\tif this.Markets == nil || this.Markets_by_id != nil && len(this.Currencies) > 0 {\n\t}\n', '\tif ccxt.SafeMapIsNil(this.Markets) || !ccxt.SafeMapIsNil(this.Markets_by_id) && ccxt.SafeMapLen(this.Currencies) > 0 {\n\t}\n');
+    check ('\tfor k := range this.Markets {\n\t}\n\tx := this.Keysort(this.Currencies)\n', '\tfor k := range ccxt.SafeMapView(this.Markets) {\n\t}\n\tx := this.Keysort(ccxt.SafeMapView(this.Currencies))\n');
+    check ('\tthis.Symbols = append(this.Symbols, k)\n\tthis.Codes = sourceExchange.Codes\n\tif this.Ids == nil {\n\t}\n', '\tthis.Symbols.Set(append(this.Symbols.Get(), k))\n\tthis.Codes.Set(sourceExchange.Codes.Get())\n\tif this.Ids.Get() == nil {\n\t}\n');
+    check ('\tthis.Currencies[c] = v\n\tr := this.CurrenciesMap[c]\n\tthis.MarketsLoading = true\n', '\tthis.Currencies.Store(c, v)\n\tr := this.CurrenciesMap.Get()[c]\n\tthis.MarketsLoading = true\n');
+    check ('\tthis.Tickers[*symbol] = t\n\tvar c ccxt.WsArrayCache = this.Trades[symbol]\n\tif !(this.Orderbooks[symbol.(string)] != nil) {\n\t}\n\tdelete(this.Tickers, s)\n', '\tthis.Tickers.Store(*symbol, t)\n\tvar c ccxt.WsArrayCache = this.Trades.Get(symbol)\n\tif !(this.Orderbooks.Get(symbol.(string)) != nil) {\n\t}\n\tthis.Tickers.Delete(s)\n');
+    check ('\tthis.Balance, _ = this.SafeBalance(this.Balance).(map[string]any)\n\tclient.Resolve(this.Balance, h)\n\tthis.Ohlcvs[s][tf] = x\n', '\tccxt.SafeMapReplace(this.Balance, this.SafeBalance(ccxt.SafeMapToMap(this.Balance)))\n\tclient.Resolve(ccxt.SafeMapToMap(this.Balance), h)\n\tthis.Ohlcvs.Get(s)[tf] = x\n');
+    check ('\torderbook.Fields().Nonce = nil\n\tx := orderbook.Fields().Nonce\n', '\torderbook.ClearNonce()\n\tx := orderbook.Fields().Nonce\n');
+    check ('\texchange.GetOptions()["uta"] = false // c\n\tx := exchange.GetOptions()["uta"]\n', '\texchange.SetOption("uta", false) // c\n\tx := exchange.GetOptions()["uta"]\n');
+    check ('\texchange.Options["lastNonce"] = seed\n\tAssert(!IsEqual(exchange2.Markets, nil))\n', '\texchange.Options.Store("lastNonce", seed)\n\tAssert(!IsEqual(ccxt.SafeMapView(exchange2.Markets), nil))\n');
+    return problems;
 }
 
 // `x := rN.Value` of a receive whose element type the go-chan3 table or a typed endpoint stub fixes:
@@ -11654,7 +11937,7 @@ ${constStatements.join('\n')}
             const file = this.baseFileNilCompares (fileHeader + '\n' + structDef + methods + shims);
             // this is the one generated .go write that does not go through
             const stringReturns = { 'PadHexAddress': [ 'return ""', 'return "000000000000000000000000" + stripped' ], 'PadHexToEven': [ 'return ""', 'return "0" + hex', 'return hex' ], 'HexToRlpBytes': [ 'return ""', 'return this.PadHexToEven(h[i:])', 'return ""' ], 'RlpEncodeBytes': [ 'return "80"', 'return hex', 'return this.IntToBase16(128+byteLength) + hex', 'return this.IntToBase16(183+lengthOfLength) + lengthHex + hex' ], 'ShortenSlug': [ 'return strings.ToUpper(joined)' ], 'NormalizeTagKey': [ 'return s' ], 'SlugToMarketSymbol': [ 'return marketPart', 'return eventPart + "_" + marketPart' ], 'SlugToOutcomeSymbol': [ 'return this.SlugToMarketSymbol(eventSlug, marketSlug) + ":" + label' ], 'RlpEncodeList': [ 'return this.IntToBase16(192+byteLength) + concatenated', 'return this.IntToBase16(247+lengthOfLength) + lengthHex + concatenated' ], 'IntToRlpHex': [ 'return ""', 'return hex' ] };
-            fs.writeFileSync (goPredictionBase, goRetypeStringReturns (goGofmtLayout (goLateNativeSafeMapTypedReads (goPredictionBase, goLateNativeSafeListTypedReads (goPredictionBase, goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goSettledAnyLocalNilCompares (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file)))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports))))), 'PredictionExchange', stringReturns));
+            fs.writeFileSync (goPredictionBase, goThreadSafeOptionsFormatted (goRetypeStringReturns (goGofmtLayout (goLateNativeSafeMapTypedReads (goPredictionBase, goLateNativeSafeListTypedReads (goPredictionBase, goTypedStrNativeStringHelpers (goPredictionBase, this.declareBaseFileStdlibImports ((alignGoTrailingComments (goStdlibStringHelpers (goJoinStringLocals (goRetypeStringReturns (goGofmtSplicedText (goGofmtNestedParens (goBaseNativePasses (goListTypedOfLiteral (goSafeListSliceReads (goSettledAnyLocalNilCompares (goChan3Pass (goErrValuePass (guardMultiSendCores (normalizeGoFileHeader (file)))))))))), 'PredictionExchange', stringReturns))))), baseFile.stdlibImports))))), 'PredictionExchange', stringReturns)));
             log.green ('Transpiled prediction base methods to', (goPredictionBase as any).yellow)
         }
     }
@@ -12991,6 +13274,7 @@ async function runMain () {
     if (process.argv.includes ('--self-test')) {
         const problems = [
             [ 'late typed map row reads: ', goLateTypedMapRowReadsCheck ],
+            goThreadSafeOptionsSelfTest,
             goTypedArithSelfTest, goIntegralArithmeticSelfTest, [ '', goDerefWrapSelfTest ], [ '', goParamNilSelfTest ],
             [ '', goBoxedPointerSelfTest ], [ '', goTypedNilSelfTest ], [ '', goProvenParamNilSelfTest ], [ '', goAnyLocalNilSelfTest ], [ '', goStrPtrLocalSelfTest ],
             [ '', goStringLiteralSelfTest ], [ '', goSafeBoolLiteralSelfTest ], [ '', goSliceIndexSelfTest ],

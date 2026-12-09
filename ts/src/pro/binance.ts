@@ -217,11 +217,16 @@ export default class binance extends binanceRest {
     }
 
     requestId (url: string): int {
-        const options: Dict = this.safeDict (this.options, 'requestId', {});
-        const previousValue = this.safeInteger (options, url, 0);
+        // called concurrently in the threaded languages: reading the counter and storing its
+        // successor is one step, and the stored dictionary is replaced, never written in place
+        this.lockId ();
+        const previousIds: Dict = this.safeDict (this.options, 'requestId', {});
+        const previousValue = this.safeInteger (previousIds, url, 0);
         const newValue = this.sum (previousValue, 1);
+        const options: Dict = this.extend (previousIds, {});
         options[url] = newValue;
         this.options['requestId'] = options;
+        this.unlockId ();
         return newValue;
     }
 
@@ -230,33 +235,49 @@ export default class binance extends binanceRest {
     }
 
     stream (type: Str, subscriptionHash: Str, numSubscriptions: Int = 1): string {
-        const streamBySubscriptionsHash: Dict = this.safeDict (this.options, 'streamBySubscriptionsHash', {});
-        let stream = this.safeString (streamBySubscriptionsHash, subscriptionHash);
+        // called concurrently in the threaded languages: a hash that has no stream yet gets one between lockId () and
+        // unlockId (), where the dictionaries stored in the options are replaced, never written in place, and nothing throws
+        const assignedStreams: Dict = this.safeDict (this.options, 'streamBySubscriptionsHash', {});
+        let stream = this.safeString (assignedStreams, subscriptionHash);
         if (stream === undefined) {
+            let limitReached = false;
+            this.lockId ();
+            // read again: another thread may have assigned it while this one waited for the lock
+            const previousStreams: Dict = this.safeDict (this.options, 'streamBySubscriptionsHash', {});
+            const existingIndex = this.safeInteger (previousStreams, subscriptionHash, -1);
             const previousStreamIndex = this.safeInteger (this.options, 'streamIndex', -1);
             const streamLimits = this.safeDict (this.options, 'streamLimits');
             const streamLimit = this.safeInteger (streamLimits, type, 50);
             const streamIndex = previousStreamIndex + 1;
-            const normalizedIndex = streamIndex % streamLimit;
-            this.options['streamIndex'] = streamIndex;
+            const newIndex = streamIndex % streamLimit;
+            // the stored index is below the limit already: the modulo only keeps both branches of the choice below the same type
+            const reusedIndex = existingIndex % streamLimit;
+            const normalizedIndex = (existingIndex < 0) ? newIndex : reusedIndex;
+            if (existingIndex < 0) {
+                this.options['streamIndex'] = streamIndex;
+                const newStream = this.numberToString (normalizedIndex);
+                if (subscriptionHash !== undefined) {
+                    const streamBySubscriptionsHash: Dict = this.extend (previousStreams, {});
+                    streamBySubscriptionsHash[subscriptionHash] = newStream;
+                    this.options['streamBySubscriptionsHash'] = streamBySubscriptionsHash;
+                }
+                const previousSubscriptions: Dict = this.safeDict (this.options, 'numSubscriptionsByStream', {});
+                const subscriptionsByStream = this.safeInteger (previousSubscriptions, newStream, 0);
+                const newNumSubscriptions = subscriptionsByStream + numSubscriptions;
+                const subscriptionLimitByStream = this.safeInteger (this.options['subscriptionLimitByStream'], type, 200);
+                if (newNumSubscriptions > subscriptionLimitByStream) {
+                    limitReached = true;
+                } else {
+                    const numSubscriptionsByStream: Dict = this.extend (previousSubscriptions, {});
+                    numSubscriptionsByStream[newStream] = newNumSubscriptions;
+                    this.options['numSubscriptionsByStream'] = numSubscriptionsByStream;
+                }
+            }
             stream = this.numberToString (normalizedIndex);
-            if (subscriptionHash !== undefined) {
-                streamBySubscriptionsHash[subscriptionHash] = stream;
-                this.options['streamBySubscriptionsHash'] = streamBySubscriptionsHash;
-            }
-            const subscriptionsByStreams = this.safeDict (this.options, 'numSubscriptionsByStream');
-            if (subscriptionsByStreams === undefined) {
-                this.options['numSubscriptionsByStream'] = this.createSafeDictionary ();
-            }
-            const subscriptionsByStream = this.safeInteger (this.options['numSubscriptionsByStream'], stream, 0);
-            const newNumSubscriptions = subscriptionsByStream + numSubscriptions;
-            const subscriptionLimitByStream = this.safeInteger (this.options['subscriptionLimitByStream'], type, 200);
-            if (newNumSubscriptions > subscriptionLimitByStream) {
+            this.unlockId ();
+            if (limitReached) {
                 throw new BadRequest (this.id + ' reached the limit of subscriptions by stream. Increase the number of streams, or increase the stream limit or subscription limit by stream if the exchange allows.');
             }
-            const numSubscriptionsByStream: Dict = this.safeDict (this.options, 'numSubscriptionsByStream', {});
-            numSubscriptionsByStream[stream] = newNumSubscriptions;
-            this.options['numSubscriptionsByStream'] = numSubscriptionsByStream;
         }
         return stream;
     }
