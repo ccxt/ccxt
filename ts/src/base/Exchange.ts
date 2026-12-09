@@ -7835,7 +7835,7 @@ export class BaseExchange {
         const decadeNumbers = [ 2, 3 ];
         for (let i = 0; i < decadeNumbers.length; i++) {
             const decadeNumber = decadeNumbers[i];
-            const decadeString = decadeNumber.toString (); 
+            const decadeString = decadeNumber.toString ();
             const datePosition = symbol.indexOf ('-' + decadeString);
             if (datePosition >= 0) {
                 // temporary support for old future format (eg. -260101)
