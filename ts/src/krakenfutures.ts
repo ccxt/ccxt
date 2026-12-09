@@ -540,6 +540,7 @@ export default class krakenfutures extends Exchange {
                     },
                     'amount': {
                         'min': undefined,
+                        // the venue caps the position size, it has no per-order maximum
                         'max': this.safeNumber (market, 'maxPositionSize'),
                     },
                     'price': {
