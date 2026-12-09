@@ -7,7 +7,7 @@ import binanceRest from '../binance.js';
 import { Precise } from '../base/Precise.js';
 import { ChecksumError, ArgumentsRequired, AuthenticationError, BadRequest, ExchangeError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Balances, Bool, Dict, Int, Liquidation, Market, Num, FeeString, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
+import type { Balances, Bool, Dict, Int, List, Liquidation, Market, Num, FeeString, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
 import { rsa } from '../base/functions/rsa.js';
 import { eddsa } from '../base/functions/crypto.js';
 import Client from '../base/ws/Client.js';
@@ -5987,6 +5987,22 @@ export default class binance extends binanceRest {
             delete client.subscriptions[accountType];
             const error = new ExchangeError (this.id + ' user data event stream terminated ' + this.json (message));
             client.reject (error, accountType);
+        }
+    }
+
+    override handleListMessage (client: Client, message: List) {
+        // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
+        // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
+        const wrapper: Dict = { 'frames': message };
+        const frames = this.safeValue (wrapper, 'frames');
+        const first = this.safeDict (message, 0, {});
+        const event = this.safeString (first, 'e');
+        const tickerEvents = [ '1hTicker', '4hTicker', '1dTicker', '24hrTicker', '24hrMiniTicker' ];
+        if ((event === 'markPriceUpdate') || (event === 'markPrice')) {
+            this.handleMarkPrices (client, frames);
+        } else if (this.inArray (event, tickerEvents)) {
+            this.handleTickers (client, frames);
         }
     }
 

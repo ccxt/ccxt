@@ -86,6 +86,7 @@ impl crate::exchange_generated::ExchangeBase for Binance {
                 "fetch_trades_ws" => crate::types::IntoRaw::into_raw(self.fetch_trades_ws(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "get_stock_unified_symbol" => crate::Value::from(self.get_stock_unified_symbol(args.get(0).and_then(crate::Value::as_text).as_deref(), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
                 "get_stock_ws_url" => self.get_stock_ws_url(&args[..].iter().collect::<Vec<_>>()),
+                "handle_list_message" => { self.handle_list_message(args.get(0).cloned().unwrap_or(crate::Value::Null), match args.get(1) { Some(crate::Value::Arr(__a)) => std::sync::Arc::clone(__a), _ => Default::default() }); crate::Value::Null },
                 "handle_message" => { self.handle_message(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
                 "handle_order_book_message" => self.handle_order_book_message(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).unwrap_or(&crate::Value::Null), &mut <Option<crate::pro::order_book::Book>>::from(args.get(2).cloned().unwrap_or(crate::Value::Null))),
                 "handle_subscription_status" => self.handle_subscription_status(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)),
@@ -6639,7 +6640,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         self.set_positions_cache(client.as_value(), type_var.as_deref().unwrap_or_default(), &[Value::from(&symbolsNormalized), isPortfolioMargin.map_or(Value::Null, Value::Bool)]);
         let fetchPositionsSnapshot: Option<bool> = self.handle_option(Value::Str("watchPositions".into()), Value::Str("fetchPositionsSnapshot".into()), &[Value::Bool(true)]).as_bool();
         let awaitPositionsSnapshot: Option<bool> = self.handle_option(Value::Str("watchPositions".into()), Value::Str("awaitPositionsSnapshot".into()), &[Value::Bool(true)]).as_bool();
-        let cache: Option<crate::pro::cache::Cache> = self.positionsByType.at(&type_var);
+        let cache: Option<crate::pro::cache::Cache> = self.positionsByType.lookup(&type_var);
         if (fetchPositionsSnapshot == Some(true)) && (awaitPositionsSnapshot == Some(true)) && (cache.is_none()) {
             let snapshot: Option<crate::pro::cache::Cache> = crate::exchange_stubs::ws_await_flight(&client.future(Value::Str(format!("{}{}", type_var.as_deref().unwrap_or("null"), ":fetchPositionsSnapshot").into()))).await.into();
             return Value::Arr(self.filter_by_symbols_since_limit(&snapshot, &symbolsNormalized, since, limit, &[Value::Bool(true)]));
@@ -7481,6 +7482,26 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             client.remove_subscription(accountType.as_deref());
             let error: crate::ExchangeError = crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " user data event stream terminated ").into()), json_stringify(message)));
             client.reject(error, accountType.as_deref());
+        }
+}
+
+    pub fn handle_list_message(&mut self, mut client: Value, message: crate::value::List) {
+        // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
+        // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
+        let wrapper: indexmap::IndexMap<String, Value> = ({
+            let mut m = indexmap::IndexMap::new();
+                m.insert("frames".to_string(), Value::from(&message));
+            m
+        });
+        let frames: Value = self.safe_value_k(&wrapper, "frames", &[]);
+        let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = message.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
+        let event: Option<String> = self.safe_string_k_opt(&first, "e", &[]);
+        let tickerEvents: crate::value::List = std::sync::Arc::new(vec![Value::Str("1hTicker".into()), Value::Str("4hTicker".into()), Value::Str("1dTicker".into()), Value::Str("24hrTicker".into()), Value::Str("24hrMiniTicker".into())]);
+        if (event.as_deref() == Some("markPriceUpdate")) || (event.as_deref() == Some("markPrice")) {
+            self.handle_mark_prices(&client, frames);
+        }  else if self.in_array(&event, &tickerEvents) {
+            self.handle_tickers(&client, frames);
         }
 }
 

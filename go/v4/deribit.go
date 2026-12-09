@@ -4326,26 +4326,31 @@ func (this *Deribit) ParseTransfer(transfer map[string]any, optionalArgs ...any)
 	var account *string = this.SafeString(transfer, "other_side")
 	var direction *string = this.SafeString(transfer, "direction")
 	var currencyId *string = this.SafeString(transfer, "currency")
-	var literal315515 map[string]any = map[string]any{
-		"info":      transfer,
-		"id":        this.SafeString(transfer, "id"),
-		"status":    this.ParseTransferStatus(status),
-		"amount":    this.SafeNumber(transfer, "amount"),
-		"currency":  this.SafeCurrencyCode(currencyId, currency),
-		"timestamp": timestamp,
-		"datetime":  this.Iso8601(timestamp),
-	}
-	if direction == nil || *direction != "payment" {
-		literal315515["fromAccount"] = account
-	} else {
-		literal315515["fromAccount"] = nil
-	}
+	var fromAccount *string = nil
+	var toAccount *string = nil
 	if direction != nil && *direction == "payment" {
-		literal315515["toAccount"] = account
+		toAccount = account
 	} else {
-		literal315515["toAccount"] = nil
+		fromAccount = account
 	}
-	return TransferEntryFromMap(literal315515)
+	var literal316215 map[string]any = map[string]any{
+		"info":        transfer,
+		"id":          this.SafeString(transfer, "id"),
+		"status":      this.ParseTransferStatus(status),
+		"amount":      this.SafeNumber(transfer, "amount"),
+		"currency":    this.SafeCurrencyCode(currencyId, currency),
+		"fromAccount": nil,
+		"toAccount":   nil,
+		"timestamp":   timestamp,
+		"datetime":    this.Iso8601(timestamp),
+	}
+	if fromAccount != nil {
+		literal316215["fromAccount"] = *fromAccount
+	}
+	if toAccount != nil {
+		literal316215["toAccount"] = *toAccount
+	}
+	return TransferEntryFromMap(literal316215)
 }
 func (this *Deribit) ParseTransferStatus(status *string) *string {
 	var statuses map[string]any = map[string]any{
@@ -4608,11 +4613,11 @@ func (this *Deribit) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRa
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes333819 []any = r1.Value
-		if retRes333819 == nil {
+		var retRes334519 []any = r1.Value
+		if retRes334519 == nil {
 			ch <- AsyncResult[[]FundingRateHistory]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes333819)}
+			ch <- AsyncResult[[]FundingRateHistory]{Value: FundingRateHistoriesFromList(retRes334519)}
 		}
 		return nil
 	}
@@ -4783,11 +4788,11 @@ func (this *Deribit) fetchLiquidationsBody(ch chan AsyncResult[[]Liquidation], s
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes345919 []any = r1.Value
-		if retRes345919 == nil {
+		var retRes346619 []any = r1.Value
+		if retRes346619 == nil {
 			ch <- AsyncResult[[]Liquidation]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes345919)}
+			ch <- AsyncResult[[]Liquidation]{Value: LiquidationsFromList(retRes346619)}
 		}
 		return nil
 	}

@@ -468,7 +468,7 @@ impl crate::exchange::DerivedExchange for Xt {
         let marketId: Option<String> = self.safe_string_k_opt(order, "symbol", &[]);
         let resultId: Option<String> = self.safe_string_k_opt(order, "result", &[]);
         let orderPositionSide: Option<String> = self.safe_string_k_opt(order, "positionSide", &[]);
-        let marketType: String = (if (resultId.is_some()) || (orderPositionSide.is_some()) { "contract".to_string() } else { "spot".to_string() });
+        let marketType: String = (if ((resultId.is_some()) || (orderPositionSide.is_some())) { "contract".to_string() } else { "spot".to_string() });
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[Value::Null, Value::from(marketType.as_str())]);
         let symbol: Option<String> = self.safe_symbol(marketId.as_deref(), Some(&marketResolved), &[Value::Null, Value::from(marketType.as_str())]).as_str().map(str::to_owned);
         let timestamp: Option<i64> = self.safe_integer2(order, Value::Str("time".into()), Value::Str("createdTime".into()), &[]).as_i64();

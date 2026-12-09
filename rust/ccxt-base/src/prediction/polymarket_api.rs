@@ -627,9 +627,44 @@ impl Polymarket {
         self.call_method(Value::Str("data_public_get_v1_positions_combos".into()), optional_args).await
     }
 
+    /// Auto-generated wrapper for the `dataPublicGetV2Positions` implicit endpoint.
+    pub async fn data_public_get_v2_positions(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("data_public_get_v2_positions", optional_args).await
+    }
+
     /// Auto-generated wrapper for the `dataPublicGetValue` implicit endpoint.
     pub async fn data_public_get_value(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
         self.call_method_as("data_public_get_value", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `perpsPublicPostAccountInternalTransfer` implicit endpoint.
+    pub async fn perps_public_post_account_internal_transfer(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("perps_public_post_account_internal_transfer", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `rpcPublicPostCall` implicit endpoint.
+    pub async fn rpc_public_post_call(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("rpc_public_post_call", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `relayerPublicGetDeployed` implicit endpoint.
+    pub async fn relayer_public_get_deployed(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("relayer_public_get_deployed".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `relayerPublicGetV1AccountTransactionsParams` implicit endpoint.
+    pub async fn relayer_public_get_v1_account_transactions_params(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("relayer_public_get_v1_account_transactions_params", optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `relayerPrivateGetV1AccountTransactionsId` implicit endpoint.
+    pub async fn relayer_private_get_v1_account_transactions_id(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("relayer_private_get_v1_account_transactions_id".into()), optional_args).await
+    }
+
+    /// Auto-generated wrapper for the `relayerPrivatePostSubmit` implicit endpoint.
+    pub async fn relayer_private_post_submit(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("relayer_private_post_submit", optional_args).await
     }
 
     /// Auto-generated wrapper for the `combosPublicGetV1RfqComboMarkets` implicit endpoint.

@@ -413,8 +413,8 @@ impl Poloniex {
     }
 
     /// Auto-generated wrapper for the `swapPublicGetV3MarketOpenInterest` implicit endpoint.
-    pub async fn swap_public_get_v3_market_open_interest(&mut self, optional_args: &[&Value]) -> Value {
-        self.call_method(Value::Str("swap_public_get_v3_market_open_interest".into()), optional_args).await
+    pub async fn swap_public_get_v3_market_open_interest(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("swap_public_get_v3_market_open_interest", optional_args).await
     }
 
     /// Auto-generated wrapper for the `swapPublicGetV3MarketInsurance` implicit endpoint.

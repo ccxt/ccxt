@@ -545,6 +545,7 @@ class okx(Exchange, ImplicitAPI):
                         'affiliate/invitee/detail': {'cost': 1},
                         'affiliate/performance/summary': {'cost': 10 / 3},
                         'affiliate/invitee/list': {'cost': 10 / 3},
+                        'affiliate/invitee/relation': {'cost': 10 / 3},
                         'affiliate/link/list': {'cost': 10 / 3},
                         'affiliate/co-inviter/list': {'cost': 10 / 3},
                         'affiliate/sub-affiliate/list': {'cost': 10 / 3},
@@ -7400,7 +7401,7 @@ class okx(Exchange, ImplicitAPI):
             'info': data,
             'symbol': responseMarket['symbol'],
             # unified values are 'add'|'reduce'|'set'; ledger '6' is mapped above; pass through otherwise
-            'type': type['type'],
+            'type': type,
             'marginMode': 'isolated',
             'amount': self.parse_number(amount),
             'code': code,

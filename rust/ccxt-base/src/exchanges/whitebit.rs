@@ -2883,7 +2883,8 @@ impl Whitebit {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         // Fetch both currencies and fees data for comprehensive funding limits
-        let responses: Vec<crate::value::Dict> = crate::value::dict_rows(std::sync::Arc::new(vec![crate::types::IntoRaw::into_raw(self.fetch_currencies(Value::Null).await), self.v4_public_get_fee(&[&params]).await]));
+        let promises: crate::value::List = std::sync::Arc::new(vec![crate::types::IntoRaw::into_raw(self.fetch_currencies(Value::Null).await), self.v4_public_get_fee(&[&params]).await]);
+        let responses: Vec<crate::value::Dict> = crate::value::dict_rows(promises);
         let currenciesData: crate::value::Dict = responses.get(0).cloned().unwrap_or_default();
         let feesData: crate::value::Dict = responses.get(1).cloned().unwrap_or_default();
         //
@@ -4132,7 +4133,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
         // Fetch both open and closed orders in parallel
-        let openOrdersclosedOrdersVariable: Vec<Value> = vec![crate::types::IntoRaw::into_raw(self.fetch_open_orders(symbol.as_str(), since, limit, Value::from(&params)).await), crate::types::IntoRaw::into_raw(self.fetch_closed_orders(symbol.as_str(), since, limit, Value::Dict(params)).await)];
+        let mut promises: crate::value::List = std::sync::Arc::new(vec![crate::types::IntoRaw::into_raw(self.fetch_open_orders(symbol.as_str(), since, limit, Value::from(&params)).await), crate::types::IntoRaw::into_raw(self.fetch_closed_orders(symbol.as_str(), since, limit, Value::Dict(params)).await)]);
+        let openOrdersclosedOrdersVariable: Vec<Value> = promises.to_vec();
         let openOrders: crate::value::List = (if let Some(Value::Arr(__l)) = openOrdersclosedOrdersVariable.get(0) { std::sync::Arc::clone(__l) } else { Default::default() });
         let closedOrders: crate::value::List = (if let Some(Value::Arr(__l)) = openOrdersclosedOrdersVariable.get(1) { std::sync::Arc::clone(__l) } else { Default::default() });
         let allOrders: crate::value::List = self.array_concat_t(&openOrders, &closedOrders);

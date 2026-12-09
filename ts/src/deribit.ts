@@ -3153,14 +3153,21 @@ export default class deribit extends Exchange {
         const account = this.safeString (transfer, 'other_side');
         const direction = this.safeString (transfer, 'direction');
         const currencyId = this.safeString (transfer, 'currency');
+        let fromAccount: Str = undefined;
+        let toAccount: Str = undefined;
+        if (direction === 'payment') {
+            toAccount = account;
+        } else {
+            fromAccount = account;
+        }
         return {
             'info': transfer,
             'id': this.safeString (transfer, 'id'),
             'status': this.parseTransferStatus (status),
             'amount': this.safeNumber (transfer, 'amount'),
             'currency': this.safeCurrencyCode (currencyId, currency),
-            'fromAccount': direction !== 'payment' ? account : undefined,
-            'toAccount': direction === 'payment' ? account : undefined,
+            'fromAccount': fromAccount,
+            'toAccount': toAccount,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
         };

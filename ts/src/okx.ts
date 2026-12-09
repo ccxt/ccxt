@@ -521,6 +521,7 @@ export default class okx extends Exchange {
                         'affiliate/invitee/detail': { 'cost': 1 } as Endpoint<Dict>,
                         'affiliate/performance/summary': { 'cost': 10 / 3 } as Endpoint<Dict>,
                         'affiliate/invitee/list': { 'cost': 10 / 3 } as Endpoint<Dict>,
+                        'affiliate/invitee/relation': { 'cost': 10 / 3 } as Endpoint<Dict>,
                         'affiliate/link/list': { 'cost': 10 / 3 } as Endpoint<Dict>,
                         'affiliate/co-inviter/list': { 'cost': 10 / 3 } as Endpoint<Dict>,
                         'affiliate/sub-affiliate/list': { 'cost': 10 / 3 } as Endpoint<Dict>,
@@ -7859,7 +7860,7 @@ export default class okx extends Exchange {
             'info': data,
             'symbol': responseMarket['symbol'],
             // unified values are 'add'|'reduce'|'set'; ledger '6' is mapped above; pass through otherwise
-            'type': type as MarginModification['type'],
+            'type': type as any,
             'marginMode': 'isolated',
             'amount': this.parseNumber (amount),
             'code': code,

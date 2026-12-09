@@ -2995,14 +2995,20 @@ class deribit(Exchange, ImplicitAPI):
         account = self.safe_string(transfer, 'other_side')
         direction = self.safe_string(transfer, 'direction')
         currencyId = self.safe_string(transfer, 'currency')
+        fromAccount = None
+        toAccount = None
+        if direction == 'payment':
+            toAccount = account
+        else:
+            fromAccount = account
         return {
             'info': transfer,
             'id': self.safe_string(transfer, 'id'),
             'status': self.parse_transfer_status(status),
             'amount': self.safe_number(transfer, 'amount'),
             'currency': self.safe_currency_code(currencyId, currency),
-            'fromAccount': direction != account if 'payment' else None,
-            'toAccount': direction == account if 'payment' else None,
+            'fromAccount': fromAccount,
+            'toAccount': toAccount,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
         }

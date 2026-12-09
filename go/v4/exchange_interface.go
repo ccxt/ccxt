@@ -185,6 +185,7 @@ type IBaseExchange interface {
 	GetLast_response_headers() map[string]any
 	GetLastResponseHeaders() map[string]any
 	GetReturnResponseHeaders() bool
+	GetPrecisionMode() int
 	SetReturnResponseHeaders(val bool)
 	GetHas() map[string]any
 	GetId() string
@@ -245,6 +246,7 @@ type ICoreExchange interface {
 	SetFetchHistoryCacheSize(size int)
 	GetFetchCache() []map[string]any
 	GetReturnResponseHeaders() bool
+	GetPrecisionMode() int
 	SetReturnResponseHeaders(val bool)
 	GetHas() map[string]any
 	GetId() string

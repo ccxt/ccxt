@@ -195,6 +195,10 @@ func (this *BaseExchange) GetReturnResponseHeaders() bool {
 	return this.ReturnResponseHeaders
 }
 
+func (this *BaseExchange) GetPrecisionMode() int {
+	return this.PrecisionMode
+}
+
 func (this *BaseExchange) SetReturnResponseHeaders(val bool) {
 	this.ReturnResponseHeaders = val
 }

@@ -3116,7 +3116,7 @@ public class Predictfun extends PredictfunApi
      * @param {bool} isYieldBearing whether the market settles through the yield bearing exchange
      * @returns {string} the contract address on the active chain
      */
-    public String conditionalTokensAddress(Boolean isNegRisk, Boolean isYieldBearing)
+    public String conditionalTokensAddress(Object isNegRisk, Object isYieldBearing)
     {
         Long chainIdValue = this.safeInteger(this.options, "chainId", 56);
         Map<String, Object> tokens = this.safeDict(this.options, "conditionalTokens", new HashMap<String, Object>() {{}});

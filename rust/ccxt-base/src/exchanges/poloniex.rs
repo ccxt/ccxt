@@ -750,6 +750,31 @@ impl crate::exchange::DerivedExchange for Poloniex {
 
     None
 }
+    fn parse_open_interest(&self, interest: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
+        //
+        //    {
+        //        "s": "BTC_USDT_PERP",
+        //        "oInterest": "110148"
+        //    }
+        //
+        let marketId: Option<String> = self.safe_string_k_opt(interest, "s", &[]);
+        let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
+        // oInterest counts contracts, the unified amount is denominated in the base currency
+        let contractSize: Option<String> = self.safe_string_k_opt(&marketResolved, "contractSize", &[]);
+        let contracts: Option<String> = self.safe_string_k_opt(interest, "oInterest", &[]);
+        return Some(self.safe_open_interest(Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("info".to_string(), Value::from(interest));
+        m.insert("symbol".to_string(), crate::value::KeyRead::key_read(&&marketResolved, "symbol"));
+        m.insert("openInterestAmount".to_string(), self.parse_number(crate::precise::Precise::stringMul(&contracts, &contractSize), &[]));
+        m.insert("openInterestValue".to_string(), Value::Null);
+        m.insert("timestamp".to_string(), Value::Null);
+        m.insert("datetime".to_string(), Value::Null);
+    m
+}), Some(&marketResolved)));
+
+    None
+}
     fn parse_margin_modification(&self, data: Option<&crate::value::Dict>, market: Option<&crate::types::Market>) -> Option<crate::value::Dict> {
         let marketId: Option<String> = self.safe_string_k_opt(data, "symbol", &[]);
         let marketResolved: crate::types::Market = self.safe_market(marketId.as_deref(), market, &[]);
@@ -1054,6 +1079,7 @@ impl crate::exchange_generated::ExchangeBase for Poloniex {
                 "fetch_markets" => crate::types::IntoRaw::into_raw(self.fetch_markets(args.get(0).cloned().unwrap_or_default()).await),
                 "fetch_my_trades" => crate::types::IntoRaw::into_raw(self.fetch_my_trades(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_ohlcv" => crate::types::IntoRaw::into_raw(self.fetch_ohlcv(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), args.get(4).cloned().unwrap_or_default()).await),
+                "fetch_open_interest" => crate::types::IntoRaw::into_raw(self.fetch_open_interest(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_open_orders" => crate::types::IntoRaw::into_raw(self.fetch_open_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_order" => crate::types::IntoRaw::into_raw(self.fetch_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "fetch_order_book" => crate::types::IntoRaw::into_raw(self.fetch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
@@ -1091,6 +1117,7 @@ impl crate::exchange_generated::ExchangeBase for Poloniex {
                 "parse_margin_modification" => Value::Dict(self.parse_margin_modification(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_market" => Value::Dict(self.parse_market(args.get(0).cloned().unwrap_or(crate::Value::Null))),
                 "parse_ohlcv" => Value::Arr(self.parse_ohlcv(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
+                "parse_open_interest" => Value::Dict(self.parse_open_interest(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_open_orders" => crate::Value::Arr(self.parse_open_orders(<crate::value::List as crate::value::EndpointBody>::from_body(args.get(0).cloned().unwrap_or(crate::Value::Null)).as_ref(), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).and_then(crate::Value::as_array).cloned().unwrap_or_default())),
                 "parse_order" => Value::Dict(self.parse_order(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
                 "parse_position" => Value::Dict(self.parse_position(args.get(0).cloned().unwrap_or(crate::Value::Null), <Option<crate::types::Market> as crate::types::FromRaw>::from_raw(args.get(1).cloned().unwrap_or_default()).as_ref())),
@@ -1181,6 +1208,7 @@ impl Poloniex {
         m.insert("fetchMarkets".to_string(), Value::Bool(true));
         m.insert("fetchMyTrades".to_string(), Value::Bool(true));
         m.insert("fetchOHLCV".to_string(), Value::Bool(true));
+        m.insert("fetchOpenInterest".to_string(), Value::Bool(true));
         m.insert("fetchOpenInterestHistory".to_string(), Value::Bool(false));
         m.insert("fetchOpenOrder".to_string(), Value::Bool(false));
         m.insert("fetchOpenOrders".to_string(), Value::Bool(true));
@@ -4355,6 +4383,52 @@ impl Poloniex {
 
 /*
  * @method
+ * @name poloniex#fetchOpenInterest
+ * @description retrieves the open interest of a contract trading pair
+ * @see https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions
+ * @param {string} symbol unified market symbol
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
+ */
+    pub async fn fetch_open_interest(&mut self, symbol: &str, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::OpenInterest> {
+        let __args: Vec<Value> = vec![Value::from(symbol), params.into().into_value()];
+        let mut __it = __args.into_iter();
+        let symbol = __it.next().unwrap_or_default();
+        let __optional_args: Vec<Value> = __it.collect();
+        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
+        let optional_args: &[Value] = &__optional_args;
+        let params: crate::value::Dict = get_arg_dict(optional_args, 0);
+        if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
+        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        if !(market).swap {
+            panic!("{}", crate::exchange_errors::bad_symbol(format!("{}{}", self.id, " fetchOpenInterest() supports swap contracts only")));
+        }
+        let request: indexmap::IndexMap<String, Value> = ({
+            let mut m = indexmap::IndexMap::new();
+                m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
+            m
+        });
+        let __ws_arg_36 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.swap_public_get_v3_market_open_interest(&[&__ws_arg_36]).await.unwrap_or_default();
+        //
+        //    {
+        //        "code": 200,
+        //        "msg": "Success",
+        //        "data": {
+        //            "s": "BTC_USDT_PERP",
+        //            "oInterest": "110148"
+        //        }
+        //    }
+        //
+        let data: crate::value::Dict = self.safe_dict_k_t(&response, "data");
+        return <Self as crate::exchange::DerivedExchange>::parse_open_interest(self, Some(&data), Some(&market)).map_or(Value::Null, Value::Dict);
+        Value::Null
+        }).await?))
+    }
+
+
+/*
+ * @method
  * @name poloniex#createDepositAddress
  * @description create a currency deposit address
  * @see https://api-docs.poloniex.com/spot/api/private/wallet#deposit-addresses
@@ -4376,8 +4450,8 @@ impl Poloniex {
         let paramsValue: crate::value::Dict = self.safe_dict_k_t(&prepared, "query");
         let mut currency: crate::types::Currency = self.currency(code.as_str());
         let networkEntry: crate::value::Dict = self.safe_dict_k_t(&prepared, "networkEntry");
-        let __ws_arg_36 = self.extend(request, &[&paramsValue]);
-        let response: crate::value::Dict = self.private_post_wallets_address(&[&__ws_arg_36]).await.unwrap_or_default();
+        let __ws_arg_37 = self.extend(request, &[&paramsValue]);
+        let response: crate::value::Dict = self.private_post_wallets_address(&[&__ws_arg_37]).await.unwrap_or_default();
         return self.parse_deposit_address_special(Some(&response), crate::Value::from(Some(&currency)), Some(&networkEntry));
         Value::Null
         }).await?))
@@ -4406,8 +4480,8 @@ impl Poloniex {
         let paramsValue: crate::value::Dict = self.safe_dict_k_t(&prepared, "query");
         let mut currency: crate::types::Currency = self.currency(code.as_str());
         let networkEntry: crate::value::Dict = self.safe_dict_k_t(&prepared, "networkEntry");
-        let __ws_arg_37 = self.extend(request, &[&paramsValue]);
-        let response: crate::value::Dict = self.private_get_wallets_addresses(&[&__ws_arg_37]).await.unwrap_or_default();
+        let __ws_arg_38 = self.extend(request, &[&paramsValue]);
+        let response: crate::value::Dict = self.private_get_wallets_addresses(&[&__ws_arg_38]).await.unwrap_or_default();
         //
         //     {
         //         "USDTTRON" : "Txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxp"
@@ -4530,13 +4604,13 @@ impl Poloniex {
                 m.insert("toAccount".to_string(), toId.map(Value::from).unwrap_or(Value::Null));
             m
         });
-        let __ws_arg_38 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_post_accounts_transfer(&[&__ws_arg_38]).await.unwrap_or_default();
-        let __ws_arg_39 = <Self as crate::exchange::DerivedExchange>::parse_transfer(self, Some(&response), Some(&currency)).map_or(Value::Null, Value::Dict);
-        let __ws_arg_40 = self.parse_number(amountToPrecision.map(Value::from).unwrap_or(Value::Null), &[]);
-        return self.extend(__ws_arg_39, &[Value::Map({
+        let __ws_arg_39 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_post_accounts_transfer(&[&__ws_arg_39]).await.unwrap_or_default();
+        let __ws_arg_40 = <Self as crate::exchange::DerivedExchange>::parse_transfer(self, Some(&response), Some(&currency)).map_or(Value::Null, Value::Dict);
+        let __ws_arg_41 = self.parse_number(amountToPrecision.map(Value::from).unwrap_or(Value::Null), &[]);
+        return self.extend(__ws_arg_40, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("amount".to_string(), __ws_arg_40);
+        m.insert("amount".to_string(), __ws_arg_41);
         m.insert("fromAccount".to_string(), fromAccount);
         m.insert("toAccount".to_string(), toAccount);
     m
@@ -4570,8 +4644,8 @@ impl Poloniex {
                 m.insert("id".to_string(), id);
             m
         });
-        let __ws_arg_41 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.private_get_accounts_transfer_id(&[&__ws_arg_41]).await.unwrap_or_default();
+        let __ws_arg_42 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.private_get_accounts_transfer_id(&[&__ws_arg_42]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_transfer(self, Some(&response), None).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
@@ -4621,8 +4695,8 @@ impl Poloniex {
         let (__until0, __until1) = self.handle_until_option(Value::Str("endTime".into()), std::sync::Arc::new(request), params, &[]);
         let requestUntil: crate::value::Dict = __until0;
         let paramsUntil: crate::value::Dict = __until1;
-        let __ws_arg_42 = self.extend(requestUntil, &[&paramsUntil]);
-        let response: crate::value::List = self.private_get_accounts_transfer(&[&__ws_arg_42]).await.unwrap_or_default();
+        let __ws_arg_43 = self.extend(requestUntil, &[&paramsUntil]);
+        let response: crate::value::List = self.private_get_accounts_transfer(&[&__ws_arg_43]).await.unwrap_or_default();
         return Value::Arr(self.parse_transfers(&response, currency.as_ref(), &[Value::from(since), Value::from(limit)]));
         Value::Null
         }).await?))
@@ -4688,8 +4762,8 @@ impl Poloniex {
         if (tagWithdrawTag.is_some()) {
             request.insert("paymentId".into(), tagWithdrawTag.map(Value::from).unwrap_or(Value::Null));
         }
-        let __ws_arg_43 = self.extend(Value::Map(request), &[&paramsNetworkCode]);
-        let response: crate::value::Dict = self.private_post_v2_wallets_withdraw(&[&__ws_arg_43]).await.unwrap_or_default();
+        let __ws_arg_44 = self.extend(Value::Map(request), &[&paramsNetworkCode]);
+        let response: crate::value::Dict = self.private_post_v2_wallets_withdraw(&[&__ws_arg_44]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_transaction(self, Some(&response), Some(&currency)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
@@ -4718,8 +4792,8 @@ impl Poloniex {
                 m.insert("end".to_string(), Value::from(now));
             m
         });
-        let __ws_arg_44 = self.extend(Value::Map(request), &[params]);
-        let response: crate::value::Dict = self.private_get_wallets_activity(&[&__ws_arg_44]).await.unwrap_or_default();
+        let __ws_arg_45 = self.extend(Value::Map(request), &[params]);
+        let response: crate::value::Dict = self.private_get_wallets_activity(&[&__ws_arg_45]).await.unwrap_or_default();
         return response;
 }
 
@@ -4814,12 +4888,12 @@ impl Poloniex {
     m
 }));
         if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
-        let __ws_arg_45 = self.extend(params, &[Value::Map({
+        let __ws_arg_46 = self.extend(params, &[Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("includeMultiChainCurrencies".to_string(), Value::Bool(true));
     m
 })]);
-        let response: Option<crate::value::List> = self.public_get_currencies(&[&__ws_arg_45]).await;
+        let response: Option<crate::value::List> = self.public_get_currencies(&[&__ws_arg_46]).await;
         //
         //     [
         //         {
@@ -4952,11 +5026,11 @@ impl Poloniex {
     m
 }));
                         }
-                        let __ws_arg_46 = self.safe_dict_k(&parsedFee, "networks", &[Value::Map({
+                        let __ws_arg_47 = self.safe_dict_k(&parsedFee, "networks", &[Value::Map({
     let m = indexmap::IndexMap::new();
     m
 })]);
-                        { let __be_tmp = self.extend(__ws_arg_46, &[Value::Map(networkObject)]); parsedFee.insert("networks".into(), __be_tmp); }
+                        { let __be_tmp = self.extend(__ws_arg_47, &[Value::Map(networkObject)]); parsedFee.insert("networks".into(), __be_tmp); }
                     }
                     }
                 }
@@ -5069,8 +5143,8 @@ impl Poloniex {
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
             m
         });
-        let __ws_arg_47 = self.extend(Value::Map(request), &[&paramsHedged]);
-        let response: crate::value::Dict = self.swap_private_post_v3_position_leverage(&[&__ws_arg_47]).await.unwrap_or_default();
+        let __ws_arg_48 = self.extend(Value::Map(request), &[&paramsHedged]);
+        let response: crate::value::Dict = self.swap_private_post_v3_position_leverage(&[&__ws_arg_48]).await.unwrap_or_default();
         return Value::Dict(response);
         Value::Null
         }).await?))
@@ -5110,8 +5184,8 @@ impl Poloniex {
             panic!("{}", crate::exchange_errors::arguments_required(format!("{}{}", self.id, " fetchLeverage() requires a marginMode parameter \"cross\" or \"isolated\"")));
         }
         request.insert("mgnMode".into(), marginMode.as_deref().map(str::to_uppercase).map(Value::from).unwrap_or(Value::Null));
-        let __ws_arg_48 = self.extend(Value::Map(request), &[&paramsMarginMode]);
-        let response: crate::value::Dict = self.swap_private_get_v3_position_leverages(&[&__ws_arg_48]).await.unwrap_or_default();
+        let __ws_arg_49 = self.extend(Value::Map(request), &[&paramsMarginMode]);
+        let response: crate::value::Dict = self.swap_private_get_v3_position_leverages(&[&__ws_arg_49]).await.unwrap_or_default();
         return <Self as crate::exchange::DerivedExchange>::parse_leverage(self, Some(&response), Some(&market)).map_or(Value::Null, Value::Dict);
         Value::Null
         }).await?))
@@ -5189,8 +5263,8 @@ impl Poloniex {
                 m.insert("posMode".to_string(), Value::from(mode));
             m
         });
-        let __ws_arg_49 = self.extend(Value::Map(request), &[&params]);
-        let response: crate::value::Dict = self.swap_private_post_v3_position_mode(&[&__ws_arg_49]).await.unwrap_or_default();
+        let __ws_arg_50 = self.extend(Value::Map(request), &[&params]);
+        let response: crate::value::Dict = self.swap_private_post_v3_position_mode(&[&__ws_arg_50]).await.unwrap_or_default();
         return Value::Dict(response);
         Value::Null
         }).await?))
@@ -5281,8 +5355,8 @@ impl Poloniex {
         if !(matches!(&params, Value::Dict(__d) if __d.contains_key("posMode"))) {
             request.insert("posMode".into(), Value::Str("BOTH".into()));
         }
-        let __ws_arg_50 = self.extend(Value::Map(request), &[params]);
-        let response: crate::value::Dict = self.swap_private_post_v3_trade_position_margin(&[&__ws_arg_50]).await.unwrap_or_default();
+        let __ws_arg_51 = self.extend(Value::Map(request), &[params]);
+        let response: crate::value::Dict = self.swap_private_post_v3_trade_position_margin(&[&__ws_arg_51]).await.unwrap_or_default();
         //
         // {
         //     "code": 200,
