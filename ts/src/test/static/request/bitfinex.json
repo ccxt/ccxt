@@ -87,6 +87,15 @@
         ],
         "fetchOrderBook": [
             {
+                "description": "default",
+                "method": "fetchOrderBook",
+                "url": "https://api-pub.bitfinex.com/v2/book/tBTCUST/P0",
+                "input": [
+                    "BTC/USDT"
+                ],
+                "output": null
+            },
+            {
                 "description": "Spot fetch order book",
                 "method": "fetchOrderBook",
                 "url": "https://api-pub.bitfinex.com/v2/book/tBTCUST/P0",
