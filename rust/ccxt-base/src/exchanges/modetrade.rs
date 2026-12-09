@@ -961,6 +961,10 @@ impl crate::exchange::DerivedExchange for Modetrade {
         // Forward to the inherent method on Modetrade.
         Modetrade::handle_errors(self, code, reason, url, method, headers, body, response, request_headers, request_body)
     }
+    fn set_sandbox_mode(&mut self, enabled: bool) -> crate::Result<()> {
+        // Forward to the inherent method on Modetrade.
+        Modetrade::set_sandbox_mode(self, enabled)
+    }
 }
 
 impl crate::exchange_generated::ExchangeBase for Modetrade {

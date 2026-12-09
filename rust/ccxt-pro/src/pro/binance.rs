@@ -528,14 +528,19 @@ impl Binance {
 }
 
     pub fn request_id(&mut self, url: &str) -> i64 {
-        let mut options: indexmap::IndexMap<String, Value> = self.safe_dict_k(&self.options, "requestId", &[Value::Map({
+        // called concurrently in the threaded languages: reading the counter and storing its
+        // successor is one step, and the stored dictionary is replaced, never written in place
+        self.lock_id(&[]);
+        let previousIds: crate::value::Dict = self.safe_dict_k_t(&self.options, "requestId");
+        let previousValue: i64 = self.safe_integer(&previousIds, Value::from(url), &[Value::Int(0)]).as_i64().unwrap_or(0);
+        let newValue: i64 = (previousValue + 1);
+        let mut options: crate::value::Dict = self.extend_t(previousIds, &[Value::Map({
             let m = indexmap::IndexMap::new();
             m
-        })]).as_map().cloned().unwrap_or_default();
-        let previousValue: i64 = self.safe_integer(&options, Value::from(url), &[Value::Int(0)]).as_i64().unwrap_or(0);
-        let newValue: i64 = (previousValue + 1);
-        options.insert(url.to_string(), Value::from(newValue));
-        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("requestId".into(), Value::Map(options)); }
+        })]);
+        { let __d = &mut options; std::sync::Arc::make_mut(__d).insert(url.to_string(), Value::from(newValue)); }
+        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("requestId".into(), Value::from(&options)); }
+        self.unlock_id(&[]);
         return newValue;
 }
 
@@ -548,39 +553,55 @@ impl Binance {
 
     pub fn stream(&mut self, type_var: Option<&str>, subscriptionHash: Option<&str>, optional_args: &[Value]) -> Option<String> {
         let numSubscriptions = get_arg(optional_args, 0, Value::Int(1));
-        let mut streamBySubscriptionsHash: indexmap::IndexMap<String, Value> = self.safe_dict_k(&self.options, "streamBySubscriptionsHash", &[Value::Map({
-            let m = indexmap::IndexMap::new();
-            m
-        })]).as_map().cloned().unwrap_or_default();
-        let mut stream: Option<String> = self.safe_string_opt(&streamBySubscriptionsHash, Value::from(subscriptionHash), &[]);
+        // called concurrently in the threaded languages: a hash that has no stream yet gets one between lockId () and
+        // unlockId (), where the dictionaries stored in the options are replaced, never written in place, and nothing throws
+        let assignedStreams: crate::value::Dict = self.safe_dict_k_t(&self.options, "streamBySubscriptionsHash");
+        let mut stream: Option<String> = self.safe_string_opt(&assignedStreams, Value::from(subscriptionHash), &[]);
         if (stream.is_none()) {
+            let mut limitReached: bool = false;
+            self.lock_id(&[]);
+            // read again: another thread may have assigned it while this one waited for the lock
+            let previousStreams: crate::value::Dict = self.safe_dict_k_t(&self.options, "streamBySubscriptionsHash");
+            let existingIndex: i64 = self.safe_integer(&previousStreams, Value::from(subscriptionHash), &[Value::Int(-1)]).as_i64().unwrap_or(-1);
             let previousStreamIndex: i64 = self.safe_integer_k(&self.options, "streamIndex", &[Value::Int(-1)]).as_i64().unwrap_or(-1);
             let streamLimits: crate::value::Dict = self.safe_dict_k_t(&self.options, "streamLimits");
             let streamLimit: i64 = self.safe_integer(&streamLimits, Value::from(type_var), &[Value::Int(50)]).as_i64().unwrap_or(50);
             let streamIndex: i64 = (previousStreamIndex + 1);
-            let normalizedIndex: Option<i64> = (if let (Some(__l), Some(__r)) = (Some(streamIndex), Some(streamLimit)) { if __r != 0 { Some(__l % __r) } else { None } } else { None });
-            { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("streamIndex".into(), Value::from(streamIndex)); }
+            let newIndex: Option<i64> = (if let (Some(__l), Some(__r)) = (Some(streamIndex), Some(streamLimit)) { if __r != 0 { Some(__l % __r) } else { None } } else { None });
+            // the stored index is below the limit already: the modulo only keeps both branches of the choice below the same type
+            let reusedIndex: Option<i64> = (if let (Some(__l), Some(__r)) = (Some(existingIndex), Some(streamLimit)) { if __r != 0 { Some(__l % __r) } else { None } } else { None });
+            let normalizedIndex: Value = (if (existingIndex < 0) { Value::from(newIndex) } else { Value::from(reusedIndex) });
+            if existingIndex < 0 {
+                { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("streamIndex".into(), Value::from(streamIndex)); }
+                let newStream: Option<String> = self.number_to_string(&normalizedIndex);
+                if (subscriptionHash.is_some()) {
+                    let mut streamBySubscriptionsHash: crate::value::Dict = self.extend_t(previousStreams, &[Value::Map({
+                        let m = indexmap::IndexMap::new();
+                        m
+                    })]);
+                    { let __d = &mut streamBySubscriptionsHash; std::sync::Arc::make_mut(__d).insert(subscriptionHash.unwrap_or("null").to_string(), Value::from(newStream.as_deref())); }
+                    { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("streamBySubscriptionsHash".into(), Value::from(&streamBySubscriptionsHash)); }
+                }
+                let previousSubscriptions: crate::value::Dict = self.safe_dict_k_t(&self.options, "numSubscriptionsByStream");
+                let subscriptionsByStream: i64 = self.safe_integer(&previousSubscriptions, Value::from(newStream.as_deref()), &[Value::Int(0)]).as_i64().unwrap_or(0);
+                let newNumSubscriptions: Value = (match (&(Value::from(subscriptionsByStream)), &(numSubscriptions)) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
+                let subscriptionLimitByStream: i64 = self.safe_integer(self.options.get("subscriptionLimitByStream").cloned().unwrap_or(Value::Null), Value::from(type_var), &[Value::Int(200)]).as_i64().unwrap_or(200);
+                if newNumSubscriptions.as_f64().unwrap_or(f64::NAN) > (subscriptionLimitByStream as f64) {
+                    limitReached = true;
+                }  else {
+                    let mut numSubscriptionsByStream: crate::value::Dict = self.extend_t(previousSubscriptions, &[Value::Map({
+                        let m = indexmap::IndexMap::new();
+                        m
+                    })]);
+                    { let __d = &mut numSubscriptionsByStream; std::sync::Arc::make_mut(__d).insert(newStream.as_deref().unwrap_or("null").to_string(), newNumSubscriptions); }
+                    { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("numSubscriptionsByStream".into(), Value::from(&numSubscriptionsByStream)); }
+                }
+            }
             stream = self.number_to_string(normalizedIndex);
-            if (subscriptionHash.is_some()) {
-                streamBySubscriptionsHash.insert(subscriptionHash.unwrap_or("null").to_string(), Value::from(stream.as_deref()));
-                { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("streamBySubscriptionsHash".into(), Value::Map(streamBySubscriptionsHash)); }
-            }
-            let subscriptionsByStreams: Option<crate::value::Dict> = self.safe_dict_k_o(&self.options, "numSubscriptionsByStream");
-            if (subscriptionsByStreams.is_none()) {
-                { let __be_tmp = self.create_safe_dictionary(&[]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("numSubscriptionsByStream".into(), __be_tmp); } }
-            }
-            let subscriptionsByStream: i64 = self.safe_integer(self.options.get("numSubscriptionsByStream").cloned().unwrap_or(Value::Null), Value::from(stream.as_deref()), &[Value::Int(0)]).as_i64().unwrap_or(0);
-            let newNumSubscriptions: Value = (match (&(Value::from(subscriptionsByStream)), &(numSubscriptions)) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            let subscriptionLimitByStream: i64 = self.safe_integer(self.options.get("subscriptionLimitByStream").cloned().unwrap_or(Value::Null), Value::from(type_var), &[Value::Int(200)]).as_i64().unwrap_or(200);
-            if newNumSubscriptions.as_f64().unwrap_or(f64::NAN) > (subscriptionLimitByStream as f64) {
+            self.unlock_id(&[]);
+            if limitReached {
                 panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " reached the limit of subscriptions by stream. Increase the number of streams, or increase the stream limit or subscription limit by stream if the exchange allows.")));
             }
-            let mut numSubscriptionsByStream: indexmap::IndexMap<String, Value> = self.safe_dict_k(&self.options, "numSubscriptionsByStream", &[Value::Map({
-                let m = indexmap::IndexMap::new();
-                m
-            })]).as_map().cloned().unwrap_or_default();
-            numSubscriptionsByStream.insert(stream.as_deref().unwrap_or("null").to_string(), newNumSubscriptions);
-            { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("numSubscriptionsByStream".into(), Value::Map(numSubscriptionsByStream)); }
         }
         return stream;
 }
