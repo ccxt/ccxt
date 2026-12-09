@@ -4758,11 +4758,8 @@ export class BaseExchange {
         this.markets_by_id = this.mapToSafeMap (marketsById);
         const marketsSortedBySymbol = this.keysort (this.markets);
         const marketsSortedById = this.keysort (this.markets_by_id);
-        // built locally, then published in one assignment each: other threads may be reading them
-        const sortedSymbols = Object.keys (marketsSortedBySymbol);
-        const sortedIds = Object.keys (marketsSortedById);
-        this.symbols = sortedSymbols;
-        this.ids = sortedIds;
+        this.symbols = Object.keys (marketsSortedBySymbol);
+        this.ids = Object.keys (marketsSortedById);
         let numCurrencies = 0;
         if (currencies !== undefined) {
             const currenciesDict: Dict = this.extend ({}, currencies);
@@ -4830,8 +4827,7 @@ export class BaseExchange {
         }
         this.currencies_by_id = this.indexBy (this.currencies, 'id');
         const currenciesSortedByCode = this.keysort (this.currencies);
-        const sortedCodes = Object.keys (currenciesSortedByCode);
-        this.codes = sortedCodes;
+        this.codes = Object.keys (currenciesSortedByCode);
         if (this.markets === undefined) {
             throw new ExchangeError (this.id + ' setMarkets() markets not set');
         }
