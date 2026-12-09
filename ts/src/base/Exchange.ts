@@ -7832,9 +7832,11 @@ export class BaseExchange {
         if (this.markets === undefined) {
             throw new ExchangeError (this.id + ' markets not loaded');
         }
-        let datePosition = symbol.indexOf ('-2');
+        let decadeNumber: string = '2';
+        let datePosition = symbol.indexOf ('-' + decadeNumber);
         if (datePosition < 0) {
-            datePosition = symbol.indexOf ('-3');
+            decadeNumber = '3';
+            datePosition = symbol.indexOf ('-' + decadeNumber);
         }
         if (datePosition >= 0) {
             // temporary support for old future format (eg. -260101)
@@ -7842,7 +7844,7 @@ export class BaseExchange {
             const symbolSuffix = symbol.slice (datePosition + 2); // 60101
             const futureTypes = [ 'W', 'BW', 'M', 'BM', 'Q', 'BQ', 'Y', 'BY' ];
             for (let j = 0; j < futureTypes.length; j++) {
-                const typeString = '-' + futureTypes[j] + '2'; // eg. -W20260101
+                const typeString = '-' + futureTypes[j] + decadeNumber; // eg. -W20260101
                 // only continue if requested symbol does not have that format
                 if (symbol.indexOf (typeString) < 0) {
                     // convert X/Y:Z-2.....  into X/Y:Z-W2.....
