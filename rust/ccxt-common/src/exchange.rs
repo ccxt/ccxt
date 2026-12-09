@@ -287,6 +287,15 @@ pub trait DerivedExchange {
     fn handle_errors(&mut self, code: i64, reason: &str, url: &str, method: &str, headers: &HashMap<String, Value>, body: &str, response: Value, request_headers: Option<&HashMap<String, Value>>, request_body: Option<&str>) -> Option<bool> {
         self.derived_parent_mut().and_then(|p| DerivedExchange::handle_errors(p, code, reason, url, method, headers, body, response, request_headers, request_body))
     }
+    // ── sandbox ───────────────────────────────────────────────────────────
+    /// `setSandboxMode` — typed like `ExchangeBase::set_sandbox_mode`, whose dispatch hands the call here. Venues override
+    /// it (okx also sets `options.sandboxMode` and the `x-simulated-trading` header; bitget sets only the option), and
+    /// `after_construct` calls it for a `sandbox` config, so without this slot only the base body ran. The default is the
+    /// parent's override, else the base body.
+    fn set_sandbox_mode(&mut self, enabled: bool) -> Result<()> where Self: crate::exchange_generated::ExchangeBase {
+        if let Some(p) = self.derived_parent_mut() { return DerivedExchange::set_sandbox_mode(p, enabled); }
+        crate::exchange_generated::ExchangeBase::set_sandbox_mode_non_virtual(self, enabled)
+    }
 }
 
 // `Internals` no longer holds raw pointers, so `Send`/`Sync` are auto-derived
@@ -2308,7 +2317,7 @@ pub trait ExchangeRuntime: crate::exchange_generated::ExchangeBase {
         <Self as crate::exchange_generated::ExchangeBase>::describe(self)
     }
     fn super_set_sandbox_mode(&mut self, enabled: bool) {
-        crate::types::IntoRaw::into_raw(<Self as crate::exchange_generated::ExchangeBase>::set_sandbox_mode(self, enabled));
+        crate::types::IntoRaw::into_raw(<Self as crate::exchange_generated::ExchangeBase>::set_sandbox_mode_non_virtual(self, enabled));
     }
     fn super_safe_market(&self, id: Option<&str>, market: Option<&crate::types::Market>, delim: Value, market_type: Value) -> crate::types::Market {
         <Self as crate::exchange_generated::ExchangeBase>::safe_market(self, id, market, &[delim, market_type])
