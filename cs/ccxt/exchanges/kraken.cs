@@ -2832,11 +2832,13 @@ public partial class kraken : Exchange
             int batchLength = (batch?.Count ?? 0);
             if (batchLength >= batchSize.GetValueOrDefault())
             {
-                batches.Add(String.Join(",", batch.ToArray()));
+                string fullBatch = String.Join(",", batch.ToArray());
+                batches.Add(fullBatch);
                 batch = new List<object>() {};
             }
         }
-        batches.Add(String.Join(",", batch.ToArray()));
+        string lastBatch = String.Join(",", batch.ToArray());
+        batches.Add(lastBatch);
         List<object> result = new List<object>() {};
         for (int j = 0; j < (batches?.Count ?? 0); j++)
         {
