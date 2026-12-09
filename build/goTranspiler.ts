@@ -5766,7 +5766,7 @@ const GO_STRING_POINTER_TUPLE_CALLS: string[] = [ 'handleMarketTypeAndParams' ];
 const GO_GUARDED_STRING_TUPLE_CALLS: string[] = [ 'handleSubTypeAndParams', 'handleMarginModeAndParams', 'handleOptionStringAndParams', 'handleOptionStringAndParams2', 'getInstType' ];
 const GO_SIBLING_STRING_PASSTHROUGH_PATTERN = '^(create|edit)\\w*OrderRequest$';
 const GO_UNIFIED_STRING_PARAMS: { [method: string]: number[] } = goGroupedTable ([
-    [ [0], 'sign createExpiredOptionMarket featureValue watchTrades watchOHLCV unWatchOrderBook unWatchTrades unWatchOHLCV unWatchTicker unWatchMarkPrice unWatchFundingRate fetchOpenInterest'
+    [ [0], 'sign createExpiredOptionMarket legacyFutureMarket featureValue watchTrades watchOHLCV unWatchOrderBook unWatchTrades unWatchOHLCV unWatchTicker unWatchMarkPrice unWatchFundingRate fetchOpenInterest'
         + ' fetchOpenInterestHistory createMarketBuyOrderWithCost createMarketSellOrderWithCost addMargin reduceMargin closePosition'
         + ' watchFundingRate fetchFundingInterval fetchMarketLeverageTiers fetchGreeks fetchMarkPrice fetchOption fetchPositionsForSymbol'
         + ' fetchPositionsForSymbolWs watchMarkPrice fetchPositionHistory fetchLiquidations watchLiquidations watchMyLiquidations fetchOHLCVWs'
@@ -5801,7 +5801,7 @@ const GO_UNIFIED_STRING_PARAMS: { [method: string]: number[] } = goGroupedTable 
     [ [0,2,3], 'transfer' ],
     [ [0], 'selectNetworkKeyFromNetworks' ],
     [ [1], 'featuresMapper' ],
-    [ [0], 'fetch2 fetchRestOrderBookSafe isLeveragedCurrency futureSymbolByLegacySymbol padHexToEven rlpEncodeBytes normalizeTagKey outcomeSearchQuery fetchOutcome' ],
+    [ [0], 'fetch2 fetchRestOrderBookSafe isLeveragedCurrency padHexToEven rlpEncodeBytes normalizeTagKey outcomeSearchQuery fetchOutcome' ],
     [ [1], 'addKeyInArrayItems' ],
     [ [0], 'fetchPartialBalance' ],
     [ [0,1,2], 'calculateFeeWithRate' ],
@@ -11794,9 +11794,6 @@ ${constStatements.join('\n')}
             [/(var \w+ any) = client.Futures/g, '$1 = (client.(Client)).Futures'], // tmp fix for go not needed after ws-merge
             [/if InOp\(client\.Futures, ("[^"\\]*")\)/g, 'if _, ok := (client.(Client)).Futures[$1]; ok'],
             [/Remove\(client\.Futures, ("[^"\\]*")\)/g, 'delete((client.(Client)).Futures, $1)'],
-            // market(): futureSymbolByLegacySymbol returns a Go string (retyped by baseStringReturns after printing), markets is map[string]any
-            [/\bInOp\(markets, futureSymbol\)/g, 'func() bool { _, ok := markets[futureSymbol]; return ok }()'],
-            [/GetValue\(markets, futureSymbol\)\.\(map\[string\]any\)/g, 'markets[futureSymbol].(map[string]any)'],
             // Symbols is a typed []string field on BaseExchange; TS `this.symbols = []` transpiles
             // to an untyped []any{} literal which cannot be assigned to the typed field.
             [/this\.Symbols = \[\]any\{\}/g, 'this.Symbols = []string{}'],
@@ -11847,9 +11844,7 @@ ${constStatements.join('\n')}
                 // never nil: a nil key panics first, and the SafeString default is that key
                 'GetSupportedMapping': [ 'return *this.SafeString(mapping, key, key)' ],
                 // never nil: both SafeString defaults are the string account parameter
-                'ConvertTypeToAccount': [ 'return *this.SafeString(accountsByType, lowercaseAccount, account)', 'return *this.SafeString(market, "id", account)', 'return account' ],
-                // never nil: a `var result string` local ('' when no legacy future market matches)
-                'FutureSymbolByLegacySymbol': [ 'return result' ] };
+                'ConvertTypeToAccount': [ 'return *this.SafeString(accountsByType, lowercaseAccount, account)', 'return *this.SafeString(market, "id", account)', 'return account' ] };
             this.writeGeneratedOnce (BASE_METHODS_FILE, goRetypeStringReturns (this.declareBaseFileStdlibImports (goBaseNativePasses (file), baseFile.stdlibImports), 'BaseExchange', baseStringReturns));
         }
     }
@@ -12598,10 +12593,10 @@ ${caseStatements.join('\n')}
             [ 'BaseExchange', 'ParseOrderBookL3', (expr: string) => expr.indexOf ('map[string]any{') === 0, false ],
             // every return path is already a concrete map[string]any or nil
             [ 'BaseExchange', 'Market',
-              (expr: string) => (expr === 'foundMarket') || (expr === 'market') || (expr === 'firstMarket') || (expr === 'nil') || (expr.indexOf ('this.DerivedExchange.CreateExpiredOptionMarket(') === 0)
-                  // the legacy-future fallback re-enters Market with a symbol proven to be a key of this.Markets
-                  || /^this\.DerivedExchange\.Market\(&?futureSymbol\)$/.test (expr),
+              (expr: string) => (expr === 'foundMarket') || (expr === 'market') || (expr === 'firstMarket') || (expr === 'nil') || (expr.indexOf ('this.DerivedExchange.CreateExpiredOptionMarket(') === 0) || (expr.indexOf ('this.LegacyFutureMarket(') === 0),
               false ],
+            // returns a market read from this.markets or panics
+            [ 'BaseExchange', 'LegacyFutureMarket', undefined, true ],
             // TS returns a dictionary on every path (currency panics, the safe forms build a structure)
             [ 'BaseExchange', 'Currency', (expr: string) => (expr === 'currencies[*code]') || (expr === 'currenciesById[*code]'), false ],
             [ 'BaseExchange', 'SafeCurrency', (expr: string) => (expr === 'currency') || (expr === 'this.CurrenciesByIdMap[*currencyId]') || (expr.indexOf ('this.SafeCurrencyStructure(') === 0), false ],
@@ -12618,7 +12613,7 @@ ${caseStatements.join('\n')}
     // `map[string]any` shape (fail closed).
     coerceTypedMapAccessorOverrides (content: string): string {
         content = this.retypeGoMapMethod (content, 'Ndax', 'ParseOrderBook', undefined, true);
-        const marketReturn = (expr: string) => (expr === 'foundMarket') || (expr === 'market') || (expr === 'firstMarket') || (expr === 'nil') || /^(?:this\.CreateExpiredOptionMarket|(?:this\.Exchange|base)\.(?:Market|SafeMarket))\(/.test (expr);
+        const marketReturn = (expr: string) => (expr === 'foundMarket') || (expr === 'market') || (expr === 'firstMarket') || (expr === 'nil') || /^(?:this\.(?:CreateExpiredOptionMarket|LegacyFutureMarket)|(?:this\.Exchange|base)\.(?:Market|SafeMarket))\(/.test (expr);
         content = this.retypeGoMapMethod (content, 'Binance', 'Market', marketReturn, false);
         content = this.retypeGoMapMethod (content, 'Hyperliquid', 'Market', marketReturn, false);
         // every exchange override of a base map accessor carries the base's map signature
