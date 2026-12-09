@@ -7832,7 +7832,10 @@ export class BaseExchange {
         if (this.markets === undefined) {
             throw new ExchangeError (this.id + ' markets not loaded');
         }
-        const datePosition = symbol.indexOf ('-2');
+        let datePosition = symbol.indexOf ('-2');
+        if (datePosition < 0) {
+            datePosition = symbol.indexOf ('-3');
+        }
         if (datePosition >= 0) {
             // temporary support for old future format (eg. -260101)
             const symbolPrefix = symbol.slice (0, datePosition); // X/Y:Z
