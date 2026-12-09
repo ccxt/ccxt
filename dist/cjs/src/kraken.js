@@ -2514,11 +2514,13 @@ class kraken extends kraken$1["default"] {
             batch.push(tradeId);
             const batchLength = batch.length;
             if (batchLength >= batchSize) {
-                batches.push(batch.join(','));
+                const fullBatch = batch.join(',');
+                batches.push(fullBatch);
                 batch = [];
             }
         }
-        batches.push(batch.join(','));
+        const lastBatch = batch.join(',');
+        batches.push(lastBatch);
         let result = [];
         for (let j = 0; j < batches.length; j++) {
             const request = {
