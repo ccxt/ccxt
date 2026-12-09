@@ -66,7 +66,8 @@ type Client struct {
 
 	// Futures is the published snapshot of the pending futures: the store owner builds
 	// a whole map and swaps it in, so a reader never sees a map being mutated
-	Futures map[string]*Future
+	Futures   map[string]*Future
+	futuresMu sync.RWMutex // guards the swap of the Futures snapshot, not its contents
 
 	// every piece of shared client state below is owned by exactly one goroutine and
 	// reached only through its request channel: futures/rejections/pong by the store,
@@ -748,7 +749,8 @@ func (this *Client) GetKeepAlive() int64 {
 // GetFutures is the published snapshot of the pending futures; the map is never
 // mutated after publication, so generated ws code can read it without a lock.
 func (this *Client) GetFutures() map[string]*Future {
-	this.storeTable()
+	this.futuresMu.RLock()
+	defer this.futuresMu.RUnlock()
 	return this.Futures
 }
 
@@ -887,7 +889,9 @@ func (this *clientStore) publish(futures map[string]*Future) {
 	for hash, future := range futures {
 		snapshot[hash] = future
 	}
+	this.client.futuresMu.Lock()
 	this.client.Futures = snapshot
+	this.client.futuresMu.Unlock()
 }
 
 // own is the only function that reads or writes the futures, rejections or pong

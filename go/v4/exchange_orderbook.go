@@ -153,7 +153,11 @@ func NewWsOrderBook(snapshot any, depth any) *WsOrderBook {
 }
 
 func (this *WsOrderBook) Limit() OrderBookInterface {
-	// Ensure child sides are depth-limited in-place and return the same pointer
+	// Ensure child sides are depth-limited in-place and return the same pointer.
+	// The watching goroutine calls this while the frame handler may be resetting
+	// the book, so it takes the book lock like every other writer.
+	this.mu.Lock()
+	defer this.mu.Unlock()
 	this.Asks.Limit()
 	this.Bids.Limit()
 	return this
@@ -194,20 +198,12 @@ func (this *WsOrderBook) reset(snapshot any) any {
 	asks, bids := resetRows(this.Asks, snapshot)
 	snapshotMap := snapshot.(map[string]any)
 
-	for i := range *this.Asks.GetIndex() {
-		(*this.Asks.GetIndex())[i] = math.MaxFloat64
-	}
-	this.Asks.SetData([][]any{})
-	this.Asks.SetLen(0)
+	this.Asks.Clear()
 	for _, ask := range asks {
 		this.Asks.StoreArray(ask)
 	}
 
-	for i := range *this.Bids.GetIndex() {
-		(*this.Bids.GetIndex())[i] = math.MaxFloat64
-	}
-	this.Bids.SetData([][]any{})
-	this.Bids.SetLen(0)
+	this.Bids.Clear()
 	for _, bid := range bids {
 		this.Bids.StoreArray(bid)
 	}

@@ -46,6 +46,8 @@ func TestThreadSafety() {
 	testMarketsReloadWhileRead()
 	testWsCachesConcurrent()
 	testOrderBookConcurrent()
+	testOrderBookResetWhileLimited()
+	testWsClientFuturesConcurrent()
 	testWsClientStateConcurrent()
 }
 
@@ -380,4 +382,89 @@ func testWsClientStateConcurrent() {
 	Assert(client.GetError() == failure, "the last error must be kept")
 	Assert(ex.CalculateWsBackoffDelay("wss://fresh") == 0, "the first attempt of a url connects immediately")
 	Assert(ex.CalculateWsBackoffDelay("wss://fresh") > 0, "the next attempt of that url backs off")
+}
+
+// the frame handler resets and updates a book while the goroutine that watches it
+// calls Limit () on the same book, and a third one reads it: seen live on bybit,
+// where it ended in an index-out-of-range panic inside the side
+func testOrderBookResetWhileLimited() {
+	// kind 0 is [price, size], 1 adds a count, 2 adds an id
+	extra := func(kind int, i int) any {
+		if kind == 1 {
+			return float64(i + 1)
+		}
+		return fmt.Sprintf("%d", i)
+	}
+	rows := func(base float64, kind int) []any {
+		levels := []any{}
+		for i := 0; i < 20; i++ {
+			level := []any{base + float64(i), 1.0}
+			if kind > 0 {
+				level = append(level, extra(kind, i))
+			}
+			levels = append(levels, level)
+		}
+		return levels
+	}
+	snapshot := func(nonce int64, third int) map[string]any {
+		return map[string]any{"symbol": "BTC/USDT", "nonce": nonce, "bids": rows(100, third), "asks": rows(200, third)}
+	}
+	depth := 5
+	books := []ccxt.OrderBookInterface{
+		ccxt.NewWsOrderBook(snapshot(0, 0), depth),
+		ccxt.NewCountedOrderBook(snapshot(0, 1), depth),
+		ccxt.NewIndexedOrderBook(snapshot(0, 2), depth),
+	}
+	const iterations = 300
+	for index, entry := range books {
+		book := entry
+		third := index
+		asks := book.GetAsks()
+		runConcurrently(threadSafetyGoroutines, func(g int) {
+			for i := 0; i < iterations; i++ {
+				switch g % 4 {
+				case 0:
+					book.Reset(snapshot(int64(i), third))
+				case 1:
+					book.Limit()
+				case 2:
+					delta := []any{200 + float64(i%20), float64(i % 3)}
+					if third > 0 {
+						delta = append(delta, extra(third, i%20))
+					}
+					asks.StoreArray(delta)
+				default:
+					_ = book.ToMap()
+					_ = asks.Len()
+				}
+			}
+		})
+		book.Limit()
+		Assert(asks.Len() <= depth, "a limited side never holds more than its depth")
+		Assert(len(asks.GetData()) == asks.Len(), "the rows and the length of a side stay in step")
+	}
+}
+
+// the store goroutine publishes a new futures table on every subscribe and
+// resolve, while the frame handler asks whether a hash is still pending
+func testWsClientFuturesConcurrent() {
+	client := ccxt.NewClient("wss://example.invalid", nil, nil, nil, nil)
+	const iterations = 300
+	runConcurrently(threadSafetyGoroutines, func(g int) {
+		for i := 0; i < iterations; i++ {
+			hash := fmt.Sprintf("hash:%d", i%8)
+			switch g % 4 {
+			case 0:
+				client.ReusableFuture(hash)
+			case 1:
+				client.Resolve(i, hash)
+			case 2:
+				_ = client.FutureHas(hash)
+			default:
+				_ = len(client.GetFutures())
+			}
+		}
+	})
+	client.ReusableFuture("kept")
+	Assert(client.FutureHas("kept"), "a pending future is visible once it is published")
 }
