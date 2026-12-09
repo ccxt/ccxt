@@ -35,19 +35,19 @@ func (this *BaseExchange) RefreshCurrenciesViews() {
 }
 
 func (this *BaseExchange) AddMarketsEntry(key any, value any) {
-	this.Markets.Store(derefScalar(key), value)
+	SafeMapStore(this.Markets, key, value)
 }
 
 func (this *BaseExchange) AddMarketsByIdEntry(key any, value any) {
-	this.Markets_by_id.Store(derefScalar(key), value)
+	SafeMapStore(this.Markets_by_id, key, value)
 }
 
 func (this *BaseExchange) AddCurrenciesEntry(key any, value any) {
-	this.Currencies.Store(derefScalar(key), value)
+	SafeMapStore(this.Currencies, key, value)
 	this.RefreshCurrenciesViews()
 }
 
 func (this *BaseExchange) AddCurrenciesByIdEntry(key any, value any) {
-	this.Currencies_by_id.Store(derefScalar(key), value)
+	SafeMapStore(this.Currencies_by_id, key, value)
 	this.RefreshCurrenciesViews()
 }

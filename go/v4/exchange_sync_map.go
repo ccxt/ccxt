@@ -2,8 +2,10 @@ package ccxt
 
 import (
 	"fmt"
+	"runtime"
 	"sync"
 	"sync/atomic"
+	"weak"
 )
 
 // The exchange state that is read by every method and written at run time, from as many
@@ -80,6 +82,74 @@ func SafeMapToMap(m *sync.Map) map[string]any {
 	return result
 }
 
+// The market and currency tables are read as a whole on hot paths (every safeMarket call), and
+// copying a few thousand entries each time is too slow. SafeMapView answers one shared plain map
+// per table instead, rebuilt after a write. A sync.Map cannot tell that it was written, so the
+// writers of those tables say so: SafeMapReplace and SafeMapStore do, a direct m.Store does not.
+// The views are kept beside the maps, keyed by a weak pointer, and dropped with them.
+type safeMapView struct {
+	version atomic.Uint64 // bumped after every write
+	built   atomic.Pointer[safeMapBuiltView]
+}
+
+type safeMapBuiltView struct {
+	version uint64
+	entries map[string]any
+}
+
+var safeMapViews sync.Map // weak.Pointer[sync.Map] -> *safeMapView
+
+func safeMapViewOf(m *sync.Map, create bool) *safeMapView {
+	key := weak.Make(m)
+	if view, ok := safeMapViews.Load(key); ok {
+		return view.(*safeMapView)
+	}
+	if !create {
+		return nil
+	}
+	view, loaded := safeMapViews.LoadOrStore(key, &safeMapView{})
+	if !loaded {
+		runtime.AddCleanup(m, func(dead weak.Pointer[sync.Map]) { safeMapViews.Delete(dead) }, key)
+	}
+	return view.(*safeMapView)
+}
+
+// safeMapWritten drops the view of m, if it has one.
+func safeMapWritten(m *sync.Map) {
+	if view := safeMapViewOf(m, false); view != nil {
+		view.version.Add(1)
+	}
+}
+
+// SafeMapView returns the entries as a plain map that is shared with every caller and must only
+// be read, nil for a nil sync.Map. It is rebuilt after SafeMapReplace or SafeMapStore; a table
+// that is also written through m.Store directly must be read with SafeMapToMap instead.
+func SafeMapView(m *sync.Map) map[string]any {
+	if m == nil {
+		return nil
+	}
+	view := safeMapViewOf(m, true)
+	version := view.version.Load()
+	if built := view.built.Load(); built != nil && built.version == version {
+		return built.entries
+	}
+	// a write that lands while the entries are copied bumps the version after it, so a view
+	// that may have missed it is never served again
+	entries := SafeMapToMap(m)
+	view.built.Store(&safeMapBuiltView{version: version, entries: entries})
+	return entries
+}
+
+// SafeMapStore sets the value of key and drops the view of m: `m[key] = value` for a table that
+// is read through SafeMapView.
+func SafeMapStore(m *sync.Map, key any, value any) {
+	if m == nil {
+		return
+	}
+	m.Store(derefScalar(key), value)
+	safeMapWritten(m)
+}
+
 // SafeMapReplace makes the entries of m those of source: `m = source`. The new entries are
 // stored before the stale ones are removed, so a key that is in both is there at every moment.
 // source is a map[string]any, another *sync.Map or nil; nil empties m.
@@ -110,6 +180,7 @@ func SafeMapReplace(m *sync.Map, source any) {
 		}
 		return true
 	})
+	safeMapWritten(m)
 }
 
 // SafeBox holds one value that is replaced as a whole (a sorted list, a derived view) and is

@@ -10011,6 +10011,8 @@ const GO_SAFE_FIELDS: { [field: string]: 'map' | 'box' | 'cache' } = {
     'Codes': 'box',
     'Ids': 'box',
 };
+// the *sync.Map tables written only through SafeMapReplace / SafeMapStore (the Add...Entry methods), so they can be read through SafeMapView
+const GO_SAFE_VIEWED_FIELDS = [ 'Markets', 'Markets_by_id', 'Currencies', 'Currencies_by_id' ];
 const GO_SAFE_FIELD_NAMES = Object.keys (GO_SAFE_FIELDS).join ('|');
 // the receivers that hold an exchange: the instance, another instance (setMarketsFromExchange) and the locals of the base tests
 const GO_SAFE_RECEIVERS = 'this|sourceExchange|exchange\\d?';
@@ -10028,7 +10030,7 @@ const GO_SAFE_METHODS = /^\.(?:Get|Load|Store|Delete|IsNil|Len|Range|ToMap|Snaps
 //   this.<Map>[k]                               -> SafeMapGet(this.<Map>, k)
 //   this.<Map> == nil, len(this.<Map>)          -> SafeMapIsNil(this.<Map>), SafeMapLen(this.<Map>)
 //   this.SafeX(this.<Map>, ...)                 -> unchanged                       (the safe readers take a *sync.Map, no copy)
-//   this.<Map> (any other use)                  -> SafeMapToMap(this.<Map>)        (a copy as a plain map)
+//   this.<Map> (any other use)                  -> SafeMapToMap(this.<Map>)        (a copy as a plain map; SafeMapView, a shared read-only one, for the market and currency tables)
 //   this.<Cache>[k], == nil, len, = m, whole    -> .Get(k), .IsNil(), .Len(), .Replace(m), .ToMap()   (SyncMap methods)
 //   this.<Box> = v, this.<Box>                  -> this.<Box>.Set(v), this.<Box>.Get()
 // goThreadSafeOptions, then gofmt's spacing again on a file it changed: a value that moves from the right of an assignment into the argument list of
@@ -10109,7 +10111,7 @@ function goThreadSafeOptions (content: string): string {
         if (GO_SAFE_METHODS.test (rest) || (out[end] === '(')) { continue; }
         const isMap = GO_SAFE_FIELDS[match[1]] === 'map';
         // already the argument of one of the sync.Map functions, or of a safe reader: both take the *sync.Map itself
-        if (isMap && /\b(?:SafeMap(?:Get|IsNil|Len|Replace|ToMap)|Safe(?:Value|String|Integer|Int64|Number|Float|Bool|Dict|List|Timestamp)\w*)\($/.test (out.slice (Math.max (0, start - 40), start))) { continue; }
+        if (isMap && (out[end] !== '[') && /\b(?:SafeMap(?:Get|IsNil|Len|Replace|ToMap|View|Store)|Safe(?:Value|String|Integer|Int64|Number|Float|Bool|Dict|List|Timestamp)\w*)\($/.test (out.slice (Math.max (0, start - 40), start))) { continue; }
         if (GO_SAFE_FIELDS[match[1]] === 'box') {
             edits.push ([ end, end, '.Get()' ]);
             continue;
@@ -10149,7 +10151,8 @@ function goThreadSafeOptions (content: string): string {
                 edits.push ([ end, end + 1, '.Len()' ]);
             }
         } else if (isMap) {
-            edits.push ([ start, start, pkg + 'SafeMapToMap(' ]);
+            // the market and currency tables are read as a whole on hot paths: one shared read-only view instead of a copy per read
+            edits.push ([ start, start, pkg + (GO_SAFE_VIEWED_FIELDS.includes (match[1]) ? 'SafeMapView(' : 'SafeMapToMap(') ]);
             edits.push ([ end, end, ')' ]);
         } else if (/\bSafe(?:Value|String|Integer|Int64|Number|Float|Bool|Dict|List|Timestamp)\w*\($/.test (out.slice (Math.max (0, start - 40), start))) {
             edits.push ([ start, start, '&' ]);
@@ -10187,19 +10190,20 @@ function goThreadSafeOptionsSelfTest (): string[] {
     check ('\tccxt.AddElementToObject(this.Options, "a", 1)\n\tdelete(this.Options, k)\n', '\tthis.Options.Store("a", 1)\n\tthis.Options.Delete(k)\n');
     check ('\tif this.Options["a"] == nil {\n\t\tv, _ = this.Options["a"].(map[string]any)\n\t}\n', '\tif ccxt.SafeMapGet(this.Options, "a") == nil {\n\t\tv, _ = ccxt.SafeMapGet(this.Options, "a").(map[string]any)\n\t}\n');
     check ('\tx := this.SafeInteger(this.Options, "a", 0) + this.OptionsX + other.Options["a"]\n', '\tx := this.SafeInteger(this.Options, "a", 0) + this.OptionsX + other.Options["a"]\n');
+    check ('\tx := this.SafeString(this.Options["a"], k)\n', '\tx := this.SafeString(ccxt.SafeMapGet(this.Options, "a"), k)\n');
     check ('\tif sourceExchange.Options[h] != nil {\n\t}\n', '\tif ccxt.SafeMapGet(sourceExchange.Options, h) != nil {\n\t}\n');
     check ('\tthis.Markets = this.IndexBy(v, "symbol")\n\tthis.Markets_by_id = nil\n', '\tccxt.SafeMapReplace(this.Markets, this.IndexBy(v, "symbol"))\n\tccxt.SafeMapReplace(this.Markets_by_id, nil)\n');
     check ('\tm, _ := this.Markets[s].(map[string]any)\n\tx := this.Markets_by_id[this.Options["k"].(string)]\n', '\tm, _ := ccxt.SafeMapGet(this.Markets, s).(map[string]any)\n\tx := ccxt.SafeMapGet(this.Markets_by_id, ccxt.SafeMapGet(this.Options, "k").(string))\n');
     check ('\tif _, ok := this.Markets_by_id[id]; ok {\n\t}\n\t_, known = this.Markets_by_id[*marketId]\n', '\tif _, ok := this.Markets_by_id.Load(id); ok {\n\t}\n\t_, known = this.Markets_by_id.Load(*marketId)\n');
     check ('\tif this.Markets == nil || this.Markets_by_id != nil && len(this.Currencies) > 0 {\n\t}\n', '\tif ccxt.SafeMapIsNil(this.Markets) || !ccxt.SafeMapIsNil(this.Markets_by_id) && ccxt.SafeMapLen(this.Currencies) > 0 {\n\t}\n');
-    check ('\tfor k := range this.Markets {\n\t}\n\tx := this.Keysort(this.Currencies)\n', '\tfor k := range ccxt.SafeMapToMap(this.Markets) {\n\t}\n\tx := this.Keysort(ccxt.SafeMapToMap(this.Currencies))\n');
+    check ('\tfor k := range this.Markets {\n\t}\n\tx := this.Keysort(this.Currencies)\n', '\tfor k := range ccxt.SafeMapView(this.Markets) {\n\t}\n\tx := this.Keysort(ccxt.SafeMapView(this.Currencies))\n');
     check ('\tthis.Symbols = append(this.Symbols, k)\n\tthis.Codes = sourceExchange.Codes\n\tif this.Ids == nil {\n\t}\n', '\tthis.Symbols.Set(append(this.Symbols.Get(), k))\n\tthis.Codes.Set(sourceExchange.Codes.Get())\n\tif this.Ids.Get() == nil {\n\t}\n');
     check ('\tthis.Currencies[c] = v\n\tr := this.CurrenciesMap[c]\n\tthis.MarketsLoading = true\n', '\tthis.Currencies.Store(c, v)\n\tr := this.CurrenciesMap.Get()[c]\n\tthis.MarketsLoading = true\n');
     check ('\tthis.Tickers[*symbol] = t\n\tvar c ccxt.WsArrayCache = this.Trades[symbol]\n\tif !(this.Orderbooks[symbol.(string)] != nil) {\n\t}\n\tdelete(this.Tickers, s)\n', '\tthis.Tickers.Store(*symbol, t)\n\tvar c ccxt.WsArrayCache = this.Trades.Get(symbol)\n\tif !(this.Orderbooks.Get(symbol.(string)) != nil) {\n\t}\n\tthis.Tickers.Delete(s)\n');
     check ('\tthis.Balance, _ = this.SafeBalance(this.Balance).(map[string]any)\n\tclient.Resolve(this.Balance, h)\n\tthis.Ohlcvs[s][tf] = x\n', '\tccxt.SafeMapReplace(this.Balance, this.SafeBalance(ccxt.SafeMapToMap(this.Balance)))\n\tclient.Resolve(ccxt.SafeMapToMap(this.Balance), h)\n\tthis.Ohlcvs.Get(s)[tf] = x\n');
     check ('\torderbook.Fields().Nonce = nil\n\tx := orderbook.Fields().Nonce\n', '\torderbook.ClearNonce()\n\tx := orderbook.Fields().Nonce\n');
     check ('\texchange.GetOptions()["uta"] = false // c\n\tx := exchange.GetOptions()["uta"]\n', '\texchange.SetOption("uta", false) // c\n\tx := exchange.GetOptions()["uta"]\n');
-    check ('\texchange.Options["lastNonce"] = seed\n\tAssert(!IsEqual(exchange2.Markets, nil))\n', '\texchange.Options.Store("lastNonce", seed)\n\tAssert(!IsEqual(ccxt.SafeMapToMap(exchange2.Markets), nil))\n');
+    check ('\texchange.Options["lastNonce"] = seed\n\tAssert(!IsEqual(exchange2.Markets, nil))\n', '\texchange.Options.Store("lastNonce", seed)\n\tAssert(!IsEqual(ccxt.SafeMapView(exchange2.Markets), nil))\n');
     return problems;
 }
 

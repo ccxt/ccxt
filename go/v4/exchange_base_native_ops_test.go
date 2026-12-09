@@ -28,6 +28,7 @@ func TestArrayCacheGetLimitTypedCount(t *testing.T) {
 
 func TestOptionAndParamsNilFallbacks(t *testing.T) {
 	ex := &BaseExchange{}
+	ex.initSafeMaps() // a bare struct skips the constructor, which creates the sync.Map fields
 	SafeMapReplace(ex.Options, map[string]any{"m": map[string]any{}, "opt": "fromOptions"})
 	value, _ := ex.optionAndParams(map[string]any{}, "m", "opt", "dflt")
 	if value != "fromOptions" {
@@ -47,6 +48,7 @@ func TestOptionAndParamsNilFallbacks(t *testing.T) {
 
 func TestHandleMarketTypeMethodOptions(t *testing.T) {
 	ex := &BaseExchange{}
+	ex.initSafeMaps() // a bare struct skips the constructor, which creates the sync.Map fields
 	SafeMapReplace(ex.Options, map[string]any{"fetchX": "swap", "fetchY": map[string]any{"type": "future"}})
 	// a string method option is not a dictionary: SafeDict skips it, the default type answers
 	if got, _ := ex.HandleMarketTypeAndParams("fetchX"); got == nil || *got != "spot" {
@@ -59,6 +61,7 @@ func TestHandleMarketTypeMethodOptions(t *testing.T) {
 
 func TestHandleHttpStatusCodeMessage(t *testing.T) {
 	ex := &BaseExchange{Id: "x"}
+	ex.initSafeMaps() // a bare struct skips the constructor, which creates the sync.Map fields
 	var msg string
 	ex.HttpExceptions = map[string]any{"429": func(args ...any) error {
 		msg = args[0].(string)
@@ -79,6 +82,7 @@ func TestHandleHttpStatusCodeMessage(t *testing.T) {
 
 func TestTypedExceptionViewsAndDispatch(t *testing.T) {
 	ex := &BaseExchange{Id: "x"}
+	ex.initSafeMaps() // a bare struct skips the constructor, which creates the sync.Map fields
 	ex.initializeProperties(map[string]any{
 		"exceptions": map[string]any{
 			"100": BadRequest,
@@ -119,6 +123,7 @@ func TestTypedExceptionViewsAndDispatch(t *testing.T) {
 
 func TestTypedCurrencyViewsAndSafeCurrency(t *testing.T) {
 	ex := &BaseExchange{Id: "x"}
+	ex.initSafeMaps() // a bare struct skips the constructor, which creates the sync.Map fields
 	btcId := "btc"
 	btcCode := "BTC"
 	SafeMapReplace(ex.Currencies, map[string]any{"BTC": map[string]any{"id": &btcId, "code": &btcCode}})

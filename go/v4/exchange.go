@@ -474,7 +474,7 @@ func (this *BaseExchange) ownMarketsLoad(requests <-chan marketsLoadRequest) {
 	loaded := false
 	for request := range requests {
 		if loaded && !request.reload {
-			request.reply <- AsyncResult[map[string]any]{Value: SafeMapToMap(this.Markets)}
+			request.reply <- AsyncResult[map[string]any]{Value: SafeMapView(this.Markets)}
 			continue
 		}
 		result := this.loadMarketsOwned(request.params)
@@ -513,11 +513,11 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 		if !reload {
 			if !SafeMapIsNil(this.Markets) {
 				if SafeMapIsNil(this.Markets_by_id) {
-					this.SetMarkets(SafeMapToMap(this.Markets), nil) // returns SafeMapToMap(this.Markets)
-					ch <- AsyncResult[map[string]any]{Value: SafeMapToMap(this.Markets)}
+					this.SetMarkets(SafeMapView(this.Markets), nil) // returns SafeMapView(this.Markets)
+					ch <- AsyncResult[map[string]any]{Value: SafeMapView(this.Markets)}
 					return
 				}
-				ch <- AsyncResult[map[string]any]{Value: SafeMapToMap(this.Markets)}
+				ch <- AsyncResult[map[string]any]{Value: SafeMapView(this.Markets)}
 				return
 			}
 		}
@@ -540,7 +540,7 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 
 		this.DeleteOption("cachedCurrencies")
 
-		this.SetMarkets(markets, currencies) // returns SafeMapToMap(this.Markets) (panics when unset)
+		this.SetMarkets(markets, currencies) // returns SafeMapView(this.Markets) (panics when unset)
 		// prediction exchanges build an outcome lookup from the loaded markets via the
 		// PredictionExchange.SetMarkets override. Go has no virtual dispatch, so the base
 		// SetMarkets above bypasses it — invoke setOutcomesFromMarkets on the concrete
@@ -550,7 +550,7 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 			pred.SetOutcomesFromMarkets()
 		}
 
-		ch <- AsyncResult[map[string]any]{Value: SafeMapToMap(this.Markets)}
+		ch <- AsyncResult[map[string]any]{Value: SafeMapView(this.Markets)}
 	}()
 	return ch
 }
@@ -576,7 +576,7 @@ func (this *BaseExchange) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncRes
 			ch <- AsyncResult[[]MarketInterface]{Value: []MarketInterface{}}
 			return
 		}
-		ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ToArray(SafeMapToMap(this.Markets)))}
+		ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ToArray(SafeMapView(this.Markets)))}
 	}()
 	return ch
 }
@@ -1646,7 +1646,7 @@ func (this *BaseExchange) StringToCharsArray(value any) []string {
 }
 
 func (this *BaseExchange) GetMarket(symbol string) MarketInterface {
-	markets := SafeMapToMap(this.Markets)
+	markets := SafeMapView(this.Markets)
 	if markets == nil {
 		panic("Markets not loaded, please call LoadMarkets() first")
 	}
@@ -1659,7 +1659,7 @@ func (this *BaseExchange) GetMarket(symbol string) MarketInterface {
 
 func (this *BaseExchange) GetMarketsList() []MarketInterface {
 	var markets []MarketInterface
-	for key := range SafeMapToMap(this.Markets) {
+	for key := range SafeMapView(this.Markets) {
 		marketMap, _ := SafeMapGet(this.Markets, key).(map[string]any)
 		markets = append(markets, NewMarketInterface(marketMap))
 	}
@@ -1677,7 +1677,7 @@ func (this *BaseExchange) GetCurrency(currencyId string) Currency {
 
 func (this *BaseExchange) GetCurrenciesList() []Currency {
 	var currencies []Currency
-	for _, currency := range SafeMapToMap(this.Currencies) {
+	for _, currency := range SafeMapView(this.Currencies) {
 		row, _ := currency.(map[string]any)
 		currencies = append(currencies, NewCurrency(row))
 	}
