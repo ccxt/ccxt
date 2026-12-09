@@ -7840,8 +7840,7 @@ export class BaseExchange {
             if (datePosition >= 0) {
                 // temporary support for old future format (eg. -260101)
                 const symbolPrefix = symbol.slice (0, datePosition); // X/Y:Z
-                const positionInt = this.sum (datePosition, 2);
-                const symbolSuffix = symbol.slice (positionInt); // 60101
+                const symbolSuffix = symbol.slice (datePosition + 2); // 60101
                 const futureTypes = [ 'W', 'BW', 'M', 'BM', 'Q', 'BQ', 'Y', 'BY' ];
                 for (let j = 0; j < futureTypes.length; j++) {
                     const typeString = '-' + futureTypes[j] + decadeNumber; // eg. -W20260101
