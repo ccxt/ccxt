@@ -110,7 +110,7 @@ func (this *BaseExchange) SetCurrencies(currencies any) {
 	if currencies == nil {
 		return
 	}
-	this.Currencies.Replace(this.Extend(currencies))
+	SafeMapReplace(this.Currencies, this.Extend(currencies))
 	this.RefreshCurrenciesViews()
 }
 

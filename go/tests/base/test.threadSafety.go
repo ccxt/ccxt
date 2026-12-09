@@ -13,7 +13,7 @@ import (
 //
 // Writing a Go map from two goroutines, or reading it while it is written, is a runtime
 // *fatal* ("concurrent map writes"), not a recoverable panic. So the options and the market
-// tables are not maps: the fields are ccxt.SafeMap / ccxt.SafeBox values, safe by their type
+// tables are not maps: the fields are *sync.Map / ccxt.SyncMap / ccxt.SafeBox values, safe by their type
 // (go/v4/exchange_safe_map.go). Run with the race detector to also catch unsynchronized
 // accesses that happen not to crash:
 //
@@ -53,21 +53,21 @@ func TestThreadSafety() {
 
 // ---- options -------------------------------------------------------------------------------
 
-// the options are a ccxt.SafeMap: the field itself is the thread-safe dictionary
+// the options are a *sync.Map: the field itself is the thread-safe dictionary
 func testOptionsSnapshot() {
 	ex := ccxt.NewBinance(nil)
-	ex.Options.Replace(map[string]any{"a": 1})
-	Assert(ex.Options.Len() == 1 && ex.Options.Get("a") == 1, "Replace must make the options those of its argument")
-	copied := ex.Options.ToMap()
-	shared := ex.Options.Snapshot()
+	ccxt.SafeMapReplace(ex.Options, map[string]any{"a": 1})
+	Assert(ccxt.SafeMapLen(ex.Options) == 1 && ccxt.SafeMapGet(ex.Options, "a") == 1, "Replace must make the options those of its argument")
+	copied := ccxt.SafeMapToMap(ex.Options)
+	shared := ccxt.SafeMapToMap(ex.Options)
 	ex.Options.Store("b", 2)
 	ex.Options.Store("a", 3)
 	Assert(len(copied) == 1 && copied["a"] == 1, "a copy taken before the writes must not change")
 	Assert(len(shared) == 1 && shared["a"] == 1, "a snapshot taken before the writes must not change")
-	after := ex.Options.Snapshot()
+	after := ccxt.SafeMapToMap(ex.Options)
 	Assert(after["a"] == 3 && after["b"] == 2, "a snapshot taken after the writes must show them")
 	copied["c"] = 4
-	Assert(ex.Options.Get("c") == nil, "writing a copy must not write the options")
+	Assert(ccxt.SafeMapGet(ex.Options, "c") == nil, "writing a copy must not write the options")
 	ex.Options.Delete("a")
 	_, present := ex.Options.Load("a")
 	Assert(!present, "Delete must remove the key")
@@ -76,17 +76,19 @@ func testOptionsSnapshot() {
 	ex.Options.Delete("missing") // a no-op, not a panic
 	key := "k"
 	value := "v"
-	ex.Options.Store(&key, &value) // pointers are stored as their values
-	Assert(ex.Options.Get("k") == "v", "Store must store the dereferenced value")
-	Assert(*ex.SafeString(&ex.Options, "k") == "v", "the safe readers must read a SafeMap")
+	ex.SetOption(&key, value) // a pointer key is stored as its value
+	Assert(ccxt.SafeMapGet(ex.Options, "k") == "v", "SetOption must store under the dereferenced key")
+	Assert(*ex.SafeString(ex.Options, "k") == "v", "the safe readers must read a sync.Map")
 	ex.SetOption("d", 5)
 	Assert(ex.GetOptions()["d"] == 5, "SetOption and GetOptions are the map-shaped view of the same options")
-	var unset ccxt.SafeMap
-	Assert(unset.IsNil() && unset.Snapshot() == nil && unset.Get("a") == nil, "the zero SafeMap is an unassigned dictionary")
+	var missing *sync.Map
+	Assert(ccxt.SafeMapIsNil(missing) && ccxt.SafeMapToMap(missing) == nil && ccxt.SafeMapGet(missing, "a") == nil, "a nil sync.Map reads as an unassigned dictionary")
+	unset := &sync.Map{}
+	Assert(ccxt.SafeMapIsNil(unset), "an empty sync.Map reads as an unassigned dictionary")
 	unset.Store("a", 1)
-	Assert(!unset.IsNil(), "a write assigns the dictionary")
-	unset.Replace(nil)
-	Assert(unset.IsNil() && unset.Len() == 0, "Replace (nil) unassigns it")
+	Assert(!ccxt.SafeMapIsNil(unset), "a write assigns the dictionary")
+	ccxt.SafeMapReplace(unset, nil)
+	Assert(ccxt.SafeMapIsNil(unset) && ccxt.SafeMapLen(unset) == 0, "SafeMapReplace (nil) empties it")
 }
 
 func testOptionsConcurrentReadWrite() {
@@ -101,19 +103,19 @@ func testOptionsConcurrentReadWrite() {
 				ex.Options.Store("shared", i)
 				ex.Options.Delete("shared")
 			case 2:
-				got := ex.SafeString(&ex.Options, "defaultType")
+				got := ex.SafeString(ex.Options, "defaultType")
 				Assert(got != nil && *got == "spot", "defaultType must not disappear from the options")
-				Assert(ex.Options.Get("defaultType") == "spot", "defaultType must not disappear from the options")
+				Assert(ccxt.SafeMapGet(ex.Options, "defaultType") == "spot", "defaultType must not disappear from the options")
 			default:
-				for range ex.Options.Snapshot() { // ranging over a snapshot is safe while others write
+				for range ccxt.SafeMapToMap(ex.Options) { // ranging over a snapshot is safe while others write
 				}
-				ex.Options.Range(func(key string, value any) bool { return true })
+				ex.Options.Range(func(key any, value any) bool { return true })
 			}
 		}
 	})
 	for g := 0; g < threadSafetyGoroutines; g += 4 {
-		Assert(ex.Options.Get(fmt.Sprintf("key%d", g)) == iterations-1, "the last write of every goroutine must be kept")
-		Assert(ex.Options.Snapshot()[fmt.Sprintf("key%d", g)] == iterations-1, "the snapshot must show the last write")
+		Assert(ccxt.SafeMapGet(ex.Options, fmt.Sprintf("key%d", g)) == iterations-1, "the last write of every goroutine must be kept")
+		Assert(ccxt.SafeMapToMap(ex.Options)[fmt.Sprintf("key%d", g)] == iterations-1, "the snapshot must show the last write")
 	}
 }
 
@@ -124,11 +126,11 @@ func testOptionsLockedCounter() {
 	runConcurrently(threadSafetyGoroutines, func(g int) {
 		for i := 0; i < iterations; i++ {
 			ex.LockId()
-			ex.Options.Store("counter", *ex.SafeInteger(&ex.Options, "counter", 0)+1)
+			ex.Options.Store("counter", *ex.SafeInteger(ex.Options, "counter", 0)+1)
 			ex.UnlockId()
 		}
 	})
-	got := *ex.SafeInteger(&ex.Options, "counter", 0)
+	got := *ex.SafeInteger(ex.Options, "counter", 0)
 	Assert(got == threadSafetyGoroutines*iterations, "every locked increment must be counted")
 }
 
@@ -190,7 +192,7 @@ func testBinanceStreamConcurrent() {
 	}
 	distinctHashes := threadSafetyGoroutines*hashesPerGoroutine/2 + hashesPerGoroutine/2
 	Assert(len(assigned) == distinctHashes, "every hash must be assigned")
-	options := ex.Options.Snapshot()
+	options := ccxt.SafeMapToMap(ex.Options)
 	stored, _ := options["streamBySubscriptionsHash"].(map[string]any)
 	Assert(len(stored) == distinctHashes, "the options must hold every assigned hash")
 	counters, _ := options["numSubscriptionsByStream"].(map[string]any)
@@ -220,8 +222,8 @@ func testBinanceOptionsReadWhileWritten() {
 				Assert(ex.HandleOption("watchOrderBook", "limit", 5) != nil, "HandleOption must keep its default")
 				ex.HandleMarketTypeAndParams("watchOrderBook", nil, map[string]any{})
 			default:
-				Assert(*ex.SafeString(&ex.Options, "defaultType", "") != "", "defaultType must not disappear from the options")
-				_ = ex.SafeDict(&ex.Options, "streamLimits")
+				Assert(*ex.SafeString(ex.Options, "defaultType", "") != "", "defaultType must not disappear from the options")
+				_ = ex.SafeDict(ex.Options, "streamLimits")
 			}
 		}
 	})
@@ -268,7 +270,7 @@ func testMarketsReloadWhileRead() {
 			case 2:
 				_, known := ex.Markets.Load("SOL/USDT")
 				Assert(known, "the markets table must hold a market during a reload")
-				_, known = ex.Markets.Snapshot()["SOL/USDT"]
+				_, known = ccxt.SafeMapToMap(ex.Markets)["SOL/USDT"]
 				Assert(known, "a snapshot of the markets must hold a market during a reload")
 				for _, symbol := range ex.Symbols.Get() {
 					_ = symbol
@@ -276,13 +278,13 @@ func testMarketsReloadWhileRead() {
 			default:
 				currency := ex.Currency(&btc)
 				Assert(currency["code"] == "BTC", "Currency () must find a currency during a reload")
-				for code := range ex.Currencies.Snapshot() {
+				for code := range ccxt.SafeMapToMap(ex.Currencies) {
 					_ = code
 				}
 			}
 		}
 	})
-	Assert(ex.Markets.Len() >= 16 && len(ex.GetMarkets()) >= 16, "the markets must be there after the reloads")
+	Assert(ccxt.SafeMapLen(ex.Markets) >= 16 && len(ex.GetMarkets()) >= 16, "the markets must be there after the reloads")
 }
 
 // ---- websocket state -----------------------------------------------------------------------
@@ -308,20 +310,20 @@ func testWsCachesConcurrent() {
 			case 2:
 				_ = ex.Tickers.Get(symbol)
 				_, _ = ex.Orderbooks.Load(symbol)
-				_ = ex.SafeDict(&ex.Balance, symbol)
+				_ = ex.SafeDict(ex.Balance, symbol)
 				_ = ex.SafeValue(&ex.Ohlcvs, symbol)
 			default:
 				for range ex.Tickers.ToMap() {
 				}
 				_ = ex.Orderbooks.Len()
-				_ = ex.Balance.ToMap()
+				_ = ccxt.SafeMapToMap(ex.Balance)
 			}
 		}
 	})
 	Assert(ex.Orderbooks.Len() == len(symbols) && ex.Orderbooks.Get("BTC/USDT") != nil, "every stored order book must be kept")
 	Assert(ex.Ohlcvs.Get("BTC/USDT")["1m"] != nil && ex.Ohlcvs.Get("missing") == nil, "a typed cache reads its values back")
-	var unset ccxt.SafeTable[int]
-	Assert(unset.IsNil() && unset.ToMap() == nil && unset.Get("a") == 0, "the zero SafeTable is an unassigned dictionary")
+	var unset ccxt.SyncMap[int]
+	Assert(unset.IsNil() && unset.ToMap() == nil && unset.Get("a") == 0, "the zero SyncMap is an unassigned dictionary")
 	unset.Replace(map[string]int{"a": 1, "b": 2})
 	unset.Replace(map[string]int{"b": 3})
 	_, stale := unset.Load("a")

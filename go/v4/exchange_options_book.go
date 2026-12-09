@@ -2,7 +2,7 @@ package ccxt
 
 import "sync"
 
-// The exchange options are a SafeMap (exchange_safe_map.go): reading and writing them is safe
+// The exchange options are a *sync.Map (exchange_sync_map.go): reading and writing them is safe
 // from any goroutine. The methods below are the map-shaped view the interfaces expose.
 //
 // A read-modify-write of an option (read a counter, add one, store it) is not atomic by
@@ -17,7 +17,7 @@ type optionsBookMu struct {
 // GetOptions returns a copy of the options as a plain map. Writing the copy changes nothing:
 // use SetOption, or exchange.Options.Store.
 func (this *BaseExchange) GetOptions() map[string]any {
-	options := this.Options.ToMap()
+	options := SafeMapToMap(this.Options)
 	if options == nil {
 		options = map[string]any{}
 	}
@@ -29,17 +29,17 @@ func (this *BaseExchange) SetOptions(options map[string]any) {
 	if options == nil {
 		options = map[string]any{}
 	}
-	this.Options.Replace(options)
+	SafeMapReplace(this.Options, options)
 }
 
 // SetOption stores one option.
 func (this *BaseExchange) SetOption(key any, value any) {
-	this.Options.Store(key, value)
+	this.Options.Store(derefScalar(key), value)
 }
 
 // DeleteOption removes one option.
 func (this *BaseExchange) DeleteOption(key any) {
-	this.Options.Delete(key)
+	this.Options.Delete(derefScalar(key))
 }
 
 // LockId and UnlockId bracket a read-modify-write of the options (`this.lockId ()` /

@@ -1,6 +1,7 @@
 package ccxt
 
 import (
+	"sync"
 	// "errors"
 	"encoding/json"
 	"fmt"
@@ -110,7 +111,26 @@ func SafeValueN(obj any, keys []any, defaultValue ...any) any {
 		return defVal
 	}
 
-	// a thread-safe dictionary (the options, the market tables) reads like a map
+	// a sync.Map (the options, the market tables) reads like a map
+	if syncDict, ok := obj.(*sync.Map); ok {
+		if syncDict == nil {
+			return defVal
+		}
+		for _, key := range keys {
+			if key == nil {
+				continue
+			}
+			if value, found := syncDict.Load(fmt.Sprintf("%v", key)); found {
+				value = derefScalar(value)
+				if value != nil && value != "" {
+					return value
+				}
+			}
+		}
+		return defVal
+	}
+
+	// a typed websocket cache reads like a map too
 	if safe, ok := obj.(safeDictionary); ok {
 		for _, key := range keys {
 			if key == nil {

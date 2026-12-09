@@ -43,14 +43,14 @@ type BaseExchange struct {
 	Version           string
 	Id                string
 	Name              string
-	Options           SafeMap // thread-safe: exchange_safe_map.go
+	Options           *sync.Map // thread-safe: exchange_sync_map.go
 	// the market and currency tables are thread-safe dictionaries (exchange_safe_map.go,
 	// exchange_markets_book.go). Their values are map[string]any rows / []any lists, as the TS
 	// types declare them (markets: Dictionary<any>, markets_by_id: Dictionary<any>).
-	Markets              SafeMap
-	Markets_by_id        SafeMap
-	Currencies           SafeMap
-	Currencies_by_id     SafeMap
+	Markets              *sync.Map
+	Markets_by_id        *sync.Map
+	Currencies           *sync.Map
+	Currencies_by_id     *sync.Map
 	Has                  map[string]any
 	Api                  map[string]any
 	TransformedApi       map[string]any
@@ -175,15 +175,15 @@ type BaseExchange struct {
 	// WS - thread-safe string-keyed caches (exchange_safe_map.go), one per exchange instance: the
 	// frame handlers of every connection write them while the caller's goroutines read them.
 	// Ohlcvs holds one book per symbol, and a book is the plain map of its timeframes.
-	Ohlcvs         SafeTable[map[string]any]
-	Trades         SafeTable[WsArrayCache]
-	Tickers        SafeTable[Ticker]
+	Ohlcvs         SyncMap[map[string]any]
+	Trades         SyncMap[WsArrayCache]
+	Tickers        SyncMap[Ticker]
 	Orders         WsArrayCache // cache object, not a map
 	MyTrades       WsArrayCache // cache object, not a map
-	Orderbooks     SafeTable[OrderBookInterface]
+	Orderbooks     SyncMap[OrderBookInterface]
 	Liquidations   WsArrayCache // *ArrayCache, nil until first use
-	FundingRates   SafeMap
-	Bidsasks       SafeTable[Ticker]
+	FundingRates   *sync.Map
+	Bidsasks       SyncMap[Ticker]
 	TriggerOrders  WsArrayCache // *ArrayCache
 	MyLiquidations WsArrayCache // *ArrayCache, nil until first use
 
@@ -213,9 +213,9 @@ type BaseExchange struct {
 	// constructing goroutine, before the exchange is handed to any other
 	ownersStarted bool
 	// thread-safe; entries stay boxed because TS `balance` is a Dict of Dicts
-	Balance         SafeMap
-	Positions       WsArrayCache            // one cache object, nil until a handler creates it
-	PositionsByType SafeTable[WsArrayCache] // one cache per account type / subaccount
+	Balance         *sync.Map
+	Positions       WsArrayCache          // one cache object, nil until a handler creates it
+	PositionsByType SyncMap[WsArrayCache] // one cache per account type / subaccount
 	// the ws client registry, a plain map keyed by url
 	Clients     map[string]*WSClient
 	wsClientsMu sync.Mutex
@@ -301,15 +301,15 @@ func (this *BaseExchange) InitParent(userConfig map[string]any, exchangeConfig m
 	this.Liquidations = nil
 	this.MyLiquidations = nil
 	this.Clients = make(map[string]*WSClient)
-	this.Balance.Replace(map[string]any{})
+	SafeMapReplace(this.Balance, map[string]any{})
 
 	// beforeNs := time.Now().UnixNano()
 	// this.WarmUpCache(this.Itf)
 	// afterNs := time.Now().UnixNano()
 	// fmt.Println("Warmup cache took: ", afterNs-beforeNs)
 
-	this.Currencies.Replace(map[string]any{})
-	this.FundingRates.Replace(map[string]any{})
+	SafeMapReplace(this.Currencies, map[string]any{})
+	SafeMapReplace(this.FundingRates, map[string]any{})
 	this.Bidsasks.Replace(map[string]Ticker{})
 	this.ProxyDictionaries = make(map[string]any)
 	this.AccountsById = make(map[string]any)
@@ -352,6 +352,7 @@ func (this *BaseExchange) SetValidateServerSsl(validate bool) {
 // read the tables first, so an accessor that finds its channel nil starts the owners too: both
 // run in the constructing goroutine, so no second owner can race the first.
 func (this *BaseExchange) startOwners() {
+	this.initSafeMaps()
 	if this.ownersStarted {
 		return
 	}
@@ -473,7 +474,7 @@ func (this *BaseExchange) ownMarketsLoad(requests <-chan marketsLoadRequest) {
 	loaded := false
 	for request := range requests {
 		if loaded && !request.reload {
-			request.reply <- AsyncResult[map[string]any]{Value: this.Markets.Snapshot()}
+			request.reply <- AsyncResult[map[string]any]{Value: SafeMapToMap(this.Markets)}
 			continue
 		}
 		result := this.loadMarketsOwned(request.params)
@@ -510,13 +511,13 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 		reload := GetArg(params, 0, false).(bool)
 		params := GetArg(params, 1, map[string]any{})
 		if !reload {
-			if !this.Markets.IsNil() {
-				if this.Markets_by_id.IsNil() {
-					this.SetMarkets(this.Markets.Snapshot(), nil) // returns this.Markets.Snapshot()
-					ch <- AsyncResult[map[string]any]{Value: this.Markets.Snapshot()}
+			if !SafeMapIsNil(this.Markets) {
+				if SafeMapIsNil(this.Markets_by_id) {
+					this.SetMarkets(SafeMapToMap(this.Markets), nil) // returns SafeMapToMap(this.Markets)
+					ch <- AsyncResult[map[string]any]{Value: SafeMapToMap(this.Markets)}
 					return
 				}
-				ch <- AsyncResult[map[string]any]{Value: this.Markets.Snapshot()}
+				ch <- AsyncResult[map[string]any]{Value: SafeMapToMap(this.Markets)}
 				return
 			}
 		}
@@ -539,7 +540,7 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 
 		this.DeleteOption("cachedCurrencies")
 
-		this.SetMarkets(markets, currencies) // returns this.Markets.Snapshot() (panics when unset)
+		this.SetMarkets(markets, currencies) // returns SafeMapToMap(this.Markets) (panics when unset)
 		// prediction exchanges build an outcome lookup from the loaded markets via the
 		// PredictionExchange.SetMarkets override. Go has no virtual dispatch, so the base
 		// SetMarkets above bypasses it — invoke setOutcomesFromMarkets on the concrete
@@ -549,7 +550,7 @@ func (this *BaseExchange) LoadMarketsHelperAsync(params ...any) <-chan AsyncResu
 			pred.SetOutcomesFromMarkets()
 		}
 
-		ch <- AsyncResult[map[string]any]{Value: this.Markets.Snapshot()}
+		ch <- AsyncResult[map[string]any]{Value: SafeMapToMap(this.Markets)}
 	}()
 	return ch
 }
@@ -571,11 +572,11 @@ func (this *BaseExchange) FetchMarketsAsync(optionalArgs ...any) <-chan AsyncRes
 	go func() {
 		defer close(ch)
 		defer ReturnPanicError(ch)
-		if this.Markets.IsNil() {
+		if SafeMapIsNil(this.Markets) {
 			ch <- AsyncResult[[]MarketInterface]{Value: []MarketInterface{}}
 			return
 		}
-		ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ToArray(this.Markets.Snapshot()))}
+		ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(this.ToArray(SafeMapToMap(this.Markets)))}
 	}()
 	return ch
 }
@@ -1645,7 +1646,7 @@ func (this *BaseExchange) StringToCharsArray(value any) []string {
 }
 
 func (this *BaseExchange) GetMarket(symbol string) MarketInterface {
-	markets := this.Markets.Snapshot()
+	markets := SafeMapToMap(this.Markets)
 	if markets == nil {
 		panic("Markets not loaded, please call LoadMarkets() first")
 	}
@@ -1658,8 +1659,8 @@ func (this *BaseExchange) GetMarket(symbol string) MarketInterface {
 
 func (this *BaseExchange) GetMarketsList() []MarketInterface {
 	var markets []MarketInterface
-	for key := range this.Markets.Snapshot() {
-		marketMap, _ := this.Markets.Get(key).(map[string]any)
+	for key := range SafeMapToMap(this.Markets) {
+		marketMap, _ := SafeMapGet(this.Markets, key).(map[string]any)
 		markets = append(markets, NewMarketInterface(marketMap))
 	}
 	return markets
@@ -1676,7 +1677,7 @@ func (this *BaseExchange) GetCurrency(currencyId string) Currency {
 
 func (this *BaseExchange) GetCurrenciesList() []Currency {
 	var currencies []Currency
-	for _, currency := range this.Currencies.Snapshot() {
+	for _, currency := range SafeMapToMap(this.Currencies) {
 		row, _ := currency.(map[string]any)
 		currencies = append(currencies, NewCurrency(row))
 	}
@@ -1950,7 +1951,7 @@ func (this *BaseExchange) EncodeDydxTxRaw(signDoc any, signature any) any {
 
 func (this *BaseExchange) ExtendExchangeOptions(options2 any) {
 	options := options2.(map[string]any)
-	this.Options.Replace(this.Extend(this.Options.ToMap(), options))
+	SafeMapReplace(this.Options, this.Extend(SafeMapToMap(this.Options), options))
 }
 
 // func (this *BaseExchange) Init(userConfig map[string]any) {
@@ -2144,7 +2145,7 @@ func (this *BaseExchange) Watch(args ...any) <-chan AsyncResult[any] {
 				future.Reject(err)
 				return
 			}
-			options := SafeValue(&this.Options, "ws", make(map[string]any))
+			options := SafeValue(this.Options, "ws", make(map[string]any))
 			cost := SafeValue(options, "cost", 1)
 			if message != nil {
 				if this.EnableRateLimit && client.Throttle != nil {
@@ -2299,7 +2300,7 @@ func (this *BaseExchange) Client(url any) *WSClient {
 func (this *BaseExchange) newWsClient(url any) *WSClient {
 	// TODO: what to do with errors
 	// TODO: add options to NewWSClient
-	wsOptions := SafeValue(&this.Options, "ws", map[string]any{})
+	wsOptions := SafeValue(this.Options, "ws", map[string]any{})
 	// proxy agents
 	proxies := this.CheckWsProxySettings()
 	var httpProxy, httpsProxy, socksProxy string
@@ -2335,7 +2336,7 @@ func (this *BaseExchange) newWsClient(url any) *WSClient {
 				"Agent":             finalAgent,
 				"ValidateServerSsl": this.ValidateServerSsl,
 			},
-			"DecompressBinary": *this.SafeBool(&this.Options, "decompressBinary", true),
+			"DecompressBinary": *this.SafeBool(this.Options, "decompressBinary", true),
 		},
 		wsOptions,
 	)
@@ -2444,7 +2445,7 @@ func (this *BaseExchange) WatchMultiple(args ...any) <-chan AsyncResult[any] {
 				future.Reject(err)
 				return
 			}
-			options := SafeValue(&this.Options, "ws", make(map[string]any))
+			options := SafeValue(this.Options, "ws", make(map[string]any))
 			cost := SafeValue(options, "cost", 1)
 			if message != nil {
 				if this.EnableRateLimit && client.Throttle != nil {
@@ -2895,7 +2896,7 @@ func (this *wsBackoffBook) nextAttempt(url string, now int64, stableAfter int64)
 // CalculateWsBackoffDelay implements exponential reconnect backoff with rng-free jitter,
 // mirroring ts/src/base/Exchange.ts calculateWsBackoffDelay, see https://github.com/ccxt/ccxt/issues/23525
 func (this *BaseExchange) CalculateWsBackoffDelay(url string) int {
-	wsOptions := SafeValue(&this.Options, "ws", map[string]interface{}{})
+	wsOptions := SafeValue(this.Options, "ws", map[string]interface{}{})
 	backoff := SafeValue(wsOptions, "backoff", map[string]interface{}{})
 	base := *this.SafeInteger(backoff, "base", 1000)
 	factor := *this.SafeInteger(backoff, "factor", 2)

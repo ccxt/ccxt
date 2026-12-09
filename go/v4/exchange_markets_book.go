@@ -14,12 +14,12 @@ package ccxt
 // GetMarkets returns a copy of the markets as a plain map (nil when they are not loaded).
 // It copies every market row reference: prefer exchange.Markets.Get (symbol) for one market.
 func (this *BaseExchange) GetMarkets() map[string]any {
-	return this.Markets.ToMap()
+	return SafeMapToMap(this.Markets)
 }
 
 // GetCurrencies returns a copy of the currencies as a plain map.
 func (this *BaseExchange) GetCurrencies() map[string]any {
-	return this.Currencies.ToMap()
+	return SafeMapToMap(this.Currencies)
 }
 
 // GetSymbols returns the sorted symbols. The list is shared and must not be written.
@@ -30,24 +30,24 @@ func (this *BaseExchange) GetSymbols() []string {
 // RefreshCurrenciesViews re-derives the typed currency views after a write of Currencies or
 // Currencies_by_id.
 func (this *BaseExchange) RefreshCurrenciesViews() {
-	this.CurrenciesMap.Set(currencyTableView(this.Currencies.Snapshot()))
-	this.CurrenciesByIdMap.Set(currencyTableView(this.Currencies_by_id.Snapshot()))
+	this.CurrenciesMap.Set(currencyTableView(SafeMapToMap(this.Currencies)))
+	this.CurrenciesByIdMap.Set(currencyTableView(SafeMapToMap(this.Currencies_by_id)))
 }
 
 func (this *BaseExchange) AddMarketsEntry(key any, value any) {
-	this.Markets.Store(key, value)
+	this.Markets.Store(derefScalar(key), value)
 }
 
 func (this *BaseExchange) AddMarketsByIdEntry(key any, value any) {
-	this.Markets_by_id.Store(key, value)
+	this.Markets_by_id.Store(derefScalar(key), value)
 }
 
 func (this *BaseExchange) AddCurrenciesEntry(key any, value any) {
-	this.Currencies.Store(key, value)
+	this.Currencies.Store(derefScalar(key), value)
 	this.RefreshCurrenciesViews()
 }
 
 func (this *BaseExchange) AddCurrenciesByIdEntry(key any, value any) {
-	this.Currencies_by_id.Store(key, value)
+	this.Currencies_by_id.Store(derefScalar(key), value)
 	this.RefreshCurrenciesViews()
 }
