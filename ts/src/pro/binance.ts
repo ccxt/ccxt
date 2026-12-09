@@ -7,7 +7,7 @@ import binanceRest from '../binance.js';
 import { Precise } from '../base/Precise.js';
 import { ChecksumError, ArgumentsRequired, AuthenticationError, BadRequest, ExchangeError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Balances, Bool, Dict, Int, Liquidation, Market, Num, FeeString, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
+import type { Balances, Bool, Dict, Int, List, Liquidation, Market, Num, FeeString, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
 import { rsa } from '../base/functions/rsa.js';
 import { eddsa } from '../base/functions/crypto.js';
 import Client from '../base/ws/Client.js';
@@ -278,6 +278,46 @@ export default class binance extends binanceRest {
             if (limitReached) {
                 throw new BadRequest (this.id + ' reached the limit of subscriptions by stream. Increase the number of streams, or increase the stream limit or subscription limit by stream if the exchange allows.');
             }
+        }
+        return stream;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name binance#assignStream
+     * @description returns the stream a subscription hash is assigned to, assigning one on first use. It runs between lockId () and unlockId (), so it never throws, and the dictionaries it stores in the options are replaced, never written in place
+     * @param {string} type the market type, used to look up the stream limits
+     * @param {string} [subscriptionHash] the hash to remember the assigned stream by
+     * @param {int} numSubscriptions the number of subscriptions to add to the stream
+     * @returns {string} the stream, or an empty string when it has no room for that many subscriptions
+     */
+    assignStream (type: Str, subscriptionHash: Str, numSubscriptions: int): string {
+        const previousStreams: Dict = this.safeDict (this.options, 'streamBySubscriptionsHash', {});
+        let stream = this.safeString (previousStreams, subscriptionHash);
+        if (stream === undefined) {
+            const previousStreamIndex = this.safeInteger (this.options, 'streamIndex', -1);
+            const streamLimits = this.safeDict (this.options, 'streamLimits');
+            const streamLimit = this.safeInteger (streamLimits, type, 50);
+            const streamIndex = previousStreamIndex + 1;
+            const normalizedIndex = streamIndex % streamLimit;
+            this.options['streamIndex'] = streamIndex;
+            stream = this.numberToString (normalizedIndex);
+            if (subscriptionHash !== undefined) {
+                const streamBySubscriptionsHash: Dict = this.extend (previousStreams, {});
+                streamBySubscriptionsHash[subscriptionHash] = stream;
+                this.options['streamBySubscriptionsHash'] = streamBySubscriptionsHash;
+            }
+            const previousSubscriptions: Dict = this.safeDict (this.options, 'numSubscriptionsByStream', {});
+            const subscriptionsByStream = this.safeInteger (previousSubscriptions, stream, 0);
+            const newNumSubscriptions = subscriptionsByStream + numSubscriptions;
+            const subscriptionLimitByStream = this.safeInteger (this.options['subscriptionLimitByStream'], type, 200);
+            if (newNumSubscriptions > subscriptionLimitByStream) {
+                return '';
+            }
+            const numSubscriptionsByStream: Dict = this.extend (previousSubscriptions, {});
+            numSubscriptionsByStream[stream] = newNumSubscriptions;
+            this.options['numSubscriptionsByStream'] = numSubscriptionsByStream;
         }
         return stream;
     }
@@ -5983,6 +6023,22 @@ export default class binance extends binanceRest {
             delete client.subscriptions[accountType];
             const error = new ExchangeError (this.id + ' user data event stream terminated ' + this.json (message));
             client.reject (error, accountType);
+        }
+    }
+
+    override handleListMessage (client: Client, message: List) {
+        // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
+        // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
+        const wrapper: Dict = { 'frames': message };
+        const frames = this.safeValue (wrapper, 'frames');
+        const first = this.safeDict (message, 0, {});
+        const event = this.safeString (first, 'e');
+        const tickerEvents = [ '1hTicker', '4hTicker', '1dTicker', '24hrTicker', '24hrMiniTicker' ];
+        if ((event === 'markPriceUpdate') || (event === 'markPrice')) {
+            this.handleMarkPrices (client, frames);
+        } else if (this.inArray (event, tickerEvents)) {
+            this.handleTickers (client, frames);
         }
     }
 
