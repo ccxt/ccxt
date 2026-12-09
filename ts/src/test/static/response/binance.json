@@ -5022,7 +5022,7 @@
                 "input": [
                     [
                         {
-                            "symbol": "ETH/USD:ETH-261225",
+                            "symbol": "ETH/USD:ETH-Q261225",
                             "type": "limit",
                             "side": "sell",
                             "amount": 1,
@@ -5094,7 +5094,7 @@
                         "datetime": "2026-09-26T14:18:26.814Z",
                         "lastTradeTimestamp": null,
                         "lastUpdateTimestamp": 1790432306814,
-                        "symbol": "ETH/USD:ETH-261225",
+                        "symbol": "ETH/USD:ETH-Q261225",
                         "type": "limit",
                         "timeInForce": "GTC",
                         "postOnly": false,

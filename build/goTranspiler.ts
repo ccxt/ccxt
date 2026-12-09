@@ -11794,6 +11794,9 @@ ${constStatements.join('\n')}
             [/(var \w+ any) = client.Futures/g, '$1 = (client.(Client)).Futures'], // tmp fix for go not needed after ws-merge
             [/if InOp\(client\.Futures, ("[^"\\]*")\)/g, 'if _, ok := (client.(Client)).Futures[$1]; ok'],
             [/Remove\(client\.Futures, ("[^"\\]*")\)/g, 'delete((client.(Client)).Futures, $1)'],
+            // market(): futureSymbolByLegacySymbol returns a Go string (retyped by baseStringReturns after printing), markets is map[string]any
+            [/\bInOp\(markets, futureSymbol\)/g, 'func() bool { _, ok := markets[futureSymbol]; return ok }()'],
+            [/GetValue\(markets, futureSymbol\)\.\(map\[string\]any\)/g, 'markets[futureSymbol].(map[string]any)'],
             // Symbols is a typed []string field on BaseExchange; TS `this.symbols = []` transpiles
             // to an untyped []any{} literal which cannot be assigned to the typed field.
             [/this\.Symbols = \[\]any\{\}/g, 'this.Symbols = []string{}'],
