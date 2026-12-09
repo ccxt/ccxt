@@ -88,7 +88,7 @@
                         }
                     }
                 ],
-                "output": "{\"algo_type\":\"BRACKET\",\"child_orders\":[{\"algo_type\":\"POSITIONAL_TP_SL\",\"child_orders\":[{\"algo_type\":\"STOP_LOSS\",\"price\":\"44000\",\"reduce_only\":true,\"side\":\"SELL\",\"trigger_price\":\"44000\",\"type\":\"LIMIT\"},{\"algo_type\":\"TAKE_PROFIT\",\"price\":\"60000\",\"reduce_only\":true,\"side\":\"SELL\",\"trigger_price\":\"60000\",\"type\":\"LIMIT\"}],\"reduce_only\":false,\"symbol\":\"PERP_BTC_USDC\"}],\"order_tag\":\"CCXTMODE\",\"price\":\"45000\",\"quantity\":\"0.00025\",\"side\":\"BUY\",\"symbol\":\"PERP_BTC_USDC\",\"type\":\"LIMIT\"}"
+                "output": "{\"algo_type\":\"BRACKET\",\"child_orders\":[{\"algo_type\":\"POSITIONAL_TP_SL\",\"child_orders\":[{\"algo_type\":\"STOP_LOSS\",\"reduce_only\":true,\"side\":\"SELL\",\"trigger_price\":\"44000\",\"type\":\"CLOSE_POSITION\"},{\"algo_type\":\"TAKE_PROFIT\",\"reduce_only\":true,\"side\":\"SELL\",\"trigger_price\":\"60000\",\"type\":\"CLOSE_POSITION\"}],\"reduce_only\":false,\"symbol\":\"PERP_BTC_USDC\"}],\"order_tag\":\"CCXTMODE\",\"price\":\"45000\",\"quantity\":\"0.00025\",\"side\":\"BUY\",\"symbol\":\"PERP_BTC_USDC\",\"type\":\"LIMIT\"}"
             },
             {
                 "description": "swap market buy",

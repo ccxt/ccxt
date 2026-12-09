@@ -1838,29 +1838,37 @@ export default class modetrade extends Exchange {
                 closeSide = 'SELL';
             }
             if (hasStopLoss) {
-                const stopLossTrigger = this.safeValue2 (stopLoss, 'triggerPrice', 'price', stopLoss);
-                const stopLossLimit = this.safeValue (stopLoss, 'price', stopLossTrigger);
+                const stopLossScalar = this.safeNumber (params, 'stopLoss'); // the shorthand form passes the trigger directly
+                const stopLossLimit = this.safeNumber (stopLoss, 'price');
+                const stopLossTrigger = this.safeNumber (stopLoss, 'triggerPrice', this.safeNumber (stopLoss, 'price', stopLossScalar));
                 const stopLossOrder: Dict = {
                     'side': closeSide,
                     'algo_type': 'STOP_LOSS',
                     'trigger_price': this.priceToPrecision (symbol, stopLossTrigger),
-                    'price': this.priceToPrecision (symbol, stopLossLimit),
-                    'type': 'LIMIT',
+                    'type': 'CLOSE_POSITION',
                     'reduce_only': true,
                 };
+                if (stopLossLimit !== undefined) {
+                    stopLossOrder['type'] = 'LIMIT';
+                    stopLossOrder['price'] = this.priceToPrecision (symbol, stopLossLimit);
+                }
                 childOrders.push (stopLossOrder);
             }
             if (hasTakeProfit) {
-                const takeProfitTrigger = this.safeValue2 (takeProfit, 'triggerPrice', 'price', takeProfit);
-                const takeProfitLimit = this.safeValue (takeProfit, 'price', takeProfitTrigger);
+                const takeProfitScalar = this.safeNumber (params, 'takeProfit');
+                const takeProfitLimit = this.safeNumber (takeProfit, 'price');
+                const takeProfitTrigger = this.safeNumber (takeProfit, 'triggerPrice', this.safeNumber (takeProfit, 'price', takeProfitScalar));
                 const takeProfitOrder: Dict = {
                     'side': closeSide,
                     'algo_type': 'TAKE_PROFIT',
                     'trigger_price': this.priceToPrecision (symbol, takeProfitTrigger),
-                    'price': this.priceToPrecision (symbol, takeProfitLimit),
-                    'type': 'LIMIT',
+                    'type': 'CLOSE_POSITION',
                     'reduce_only': true,
                 };
+                if (takeProfitLimit !== undefined) {
+                    takeProfitOrder['type'] = 'LIMIT';
+                    takeProfitOrder['price'] = this.priceToPrecision (symbol, takeProfitLimit);
+                }
                 childOrders.push (takeProfitOrder);
             }
             outterOrder['child_orders'] = childOrders;
