@@ -2762,9 +2762,13 @@ public class BaseExchange implements SharedExchangeSurface {
         String urlKey = url.toString();
         var client = this.client(urlKey);
 
+        // register the subscription before the future: a frame handler that routes by
+        // client.subscriptions (e.g. luno) must never see a pending future without it,
+        // another thread can deliver a frame as soon as the future is observable
+        boolean isNewSubscription = client.subscriptionsMap().putIfAbsent(subscribeHash, subscription != null ? subscription : true) == null;
         io.github.ccxt.ws.Future future = client.future(messageHash);
 
-        if (client.subscriptionsMap().putIfAbsent(subscribeHash, subscription != null ? subscription : true) == null) {
+        if (isNewSubscription) {
             int backoffDelay = 0;
             if (!client.startedConnecting) {
                 // count real dials only, see https://github.com/ccxt/ccxt/pull/29627
@@ -2783,13 +2787,7 @@ public class BaseExchange implements SharedExchangeSurface {
     public <T> CompletableFuture<T> watchMultiple(Object url, Object messageHashes2, Object message, Object subscribeHashes2, Object subscription) {
         var client = this.client(url);
 
-        List<Object> messageHashes = (List<Object>) messageHashes2;
-        io.github.ccxt.ws.Future[] futures = new io.github.ccxt.ws.Future[messageHashes.size()];
-        for (int i = 0; i < messageHashes.size(); i++) {
-            futures[i] = client.future(messageHashes.get(i).toString());
-        }
-        var raceFuture = io.github.ccxt.ws.Future.race(futures);
-
+        // subscriptions before futures, see watch()
         List<String> missingSubscriptions = new java.util.ArrayList<>();
         if (subscribeHashes2 instanceof List<?> subscribeHashes) {
             for (Object sh : subscribeHashes) {
@@ -2800,6 +2798,13 @@ public class BaseExchange implements SharedExchangeSurface {
                 }
             }
         }
+
+        List<Object> messageHashes = (List<Object>) messageHashes2;
+        io.github.ccxt.ws.Future[] futures = new io.github.ccxt.ws.Future[messageHashes.size()];
+        for (int i = 0; i < messageHashes.size(); i++) {
+            futures[i] = client.future(messageHashes.get(i).toString());
+        }
+        var raceFuture = io.github.ccxt.ws.Future.race(futures);
 
         if (subscribeHashes2 == null || !missingSubscriptions.isEmpty()) {
             int backoffDelay = 0;

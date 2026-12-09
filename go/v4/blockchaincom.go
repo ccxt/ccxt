@@ -518,7 +518,7 @@ func (this *Blockchaincom) fetchL3OrderBookBody(ch chan AsyncResult[OrderBookL3]
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -557,7 +557,7 @@ func (this *Blockchaincom) fetchL2OrderBookBody(ch chan AsyncResult[OrderBook], 
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -643,7 +643,7 @@ func (this *Blockchaincom) fetchTickerBody(ch chan AsyncResult[Ticker], symbol s
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -686,7 +686,7 @@ func (this *Blockchaincom) fetchTickersBody(ch chan AsyncResult[map[string]Ticke
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -803,7 +803,7 @@ func (this *Blockchaincom) createOrderBody(ch chan AsyncResult[Order], symbol st
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -925,7 +925,7 @@ func (this *Blockchaincom) cancelAllOrdersBody(ch chan AsyncResult[[]Order], opt
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -971,7 +971,7 @@ func (this *Blockchaincom) fetchTradingFeesBody(ch chan AsyncResult[map[string]T
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -994,7 +994,7 @@ func (this *Blockchaincom) fetchTradingFeesBody(ch chan AsyncResult[map[string]T
 	var makerFee *float64 = this.SafeNumber(response, "makerRate")
 	var takerFee *float64 = this.SafeNumber(response, "takerRate")
 	var result map[string]any = map[string]any{}
-	var symbols []string = this.Symbols
+	var symbols []string = this.Symbols.Get()
 	for i := 0; i < len(symbols); i++ {
 		var symbol string = symbols[i]
 		result[symbol] = map[string]any{
@@ -1140,7 +1140,7 @@ func (this *Blockchaincom) fetchOrdersByStateBody(ch chan AsyncResult[[]Order], 
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1240,7 +1240,7 @@ func (this *Blockchaincom) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbo
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1286,7 +1286,7 @@ func (this *Blockchaincom) fetchDepositAddressBody(ch chan AsyncResult[DepositAd
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1439,7 +1439,7 @@ func (this *Blockchaincom) withdrawBody(ch chan AsyncResult[Transaction], code s
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1502,7 +1502,7 @@ func (this *Blockchaincom) fetchWithdrawalsBody(ch chan AsyncResult[[]Transactio
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1550,7 +1550,7 @@ func (this *Blockchaincom) fetchWithdrawalBody(ch chan AsyncResult[Transaction],
 	_ = code
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1598,7 +1598,7 @@ func (this *Blockchaincom) fetchDepositsBody(ch chan AsyncResult[[]Transaction],
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1646,7 +1646,7 @@ func (this *Blockchaincom) fetchDepositBody(ch chan AsyncResult[Transaction], id
 	_ = code
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1686,7 +1686,7 @@ func (this *Blockchaincom) fetchBalanceBody(ch chan AsyncResult[Balances], optio
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1769,7 +1769,7 @@ func (this *Blockchaincom) fetchOrderBody(ch chan AsyncResult[Order], id string,
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {

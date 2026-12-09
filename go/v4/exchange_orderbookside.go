@@ -53,6 +53,7 @@ type IOrderBookSide interface {
 	GetDataCopy() [][]any
 	SetData(data [][]any)
 	GetIndex() *[]float64
+	Clear()
 	String() string
 	SetDepth(depth int)
 	GetDepth() int
@@ -477,6 +478,9 @@ type IndexedOrderBookSide struct {
 	Side    bool            // false is asks, true is bids
 	// view publishes the shadowing Data/Index/Depth/Length fields; the owner
 	// copy-on-writes them and re-publishes, readers read the published copy.
+	// mu serializes the writers (the frame handler, a snapshot reset and the
+	// Limit () call made by the watching goroutine).
+	mu   sync.Mutex
 	view chan sideView
 }
 
@@ -579,6 +583,8 @@ func (obs *IndexedOrderBookSide) findRowById(start int, id string) int {
 
 // StoreArray handles deltas with id (3 elements: price, size, id)
 func (obs *IndexedOrderBookSide) StoreArray(delta any) {
+	obs.mu.Lock()
+	defer obs.mu.Unlock()
 
 	obs.ownIndexedData()
 	obs.ownIndexedIndex()
@@ -749,6 +755,8 @@ func (obs *IndexedOrderBookSide) StoreArray(delta any) {
 
 // Limit replaces stored orders with new values
 func (iobs *IndexedOrderBookSide) Limit() {
+	iobs.mu.Lock()
+	defer iobs.mu.Unlock()
 	iobs.ownIndexedData()
 	iobs.ownIndexedIndex()
 	iobs.ownIndexedHashmap()
@@ -956,10 +964,14 @@ func (iobs *IndexedOrderBookSide) CopySide() IOrderBookSide {
 	return out
 }
 func (obs *OrderBookSide) SetLen(length int) {
+	obs.mu.Lock()
+	defer obs.mu.Unlock()
 	obs.Length = length
 	obs.publish()
 }
 func (obs *OrderBookSide) SetData(data [][]any) {
+	obs.mu.Lock()
+	defer obs.mu.Unlock()
 	obs.Data = data
 	obs.publish()
 }
@@ -971,7 +983,42 @@ func (obs *OrderBookSide) GetIndex() *[]float64 {
 	return &obs.Index
 }
 
+// Clear empties the side in one step under the writer lock. It installs a new
+// index instead of wiping the live one, because readers may still be walking
+// the published copy.
+func (obs *OrderBookSide) Clear() {
+	obs.mu.Lock()
+	defer obs.mu.Unlock()
+	index := make([]float64, len(obs.Index))
+	for i := range index {
+		index[i] = math.MaxFloat64
+	}
+	obs.Index = index
+	obs.Data = [][]any{}
+	obs.Length = 0
+	obs.publish()
+}
+
+func (obs *CountedOrderBookSide) Clear() {
+	obs.OrderBookSide.Clear()
+}
+
+func (obs *IndexedOrderBookSide) Clear() {
+	obs.mu.Lock()
+	defer obs.mu.Unlock()
+	index := make([]float64, len(obs.Index))
+	for i := range index {
+		index[i] = math.MaxFloat64
+	}
+	obs.Index = index
+	obs.Data = [][]any{}
+	obs.Length = 0
+	obs.publishIndexed()
+}
+
 func (obs *OrderBookSide) SetDepth(depth int) {
+	obs.mu.Lock()
+	defer obs.mu.Unlock()
 	obs.Depth = depth
 	obs.publish()
 }
@@ -994,7 +1041,7 @@ func (obs *CountedOrderBookSide) String() string {
 	return obs.OrderBookSide.String()
 }
 func (obs *CountedOrderBookSide) Len() int {
-	return obs.Length
+	return obs.OrderBookSide.Len()
 }
 func (obs *CountedOrderBookSide) SetDepth(depth int) {
 	obs.OrderBookSide.SetDepth(depth)
@@ -1003,10 +1050,14 @@ func (obs *CountedOrderBookSide) GetDepth() int {
 	return obs.OrderBookSide.GetDepth()
 }
 func (obs *IndexedOrderBookSide) SetLen(length int) {
+	obs.mu.Lock()
+	defer obs.mu.Unlock()
 	obs.Length = length
 	obs.publishIndexed()
 }
 func (obs *IndexedOrderBookSide) SetData(data [][]any) {
+	obs.mu.Lock()
+	defer obs.mu.Unlock()
 	obs.Data = data
 	obs.publishIndexed()
 }
@@ -1080,6 +1131,8 @@ func (obs *IndexedOrderBookSide) Len() int {
 	return obs.snapshotIndexed().length
 }
 func (obs *IndexedOrderBookSide) SetDepth(depth int) {
+	obs.mu.Lock()
+	defer obs.mu.Unlock()
 	obs.Depth = depth
 	obs.publishIndexed()
 }

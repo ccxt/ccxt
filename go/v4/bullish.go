@@ -1167,7 +1167,7 @@ func (this *Bullish) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1237,7 +1237,7 @@ func (this *Bullish) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1436,7 +1436,7 @@ func (this *Bullish) fetchOrderTradesBody(ch chan AsyncResult[[]Trade], id strin
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1574,7 +1574,7 @@ func (this *Bullish) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string,
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1848,7 +1848,7 @@ func (this *Bullish) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1960,7 +1960,7 @@ func (this *Bullish) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRa
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " fetchFundingRateHistory() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3254,9 +3254,9 @@ func (this *Bullish) loadAccountBody(ch chan AsyncResult[*string], optionalArgs 
 	}
 	if tradingAccountId != nil {
 		if tradingAccountId != nil {
-			this.Options["tradingAccountId"] = *tradingAccountId
+			this.Options.Store("tradingAccountId", *tradingAccountId)
 		} else {
-			this.Options["tradingAccountId"] = nil
+			this.Options.Store("tradingAccountId", nil)
 		}
 
 		ch <- AsyncResult[*string]{Value: this.SafeString(this.Options, "tradingAccountId")}
@@ -3916,7 +3916,7 @@ func (this *Bullish) transferBody(ch chan AsyncResult[TransferEntry], code strin
 	//         "requestId": "633909659774222336"
 	//     }
 	//
-	var transferOptions, _ = this.Options["transfer"].(map[string]any)
+	var transferOptions, _ = SafeMapGet(this.Options, "transfer").(map[string]any)
 	var fillResponseFromRequest *bool = this.SafeBool(transferOptions, "fillResponseFromRequest", true)
 	var transfer map[string]any = TransferEntryToMap(this.ParseTransfer(response, currency))
 	if fillResponseFromRequest != nil && *fillResponseFromRequest {
@@ -4118,7 +4118,7 @@ func (this *Bullish) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], sy
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -4337,16 +4337,16 @@ func (this *Bullish) signInBody(ch chan AsyncResult[any], optionalArgs ...any) a
 	//
 	var token *string = this.SafeString(response, "token")
 	if accessed := this.SafeString(response, "authorizer"); accessed != nil {
-		this.Options["authorizer"] = *accessed
+		this.Options.Store("authorizer", *accessed)
 	} else {
-		this.Options["authorizer"] = nil
+		this.Options.Store("authorizer", nil)
 	}
 	if token != nil {
 		this.Token = *token
 	} else {
 		this.Token = ""
 	}
-	this.Options["tokenExpires"] = this.Milliseconds() + (1000*60)*60*24 // token expires in 24 hours
+	this.Options.Store("tokenExpires", this.Milliseconds()+(1000*60)*60*24) // token expires in 24 hours
 
 	ch <- AsyncResult[any]{Value: token}
 	return nil

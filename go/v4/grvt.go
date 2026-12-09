@@ -814,7 +814,7 @@ func (this *Grvt) signInWithApiKeyBody(ch chan AsyncResult[map[string]any], opti
 	//        "status": "success"
 	//    }
 	//
-	this.Options["signInExpiration"] = now + 86400000 // 24 hours
+	this.Options.Store("signInExpiration", now+86400000) // 24 hours
 
 	ch <- AsyncResult[map[string]any]{Value: response}
 	return nil
@@ -856,7 +856,7 @@ func (this *Grvt) signInWithPrivateKeyBody(ch chan AsyncResult[map[string]any], 
 	//        "status": "success"
 	//    }
 	//
-	this.Options["signInExpiration"] = now + 86400000 // 24 hours
+	this.Options.Store("signInExpiration", now+86400000) // 24 hours
 
 	ch <- AsyncResult[map[string]any]{Value: response}
 	return nil
@@ -921,7 +921,7 @@ func (this *Grvt) initializeClientBody(ch chan AsyncResult[bool], optionalArgs .
 		}
 	}
 	if found {
-		this.Options["approvedBuilderFee"] = true
+		this.Options.Store("approvedBuilderFee", true)
 	} else {
 
 		{
@@ -933,7 +933,7 @@ func (this *Grvt) initializeClientBody(ch chan AsyncResult[bool], optionalArgs .
 						}
 						ret_ = func(this *Grvt) any {
 							// catch block:
-							this.Options["builderFee"] = false // disable builder fee if an error occurs
+							this.Options.Store("builderFee", false) // disable builder fee if an error occurs
 							return nil
 						}(this)
 					}
@@ -966,7 +966,7 @@ func (this *Grvt) initializeClientBody(ch chan AsyncResult[bool], optionalArgs .
 				if !(ack != nil && *ack) {
 					panic(ExchangeError("Builder authorization failed, " + this.Json(authResponse)))
 				}
-				this.Options["approvedBuilderFee"] = true
+				this.Options.Store("approvedBuilderFee", true)
 				return nil
 			}(this)
 
@@ -1264,7 +1264,7 @@ func (this *Grvt) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, op
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1407,7 +1407,7 @@ func (this *Grvt) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol stri
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1481,7 +1481,7 @@ func (this *Grvt) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, s
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1664,7 +1664,7 @@ func (this *Grvt) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, ti
 		params = map[string]any{}
 	}
 	var maxLimit int = 1000
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1791,7 +1791,7 @@ func (this *Grvt) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRateH
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " fetchFundingRateHistory() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2731,9 +2731,9 @@ func (this *Grvt) loadAccountInfosBody(ch chan AsyncResult[bool]) any {
 	}
 	var mainAccountId *string = this.SafeString(result1, "main_account_id")
 	if mainAccountId != nil {
-		this.Options["userMainAccountId"] = *mainAccountId
+		this.Options.Store("userMainAccountId", *mainAccountId)
 	} else {
-		this.Options["userMainAccountId"] = nil
+		this.Options.Store("userMainAccountId", nil)
 	}
 	if accountIsUndefined {
 		var subAccountIds []any
@@ -2754,9 +2754,9 @@ func (this *Grvt) loadAccountInfosBody(ch chan AsyncResult[bool]) any {
 		}
 		var subAccountId *string = this.SafeString(subAccountIds, 0)
 		if subAccountId != nil {
-			this.Options["accountId"] = *subAccountId
+			this.Options.Store("accountId", *subAccountId)
 		} else {
-			this.Options["accountId"] = nil
+			this.Options.Store("accountId", nil)
 		}
 	}
 
@@ -4566,7 +4566,7 @@ func (this *Grvt) HandleUntilOptionString(key string, request map[string]any, pa
 }
 func (this *Grvt) RequestId() int64 {
 	var requestId int64 = *this.SafeInteger(this.Options, "requestId", 0) + 1
-	this.Options["requestId"] = requestId
+	this.Options.Store("requestId", requestId)
 	return requestId
 }
 func (this *Grvt) Sign(path string, optionalArgs ...any) map[string]any {
@@ -4643,16 +4643,16 @@ func (this *Grvt) HandleErrors(code int64, reason string, url string, method str
 	if strings.HasSuffix(url, "auth/api_key/login") || strings.HasSuffix(url, "auth/wallet/login") {
 		var accountId *string = this.SafeString2(headers, "X-Grvt-Account-Id", "x-grvt-account-id")
 		if accountId != nil {
-			this.Options["AuthAccountId"] = *accountId
+			this.Options.Store("AuthAccountId", *accountId)
 		} else {
-			this.Options["AuthAccountId"] = nil
+			this.Options.Store("AuthAccountId", nil)
 		}
 		var cookie *string = this.SafeString2(headers, "Set-Cookie", "set-cookie")
 		if cookie != nil {
 			if accessed := this.SafeString(strings.Split(*cookie, ";"), 0, ""); accessed != nil {
-				this.Options["AuthCookieValue"] = *accessed
+				this.Options.Store("AuthCookieValue", *accessed)
 			} else {
-				this.Options["AuthCookieValue"] = nil
+				this.Options.Store("AuthCookieValue", nil)
 			}
 		}
 		if (this.SafeString(this.Options, "AuthCookieValue") == nil) || (this.SafeString(this.Options, "AuthAccountId") == nil) {

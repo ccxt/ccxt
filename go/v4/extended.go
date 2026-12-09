@@ -506,9 +506,9 @@ func (this *Extended) loadMarketsBody(ch chan AsyncResult[map[string]any], reloa
 		panic(r.Err)
 	}
 	var markets map[string]any = r.Value
-	var currenciesByNumericId, _ = this.Options["currenciesByNumericId"].(map[string]any)
+	var currenciesByNumericId, _ = SafeMapGet(this.Options, "currenciesByNumericId").(map[string]any)
 	if (currenciesByNumericId == nil) || reload {
-		this.Options["currenciesByNumericId"] = this.IndexByStringifiedNumericId(this.Currencies)
+		this.Options.Store("currenciesByNumericId", this.IndexByStringifiedNumericId(SafeMapView(this.Currencies)))
 	}
 
 	ch <- AsyncResult[map[string]any]{Value: markets}
@@ -2931,7 +2931,7 @@ func (this *Extended) GetExtendedCurrencyCodeById(assetId *string, optionalArgs 
 	if assetId == nil {
 		return this.SafeString(currency, "code")
 	}
-	var currenciesByNumericId, _ = this.Options["currenciesByNumericId"].(map[string]any)
+	var currenciesByNumericId, _ = SafeMapGet(this.Options, "currenciesByNumericId").(map[string]any)
 	var currencyByNumericId map[string]any
 	if assetId != nil {
 		currencyByNumericId, _ = currenciesByNumericId[*assetId].(map[string]any)
@@ -3614,10 +3614,10 @@ func (this *Extended) fetchExtendedAccountBody(ch chan AsyncResult[map[string]an
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var cachedAccount, _ = this.Options["account"].(map[string]any)
+	var cachedAccount, _ = SafeMapGet(this.Options, "account").(map[string]any)
 	if cachedAccount != nil {
 
-		optionsDict, _ := this.Options["account"].(map[string]any)
+		optionsDict, _ := SafeMapGet(this.Options, "account").(map[string]any)
 		if optionsDict == nil {
 			optionsDict = map[string]any{}
 		}
@@ -3630,9 +3630,9 @@ func (this *Extended) fetchExtendedAccountBody(ch chan AsyncResult[map[string]an
 		panic(r.Err)
 	}
 	var accountData map[string]any = StructResultMap(r.Value, AccountToMap)
-	this.Options["account"] = this.SafeDict(accountData, "info", map[string]any{})
+	this.Options.Store("account", this.SafeDict(accountData, "info", map[string]any{}))
 
-	optionsDict0, _ := this.Options["account"].(map[string]any)
+	optionsDict0, _ := SafeMapGet(this.Options, "account").(map[string]any)
 	if optionsDict0 == nil {
 		optionsDict0 = map[string]any{}
 	}

@@ -621,8 +621,8 @@ class coinbaseexchange(ccxt.async_support.coinbaseexchange):
                         totalAmount = '0'
                         for i in range(0, len(previousTrades)):
                             tradeEntry = self.safe_dict(previousTrades, i)
-                            totalCost = self.safe_string(tradeEntry, 'cost', '0')
-                            totalAmount = self.safe_string(tradeEntry, 'amount', '0')
+                            totalCost = Precise.string_add(totalCost, self.safe_string(tradeEntry, 'cost', '0'))
+                            totalAmount = Precise.string_add(totalAmount, self.safe_string(tradeEntry, 'amount', '0'))
                         if not Precise.string_eq(totalAmount, '0'):
                             previousOrder['average'] = self.parse_number(Precise.string_div(totalCost, totalAmount))
                         previousOrder['cost'] = self.parse_number(totalCost)

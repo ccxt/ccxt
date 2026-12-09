@@ -7,7 +7,7 @@ import binanceRest from '../binance.js';
 import { Precise } from '../base/Precise.js';
 import { ChecksumError, ArgumentsRequired, AuthenticationError, BadRequest, ExchangeError, NotSupported } from '../base/errors.js';
 import { ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide } from '../base/ws/Cache.js';
-import type { Balances, Bool, Dict, Int, Liquidation, Market, Num, FeeString, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
+import type { Balances, Bool, Dict, Int, List, Liquidation, Market, Num, FeeString, NullableDict, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
 import { rsa } from '../base/functions/rsa.js';
 import { eddsa } from '../base/functions/crypto.js';
 import Client from '../base/ws/Client.js';
@@ -217,11 +217,16 @@ export default class binance extends binanceRest {
     }
 
     requestId (url: string): int {
-        const options: Dict = this.safeDict (this.options, 'requestId', {});
-        const previousValue = this.safeInteger (options, url, 0);
+        // called concurrently in the threaded languages: reading the counter and storing its
+        // successor is one step, and the stored dictionary is replaced, never written in place
+        this.lockId ();
+        const previousIds: Dict = this.safeDict (this.options, 'requestId', {});
+        const previousValue = this.safeInteger (previousIds, url, 0);
         const newValue = this.sum (previousValue, 1);
+        const options: Dict = this.extend (previousIds, {});
         options[url] = newValue;
         this.options['requestId'] = options;
+        this.unlockId ();
         return newValue;
     }
 
@@ -230,33 +235,49 @@ export default class binance extends binanceRest {
     }
 
     stream (type: Str, subscriptionHash: Str, numSubscriptions: Int = 1): string {
-        const streamBySubscriptionsHash: Dict = this.safeDict (this.options, 'streamBySubscriptionsHash', {});
-        let stream = this.safeString (streamBySubscriptionsHash, subscriptionHash);
+        // called concurrently in the threaded languages: a hash that has no stream yet gets one between lockId () and
+        // unlockId (), where the dictionaries stored in the options are replaced, never written in place, and nothing throws
+        const assignedStreams: Dict = this.safeDict (this.options, 'streamBySubscriptionsHash', {});
+        let stream = this.safeString (assignedStreams, subscriptionHash);
         if (stream === undefined) {
+            let limitReached = false;
+            this.lockId ();
+            // read again: another thread may have assigned it while this one waited for the lock
+            const previousStreams: Dict = this.safeDict (this.options, 'streamBySubscriptionsHash', {});
+            const existingIndex = this.safeInteger (previousStreams, subscriptionHash, -1);
             const previousStreamIndex = this.safeInteger (this.options, 'streamIndex', -1);
             const streamLimits = this.safeDict (this.options, 'streamLimits');
             const streamLimit = this.safeInteger (streamLimits, type, 50);
             const streamIndex = previousStreamIndex + 1;
-            const normalizedIndex = streamIndex % streamLimit;
-            this.options['streamIndex'] = streamIndex;
+            const newIndex = streamIndex % streamLimit;
+            // the stored index is below the limit already: the modulo only keeps both branches of the choice below the same type
+            const reusedIndex = existingIndex % streamLimit;
+            const normalizedIndex = (existingIndex < 0) ? newIndex : reusedIndex;
+            if (existingIndex < 0) {
+                this.options['streamIndex'] = streamIndex;
+                const newStream = this.numberToString (normalizedIndex);
+                if (subscriptionHash !== undefined) {
+                    const streamBySubscriptionsHash: Dict = this.extend (previousStreams, {});
+                    streamBySubscriptionsHash[subscriptionHash] = newStream;
+                    this.options['streamBySubscriptionsHash'] = streamBySubscriptionsHash;
+                }
+                const previousSubscriptions: Dict = this.safeDict (this.options, 'numSubscriptionsByStream', {});
+                const subscriptionsByStream = this.safeInteger (previousSubscriptions, newStream, 0);
+                const newNumSubscriptions = subscriptionsByStream + numSubscriptions;
+                const subscriptionLimitByStream = this.safeInteger (this.options['subscriptionLimitByStream'], type, 200);
+                if (newNumSubscriptions > subscriptionLimitByStream) {
+                    limitReached = true;
+                } else {
+                    const numSubscriptionsByStream: Dict = this.extend (previousSubscriptions, {});
+                    numSubscriptionsByStream[newStream] = newNumSubscriptions;
+                    this.options['numSubscriptionsByStream'] = numSubscriptionsByStream;
+                }
+            }
             stream = this.numberToString (normalizedIndex);
-            if (subscriptionHash !== undefined) {
-                streamBySubscriptionsHash[subscriptionHash] = stream;
-                this.options['streamBySubscriptionsHash'] = streamBySubscriptionsHash;
-            }
-            const subscriptionsByStreams = this.safeDict (this.options, 'numSubscriptionsByStream');
-            if (subscriptionsByStreams === undefined) {
-                this.options['numSubscriptionsByStream'] = this.createSafeDictionary ();
-            }
-            const subscriptionsByStream = this.safeInteger (this.options['numSubscriptionsByStream'], stream, 0);
-            const newNumSubscriptions = subscriptionsByStream + numSubscriptions;
-            const subscriptionLimitByStream = this.safeInteger (this.options['subscriptionLimitByStream'], type, 200);
-            if (newNumSubscriptions > subscriptionLimitByStream) {
+            this.unlockId ();
+            if (limitReached) {
                 throw new BadRequest (this.id + ' reached the limit of subscriptions by stream. Increase the number of streams, or increase the stream limit or subscription limit by stream if the exchange allows.');
             }
-            const numSubscriptionsByStream: Dict = this.safeDict (this.options, 'numSubscriptionsByStream', {});
-            numSubscriptionsByStream[stream] = newNumSubscriptions;
-            this.options['numSubscriptionsByStream'] = numSubscriptionsByStream;
         }
         return stream;
     }
@@ -5231,7 +5252,7 @@ export default class binance extends binanceRest {
         this.setPositionsCache (client, type, symbolsNormalized, isPortfolioMargin);
         const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
         const awaitPositionsSnapshot = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
-        const cache = this.positionsByType[type];
+        const cache = this.safeValue (this.positionsByType, type);
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (cache === undefined)) {
             const snapshot = await client.future (type + ':fetchPositionsSnapshot');
             return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized, since, limit, true);
@@ -5962,6 +5983,22 @@ export default class binance extends binanceRest {
             delete client.subscriptions[accountType];
             const error = new ExchangeError (this.id + ' user data event stream terminated ' + this.json (message));
             client.reject (error, accountType);
+        }
+    }
+
+    override handleListMessage (client: Client, message: List) {
+        // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
+        // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
+        const wrapper: Dict = { 'frames': message };
+        const frames = this.safeValue (wrapper, 'frames');
+        const first = this.safeDict (message, 0, {});
+        const event = this.safeString (first, 'e');
+        const tickerEvents = [ '1hTicker', '4hTicker', '1dTicker', '24hrTicker', '24hrMiniTicker' ];
+        if ((event === 'markPriceUpdate') || (event === 'markPrice')) {
+            this.handleMarkPrices (client, frames);
+        } else if (this.inArray (event, tickerEvents)) {
+            this.handleTickers (client, frames);
         }
     }
 

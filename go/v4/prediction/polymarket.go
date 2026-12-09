@@ -44,6 +44,7 @@ func (this *Polymarket) Describe() map[string]any {
 			"createMarketBuyOrderWithCost": true,
 			"createOrder":                  true,
 			"createOrders":                 true,
+			"deposit":                      true,
 			"fetchBalance":                 true,
 			"fetchCurrencies":              false,
 			"fetchDeposits":                false,
@@ -68,6 +69,9 @@ func (this *Polymarket) Describe() map[string]any {
 			"fetchTradingFee":              true,
 			"fetchWithdrawals":             false,
 			"prediction":                   true,
+			"redeemPosition":               true,
+			"redeemPositions":              true,
+			"transfer":                     true,
 			"watchMyTrades":                true,
 			"watchOrderBook":               true,
 			"watchOrders":                  true,
@@ -84,11 +88,14 @@ func (this *Polymarket) Describe() map[string]any {
 		"urls": map[string]any{
 			"logo": "https://github.com/user-attachments/assets/89e1a2c4-a682-44e7-ad50-9fb15b534437",
 			"api": map[string]any{
-				"gamma":  "https://gamma-api.polymarket.com",
-				"clob":   "https://clob.polymarket.com",
-				"data":   "https://data-api.polymarket.com",
-				"ws":     "wss://ws-subscriptions-clob.polymarket.com/ws/market",
-				"wsUser": "wss://ws-subscriptions-clob.polymarket.com/ws/user",
+				"gamma":   "https://gamma-api.polymarket.com",
+				"clob":    "https://clob.polymarket.com",
+				"data":    "https://data-api.polymarket.com",
+				"relayer": "https://relayer-v2.polymarket.com",
+				"perps":   "https://api.perpetuals.polymarket.com/v1",
+				"rpc":     "https://polygon.drpc.org",
+				"ws":      "wss://ws-subscriptions-clob.polymarket.com/ws/market",
+				"wsUser":  "wss://ws-subscriptions-clob.polymarket.com/ws/user",
 			},
 			"www":  "https://polymarket.com",
 			"doc":  []any{"https://docs.polymarket.com"},
@@ -491,7 +498,52 @@ func (this *Polymarket) Describe() map[string]any {
 						"v1/positions/combos": map[string]any{
 							"cost": 1,
 						},
+						"v2/positions": map[string]any{
+							"cost": 1,
+						},
 						"value": map[string]any{
+							"cost": 1,
+						},
+					},
+				},
+			},
+			"perps": map[string]any{
+				"public": map[string]any{
+					"post": map[string]any{
+						"account/internal-transfer": map[string]any{
+							"cost": 1,
+						},
+					},
+				},
+			},
+			"rpc": map[string]any{
+				"public": map[string]any{
+					"post": map[string]any{
+						"call": map[string]any{
+							"cost": 1,
+						},
+					},
+				},
+			},
+			"relayer": map[string]any{
+				"public": map[string]any{
+					"get": map[string]any{
+						"deployed": map[string]any{
+							"cost": 1,
+						},
+						"v1/account/transactions/params": map[string]any{
+							"cost": 1,
+						},
+					},
+				},
+				"private": map[string]any{
+					"get": map[string]any{
+						"v1/account/transactions/{id}": map[string]any{
+							"cost": 1,
+						},
+					},
+					"post": map[string]any{
+						"submit": map[string]any{
 							"cost": 1,
 						},
 					},
@@ -525,6 +577,8 @@ func (this *Polymarket) Describe() map[string]any {
 				"not enough balance / allowance": ccxt.InsufficientFunds,
 				"invalid signature":              ccxt.AuthenticationError,
 				"api key not found":              ccxt.AuthenticationError,
+				"invalid authorization":          ccxt.AuthenticationError,
+				"quota exceeded":                 ccxt.RateLimitExceeded,
 			},
 			"broad": map[string]any{
 				"No orderbook exists":       ccxt.BadSymbol,
@@ -557,20 +611,35 @@ func (this *Polymarket) Describe() map[string]any {
 			},
 		},
 		"options": map[string]any{
-			"defaultFetchEventsLimit": 100,
-			"eventsPageSize":          100,
-			"fetchMarketsLimit":       200,
-			"maxFetchEventsLimit":     500,
-			"defaultEventStatus":      "active",
-			"maxPricesHistoryWindow":  1296000,
-			"chainId":                 137,
-			"ctfExchangeName":         "Polymarket CTF Exchange",
-			"ctfExchangeVersion":      "2",
-			"exchangeAddress":         "0xE111180000d2663C0091e4f400237545B87B996B",
-			"negRiskExchangeAddress":  "0xe2222d279d744050d28e00520010520000310F59",
-			"builder":                 "0xea409de8b037bb6ac664b6d12d6831b03cb04a37",
-			"builderFee":              true,
-			"feeRate":                 0,
+			"defaultFetchEventsLimit":     100,
+			"eventsPageSize":              100,
+			"fetchMarketsLimit":           200,
+			"maxFetchEventsLimit":         500,
+			"defaultEventStatus":          "active",
+			"maxPricesHistoryWindow":      1296000,
+			"chainId":                     137,
+			"ctfExchangeName":             "Polymarket CTF Exchange",
+			"ctfExchangeVersion":          "2",
+			"exchangeAddress":             "0xE111180000d2663C0091e4f400237545B87B996B",
+			"negRiskExchangeAddress":      "0xe2222d279d744050d28e00520010520000310F59",
+			"builder":                     "0xea409de8b037bb6ac664b6d12d6831b03cb04a37",
+			"builderFee":                  true,
+			"feeRate":                     0,
+			"relayerApiKey":               nil,
+			"relayerApiKeyAddress":        nil,
+			"builderApiKey":               nil,
+			"builderSecret":               nil,
+			"builderPassphrase":           nil,
+			"collateralAddress":           "0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB",
+			"conditionalTokensAddress":    "0x4D97DCd97eC945f40cF65F87097ACe5EA0476045",
+			"ctfCollateralAdapter":        "0xAdA100Db00Ca00073811820692005400218FcE1f",
+			"negRiskCtfCollateralAdapter": "0xadA2005600Dec949baf300f4C6120000bDB6eAab",
+			"depositWalletFactory":        "0x00000000000Fb5C9ADea0298D729A0CB3823Cc07",
+			"safeMultiSend":               "0xA238CBeb142c10Ef7Ad8442C6D1f9E89e07e7761",
+			"protocolV2Router":            "0x12121212006e4CD160D18e3f00711DA5c3372600",
+			"positionManager":             "0x006F54F7f9A22e0000CC2AB60031000000ae9fEF",
+			"perpsDepositContract":        "0xDCa4af75705dbB50f62437045afF9921947917d2",
+			"redeemBatchSize":             20,
 		},
 	})
 }
@@ -1157,7 +1226,7 @@ func (this *Polymarket) ParseEventToMarkets(event any) []any {
 		}
 		// effectively-final copy for the market object literal below (reassigned in the loop)
 		var marketResolvedOutcome *string = resolvedOutcome
-		var literal80225 map[string]any = map[string]any{
+		var literal86325 map[string]any = map[string]any{
 			"id":              conditionId,
 			"market":          marketSymbol,
 			"marketType":      marketType,
@@ -1218,11 +1287,11 @@ func (this *Polymarket) ParseEventToMarkets(event any) []any {
 			"created":  nil,
 		}
 		if (endDate != nil) && (endDate == nil || *endDate != "") {
-			literal80225["expiry"] = this.Parse8601(endDate)
+			literal86325["expiry"] = this.Parse8601(endDate)
 		} else {
-			literal80225["expiry"] = nil
+			literal86325["expiry"] = nil
 		}
-		result = append(result, literal80225)
+		result = append(result, literal86325)
 	}
 	return result
 }
@@ -1267,8 +1336,8 @@ func (this *Polymarket) fetchOutcomeBody(ch chan ccxt.AsyncResult[ccxt.Predictio
 		}
 		var rawMarketsLength int = len(rawMarkets)
 		if rawMarketsLength > 0 {
-			if this.Markets == nil {
-				this.Markets = map[string]any{}
+			if ccxt.SafeMapIsNil(this.Markets) {
+				ccxt.SafeMapReplace(this.Markets, map[string]any{})
 			}
 			var ccxtMarkets []any = this.ParseEventToMarkets(map[string]any{
 				"markets": rawMarkets,
@@ -1329,14 +1398,14 @@ func (this *Polymarket) fetchOutcomesBody(ch chan ccxt.AsyncResult[map[string]cc
 	}
 	var tokenIdsLength int = len(tokenIds)
 	if tokenIdsLength > 0 {
-		if this.Markets == nil {
-			this.Markets = map[string]any{}
+		if ccxt.SafeMapIsNil(this.Markets) {
+			ccxt.SafeMapReplace(this.Markets, map[string]any{})
 		}
 		// token ids are ~78 chars each, so cap the batch to keep the URL under common limits
 		var chunkSize *int64 = this.SafeInteger(this.Options, "fetchOutcomesBatchSize", 50)
 		var startIndex int64 = 0
 		for startIndex < int64(tokenIdsLength) {
-			var endIndex int64 = startIndex + *chunkSize
+			var endIndex int64 = this.ParseToInt(startIndex + *chunkSize)
 			if endIndex > int64(tokenIdsLength) {
 				endIndex = int64(tokenIdsLength)
 			}
@@ -1526,7 +1595,7 @@ func (this *Polymarket) fetchTickersBody(ch chan ccxt.AsyncResult[map[string]ccx
 	var tokenIdsLength int = len(tokenIds)
 	var startIndex int64 = 0
 	for startIndex < int64(tokenIdsLength) {
-		var endIndex int64 = startIndex + chunkSize
+		var endIndex int64 = this.ParseToInt(startIndex + chunkSize)
 		if endIndex > int64(tokenIdsLength) {
 			endIndex = int64(tokenIdsLength)
 		}
@@ -2012,12 +2081,12 @@ func (this *Polymarket) fetchStatusBody(ch chan ccxt.AsyncResult[ccxt.Status], o
 	//     OK
 	//
 	var ok bool = (response == "OK") || (response == "ok")
-	var ternaryStr140522 string = "maintenance"
+	var ternaryStr146622 string = "maintenance"
 	if ok {
-		ternaryStr140522 = "ok"
+		ternaryStr146622 = "ok"
 	}
 	ch <- ccxt.AsyncResult[ccxt.Status]{Value: ccxt.StatusFromMap(map[string]any{
-		"status":  ternaryStr140522,
+		"status":  ternaryStr146622,
 		"updated": nil,
 		"eta":     nil,
 		"url":     nil,
@@ -2400,7 +2469,7 @@ func (this *Polymarket) ParsePredictionTrade(trade map[string]any, optionalArgs 
 			"rate":     this.ParseNumber(ccxt.Precise.StringDiv(feeRateBps, "10000")),
 		}
 	}
-	var literal163541 map[string]any = map[string]any{
+	var literal169641 map[string]any = map[string]any{
 		"id":           id,
 		"info":         trade,
 		"timestamp":    timestamp,
@@ -2419,12 +2488,12 @@ func (this *Polymarket) ParsePredictionTrade(trade map[string]any, optionalArgs 
 		"fee":          fee,
 	}
 	if side != nil {
-		literal163541["side"] = *side
+		literal169641["side"] = *side
 	}
 	if takerOrMaker != nil {
-		literal163541["takerOrMaker"] = *takerOrMaker
+		literal169641["takerOrMaker"] = *takerOrMaker
 	}
-	return this.SafePredictionTrade(literal163541, mkt)
+	return this.SafePredictionTrade(literal169641, mkt)
 }
 
 /**
@@ -2665,6 +2734,931 @@ func (this *Polymarket) ParsePredictionPosition(position map[string]any, optiona
 		"percentage":                  nil,
 		"info":                        position,
 	})
+}
+
+/**
+ * @method
+ * @name polymarket#redeemPosition
+ * @description claims a resolved position back to collateral (pUSD) through the gasless relayer
+ * @see https://docs.polymarket.com/trading/positions/manage
+ * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+ * @param {string} [outcome] the outcome token id (or an already-loaded unified outcome) of the resolved position
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.conditionId] the market condition id (bytes32 hex) to redeem directly, instead of looking the position up
+ * @param {boolean} [params.negRisk] whether params.conditionId is a negative-risk market, default false
+ * @param {string} [params.version] the protocol of params.conditionId, 'v1' (default) or 'v2'
+ * @param {boolean} [params.approve] also approve the redeeming contract for the wallet's outcome tokens in the same transaction, default false
+ * @param {int} [params.signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+ * @param {string} [params.funder] the wallet that holds the positions; defaults to options.funder or walletAddress
+ * @returns {object} the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
+ */
+func (this *Polymarket) RedeemPositionAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+	ch := make(chan ccxt.AsyncResult[any], 1)
+	go this.redeemPositionBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Polymarket) redeemPositionBody(ch chan ccxt.AsyncResult[any], optionalArgs ...any) any {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	outcome := ccxt.GetArg(optionalArgs, 0, nil)
+	_ = outcome
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
+	var conditionId *string = this.SafeString2(params, "conditionId", "condition_id")
+	if conditionId != nil {
+		var rest map[string]any = this.OmitDict(params, []any{"conditionId", "condition_id"})
+
+		r := <-this.RedeemPositionsAsync(nil, this.Extend(rest, map[string]any{
+			"conditionIds": []any{conditionId},
+		}))
+		if r.Err != nil {
+			panic(r.Err)
+		}
+		var retRes190219 any = nil
+		if r.Value != nil {
+			retRes190219 = r.Value
+		}
+		ch <- ccxt.AsyncResult[any]{Value: retRes190219}
+		return nil
+	}
+	if outcome == nil {
+		panic(ccxt.ArgumentsRequired(this.Id + " redeemPosition() requires an outcome or a params.conditionId"))
+	}
+
+	r1 := <-this.RedeemPositionsAsync([]any{outcome}, params)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var result map[string]any = r1.Value
+	if this.SafeString(result, "id") == nil {
+		panic(ccxt.BadRequest(this.Id + " redeemPosition() found nothing to claim for this outcome (the market is unresolved, the position lost, it was already redeemed, or it was skipped): " + this.Json(result)))
+	}
+
+	ch <- ccxt.AsyncResult[any]{Value: result}
+	return nil
+}
+
+/**
+ * @method
+ * @name polymarket#redeemPositions
+ * @description claims every resolved winning position of the wallet back to collateral (pUSD) in one gasless relayer transaction
+ * @see https://docs.polymarket.com/trading/positions/manage
+ * @see https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+ * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+ * @param {string[]} [outcomes] outcome token ids (or already-loaded unified outcomes) to restrict the redemption to, default is every redeemable position
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string[]} [params.conditionIds] market condition ids (bytes32 hex) to redeem directly, instead of looking the positions up
+ * @param {boolean} [params.negRisk] whether params.conditionIds are negative-risk markets, default false
+ * @param {string} [params.version] the protocol of params.conditionIds, 'v1' (default) or 'v2'
+ * @param {boolean} [params.approve] also approve the redeeming contract for the wallet's outcome tokens in the same transaction, default false
+ * @param {int} [params.maxConditions] the most markets to redeem in this transaction, defaults to options.redeemBatchSize (20); skipped markets do not count towards it, and the markets not yet looked at are counted in the result's remaining
+ * @param {int} [params.signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+ * @param {string} [params.funder] the wallet that holds the positions; defaults to options.funder or walletAddress
+ * @param {string} [params.metadata] a note stored with the relayer transaction
+ * @returns {object} the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
+ */
+func (this *Polymarket) RedeemPositionsAsync(optionalArgs ...any) <-chan ccxt.AsyncResult[map[string]any] {
+	ch := make(chan ccxt.AsyncResult[map[string]any], 1)
+	go this.redeemPositionsBody(ch, optionalArgs...)
+	return ch
+}
+func (this *Polymarket) redeemPositionsBody(ch chan ccxt.AsyncResult[map[string]any], optionalArgs ...any) any {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var outcomes []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
+	_ = outcomes
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
+	_ = params
+	if this.PrivateKey == "" {
+		panic(ccxt.ArgumentsRequired(this.Id + " redeemPositions() requires a privateKey"))
+	}
+	// the wallet that holds the positions: the deposit wallet or safe, not the signing key's address
+	var holder *string = this.SafeString2(params, "funder", "maker", this.SafeString(this.Options, "funder", this.WalletAddress))
+	if holder == nil {
+		panic(ccxt.ArgumentsRequired(this.Id + " redeemPositions() requires a walletAddress"))
+	}
+	var walletAddr string = this.EthChecksumAddress(*holder)
+	var signatureType *int64 = this.SafeInteger2(params, "signatureType", "signature_type", this.SafeInteger(this.Options, "signatureType", 3))
+	// parseToInt: php types the value as float, and 3.0 !== 3 is true under strict comparison
+	var sigType int64 = this.ParseToInt(signatureType)
+	if (sigType != 3) && (sigType != 2) {
+		panic(ccxt.NotSupported(this.Id + " redeemPositions() supports deposit wallets (signatureType 3) and safe wallets (signatureType 2) only, an EOA or a legacy proxy wallet has to redeem on-chain"))
+	}
+	var approve *bool = this.SafeBool(params, "approve", false)
+	var maxConditions *int64 = this.SafeInteger(params, "maxConditions", this.SafeInteger(this.Options, "redeemBatchSize", 20))
+	// typed lists filled by push: the typed transpilers lose the element type on a reassignment
+	var directIds, _ = params["conditionIds"].([]any)
+	var directIdsLength int = len(directIds)
+	var targets []any = []any{}
+	var skipped []any = []any{}
+	if directIdsLength > 0 {
+		var directNegRisk *bool = this.SafeBool(params, "negRisk", false)
+		var directVersion *string = this.SafeString(params, "version", "v1")
+		for i := 0; i < directIdsLength; i++ {
+			targets = append(targets, map[string]any{
+				"conditionId": directIds[i],
+				"negRisk":     directNegRisk,
+				"version":     directVersion,
+			})
+		}
+	} else {
+
+		r := <-this.FetchRedeemableConditionsAsync(*holder, outcomes)
+		if r.Err != nil {
+			panic(r.Err)
+		}
+		var found map[string]any = r.Value
+		var foundTargets, _ = found["targets"].([]any)
+		for i := 0; i < len(foundTargets); i++ {
+			targets = append(targets, foundTargets[i])
+		}
+		var foundSkipped, _ = found["skipped"].([]any)
+		for i := 0; i < len(foundSkipped); i++ {
+			skipped = append(skipped, foundSkipped[i])
+		}
+	}
+	var targetsLength int = len(targets)
+	var calls []any = []any{}
+	var submitted []any = []any{}
+	// the cap counts markets that are actually redeemed: a skipped market does not use up a slot.
+	// examined is how many targets were looked at, so the rest is what a later call still has to do
+	var examined int64 = 0
+	for i := 0; i < targetsLength; i++ {
+		var submittedCount int = len(submitted)
+		if maxConditions == nil || int64(submittedCount) >= *maxConditions {
+			break
+		}
+		examined = examined + 1
+		var target, _ = targets[i].(map[string]any)
+		var targetId string = *this.SafeString(target, "conditionId", "")
+		if this.SafeString(target, "version") != nil && *this.SafeString(target, "version") == "v2" {
+			// a protocol v2 redemption names the exact token amount, read from the chain
+
+			r1 := <-this.BuildRedeemCallsV2Async(targetId, walletAddr)
+			if r1.Err != nil {
+				panic(r1.Err)
+			}
+			var v2Calls []any = r1.Value
+			var v2CallsLength int = len(v2Calls)
+			if v2CallsLength == 0 {
+				skipped = append(skipped, map[string]any{
+					"conditionId": targetId,
+					"reason":      "the wallet holds no tokens of this market",
+				})
+				continue
+			}
+			if approve != nil && *approve {
+				// the router moves the wallet's positions out of the position manager
+				var v2Approval map[string]any = this.BuildApprovalCall(*this.SafeString(this.Options, "positionManager", ""), *this.SafeString(this.Options, "protocolV2Router", ""))
+				calls = append(calls, v2Approval)
+			}
+			for j := 0; j < v2CallsLength; j++ {
+				var v2Call map[string]any
+				if (j >= 0) && (j < len(v2Calls)) {
+					v2Call, _ = v2Calls[j].(map[string]any)
+				}
+				if v2Call == nil {
+					v2Call = map[string]any{}
+				}
+				calls = append(calls, v2Call)
+			}
+		} else {
+			var adapterKey string = "ctfCollateralAdapter"
+			if *this.SafeBool(target, "negRisk", false) {
+				adapterKey = "negRiskCtfCollateralAdapter"
+			}
+			var adapterAddr string = *this.SafeString(this.Options, adapterKey, "")
+			if approve != nil && *approve {
+				// the adapter moves the wallet's outcome tokens out of the conditional tokens contract
+				var v1Approval map[string]any = this.BuildApprovalCall(*this.SafeString(this.Options, "conditionalTokensAddress", ""), adapterAddr)
+				calls = append(calls, v1Approval)
+			}
+			var v1Call map[string]any = this.BuildRedeemCall(targetId, adapterAddr)
+			calls = append(calls, v1Call)
+		}
+		submitted = append(submitted, targetId)
+	}
+	var submittedLength int = len(submitted)
+	var remaining int64 = int64(targetsLength) - examined
+	if submittedLength == 0 {
+
+		ch <- ccxt.AsyncResult[map[string]any]{Value: map[string]any{
+			"info":         nil,
+			"id":           nil,
+			"status":       nil,
+			"conditionIds": submitted,
+			"skipped":      skipped,
+			"remaining":    remaining,
+		}}
+		return nil
+	}
+
+	r2 := <-this.SubmitRelayerCallsAsync(calls, walletAddr, sigType, "Redeem positions", params)
+	if r2.Err != nil {
+		panic(r2.Err)
+	}
+	response := r2.Value
+
+	//
+	//     { "transactionID": "0190b317-a1d3-7bec-9b91-eeb6dcd3a620", "state": "STATE_NEW" }
+	//
+	ch <- ccxt.AsyncResult[map[string]any]{Value: map[string]any{
+		"info":         response,
+		"id":           this.SafeString(response, "transactionID"),
+		"status":       this.SafeString(response, "state"),
+		"conditionIds": submitted,
+		"skipped":      skipped,
+		"remaining":    remaining,
+	}}
+	return nil
+}
+
+/**
+ * @ignore
+ * @method
+ * @name polymarket#submitRelayerCalls
+ * @description signs a batch of contract calls for the wallet and submits it to the gasless relayer
+ * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+ * @param {object[]} calls a list of { target, value, data } calls
+ * @param {string} walletAddr the wallet (deposit wallet or safe) that executes the calls
+ * @param {int} sigType 3 for a deposit wallet, 2 for a safe
+ * @param {string} defaultMetadata the note stored with the relayer transaction unless params.metadata is set
+ * @param {object} [params] extra parameters: nonce, deadline, metadata
+ * @returns {object} the raw relayer response
+ */
+func (this *Polymarket) SubmitRelayerCallsAsync(calls []any, walletAddr string, sigType int64, defaultMetadata string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
+	ch := make(chan ccxt.AsyncResult[any], 1)
+	go this.submitRelayerCallsBody(ch, calls, walletAddr, sigType, defaultMetadata, optionalArgs...)
+	return ch
+}
+func (this *Polymarket) submitRelayerCallsBody(ch chan ccxt.AsyncResult[any], calls []any, walletAddr string, sigType int64, defaultMetadata string, optionalArgs ...any) any {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	var signerAddr string = this.EthChecksumAddress(this.EthGetAddressFromPrivateKey(this.PrivateKey))
+	var relayerType string
+	if sigType == 3 {
+		relayerType = "WALLET"
+	} else {
+		relayerType = "SAFE"
+	}
+	var nonceValue *int64 = this.SafeInteger(params, "nonce")
+	if nonceValue == nil {
+
+		r := <-this.RelayerPublicGetV1AccountTransactionsParams(map[string]any{
+			"address": signerAddr,
+			"type":    relayerType,
+		})
+		if r.Err != nil {
+			panic(r.Err)
+		}
+		var executeParams map[string]any = r.Value
+		nonceValue = this.SafeInteger(executeParams, "nonce")
+	}
+	if nonceValue == nil {
+		panic(ccxt.ExchangeError(this.Id + " could not read the wallet nonce from the relayer"))
+	}
+	var metadata *string = this.SafeString(params, "metadata", defaultMetadata)
+	var zeroAddress string = "0x0000000000000000000000000000000000000000"
+	var request map[string]any = map[string]any{}
+	if sigType == 3 {
+		var deadlineValue *int64 = this.SafeInteger(params, "deadline", this.Seconds()+600)
+		request = map[string]any{
+			"type":      relayerType,
+			"from":      signerAddr,
+			"to":        this.SafeString(this.Options, "depositWalletFactory"),
+			"nonce":     strconv.FormatInt(*nonceValue, 10),
+			"signature": this.SignDepositWalletBatch(walletAddr, calls, nonceValue, deadlineValue),
+			"metadata":  metadata,
+			"depositWalletParams": map[string]any{
+				"depositWallet": walletAddr,
+				"deadline":      strconv.FormatInt(*deadlineValue, 10),
+				"calls":         calls,
+			},
+		}
+	} else {
+		// a safe runs one call directly, several through a MultiSend delegatecall
+		var callsLength int = len(calls)
+		var firstCall map[string]any
+		if 0 < len(calls) {
+			firstCall, _ = calls[0].(map[string]any)
+		}
+		var safeTo *string = this.SafeString(firstCall, "target")
+		var safeData *string = this.SafeString(firstCall, "data")
+		var safeOperation int = 0
+		if callsLength > 1 {
+			safeTo = this.SafeString(this.Options, "safeMultiSend")
+			encodeSafeMultiSendText := this.EncodeSafeMultiSend(calls)
+			safeData = &encodeSafeMultiSendText
+			safeOperation = 1
+		}
+		request = map[string]any{
+			"type":        relayerType,
+			"from":        signerAddr,
+			"to":          safeTo,
+			"proxyWallet": walletAddr,
+			"data":        safeData,
+			"nonce":       strconv.FormatInt(*nonceValue, 10),
+			"signature":   this.SignSafeTransaction(walletAddr, *safeTo, *safeData, safeOperation, nonceValue),
+			"signatureParams": map[string]any{
+				"gasPrice":       "0",
+				"operation":      strconv.Itoa(safeOperation),
+				"safeTxnGas":     "0",
+				"baseGas":        "0",
+				"gasToken":       zeroAddress,
+				"refundReceiver": zeroAddress,
+			},
+			"metadata": metadata,
+		}
+	}
+
+	r1 := <-this.RelayerPrivatePostSubmit(request)
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	response := r1.Raw
+
+	ch <- ccxt.AsyncResult[any]{Value: response}
+	return nil
+}
+
+/**
+ * @method
+ * @name polymarket#deposit
+ * @description deposits collateral (pUSD) from the polymarket wallet into the perps account of the same key. this is an on-chain call of the perps deposit contract, signed by the privateKey and sent through the gasless relayer
+ * @see https://docs.polymarket.com/perps/fund-your-account
+ * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+ * @param {string} code the collateral currency code, polymarket only moves pUSD
+ * @param {float} amount the amount to deposit
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {boolean} [params.approve] also approve the deposit contract for exactly this amount of collateral in the same transaction, default false
+ * @param {int} [params.signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+ * @param {string} [params.funder] the wallet that holds the collateral; defaults to options.funder or walletAddress
+ * @param {string} [params.metadata] a note stored with the relayer transaction
+ * @returns {object} a [transaction structure](https://docs.ccxt.com/#/?id=transaction-structure)
+ */
+func (this *Polymarket) DepositAsync(code string, amount any, optionalArgs ...any) <-chan ccxt.AsyncResult[map[string]any] {
+	ch := make(chan ccxt.AsyncResult[map[string]any], 1)
+	go this.depositBody(ch, code, amount, optionalArgs...)
+	return ch
+}
+func (this *Polymarket) depositBody(ch chan ccxt.AsyncResult[map[string]any], code string, amount any, optionalArgs ...any) any {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	if this.PrivateKey == "" {
+		panic(ccxt.ArgumentsRequired(this.Id + " deposit() requires a privateKey"))
+	}
+	var holder *string = this.SafeString2(params, "funder", "maker", this.SafeString(this.Options, "funder", this.WalletAddress))
+	if holder == nil {
+		panic(ccxt.ArgumentsRequired(this.Id + " deposit() requires a walletAddress"))
+	}
+	var walletAddr string = this.EthChecksumAddress(*holder)
+	var signatureType *int64 = this.SafeInteger2(params, "signatureType", "signature_type", this.SafeInteger(this.Options, "signatureType", 3))
+	// parseToInt: php types the value as float, and 3.0 !== 3 is true under strict comparison
+	var sigType int64 = this.ParseToInt(signatureType)
+	if (sigType != 3) && (sigType != 2) {
+		panic(ccxt.NotSupported(this.Id + " deposit() supports deposit wallets (signatureType 3) and safe wallets (signatureType 2) only, an EOA or a legacy proxy wallet has to deposit on-chain"))
+	}
+	// the contract takes raw base units of the collateral token (6 decimals)
+	var precised string = this.DecimalToPrecision(this.NumberToString(amount), ccxt.TRUNCATE, 6, ccxt.DECIMAL_PLACES)
+	var baseUnits int64 = this.ParseToInt(ccxt.Precise.StringMul(precised, "1000000"))
+	if baseUnits <= 0 {
+		panic(ccxt.BadRequest(this.Id + " deposit() amount must be greater than zero"))
+	}
+	var amountWord string = this.IntToAbiWord(baseUnits)
+	var signerAddr string = this.EthChecksumAddress(this.EthGetAddressFromPrivateKey(this.PrivateKey))
+	var tokenAddr *string = this.SafeString(this.Options, "collateralAddress")
+	var depositContract *string = this.SafeString(this.Options, "perpsDepositContract")
+	var calls []any = []any{}
+	if *this.SafeBool(params, "approve", false) {
+		// approve(address spender, uint256 amount) on the collateral token
+		calls = append(calls, map[string]any{
+			"target": tokenAddr,
+			"value":  "0",
+			"data":   "0x095ea7b3" + this.HexToAbiWord(depositContract) + amountWord,
+		})
+	}
+	// deposit(address token, uint256 amount, address to): credits the perps account of the signing key
+	calls = append(calls, map[string]any{
+		"target": depositContract,
+		"value":  "0",
+		"data":   "0xf45346dc" + this.HexToAbiWord(tokenAddr) + amountWord + this.HexToAbiWord(&signerAddr),
+	})
+
+	r := <-this.SubmitRelayerCallsAsync(calls, walletAddr, sigType, "Deposit to perps", params)
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	response := r.Value
+	//
+	//     { "transactionID": "01a24f34-216d-77a7-b731-4cc03bd9f27a", "transactionHash": "0xf427...", "state": "STATE_EXECUTED" }
+	//
+	var timestamp int64 = this.Milliseconds()
+
+	ch <- ccxt.AsyncResult[map[string]any]{Value: map[string]any{
+		"info":        response,
+		"id":          this.SafeString(response, "transactionID"),
+		"txid":        this.SafeString(response, "transactionHash"),
+		"timestamp":   timestamp,
+		"datetime":    this.Iso8601(timestamp),
+		"network":     nil,
+		"address":     nil,
+		"addressTo":   signerAddr,
+		"addressFrom": walletAddr,
+		"tag":         nil,
+		"tagTo":       nil,
+		"tagFrom":     nil,
+		"type":        "deposit",
+		"amount":      this.ParseNumber(precised),
+		"currency":    code,
+		"status":      "pending",
+		"updated":     nil,
+		"comment":     nil,
+		"internal":    false,
+		"fee":         nil,
+	}}
+	return nil
+}
+
+/**
+ * @method
+ * @name polymarket#transfer
+ * @description transfers collateral (pUSD) from the perps account of the privateKey to another perps account, the request is signed by the privateKey
+ * @see https://docs.polymarket.com/perps/fund-your-account
+ * @param {string} code the collateral currency code, polymarket only moves pUSD
+ * @param {float} amount the amount to transfer
+ * @param {string} fromAccount not used by polymarket.transfer, the collateral always leaves the perps account of the privateKey
+ * @param {string} toAccount the main address of the receiving perps account
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.label] a reconciliation label, up to 64 bytes
+ * @returns {object} a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
+ */
+func (this *Polymarket) TransferAsync(code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) <-chan ccxt.AsyncResult[map[string]any] {
+	ch := make(chan ccxt.AsyncResult[map[string]any], 1)
+	go this.transferBody(ch, code, amount, fromAccount, toAccount, optionalArgs...)
+	return ch
+}
+func (this *Polymarket) transferBody(ch chan ccxt.AsyncResult[map[string]any], code string, amount float64, fromAccount string, toAccount string, optionalArgs ...any) any {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+	if this.PrivateKey == "" {
+		panic(ccxt.ArgumentsRequired(this.Id + " transfer() requires a privateKey"))
+	}
+	if false {
+		panic(ccxt.ArgumentsRequired(this.Id + " transfer() requires the address of the receiving account as toAccount"))
+	}
+	var ownerAddr string = this.EthGetAddressFromPrivateKey(this.PrivateKey)
+	if strings.ToLower(toAccount) == strings.ToLower(ownerAddr) {
+		panic(ccxt.BadRequest(this.Id + " transfer() cannot send collateral to the account it comes from"))
+	}
+	var tokenAddr *string = this.SafeString(this.Options, "collateralAddress")
+	// the amount travels decimalized, truncated to the token precision
+	var precised string = this.DecimalToPrecision(this.NumberToString(amount), ccxt.TRUNCATE, 6, ccxt.DECIMAL_PLACES)
+	// the perps api signs operations as an EIP-712 Op over the ccxt.Keccak hash of the msgpack-encoded
+	// positional operation; the label is not part of the signed operation
+	var signable []any = []any{"internalTransfer", []any{ownerAddr, tokenAddr, precised, toAccount}}
+	var dataHash string = this.HashMessage(this.Packb(signable))
+	var opTimestamp *int64 = this.SafeInteger(params, "ts", this.Milliseconds())
+	var opSalt *int64 = this.SafeInteger(params, "salt", this.RandNumber(9))
+	var opDomain map[string]any = map[string]any{
+		"name":    "Polymarket",
+		"version": "1",
+		"chainId": this.SafeInteger(this.Options, "chainId", 137),
+	}
+	var opTypes map[string]any = map[string]any{
+		"Op": []any{map[string]any{
+			"name": "data",
+			"type": "bytes32",
+		}, map[string]any{
+			"name": "salt",
+			"type": "uint64",
+		}, map[string]any{
+			"name": "ts",
+			"type": "uint64",
+		}},
+	}
+	var opMessage map[string]any = map[string]any{
+		"data": dataHash,
+		"salt": opSalt,
+		"ts":   opTimestamp,
+	}
+	var encoded []uint8 = this.EthEncodeStructuredData(opDomain, opTypes, opMessage)
+	var sig map[string]any = this.SignMessage(encoded, this.PrivateKey)
+	var opSignature string = "0x" + this.Remove0xPrefix(sig["r"]) + this.Remove0xPrefix(sig["s"]) + this.IntToBase16(sig["v"])
+	var request map[string]any = map[string]any{
+		"op": map[string]any{
+			"type": "internalTransfer",
+			"args": map[string]any{
+				"account": ownerAddr,
+				"token":   tokenAddr,
+				"amount":  precised,
+				"to":      toAccount,
+			},
+		},
+		"sig":  strings.ToLower(opSignature),
+		"salt": opSalt,
+		"ts":   opTimestamp,
+	}
+	var label *string = this.SafeString(params, "label")
+	if label != nil {
+		request["label"] = label
+	}
+
+	responseReply := <-this.PerpsPublicPostAccountInternalTransfer(request)
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
+	}
+	var response map[string]any = responseReply.Value
+
+	//
+	//     { "status": "ok", "transfer_id": 123 }
+	//
+	ch <- ccxt.AsyncResult[map[string]any]{Value: map[string]any{
+		"info":        responseReply.Raw,
+		"id":          this.SafeString(response, "transfer_id"),
+		"timestamp":   opTimestamp,
+		"datetime":    this.Iso8601(opTimestamp),
+		"currency":    code,
+		"amount":      this.ParseNumber(precised),
+		"fromAccount": ownerAddr,
+		"toAccount":   toAccount,
+		"status":      "ok",
+	}}
+	return nil
+}
+
+/**
+ * @ignore
+ * @method
+ * @name polymarket#fetchRedeemableConditions
+ * @description lists the resolved markets where the wallet holds a position that pays out
+ * @see https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+ * @param {string} holder the wallet that holds the positions
+ * @param {string[]} [outcomes] outcome token ids (or already-loaded unified outcomes) to restrict the list to
+ * @returns {object} { targets: [ { conditionId, negRisk } ], skipped: [ { conditionId, reason } ] }
+ */
+func (this *Polymarket) FetchRedeemableConditionsAsync(holder string, optionalArgs ...any) <-chan ccxt.AsyncResult[map[string]any] {
+	ch := make(chan ccxt.AsyncResult[map[string]any], 1)
+	go this.fetchRedeemableConditionsBody(ch, holder, optionalArgs...)
+	return ch
+}
+func (this *Polymarket) fetchRedeemableConditionsBody(ch chan ccxt.AsyncResult[map[string]any], holder string, optionalArgs ...any) any {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var outcomes []string = ccxt.GetArgStringSlice(optionalArgs, 0, nil)
+	_ = outcomes
+	var wantedIds map[string]any = map[string]any{}
+	var outcomesLength int = 0
+	if outcomes != nil {
+		outcomesLength = len(outcomes)
+		for i := 0; i < outcomesLength; i++ {
+			var wanted string = outcomes[i]
+			// gamma only lists closed markets on request, so a resolved outcome that is not in the
+			// cache cannot be loaded by its unified name: a bare token id is taken as it is
+			if !this.HasOutcome(&wanted) && (strings.Index(wanted, ":") < 0) {
+				wantedIds[wanted] = true
+			} else {
+
+				r := <-this.LoadOutcomeAsync(&wanted, false)
+				if r.Err != nil {
+					panic(r.Err)
+				}
+				var outcomeObj map[string]any = ccxt.StructResultMap(r.Value, ccxt.PredictionOutcomeToMap)
+				var wantedId string = *this.SafeString(outcomeObj, "outcomeId", "")
+				wantedIds[wantedId] = true
+			}
+		}
+	}
+	var request map[string]any = map[string]any{
+		"user":   holder,
+		"status": "REDEEMABLE",
+		"limit":  500,
+	}
+	var negRiskById map[string]any = map[string]any{}
+	var conditionIds []string = []string{}
+	var maxPages int64 = *this.SafeInteger(this.Options, "redeemMaxPages", 10)
+	for i := 0; int64(i) < maxPages; i++ {
+
+		r1 := <-this.DataPublicGetV2Positions(request)
+		if r1.Err != nil {
+			panic(r1.Err)
+		}
+		var response map[string]any = r1.Value
+		//
+		//     {
+		//         "data": [
+		//             {
+		//                 "proxy_wallet": "0x0346afae2603313d2bbee96b628536c8cbe352a5",
+		//                 "token_id": "82817987717838060565598545003612915467411907641028160465593544124037866683611",
+		//                 "condition_id": "0x76e7094eb23ada51bcd63dda84a344c8729edda41a62f09f289ba1c170434cf8",
+		//                 "current_size": 99.954,
+		//                 "current_price": 0.0,
+		//                 "current_value": 0.0,
+		//                 "status": "REDEEMABLE",
+		//                 "redeemable": true,
+		//                 "negative_risk": true,
+		//                 "outcome": "No",
+		//                 "outcome_index": 1
+		//             }
+		//         ],
+		//         "pagination": { "limit": 500, "offset": 0, "has_more": false, "next_cursor": null }
+		//     }
+		//
+		var rows, _ = response["data"].([]any)
+		for j := 0; j < len(rows); j++ {
+			var row, _ = rows[j].(map[string]any)
+			var tokenId string = *this.SafeString(row, "token_id", "")
+			if _, ok := wantedIds[tokenId]; (outcomesLength > 0) && !ok {
+				continue
+			}
+			// the losing side of a resolved market is listed as redeemable too, but pays nothing
+			var payout *float64 = this.SafeNumber(row, "current_value", 0)
+			var rowConditionId *string = this.SafeString(row, "condition_id")
+			var rowConditionIdInNegRiskById bool
+			if rowConditionId != nil {
+				_, rowConditionIdInNegRiskById = negRiskById[*rowConditionId]
+			}
+			if (payout == nil || !(*payout > 0)) || (rowConditionId == nil) || (rowConditionIdInNegRiskById) {
+				continue
+			}
+			if ptrValue := this.SafeBool(row, "negative_risk", false); ptrValue != nil {
+				negRiskById[*rowConditionId] = *ptrValue
+			} else {
+				negRiskById[*rowConditionId] = nil
+			}
+			conditionIds = append(conditionIds, *rowConditionId)
+		}
+		var pagination, _ = response["pagination"].(map[string]any)
+		var nextCursor *string = this.SafeString(pagination, "next_cursor")
+		if (nextCursor == nil) || (nextCursor != nil && *nextCursor == "") {
+			break
+		}
+		request["cursor"] = nextCursor
+	}
+	// the position rows do not say which protocol a market lives on, gamma does
+	var versions map[string]any = map[string]any{}
+	var conditionIdsLength int = len(conditionIds)
+	var chunkSize *int64 = this.SafeInteger(this.Options, "redeemLookupBatchSize", 20)
+	var startIndex int64 = 0
+	for startIndex < int64(conditionIdsLength) {
+		var endIndex int64 = this.ParseToInt(startIndex + *chunkSize)
+		if endIndex > int64(conditionIdsLength) {
+			endIndex = int64(conditionIdsLength)
+		}
+		var chunk []any = []any{}
+		for i := int(startIndex); int64(i) < endIndex; i++ {
+			var chunkId string = *this.SafeString(conditionIds, i, "")
+			chunk = append(chunk, chunkId)
+		}
+		// 'true' as a string: the repeat encoder capitalizes booleans under the C# base
+
+		r2 := <-this.GammaPublicGetMarkets(map[string]any{
+			"condition_ids": chunk,
+			"closed":        "true",
+			"limit":         chunkSize,
+		})
+		if r2.Err != nil {
+			panic(r2.Err)
+		}
+		rawMarkets := r2.Raw
+		var marketsWrap map[string]any = map[string]any{
+			"markets": rawMarkets,
+		}
+		var marketsList []map[string]any = this.SafeListMapsTyped(marketsWrap, "markets")
+		for i := 0; i < len(marketsList); i++ {
+			var rawMarket map[string]any = marketsList[i]
+			var rawConditionId string = *this.SafeString(rawMarket, "conditionId", "")
+			versions[rawConditionId] = this.SafeString(rawMarket, "version")
+		}
+		startIndex = startIndex + *chunkSize
+	}
+	var targets []any = []any{}
+	var skipped []any = []any{}
+	for i := 0; i < conditionIdsLength; i++ {
+		var foundId string = conditionIds[i]
+		var version *string = this.SafeString(versions, foundId)
+		if (version != nil && *version == "v1") || (version != nil && *version == "v2") {
+			targets = append(targets, map[string]any{
+				"conditionId": foundId,
+				"negRisk":     negRiskById[foundId],
+				"version":     version,
+			})
+		} else {
+			skipped = append(skipped, map[string]any{
+				"conditionId": foundId,
+				"reason":      "unknown market version",
+			})
+		}
+	}
+
+	ch <- ccxt.AsyncResult[map[string]any]{Value: map[string]any{
+		"targets": targets,
+		"skipped": skipped,
+	}}
+	return nil
+}
+
+/**
+ * @ignore
+ * @method
+ * @name polymarket#buildApprovalCall
+ * @description builds the setApprovalForAll(address operator, bool approved) call that lets a polymarket contract move the wallet's tokens
+ * @param {string} tokenContract the ERC-1155 contract that holds the tokens
+ * @param {string} operatorAddr the contract to approve
+ * @returns {object} a { target, value, data } call
+ */
+func (this *Polymarket) BuildApprovalCall(tokenContract string, operatorAddr string) map[string]any {
+	return map[string]any{
+		"target": tokenContract,
+		"value":  "0",
+		"data":   "0xa22cb465" + this.HexToAbiWord(&operatorAddr) + this.IntToAbiWord(1),
+	}
+}
+
+/**
+ * @ignore
+ * @method
+ * @name polymarket#buildRedeemCall
+ * @description builds the contract call that redeems one resolved CTF market through its collateral adapter
+ * @see https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
+ * @param {string} conditionId the market condition id (bytes32 hex)
+ * @param {string} adapterAddr the collateral adapter of the market, the negative-risk one for a negative-risk market
+ * @returns {object} a { target, value, data } call
+ */
+func (this *Polymarket) BuildRedeemCall(conditionId string, adapterAddr string) map[string]any {
+	var conditionWord string = strings.ToLower(this.Remove0xPrefix(conditionId))
+	if (strings.Index(conditionId, "0x") != 0) || (len(conditionWord) != 64) {
+		panic(ccxt.BadRequest(this.Id + " redeemPositions() expects a bytes32 hex condition id, got " + conditionId))
+	}
+	// redeemPositions(address collateralToken, bytes32 parentCollectionId, bytes32 conditionId, uint256[] indexSets)
+	// with indexSets [1, 2]; the adapter redeems the wallet's whole balance and pays pUSD
+	return map[string]any{
+		"target": adapterAddr,
+		"value":  "0",
+		"data":   "0x01b7037c" + this.HexToAbiWord(this.SafeString(this.Options, "collateralAddress", "")) + this.IntToAbiWord(0) + conditionWord + this.IntToAbiWord(128) + this.IntToAbiWord(2) + this.IntToAbiWord(1) + this.IntToAbiWord(2),
+	}
+}
+
+/**
+ * @ignore
+ * @method
+ * @name polymarket#buildRedeemCallsV2
+ * @description builds the contract calls that redeem one resolved protocol v2 market through the router, one call per outcome the wallet holds
+ * @see https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
+ * @param {string} conditionId the market condition id as gamma and the data api give it (a bytes31 id in a bytes32 hex word)
+ * @param {string} holder the wallet that holds the positions
+ * @returns {object[]} a list of { target, value, data } calls, empty when the wallet holds nothing
+ */
+func (this *Polymarket) BuildRedeemCallsV2Async(conditionId string, holder string) <-chan ccxt.AsyncResult[[]any] {
+	ch := make(chan ccxt.AsyncResult[[]any], 1)
+	go this.buildRedeemCallsV2Body(ch, conditionId, holder)
+	return ch
+}
+func (this *Polymarket) buildRedeemCallsV2Body(ch chan ccxt.AsyncResult[[]any], conditionId string, holder string) any {
+	defer close(ch)
+	defer ccxt.ReturnPanicError(ch)
+	var conditionWord string = strings.ToLower(this.Remove0xPrefix(conditionId))
+	if (strings.Index(conditionId, "0x") != 0) || (len(conditionWord) != 64) || (conditionWord[62:] != "00") {
+		panic(ccxt.BadRequest(this.Id + " redeemPositions() expects a protocol v2 condition id (a bytes32 hex word ending in 00), got " + conditionId))
+	}
+	// a position id is the condition id with the outcome index (0 = yes, 1 = no) in its last byte
+	var idPrefix string = conditionWord[0:min(62, len(conditionWord))]
+	var holderWord string = this.HexToAbiWord(&holder)
+	var manager *string = this.SafeString(this.Options, "positionManager")
+	var router *string = this.SafeString(this.Options, "protocolV2Router")
+	// balanceOfBatch(address[] accounts, uint256[] ids) for both outcomes of the market
+	var balanceCall string = "0x4e1273f4" + this.IntToAbiWord(64) + this.IntToAbiWord(160) + this.IntToAbiWord(2) + holderWord + holderWord + this.IntToAbiWord(2) + idPrefix + "00" + idPrefix + "01"
+
+	r := <-this.RpcPublicPostCall(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  "eth_call",
+		"params": []any{map[string]any{
+			"to":   manager,
+			"data": balanceCall,
+		}, "latest"},
+	})
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	response := r.Raw
+	//
+	//     { "id": 1, "jsonrpc": "2.0", "result": "0x" + offset word + length word + balance of yes + balance of no }
+	//
+	var resultHex string = this.Remove0xPrefix(this.SafeString(response, "result", ""))
+	if len(resultHex) != 256 {
+		panic(ccxt.ExchangeError(this.Id + " redeemPositions() could not read the position balances from the Polygon node: " + this.Json(response)))
+	}
+	var zeroWord string = this.IntToAbiWord(0)
+	// the last two words are the balances; slices start at 0 or run to the end, the only
+	// forms that mean the same in every target language
+	var balancesHex string = resultHex[128:]
+	var yesBalanceWord string = balancesHex[0:min(64, len(balancesHex))]
+	var noBalanceWord string = balancesHex[64:]
+	var redeemCalls []any = []any{}
+	// redeem(bytes31 conditionId, uint256 outcomeIndex, uint256 amount), one call per outcome held
+	if yesBalanceWord != zeroWord {
+		redeemCalls = append(redeemCalls, map[string]any{
+			"target": router,
+			"value":  "0",
+			"data":   "0xd217a3cc" + conditionWord + this.IntToAbiWord(0) + yesBalanceWord,
+		})
+	}
+	if noBalanceWord != zeroWord {
+		redeemCalls = append(redeemCalls, map[string]any{
+			"target": router,
+			"value":  "0",
+			"data":   "0xd217a3cc" + conditionWord + this.IntToAbiWord(1) + noBalanceWord,
+		})
+	}
+
+	ch <- ccxt.AsyncResult[[]any]{Value: redeemCalls}
+	return nil
+}
+func (this *Polymarket) HexToAbiWord(hexValue *string) string {
+	// left-pads a hex value (an address or a number already in hex) to one 32-byte abi word
+	var cleaned string = strings.ToLower(this.Remove0xPrefix(hexValue))
+	return (strings.Repeat("0", max(64-len(cleaned), 0)) + cleaned)[max(len(cleaned)-64, 0):]
+}
+func (this *Polymarket) IntToAbiWord(value any) string {
+	var hexValue string = this.IntToBase16(value)
+	return this.HexToAbiWord(&hexValue)
+}
+func (this *Polymarket) KeccakHex(hexData string) string {
+	return this.HashString(this.Base16ToBinary(hexData), ccxt.Keccak, "hex")
+}
+func (this *Polymarket) SignDigest(digestHex string, vOffset any) string {
+	var sig map[string]any = this.SignHash("0x"+digestHex, this.PrivateKey)
+	var signature string = "0x" + this.Remove0xPrefix(sig["r"]) + this.Remove0xPrefix(sig["s"]) + this.IntToBase16(this.Sum(sig["v"], vOffset))
+	return strings.ToLower(signature)
+}
+func (this *Polymarket) SignDepositWalletBatch(walletAddr string, calls []any, nonceValue *int64, deadlineValue *int64) string {
+	// EIP-712 signature of the deposit wallet owner over a batch of calls. the struct is hashed
+	// by hand from hex words, a nested struct array is not portable across the language codecs.
+	// the type hashes are keccak256 of these type strings, precomputed:
+	//   Call(address target,uint256 value,bytes data)
+	//   Batch(address wallet,uint256 nonce,uint256 deadline,Call[] calls)Call(address target,uint256 value,bytes data)
+	//   EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)
+	// and the domain is { name: "DepositWallet", version: "1", chainId, verifyingContract: the wallet }
+	var callTypeHash string = "84fa2cf05cd88e992eae77e851af68a4ee278dcff6ef504e487a55b3baadfbe5"
+	var batchTypeHash string = "712ef66e8362c387e862cabf0923c209db0fa24cfc97d25eccba7c86f3ee1dd3"
+	var domainTypeHash string = "8b73c3c69bb8fe3d512ecc4cf759cc79239f7b179b0ffacaa9a75d522b39400f"
+	var nameHash string = "d682b529a17cda19aa275f3a050608f9e9401fadd1b0d233d81519972295828b"
+	var versionHash string = "c89efdaa54c0f20c7adf612882df0950f5a951637e0307cdcb4c672f298b8bc6"
+	var callHashes string = ""
+	for i := 0; i < len(calls); i++ {
+		var call, _ = calls[i].(map[string]any)
+		var callDataHash string = this.KeccakHex(this.Remove0xPrefix(this.SafeString(call, "data")))
+		callHashes = callHashes + this.KeccakHex(callTypeHash+this.HexToAbiWord(this.SafeString(call, "target"))+this.IntToAbiWord(0)+callDataHash)
+	}
+	var structHash string = this.KeccakHex(batchTypeHash + this.HexToAbiWord(&walletAddr) + this.IntToAbiWord(nonceValue) + this.IntToAbiWord(deadlineValue) + this.KeccakHex(callHashes))
+	var chainIdValue *int64 = this.SafeInteger(this.Options, "chainId", 137)
+	var domainSeparator string = this.KeccakHex(domainTypeHash + nameHash + versionHash + this.IntToAbiWord(chainIdValue) + this.HexToAbiWord(&walletAddr))
+	return this.SignDigest(this.KeccakHex("1901"+domainSeparator+structHash), 0)
+}
+func (this *Polymarket) SignSafeTransaction(safeAddr string, toAddr string, callData string, operationValue any, nonceValue *int64) string {
+	// Safe transaction signature of the safe owner: the EIP-712 SafeTx digest is signed as an
+	// eth_sign message (prefixed), which the safe marks by a v of 31/32 instead of 27/28.
+	// the type hashes are keccak256 of these type strings, precomputed:
+	//   EIP712Domain(uint256 chainId,address verifyingContract)
+	//   SafeTx(address to,uint256 value,bytes data,uint8 operation,uint256 safeTxGas,uint256 baseGas,uint256 gasPrice,address gasToken,address refundReceiver,uint256 nonce)
+	var domainTypeHash string = "47e79534a245952e8b16893a336b85a3d9ea9fa8c573f3d803afb92a79469218"
+	var safeTxTypeHash string = "bb8310d486368db6bd6f849402fdd73ad53d316b5a4b2644ad6efe0f941286d8"
+	var zeroWord string = this.IntToAbiWord(0)
+	// value, safeTxGas, baseGas, gasPrice, gasToken and refundReceiver are all zero
+	var structHash string = this.KeccakHex(safeTxTypeHash + this.HexToAbiWord(&toAddr) + zeroWord + this.KeccakHex(this.Remove0xPrefix(callData)) + this.IntToAbiWord(operationValue) + zeroWord + zeroWord + zeroWord + zeroWord + zeroWord + this.IntToAbiWord(nonceValue))
+	var chainIdValue *int64 = this.SafeInteger(this.Options, "chainId", 137)
+	var domainSeparator string = this.KeccakHex(domainTypeHash + this.IntToAbiWord(chainIdValue) + this.HexToAbiWord(&safeAddr))
+	var digest string = this.KeccakHex("1901" + domainSeparator + structHash)
+	// 0x19 + "Ethereum Signed Message:\n32" in hex
+	var messagePrefix string = "19457468657265756d205369676e6564204d6573736167653a0a3332"
+	return this.SignDigest(this.KeccakHex(messagePrefix+digest), 4)
+}
+func (this *Polymarket) EncodeSafeMultiSend(calls []any) string {
+	// multiSend(bytes transactions): each transaction is packed as
+	// uint8 operation (0 = call) | address to | uint256 value | uint256 dataLength | data
+	var packed string = ""
+	for i := 0; i < len(calls); i++ {
+		var call, _ = calls[i].(map[string]any)
+		var callData string = this.Remove0xPrefix(this.SafeString(call, "data"))
+		var callTarget string = strings.ToLower(this.Remove0xPrefix(this.SafeString(call, "target")))
+		var callDataBytes int64 = this.ParseToInt(float64(len(callData)) / 2)
+		packed = packed + "00" + callTarget + this.IntToAbiWord(0) + this.IntToAbiWord(callDataBytes) + callData
+	}
+	var packedBytes int64 = this.ParseToInt(float64(len(packed)) / 2)
+	// the bytes argument is right-padded to a whole number of 32-byte words (64 hex characters each)
+	var wordCount int64 = this.ParseToInt(float64(packedBytes+31) / 32)
+	var missingBytes int64 = (wordCount * 32) - packedBytes
+	// appended one zero byte at a time: padEnd / a computed padStart are not available in every target language
+	for i := 0; int64(i) < missingBytes; i++ {
+		packed = packed + "00"
+	}
+	return "0x8d80ff0a" + this.IntToAbiWord(32) + this.IntToAbiWord(packedBytes) + packed
 }
 
 /**
@@ -2989,14 +3983,14 @@ func (this *Polymarket) createOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Predict
 			result = append(result, parsedItem)
 		}
 	} else {
-		var responseDict203252 map[string]any
+		var responseDict281852 map[string]any
 		if len(response) > 0 {
-			responseDict203252, _ = response[0].(map[string]any)
+			responseDict281852, _ = response[0].(map[string]any)
 		}
-		if responseDict203252 == nil {
-			responseDict203252 = map[string]any{}
+		if responseDict281852 == nil {
+			responseDict281852 = map[string]any{}
 		}
-		result = append(result, this.ParsePredictionOrder(responseDict203252))
+		result = append(result, this.ParsePredictionOrder(responseDict281852))
 	}
 
 	ch <- ccxt.AsyncResult[[]ccxt.PredictionOrder]{Value: ccxt.PredictionOrdersFromList(result)}
@@ -3683,8 +4677,8 @@ func (this *Polymarket) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.Predicti
 	if this.Events == nil {
 		this.Events = map[string]any{}
 	}
-	if this.Markets == nil {
-		this.Markets = map[string]any{}
+	if ccxt.SafeMapIsNil(this.Markets) {
+		ccxt.SafeMapReplace(this.Markets, map[string]any{})
 	}
 	var result []any = []any{}
 	for rei := 0; rei < len(rawEvents); rei++ {
@@ -3893,7 +4887,7 @@ func (this *Polymarket) ParseEvent(rawEvent map[string]any) map[string]any {
 			parsedTags = append(parsedTags, *tagLabel)
 		}
 	}
-	var literal264828 map[string]any = map[string]any{
+	var literal343428 map[string]any = map[string]any{
 		"id":                    this.SafeString(rawEvent, "id"),
 		"slug":                  slug,
 		"title":                 this.SafeString(rawEvent, "title"),
@@ -3914,11 +4908,11 @@ func (this *Polymarket) ParseEvent(rawEvent map[string]any) map[string]any {
 		"info":                  rawEvent,
 	}
 	if (slug != nil) && (slug == nil || *slug != "") {
-		literal264828["event"] = this.ShortenSlug(slug)
+		literal343428["event"] = this.ShortenSlug(slug)
 	} else {
-		literal264828["event"] = nil
+		literal343428["event"] = nil
 	}
-	return this.Extend(literal264828)
+	return this.Extend(literal343428)
 }
 
 /**
@@ -3979,7 +4973,12 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 	var access string = api[1]
 	var baseUrls map[string]any = this.UrlsApi
 	var baseUrl *string = this.SafeString(baseUrls, apiGroup, baseUrls["gamma"])
-	var url string = *baseUrl + "/" + this.ImplodeParams(path, params)
+	// a JSON-RPC node has a single url, without a path
+	var pathPart string = "/" + this.ImplodeParams(path, params)
+	if apiGroup == "rpc" {
+		pathPart = ""
+	}
+	var url string = *baseUrl + pathPart
 	// an empty params container must not become a body: in PHP an empty array is
 	// indistinguishable from an empty dict, so a bare Array.isArray check would json it to "[]"
 	var isArrayBody bool = false
@@ -4048,7 +5047,51 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 		// would corrupt the literal to 'auth/derive-$api-key' and break this check
 		var deriveApiKeyPath string = "auth/derive-" + "api-key"
 		var isL1Auth bool = (path == "auth/api-key") || (path == deriveApiKeyPath) || (path == "auth/api-keys")
-		if isL1Auth {
+		if apiGroup == "relayer" {
+			// the relayer takes a static relayer api key, or a builder api key with an HMAC
+			var relayerKey *string = this.SafeString(this.Options, "relayerApiKey")
+			var builderKey *string = this.SafeString(this.Options, "builderApiKey")
+			if relayerKey != nil {
+				var keyOwner *string = this.SafeString(this.Options, "relayerApiKeyAddress")
+				if keyOwner == nil {
+					if this.PrivateKey == "" {
+						panic(ccxt.ArgumentsRequired(this.Id + " " + path + " requires a privateKey or options[\"relayerApiKeyAddress\"]"))
+					}
+					ethChecksumAddressText := this.EthChecksumAddress(this.EthGetAddressFromPrivateKey(this.PrivateKey))
+					keyOwner = &ethChecksumAddressText
+				}
+				headersValue = this.Extend(headersValue, map[string]any{
+					"RELAYER_API_KEY":         relayerKey,
+					"RELAYER_API_KEY_ADDRESS": keyOwner,
+				})
+			} else if builderKey != nil {
+				var builderSecretValue *string = this.SafeString(this.Options, "builderSecret")
+				var builderPassValue *string = this.SafeString(this.Options, "builderPassphrase")
+				if (builderSecretValue == nil) || (builderPassValue == nil) {
+					panic(ccxt.ArgumentsRequired(this.Id + " " + path + " requires options[\"builderSecret\"] and options[\"builderPassphrase\"] next to options[\"builderApiKey\"]"))
+				}
+				var builderTimestamp string = strconv.FormatInt(this.Seconds(), 10)
+				var builderAuth string = builderTimestamp + method + "/" + this.ImplodeParams(path, params)
+				if bodyValue != nil {
+					builderAuth = builderAuth + *bodyValue
+				}
+				var builderPlusSecret string = strings.ReplaceAll(*builderSecretValue, "-", "+")
+				var builderNormalizedSecret string = strings.ReplaceAll(builderPlusSecret, "_", "/")
+				var builderSignature string = this.Hmac(this.Encode(builderAuth), this.Base64ToBinary(builderNormalizedSecret), ccxt.Sha256, "base64")
+				builderSignature = strings.ReplaceAll(builderSignature, "+", "-")
+				builderSignature = strings.ReplaceAll(builderSignature, "/", "_")
+				headersValue = this.Extend(headersValue, map[string]any{
+					"POLY_BUILDER_API_KEY":    builderKey,
+					"POLY_BUILDER_PASSPHRASE": builderPassValue,
+					"POLY_BUILDER_SIGNATURE":  builderSignature,
+					"POLY_BUILDER_TIMESTAMP":  builderTimestamp,
+				})
+			} else {
+				panic(ccxt.AuthenticationError(this.Id + " redeeming a position is an on-chain contract call that the Polymarket REST API (CLOB) cannot make, so it is sent through the Polymarket relayer, which does not accept the trading credentials (apiKey, secret, password) and needs " +
+					"credentials of its own. Set options[\"relayerApiKey\"] to a Relayer API Key created at polymarket.com > Settings > API Keys > Relayer API Keys by the same account as the privateKey, or set options[\"builderApiKey\"], " +
+					"options[\"builderSecret\"] and options[\"builderPassphrase\"] to a Builder API Key (Settings > Builders)"))
+			}
+		} else if isL1Auth {
 			// L1 (private-key / EIP-712) auth used to create or derive the L2 api credentials
 			if this.PrivateKey == "" {
 				panic(ccxt.ArgumentsRequired(this.Id + " " + path + " requires a privateKey"))
@@ -4105,16 +5148,16 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 			})
 		}
 	}
-	var literal283715 map[string]any = map[string]any{
+	var literal366915 map[string]any = map[string]any{
 		"url":     url,
 		"method":  method,
 		"body":    nil,
 		"headers": headersValue,
 	}
 	if bodyValue != nil {
-		literal283715["body"] = *bodyValue
+		literal366915["body"] = *bodyValue
 	}
-	return literal283715
+	return literal366915
 }
 func (this *Polymarket) HashMessage(message any) string {
 	return "0x" + this.HashString(message, ccxt.Keccak, "hex")
@@ -4335,9 +5378,9 @@ func (this *Polymarket) SetApiCredentials(response any) map[string]any {
 	}
 	// cache in options rather than the typed apiKey/secret/password fields so the
 	// assignment is valid in the struct-based languages (C#/Go/Java)
-	this.Options["l2ApiKey"] = creds["apiKey"]
-	this.Options["l2Secret"] = creds["secret"]
-	this.Options["l2Passphrase"] = creds["passphrase"]
+	this.Options.Store("l2ApiKey", creds["apiKey"])
+	this.Options.Store("l2Secret", creds["secret"])
+	this.Options.Store("l2Passphrase", creds["passphrase"])
 	return creds
 }
 
@@ -4415,11 +5458,11 @@ func (this *Polymarket) HandleMessage(client ccxt.ClientInterface, message map[s
 func (this *Polymarket) HandleListMessage(client ccxt.ClientInterface, message []any) {
 	for i := 0; i < len(message); i++ {
 		// a non-object element reads as {}, which carries no event_type and is ignored
-		messageDict302245, _ := message[i].(map[string]any)
-		if messageDict302245 == nil {
-			messageDict302245 = map[string]any{}
+		messageDict385445, _ := message[i].(map[string]any)
+		if messageDict385445 == nil {
+			messageDict385445 = map[string]any{}
 		}
-		this.HandleMessageEvent(client, messageDict302245)
+		this.HandleMessageEvent(client, messageDict385445)
 	}
 }
 func (this *Polymarket) HandleMessageEvent(client ccxt.ClientInterface, event map[string]any) {
@@ -4442,11 +5485,11 @@ func (this *Polymarket) HandleOrderBookSnapshot(client ccxt.ClientInterface, eve
 	if outcome == nil {
 		return
 	}
-	if !(this.Orderbooks[*outcome] != nil) {
+	if !(this.Orderbooks.Get(*outcome) != nil) {
 		var seededBook ccxt.OrderBookInterface = this.OrderBook(map[string]any{})
-		this.Orderbooks[*outcome] = seededBook
+		this.Orderbooks.Store(*outcome, seededBook)
 	}
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*outcome]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*outcome)
 	var timestamp *int64 = this.ParsePolyTimestamp(this.SafeString(event, "timestamp"))
 	var rawBids, _ = event["bids"].([]any)
 	var rawAsks, _ = event["asks"].([]any)
@@ -4481,10 +5524,10 @@ func (this *Polymarket) HandleOrderBookDelta(client ccxt.ClientInterface, event 
 		var change, _ = changes[i].(map[string]any)
 		var tokenId *string = this.SafeString(change, "asset_id")
 		var outcome *string = this.TokenIdToSymbol(tokenId)
-		if (outcome == nil) || !(outcome != nil && this.Orderbooks[*outcome] != nil) {
+		if (outcome == nil) || !(outcome != nil && this.Orderbooks.Get(*outcome) != nil) {
 			continue
 		}
-		var orderbook ccxt.OrderBookInterface = this.Orderbooks[*outcome]
+		var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*outcome)
 		var price *float64 = this.SafeNumber(change, "price")
 		var size *float64 = this.SafeNumber(change, "size")
 		var isBuy bool = (this.SafeStringUpper(change, "side", "") != nil && *this.SafeStringUpper(change, "side", "") == "BUY")
@@ -4510,7 +5553,7 @@ func (this *Polymarket) HandleOrderBookDelta(client ccxt.ClientInterface, event 
 	}
 	for k := 0; k < len(updatedSymbols); k++ {
 		var outcome string = updatedSymbols[k]
-		var orderbook ccxt.OrderBookInterface = this.Orderbooks[outcome]
+		var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(outcome)
 		client.Resolve(orderbook, "orderbook::"+outcome)
 		client.Resolve(orderbook, "ticker::"+outcome)
 	}
@@ -4543,14 +5586,14 @@ func (this *Polymarket) HandleTrade(client ccxt.ClientInterface, event map[strin
 		"cost":         nil,
 		"fee":          nil,
 	}, market)
-	if this.Trades == nil {
-		this.Trades = map[string]ccxt.WsArrayCache{}
+	if this.Trades.IsNil() {
+		this.Trades.Replace(map[string]ccxt.WsArrayCache{})
 	}
-	var stored ccxt.WsArrayCache = this.Trades[*outcome]
+	var stored ccxt.WsArrayCache = this.Trades.Get(*outcome)
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		stored = ccxt.NewArrayCache(limit)
-		this.Trades[*outcome] = stored
+		this.Trades.Store(*outcome, stored)
 	}
 	stored.Append(trade)
 	client.Resolve(stored, "trades::"+*outcome)
@@ -4688,10 +5731,10 @@ func (this *Polymarket) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 		"assets_ids": []any{tokenId},
 		"type":       "market",
 	}
-	if !(this.Orderbooks[*outcomeValue] != nil) {
+	if !(this.Orderbooks.Get(*outcomeValue) != nil) {
 		var seededBook ccxt.OrderBookInterface = this.OrderBook(map[string]any{})
 		if outcomeValue != nil {
-			this.Orderbooks[*outcomeValue] = seededBook
+			this.Orderbooks.Store(*outcomeValue, seededBook)
 		}
 	}
 	var url any = this.UrlsApi["ws"]
@@ -4701,7 +5744,7 @@ func (this *Polymarket) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Prediction
 		panic(r1.Err)
 	}
 	// the watch resolves with the book cached under this outcome
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*outcomeValue]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*outcomeValue)
 	var bids ccxt.IOrderBookSide = orderbook.GetBids()
 	var asks ccxt.IOrderBookSide = orderbook.GetAsks()
 	var bestBid *float64 = nil
@@ -4969,7 +6012,7 @@ func (this *Polymarket) TokenIdToSymbol(tokenId *string) *string {
 	}
 	// safe dict/string access: a bare marketsById[tokenId] / market['market'] is undefined in JS
 	// but raises KeyError in Python when the token isn't a market id (the ws trade path hits this)
-	var market, _ = this.Markets_by_id[*tokenId].(map[string]any)
+	var market, _ = ccxt.SafeMapGet(this.Markets_by_id, *tokenId).(map[string]any)
 	return this.SafeString2(market, "market", "symbol")
 }
 func (this *Polymarket) ParsePolyTimestamp(raw *string) *int64 {
@@ -5444,6 +6487,59 @@ func (this *Polymarket) FetchPosition(outcome string, options ...ccxt.FetchPosit
 		return ccxt.PredictionPosition{}, r.Err
 	}
 	var res ccxt.PredictionPosition = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name polymarket#transfer
+ * @description transfers collateral (pUSD) from the perps account of the privateKey to another perps account, the request is signed by the privateKey
+ * @see https://docs.polymarket.com/perps/fund-your-account
+ * @param {string} code the collateral currency code, polymarket only moves pUSD
+ * @param {float} amount the amount to transfer
+ * @param {string} fromAccount not used by polymarket.transfer, the collateral always leaves the perps account of the privateKey
+ * @param {string} toAccount the main address of the receiving perps account
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @param {string} [params.label] a reconciliation label, up to 64 bytes
+ * @returns {object} a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
+ */
+func (this *Polymarket) Transfer(code string, amount float64, fromAccount string, toAccount string, options ...ccxt.TransferOptions) (ccxt.TransferEntry, error) {
+
+	opts := ccxt.TransferOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.TransferAsync(code, amount, fromAccount, toAccount, opts.Params)
+	if r.Err != nil {
+		return ccxt.TransferEntry{}, r.Err
+	}
+	var res ccxt.TransferEntry = ccxt.NewTransferEntry(r.Value)
+	return res, nil
+}
+
+/**
+ * @ignore
+ * @method
+ * @name polymarket#fetchRedeemableConditions
+ * @description lists the resolved markets where the wallet holds a position that pays out
+ * @see https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+ * @param {string} holder the wallet that holds the positions
+ * @param {string[]} [outcomes] outcome token ids (or already-loaded unified outcomes) to restrict the list to
+ * @returns {object} { targets: [ { conditionId, negRisk } ], skipped: [ { conditionId, reason } ] }
+ */
+func (this *Polymarket) FetchRedeemableConditions(holder string, options ...FetchRedeemableConditionsOptions) (map[string]any, error) {
+
+	opts := FetchRedeemableConditionsOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchRedeemableConditionsAsync(holder, opts.Outcomes)
+	if r.Err != nil {
+		return map[string]any{}, r.Err
+	}
+	var res map[string]any = r.Value
 	return res, nil
 }
 

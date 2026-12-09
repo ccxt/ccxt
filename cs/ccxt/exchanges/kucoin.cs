@@ -13437,7 +13437,7 @@ public partial class kucoin : Exchange
     /**
      * @method
      * @name kucoin#isUTAEnabled
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-account-mode
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-mode
      * @description returns true or false so the user can check if unified account is enabled
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true if unified account is enabled, false otherwise
@@ -13506,7 +13506,8 @@ public partial class kucoin : Exchange
         bool isUtaPrivate = false;
         if ((apiName == "uta") || (apiName == "utaPrivate"))
         {
-            endpoint = ("/api/ua/v1/" + this.implodeParams(path, paramsOmitted));
+            string utaVersion = ((apiName == "utaPrivate") && ((path == "account/mode"))) ? "v2" : "v1";
+            endpoint = ((("/api/ua/" + utaVersion) + "/") + this.implodeParams(path, paramsOmitted));
             if (apiName == "utaPrivate")
             {
                 isUtaPrivate = true;

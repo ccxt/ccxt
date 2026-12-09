@@ -740,7 +740,7 @@ func (this *Kraken) HandleTicker(client ccxt.ClientInterface, message map[string
 		"info":          ticker,
 	}))
 	if symbol != nil {
-		this.Tickers[*symbol] = ccxt.TickerFromMap(result)
+		this.Tickers.Store(*symbol, ccxt.TickerFromMap(result))
 	}
 	client.Resolve(result, messageHash)
 }
@@ -773,12 +773,12 @@ func (this *Kraken) HandleTrades(client ccxt.ClientInterface, message map[string
 	}
 	var symbol *string = this.SafeString(trade, "symbol")
 	var messageHash string = this.GetMessageHash("trade", nil, symbol)
-	var stored ccxt.WsArrayCache = this.Trades[*symbol]
+	var stored ccxt.WsArrayCache = this.Trades.Get(*symbol)
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		stored = ccxt.NewArrayCache(limit)
 		if symbol != nil {
-			this.Trades[*symbol] = stored
+			this.Trades.Store(*symbol, stored)
 		}
 	}
 	var market map[string]any = this.Market(symbol)
@@ -818,9 +818,9 @@ func (this *Kraken) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 	}
 	var marketId *string = this.SafeString(first, "symbol")
 	var symbol *string = this.SafeSymbol(marketId)
-	if _, ok := this.Ohlcvs[*symbol]; !ok {
+	if _, ok := this.Ohlcvs.Load(*symbol); !ok {
 		if symbol != nil {
-			this.Ohlcvs[*symbol] = map[string]any{}
+			this.Ohlcvs.Store(*symbol, map[string]any{})
 		}
 	}
 	var interval *string = this.SafeString(first, "interval")
@@ -828,16 +828,16 @@ func (this *Kraken) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 	var messageHash string = this.GetMessageHash("ohlcv", nil, symbol)
 	var stored ccxt.WsArrayCache
 	if symbol != nil && timeframe != nil {
-		stored, _ = this.Ohlcvs[*symbol][*timeframe].(ccxt.WsArrayCache)
+		stored, _ = this.Ohlcvs.Get(*symbol)[*timeframe].(ccxt.WsArrayCache)
 	}
-	if symbol != nil && this.Ohlcvs[*symbol] == nil {
-		this.Ohlcvs[*symbol] = map[string]any{}
+	if symbol != nil && this.Ohlcvs.Get(*symbol) == nil {
+		this.Ohlcvs.Store(*symbol, map[string]any{})
 	}
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 		stored = ccxt.NewArrayCacheByTimestamp(limit)
-		if symbol != nil && timeframe != nil && this.Ohlcvs[*symbol] != nil {
-			this.Ohlcvs[*symbol][*timeframe] = stored
+		if symbol != nil && timeframe != nil && this.Ohlcvs.Get(*symbol) != nil {
+			this.Ohlcvs.Get(*symbol)[*timeframe] = stored
 		}
 	}
 	var ohlcvsLength int = len(data)
@@ -936,7 +936,7 @@ func (this *Kraken) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ti
 		return nil
 	}
 
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, symbolsNormalized)}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbolsNormalized)}
 	return nil
 }
 
@@ -985,7 +985,7 @@ func (this *Kraken) watchBidsAsksBody(ch chan ccxt.AsyncResult[map[string]ccxt.T
 		return nil
 	}
 
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks, symbolsNormalized)}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks.ToMap(), symbolsNormalized)}
 	return nil
 }
 
@@ -1374,10 +1374,10 @@ func (this *Kraken) loadMarketsBody(ch chan ccxt.AsyncResult[map[string]any], re
 		panic(r.Err)
 	}
 	var markets map[string]any = r.Value
-	var marketsByWsName, _ = this.Options["marketsByWsName"].(map[string]any)
+	var marketsByWsName, _ = ccxt.SafeMapGet(this.Options, "marketsByWsName").(map[string]any)
 	if (marketsByWsName == nil) || reload {
 		marketsByWsName = map[string]any{}
-		var symbols []string = this.Symbols // do not cast `as string[]`: this.symbols is List<Object> in Java, and List<Object>->List<String> is an illegal cast
+		var symbols []string = this.Symbols.Get() // do not cast `as string[]`: this.symbols is List<Object> in Java, and List<Object>->List<String> is an illegal cast
 		if symbols != nil {
 			for i := 0; i < len(symbols); i++ {
 				var symbol string = symbols[i]
@@ -1389,7 +1389,7 @@ func (this *Kraken) loadMarketsBody(ch chan ccxt.AsyncResult[map[string]any], re
 				}
 			}
 		}
-		this.Options["marketsByWsName"] = marketsByWsName
+		this.Options.Store("marketsByWsName", marketsByWsName)
 	}
 
 	ch <- ccxt.AsyncResult[map[string]any]{Value: markets}
@@ -1520,7 +1520,7 @@ func (this *Kraken) HandleOrderBook(client ccxt.ClientInterface, message map[str
 	var messageHash string = this.GetMessageHash("orderbook", nil, symbol)
 	var orderbook ccxt.OrderBookInterface
 	if typeVar != nil && *typeVar == "update" {
-		orderbook = this.Orderbooks[*symbol]
+		orderbook = this.Orderbooks.Get(*symbol)
 		var storedAsks ccxt.IOrderBookSide = orderbook.GetAsks()
 		var storedBids ccxt.IOrderBookSide = orderbook.GetBids()
 		if a != nil {
@@ -1549,25 +1549,25 @@ func (this *Kraken) HandleOrderBook(client ccxt.ClientInterface, message map[str
 		}
 		var depth int64 = this.ParseToInt(branchValue)
 		var depths map[string]any
-		depths, _ = this.Options["wsOrderBookDepths"].(map[string]any)
+		depths, _ = ccxt.SafeMapGet(this.Options, "wsOrderBookDepths").(map[string]any)
 		if depths == nil {
 			depths = map[string]any{}
 		}
 		var storedDepth *int64 = this.SafeInteger(depths, symbol)
-		if !(symbol != nil && this.Orderbooks[*symbol] != nil) || (storedDepth == nil || *storedDepth != depth) {
+		if !(symbol != nil && this.Orderbooks.Get(*symbol) != nil) || (storedDepth == nil || *storedDepth != depth) {
 			// rebuild only on the first snapshot or when the depth changes,
 			// e.g. a re-subscription with a different limit
 			if symbol != nil {
-				this.Orderbooks[*symbol] = this.OrderBook(map[string]any{}, depth)
+				this.Orderbooks.Store(*symbol, this.OrderBook(map[string]any{}, depth))
 			}
 			if symbol != nil {
 				depths[*symbol] = depth
 			}
-			this.Options["wsOrderBookDepths"] = depths
+			this.Options.Store("wsOrderBookDepths", depths)
 		}
 		// reset in place so that references held by users keep receiving
 		// updates after a reconnect snapshot (a new object would orphan them)
-		orderbook = this.Orderbooks[*symbol]
+		orderbook = this.Orderbooks.Get(*symbol)
 		orderbook.Reset(map[string]any{})
 		var snapshotStoredAsks ccxt.IOrderBookSide = orderbook.GetAsks()
 		var snapshotStoredBids ccxt.IOrderBookSide = orderbook.GetBids()
@@ -1636,7 +1636,7 @@ func (this *Kraken) HandleOrderBook(client ccxt.ClientInterface, message map[str
 			error := ccxt.ChecksumError(this.Id + " " + this.OrderbookChecksumMessage(symbol))
 			client.SubscriptionDel(messageHash)
 			if symbol != nil {
-				delete(this.Orderbooks, *symbol)
+				this.Orderbooks.Delete(*symbol)
 			}
 			client.Reject(error, messageHash)
 			return
@@ -2145,7 +2145,7 @@ func (this *Kraken) HandleOrders(client ccxt.ClientInterface, message map[string
 					}
 				}
 				var symbolsByOrderId map[string]any
-				symbolsByOrderId, _ = this.Options["symbolsByOrderId"].(map[string]any)
+				symbolsByOrderId, _ = ccxt.SafeMapGet(this.Options, "symbolsByOrderId").(map[string]any)
 				if symbolsByOrderId == nil {
 					symbolsByOrderId = map[string]any{}
 				}
@@ -2379,12 +2379,12 @@ func (this *Kraken) HandleBalance(client ccxt.ClientInterface, message map[strin
 	// awaiting, so a replaced object would make updates landing in that
 	// window invisible to the consumer forever (issue #26773)
 	var typeVar string = "spot"
-	if this.Balance == nil {
-		this.Balance = map[string]any{}
+	if ccxt.SafeMapIsNil(this.Balance) {
+		ccxt.SafeMapReplace(this.Balance, map[string]any{})
 	}
-	this.Balance[typeVar] = this.SafeDict(this.Balance, typeVar, map[string]any{})
+	this.Balance.Store(typeVar, this.SafeDict(this.Balance, typeVar, map[string]any{}))
 	var balance map[string]any
-	balance, _ = this.Balance[typeVar].(map[string]any)
+	balance, _ = ccxt.SafeMapGet(this.Balance, typeVar).(map[string]any)
 	if balance == nil {
 		balance = map[string]any{}
 	}
@@ -2400,9 +2400,9 @@ func (this *Kraken) HandleBalance(client ccxt.ClientInterface, message map[strin
 			balance[*code] = account
 		}
 	}
-	this.Balance[typeVar] = this.SafeBalance(balance)
+	this.Balance.Store(typeVar, this.SafeBalance(balance))
 	var channel *string = this.SafeString(message, "channel")
-	client.Resolve(this.Balance[typeVar], channel)
+	client.Resolve(ccxt.SafeMapGet(this.Balance, typeVar), channel)
 }
 func (this *Kraken) GetMessageHash(unifiedElementName string, optionalArgs ...any) string {
 	// unifiedElementName can be : orderbook, trade, ticker, bidask ...

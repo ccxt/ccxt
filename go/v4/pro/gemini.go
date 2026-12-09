@@ -72,7 +72,7 @@ func (this *Gemini) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symb
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -235,11 +235,11 @@ func (this *Gemini) HandleTrade(client ccxt.ClientInterface, message map[string]
 	var trade map[string]any = this.ParseWsTrade(message)
 	var symbol *string = this.SafeString(trade, "symbol")
 	var tradesLimit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
-	var stored ccxt.WsArrayCache = this.Trades[*symbol]
+	var stored ccxt.WsArrayCache = this.Trades.Get(*symbol)
 	if stored == nil {
 		stored = ccxt.NewArrayCache(tradesLimit)
 		if symbol != nil {
-			this.Trades[*symbol] = stored
+			this.Trades.Store(*symbol, stored)
 		}
 	}
 	stored.Append(trade)
@@ -290,10 +290,10 @@ func (this *Gemini) HandleTrades(client ccxt.ClientInterface, message map[string
 	if trades != nil {
 		var symbol string = *this.SafeString(market, "symbol", "")
 		var tradesLimit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
-		var stored ccxt.WsArrayCache = this.Trades[symbol]
+		var stored ccxt.WsArrayCache = this.Trades.Get(symbol)
 		if stored == nil {
 			stored = ccxt.NewArrayCache(tradesLimit)
-			this.Trades[symbol] = stored
+			this.Trades.Store(symbol, stored)
 		}
 		for i := 0; i < len(trades); i++ {
 			var trade map[string]any = this.ParseWsTrade(this.SafeValue(trades, i), market)
@@ -317,10 +317,10 @@ func (this *Gemini) HandleTradesForMultidata(client ccxt.ClientInterface, trades
 		var trade map[string]any = this.ParseWsTrade(rawTrade, market)
 		trade["timestamp"] = timestamp
 		trade["datetime"] = this.Iso8601(timestamp)
-		var stored ccxt.WsArrayCache = this.Trades[*symbol]
+		var stored ccxt.WsArrayCache = this.Trades.Get(*symbol)
 		if stored == nil {
 			stored = ccxt.NewArrayCache(tradesLimit)
-			this.Trades[*symbol] = stored
+			this.Trades.Store(*symbol, stored)
 		}
 		stored.Append(trade)
 		if symbol != nil {
@@ -370,7 +370,7 @@ func (this *Gemini) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbo
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -446,21 +446,21 @@ func (this *Gemini) HandleOHLCV(client ccxt.ClientInterface, message map[string]
 	var symbol *string = this.SafeSymbol(marketId, market)
 	var changes, _ = message["changes"].([]any)
 	var timeframe *string = this.FindTimeframe(&timeframeId)
-	if _, ok := this.Ohlcvs[*symbol]; !ok {
+	if _, ok := this.Ohlcvs.Load(*symbol); !ok {
 		if symbol != nil {
-			this.Ohlcvs[*symbol] = map[string]any{}
+			this.Ohlcvs.Store(*symbol, map[string]any{})
 		}
 	}
 	var stored ccxt.WsArrayCache
 	if symbol != nil && timeframe != nil {
-		stored, _ = this.Ohlcvs[*symbol][*timeframe].(ccxt.WsArrayCache)
+		stored, _ = this.Ohlcvs.Get(*symbol)[*timeframe].(ccxt.WsArrayCache)
 	}
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 		stored = ccxt.NewArrayCacheByTimestamp(limit)
 		if (symbol != nil) && (timeframe != nil) {
-			if this.Ohlcvs[*symbol] != nil {
-				this.Ohlcvs[*symbol][*timeframe] = stored
+			if this.Ohlcvs.Get(*symbol) != nil {
+				this.Ohlcvs.Get(*symbol)[*timeframe] = stored
 			}
 		}
 	}
@@ -496,7 +496,7 @@ func (this *Gemini) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookIn
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -542,10 +542,10 @@ func (this *Gemini) HandleOrderBook(client ccxt.ClientInterface, message map[str
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol *string = this.SafeString(market, "symbol", "")
 	var messageHash string = "orderbook:" + *symbol
-	if !(this.Orderbooks[*symbol] != nil) {
-		this.Orderbooks[*symbol] = this.OrderBook()
+	if !(this.Orderbooks.Get(*symbol) != nil) {
+		this.Orderbooks.Store(*symbol, this.OrderBook())
 	}
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 	if isInitial {
 		// the initial message carries the full book (https://github.com/ccxt/ccxt/issues/29210)
 		var bidsSnapshot []any = []any{}
@@ -580,7 +580,7 @@ func (this *Gemini) HandleOrderBook(client ccxt.ClientInterface, message map[str
 		}
 	}
 	orderbook.SetSymbol(symbol)
-	this.Orderbooks[*symbol] = orderbook
+	this.Orderbooks.Store(*symbol, orderbook)
 	client.Resolve(orderbook, messageHash)
 }
 
@@ -683,8 +683,8 @@ func (this *Gemini) HandleBidsAsksForMultidata(client ccxt.ClientInterface, rawB
 	var symbol *string = this.SafeString(market, "symbol", "")
 	// read-modify-write: the cached entry is copied out, updated, and stored back whole
 	var currentBidAsk map[string]any = map[string]any{}
-	if _, ok := this.Bidsasks[*symbol]; ok {
-		var cachedBidAsk map[string]any = ccxt.TickerToMap(this.Bidsasks[*symbol])
+	if _, ok := this.Bidsasks.Load(*symbol); ok {
+		var cachedBidAsk map[string]any = ccxt.TickerToMap(this.Bidsasks.Get(*symbol))
 		currentBidAsk = this.Extend(map[string]any{}, cachedBidAsk)
 	} else {
 		currentBidAsk = this.Extend(ccxt.TickerToMap(this.ParseTicker(map[string]any{})))
@@ -716,7 +716,7 @@ func (this *Gemini) HandleBidsAsksForMultidata(client ccxt.ClientInterface, rawB
 	if symbol != nil {
 		bidsAsksDict[*symbol] = currentBidAsk
 	}
-	this.Bidsasks[*symbol] = ccxt.TickerFromMap(currentBidAsk)
+	this.Bidsasks.Store(*symbol, ccxt.TickerFromMap(currentBidAsk))
 	client.Resolve(bidsAsksDict, messageHash)
 }
 func (this *Gemini) HelperForWatchMultipleConstructAsync(itemHashName string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
@@ -731,7 +731,7 @@ func (this *Gemini) helperForWatchMultipleConstructBody(ch chan ccxt.AsyncResult
 	_ = symbols
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -804,11 +804,11 @@ func (this *Gemini) HandleOrderBookForMultidata(client ccxt.ClientInterface, raw
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol *string = this.SafeString(market, "symbol", "")
 	var messageHash string = "orderbook:" + *symbol
-	if !(this.Orderbooks[*symbol] != nil) {
+	if !(this.Orderbooks.Get(*symbol) != nil) {
 		var ob ccxt.OrderBookInterface = this.OrderBook()
-		this.Orderbooks[*symbol] = ob
+		this.Orderbooks.Store(*symbol, ob)
 	}
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 	var bids ccxt.IOrderBookSide = orderbook.GetBids()
 	var asks ccxt.IOrderBookSide = orderbook.GetAsks()
 	for i := 0; i < len(rawOrderBookChanges); i++ {
@@ -826,7 +826,7 @@ func (this *Gemini) HandleOrderBookForMultidata(client ccxt.ClientInterface, raw
 	orderbook.SetNonce(nonce)
 	orderbook.SetTimestamp(timestamp)
 	orderbook.SetDatetime(this.Iso8601(timestamp))
-	this.Orderbooks[*symbol] = orderbook
+	this.Orderbooks.Store(*symbol, orderbook)
 	client.Resolve(orderbook, messageHash)
 }
 func (this *Gemini) HandleL2Updates(client ccxt.ClientInterface, message map[string]any) {
@@ -903,7 +903,7 @@ func (this *Gemini) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opti
 		panic(ccxt.ExchangeError(this.Id + " watchOrders() has no websocket url"))
 	}
 	var url string = *wsUrl + "/v1/order/events?eventTypeFilter=initial&eventTypeFilter=accepted&eventTypeFilter=rejected&eventTypeFilter=fill&eventTypeFilter=cancelled&eventTypeFilter=booked"
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1248,7 +1248,7 @@ func (this *Gemini) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 	// this.options = this.extend (defaultOptions, this.options)
 	this.ExtendExchangeOptions(defaultOptions)
 	var wsOptions map[string]any
-	wsOptions, _ = this.Options["ws"].(map[string]any)
+	wsOptions, _ = ccxt.SafeMapGet(this.Options, "ws").(map[string]any)
 	if wsOptions == nil {
 		wsOptions = map[string]any{}
 	}
@@ -1257,13 +1257,13 @@ func (this *Gemini) authenticateBody(ch chan ccxt.AsyncResult[*string], optional
 		"X-GEMINI-PAYLOAD":   b64,
 		"X-GEMINI-SIGNATURE": signature,
 	}
-	this.Options["ws"] = this.Extend(wsOptions, map[string]any{
+	this.Options.Store("ws", this.Extend(wsOptions, map[string]any{
 		"options": this.Extend(this.SafeDict(wsOptions, "options"), map[string]any{
 			"headers": headers,
 		}),
-	})
+	}))
 	this.Client(url)
-	this.Options["ws"] = wsOptions
+	this.Options.Store("ws", wsOptions)
 	return nil
 }
 

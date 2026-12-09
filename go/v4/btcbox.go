@@ -442,9 +442,9 @@ func (this *Btcbox) ParseBalance(response map[string]any) map[string]any {
 		"info": response,
 	}
 	var codes []string = nil
-	if this.Currencies != nil {
-		codes = make([]string, 0, len(this.Currencies))
-		for objectKey := range this.Currencies {
+	if !SafeMapIsNil(this.Currencies) {
+		codes = make([]string, 0, SafeMapLen(this.Currencies))
+		for objectKey := range SafeMapView(this.Currencies) {
 			codes = append(codes, objectKey)
 		}
 	}
@@ -486,7 +486,7 @@ func (this *Btcbox) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArgs
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -526,7 +526,7 @@ func (this *Btcbox) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -535,7 +535,7 @@ func (this *Btcbox) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol st
 	}
 	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
 	var request map[string]any = map[string]any{}
-	var numSymbols int = len(this.Symbols)
+	var numSymbols int = len(this.Symbols.Get())
 	if numSymbols > 1 {
 		request["coin"] = nil
 		if market.BaseId != nil {
@@ -600,7 +600,7 @@ func (this *Btcbox) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -609,7 +609,7 @@ func (this *Btcbox) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, 
 	}
 	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{}
-	var numSymbols int = len(this.Symbols)
+	var numSymbols int = len(this.Symbols.Get())
 	if numSymbols > 1 {
 		request["coin"] = market["baseId"]
 	}
@@ -644,7 +644,7 @@ func (this *Btcbox) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opt
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -720,7 +720,7 @@ func (this *Btcbox) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -729,7 +729,7 @@ func (this *Btcbox) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string,
 	}
 	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{}
-	var numSymbols int = len(this.Symbols)
+	var numSymbols int = len(this.Symbols.Get())
 	if numSymbols > 1 {
 		request["coin"] = market["baseId"]
 	}
@@ -780,7 +780,7 @@ func (this *Btcbox) createOrderBody(ch chan AsyncResult[Order], symbol string, t
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -833,7 +833,7 @@ func (this *Btcbox) cancelOrderBody(ch chan AsyncResult[Order], id string, optio
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -961,7 +961,7 @@ func (this *Btcbox) fetchOrderBody(ch chan AsyncResult[Order], id string, option
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1018,7 +1018,7 @@ func (this *Btcbox) fetchOrdersByTypeBody(ch chan AsyncResult[[]Order], typeVar 
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {

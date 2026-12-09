@@ -1004,9 +1004,8 @@ public class Krakenfutures extends io.github.ccxt.exchanges.Krakenfutures
                     previousOrder.put("average", Precise.stringDiv(totalCost, totalAmount));
                 }
                 previousOrder.put("cost", totalCost);
-                String filledString = this.numberToString(trade.get("amount"));
                 String stringOrderFilled = this.safeString(previousOrder, "filled", "0");
-                String totalFilled = Precise.stringAdd(stringOrderFilled, filledString);
+                String totalFilled = this.safeString(order, "filled", stringOrderFilled);
                 previousOrder.put("filled", totalFilled);
                 String prevAmountString = this.safeString(previousOrder, "amount");
                 String remaining = Precise.stringSub(prevAmountString, totalFilled);

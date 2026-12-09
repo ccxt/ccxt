@@ -1908,6 +1908,10 @@ impl crate::exchange::DerivedExchange for Gate {
         // Forward to the inherent method on Gate.
         Gate::handle_errors(self, code, reason, url, method, headers, body, response, request_headers, request_body)
     }
+    fn set_sandbox_mode(&mut self, enabled: bool) -> crate::Result<()> {
+        // Forward to the inherent method on Gate.
+        Gate::set_sandbox_mode(self, enabled)
+    }
 }
 
 impl crate::exchange_generated::ExchangeBase for Gate {
@@ -6095,6 +6099,7 @@ if _try_result.is_err() {
         let intervals: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("3600000".to_string(), Value::Str("1h".into()));
+                m.insert("7200000".to_string(), Value::Str("2h".into()));
                 m.insert("14400000".to_string(), Value::Str("4h".into()));
                 m.insert("28800000".to_string(), Value::Str("8h".into()));
                 m.insert("57600000".to_string(), Value::Str("16h".into()));

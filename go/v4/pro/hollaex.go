@@ -82,7 +82,7 @@ func (this *Hollaex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -144,11 +144,11 @@ func (this *Hollaex) HandleOrderBook(client ccxt.ClientInterface, message map[st
 		var timestampMs *int64 = this.Parse8601(timestamp)
 		var snapshot map[string]any = this.ParseOrderBook(data, symbol, timestampMs)
 		var orderbook ccxt.OrderBookInterface
-		if !(symbol != nil && this.Orderbooks[*symbol] != nil) {
+		if !(symbol != nil && this.Orderbooks.Get(*symbol) != nil) {
 			orderbook = this.OrderBook(snapshot)
-			this.Orderbooks[*symbol] = orderbook
+			this.Orderbooks.Store(*symbol, orderbook)
 		} else {
-			orderbook = this.Orderbooks[*symbol]
+			orderbook = this.Orderbooks.Get(*symbol)
 			if orderbook == nil {
 				return
 			}
@@ -186,7 +186,7 @@ func (this *Hollaex) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sym
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -235,11 +235,11 @@ func (this *Hollaex) HandleTrades(client ccxt.ClientInterface, message map[strin
 	var market map[string]any = this.SafeMarket(marketId)
 	var marketIdValue string = *this.SafeString(market, "id", "")
 	var symbol string = *this.SafeString(market, "symbol", "")
-	var stored ccxt.WsArrayCache = this.Trades[symbol]
+	var stored ccxt.WsArrayCache = this.Trades.Get(symbol)
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		stored = ccxt.NewArrayCache(limit)
-		this.Trades[symbol] = stored
+		this.Trades.Store(symbol, stored)
 	}
 	var data []any
 	data, _ = message["data"].([]any)
@@ -284,7 +284,7 @@ func (this *Hollaex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], o
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -408,7 +408,7 @@ func (this *Hollaex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], opt
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -604,16 +604,16 @@ func (this *Hollaex) HandleBalance(client ccxt.ClientInterface, message map[stri
 		}
 	}
 	var timestamp *int64 = this.SafeTimestamp(message, "time")
-	this.Balance["info"] = data
+	this.Balance.Store("info", data)
 	if timestamp != nil {
-		this.Balance["timestamp"] = *timestamp
+		this.Balance.Store("timestamp", *timestamp)
 	} else {
-		this.Balance["timestamp"] = nil
+		this.Balance.Store("timestamp", nil)
 	}
 	if ptrValue := this.Iso8601(timestamp); ptrValue != nil {
-		this.Balance["datetime"] = *ptrValue
+		this.Balance.Store("datetime", *ptrValue)
 	} else {
-		this.Balance["datetime"] = nil
+		this.Balance.Store("datetime", nil)
 	}
 	for i := 0; i < len(keys); i++ {
 		var key string = keys[i]
@@ -622,7 +622,7 @@ func (this *Hollaex) HandleBalance(client ccxt.ClientInterface, message map[stri
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var account map[string]any
 		if code != nil {
-			account, _ = this.Balance[*code].(map[string]any)
+			account, _ = ccxt.SafeMapGet(this.Balance, *code).(map[string]any)
 		}
 		if account == nil {
 			account = this.Account()
@@ -640,11 +640,11 @@ func (this *Hollaex) HandleBalance(client ccxt.ClientInterface, message map[stri
 			account[freeOrTotal] = nil
 		}
 		if code != nil {
-			this.Balance[*code] = account
+			this.Balance.Store(*code, account)
 		}
 	}
-	this.Balance, _ = this.SafeBalance(this.Balance).(map[string]any)
-	client.Resolve(this.Balance, messageHash)
+	ccxt.SafeMapReplace(this.Balance, this.SafeBalance(ccxt.SafeMapToMap(this.Balance)))
+	client.Resolve(ccxt.SafeMapToMap(this.Balance), messageHash)
 }
 func (this *Hollaex) WatchPublicAsync(messageHash string, optionalArgs ...any) <-chan ccxt.AsyncResult[any] {
 	ch := make(chan ccxt.AsyncResult[any], 1)
@@ -689,9 +689,9 @@ func (this *Hollaex) watchPrivateBody(ch chan ccxt.AsyncResult[any], messageHash
 		// we need to memoize these values to avoid generating a new url on each method execution
 		// that would trigger a new connection on each received message
 		if expires != nil {
-			this.Options["ws-expires"] = *expires
+			this.Options.Store("ws-expires", *expires)
 		} else {
-			this.Options["ws-expires"] = nil
+			this.Options.Store("ws-expires", nil)
 		}
 	}
 	var url string = *this.SafeString(this.Urls["api"], "ws", "")
@@ -883,11 +883,11 @@ func (this *Hollaex) HandlePong(client ccxt.ClientInterface, message map[string]
 	return message
 }
 func (this *Hollaex) OnError(client ccxt.ClientInterface, error any) {
-	this.Options["ws-expires"] = nil
+	this.Options.Store("ws-expires", nil)
 	this.base.OnError(client, error)
 }
 func (this *Hollaex) OnClose(client ccxt.ClientInterface, error any) {
-	this.Options["ws-expires"] = nil
+	this.Options.Store("ws-expires", nil)
 	this.base.OnClose(client, error)
 }
 

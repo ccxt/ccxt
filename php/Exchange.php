@@ -1346,6 +1346,10 @@ class BaseExchange {
         if ($camelcase == 'fetchPositionsADLRank') {
             return 'fetch_positions_adl_rank';
         }
+        // handle edgecase: isUTAEnabled -> is_uta_enabled
+        if ($camelcase == 'isUTAEnabled') {
+            return 'is_uta_enabled';
+        }
         // conversion fooBar10OHLCV2Candles → foo_bar10_ohlcv2_candles
         $underscore = preg_replace_callback('/[a-z0-9][A-Z]/m', function ($x) {
             return $x[0][0] . '_' . $x[0][1];

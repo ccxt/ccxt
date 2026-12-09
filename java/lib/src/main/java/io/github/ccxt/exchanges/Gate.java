@@ -3340,6 +3340,7 @@ public class Gate extends GateApi
     {
         Map<String, Object> intervals = new HashMap<String, Object>() {{
             put( "3600000", "1h" );
+            put( "7200000", "2h" );
             put( "14400000", "4h" );
             put( "28800000", "8h" );
             put( "57600000", "16h" );

@@ -3454,6 +3454,10 @@ class binance extends Exchange {
         $sandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
         $demoMode = $this->safe_bool($this->options, 'enableDemoTrading', false);
         $isDemoEnv = ($demoMode) || ($sandboxMode);
+        $canFetchStockMarkets = (!$isDemoEnv) && ($this->apiKey !== null && $this->apiKey !== '');
+        if ($canFetchStockMarkets && $this->in_array('spot', $rawFetchMarkets) && $this->in_array('stock', $rawFetchMarkets)) {
+            throw new ExchangeError($this->id . ' fetchMarkets() cannot load spot and stock markets together because they share the same symbol namespace');
+        }
         $fetchMarkets = array();
         for ($i = 0; $i < count($rawFetchMarkets); $i++) {
             $type = $this->safe_string($rawFetchMarkets, $i);
@@ -3481,7 +3485,7 @@ class binance extends Exchange {
             } elseif ($marketType === 'option') {
                 $promisesRaw[] = $this->eapiPublicGetExchangeInfo($params);
             } elseif ($marketType === 'stock') {
-                if ((!$isDemoEnv) && ($this->apiKey !== null && $this->apiKey !== '')) {
+                if ($canFetchStockMarkets) {
                     $promisesRaw[] = $this->sapiGetEquityMarketExchangeInfo($params);
                 }
             } else {

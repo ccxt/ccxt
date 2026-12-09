@@ -521,6 +521,7 @@ class okx extends okx$1["default"] {
                         'affiliate/invitee/detail': { 'cost': 1 },
                         'affiliate/performance/summary': { 'cost': 10 / 3 },
                         'affiliate/invitee/list': { 'cost': 10 / 3 },
+                        'affiliate/invitee/relation': { 'cost': 10 / 3 },
                         'affiliate/link/list': { 'cost': 10 / 3 },
                         'affiliate/co-inviter/list': { 'cost': 10 / 3 },
                         'affiliate/sub-affiliate/list': { 'cost': 10 / 3 },
@@ -775,8 +776,10 @@ class okx extends okx$1["default"] {
                     '50026': errors.ExchangeNotAvailable, // System error, please try again later.
                     '50027': errors.PermissionDenied, // The account is restricted from trading
                     '50028': errors.ExchangeError, // Unable to take the order, please reach out to support center for details
+                    '50030': errors.PermissionDenied, // You don't have permission to use this API endpoint
+                    '50040': errors.RateLimitExceeded, // Too frequent operations, please try again later
                     '50044': errors.BadRequest, // Must select one broker type
-                    '50061': errors.ExchangeError, // You've reached the maximum order rate limit for this account.
+                    '50061': errors.RateLimitExceeded, // You've reached the maximum order rate limit for this account.
                     '50062': errors.ExchangeError, // This feature is currently unavailable.
                     // API Class
                     '50100': errors.ExchangeError, // API frozen, please contact customer service
@@ -795,6 +798,8 @@ class okx extends okx$1["default"] {
                     '50113': errors.AuthenticationError, // Invalid signature
                     '50114': errors.AuthenticationError, // Invalid authorization
                     '50115': errors.BadRequest, // Invalid request method
+                    '50120': errors.PermissionDenied, // This API key doesn't have permission to use this function
+                    '50123': errors.PermissionDenied, // This API Key does not have trading permission for the Crypto.
                     // Trade Class
                     '51000': errors.BadRequest, // Parameter {0} error
                     '51001': errors.BadSymbol, // Instrument ID does not exist
@@ -886,6 +891,8 @@ class okx extends okx$1["default"] {
                     '51162': errors.InvalidOrder, // You have {instrument} open orders. Cancel these orders and try again
                     '51163': errors.InvalidOrder, // You hold {instrument} positions. Close these positions and try again
                     '51166': errors.InvalidOrder, // Currently, we don't support leading trades with this instrument
+                    '51169': errors.InvalidOrder, // Order failed because you don't have any positions in this direction for this contract to reduce or close.
+                    '51170': errors.InvalidOrder, // Failed to place order. A reduce-only order can't be the same trading direction as your existing positions.
                     '51174': errors.InvalidOrder, // The number of {param0} pending orders reached the upper limit of {param1} (orders).
                     '51185': errors.InvalidOrder, // The maximum value allowed per order is {maxOrderValue} USD
                     '51201': errors.InvalidOrder, // Value of per market order cannot exceed 100,000 USDT

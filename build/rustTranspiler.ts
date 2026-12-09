@@ -8595,7 +8595,7 @@ export class RustTranspilerBuilder {
             [/\bpub async fn ([a-zA-Z_][a-zA-Z0-9_]*)\(&self,/g, 'pub async fn $1(&mut self,', 'pub async fn '],
             [/\bpub async fn ([a-zA-Z_][a-zA-Z0-9_]*)\(&self\)/g, 'pub async fn $1(&mut self)', 'pub async fn '],
             // Specific sync methods known to mutate self.
-            [/\bpub fn (set_sandbox_mode|set_markets|set_markets_from_exchange|set_currencies|set_proxy|set_default_options|set_api_key|set_secret|init_throttler|after_construct|init_rest_rate_limiter|features_generator|create_networks_by_id_object|enable_demo_trading|clean_cache|clean_rest_data|clean_ws_data|features_mapper|load_accounts|load_options|on_jsonresponse|on_restresponse|on_resterror|number_to_string|sign|handle_errors|parse_currency|parse_currencies)\(&self,/g,
+            [/\bpub fn (set_sandbox_mode|set_sandbox_mode_non_virtual|set_markets|set_markets_from_exchange|set_currencies|set_proxy|set_default_options|set_api_key|set_secret|init_throttler|after_construct|init_rest_rate_limiter|features_generator|create_networks_by_id_object|enable_demo_trading|clean_cache|clean_rest_data|clean_ws_data|features_mapper|load_accounts|load_options|on_jsonresponse|on_restresponse|on_resterror|number_to_string|sign|handle_errors|parse_currency|parse_currencies)\(&self,/g,
                 'pub fn $1(&mut self,', '(&self,'],
             [/\bpub fn (set_sandbox_mode|set_markets|set_markets_from_exchange|set_currencies|set_proxy|set_default_options|set_api_key|set_secret|init_throttler|after_construct|init_rest_rate_limiter|features_generator|create_networks_by_id_object|enable_demo_trading|clean_cache|clean_rest_data|clean_ws_data|features_mapper|load_accounts|load_options|on_jsonresponse|on_restresponse|on_resterror|incrementing_nonce|has_autocorrect)\(&self\)/g,
                 'pub fn $1(&mut self)', '(&self)'],
@@ -10912,7 +10912,7 @@ export class RustTranspilerBuilder {
         return out;
     }
     /** Trait methods whose overrides call `super.X()`; their base body is emitted as `X_non_virtual`. */
-    superShimmedVirtualMethods(): Set<string> { return new Set([ 'market' ]); }
+    superShimmedVirtualMethods(): Set<string> { return new Set([ 'market', 'set_sandbox_mode' ]); }
     /** Trait slots whose first parameter the hand-written `DerivedExchange` declares `impl Into<Value>`. */
     lentTraitSlots(): Set<string> {
         if (this._lentTraitSlots === null) {
@@ -10929,16 +10929,16 @@ export class RustTranspilerBuilder {
         const text = rustDispatch.slotParams(args);
         return this.lentTraitSlots().has(name) && args.length > 0 ? text.replace(/^(\w+): crate::Value/, '$1: impl Into<crate::Value>') : text;
     }
-    private _typedVirtualSlots: Map<string, { params: string, ret: string }> | null = null;
-    /** Trait slots the printed base forwards with their typed signature unchanged (`fn X(&self, P) -> crate::Result<T>`). */
-    typedVirtualSlots(): Map<string, { params: string, ret: string }> {
+    private _typedVirtualSlots: Map<string, { params: string, ret: string, mut: boolean }> | null = null;
+    /** Trait slots the printed base forwards with their typed signature unchanged (`fn X(&self, P) -> crate::Result<T>`, or `&mut self`). */
+    typedVirtualSlots(): Map<string, { params: string, ret: string, mut: boolean }> {
         if (this._typedVirtualSlots) return this._typedVirtualSlots;
-        const slots = new Map<string, { params: string, ret: string }>();
+        const slots = new Map<string, { params: string, ret: string, mut: boolean }>();
         let src = '';
         try { src = fs.readFileSync(BASE_METHODS_FILE, 'utf8'); } catch (_) { /* base not generated yet */ }
-        const re = /\n    fn ([a-z_][a-z0-9_]*)\(&self, ([^)]*)\) -> (crate::Result<[^{]+>) \{\n        \/\/ virtual-dispatch \(static: DerivedExchange::\1\(self, \.\.\.\)\)\n        crate::exchange::DerivedExchange::\1\(self, /g;
+        const re = /\n    fn ([a-z_][a-z0-9_]*)\(&(mut )?self, ([^)]*)\) -> (crate::Result<[^{]+>) \{\n        \/\/ virtual-dispatch \(static: DerivedExchange::\1\(self, \.\.\.\)\)\n        crate::exchange::DerivedExchange::\1\(self, /g;
         let m: RegExpExecArray | null;
-        while ((m = re.exec(src)) !== null) slots.set(m[1], { params: m[2], ret: m[3] });
+        while ((m = re.exec(src)) !== null) slots.set(m[1], { params: m[3], ret: m[4], mut: m[2] !== undefined });
         this._typedVirtualSlots = slots;
         return slots;
     }
@@ -11001,6 +11001,8 @@ export class RustTranspilerBuilder {
             market:                     ['symbol'],
             sign:                       ['path', 'optional_args: &[Value]'],
             handle_errors:              ['code', 'reason', 'url', 'method', 'headers', 'body', 'response', 'request_headers', 'request_body'],
+            // Typed `&mut self` slot: the base constructor calls setSandboxMode, and venues override it (okx adds the simulated-trading header, bitget sets only an option).
+            set_sandbox_mode:           ['enabled: bool'],
         };
     }
     // The dispatchable methods of a printed file, from the printer's signature table (`rustSignatures`: parameter and return kinds per method). Only two facts come from the final text...
@@ -11282,7 +11284,7 @@ ${arms.join('\n')}
 }`;
     }
     /** DerivedExchange methods with a `&mut self` receiver: venue overrides persist state (nonce, session) there. */
-    mutReceiverTraitMethods(): Set<string> { return new Set([ 'sign', 'handle_errors', 'parse_currency' ]); }
+    mutReceiverTraitMethods(): Set<string> { return new Set([ 'sign', 'handle_errors', 'parse_currency', 'set_sandbox_mode' ]); }
     // Emits `impl DerivedExchange for <CoreName>` with one forwarding method per trait signature that this exchange provides as an inherent method. Methods this exchange doesn't overr...
     emitDerivedExchangeImpl(coreName: string, inherent: Set<string>, sigs: Array<{ name: string, isAsync: boolean, paramKinds: string[], isMut?: boolean, isVoid?: boolean }>, parentCore: string | null = null): string {
         const traitSigs = this.traitMethodSignatures();
@@ -11297,6 +11299,19 @@ ${arms.join('\n')}
         for (const [name, slots] of Object.entries(traitSigs)) {
             const args = slots.map(rustDispatch.slotName);
             const inh = inherentSigs.get(name);
+            // A method this exchange doesn't override (or overrides only as an async variant the sync trait can't forward to) must, for a subclass, delegate to the parent's trait impl — that ...
+            const typedSlot = this.typedVirtualSlots().get(name);
+            if (typedSlot !== undefined) {
+                // a typed slot keeps its typed signature and receiver: forward to the own inherent; a subclass reaches the parent through the accessors
+                const own = inherent.has(name) && inh !== undefined && !inh.isAsync;
+                if (!own) { if (parentCore) pushParentAccessors(); continue; }
+                const names = typedSlot.params.split(', ').map(p => p.slice(0, p.indexOf(':')).replace(/^mut\s+/, '')).join(', ');
+                out.push(`    fn ${name}(${typedSlot.mut ? '&mut self' : '&self'}, ${typedSlot.params}) -> ${typedSlot.ret} {`);
+                out.push(`        // Forward to the inherent method on ${coreName}.`);
+                out.push(`        ${coreName}::${name}(self, ${names})`);
+                out.push(`    }`);
+                continue;
+            }
             // Trait methods whose overrides write exchange state take `&mut self` end to end.
             if (this.mutReceiverTraitMethods().has(name)) {
                 const traitParams = rustDispatch.slotParams(slots);
@@ -11317,19 +11332,6 @@ ${arms.join('\n')}
                 out.push(`    fn ${name}(&mut self, ${traitParams}) -> ${optBool ? 'Option<bool>' : 'crate::Value'} {`);
                 out.push(`        // Forward to the inherent method on ${coreName}.`);
                 out.push(`        ${optBool ? `${coreName}::${name}(self, ${callArgs.join(', ')})` : rustDispatch.result(`${coreName}::${name}(self, ${callArgs.join(', ')})`, (inh as any).isTyped)}`);
-                out.push(`    }`);
-                continue;
-            }
-            // A method this exchange doesn't override (or overrides only as an async variant the sync trait can't forward to) must, for a subclass, delegate to the parent's trait impl — that ...
-            const typedSlot = this.typedVirtualSlots().get(name);
-            if (typedSlot !== undefined) {
-                // a typed slot keeps its typed signature: forward to the own inherent; a subclass reaches the parent through the accessors
-                const own = inherent.has(name) && inh !== undefined && !inh.isAsync;
-                if (!own) { if (parentCore) pushParentAccessors(); continue; }
-                const names = typedSlot.params.split(', ').map(p => p.slice(0, p.indexOf(':')).replace(/^mut\s+/, '')).join(', ');
-                out.push(`    fn ${name}(&self, ${typedSlot.params}) -> ${typedSlot.ret} {`);
-                out.push(`        // Forward to the inherent method on ${coreName}.`);
-                out.push(`        ${coreName}::${name}(self, ${names})`);
                 out.push(`    }`);
                 continue;
             }

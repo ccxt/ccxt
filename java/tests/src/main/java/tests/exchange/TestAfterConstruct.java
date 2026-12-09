@@ -25,6 +25,10 @@ public class TestAfterConstruct extends BaseTest {
         {
             testOptionsNetworks(exchange, skippedProperties);
         }
+        // inArray instead of ===: precisionMode is a nullable int, and comparing it leaves an equality helper
+        // call in java that the test package cannot resolve
+        List<Object> allowedModes = new ArrayList<Object>(Arrays.asList(SIGNIFICANT_DIGITS, TICK_SIZE));
+        Assert(exchange.inArray(exchange.precisionMode, allowedModes), "exchange.precisionMode should be either SIGNIFICANT_DIGITS or TICK_SIZE");
         return true;
         });
 

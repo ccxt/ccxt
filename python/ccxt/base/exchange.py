@@ -407,7 +407,8 @@ class BaseExchange(object):
                     parts = name.split('_')
                     # fetch_ohlcv → fetchOHLCV (not fetchOhlcv!)
                     exceptions = {'ohlcv': 'OHLCV', 'le': 'LE', 'be': 'BE', 'adl': 'ADL'}
-                    camelcase = parts[0] + ''.join(exceptions.get(i, self.capitalize(i)) for i in parts[1:])
+                    # is_uta_enabled → isUTAEnabled (only this name, other *_uta_* methods stay fetchUtaBalance etc.)
+                    camelcase = 'isUTAEnabled' if name == 'is_uta_enabled' else parts[0] + ''.join(exceptions.get(i, self.capitalize(i)) for i in parts[1:])
                     camelcase_cache[name] = camelcase
                 attr = getattr(self, name)
                 if isinstance(attr, types.MethodType):
@@ -1988,7 +1989,7 @@ class BaseExchange(object):
         is_integer_amount = amount == int(amount)
         if unit in ('w', 'M', 'y') and amount >= 1 and is_integer_amount:
             amount = int(amount)
-            date = datetime.datetime.fromtimestamp(timestamp / 1000, datetime.timezone.utc)
+            date = datetime.datetime(1970, 1, 1, tzinfo=datetime.timezone.utc) + datetime.timedelta(milliseconds=timestamp)
             if unit == 'w':
                 monday = date - datetime.timedelta(days=date.weekday(), hours=date.hour, minutes=date.minute, seconds=date.second, microseconds=date.microsecond)
                 epoch_monday = datetime.datetime(1970, 1, 5, tzinfo=datetime.timezone.utc)

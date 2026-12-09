@@ -138,7 +138,7 @@ func (this *Blockchaincom) HandleBalance(client ccxt.ClientInterface, message ma
 	// nobody is awaiting, so a replaced object would make updates landing
 	// in that window invisible to the consumer forever (same class as
 	// issue #26773)
-	this.Balance["info"] = message
+	this.Balance.Store("info", message)
 	var balances, _ = message["balances"].([]any)
 	for i := 0; i < len(balances); i++ {
 		var entry, _ = balances[i].(map[string]any)
@@ -148,12 +148,12 @@ func (this *Blockchaincom) HandleBalance(client ccxt.ClientInterface, message ma
 		account["free"] = this.SafeString(entry, "available")
 		account["total"] = this.SafeString(entry, "balance")
 		if code != nil {
-			this.Balance[*code] = account
+			this.Balance.Store(*code, account)
 		}
 	}
 	var messageHash string = "balance"
-	this.Balance, _ = this.SafeBalance(this.Balance).(map[string]any)
-	client.Resolve(this.Balance, messageHash)
+	ccxt.SafeMapReplace(this.Balance, this.SafeBalance(ccxt.SafeMapToMap(this.Balance)))
+	client.Resolve(ccxt.SafeMapToMap(this.Balance), messageHash)
 }
 
 /**
@@ -184,7 +184,7 @@ func (this *Blockchaincom) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV]
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -255,18 +255,18 @@ func (this *Blockchaincom) HandleOHLCV(client ccxt.ClientInterface, message map[
 		if ohlcv == nil {
 			ohlcv = []any{}
 		}
-		if symbol != nil && this.Ohlcvs[*symbol] == nil {
-			this.Ohlcvs[*symbol] = map[string]any{}
+		if symbol != nil && this.Ohlcvs.Get(*symbol) == nil {
+			this.Ohlcvs.Store(*symbol, map[string]any{})
 		}
 		var stored ccxt.WsArrayCache
 		if symbol != nil && timeframe != nil {
-			stored, _ = this.Ohlcvs[*symbol][*timeframe].(ccxt.WsArrayCache)
+			stored, _ = this.Ohlcvs.Get(*symbol)[*timeframe].(ccxt.WsArrayCache)
 		}
 		if stored == nil {
 			var limit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 			stored = ccxt.NewArrayCacheByTimestamp(limit)
-			if symbol != nil && timeframe != nil && this.Ohlcvs[*symbol] != nil {
-				this.Ohlcvs[*symbol][*timeframe] = stored
+			if symbol != nil && timeframe != nil && this.Ohlcvs.Get(*symbol) != nil {
+				this.Ohlcvs.Get(*symbol)[*timeframe] = stored
 			}
 		}
 		stored.Append(ohlcv)
@@ -295,7 +295,7 @@ func (this *Blockchaincom) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker]
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -362,11 +362,11 @@ func (this *Blockchaincom) HandleTicker(client ccxt.ClientInterface, message map
 	} else if event != nil && *event == "snapshot" {
 		ticker = ccxt.TickerToMap(this.ParseTicker(message, market))
 	} else if event != nil && *event == "updated" {
-		var lastTicker map[string]any = ccxt.TickerToMap(this.Tickers[symbol])
+		var lastTicker map[string]any = ccxt.TickerToMap(this.Tickers.Get(symbol))
 		ticker = this.ParseWsUpdatedTicker(message, lastTicker, market)
 	}
 	var messageHash string = "ticker:" + symbol
-	this.Tickers[symbol] = ccxt.TickerFromMap(ticker)
+	this.Tickers.Store(symbol, ccxt.TickerFromMap(ticker))
 	client.Resolve(ticker, messageHash)
 }
 func (this *Blockchaincom) ParseWsUpdatedTicker(ticker map[string]any, optionalArgs ...any) any {
@@ -435,7 +435,7 @@ func (this *Blockchaincom) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -495,18 +495,18 @@ func (this *Blockchaincom) HandleTrades(client ccxt.ClientInterface, message map
 	var symbol *string = this.SafeSymbol(marketId)
 	var market map[string]any = this.SafeMarket(marketId)
 	var messageHash string = "trades:" + *symbol
-	var stored ccxt.WsArrayCache = this.Trades[*symbol]
+	var stored ccxt.WsArrayCache = this.Trades.Get(*symbol)
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		stored = ccxt.NewArrayCache(limit)
 		if symbol != nil {
-			this.Trades[*symbol] = stored
+			this.Trades.Store(*symbol, stored)
 		}
 	}
 	var parsed map[string]any = this.ParseWsTrade(message, market)
 	stored.Append(parsed)
 	if symbol != nil {
-		this.Trades[*symbol] = stored
+		this.Trades.Store(*symbol, stored)
 	}
 	client.Resolve(stored, messageHash)
 }
@@ -572,7 +572,7 @@ func (this *Blockchaincom) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -818,7 +818,7 @@ func (this *Blockchaincom) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.Orde
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -894,12 +894,12 @@ func (this *Blockchaincom) HandleOrderBook(client ccxt.ClientInterface, message 
 	var messageHash string = "orderbook:" + *symbol + ":" + typeVar
 	var datetime *string = this.SafeString(message, "timestamp")
 	var timestamp *int64 = this.Parse8601(datetime)
-	if !(symbol != nil && this.Orderbooks[*symbol] != nil) {
+	if !(symbol != nil && this.Orderbooks.Get(*symbol) != nil) {
 		if symbol != nil {
-			this.Orderbooks[*symbol] = this.CountedOrderBook()
+			this.Orderbooks.Store(*symbol, this.CountedOrderBook())
 		}
 	}
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 	if event == "snapshot" {
 		var snapshot map[string]any = this.ParseOrderBook(message, symbol, timestamp, "bids", "asks", "px", "qty", "num")
 		orderbook.Reset(snapshot)

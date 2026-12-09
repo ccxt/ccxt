@@ -368,7 +368,7 @@ func (this *testMainClass) testMethodBody(ch chan ccxt.AsyncResult[any], methodN
 	defer ReturnPanicError(ch)
 	// todo: temporary skip for c#
 	if (strings.Index(methodName, "OrderBook") >= 0) && (this.Ext == "cs") {
-		exchange.GetOptions()["checksum"] = false
+		exchange.SetOption("checksum", false)
 	}
 	// todo: temporary skip for php
 	if (strings.Index(methodName, "OrderBook") >= 0) && (this.Ext == "php") {
@@ -1165,7 +1165,7 @@ func (this *testMainClass) testExchangeBody(ch chan ccxt.AsyncResult[any], excha
 			if this.Info {
 				Dump("[INFO] ### SPOT TESTS ###")
 			}
-			exchange.GetOptions()["defaultType"] = "spot"
+			exchange.SetOption("defaultType", "spot")
 
 			r3 := <-this.RunPublicTestsAsync(exchange, spotSymbols)
 			if r3.Err != nil {
@@ -1176,7 +1176,7 @@ func (this *testMainClass) testExchangeBody(ch chan ccxt.AsyncResult[any], excha
 			if this.Info {
 				Dump("[INFO] ### SWAP TESTS ###")
 			}
-			exchange.GetOptions()["defaultType"] = "swap"
+			exchange.SetOption("defaultType", "swap")
 
 			r4 := <-this.RunPublicTestsAsync(exchange, swapSymbols)
 			if r4.Err != nil {
@@ -1186,7 +1186,7 @@ func (this *testMainClass) testExchangeBody(ch chan ccxt.AsyncResult[any], excha
 	}
 	if this.PrivateTest || this.PrivateTestOnly {
 		if hasSpot && (!IsEqual(spotSymbols, nil)) {
-			exchange.GetOptions()["defaultType"] = "spot"
+			exchange.SetOption("defaultType", "spot")
 
 			r5 := <-this.RunPrivateTestsAsync(exchange, spotSymbols)
 			if r5.Err != nil {
@@ -1194,7 +1194,7 @@ func (this *testMainClass) testExchangeBody(ch chan ccxt.AsyncResult[any], excha
 			}
 		}
 		if hasSwap && (!IsEqual(swapSymbols, nil)) {
-			exchange.GetOptions()["defaultType"] = "swap"
+			exchange.SetOption("defaultType", "swap")
 
 			r6 := <-this.RunPrivateTestsAsync(exchange, swapSymbols)
 			if r6.Err != nil {
@@ -5707,10 +5707,10 @@ func (this *testMainClass) testExtendedBody(ch chan ccxt.AsyncResult[any]) any {
 	}
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("extended", false)
 	exchange.SetPrivateKey("0x12345")
-	exchange.GetOptions()["account"] = map[string]any{
+	exchange.SetOption("account", map[string]any{
 		"l2Key":   "0x2c8d6a606f3b2752584aadc186f7034db784dd59ed60ff1dc50695257fc61cf",
 		"l2Vault": "123456",
-	}
+	})
 	var builderId string = "257624"
 	var builderFeeRate string = "0.0001"
 	Assert(IsEqual(exchange.GetOptions()["builderFee"], true), "extended - builderFee is not enabled in options")
@@ -5857,7 +5857,7 @@ func (this *testMainClass) testKucoinBody(ch chan ccxt.AsyncResult[any]) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("kucoin", false)
-	exchange.GetOptions()["uta"] = false // prevents fetching account mode inside createOrder
+	exchange.SetOption("uta", false) // prevents fetching account mode inside createOrder
 	var reqHeaders map[string]any = map[string]any{}
 	partner, _ := exchange.GetOptions()["partner"].(map[string]any)
 	if partner == nil {
@@ -6057,7 +6057,7 @@ func (this *testMainClass) testKucoinfuturesBody(ch chan ccxt.AsyncResult[any]) 
 				}
 			}()
 			// try block:
-			exchange.GetOptions()["uta"] = false
+			exchange.SetOption("uta", false)
 
 			r := <-exchange.(ccxt.ICreateOrder).CreateOrderAsync("BTC/USDT:USDT", "limit", "buy", 1, 20000)
 			if r.Err != nil {
@@ -6088,7 +6088,7 @@ func (this *testMainClass) testKucoinfuturesBody(ch chan ccxt.AsyncResult[any]) 
 				}
 			}()
 			// try block:
-			exchange.GetOptions()["uta"] = true
+			exchange.SetOption("uta", true)
 
 			r1 := <-exchange.(ccxt.ICreateOrder).CreateOrderAsync("BTC/USDT:USDT", "limit", "buy", 1, 20000)
 			if r1.Err != nil {
@@ -6578,7 +6578,7 @@ func (this *testMainClass) testHyperliquidBody(ch chan ccxt.AsyncResult[any]) an
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("hyperliquid", false)
-	exchange.GetOptions()["approvedBuilderFee"] = true
+	exchange.SetOption("approvedBuilderFee", true)
 	var id string = strings.ToLower("0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6")
 	var request any = map[string]any{}
 
@@ -6636,8 +6636,8 @@ func (this *testMainClass) testCoinbaseinternationalBody(ch chan ccxt.AsyncResul
 	// making a prior (offline-unreachable) public/auth network call
 	exchange.SetToken("token")
 	var tokenExpires int64 = exchange.Milliseconds() + 100000
-	exchange.GetOptions()["v2TokenExpires"] = tokenExpires
-	exchange.GetOptions()["portfolio"] = "random"
+	exchange.SetOption("v2TokenExpires", tokenExpires)
+	exchange.SetOption("portfolio", "random")
 	var id string = "ccxt"
 	Assert(IsEqual(exchange.GetOptions()["brokerId"], id), "id not in options")
 	var clientOrderId *string = nil
@@ -6880,8 +6880,8 @@ func (this *testMainClass) testParadexBody(ch chan ccxt.AsyncResult[any]) any {
 	var exchange ccxt.ICoreExchange = this.InitOfflineExchange("paradex", false)
 	exchange.SetWalletAddress("0xc751489d24a33172541ea451bc253d7a9e98c781")
 	exchange.SetPrivateKey("c33b1eb4b53108bf52e10f636d8c1236c04c33a712357ba3543ab45f48a5cb0b")
-	exchange.GetOptions()["authToken"] = "token"
-	exchange.GetOptions()["systemConfig"] = map[string]any{
+	exchange.SetOption("authToken", "token")
+	exchange.SetOption("systemConfig", map[string]any{
 		"starknet_gateway_url":         "https://potc-testnet-sepolia.starknet.io",
 		"starknet_fullnode_rpc_url":    "https://pathfinder.api.testnet.paradex.trade/rpc/v0_7",
 		"starknet_chain_id":            "PRIVATE_SN_POTC_SEPOLIA",
@@ -6904,7 +6904,7 @@ func (this *testMainClass) testParadexBody(ch chan ccxt.AsyncResult[any]) any {
 		"l1_operator_address":      "0x11bACdFbBcd3Febe5e8CEAa75E0Ef6444d9B45FB",
 		"l1_chain_id":              "11155111",
 		"liquidation_fee":          "0.2",
-	}
+	})
 	var reqHeaders map[string]any = map[string]any{}
 	var id string = "CCXT"
 	Assert(IsEqual(exchange.GetOptions()["broker"], id), "paradex - id: "+id+" not in options")

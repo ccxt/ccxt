@@ -90,3 +90,66 @@ func ReturnPanicError[T any](ch chan ccxt.AsyncResult[T]) {
 		}
 	}
 }
+
+func DerefScalar(v any) any {
+	switch p := v.(type) {
+	case *string:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *int64:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *float64:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *bool:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *int:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *[]string:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *[]any:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *map[string]any:
+		if p == nil {
+			return nil
+		}
+		return *p
+	case *any:
+		if p == nil {
+			return nil
+		}
+		return DerefScalar(*p)
+	case map[string]any:
+		if p == nil {
+			return nil
+		}
+	case []any:
+		if p == nil {
+			return nil
+		}
+	case []string:
+		if p == nil {
+			return nil
+		}
+	}
+	return v
+}

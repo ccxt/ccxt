@@ -1134,6 +1134,9 @@ public class Okx extends OkxApi
                         put( "affiliate/invitee/list", new HashMap<String, Object>() {{
                             put( "cost", (((double) 10) / ((double) 3)) );
                         }} );
+                        put( "affiliate/invitee/relation", new HashMap<String, Object>() {{
+                            put( "cost", (((double) 10) / ((double) 3)) );
+                        }} );
                         put( "affiliate/link/list", new HashMap<String, Object>() {{
                             put( "cost", (((double) 10) / ((double) 3)) );
                         }} );
@@ -1729,8 +1732,10 @@ public class Okx extends OkxApi
                     put( "50026", ExchangeNotAvailable.class );
                     put( "50027", PermissionDenied.class );
                     put( "50028", ExchangeError.class );
+                    put( "50030", PermissionDenied.class );
+                    put( "50040", RateLimitExceeded.class );
                     put( "50044", BadRequest.class );
-                    put( "50061", ExchangeError.class );
+                    put( "50061", RateLimitExceeded.class );
                     put( "50062", ExchangeError.class );
                     put( "50100", ExchangeError.class );
                     put( "50101", AuthenticationError.class );
@@ -1748,6 +1753,8 @@ public class Okx extends OkxApi
                     put( "50113", AuthenticationError.class );
                     put( "50114", AuthenticationError.class );
                     put( "50115", BadRequest.class );
+                    put( "50120", PermissionDenied.class );
+                    put( "50123", PermissionDenied.class );
                     put( "51000", BadRequest.class );
                     put( "51001", BadSymbol.class );
                     put( "51002", BadSymbol.class );
@@ -1838,6 +1845,8 @@ public class Okx extends OkxApi
                     put( "51162", InvalidOrder.class );
                     put( "51163", InvalidOrder.class );
                     put( "51166", InvalidOrder.class );
+                    put( "51169", InvalidOrder.class );
+                    put( "51170", InvalidOrder.class );
                     put( "51174", InvalidOrder.class );
                     put( "51185", InvalidOrder.class );
                     put( "51201", InvalidOrder.class );
@@ -9685,7 +9694,7 @@ public class Okx extends OkxApi
             HashMap<String, Object> h2kMap6 = new HashMap<String, Object>();
             h2kMap6.put("info", data);
             h2kMap6.put("symbol", responseMarket.get("symbol"));
-            h2kMap6.put("type", type);
+            h2kMap6.put("type", ((Object)type));
             h2kMap6.put("marginMode", "isolated");
             h2kMap6.put("amount", this.parseNumber(amount));
             h2kMap6.put("code", code);

@@ -1234,6 +1234,10 @@ impl crate::exchange::DerivedExchange for Woo {
         // Forward to the inherent method on Woo.
         Woo::handle_errors(self, code, reason, url, method, headers, body, response, request_headers, request_body)
     }
+    fn set_sandbox_mode(&mut self, enabled: bool) -> crate::Result<()> {
+        // Forward to the inherent method on Woo.
+        Woo::set_sandbox_mode(self, enabled)
+    }
 }
 
 impl crate::exchange_generated::ExchangeBase for Woo {

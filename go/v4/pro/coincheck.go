@@ -76,7 +76,7 @@ func (this *Coincheck) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBoo
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -134,7 +134,7 @@ func (this *Coincheck) HandleOrderBook(client ccxt.ClientInterface, message []an
 	var timestamp *int64 = this.SafeTimestamp(data, "last_update_at")
 	var snapshot map[string]any = this.ParseOrderBook(data, symbol, timestamp)
 	var orderbook ccxt.OrderBookInterface = this.OrderBook(snapshot)
-	this.Orderbooks[*symbol] = orderbook
+	this.Orderbooks.Store(*symbol, orderbook)
 	var messageHash string = "orderbook:" + *symbol
 	client.Resolve(orderbook, messageHash)
 }
@@ -164,7 +164,7 @@ func (this *Coincheck) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], s
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -214,11 +214,11 @@ func (this *Coincheck) HandleTrades(client ccxt.ClientInterface, message []any) 
 		first, _ = message[0].([]any)
 	}
 	var symbol string = *this.SafeString(this.Market(this.SafeString(first, 2)), "symbol", "")
-	var stored ccxt.WsArrayCache = this.Trades[symbol]
+	var stored ccxt.WsArrayCache = this.Trades.Get(symbol)
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		stored = ccxt.NewArrayCache(limit)
-		this.Trades[symbol] = stored
+		this.Trades.Store(symbol, stored)
 	}
 	for i := 0; i < len(message); i++ {
 		var data any = this.SafeValue(message, i)

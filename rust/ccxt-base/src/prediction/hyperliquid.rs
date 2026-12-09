@@ -387,6 +387,18 @@ impl crate::exchange::DerivedExchange for Hyperliquid {
         // Forward to the inherent method on Hyperliquid.
         Hyperliquid::handle_errors(self, code, reason, url, method, headers, body, response, request_headers, request_body)
     }
+    fn set_sandbox_mode(&mut self, enabled: bool) -> crate::Result<()> {
+        let __args: Vec<Value> = vec![Value::from(enabled)];
+        let mut __it = __args.into_iter();
+        let enabled = __it.next().unwrap_or_default();
+        let __optional_args: Vec<Value> = __it.collect();
+        Ok(crate::types::FromRaw::from_raw(futures::FutureExt::now_or_never(crate::runtime::call_typed(async move {
+        let optional_args: &[Value] = &__optional_args;
+        self.super_set_sandbox_mode(enabled.as_bool() == Some(true));
+        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("sandboxMode".into(), enabled); }
+        Value::Null
+        })).expect("a sync body never awaits")?))
+    }
 }
 
 impl crate::exchange_generated::ExchangeBase for Hyperliquid {
@@ -641,18 +653,6 @@ impl Hyperliquid {
 })]);
 }
 
-    pub fn set_sandbox_mode(&mut self, enabled: bool) -> crate::Result<()> {
-        let __args: Vec<Value> = vec![Value::from(enabled)];
-        let mut __it = __args.into_iter();
-        let enabled = __it.next().unwrap_or_default();
-        let __optional_args: Vec<Value> = __it.collect();
-        Ok(crate::types::FromRaw::from_raw(futures::FutureExt::now_or_never(crate::runtime::call_typed(async move {
-        let optional_args: &[Value] = &__optional_args;
-        self.super_set_sandbox_mode(enabled.as_bool() == Some(true));
-        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("sandboxMode".into(), enabled); }
-        Value::Null
-        })).expect("a sync body never awaits")?))
-    }
 
     pub fn nonce(&self) -> i64 {
         return self.milliseconds();

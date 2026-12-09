@@ -70,6 +70,7 @@ func (this *Poloniex) Describe() map[string]any {
 			"fetchMarkets":                   true,
 			"fetchMyTrades":                  true,
 			"fetchOHLCV":                     true,
+			"fetchOpenInterest":              true,
 			"fetchOpenInterestHistory":       false,
 			"fetchOpenOrder":                 false,
 			"fetchOpenOrders":                true,
@@ -895,11 +896,11 @@ func (this *Poloniex) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes69619 []any = r1.Value
-		if retRes69619 == nil {
+		var retRes69719 []any = r1.Value
+		if retRes69719 == nil {
 			ch <- AsyncResult[[]OHLCV]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes69619)}
+			ch <- AsyncResult[[]OHLCV]{Value: OHLCVsFromList(retRes69719)}
 		}
 		return nil
 	}
@@ -1006,9 +1007,9 @@ func (this *Poloniex) loadMarketsBody(ch chan AsyncResult[map[string]any], reloa
 		panic(r.Err)
 	}
 	var markets map[string]any = r.Value
-	var currenciesByNumericId, _ = this.Options["currenciesByNumericId"].(map[string]any)
+	var currenciesByNumericId, _ = SafeMapGet(this.Options, "currenciesByNumericId").(map[string]any)
 	if (currenciesByNumericId == nil) || reload {
-		this.Options["currenciesByNumericId"] = this.IndexBy(this.Currencies, "numericId")
+		this.Options.Store("currenciesByNumericId", this.IndexBy(SafeMapView(this.Currencies), "numericId"))
 	}
 
 	ch <- AsyncResult[map[string]any]{Value: markets}
@@ -2023,11 +2024,11 @@ func (this *Poloniex) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *st
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
-		var retRes158619 []any = r1.Value
-		if retRes158619 == nil {
+		var retRes158719 []any = r1.Value
+		if retRes158719 == nil {
 			ch <- AsyncResult[[]Trade]{Value: nil}
 		} else {
-			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes158619)}
+			ch <- AsyncResult[[]Trade]{Value: TradesFromList(retRes158719)}
 		}
 		return nil
 	}
@@ -3057,11 +3058,11 @@ func (this *Poloniex) cancelOrderBody(ch chan AsyncResult[Order], id string, opt
 		//        }
 		//    }
 		//
-		rawDict239736, _ := raw["data"].(map[string]any)
-		if rawDict239736 == nil {
-			rawDict239736 = map[string]any{}
+		rawDict239836, _ := raw["data"].(map[string]any)
+		if rawDict239836 == nil {
+			rawDict239836 = map[string]any{}
 		}
-		ch <- AsyncResult[Order]{Value: this.ParseOrder(rawDict239736)}
+		ch <- AsyncResult[Order]{Value: this.ParseOrder(rawDict239836)}
 		return nil
 	}
 	var clientOrderId *string = this.SafeString(params, "clientOrderId")
@@ -3697,7 +3698,7 @@ func (this *Poloniex) fetchTradingFeesBody(ch chan AsyncResult[map[string]Tradin
 	//     }
 	//
 	var result map[string]any = map[string]any{}
-	var symbols []string = this.Symbols
+	var symbols []string = this.Symbols.Get()
 	for i := 0; i < len(symbols); i++ {
 		var symbol string = symbols[i]
 		result[symbol] = map[string]any{
@@ -3944,6 +3945,86 @@ func (this *Poloniex) ParseFundingInterval(interval *string) *string {
 
 /**
  * @method
+ * @name poloniex#fetchOpenInterest
+ * @description retrieves the open interest of a contract trading pair
+ * @see https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions
+ * @param {string} symbol unified market symbol
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
+ */
+func (this *Poloniex) FetchOpenInterestAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[OpenInterest] {
+	ch := make(chan AsyncResult[OpenInterest], 1)
+	go this.fetchOpenInterestBody(ch, symbol, optionalArgs...)
+	return ch
+}
+func (this *Poloniex) fetchOpenInterestBody(ch chan AsyncResult[OpenInterest], symbol string, optionalArgs ...any) any {
+	defer close(ch)
+	defer ReturnPanicError(ch)
+	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
+	_ = params
+
+	r := <-this.LoadMarketsAsync(false, map[string]any{})
+	if r.Err != nil {
+		panic(r.Err)
+	}
+	var market map[string]any = this.Market(&symbol)
+	if !(*this.SafeBool(market, "swap", false)) {
+		panic(BadSymbol(this.Id + " fetchOpenInterest() supports swap contracts only"))
+	}
+	var request map[string]any = map[string]any{
+		"symbol": market["id"],
+	}
+
+	r1 := <-this.SwapPublicGetV3MarketOpenInterest(this.Extend(request, params))
+	if r1.Err != nil {
+		panic(r1.Err)
+	}
+	var response map[string]any = r1.Value
+	//
+	//    {
+	//        "code": 200,
+	//        "msg": "Success",
+	//        "data": {
+	//            "s": "BTC_USDT_PERP",
+	//            "oInterest": "110148"
+	//        }
+	//    }
+	//
+	var data map[string]any
+	data, _ = response["data"].(map[string]any)
+	if data == nil {
+		data = map[string]any{}
+	}
+
+	ch <- AsyncResult[OpenInterest]{Value: this.ParseOpenInterest(data, market)}
+	return nil
+}
+func (this *Poloniex) ParseOpenInterest(interest any, optionalArgs ...any) OpenInterest {
+	//
+	//    {
+	//        "s": "BTC_USDT_PERP",
+	//        "oInterest": "110148"
+	//    }
+	//
+	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
+	_ = market
+	var marketId *string = this.SafeString(interest, "s")
+	var marketResolved map[string]any = this.SafeMarket(marketId, market)
+	// oInterest counts contracts, the unified amount is denominated in the base currency
+	var contractSize *string = this.SafeString(marketResolved, "contractSize")
+	var contracts *string = this.SafeString(interest, "oInterest")
+	return this.SafeOpenInterest(map[string]any{
+		"info":               interest,
+		"symbol":             marketResolved["symbol"],
+		"openInterestAmount": this.ParseNumber(Precise.StringMul(contracts, contractSize)),
+		"openInterestValue":  nil,
+		"timestamp":          nil,
+		"datetime":           nil,
+	}, marketResolved)
+}
+
+/**
+ * @method
  * @name poloniex#createDepositAddress
  * @description create a currency deposit address
  * @see https://api-docs.poloniex.com/spot/api/private/wallet#deposit-addresses
@@ -4045,7 +4126,7 @@ func (this *Poloniex) fetchDepositAddressBody(ch chan AsyncResult[DepositAddress
 func (this *Poloniex) PrepareRequestForDepositAddress(code string, optionalArgs ...any) map[string]any {
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if _, ok := this.Currencies[code]; !ok {
+	if _, ok := this.Currencies.Load(code); !ok {
 		panic(BadSymbol(this.Id + " fetchDepositAddress(): can not recognize " + code + " currency, you might try using unified currency-code and add provide specific \"network\" parameter, like: fetchDepositAddress(\"USDT\", { \"network\": \"TRC20\" })"))
 	}
 	var currency map[string]any = this.Currency(&code)
@@ -4130,7 +4211,7 @@ func (this *Poloniex) transferBody(ch chan AsyncResult[TransferEntry], code stri
 		panic(r.Err)
 	}
 	var currency map[string]any = this.Currency(&code)
-	var accountsByType, _ = this.Options["accountsByType"].(map[string]any)
+	var accountsByType, _ = SafeMapGet(this.Options, "accountsByType").(map[string]any)
 	var fromId *string = this.SafeString(accountsByType, fromAccount, fromAccount)
 	var toId *string = this.SafeString(accountsByType, toAccount, toAccount)
 	var amountToPrecision *string = this.CurrencyToPrecision(&code, amount)
@@ -4315,7 +4396,7 @@ func (this *Poloniex) ParseTransfer(transfer map[string]any, optionalArgs ...any
 	var timestamp *int64 = this.SafeInteger(transfer, "createTime")
 	var fromAccountId *string = this.SafeString(transfer, "fromAccount")
 	var toAccountId *string = this.SafeString(transfer, "toAccount")
-	var accountIds, _ = this.Options["accountsById"].(map[string]any)
+	var accountIds, _ = SafeMapGet(this.Options, "accountsById").(map[string]any)
 	return TransferEntryFromMap(map[string]any{
 		"info":        transfer,
 		"id":          this.SafeString2(transfer, "id", "transferId"),
@@ -6230,6 +6311,30 @@ func (this *Poloniex) FetchFundingRate(symbol string, options ...FetchFundingRat
 		return FundingRate{}, r.Err
 	}
 	var res FundingRate = r.Value
+	return res, nil
+}
+
+/**
+ * @method
+ * @name poloniex#fetchOpenInterest
+ * @description retrieves the open interest of a contract trading pair
+ * @see https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions
+ * @param {string} symbol unified market symbol
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
+ */
+func (this *Poloniex) FetchOpenInterest(symbol string, options ...FetchOpenInterestOptions) (OpenInterest, error) {
+
+	opts := FetchOpenInterestOptionsStruct{}
+
+	for _, opt := range options {
+		opt(&opts)
+	}
+	r := <-this.FetchOpenInterestAsync(symbol, opts.Params)
+	if r.Err != nil {
+		return OpenInterest{}, r.Err
+	}
+	var res OpenInterest = r.Value
 	return res, nil
 }
 

@@ -1938,6 +1938,10 @@ impl crate::exchange::DerivedExchange for Okx {
         // Forward to the inherent method on Okx.
         Okx::handle_errors(self, code, reason, url, method, headers, body, response, request_headers, request_body)
     }
+    fn set_sandbox_mode(&mut self, enabled: bool) -> crate::Result<()> {
+        // Forward to the inherent method on Okx.
+        Okx::set_sandbox_mode(self, enabled)
+    }
 }
 
 impl crate::exchange_generated::ExchangeBase for Okx {
@@ -3782,6 +3786,11 @@ impl Okx {
         m.insert("cost".to_string(), (match ((Value::Int(10)).as_f64(), (Value::Int(3)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }));
     m
 }));
+        m.insert("affiliate/invitee/relation".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("cost".to_string(), (match ((Value::Int(10)).as_f64(), (Value::Int(3)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }));
+    m
+}));
         m.insert("affiliate/link/list".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("cost".to_string(), (match ((Value::Int(10)).as_f64(), (Value::Int(3)).as_f64()) { (Some(x), Some(y)) if y != 0.0 => Value::Float(x / y), _ => Value::Null }));
@@ -4752,8 +4761,10 @@ impl Okx {
         m.insert("50026".to_string(), Value::Str("ExchangeNotAvailable".into()));
         m.insert("50027".to_string(), Value::Str("PermissionDenied".into()));
         m.insert("50028".to_string(), Value::Str("ExchangeError".into()));
+        m.insert("50030".to_string(), Value::Str("PermissionDenied".into()));
+        m.insert("50040".to_string(), Value::Str("RateLimitExceeded".into()));
         m.insert("50044".to_string(), Value::Str("BadRequest".into()));
-        m.insert("50061".to_string(), Value::Str("ExchangeError".into()));
+        m.insert("50061".to_string(), Value::Str("RateLimitExceeded".into()));
         m.insert("50062".to_string(), Value::Str("ExchangeError".into()));
         m.insert("50100".to_string(), Value::Str("ExchangeError".into()));
         m.insert("50101".to_string(), Value::Str("AuthenticationError".into()));
@@ -4771,6 +4782,8 @@ impl Okx {
         m.insert("50113".to_string(), Value::Str("AuthenticationError".into()));
         m.insert("50114".to_string(), Value::Str("AuthenticationError".into()));
         m.insert("50115".to_string(), Value::Str("BadRequest".into()));
+        m.insert("50120".to_string(), Value::Str("PermissionDenied".into()));
+        m.insert("50123".to_string(), Value::Str("PermissionDenied".into()));
         m.insert("51000".to_string(), Value::Str("BadRequest".into()));
         m.insert("51001".to_string(), Value::Str("BadSymbol".into()));
         m.insert("51002".to_string(), Value::Str("BadSymbol".into()));
@@ -4861,6 +4874,8 @@ impl Okx {
         m.insert("51162".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("51163".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("51166".to_string(), Value::Str("InvalidOrder".into()));
+        m.insert("51169".to_string(), Value::Str("InvalidOrder".into()));
+        m.insert("51170".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("51174".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("51185".to_string(), Value::Str("InvalidOrder".into()));
         m.insert("51201".to_string(), Value::Str("InvalidOrder".into()));

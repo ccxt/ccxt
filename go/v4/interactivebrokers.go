@@ -1020,10 +1020,10 @@ func (this *Interactivebrokers) signInBody(ch chan AsyncResult[any], optionalArg
 	// the access token secret is encrypted with the consumer's public encryption key
 	var decrypted []byte = this.DecryptPrivateKey(encryptionKey, this.Secret)
 	var accessTokenSecretHex string = this.BinaryToBase16(decrypted)
-	this.Options["accessTokenSecretHex"] = accessTokenSecretHex // prepended to the signature base string in sign ()
-	this.Options["serviceAccountsLoaded"] = false               // a new brokerage session needs iserver/accounts again
+	this.Options.Store("accessTokenSecretHex", accessTokenSecretHex) // prepended to the signature base string in sign ()
+	this.Options.Store("serviceAccountsLoaded", false)               // a new brokerage session needs iserver/accounts again
 	var dhRandom *string = this.ConvertToBigInt("0x" + this.RandomBytes(32))
-	var dhChallenge any = this.ModPow(this.Options["dhGen"], dhRandom, dhPrime)
+	var dhChallenge any = this.ModPow(SafeMapGet(this.Options, "dhGen"), dhRandom, dhPrime)
 	var request map[string]any = map[string]any{
 		"diffie_hellman_challenge": this.IntToBase16(dhChallenge),
 	}
@@ -1048,15 +1048,15 @@ func (this *Interactivebrokers) signInBody(ch chan AsyncResult[any], optionalArg
 	if this.SafeString(response, "live_session_token_signature") == nil || *this.SafeString(response, "live_session_token_signature") != check {
 		panic(AuthenticationError(this.Id + " signIn() live session token validation failed"))
 	}
-	this.Options["liveSessionToken"] = liveSessionToken
+	this.Options.Store("liveSessionToken", liveSessionToken)
 	if accessed := this.SafeInteger(response, "live_session_token_expiration"); accessed != nil {
-		this.Options["liveSessionTokenExpiration"] = *accessed
+		this.Options.Store("liveSessionTokenExpiration", *accessed)
 	} else {
-		this.Options["liveSessionTokenExpiration"] = nil
+		this.Options.Store("liveSessionTokenExpiration", nil)
 	}
 	// open the brokerage session
 	var initRequest map[string]any
-	initRequest, _ = this.Options["signInInitRequest"].(map[string]any)
+	initRequest, _ = SafeMapGet(this.Options, "signInInitRequest").(map[string]any)
 	if initRequest == nil {
 		initRequest = map[string]any{}
 	}
@@ -1117,7 +1117,7 @@ func (this *Interactivebrokers) authenticateBody(ch chan AsyncResult[*string], o
 			return nil
 		}
 	}
-	this.Options["signInInProgress"] = true
+	this.Options.Store("signInInProgress", true)
 
 	{
 		func(this *Interactivebrokers) (ret_ any) {
@@ -1128,7 +1128,7 @@ func (this *Interactivebrokers) authenticateBody(ch chan AsyncResult[*string], o
 					}
 					ret_ = func(this *Interactivebrokers) any {
 						// catch block:
-						this.Options["signInInProgress"] = false
+						this.Options.Store("signInInProgress", false)
 						panic(e)
 
 					}(this)
@@ -1144,7 +1144,7 @@ func (this *Interactivebrokers) authenticateBody(ch chan AsyncResult[*string], o
 		}(this)
 
 	}
-	this.Options["signInInProgress"] = false
+	this.Options.Store("signInInProgress", false)
 
 	ch <- AsyncResult[*string]{Value: this.SafeString(this.Options, "liveSessionToken")}
 	return nil
@@ -1251,7 +1251,7 @@ func (this *Interactivebrokers) ibkrGatewaySignInBody(ch chan AsyncResult[any], 
 		authenticated = this.SafeBool(response, "authenticated", false)
 		if !(authenticated != nil && *authenticated) {
 			// try again options.autoRegainSession seconds later
-			this.Options["gatewaySessionLostTimestamp"] = this.Milliseconds()
+			this.Options.Store("gatewaySessionLostTimestamp", this.Milliseconds())
 			this.IbkrGatewayScheduleRegain()
 			var retryDatetime *string = this.Iso8601(this.Milliseconds() + regainDelay)
 			if retryDatetime != nil {
@@ -1261,15 +1261,15 @@ func (this *Interactivebrokers) ibkrGatewaySignInBody(ch chan AsyncResult[any], 
 			panic(AuthenticationError(nil))
 		}
 	}
-	this.Options["gatewaySessionLostTimestamp"] = nil
-	this.Options["serviceAccountsLoaded"] = false
+	this.Options.Store("gatewaySessionLostTimestamp", nil)
+	this.Options.Store("serviceAccountsLoaded", false)
 
 	r3 := <-this.FetchServiceAccountsAsync()
 	if r3.Err != nil {
 		panic(r3.Err)
 	}
-	this.Options["gatewaySessionEstablished"] = true
-	this.Options["gatewayAuthenticatedTimestamp"] = this.Milliseconds()
+	this.Options.Store("gatewaySessionEstablished", true)
+	this.Options.Store("gatewayAuthenticatedTimestamp", this.Milliseconds())
 	this.IbkrGatewayStartKeepAlive()
 
 	ch <- AsyncResult[any]{Value: response}
@@ -1296,7 +1296,7 @@ func (this *Interactivebrokers) ibkrGatewayRegainSessionBody(ch chan AsyncResult
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var initRequest map[string]any
-	initRequest, _ = this.Options["signInInitRequest"].(map[string]any)
+	initRequest, _ = SafeMapGet(this.Options, "signInInitRequest").(map[string]any)
 	if initRequest == nil {
 		initRequest = map[string]any{}
 	}
@@ -1349,11 +1349,11 @@ func (this *Interactivebrokers) IbkrGatewayRegainDelay() int64 {
  * @returns {int} the timestamp when the session was found lost
  */
 func (this *Interactivebrokers) IbkrGatewayOnSessionLost() int64 {
-	this.Options["gatewayAuthenticatedTimestamp"] = nil
+	this.Options.Store("gatewayAuthenticatedTimestamp", nil)
 	var lostTimestamp int64 = this.Milliseconds()
 	var storedTimestamp *int64 = this.SafeInteger(this.Options, "gatewaySessionLostTimestamp")
 	if storedTimestamp == nil {
-		this.Options["gatewaySessionLostTimestamp"] = lostTimestamp
+		this.Options.Store("gatewaySessionLostTimestamp", lostTimestamp)
 		this.IbkrGatewayScheduleRegain()
 	} else {
 		lostTimestamp = *storedTimestamp
@@ -1388,7 +1388,7 @@ func (this *Interactivebrokers) IbkrGatewayScheduleRegain() any {
 					}
 					ret_ = func(this *Interactivebrokers) any {
 						// catch block:
-						this.Options["gatewayRegainScheduled"] = false
+						this.Options.Store("gatewayRegainScheduled", false)
 						return false
 
 					}(this)
@@ -1396,7 +1396,7 @@ func (this *Interactivebrokers) IbkrGatewayScheduleRegain() any {
 			}()
 			// try block:
 			this.Delay(wait, this.IbkrGatewayRegainLoopAsync)
-			this.Options["gatewayRegainScheduled"] = true
+			this.Options.Store("gatewayRegainScheduled", true)
 			return nil
 		}(this)
 
@@ -1419,7 +1419,7 @@ func (this *Interactivebrokers) IbkrGatewayRegainLoopAsync() <-chan AsyncResult[
 func (this *Interactivebrokers) ibkrGatewayRegainLoopBody(ch chan AsyncResult[any]) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	this.Options["gatewayRegainScheduled"] = false
+	this.Options.Store("gatewayRegainScheduled", false)
 	var useGateway *bool = this.SafeBool(this.Options, "useGateway", false)
 	var lostTimestamp *int64 = this.SafeInteger(this.Options, "gatewaySessionLostTimestamp")
 	var regainDelay int64 = this.IbkrGatewayRegainDelay()
@@ -1493,7 +1493,7 @@ func (this *Interactivebrokers) IbkrGatewayStartKeepAlive() any {
 						// catch block:
 						// the synchronous python and php versions have no event loop to schedule on, the session is
 						// then kept alive by the private calls, which re-check iserver/auth/status every gatewayAuthCheckInterval ms
-						this.Options["gatewayKeepAliveStarted"] = false
+						this.Options.Store("gatewayKeepAliveStarted", false)
 						return false
 
 					}(this)
@@ -1501,7 +1501,7 @@ func (this *Interactivebrokers) IbkrGatewayStartKeepAlive() any {
 			}()
 			// try block:
 			this.Delay(interval, this.IbkrGatewayKeepAliveAsync)
-			this.Options["gatewayKeepAliveStarted"] = true
+			this.Options.Store("gatewayKeepAliveStarted", true)
 			return nil
 		}(this)
 
@@ -1528,7 +1528,7 @@ func (this *Interactivebrokers) ibkrGatewayKeepAliveBody(ch chan AsyncResult[any
 	var useGateway *bool = this.SafeBool(this.Options, "useGateway", false)
 	var keepAlive *bool = this.SafeBool(this.Options, "gatewayKeepAlive", true)
 	if !(useGateway != nil && *useGateway) || !(keepAlive != nil && *keepAlive) {
-		this.Options["gatewayKeepAliveStarted"] = false
+		this.Options.Store("gatewayKeepAliveStarted", false)
 
 		return nil
 	}
@@ -1544,12 +1544,12 @@ func (this *Interactivebrokers) ibkrGatewayKeepAliveBody(ch chan AsyncResult[any
 						// catch block:
 						eErr, _ := e.(*Error)
 						if eErr != nil && ExchangeClosedByUserFamily[eErr.Type] {
-							this.Options["gatewayKeepAliveStarted"] = false
+							this.Options.Store("gatewayKeepAliveStarted", false)
 
 							return nil
 						}
 						// a failing tickle (e.g. the gateway container restarts) is retried on the next interval
-						this.Options["gatewayAuthenticatedTimestamp"] = nil
+						this.Options.Store("gatewayAuthenticatedTimestamp", nil)
 						if this.Verbose {
 							this.Log("ibkrGatewayKeepAlive tickle failed " + this.ExceptionMessage(e))
 						}
@@ -1578,7 +1578,7 @@ func (this *Interactivebrokers) ibkrGatewayKeepAliveBody(ch chan AsyncResult[any
 			var authStatus, _ = iserver["authStatus"].(map[string]any)
 			if *this.SafeBool(authStatus, "authenticated", false) {
 				if this.SafeInteger(this.Options, "gatewaySessionLostTimestamp") == nil {
-					this.Options["gatewayAuthenticatedTimestamp"] = this.Milliseconds()
+					this.Options.Store("gatewayAuthenticatedTimestamp", this.Milliseconds())
 				}
 			} else {
 				// e.g. taken over by a login with the same username elsewhere, see options.autoRegainSession
@@ -1693,7 +1693,7 @@ func (this *Interactivebrokers) fetchBalanceBody(ch chan AsyncResult[Balances], 
 	}
 	if withPositions || withOpenOrders {
 		// the conids of the positions and orders are resolved to currencies via the markets
-		if this.Markets == nil {
+		if SafeMapIsNil(this.Markets) {
 
 			r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 			if r1.Err != nil {
@@ -1828,7 +1828,7 @@ func (this *Interactivebrokers) ParseBalance(response map[string]any) map[string
 		}
 	}
 	// holdings, from the positions
-	var balanceOptions, _ = this.Options["fetchBalance"].(map[string]any)
+	var balanceOptions, _ = SafeMapGet(this.Options, "fetchBalance").(map[string]any)
 	var positionAssetClasses []any
 	positionAssetClasses, _ = balanceOptions["positionAssetClasses"].([]any)
 	if positionAssetClasses == nil {
@@ -1984,8 +1984,8 @@ func (this *Interactivebrokers) IbkrBalanceCode(position any) *string {
  * @returns {undefined}
  */
 func (this *Interactivebrokers) BeforeClose() any {
-	this.Options["gatewayKeepAlive"] = false
-	this.Options["autoRegainSession"] = 0
+	this.Options.Store("gatewayKeepAlive", false)
+	this.Options.Store("autoRegainSession", 0)
 	return nil
 }
 func (this *Interactivebrokers) LoadMarketsAsync(reload bool, params map[string]any) <-chan AsyncResult[map[string]any] {
@@ -2035,7 +2035,7 @@ func (this *Interactivebrokers) fetchMarketsBody(ch chan AsyncResult[[]MarketInt
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var options, _ = this.Options["fetchMarkets"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "fetchMarkets").(map[string]any)
 	var types []any
 	types, _ = options["types"].([]any)
 	if types == nil {
@@ -2212,7 +2212,7 @@ func (this *Interactivebrokers) fetchForexMarketsBody(ch chan AsyncResult[any], 
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var entries map[string]any = map[string]any{}
-	var options, _ = this.Options["fetchMarkets"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "fetchMarkets").(map[string]any)
 	var forexCurrencies, _ = options["forexCurrencies"].([]any)
 	var promises []<-chan AsyncResult[any]
 	for i := 0; i < len(forexCurrencies); i++ {
@@ -2272,7 +2272,7 @@ func (this *Interactivebrokers) fetchCryptoMarketsBody(ch chan AsyncResult[any],
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var entries map[string]any = map[string]any{}
-	var options, _ = this.Options["fetchMarkets"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "fetchMarkets").(map[string]any)
 	var cryptoSpotSymbols, _ = options["cryptoSpotSymbols"].([]any)
 	var promises []<-chan AsyncResult[any]
 	for i := 0; i < len(cryptoSpotSymbols); i++ {
@@ -2409,7 +2409,7 @@ func (this *Interactivebrokers) fetchFuturesAndSwapMarketsBody(ch chan AsyncResu
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var options, _ = this.Options["fetchMarkets"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "fetchMarkets").(map[string]any)
 	var types []any
 	types, _ = options["types"].([]any)
 	if types == nil {
@@ -2541,7 +2541,7 @@ func (this *Interactivebrokers) fetchCfdMarketsBody(ch chan AsyncResult[any], op
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var entries map[string]any = map[string]any{}
-	var options, _ = this.Options["fetchMarkets"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "fetchMarkets").(map[string]any)
 	var cfdExchanges, _ = options["cfdExchanges"].([]any)
 	var promises []<-chan AsyncResult[any]
 	for i := 0; i < len(cfdExchanges); i++ {
@@ -2612,7 +2612,7 @@ func (this *Interactivebrokers) fetchBondMarketsBody(ch chan AsyncResult[any], o
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var entries map[string]any = map[string]any{}
-	var options, _ = this.Options["fetchMarkets"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "fetchMarkets").(map[string]any)
 	var bondSymbols, _ = options["bondSymbols"].([]any)
 	var bondFilters, _ = options["bondFilters"].(map[string]any)
 	var searchPromises []<-chan AsyncResult[any]
@@ -2977,7 +2977,7 @@ func (this *Interactivebrokers) fetchStockMarketsBody(ch chan AsyncResult[any], 
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	var entries map[string]any = map[string]any{}
-	var options, _ = this.Options["fetchMarkets"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "fetchMarkets").(map[string]any)
 	var exchangesDict, _ = options["exchanges"].(map[string]any)
 	var stockExchanges, _ = exchangesDict["STK"].([]any)
 	for j := 0; j < len(stockExchanges); j++ {
@@ -3023,7 +3023,7 @@ func (this *Interactivebrokers) marketsEndpointCallBody(ch chan AsyncResult[any]
 	defer ReturnPanicError(ch)
 	defaultValue := GetArg(optionalArgs, 0, nil)
 	_ = defaultValue
-	var opts, _ = this.Options["fetchMarkets"].(map[string]any)
+	var opts, _ = SafeMapGet(this.Options, "fetchMarkets").(map[string]any)
 	var retries int64 = *this.SafeInteger(opts, "endpointRetries", 3)
 	var retryDelay int64 = *this.SafeInteger(opts, "retryDelay", 1000)
 	for i := 0; int64(i) < retries; i++ {
@@ -3437,7 +3437,7 @@ func (this *Interactivebrokers) ParseMarket(market any) map[string]any {
 	var isForex bool = (assetClass != nil && *assetClass == "CASH")
 	var isStock bool = (assetClass != nil && *assetClass == "STK")
 	var isBond bool = (assetClass != nil && *assetClass == "BOND")
-	var options, _ = this.Options["fetchMarkets"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "fetchMarkets").(map[string]any)
 	var baseTickerId *string = this.SafeString2(market, "ticker", "symbol")
 	var listingExchange *string = this.SafeString2(market, "listingExchange", "exchange", "default")
 	if isBond {
@@ -3688,7 +3688,7 @@ func (this *Interactivebrokers) fetchTickersBody(ch chan AsyncResult[map[string]
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -3759,7 +3759,7 @@ func (this *Interactivebrokers) ibkrFetchSnapshotBody(ch chan AsyncResult[[]any]
 		var market map[string]any = this.Market(&symbols[i])
 		conids = append(conids, *this.SafeString(market, "id", ""))
 	}
-	var options, _ = this.Options["fetchTickers"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "fetchTickers").(map[string]any)
 	var retries int64 = *this.SafeInteger(options, "retries", 5)
 	var retryDelay *int64 = this.SafeInteger(options, "retryDelay", 500)
 	var request map[string]any = map[string]any{
@@ -3840,7 +3840,7 @@ func (this *Interactivebrokers) fetchBidsAsksBody(ch chan AsyncResult[map[string
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -3893,7 +3893,7 @@ func (this *Interactivebrokers) fetchLastPricesBody(ch chan AsyncResult[map[stri
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -3959,7 +3959,7 @@ func (this *Interactivebrokers) fetchMarkPricesBody(ch chan AsyncResult[map[stri
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -4010,7 +4010,7 @@ func (this *Interactivebrokers) fetchOpenInterestsBody(ch chan AsyncResult[map[s
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -4223,7 +4223,7 @@ func (this *Interactivebrokers) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], sym
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -4358,7 +4358,7 @@ func (this *Interactivebrokers) fetchAccountsBody(ch chan AsyncResult[[]Account]
 	}
 	if this.SafeString(this.Options, "accountId") == nil {
 		if length == 1 {
-			this.Options["accountId"] = accountIds[0]
+			this.Options.Store("accountId", accountIds[0])
 		} else {
 			panic(ExchangeError("Multiple account IDs found, please set .options[\"accountId\"] to desired one from: " + strings.Join(accountIds, ", ")))
 		}
@@ -4630,7 +4630,7 @@ func (this *Interactivebrokers) switchToAccountBody(ch chan AsyncResult[any], ac
 	//
 	// if the account is already selected, the gateway responds with http 501 instead
 	//
-	this.Options["accountId"] = accountId
+	this.Options.Store("accountId", accountId)
 
 	ch <- AsyncResult[any]{Value: response}
 	return nil
@@ -4674,7 +4674,7 @@ func (this *Interactivebrokers) createOrderBody(ch chan AsyncResult[Order], symb
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -4730,7 +4730,7 @@ func (this *Interactivebrokers) createTestOrderBody(ch chan AsyncResult[any], sy
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -4894,7 +4894,7 @@ func (this *Interactivebrokers) IbkrHandleOrderRepliesAsync(response any, method
 func (this *Interactivebrokers) ibkrHandleOrderRepliesBody(ch chan AsyncResult[map[string]any], response any, methodName string) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var options, _ = this.Options["createOrder"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "createOrder").(map[string]any)
 	var autoConfirm *bool = this.SafeBool(options, "autoConfirmOrderReplies", true)
 	var maxReplies int64 = *this.SafeInteger(options, "maxReplies", 10)
 	var errorPrefix string = this.Id + " " + methodName + "() "
@@ -4994,7 +4994,7 @@ func (this *Interactivebrokers) editOrderBody(ch chan AsyncResult[Order], id str
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -5062,7 +5062,7 @@ func (this *Interactivebrokers) cancelOrderBody(ch chan AsyncResult[Order], id s
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -5124,7 +5124,7 @@ func (this *Interactivebrokers) fetchOrderBody(ch chan AsyncResult[Order], id st
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -5216,7 +5216,7 @@ func (this *Interactivebrokers) fetchOrdersBody(ch chan AsyncResult[[]Order], sy
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -5377,7 +5377,7 @@ func (this *Interactivebrokers) fetchCanceledAndClosedOrdersBody(ch chan AsyncRe
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -5440,7 +5440,7 @@ func (this *Interactivebrokers) fetchOrdersByStatusFilterBody(ch chan AsyncResul
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -5488,14 +5488,14 @@ func (this *Interactivebrokers) fetchLiveOrdersRawBody(ch chan AsyncResult[[]map
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
 			panic(r1.Err)
 		}
 	}
-	var options, _ = this.Options["fetchOrders"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "fetchOrders").(map[string]any)
 	var retryDelay *int64 = this.SafeInteger(options, "retryDelay", 500)
 	var force *bool = this.SafeBool(params, "force", this.SafeBool(options, "force", true))
 	var query map[string]any = this.OmitDict(params, "force")
@@ -5760,7 +5760,7 @@ func (this *Interactivebrokers) fetchMyTradesBody(ch chan AsyncResult[[]Trade], 
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -5771,7 +5771,7 @@ func (this *Interactivebrokers) fetchMyTradesBody(ch chan AsyncResult[[]Trade], 
 	if symbol != nil {
 		market = this.Market(symbol)
 	}
-	var options, _ = this.Options["fetchMyTrades"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "fetchMyTrades").(map[string]any)
 	var defaultMethod string = "privateGetIserverAccountTrades"
 	if symbol != nil {
 		var symbolMarket map[string]any = this.Market(symbol)
@@ -5866,7 +5866,7 @@ func (this *Interactivebrokers) fetchMyTradesFromTransactionsBody(ch chan AsyncR
 	if market == nil {
 		panic(ArgumentsRequired(this.Id + " fetchMyTrades() requires a symbol argument when fetching trades from pa/transactions"))
 	}
-	var options, _ = this.Options["fetchMyTrades"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "fetchMyTrades").(map[string]any)
 	accountIdaccountQueryPair := <-this.LoadAccountIdAsync(params)
 	if accountIdaccountQueryPair.Err != nil {
 		panic(accountIdaccountQueryPair.Err)
@@ -6093,7 +6093,7 @@ func (this *Interactivebrokers) fetchPositionsBody(ch chan AsyncResult[[]Positio
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -6167,7 +6167,7 @@ func (this *Interactivebrokers) fetchPositionsForSymbolBody(ch chan AsyncResult[
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -6476,12 +6476,12 @@ func (this *Interactivebrokers) Sign(path string, optionalArgs ...any) map[strin
 		}
 	}
 	this.IbkrCheckOauthCredentials()
-	var oauthParams map[string]any = this.IbkrOauthBase(this.Options["consumer_key"], this.ApiKey)
+	var oauthParams map[string]any = this.IbkrOauthBase(SafeMapGet(this.Options, "consumer_key"), this.ApiKey)
 	if isLiveSessionTokenRequest {
 		// the live session token request is signed with RSA-SHA256,
 		// its parameters (diffie_hellman_challenge) are sent as oauth parameters in the Authorization header
 		var accessTokenSecretHex *string = this.SafeString(this.Options, "accessTokenSecretHex", "")
-		var signatureKey string = this.ReadFile(this.Options["signaturePemPath"])
+		var signatureKey string = this.ReadFile(SafeMapGet(this.Options, "signaturePemPath"))
 		oauthParams["oauth_signature_method"] = "RSA-SHA256"
 		var authParams map[string]any = this.Extend(oauthParams, query)
 		var auth string = this.IbkrBaseString(method, baseUrl, authParams, accessTokenSecretHex)
@@ -6574,7 +6574,7 @@ func (this *Interactivebrokers) requestBody(ch chan AsyncResult[any], path strin
 		this.SetValidateServerSsl(false)
 	}
 	var isAccountsPath bool = (path == "iserver/accounts") || (path == "v1/api/iserver/accounts")
-	var options, _ = this.Options["queryAccountsFirst"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "queryAccountsFirst").(map[string]any)
 	var retries int64 = *this.SafeInteger(options, "retries", 3)
 	var retryDelay *int64 = this.SafeInteger(options, "retryDelay", 1000)
 	for i := 0; int64(i) <= retries; i++ {
@@ -6593,13 +6593,13 @@ func (this *Interactivebrokers) requestBody(ch chan AsyncResult[any], path strin
 							if isAccountsPath || !mustQueryAccounts || (int64(i) >= retries) {
 								panic(e)
 							}
-							this.Options["serviceAccountsLoaded"] = false
+							this.Options.Store("serviceAccountsLoaded", false)
 
 							r1 := <-this.WebapiGetV1ApiIserverAccounts()
 							if r1.Err != nil {
 								panic(r1.Err)
 							}
-							this.Options["serviceAccountsLoaded"] = true
+							this.Options.Store("serviceAccountsLoaded", true)
 
 							<-this.Sleep(retryDelay)
 							return nil
@@ -6629,7 +6629,7 @@ func (this *Interactivebrokers) requestBody(ch chan AsyncResult[any], path strin
 func (this *Interactivebrokers) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if (code == 401) && (*this.SafeBool(this.Options, "useGateway", false)) {
 		// the gateway answers every request with 401 once its sso login is lost (daily reset, container restart, competing login)
-		this.Options["gatewayAuthenticatedTimestamp"] = nil
+		this.Options.Store("gatewayAuthenticatedTimestamp", nil)
 		var gatewayUrl *string = this.SafeString(this.Options, "gatewayUrl")
 		panic(AuthenticationError(this.Id + " the client portal gateway is not logged in, log in again at " + *gatewayUrl + " in a browser. Current action: " + method + " " + url + " " + body))
 	}

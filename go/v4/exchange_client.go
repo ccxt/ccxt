@@ -66,7 +66,8 @@ type Client struct {
 
 	// Futures is the published snapshot of the pending futures: the store owner builds
 	// a whole map and swaps it in, so a reader never sees a map being mutated
-	Futures map[string]*Future
+	Futures   map[string]*Future
+	futuresMu sync.RWMutex // guards the swap of the Futures snapshot, not its contents
 
 	// every piece of shared client state below is owned by exactly one goroutine and
 	// reached only through its request channel: futures/rejections/pong by the store,
@@ -82,7 +83,7 @@ type Client struct {
 
 	ReadLoopClosed chan struct{}
 
-	Error error // last error, nil if connection considered healthy
+	Error SafeBox[error] // last error, nil if connection considered healthy; set by the read loop, read by callers
 
 	Connected             any   // *Future             		// signal channel for connection established
 	Disconnected          any   // *Future             	// future for disconnection
@@ -327,10 +328,11 @@ func (this *Client) OnError(err any) {
 	if errStr, ok := err.(string); ok {
 		err = NetworkError(errStr)
 	}
-	this.Error = err.(error)
-	this.Reset(this.Error)
+	failure := err.(error)
+	this.Error.Set(failure)
+	this.Reset(failure)
 	if this.OnErrorCallback != nil {
-		this.OnErrorCallback(this, this.Error)
+		this.OnErrorCallback(this, failure)
 	}
 }
 
@@ -338,7 +340,7 @@ func (this *Client) OnClose(event any) {
 	if this.Verbose {
 		this.Log(time.Now(), "onClose", event)
 	}
-	if this.Error == nil {
+	if this.Error.Get() == nil {
 		// todo: exception types for server-side disconnects
 		// this.Reset(NetworkError("connection closed by remote server, closing code " + event.code)) // TODO: what type is event?
 		eventStr := fmt.Sprintf("%v", event)
@@ -519,11 +521,11 @@ func (this *Client) IsJsonEncodedObject(str string) bool {
 }
 
 func (this *Client) GetError() error {
-	return this.Error
+	return this.Error.Get()
 }
 
 func (this *Client) SetError(err error) {
-	this.Error = err
+	this.Error.Set(err)
 }
 
 func (this *Client) GetUrl() string {
@@ -747,7 +749,8 @@ func (this *Client) GetKeepAlive() int64 {
 // GetFutures is the published snapshot of the pending futures; the map is never
 // mutated after publication, so generated ws code can read it without a lock.
 func (this *Client) GetFutures() map[string]*Future {
-	this.storeTable()
+	this.futuresMu.RLock()
+	defer this.futuresMu.RUnlock()
 	return this.Futures
 }
 
@@ -886,7 +889,9 @@ func (this *clientStore) publish(futures map[string]*Future) {
 	for hash, future := range futures {
 		snapshot[hash] = future
 	}
+	this.client.futuresMu.Lock()
 	this.client.Futures = snapshot
+	this.client.futuresMu.Unlock()
 }
 
 // own is the only function that reads or writes the futures, rejections or pong

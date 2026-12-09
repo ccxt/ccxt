@@ -35,6 +35,11 @@ export function track(event: DocsEvent, properties: Record<string, string | numb
   client?.capture(event, properties);
 }
 
+// for error boundaries (src/app/global-error.tsx), which catch errors before autocapture sees them
+export function captureException(error: unknown): void {
+  client?.captureException(error);
+}
+
 export function currentPage(): string {
   return typeof location === 'undefined' ? '' : location.pathname;
 }

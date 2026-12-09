@@ -499,9 +499,16 @@ impl crate::exchange::DerivedExchange for Deribit {
         //
         let timestamp: Option<i64> = self.safe_integer_k(transfer, "created_timestamp", &[]).as_i64();
         let status: Option<String> = self.safe_string_k_opt(transfer, "state", &[]);
-        let account: Option<String> = self.safe_string_k_opt(transfer, "other_side", &[]);
+        let mut account: Option<String> = self.safe_string_k_opt(transfer, "other_side", &[]);
         let direction: Option<String> = self.safe_string_k_opt(transfer, "direction", &[]);
         let currencyId: Option<String> = self.safe_string_k_opt(transfer, "currency", &[]);
+        let mut fromAccount: Option<String> = None;
+        let mut toAccount: Option<String> = None;
+        if (direction.as_deref() == Some("payment")) {
+            toAccount = account.take();
+        }  else {
+            fromAccount = account.take();
+        }
         return Some(std::sync::Arc::new({
     let mut m = indexmap::IndexMap::new();
         m.insert("info".to_string(), Value::from(transfer));
@@ -509,8 +516,8 @@ impl crate::exchange::DerivedExchange for Deribit {
         m.insert("status".to_string(), self.parse_transfer_status(status.as_deref()).map(Value::from).unwrap_or(Value::Null));
         m.insert("amount".to_string(), self.safe_number_k(transfer, "amount", &[]));
         m.insert("currency".to_string(), self.safe_currency_code(currencyId.as_deref(), currency).map(Value::from).unwrap_or(Value::Null));
-        m.insert("fromAccount".to_string(), (if (direction.as_deref() != Some("payment")) { Value::from(account.as_deref()) } else { Value::Null }));
-        m.insert("toAccount".to_string(), (if (direction.as_deref() == Some("payment")) { Value::from(account.as_deref()) } else { Value::Null }));
+        m.insert("fromAccount".to_string(), fromAccount.map(Value::from).unwrap_or(Value::Null));
+        m.insert("toAccount".to_string(), toAccount.map(Value::from).unwrap_or(Value::Null));
         m.insert("timestamp".to_string(), Value::from(timestamp));
         m.insert("datetime".to_string(), self.iso8601(timestamp));
     m

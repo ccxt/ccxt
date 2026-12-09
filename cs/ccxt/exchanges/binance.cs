@@ -5041,6 +5041,11 @@ public partial class binance : Exchange
         bool? sandboxMode = this.safeBool(this.options, "sandboxMode", false);
         bool? demoMode = this.safeBool(this.options, "enableDemoTrading", false);
         bool isDemoEnv = (demoMode == true) || (sandboxMode == true);
+        bool canFetchStockMarkets = (!isDemoEnv) && ((this.apiKey != null) && !(this.apiKey == ""));
+        if (canFetchStockMarkets && this.inArray("spot", rawFetchMarkets) && this.inArray("stock", rawFetchMarkets))
+        {
+            throw new ExchangeError ((this.id + " fetchMarkets() cannot load spot and stock markets together because they share the same symbol namespace")) ;
+        }
         List<object> fetchMarkets = new List<object>() {};
         for (int i = 0; i < (rawFetchMarkets?.Count ?? 0); i++)
         {
@@ -5078,7 +5083,7 @@ public partial class binance : Exchange
                 promisesRaw.Add(this.eapiPublicGetExchangeInfo(parameters));
             } else if (marketType == "stock")
             {
-                if ((!isDemoEnv) && ((this.apiKey != null) && !(this.apiKey == "")))
+                if (canFetchStockMarkets)
                 {
                     promisesRaw.Add(this.sapiGetEquityMarketExchangeInfo(parameters));
                 }
@@ -16293,10 +16298,10 @@ public partial class binance : Exchange
         {
             throw new ExchangeError (((this.id + " ") + body)) ;
         }
-        if ((((responseParsed is IList<object>) || (responseParsed is not null && responseParsed.GetType().IsGenericType && responseParsed.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && responseParsed is System.Collections.IList hxLen752413))
+        if ((((responseParsed is IList<object>) || (responseParsed is not null && responseParsed.GetType().IsGenericType && responseParsed.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && responseParsed is System.Collections.IList hxLen752759))
         {
             // cancelOrders returns an array like this: [{"code":-2011,"msg":"Unknown order sent."}]
-            int arrayLength = hxLen752413.Count;
+            int arrayLength = hxLen752759.Count;
             if ((arrayLength == 1))
             {
                 IDictionary<string, object> element = this.safeDict(responseParsed, 0);
@@ -17556,10 +17561,10 @@ public partial class binance : Exchange
         if ((rows != null))
         {
             liquidationsList = rows;
-        } else if ((response is IList<object> hxList804390))
+        } else if ((response is IList<object> hxList804736))
         {
             // linear and inverse return the bare array, margin wraps it in 'rows'
-            liquidationsList = hxList804390;
+            liquidationsList = hxList804736;
         }
         return this.parseLiquidations(liquidationsList, market, since, limit);
     }

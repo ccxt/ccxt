@@ -103,7 +103,7 @@ func (this *Bitopro) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
 			panic(ccxt.ExchangeError(this.Id + " watchOrderBook limit argument must be undefined, 5, 10, 20, 50, 100, 500 or 1000"))
 		}
 	}
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -161,7 +161,7 @@ func (this *Bitopro) HandleOrderBook(client ccxt.ClientInterface, message map[st
 	var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.SafeMarket(marketId, nil, "_"))
 	var symbol string = market.Symbol
 	var event *string = this.SafeString(message, "event")
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
 	if orderbook == nil {
 		orderbook = this.OrderBook(map[string]any{})
 	}
@@ -199,7 +199,7 @@ func (this *Bitopro) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sym
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -257,7 +257,7 @@ func (this *Bitopro) HandleTrade(client ccxt.ClientInterface, message map[string
 		rawData = []any{}
 	}
 	var trades []any = this.ParseTrades(rawData, market)
-	var tradesCache ccxt.WsArrayCache = this.Trades[symbol]
+	var tradesCache ccxt.WsArrayCache = this.Trades.Get(symbol)
 	if tradesCache == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		tradesCache = ccxt.NewArrayCache(limit)
@@ -266,7 +266,7 @@ func (this *Bitopro) HandleTrade(client ccxt.ClientInterface, message map[string
 		var trade any = trades[i]
 		tradesCache.Append(trade)
 	}
-	this.Trades[symbol] = tradesCache
+	this.Trades.Store(symbol, tradesCache)
 	if event != nil {
 		var messageHash string = *event + ":" + symbol
 		client.Resolve(tradesCache, messageHash)
@@ -301,7 +301,7 @@ func (this *Bitopro) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], o
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 	this.CheckRequiredCredentials(true)
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -494,7 +494,7 @@ func (this *Bitopro) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symb
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -548,7 +548,7 @@ func (this *Bitopro) HandleTicker(client ccxt.ClientInterface, message map[strin
 	var timestamp *int64 = this.SafeInteger(message, "timestamp")
 	result["timestamp"] = timestamp
 	result["datetime"] = this.Iso8601(timestamp) // we shouldn't set "datetime" string provided by server, as those values are obviously wrong offset from UTC
-	this.Tickers[symbol] = ccxt.TickerFromMap(result)
+	this.Tickers.Store(symbol, ccxt.TickerFromMap(result))
 	if event != nil {
 		var messageHash string = *event + ":" + symbol
 		client.Resolve(result, messageHash)
@@ -575,7 +575,7 @@ func (this *Bitopro) Authenticate(url string) {
 	}
 	// this.options = this.extend (defaultOptions, this.options)
 	this.ExtendExchangeOptions(defaultOptions)
-	var wsOptions, _ = this.Options["ws"].(map[string]any)
+	var wsOptions, _ = ccxt.SafeMapGet(this.Options, "ws").(map[string]any)
 	var wsInnerOptions map[string]any
 	wsInnerOptions, _ = wsOptions["options"].(map[string]any)
 	if wsInnerOptions == nil {
@@ -613,7 +613,7 @@ func (this *Bitopro) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], o
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	this.CheckRequiredCredentials(true)
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -673,19 +673,19 @@ func (this *Bitopro) HandleBalance(client ccxt.ClientInterface, message map[stri
 	// nobody is awaiting, so a replaced object would make updates landing
 	// in that window invisible to the consumer forever (same class as
 	// issue #26773)
-	if this.Balance == nil {
-		this.Balance = map[string]any{}
+	if ccxt.SafeMapIsNil(this.Balance) {
+		ccxt.SafeMapReplace(this.Balance, map[string]any{})
 	}
-	this.Balance["info"] = data
+	this.Balance.Store("info", data)
 	if timestamp != nil {
-		this.Balance["timestamp"] = *timestamp
+		this.Balance.Store("timestamp", *timestamp)
 	} else {
-		this.Balance["timestamp"] = nil
+		this.Balance.Store("timestamp", nil)
 	}
 	if datetime != nil {
-		this.Balance["datetime"] = *datetime
+		this.Balance.Store("datetime", *datetime)
 	} else {
-		this.Balance["datetime"] = nil
+		this.Balance.Store("datetime", nil)
 	}
 	for i := 0; i < len(currencies); i++ {
 		var currency *string = this.SafeString(currencies, i)
@@ -699,11 +699,11 @@ func (this *Bitopro) HandleBalance(client ccxt.ClientInterface, message map[stri
 		account["free"] = this.SafeString(balance, "available")
 		account["total"] = this.SafeString(balance, "amount")
 		if code != nil {
-			this.Balance[*code] = account
+			this.Balance.Store(*code, account)
 		}
 	}
-	this.Balance, _ = this.SafeBalance(this.Balance).(map[string]any)
-	client.Resolve(this.Balance, event)
+	ccxt.SafeMapReplace(this.Balance, this.SafeBalance(ccxt.SafeMapToMap(this.Balance)))
+	client.Resolve(ccxt.SafeMapToMap(this.Balance), event)
 }
 func (this *Bitopro) HandleMessage(client ccxt.ClientInterface, message map[string]any) {
 	var methods map[string]func(ccxt.ClientInterface, map[string]any) = map[string]func(ccxt.ClientInterface, map[string]any){

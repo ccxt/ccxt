@@ -82,7 +82,7 @@ func (this *Coinone) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -148,7 +148,7 @@ func (this *Coinone) HandleOrderBook(client ccxt.ClientInterface, message map[st
 	var marketSymbol string = *base + "/" + *quote
 	var symbol string = this.Symbol(&marketSymbol)
 	var timestamp *int64 = this.SafeInteger(data, "timestamp")
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
 	if orderbook == nil {
 		orderbook = this.OrderBook()
 	} else {
@@ -170,7 +170,7 @@ func (this *Coinone) HandleOrderBook(client ccxt.ClientInterface, message map[st
 	orderbook.SetTimestamp(timestamp)
 	orderbook.SetDatetime(this.Iso8601(timestamp))
 	var messageHash string = "orderbook:" + symbol
-	this.Orderbooks[symbol] = orderbook
+	this.Orderbooks.Store(symbol, orderbook)
 	client.Resolve(orderbook, messageHash)
 }
 func (this *Coinone) HandleDelta(bookside ccxt.IOrderBookSide, delta any) {
@@ -197,7 +197,7 @@ func (this *Coinone) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symb
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -268,9 +268,9 @@ func (this *Coinone) HandleTicker(client ccxt.ClientInterface, message map[strin
 	if symbol == nil {
 		return
 	}
-	this.Tickers[*symbol] = ccxt.TickerFromMap(ticker)
+	this.Tickers.Store(*symbol, ccxt.TickerFromMap(ticker))
 	var messageHash string = "ticker:" + *symbol
-	client.Resolve(ccxt.TickerToMap(this.Tickers[*symbol]), messageHash)
+	client.Resolve(ccxt.TickerToMap(this.Tickers.Get(*symbol)), messageHash)
 }
 func (this *Coinone) ParseWsTicker(ticker map[string]any, optionalArgs ...any) map[string]any {
 	//
@@ -361,7 +361,7 @@ func (this *Coinone) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], sym
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -418,11 +418,11 @@ func (this *Coinone) HandleTrades(client ccxt.ClientInterface, message map[strin
 	}
 	var trade map[string]any = this.ParseWsTrade(data)
 	var symbol string = *this.SafeString(trade, "symbol", "")
-	var stored ccxt.WsArrayCache = this.Trades[symbol]
+	var stored ccxt.WsArrayCache = this.Trades.Get(symbol)
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		stored = ccxt.NewArrayCache(limit)
-		this.Trades[symbol] = stored
+		this.Trades.Store(symbol, stored)
 	}
 	stored.Append(trade)
 	var messageHash string = "trade:" + symbol

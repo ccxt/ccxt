@@ -1468,11 +1468,11 @@ public partial class whitebit : Exchange
         {
             await this.loadMarkets();
         }
-        // Fetch both currencies and fees data for comprehensive funding limits
-        var hxauTask59857_0 = this.fetchCurrencies();
-        var hxauTask59857_1 = this.v4PublicGetFee(parameters);
-        await Task.WhenAll(hxauTask59857_0, hxauTask59857_1);
-        List<object> responses = new List<object> { hxauTask59857_0.Result, hxauTask59857_1.Result };
+
+        var hxauTask60021_0 = this.fetchCurrencies();
+        var hxauTask60021_1 = this.v4PublicGetFee(parameters);
+        await Task.WhenAll(hxauTask60021_0, hxauTask60021_1);
+        List<object> responses = new List<object> { hxauTask60021_0.Result, hxauTask60021_1.Result };
         IDictionary<string, object> currenciesData = this.safeDict(responses, 0, new Dictionary<string, object>() {});
         IDictionary<string, object> feesData = this.safeDict(responses, 1, new Dictionary<string, object>() {});
         //
@@ -2806,7 +2806,8 @@ public partial class whitebit : Exchange
             await this.loadMarkets();
         }
         // Fetch both open and closed orders in parallel
-        List<ccxt.Order>[] openOrdersclosedOrdersVariable = await Task.WhenAll(new List<Task<List<ccxt.Order>>> {this.FetchOpenOrders(symbol, since, limit, parameters), this.FetchClosedOrders(symbol, since, limit, parameters)});
+        List<Task<List<ccxt.Order>>> promises = new List<Task<List<ccxt.Order>>> {this.FetchOpenOrders(symbol, since, limit, parameters), this.FetchClosedOrders(symbol, since, limit, parameters)};
+        List<ccxt.Order>[] openOrdersclosedOrdersVariable = await Task.WhenAll(promises);
         var openOrders = ccxt.BaseExchange.FromOrderList(openOrdersclosedOrdersVariable[0]);
         var closedOrders = ccxt.BaseExchange.FromOrderList(openOrdersclosedOrdersVariable[1]);
         List<object> allOrders = this.arrayConcat(openOrders, closedOrders);
@@ -4099,7 +4100,7 @@ public partial class whitebit : Exchange
         }
         string? symbolValue = this.symbol(symbol);
         ccxt.FundingRates response = await this.FetchFundingRates(new List<object>() {symbolValue}, parameters);
-        ccxt.FundingRate fundingRate = ((symbolValue) is string _fk4096 && response.fundingRates != null && response.fundingRates.TryGetValue(_fk4096, out var _fv4096) ? _fv4096 : default(ccxt.FundingRate));
+        ccxt.FundingRate fundingRate = ((symbolValue) is string _fk4097 && response.fundingRates != null && response.fundingRates.TryGetValue(_fk4097, out var _fv4097) ? _fv4097 : default(ccxt.FundingRate));
         return fundingRate;
     }
 

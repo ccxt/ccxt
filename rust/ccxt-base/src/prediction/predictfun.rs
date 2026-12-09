@@ -464,6 +464,10 @@ impl crate::exchange::DerivedExchange for Predictfun {
         // Forward to the inherent method on Predictfun.
         Predictfun::handle_errors(self, code, reason, url, method, headers, body, response, request_headers, request_body)
     }
+    fn set_sandbox_mode(&mut self, enabled: bool) -> crate::Result<()> {
+        // Forward to the inherent method on Predictfun.
+        Predictfun::set_sandbox_mode(self, enabled)
+    }
 }
 
 impl crate::exchange_generated::ExchangeBase for Predictfun {

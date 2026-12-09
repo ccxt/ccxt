@@ -14,7 +14,7 @@ func HelperTestNetworkCodeToId(networksMap any) {
 			"networks": networksMap,
 		},
 	}, map[string]any{}, exchange)
-	exchange.Currencies = map[string]any{} // go fix + c# uninitialized prop fix
+	ccxt.SafeMapReplace(exchange.Currencies, map[string]any{}) // go fix + c# uninitialized prop fix
 	// unified code and its alias resolve to the same id, regardless of which one options.networks uses
 	argStr := "ERC20"
 	Assert(IsEqual(exchange.NetworkCodeToId(&argStr), "Ether"))
@@ -61,7 +61,7 @@ func HelperTestNetworkIdToCode(networksMap any) {
 			"networks": networksMap,
 		},
 	}, map[string]any{}, exchange)
-	exchange.Currencies = map[string]any{} // go fix + c# uninitialized prop fix
+	ccxt.SafeMapReplace(exchange.Currencies, map[string]any{}) // go fix + c# uninitialized prop fix
 	// always the unified code, never an alias, regardless of currency
 	Assert(IsEqual(exchange.NetworkIdToCode("Ether"), "ERC20"))
 	Assert(IsEqual(exchange.NetworkIdToCode("Ether", "USDC"), "ERC20"))
@@ -89,7 +89,7 @@ func HelperTestNetworkAliases() {
 			"networks": map[string]any{},
 		},
 	}, map[string]any{}, exchange)
-	exchange.Currencies = map[string]any{} // go fix + c# uninitialized prop fix
+	ccxt.SafeMapReplace(exchange.Currencies, map[string]any{}) // go fix + c# uninitialized prop fix
 	var aliases map[string]any = map[string]any{
 		"ETH":     "ERC20",
 		"TRX":     "TRC20",

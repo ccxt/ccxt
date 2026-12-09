@@ -76,6 +76,7 @@ class poloniex extends Exchange {
                 'fetchMarkets' => true,
                 'fetchMyTrades' => true,
                 'fetchOHLCV' => true,
+                'fetchOpenInterest' => true,
                 'fetchOpenInterestHistory' => false,
                 'fetchOpenOrder' => false,
                 'fetchOpenOrders' => true,
@@ -3096,6 +3097,65 @@ class poloniex extends Exchange {
             '86400000' => '24h',
         );
         return $this->safe_string($intervals, $interval, $interval);
+    }
+
+    public function fetch_open_interest(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_fetch_open_interest(...))($symbol, $params);
+    }
+
+    private function do_fetch_open_interest(string $symbol, $params = array()) {
+        /**
+         * retrieves the open interest of a contract trading pair
+         *
+         * @see https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions
+         *
+         * @param {string} $symbol unified $market $symbol
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} an ~@link https://docs.ccxt.com/?id=open-interest-structure open interest structure~
+         */
+        Async\await($this->load_markets());
+        $market = $this->market($symbol);
+        if (!$this->safe_bool($market, 'swap', false)) {
+            throw new BadSymbol($this->id . ' fetchOpenInterest() supports swap contracts only');
+        }
+        $request = array(
+            'symbol' => $market['id'],
+        );
+        $response = Async\await($this->swapPublicGetV3MarketOpenInterest($this->extend($request, $params)));
+        //
+        //    {
+        //        "code": 200,
+        //        "msg": "Success",
+        //        "data": {
+        //            "s": "BTC_USDT_PERP",
+        //            "oInterest": "110148"
+        //        }
+        //    }
+        //
+        $data = $this->safe_dict($response, 'data', array());
+        return $this->parse_open_interest($data, $market);
+    }
+
+    public function parse_open_interest(?array $interest, ?array $market = null): array {
+        //
+        //    {
+        //        "s": "BTC_USDT_PERP",
+        //        "oInterest": "110148"
+        //    }
+        //
+        $marketId = $this->safe_string($interest, 's');
+        $marketResolved = $this->safe_market($marketId, $market);
+        // oInterest counts contracts, the unified amount is denominated in the base currency
+        $contractSize = $this->safe_string($marketResolved, 'contractSize');
+        $contracts = $this->safe_string($interest, 'oInterest');
+        return $this->safe_open_interest(array(
+            'info' => $interest,
+            'symbol' => $marketResolved['symbol'],
+            'openInterestAmount' => $this->parse_number(Precise::string_mul($contracts, $contractSize)),
+            'openInterestValue' => null,
+            'timestamp' => null,
+            'datetime' => null,
+        ), $marketResolved);
     }
 
     public function create_deposit_address(string $code, $params = array()): PromiseInterface {

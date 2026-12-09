@@ -1603,7 +1603,7 @@ func (this *Aster) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string, t
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1807,7 +1807,7 @@ func (this *Aster) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, 
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1981,7 +1981,7 @@ func (this *Aster) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol str
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2156,7 +2156,7 @@ func (this *Aster) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string, o
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2240,7 +2240,7 @@ func (this *Aster) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], opti
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2322,7 +2322,7 @@ func (this *Aster) fetchLastPricesBody(ch chan AsyncResult[map[string]LastPrice]
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2422,7 +2422,7 @@ func (this *Aster) fetchBidsAsksBody(ch chan AsyncResult[map[string]Ticker], opt
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2547,7 +2547,7 @@ func (this *Aster) fetchFundingRateBody(ch chan AsyncResult[FundingRate], symbol
 	if false {
 		panic(ArgumentsRequired(this.Id + " fetchFundingRate() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2602,7 +2602,7 @@ func (this *Aster) fetchFundingRatesBody(ch chan AsyncResult[map[string]FundingR
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2656,7 +2656,7 @@ func (this *Aster) fetchFundingIntervalsBody(ch chan AsyncResult[map[string]Fund
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2715,7 +2715,7 @@ func (this *Aster) fetchFundingRateHistoryBody(ch chan AsyncResult[[]FundingRate
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3499,7 +3499,7 @@ func (this *Aster) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *str
 		request["symbol"] = market["id"]
 	}
 	if symbol == nil {
-		if *this.SafeBool(this.Options["fetchOpenOrders"], "warnIfNoSymbol", false) {
+		if *this.SafeBool(SafeMapGet(this.Options, "fetchOpenOrders"), "warnIfNoSymbol", false) {
 			panic(ExchangeError(this.Id + " fetchOpenOrders(): WARNING - this method without providing \"symbol\" argument uses 40 times more rate-limit quota. If you acknowledge this warning, set " + this.Id + ".options[\"fetchOpenOrders\"][\"warnIfNoSymbol\"] = false to suppress this warning message."))
 		}
 	} else {
@@ -4857,7 +4857,7 @@ func (this *Aster) ParsePositionRisk(position any, optionalArgs ...any) any {
 	var marketResolved map[string]any = this.SafeMarket(marketId, market, nil, "contract")
 	var symbol *string = this.SafeString(marketResolved, "symbol")
 	var isolatedMarginString *string = this.SafeString(position, "isolatedMargin")
-	var leverageBrackets, _ = this.Options["leverageBrackets"].(map[string]any)
+	var leverageBrackets, _ = SafeMapGet(this.Options, "leverageBrackets").(map[string]any)
 	var leverageBracket []any
 	if symbol != nil {
 		leverageBracket, _ = leverageBrackets[*symbol].([]any)
@@ -5121,7 +5121,7 @@ func (this *Aster) fetchPositionsBody(ch chan AsyncResult[[]Position], optionalA
 	methodOption, paramsMethod := this.HandleOptionStringAndParams(params, "fetchPositions", "method")
 	var defaultMethod *string = methodOption
 	if defaultMethod == nil {
-		var options, _ = this.Options["fetchPositions"].(map[string]any)
+		var options, _ = SafeMapGet(this.Options, "fetchPositions").(map[string]any)
 		if options == nil {
 			defaultMethod = this.SafeString(this.Options, "fetchPositions", "positionRisk")
 		} else {
@@ -5246,7 +5246,7 @@ func (this *Aster) ParseAccountPosition(position map[string]any, optionalArgs ..
 		contractsStringAbs = Precise.StringDiv(Precise.StringAdd(contractsString, "0.5"), "1", 0)
 	}
 	var contracts *float64 = this.ParseNumber(contractsStringAbs)
-	var leverageBrackets, _ = this.Options["leverageBrackets"].(map[string]any)
+	var leverageBrackets, _ = SafeMapGet(this.Options, "leverageBrackets").(map[string]any)
 	var leverageBracket []any
 	if symbol != nil {
 		leverageBracket, _ = leverageBrackets[*symbol].([]any)
@@ -5459,7 +5459,7 @@ func (this *Aster) loadLeverageBracketsBody(ch chan AsyncResult[map[string]any],
 	}
 	// by default cache the leverage bracket
 	// it contains useful stuff like the maintenance margin and initial margin for positions
-	var leverageBrackets, _ = this.Options["leverageBrackets"].(map[string]any)
+	var leverageBrackets, _ = SafeMapGet(this.Options, "leverageBrackets").(map[string]any)
 	if (leverageBrackets == nil) || (reload) {
 
 		responseRecv := <-this.FapiPrivateGetV3LeverageBracket(params)
@@ -5490,7 +5490,7 @@ func (this *Aster) loadLeverageBracketsBody(ch chan AsyncResult[map[string]any],
 		//                },
 		//                ...
 		//
-		this.Options["leverageBrackets"] = this.CreateSafeDictionary()
+		this.Options.Store("leverageBrackets", this.CreateSafeDictionary())
 		var entries []any = this.ToArray(response)
 		for i := 0; i < len(entries); i++ {
 			var entry, _ = entries[i].(map[string]any)
@@ -5506,19 +5506,19 @@ func (this *Aster) loadLeverageBracketsBody(ch chan AsyncResult[map[string]any],
 				result = append(result, []any{floorValue, maintenanceMarginPercentage})
 			}
 			var leverageBracketsDict map[string]any
-			leverageBracketsDict, _ = this.Options["leverageBrackets"].(map[string]any)
+			leverageBracketsDict, _ = SafeMapGet(this.Options, "leverageBrackets").(map[string]any)
 			if leverageBracketsDict == nil {
 				leverageBracketsDict = map[string]any{}
 			}
 			if symbol != nil {
 				leverageBracketsDict[*symbol] = result
 			}
-			this.Options["leverageBrackets"] = leverageBracketsDict
+			this.Options.Store("leverageBrackets", leverageBracketsDict)
 		}
 	}
 
 	var resolved map[string]any
-	switch resolvedBox := this.Options["leverageBrackets"].(type) {
+	switch resolvedBox := SafeMapGet(this.Options, "leverageBrackets").(type) {
 	case map[string]any:
 		resolved = resolvedBox
 	case nil:
@@ -5624,14 +5624,14 @@ func (this *Aster) withdrawBody(ch chan AsyncResult[Transaction], code string, a
 	}
 	var chainId *int64 = this.SafeInteger(paramsWithdrawTag, "chainId")
 	// TODO: check how ARBI signature would work
-	var networks, _ = this.Options["networks"].(map[string]any)
+	var networks, _ = SafeMapGet(this.Options, "networks").(map[string]any)
 	var network *string = this.SafeStringUpper(paramsWithdrawTag, "network")
 	if network != nil {
 		network = this.SafeString(this.NetworkAliases, network, network) // accepts aliases like ETH for ERC20
 	}
 	network = this.SafeString(networks, network, network)
 	if (chainId == nil) && (network != nil) {
-		var chainIds, _ = this.Options["networksToChainId"].(map[string]any)
+		var chainIds, _ = SafeMapGet(this.Options, "networksToChainId").(map[string]any)
 		chainId = this.SafeInteger(chainIds, network)
 	}
 	if chainId == nil {
@@ -5817,11 +5817,11 @@ func (this *Aster) Sign(path string, optionalArgs ...any) map[string]any {
 			ethGetAddressFromPrivateKeyText := this.EthGetAddressFromPrivateKey(this.PrivateKey)
 			walletAddress = &ethGetAddressFromPrivateKeyText
 			if walletAddress != nil {
-				this.Options["cachedWalletAddress"] = *walletAddress
+				this.Options.Store("cachedWalletAddress", *walletAddress)
 			} else {
-				this.Options["cachedWalletAddress"] = nil
+				this.Options.Store("cachedWalletAddress", nil)
 			}
-			this.Options["privateKeyHashForCachedWalletAddress"] = privateKeyHash
+			this.Options.Store("privateKeyHashForCachedWalletAddress", privateKeyHash)
 		}
 		var signerAddress *string = this.SafeString(this.Options, "signerAddress", walletAddress) // default to user's wallet
 		if signerAddress == nil {
@@ -6060,7 +6060,7 @@ func (this *Aster) initializeClientBody(ch chan AsyncResult[bool], optionalArgs 
 		}
 	}
 	if !found {
-		this.Options["approvedBuilderFee"] = true
+		this.Options.Store("approvedBuilderFee", true)
 
 		{
 			func(this *Aster) (ret_ any) {
@@ -6071,8 +6071,8 @@ func (this *Aster) initializeClientBody(ch chan AsyncResult[bool], optionalArgs 
 						}
 						ret_ = func(this *Aster) any {
 							// catch block:
-							this.Options["approvedBuilderFee"] = false
-							this.Options["builderFee"] = false // disable if err
+							this.Options.Store("approvedBuilderFee", false)
+							this.Options.Store("builderFee", false) // disable if err
 							return nil
 						}(this)
 					}

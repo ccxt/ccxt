@@ -1152,10 +1152,8 @@ class whitebit extends Exchange {
             $this->load_markets();
         }
         // Fetch both currencies and fees data for comprehensive funding limits
-        $responses = Promise\all(array(
-            $this->fetch_currencies(),
-            $this->v4PublicGetFee($params),
-        ));
+        $promises = array( $this->fetch_currencies(), $this->v4PublicGetFee($params) );
+        $responses = $promises;
         $currenciesData = $this->safe_dict($responses, 0, array());
         $feesData = $this->safe_dict($responses, 1, array());
         //
@@ -2343,10 +2341,8 @@ class whitebit extends Exchange {
             $this->load_markets();
         }
         // Fetch both open and closed orders in parallel
-        list($openOrders, $closedOrders) = Promise\all(array(
-            $this->fetch_open_orders($symbol, $since, $limit, $params),
-            $this->fetch_closed_orders($symbol, $since, $limit, $params),
-        ));
+        $promises = array( $this->fetch_open_orders($symbol, $since, $limit, $params), $this->fetch_closed_orders($symbol, $since, $limit, $params) );
+        list($openOrders, $closedOrders) = $promises;
         $allOrders = $this->array_concat($openOrders, $closedOrders);
         // Sort by timestamp (most recent first)
         $sortedOrders = $this->sort_by($allOrders, 'timestamp', true);

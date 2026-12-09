@@ -7159,7 +7159,7 @@ public partial class bingx : Exchange
      * @param {string} [params.positionSide] *contract only* position direction, required for single position as BOTH, for both long and short positions only LONG or SHORT can be chosen, defaults to LONG if empty
      * @param {string} [params.reduceOnly] *contract only* true or false, default=false for single position mode. this parameter is not accepted for both long and short positions mode
      * @param {float} [params.priceRate] *contract only* for type TRAILING_STOP_Market or TRAILING_TP_SL, Max = 1
-     * @param {string} [params.workingType] *contract only* StopPrice trigger price types, MARK_PRICE (default), CONTRACT_PRICE, or INDEX_PRICE
+     * @param {string} [params.workingType] *contract only* StopPrice trigger price types, MARK_PRICE (default) or CONTRACT_PRICE
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     public async override Task<ccxt.Order> EditOrder(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
@@ -7366,12 +7366,12 @@ public partial class bingx : Exchange
             {
                 pair = flag == true ? "true" : "false";
             }
-            if ((value is System.Collections.IList hxList345842 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
+            if ((value is System.Collections.IList hxList345828 && ((value is IList<object>) || (value.GetType().IsGenericType && value.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
             {
                 string? arrStr = null;
-                for (int j = 0; j < hxList345842.Count; j++)
+                for (int j = 0; j < hxList345828.Count; j++)
                 {
-                    object arrayElement = (j < hxList345842.Count ? hxList345842[j] : null);
+                    object arrayElement = (j < hxList345828.Count ? hxList345828[j] : null);
                     bool isString = ((arrayElement is string));
                     string? piece = this.safeString(value, j, "");
                     if (isString)

@@ -150,7 +150,7 @@ func (this *Hyperliquid) Describe() map[string]any {
 }
 func (this *Hyperliquid) SetSandboxMode(enabled bool) {
 	this.BaseExchange.SetSandboxMode(enabled)
-	this.Options["sandboxMode"] = enabled
+	this.Options.Store("sandboxMode", enabled)
 }
 func (this *Hyperliquid) Nonce() int64 {
 	// the venue nonce is a millisecond timestamp and must be strictly increasing per signer
@@ -1522,9 +1522,9 @@ func (this *Hyperliquid) ResolveOutcomeInput(outcomeInput string) any {
 			return this.SafeDict(this.Outcomes_by_id, key, map[string]any{})
 		}
 	}
-	_, has3 := this.Markets[outcomeInput]
-	_, has4 := this.Markets_by_id[outcomeInput]
-	if ((this.Markets != nil) && has3) || ((this.Markets_by_id != nil) && has4) {
+	_, has3 := this.Markets.Load(outcomeInput)
+	_, has4 := this.Markets_by_id.Load(outcomeInput)
+	if ((!ccxt.SafeMapIsNil(this.Markets)) && has3) || ((!ccxt.SafeMapIsNil(this.Markets_by_id)) && has4) {
 		var market map[string]any = this.SafeMarket(outcomeInput)
 		var sideHintOrDefault any = "YES"
 		if sideHint != nil {
@@ -2906,7 +2906,7 @@ func (this *Hyperliquid) initializeClientBody(ch chan ccxt.AsyncResult[bool]) an
 					}
 					ret_ = func(this *Hyperliquid) any {
 						// catch block:
-						this.Options["builderFee"] = false // disable builder fee if an error occurs
+						this.Options.Store("builderFee", false) // disable builder fee if an error occurs
 						return nil
 					}(this)
 				}
@@ -2921,7 +2921,7 @@ func (this *Hyperliquid) initializeClientBody(ch chan ccxt.AsyncResult[bool]) an
 			if r1.Err != nil {
 				panic(r1.Err)
 			}
-			this.Options["approvedBuilderFee"] = true
+			this.Options.Store("approvedBuilderFee", true)
 			return nil
 		}(this)
 

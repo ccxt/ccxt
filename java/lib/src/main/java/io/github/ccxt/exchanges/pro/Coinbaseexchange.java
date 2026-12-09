@@ -866,8 +866,8 @@ public class Coinbaseexchange extends io.github.ccxt.exchanges.Coinbaseexchange
                         for (var i = 0; i < previousTrades.size(); i++)
                         {
                             Map<String, Object> tradeEntry = this.safeDict(previousTrades, i, null);
-                            totalCost = this.safeString(tradeEntry, "cost", "0");
-                            totalAmount = this.safeString(tradeEntry, "amount", "0");
+                            totalCost = Precise.stringAdd(totalCost, this.safeString(tradeEntry, "cost", "0"));
+                            totalAmount = Precise.stringAdd(totalAmount, this.safeString(tradeEntry, "amount", "0"));
                         }
                         if (!Precise.stringEq(totalAmount, "0"))
                         {

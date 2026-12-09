@@ -1793,7 +1793,7 @@ class phemex extends \ccxt\async\phemex {
         $future = $this->safe_value($client->subscriptions, $messageHash);
         if ($future === null) {
             $expiryDelta = $this->safe_integer($this->options, 'expires', 120);
-            $expiration = $this->seconds() . $expiryDelta;
+            $expiration = $this->sum($this->seconds(), $expiryDelta);
             $payload = $this->apiKey . (string) $expiration;
             $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256');
             $method = 'user.auth';

@@ -19,6 +19,10 @@ func testAfterConstructBody(ch chan ccxt.AsyncResult[any], exchange ccxt.ICoreEx
 	if _, ok := skippedProperties["networks"]; !ok {
 		TestOptionsNetworks(exchange, skippedProperties)
 	}
+	// inArray instead of ===: precisionMode is a nullable int, and comparing it leaves an equality helper
+	// call in java that the test package cannot resolve
+	var allowedModes []any = []any{SIGNIFICANT_DIGITS, TICK_SIZE}
+	Assert(exchange.InArray(exchange.GetPrecisionMode(), allowedModes), "exchange.GetprecisionMode() should be either SIGNIFICANT_DIGITS or TICK_SIZE")
 
 	ch <- ccxt.AsyncResult[any]{Value: true}
 	return nil

@@ -2377,6 +2377,7 @@ class gate extends Exchange {
     public function parse_funding_interval(?string $interval): ?string {
         $intervals = array(
             '3600000' => '1h',
+            '7200000' => '2h',
             '14400000' => '4h',
             '28800000' => '8h',
             '57600000' => '16h',

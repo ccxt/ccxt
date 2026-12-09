@@ -236,11 +236,17 @@ public class Binance extends io.github.ccxt.exchanges.Binance
 
     public Long requestId(String url)
     {
-        Map<String, Object> options = this.safeDict(this.options, "requestId", new HashMap<String, Object>() {{}});
-        Long previousValue = this.safeInteger(options, url, 0);
-        Long newValue = (Long) this.sum(previousValue, 1);
+        // called concurrently in the threaded languages: reading the counter and storing its
+        // successor is one step, and the stored dictionary is replaced, never written in place
+        Long newValue;
+        synchronized (this) {
+        Map<String, Object> previousIds = this.safeDict(this.options, "requestId", new HashMap<String, Object>() {{}});
+        Long previousValue = this.safeInteger(previousIds, url, 0);
+        newValue = (Long) this.sum(previousValue, 1);
+        Map<String, Object> options = this.extend(previousIds, new HashMap<String, Object>() {{}});
         options.put(url, newValue);
         this.options.put("requestId", options);
+        }
         return newValue;
     }
 
@@ -251,37 +257,55 @@ public class Binance extends io.github.ccxt.exchanges.Binance
 
     public String stream(String type, String subscriptionHash, Long numSubscriptions)
     {
-        Map<String, Object> streamBySubscriptionsHash = this.safeDict(this.options, "streamBySubscriptionsHash", new HashMap<String, Object>() {{}});
-        String stream = this.safeString(streamBySubscriptionsHash, subscriptionHash);
+        // called concurrently in the threaded languages: a hash that has no stream yet gets one between lockId () and
+        // unlockId (), where the dictionaries stored in the options are replaced, never written in place, and nothing throws
+        Map<String, Object> assignedStreams = this.safeDict(this.options, "streamBySubscriptionsHash", new HashMap<String, Object>() {{}});
+        String stream = this.safeString(assignedStreams, subscriptionHash);
         if (java.util.Objects.equals(stream, null))
         {
+            Boolean limitReached = false;
+            synchronized (this) {
+            // read again: another thread may have assigned it while this one waited for the lock
+            Map<String, Object> previousStreams = this.safeDict(this.options, "streamBySubscriptionsHash", new HashMap<String, Object>() {{}});
+            Long existingIndex = this.safeInteger(previousStreams, subscriptionHash, -1);
             Long previousStreamIndex = this.safeInteger(this.options, "streamIndex", -1);
             Map<String, Object> streamLimits = this.safeDict(this.options, "streamLimits", null);
             Long streamLimit = this.safeInteger(streamLimits, type, 50);
             Long streamIndex = (Long) (previousStreamIndex + 1L);
-            Double normalizedIndex = (((double) streamIndex) % ((double) streamLimit));
-            this.options.put("streamIndex", streamIndex);
+            Object newIndex = (((double) streamIndex) % ((double) streamLimit));
+            // the stored index is below the limit already: the modulo only keeps both branches of the choice below the same type
+            Object reusedIndex = (((double) existingIndex) % ((double) streamLimit));
+            Object normalizedIndex = (((((existingIndex == null || existingIndex < 0))))) ? newIndex : reusedIndex;
+            if (((existingIndex == null || existingIndex < 0)))
+            {
+                this.options.put("streamIndex", streamIndex);
+                String newStream = this.numberToString(normalizedIndex);
+                if (!java.util.Objects.equals(subscriptionHash, null))
+                {
+                    Map<String, Object> streamBySubscriptionsHash = this.extend(previousStreams, new HashMap<String, Object>() {{}});
+                    streamBySubscriptionsHash.put(subscriptionHash, newStream);
+                    this.options.put("streamBySubscriptionsHash", streamBySubscriptionsHash);
+                }
+                Map<String, Object> previousSubscriptions = this.safeDict(this.options, "numSubscriptionsByStream", new HashMap<String, Object>() {{}});
+                Long subscriptionsByStream = this.safeInteger(previousSubscriptions, newStream, 0);
+                Long newNumSubscriptions = (subscriptionsByStream + java.util.Objects.requireNonNullElse(numSubscriptions, 1L));
+                Long subscriptionLimitByStream = this.safeInteger(this.options.get("subscriptionLimitByStream"), type, 200);
+                if ((newNumSubscriptions != null && (subscriptionLimitByStream == null || newNumSubscriptions > subscriptionLimitByStream)))
+                {
+                    limitReached = true;
+                } else
+                {
+                    Map<String, Object> numSubscriptionsByStream = this.extend(previousSubscriptions, new HashMap<String, Object>() {{}});
+                    numSubscriptionsByStream.put(newStream, newNumSubscriptions);
+                    this.options.put("numSubscriptionsByStream", numSubscriptionsByStream);
+                }
+            }
             stream = this.numberToString(normalizedIndex);
-            if (!java.util.Objects.equals(subscriptionHash, null))
-            {
-                streamBySubscriptionsHash.put(subscriptionHash, stream);
-                this.options.put("streamBySubscriptionsHash", streamBySubscriptionsHash);
             }
-            Map<String, Object> subscriptionsByStreams = this.safeDict(this.options, "numSubscriptionsByStream", null);
-            if (java.util.Objects.equals(subscriptionsByStreams, null))
-            {
-                this.options.put("numSubscriptionsByStream", this.createSafeDictionary());
-            }
-            Long subscriptionsByStream = this.safeInteger(this.options.get("numSubscriptionsByStream"), stream, 0);
-            Long newNumSubscriptions = (subscriptionsByStream + java.util.Objects.requireNonNullElse(numSubscriptions, 1L));
-            Long subscriptionLimitByStream = this.safeInteger(this.options.get("subscriptionLimitByStream"), type, 200);
-            if ((newNumSubscriptions != null && (subscriptionLimitByStream == null || newNumSubscriptions > subscriptionLimitByStream)))
+            if (Boolean.TRUE.equals(limitReached))
             {
                 throw new BadRequest((this.id + " reached the limit of subscriptions by stream. Increase the number of streams, or increase the stream limit or subscription limit by stream if the exchange allows.")) ;
             }
-            Map<String, Object> numSubscriptionsByStream = this.safeDict(this.options, "numSubscriptionsByStream", new HashMap<String, Object>() {{}});
-            numSubscriptionsByStream.put(stream, newNumSubscriptions);
-            this.options.put("numSubscriptionsByStream", numSubscriptionsByStream);
         }
         return stream;
     }
@@ -6298,7 +6322,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         this.setPositionsCache(client, type, symbolsNormalized, isPortfolioMargin);
         boolean fetchPositionsSnapshot = Boolean.TRUE.equals(this.handleOption("watchPositions", "fetchPositionsSnapshot", true));
         boolean awaitPositionsSnapshot = Boolean.TRUE.equals(this.handleOption("watchPositions", "awaitPositionsSnapshot", true));
-        io.github.ccxt.ws.ArrayCache cache = (io.github.ccxt.ws.ArrayCache) (type == null || this.positionsByType == null ? null : this.positionsByType.get(type));
+        io.github.ccxt.ws.ArrayCache cache = this.safeValue(this.positionsByType, type);
         if ((fetchPositionsSnapshot) && (awaitPositionsSnapshot) && (java.util.Objects.equals(cache, null)))
         {
             List<Object> snapshot = client.future((type + ":fetchPositionsSnapshot")).<List<Object>>join();
@@ -7168,6 +7192,27 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             client.subscriptions.remove((String)accountType);
             var error = new ExchangeError(((this.id + " user data event stream terminated ") + this.json(message)));
             client.reject(error, accountType);
+        }
+    }
+
+    public void handleListMessage(Client client, List<Object> message)
+    {
+        // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
+        // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
+        Map<String, Object> wrapper = new HashMap<String, Object>() {{
+            put( "frames", message );
+        }};
+        Object frames = this.safeValue(wrapper, "frames");
+        Map<String, Object> first = this.safeDict(message, 0, new HashMap<String, Object>() {{}});
+        String eventVar = this.safeString(first, "e");
+        List<String> tickerEvents = new ArrayList<String>(Arrays.asList("1hTicker", "4hTicker", "1dTicker", "24hrTicker", "24hrMiniTicker"));
+        if ((java.util.Objects.equals(eventVar, "markPriceUpdate")) || (java.util.Objects.equals(eventVar, "markPrice")))
+        {
+            this.handleMarkPrices(client, frames);
+        } else if (this.inArray(eventVar, tickerEvents))
+        {
+            this.handleTickers(client, frames);
         }
     }
 

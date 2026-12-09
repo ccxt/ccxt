@@ -86,6 +86,7 @@ impl crate::exchange_generated::ExchangeBase for Binance {
                 "fetch_trades_ws" => crate::types::IntoRaw::into_raw(self.fetch_trades_ws(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "get_stock_unified_symbol" => crate::Value::from(self.get_stock_unified_symbol(args.get(0).and_then(crate::Value::as_text).as_deref(), &args[1.min(args.len())..].iter().collect::<Vec<_>>())),
                 "get_stock_ws_url" => self.get_stock_ws_url(&args[..].iter().collect::<Vec<_>>()),
+                "handle_list_message" => { self.handle_list_message(args.get(0).cloned().unwrap_or(crate::Value::Null), match args.get(1) { Some(crate::Value::Arr(__a)) => std::sync::Arc::clone(__a), _ => Default::default() }); crate::Value::Null },
                 "handle_message" => { self.handle_message(&mut crate::pro::ws_client::ClientHandle::from_value(args.get(0).unwrap_or(&crate::Value::Null)), args.get(1).cloned().unwrap_or(crate::Value::Null)); crate::Value::Null },
                 "handle_order_book_message" => self.handle_order_book_message(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).unwrap_or(&crate::Value::Null), &mut <Option<crate::pro::order_book::Book>>::from(args.get(2).cloned().unwrap_or(crate::Value::Null))),
                 "handle_subscription_status" => self.handle_subscription_status(args.get(0).unwrap_or(&crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null)),
@@ -527,14 +528,19 @@ impl Binance {
 }
 
     pub fn request_id(&mut self, url: &str) -> i64 {
-        let mut options: indexmap::IndexMap<String, Value> = self.safe_dict_k(&self.options, "requestId", &[Value::Map({
+        // called concurrently in the threaded languages: reading the counter and storing its
+        // successor is one step, and the stored dictionary is replaced, never written in place
+        self.lock_id(&[]);
+        let previousIds: crate::value::Dict = self.safe_dict_k_t(&self.options, "requestId");
+        let previousValue: i64 = self.safe_integer(&previousIds, Value::from(url), &[Value::Int(0)]).as_i64().unwrap_or(0);
+        let newValue: i64 = (previousValue + 1);
+        let mut options: crate::value::Dict = self.extend_t(previousIds, &[Value::Map({
             let m = indexmap::IndexMap::new();
             m
-        })]).as_map().cloned().unwrap_or_default();
-        let previousValue: i64 = self.safe_integer(&options, Value::from(url), &[Value::Int(0)]).as_i64().unwrap_or(0);
-        let newValue: i64 = (previousValue + 1);
-        options.insert(url.to_string(), Value::from(newValue));
-        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("requestId".into(), Value::Map(options)); }
+        })]);
+        { let __d = &mut options; std::sync::Arc::make_mut(__d).insert(url.to_string(), Value::from(newValue)); }
+        { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("requestId".into(), Value::from(&options)); }
+        self.unlock_id(&[]);
         return newValue;
 }
 
@@ -547,39 +553,55 @@ impl Binance {
 
     pub fn stream(&mut self, type_var: Option<&str>, subscriptionHash: Option<&str>, optional_args: &[Value]) -> Option<String> {
         let numSubscriptions = get_arg(optional_args, 0, Value::Int(1));
-        let mut streamBySubscriptionsHash: indexmap::IndexMap<String, Value> = self.safe_dict_k(&self.options, "streamBySubscriptionsHash", &[Value::Map({
-            let m = indexmap::IndexMap::new();
-            m
-        })]).as_map().cloned().unwrap_or_default();
-        let mut stream: Option<String> = self.safe_string_opt(&streamBySubscriptionsHash, Value::from(subscriptionHash), &[]);
+        // called concurrently in the threaded languages: a hash that has no stream yet gets one between lockId () and
+        // unlockId (), where the dictionaries stored in the options are replaced, never written in place, and nothing throws
+        let assignedStreams: crate::value::Dict = self.safe_dict_k_t(&self.options, "streamBySubscriptionsHash");
+        let mut stream: Option<String> = self.safe_string_opt(&assignedStreams, Value::from(subscriptionHash), &[]);
         if (stream.is_none()) {
+            let mut limitReached: bool = false;
+            self.lock_id(&[]);
+            // read again: another thread may have assigned it while this one waited for the lock
+            let previousStreams: crate::value::Dict = self.safe_dict_k_t(&self.options, "streamBySubscriptionsHash");
+            let existingIndex: i64 = self.safe_integer(&previousStreams, Value::from(subscriptionHash), &[Value::Int(-1)]).as_i64().unwrap_or(-1);
             let previousStreamIndex: i64 = self.safe_integer_k(&self.options, "streamIndex", &[Value::Int(-1)]).as_i64().unwrap_or(-1);
             let streamLimits: crate::value::Dict = self.safe_dict_k_t(&self.options, "streamLimits");
             let streamLimit: i64 = self.safe_integer(&streamLimits, Value::from(type_var), &[Value::Int(50)]).as_i64().unwrap_or(50);
             let streamIndex: i64 = (previousStreamIndex + 1);
-            let normalizedIndex: Option<i64> = (if let (Some(__l), Some(__r)) = (Some(streamIndex), Some(streamLimit)) { if __r != 0 { Some(__l % __r) } else { None } } else { None });
-            { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("streamIndex".into(), Value::from(streamIndex)); }
+            let newIndex: Option<i64> = (if let (Some(__l), Some(__r)) = (Some(streamIndex), Some(streamLimit)) { if __r != 0 { Some(__l % __r) } else { None } } else { None });
+            // the stored index is below the limit already: the modulo only keeps both branches of the choice below the same type
+            let reusedIndex: Option<i64> = (if let (Some(__l), Some(__r)) = (Some(existingIndex), Some(streamLimit)) { if __r != 0 { Some(__l % __r) } else { None } } else { None });
+            let normalizedIndex: Value = (if (existingIndex < 0) { Value::from(newIndex) } else { Value::from(reusedIndex) });
+            if existingIndex < 0 {
+                { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("streamIndex".into(), Value::from(streamIndex)); }
+                let newStream: Option<String> = self.number_to_string(&normalizedIndex);
+                if (subscriptionHash.is_some()) {
+                    let mut streamBySubscriptionsHash: crate::value::Dict = self.extend_t(previousStreams, &[Value::Map({
+                        let m = indexmap::IndexMap::new();
+                        m
+                    })]);
+                    { let __d = &mut streamBySubscriptionsHash; std::sync::Arc::make_mut(__d).insert(subscriptionHash.unwrap_or("null").to_string(), Value::from(newStream.as_deref())); }
+                    { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("streamBySubscriptionsHash".into(), Value::from(&streamBySubscriptionsHash)); }
+                }
+                let previousSubscriptions: crate::value::Dict = self.safe_dict_k_t(&self.options, "numSubscriptionsByStream");
+                let subscriptionsByStream: i64 = self.safe_integer(&previousSubscriptions, Value::from(newStream.as_deref()), &[Value::Int(0)]).as_i64().unwrap_or(0);
+                let newNumSubscriptions: Value = (match (&(Value::from(subscriptionsByStream)), &(numSubscriptions)) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
+                let subscriptionLimitByStream: i64 = self.safe_integer(self.options.get("subscriptionLimitByStream").cloned().unwrap_or(Value::Null), Value::from(type_var), &[Value::Int(200)]).as_i64().unwrap_or(200);
+                if newNumSubscriptions.as_f64().unwrap_or(f64::NAN) > (subscriptionLimitByStream as f64) {
+                    limitReached = true;
+                }  else {
+                    let mut numSubscriptionsByStream: crate::value::Dict = self.extend_t(previousSubscriptions, &[Value::Map({
+                        let m = indexmap::IndexMap::new();
+                        m
+                    })]);
+                    { let __d = &mut numSubscriptionsByStream; std::sync::Arc::make_mut(__d).insert(newStream.as_deref().unwrap_or("null").to_string(), newNumSubscriptions); }
+                    { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("numSubscriptionsByStream".into(), Value::from(&numSubscriptionsByStream)); }
+                }
+            }
             stream = self.number_to_string(normalizedIndex);
-            if (subscriptionHash.is_some()) {
-                streamBySubscriptionsHash.insert(subscriptionHash.unwrap_or("null").to_string(), Value::from(stream.as_deref()));
-                { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("streamBySubscriptionsHash".into(), Value::Map(streamBySubscriptionsHash)); }
-            }
-            let subscriptionsByStreams: Option<crate::value::Dict> = self.safe_dict_k_o(&self.options, "numSubscriptionsByStream");
-            if (subscriptionsByStreams.is_none()) {
-                { let __be_tmp = self.create_safe_dictionary(&[]); { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("numSubscriptionsByStream".into(), __be_tmp); } }
-            }
-            let subscriptionsByStream: i64 = self.safe_integer(self.options.get("numSubscriptionsByStream").cloned().unwrap_or(Value::Null), Value::from(stream.as_deref()), &[Value::Int(0)]).as_i64().unwrap_or(0);
-            let newNumSubscriptions: Value = (match (&(Value::from(subscriptionsByStream)), &(numSubscriptions)) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            let subscriptionLimitByStream: i64 = self.safe_integer(self.options.get("subscriptionLimitByStream").cloned().unwrap_or(Value::Null), Value::from(type_var), &[Value::Int(200)]).as_i64().unwrap_or(200);
-            if newNumSubscriptions.as_f64().unwrap_or(f64::NAN) > (subscriptionLimitByStream as f64) {
+            self.unlock_id(&[]);
+            if limitReached {
                 panic!("{}", crate::exchange_errors::bad_request(format!("{}{}", self.id, " reached the limit of subscriptions by stream. Increase the number of streams, or increase the stream limit or subscription limit by stream if the exchange allows.")));
             }
-            let mut numSubscriptionsByStream: indexmap::IndexMap<String, Value> = self.safe_dict_k(&self.options, "numSubscriptionsByStream", &[Value::Map({
-                let m = indexmap::IndexMap::new();
-                m
-            })]).as_map().cloned().unwrap_or_default();
-            numSubscriptionsByStream.insert(stream.as_deref().unwrap_or("null").to_string(), newNumSubscriptions);
-            { let __d = &mut self.options; std::sync::Arc::make_mut(__d).insert("numSubscriptionsByStream".into(), Value::Map(numSubscriptionsByStream)); }
         }
         return stream;
 }
@@ -6639,7 +6661,7 @@ if let Err(_try_err) = _try_result { let error: crate::error::CaughtError = crat
         self.set_positions_cache(client.as_value(), type_var.as_deref().unwrap_or_default(), &[Value::from(&symbolsNormalized), isPortfolioMargin.map_or(Value::Null, Value::Bool)]);
         let fetchPositionsSnapshot: Option<bool> = self.handle_option(Value::Str("watchPositions".into()), Value::Str("fetchPositionsSnapshot".into()), &[Value::Bool(true)]).as_bool();
         let awaitPositionsSnapshot: Option<bool> = self.handle_option(Value::Str("watchPositions".into()), Value::Str("awaitPositionsSnapshot".into()), &[Value::Bool(true)]).as_bool();
-        let cache: Option<crate::pro::cache::Cache> = self.positionsByType.at(&type_var);
+        let cache: Option<crate::pro::cache::Cache> = self.positionsByType.lookup(&type_var);
         if (fetchPositionsSnapshot == Some(true)) && (awaitPositionsSnapshot == Some(true)) && (cache.is_none()) {
             let snapshot: Option<crate::pro::cache::Cache> = crate::exchange_stubs::ws_await_flight(&client.future(Value::Str(format!("{}{}", type_var.as_deref().unwrap_or("null"), ":fetchPositionsSnapshot").into()))).await.into();
             return Value::Arr(self.filter_by_symbols_since_limit(&snapshot, &symbolsNormalized, since, limit, &[Value::Bool(true)]));
@@ -7481,6 +7503,26 @@ if let Err(_try_err) = _try_result { let e: crate::error::CaughtError = crate::e
             client.remove_subscription(accountType.as_deref());
             let error: crate::ExchangeError = crate::exchange_errors::exchange_error(format!("{}{}", Value::Str(format!("{}{}", self.id, " user data event stream terminated ").into()), json_stringify(message)));
             client.reject(error, accountType.as_deref());
+        }
+}
+
+    pub fn handle_list_message(&mut self, mut client: Value, message: crate::value::List) {
+        // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
+        // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
+        let wrapper: indexmap::IndexMap<String, Value> = ({
+            let mut m = indexmap::IndexMap::new();
+                m.insert("frames".to_string(), Value::from(&message));
+            m
+        });
+        let frames: Value = self.safe_value_k(&wrapper, "frames", &[]);
+        let first: crate::value::Dict = (if let Some(Value::Dict(__m)) = message.get(0) { std::sync::Arc::clone(__m) } else { Default::default() });
+        let event: Option<String> = self.safe_string_k_opt(&first, "e", &[]);
+        let tickerEvents: crate::value::List = std::sync::Arc::new(vec![Value::Str("1hTicker".into()), Value::Str("4hTicker".into()), Value::Str("1dTicker".into()), Value::Str("24hrTicker".into()), Value::Str("24hrMiniTicker".into())]);
+        if (event.as_deref() == Some("markPriceUpdate")) || (event.as_deref() == Some("markPrice")) {
+            self.handle_mark_prices(&client, frames);
+        }  else if self.in_array(&event, &tickerEvents) {
+            self.handle_tickers(&client, frames);
         }
 }
 

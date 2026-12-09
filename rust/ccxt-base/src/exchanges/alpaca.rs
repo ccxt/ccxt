@@ -611,6 +611,10 @@ impl crate::exchange::DerivedExchange for Alpaca {
         // Forward to the inherent method on Alpaca.
         Alpaca::handle_errors(self, code, reason, url, method, headers, body, response, request_headers, request_body)
     }
+    fn set_sandbox_mode(&mut self, enabled: bool) -> crate::Result<()> {
+        // Forward to the inherent method on Alpaca.
+        Alpaca::set_sandbox_mode(self, enabled)
+    }
 }
 
 impl crate::exchange_generated::ExchangeBase for Alpaca {
