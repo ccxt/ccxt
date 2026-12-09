@@ -282,46 +282,6 @@ export default class binance extends binanceRest {
         return stream;
     }
 
-    /**
-     * @ignore
-     * @method
-     * @name binance#assignStream
-     * @description returns the stream a subscription hash is assigned to, assigning one on first use. It runs between lockId () and unlockId (), so it never throws, and the dictionaries it stores in the options are replaced, never written in place
-     * @param {string} type the market type, used to look up the stream limits
-     * @param {string} [subscriptionHash] the hash to remember the assigned stream by
-     * @param {int} numSubscriptions the number of subscriptions to add to the stream
-     * @returns {string} the stream, or an empty string when it has no room for that many subscriptions
-     */
-    assignStream (type: Str, subscriptionHash: Str, numSubscriptions: int): string {
-        const previousStreams: Dict = this.safeDict (this.options, 'streamBySubscriptionsHash', {});
-        let stream = this.safeString (previousStreams, subscriptionHash);
-        if (stream === undefined) {
-            const previousStreamIndex = this.safeInteger (this.options, 'streamIndex', -1);
-            const streamLimits = this.safeDict (this.options, 'streamLimits');
-            const streamLimit = this.safeInteger (streamLimits, type, 50);
-            const streamIndex = previousStreamIndex + 1;
-            const normalizedIndex = streamIndex % streamLimit;
-            this.options['streamIndex'] = streamIndex;
-            stream = this.numberToString (normalizedIndex);
-            if (subscriptionHash !== undefined) {
-                const streamBySubscriptionsHash: Dict = this.extend (previousStreams, {});
-                streamBySubscriptionsHash[subscriptionHash] = stream;
-                this.options['streamBySubscriptionsHash'] = streamBySubscriptionsHash;
-            }
-            const previousSubscriptions: Dict = this.safeDict (this.options, 'numSubscriptionsByStream', {});
-            const subscriptionsByStream = this.safeInteger (previousSubscriptions, stream, 0);
-            const newNumSubscriptions = subscriptionsByStream + numSubscriptions;
-            const subscriptionLimitByStream = this.safeInteger (this.options['subscriptionLimitByStream'], type, 200);
-            if (newNumSubscriptions > subscriptionLimitByStream) {
-                return '';
-            }
-            const numSubscriptionsByStream: Dict = this.extend (previousSubscriptions, {});
-            numSubscriptionsByStream[stream] = newNumSubscriptions;
-            this.options['numSubscriptionsByStream'] = numSubscriptionsByStream;
-        }
-        return stream;
-    }
-
     getWsUrl (type: string, category: string): string {
         const urlsApi: Dict = this.safeDict (this.urls, 'api', {});
         const wsUrls: Dict = this.safeDict (urlsApi, 'ws', {});
